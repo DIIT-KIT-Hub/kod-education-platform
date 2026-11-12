@@ -1549,6 +1549,10 @@ msgctxt "help"
 msgid "Журнал аудиту"
 msgstr "Audit log"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Журнал аудиту організації та записи журналу платформи про неї."
+msgstr "The organization's audit log and the platform's entries about it."
+
 #: src/shared/i18n/display.ts
 msgid "з даними (внутрішній)"
 msgstr "with the data (enveloped)"
@@ -1718,10 +1722,6 @@ msgstr "Replace file"
 #: src/features/auth/pages/LoginPage.tsx
 msgid "Запам'ятати мене на цьому пристрої"
 msgstr "Remember me on this device"
-
-#: src/features/admin/pages/OrganizationPage.tsx
-msgid "Записи журналу аудиту організації."
-msgstr "Entries of the organization's audit log."
 
 #: src/shared/i18n/display.ts
 msgid "Запитання"
@@ -4371,10 +4371,6 @@ msgstr "Confirm new password"
 msgid "Повторіть пароль"
 msgstr "Confirm password"
 
-#: src/features/admin/pages/OrganizationPage.tsx
-msgid "Події з'являться, коли база організації буде доступна."
-msgstr "Events appear when the organization's database is available."
-
 #: src/features/admin/pages/AuditPage.tsx
 msgid "Подій не знайдено"
 msgstr "No events found"
@@ -5666,6 +5662,10 @@ msgstr "All types"
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Усі доступні"
 msgstr "All accessible"
+
+#: src/features/admin/pages/AuditPage.tsx
+msgid "Усі журнали"
+msgstr "All logs"
 
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 msgid "Усі звернення"

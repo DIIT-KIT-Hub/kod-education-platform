@@ -958,6 +958,11 @@ export interface paths {
                     From?: string;
                     /** @description Gets the end of the period (inclusive). */
                     To?: string;
+                    /**
+                     * @description Gets the trail: string ListAuditEntries.PlatformTrail for the platform's own, an organization's code for that
+                     *     organization's trail with the platform's entries about it, nothing for every trail.
+                     */
+                    Trail?: string;
                     /** @description Gets the 1-based page number. */
                     Page?: number;
                     /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
@@ -5875,7 +5880,7 @@ export interface components {
             administrators: components["schemas"]["OrganizationPerson"][];
             /** @description Its people by name, at most 500 (the users page of the organization lists them all). */
             people: components["schemas"]["OrganizationPerson"][];
-            /** @description The latest entries of its audit trail. */
+            /** @description The latest entries of its audit trail and of the platform's trail about it. */
             recentEvents: components["schemas"]["OrganizationEvent"][];
         };
         /** @description An entry of an organization's audit trail. */

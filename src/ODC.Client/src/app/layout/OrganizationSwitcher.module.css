@@ -83,6 +83,12 @@
     min-width: 9rem;
 }
 
+/* The select fills the switch and may narrow below its usual minimum (higher specificity than the compact select). */
+.bar .actions > .switch > * {
+    width: 100%;
+    min-width: 0;
+}
+
 /* A narrow bar (the content area, not the window: the sidebar takes its part): the controls go to a row of their own,
    then each one to a line of its own. */
 @container organization-bar (max-width: 48rem) {

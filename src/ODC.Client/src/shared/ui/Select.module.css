@@ -19,8 +19,7 @@
 /* Higher specificity than the composed input rule, whatever the order of the CSS chunks. */
 .select.compact {
     width: auto;
-    min-width: min(11rem, 100%);
-    max-width: 100%;
+    min-width: 11rem;
     border-radius: var(--ds-radius-pill);
 }
 

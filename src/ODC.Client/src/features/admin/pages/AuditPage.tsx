@@ -12,6 +12,7 @@ import { PersonName } from "@/shared/ui/PersonName";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
+import { useAuthContext } from "@/shared/session/session";
 import { auditQuery } from "../api";
 import { useListParams } from "../components/useListParams";
 import styles from "./admin.module.css";
@@ -26,7 +27,9 @@ export function AuditPage() {
     const category = auditCategories.find((item) => item.prefix === get("category"))?.prefix;
     const from = get("from");
     const to = get("to");
-    const entries = useQuery(auditQuery({ ...list, category, from, to }));
+    const trail = get("trail");
+    const { organizations } = useAuthContext();
+    const entries = useQuery(auditQuery({ ...list, category, from, to, trail }));
 
     const columns: GridColumn<AuditEntryDto>[] = [
         { key: "time", title: t`Час`, sortKey: "occurred", nowrap: true, render: (entry) => formatDateTime(entry.occurredAt) },
@@ -72,6 +75,22 @@ export function AuditPage() {
                     placeholder={t`Користувач, деталі або IP`}
                     onSearch={(value) => setFilter("search", value)}
                 />
+                <div className={styles.filter}>
+                    <Select
+                        compact
+                        aria-label={t`Журнал`}
+                        value={trail ?? ""}
+                        onChange={(value) => setFilter("trail", value)}
+                        options={[
+                            { value: "", label: t`Усі журнали` },
+                            { value: "platform", label: t`Платформа` },
+                            ...organizations.map((organization) => ({
+                                value: organization.code,
+                                label: organization.shortName ?? organization.name,
+                            })),
+                        ]}
+                    />
+                </div>
                 <div className={styles.filter}>
                     <Select
                         compact

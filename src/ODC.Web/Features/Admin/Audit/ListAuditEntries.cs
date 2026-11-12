@@ -7,6 +7,7 @@ using ODC.Web.Messaging;
 using ODC.Web.Security;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Audit;
+using ODC.Web.Shared.Domain.Tenancy;
 using ODC.Web.Shared.Kernel;
 using ODC.Web.Shared.Paging;
 using ODC.Web.Shared.Text;
@@ -18,6 +19,11 @@ namespace ODC.Web.Features.Admin.Audit;
 /// </summary>
 public static class ListAuditEntries
 {
+    /// <summary>
+    /// The value of <see cref="Query.Trail"/> that selects the platform's own trail.
+    /// </summary>
+    public const string PlatformTrail = "platform";
+
     /// <summary>
     /// Paging and filter parameters of the audit trail.
     /// </summary>
@@ -38,11 +44,17 @@ public static class ListAuditEntries
         /// Gets the end of the period (inclusive).
         /// </summary>
         public DateOnly? To { get; init; }
+
+        /// <summary>
+        /// Gets the trail: <see cref="PlatformTrail"/> for the platform's own, an organization's code for that
+        /// organization's trail with the platform's entries about it, nothing for every trail.
+        /// </summary>
+        public string? Trail { get; init; }
     }
 
     /// <summary>
     /// Filters and pages the entries of every trail: the platform's (master database) and each organization's (its
-    /// database), merged by time (<c>audit.view</c> is platform-wide).
+    /// database), merged by time (<c>audit.view</c> is platform-wide); or of one trail (<see cref="Query.Trail"/>).
     /// </summary>
     /// <param name="db">The master database.</param>
     /// <param name="across">Reads every organization.</param>
@@ -56,19 +68,42 @@ public static class ListAuditEntries
             var descending = request.SortBy != "occurred" || request.IsDescending;
             var size = request.CurrentPageSize;
             var needed = request.CurrentPage * size;
+            var trail = string.IsNullOrWhiteSpace(request.Trail) ? null : request.Trail.Trim();
+            var platformOnly = string.Equals(trail, PlatformTrail, StringComparison.OrdinalIgnoreCase);
+            var code = trail?.ToUpperInvariant();
+            var chosen = trail is null || platformOnly
+                ? null
+                : await db.Organizations.AsNoTracking().FirstOrDefaultAsync(o => o.Code == code, cancellationToken);
+
             var platform = Filter(db.AuditEntries.AsNoTracking(), request);
+            if (trail is not null && !platformOnly)
+            {
+                platform = chosen is null ? platform.Where(static e => false) : About(platform, chosen);
+            }
+
             var total = await platform.CountAsync(cancellationToken);
 
             // Each trail gives at most the entries up to the end of the page; the merge takes the page from them.
             var candidates = (await platform.OrderByDirection(static e => e.OccurredAt, descending).Take(needed).ToListAsync(cancellationToken))
                 .ConvertAll(static e => (Entry: e, Code: (string?)null));
-            var organizations = await across.EveryAsync(
-                async organization =>
-                {
-                    var entries = Filter(organization.AuditEntries.AsNoTracking(), request);
-                    return (Count: await entries.CountAsync(cancellationToken), Top: await entries.OrderByDirection(static e => e.OccurredAt, descending).Take(needed).ToListAsync(cancellationToken));
-                },
-                cancellationToken);
+            async Task<(int Count, List<AuditEntry> Top)> ReadAsync(OrganizationDbContext organization)
+            {
+                var entries = Filter(organization.AuditEntries.AsNoTracking(), request);
+                return (await entries.CountAsync(cancellationToken), await entries.OrderByDirection(static e => e.OccurredAt, descending).Take(needed).ToListAsync(cancellationToken));
+            }
+
+            List<Gathered<(int Count, List<AuditEntry> Top)>> organizations = [];
+            if (trail is null)
+            {
+                organizations = await across.EveryAsync(ReadAsync, cancellationToken);
+            }
+            else if (chosen is { IsActive: true })
+            {
+                (int Count, List<AuditEntry> Top) read = default;
+                await across.RunInAsync(chosen, async services => read = await ReadAsync(services.GetRequiredService<OrganizationDbContext>()));
+                organizations.Add(new Gathered<(int Count, List<AuditEntry> Top)>(chosen, read));
+            }
+
             foreach (var part in organizations)
             {
                 total += part.Value.Count;
@@ -103,6 +138,20 @@ public static class ListAuditEntries
                 request.CurrentPage,
                 size,
                 total);
+        }
+
+        /// <summary>
+        /// The entries of the platform's trail about an organization: its suspension, resumption, new passwords and
+        /// deletion, and what a platform administrator did there (the double audit marks them with the code).
+        /// </summary>
+        /// <param name="entries">The platform's trail.</param>
+        /// <param name="organization">The organization.</param>
+        /// <returns>The entries about it.</returns>
+        private static IQueryable<AuditEntry> About(IQueryable<AuditEntry> entries, Organization organization)
+        {
+            var id = organization.Id.ToString();
+            var marker = $"[{organization.Code}]";
+            return entries.Where(e => (e.EntityType == nameof(Organization) && e.EntityId == id) || (e.Details != null && e.Details.StartsWith(marker)));
         }
 
         /// <summary>

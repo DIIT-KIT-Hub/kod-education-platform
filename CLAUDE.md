@@ -475,7 +475,8 @@ Client-only gotchas (CSS modules, CSP and Vite, Vitest cache, the manual) are in
 - Cumulative signing could only be checked structurally here: producing real signatures needs a qualified key, so test
   append flows with the user (CAdES detached/enveloped, PAdES, ASiC-S/E, sequential and parallel routes).
   A PDF without `/ByteRange` has no signatures (the library would report "damaged data").
-- The audit log category filter uses the address parameter `category` (the API's `Action` prefix), not `action`.
+- The audit log category filter uses the address parameter `category` (the API's `Action` prefix), not `action`; the
+  trail filter uses `trail` (`platform` or an organization's code: its trail and the platform's entries about it).
 - **Record contracts**: validation attributes go on the primary constructor parameters (`[Required] string Body`), never
   `[property: Required]`. `ApiContractTests` checks every contract.
 - **API JSON**: enums are serialized as names and numbers strictly as numbers, for endpoints, SignalR and

@@ -38,6 +38,8 @@ export interface AuditFilters extends ListParams {
     readonly category?: string | undefined;
     readonly from?: string | undefined;
     readonly to?: string | undefined;
+    /** "platform", an organization's code, or nothing for every trail. */
+    readonly trail?: string | undefined;
 }
 
 /**
@@ -249,7 +251,15 @@ export function auditQuery(filters: AuditFilters) {
             unwrap(
                 api.GET("/api/v1/audit-entries", {
                     signal,
-                    params: { query: { ...listQuery(filters), Action: filters.category, From: filters.from, To: filters.to } },
+                    params: {
+                        query: {
+                            ...listQuery(filters),
+                            Action: filters.category,
+                            From: filters.from,
+                            To: filters.to,
+                            Trail: filters.trail,
+                        },
+                    },
                 }),
             ),
         placeholderData: (previous) => previous,

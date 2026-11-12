@@ -6,11 +6,13 @@ using Npgsql;
 using ODC.IntegrationTests.Clients;
 using ODC.IntegrationTests.Documents;
 using ODC.IntegrationTests.Hosting;
+using ODC.Web.Features.Admin.Audit;
 using ODC.Web.Features.Admin.Organizations;
 using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Audit;
 using ODC.Web.Shared.Domain.Tenancy;
+using ODC.Web.Shared.Paging;
 
 namespace ODC.IntegrationTests.Tenancy;
 
@@ -142,13 +144,23 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         Assert.Contains(details.People, p => p.Email == email && p.AwaitsActivation);
 
         // A suspended one: its database is closed, so the people come from their accounts and the events from the platform's trail.
-        var (id, _) = await CreateOrganizationAsync(admin);
+        var (id, code) = await CreateOrganizationAsync(admin);
         await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/suspend", null));
         var suspended = await admin.GetAsync<OrganizationDetails>($"/api/v1/organizations/{id}");
         Assert.Equal(OrganizationState.Suspended, suspended.State);
         Assert.Null(suspended.Content);
         Assert.Empty(suspended.Administrators);
         Assert.Contains(suspended.RecentEvents, e => e.Action == AuditActions.OrganizationSuspended);
+
+        // The audit log of one trail: the organization's own entries and the platform's about it ("Увесь журнал").
+        var log = await admin.GetAsync<PagedResult<AuditEntryDto>>($"/api/v1/audit-entries?trail={code}&pageSize=100");
+        Assert.Contains(log.Items, e => e.Action == AuditActions.OrganizationSuspended && e.EntityId == id.ToString());
+        Assert.All(log.Items, e => Assert.True(e.EntityId == id.ToString() || e.OrganizationCode == code || e.Details?.StartsWith($"[{code}]", StringComparison.Ordinal) == true));
+        var orgLog = await admin.GetAsync<PagedResult<AuditEntryDto>>("/api/v1/audit-entries?trail=ORG&pageSize=100");
+        Assert.DoesNotContain(orgLog.Items, e => e.OrganizationCode is not null && e.OrganizationCode != "ORG");
+        Assert.DoesNotContain(orgLog.Items, e => e.EntityId == id.ToString());
+        var platformLog = await admin.GetAsync<PagedResult<AuditEntryDto>>("/api/v1/audit-entries?trail=platform&pageSize=100");
+        Assert.All(platformLog.Items, e => Assert.Null(e.OrganizationCode));
 
         using (var unknown = await admin.GetAsync($"/api/v1/organizations/{Guid.NewGuid()}"))
         {

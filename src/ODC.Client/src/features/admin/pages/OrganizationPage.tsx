@@ -423,19 +423,15 @@ function EventsCard({ organization }: PartProps) {
     return (
         <Card
             title={t`Останні події`}
-            subtitle={t`Записи журналу аудиту організації.`}
+            subtitle={t`Журнал аудиту організації та записи журналу платформи про неї.`}
             actions={
-                organization.content && (
-                    <ButtonLink to="/admin/audit" variant="ghost" size="sm" iconEnd={History}>
-                        {t`Увесь журнал`}
-                    </ButtonLink>
-                )
+                <ButtonLink to={`/admin/audit?trail=${organization.code}`} variant="ghost" size="sm" iconEnd={History}>
+                    {t`Увесь журнал`}
+                </ButtonLink>
             }
         >
             {organization.recentEvents.length === 0 ? (
-                <p className={[layout.textSm, layout.muted].join(" ")}>
-                    {organization.content ? t`Подій ще немає.` : t`Події з'являться, коли база організації буде доступна.`}
-                </p>
+                <p className={[layout.textSm, layout.muted].join(" ")}>{t`Подій ще немає.`}</p>
             ) : (
                 <List>
                     {organization.recentEvents.map((event) => {
