@@ -176,7 +176,11 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   the owner, the root unit, then `Active`; a failure removes it all. Renaming the root unit renames the organization; a
   unit never moves between organizations. The platform administrator suspends, resumes, deletes (a suspended one, the
   code typed again) and rotates the passwords on `/admin/organizations` (`Features/Admin/Organizations`, audited in the
-  platform's trail). A start finishes an interrupted creation or deletion.
+  platform's trail). `/admin/organizations/{id}` (`GetOrganization`) shows one in detail: the registry, the size of its
+  database (`pg_database_size`) and files (`StorageUsage`), and, for an active one with the latest schema, what its
+  database holds (read in a scope of that organization: counts, people with positions, the holders of `users.manage`,
+  its audit trail merged with the platform's entries about it); a suspended one shows its people from their accounts. A
+  start finishes an interrupted creation or deletion.
 - **PostgreSQL roles** (`OrganizationDatabaseAdmin`, with the master's account: `CREATEDB` + `CREATEROLE`):
   `<database>_owner` owns the database and runs the migrations and backups, `<database>_app` serves the requests (data
   only through default privileges, no DDL); `CONNECT` is revoked from `PUBLIC`. Passwords (256 bits) live in the

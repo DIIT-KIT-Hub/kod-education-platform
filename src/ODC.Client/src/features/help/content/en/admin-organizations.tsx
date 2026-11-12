@@ -1,3 +1,4 @@
+import adminOrganizationImage from "../../images/en/admin-organization.webp";
 import adminOrganizationsImage from "../../images/en/admin-organizations.webp";
 import { Access, Figure, Ref, Steps, Ui, Warning } from "../../components/Manual";
 
@@ -31,6 +32,47 @@ export function Content() {
                 page.
             </p>
             <Figure src={adminOrganizationsImage} alt="The Organizations page" caption="Every organization: state, database and actions." />
+            <h2>The page of an organization</h2>
+            <p>
+                Click the name of an organization to open its page. The buttons at the top are the same actions as in the list, and{" "}
+                <Ui>Go to the organization</Ui> opens the cabinet in it.
+            </p>
+            <ul>
+                <li>
+                    <strong>Key figures</strong>: employees, who signed in within the last 30 days, guests from other organizations, who has
+                    not activated the account yet, documents, units, news and chats. A card with an arrow opens that section in the
+                    organization itself.
+                </li>
+                <li>
+                    <Ui>Administrators</Ui>: the people who manage the organization's users (the administrator role or the “Manage users”
+                    permission).
+                </li>
+                <li>
+                    <Ui>Details</Ui>: the names, code and address of the organization, when it was created and changed, when the latest
+                    event happened.
+                </li>
+                <li>
+                    <Ui>Database and files</Ui>: the name and size of the database, the size and number of encrypted files, the PostgreSQL
+                    roles, the schema version and when it was updated.
+                </li>
+                <li>
+                    <Ui>People</Ui>: everyone who holds a position, with the position, unit, account state and last sign-in; with a search.
+                    Manage them with <Ui>Manage users</Ui> (the users page in the organization itself).
+                </li>
+                <li>
+                    <Ui>Latest events</Ui>: fresh entries of the organization's audit log and of the platform's log about it;{" "}
+                    <Ui>Documents by status</Ui>: how many drafts, documents in signing, signed, rejected and archived.
+                </li>
+            </ul>
+            <Figure
+                src={adminOrganizationImage}
+                alt="The page of an organization"
+                caption="Figures, administrators, database and people of an organization."
+            />
+            <p>
+                The database of a suspended organization is closed: people are shown from their accounts without positions, and the figures
+                of the database appear after it is resumed.
+            </p>
             <h2>A new organization</h2>
             <p>
                 The <Ui>New organization</Ui> button opens the unit form: choose a type marked as an organization and leave the parent unit

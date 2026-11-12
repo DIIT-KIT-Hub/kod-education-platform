@@ -4369,7 +4369,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrganizationDetails"];
+                    };
+                };
+            };
+        };
         put?: never;
         post?: never;
         delete: {
@@ -5762,6 +5783,125 @@ export interface components {
          * @enum {unknown}
          */
         OrganizationAccess: "Anonymous" | "Member" | "Platform" | "Guest" | "System";
+        /** @description What the database of an organization holds. */
+        OrganizationContent: {
+            /**
+             * Format: int32
+             * @description The units of its structure (the organization itself included).
+             */
+            units: number;
+            /**
+             * Format: int32
+             * @description All its documents.
+             */
+            documents: number;
+            /** @description Its documents by status (the status name → how many). */
+            documentsByStatus: {
+                [key: string]: number;
+            };
+            /**
+             * Format: int32
+             * @description Its news.
+             */
+            news: number;
+            /**
+             * Format: int32
+             * @description Its chats.
+             */
+            chats: number;
+            /**
+             * Format: int32
+             * @description Its people who signed in during the last 30 days.
+             */
+            activeLast30Days: number;
+            /**
+             * Format: int32
+             * @description Its people who have not activated their accounts yet.
+             */
+            awaitingActivation: number;
+            /**
+             * Format: int32
+             * @description Its blocked people.
+             */
+            blocked: number;
+            /**
+             * Format: date-time
+             * @description The newest entry of its audit trail.
+             */
+            lastActivityAt: null | string;
+        };
+        /**
+         * @description An organization as the platform administrator inspects it: the registry, its database and files, what it holds,
+         *     its administrators, its people and its latest events.
+         */
+        OrganizationDetails: {
+            /**
+             * Format: uuid
+             * @description The identifier.
+             */
+            id: string;
+            /** @description The code (its address is `/o/{code}`). */
+            code: string;
+            /** @description The name. */
+            name: string;
+            /** @description The abbreviation. */
+            shortName: null | string;
+            /** @description The state. */
+            state: components["schemas"]["OrganizationState"];
+            /**
+             * Format: date-time
+             * @description When it was created.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the registry entry last changed (a rename, a suspension, new passwords).
+             */
+            updatedAt: null | string;
+            /** @description Its database and files. */
+            storage: components["schemas"]["OrganizationStorage"];
+            /**
+             * Format: int32
+             * @description How many people hold a position there.
+             */
+            memberCount: number;
+            /**
+             * Format: int32
+             * @description How many people of other organizations take part there (signers, chat members).
+             */
+            guestCount: number;
+            content: null | components["schemas"]["OrganizationContent"];
+            /** @description The people who manage its users (an administrator's role or the permission). */
+            administrators: components["schemas"]["OrganizationPerson"][];
+            /** @description Its people by name, at most 500 (the users page of the organization lists them all). */
+            people: components["schemas"]["OrganizationPerson"][];
+            /** @description The latest entries of its audit trail. */
+            recentEvents: components["schemas"]["OrganizationEvent"][];
+        };
+        /** @description An entry of an organization's audit trail. */
+        OrganizationEvent: {
+            /**
+             * Format: uuid
+             * @description The identifier.
+             */
+            id: string;
+            /**
+             * Format: date-time
+             * @description When it happened.
+             */
+            occurredAt: string;
+            /** @description The action code. */
+            action: string;
+            /** @description Who did it. */
+            userName: null | string;
+            /**
+             * Format: uuid
+             * @description Their profile photo.
+             */
+            userPhotoId: null | string;
+            /** @description The description. */
+            details: null | string;
+        };
         /** @description An organization of the registry as the platform administrator sees it. */
         OrganizationListItem: {
             /**
@@ -5801,11 +5941,72 @@ export interface components {
             /** @description Whether its database has PostgreSQL roles of its own. */
             ownRoles: boolean;
         };
+        /** @description A person of an organization. */
+        OrganizationPerson: {
+            /**
+             * Format: uuid
+             * @description The account.
+             */
+            id: string;
+            /** @description The full name. */
+            fullName: string;
+            /** @description The e-mail address. */
+            email: string;
+            /**
+             * Format: uuid
+             * @description The profile photo.
+             */
+            photoId: null | string;
+            /** @description The primary position there (unknown while its database cannot be read). */
+            position: null | string;
+            /** @description The unit of that position. */
+            unit: null | string;
+            /** @description Whether the account is active. */
+            isActive: boolean;
+            /** @description Whether the account waits for its owner to activate it. */
+            awaitsActivation: boolean;
+            /**
+             * Format: date-time
+             * @description The last sign-in.
+             */
+            lastSignInAt: null | string;
+        };
         /**
          * @description Where an organization is in its life: only an active one answers requests.
          * @enum {unknown}
          */
         OrganizationState: "Creating" | "Active" | "Suspended" | "Deleting";
+        /** @description The database and the files of an organization. */
+        OrganizationStorage: {
+            /** @description The name of its database. */
+            databaseName: string;
+            /**
+             * Format: int64
+             * @description The size of its database in bytes, or `null` when unknown.
+             */
+            databaseSize: null | number;
+            /** @description The last migration of its database. */
+            schemaVersion: null | string;
+            /** @description Whether its database has the latest schema. */
+            isCurrent: boolean;
+            /**
+             * Format: date-time
+             * @description When its database was last migrated.
+             */
+            migratedAt: null | string;
+            /** @description Whether its database has PostgreSQL roles of its own. */
+            ownRoles: boolean;
+            /**
+             * Format: int64
+             * @description The size of its files in bytes (encrypted).
+             */
+            fileSize: number;
+            /**
+             * Format: int32
+             * @description How many files it keeps.
+             */
+            fileCount: number;
+        };
         /** @description An organization the signed-in user may open (the switcher, the labels of lists gathered from several organizations). */
         OrganizationSummary: {
             /**
@@ -7326,8 +7527,13 @@ export type NotificationDto = components['schemas']['NotificationDto'];
 export type NotificationKind = components['schemas']['NotificationKind'];
 export type OpenDirectChatRequest = components['schemas']['OpenDirectChatRequest'];
 export type OrganizationAccess = components['schemas']['OrganizationAccess'];
+export type OrganizationContent = components['schemas']['OrganizationContent'];
+export type OrganizationDetails = components['schemas']['OrganizationDetails'];
+export type OrganizationEvent = components['schemas']['OrganizationEvent'];
 export type OrganizationListItem = components['schemas']['OrganizationListItem'];
+export type OrganizationPerson = components['schemas']['OrganizationPerson'];
 export type OrganizationState = components['schemas']['OrganizationState'];
+export type OrganizationStorage = components['schemas']['OrganizationStorage'];
 export type OrganizationSummary = components['schemas']['OrganizationSummary'];
 export type PagedResultOfAuditEntryDto = components['schemas']['PagedResultOfAuditEntryDto'];
 export type PagedResultOfDocumentListItem = components['schemas']['PagedResultOfDocumentListItem'];

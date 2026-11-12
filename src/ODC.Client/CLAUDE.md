@@ -55,8 +55,11 @@ The auth context carries `organization` (the page's) and `organizations` (where 
 `Platform`); `useOrganization()` / `useOrganizationNames()` in `shared/session`. `OrganizationSwitcher` (app
 layout: a bar at the top of every page of the shell) shows the current organization (name, short name, code, how the
 user works there), switches by loading the cabinet again at the other address (`openInOrganization`: a fresh cache for
-another database) and leads a platform administrator to `/admin/organizations`. The manual's screenshots
-`organization-bar` and `admin-organizations` show them. Lists gathered from several organizations
+another database) and leads a platform administrator to `/admin/organizations` (`OrganizationsPage`: totals and the
+registry) and on to one organization (`OrganizationPage` at `/admin/organizations/:id`: figures, administrators, the
+registry, the database and files, its people with a search, its latest events). Both share the actions and the deletion
+dialog through `useOrganizationActions` (`features/admin/components/OrganizationActions`). The manual's screenshots
+`organization-bar`, `admin-organizations` and `admin-organization` show them. Lists gathered from several organizations
 (notifications, the home page, chats, news of the whole cabinet) carry `organizationCode`: `linkTo` /
 `OrganizationLink` open an item of another organization with a full load there, and calls about such an item pass
 `baseUrl: organizationApi(code)` (notifications). The unread count of a live notification is that of its organization

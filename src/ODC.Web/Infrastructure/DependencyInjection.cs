@@ -120,6 +120,7 @@ public static class DependencyInjection
             services.AddScoped<IAuditLogger, AuditLogger>();
             services.AddScoped<DatabaseInitializer>();
             services.AddScoped<IFileStorage, LocalFileStorage>();
+            services.AddSingleton<StorageUsage>();
             services.AddSingleton<IUserSpreadsheet, UserSpreadsheet>();
             services.AddSingleton<IMarkdownRenderer, MarkdigRenderer>();
             services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();

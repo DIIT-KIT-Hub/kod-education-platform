@@ -365,6 +365,7 @@ async function prepare(page) {
     const units = await page.api("GET", "/api/v1/organization-units/list?page=1&pageSize=5");
     const users = await page.api("GET", "/api/v1/users?page=1&pageSize=5");
     const roles = await page.api("GET", "/api/v1/roles?Page=1&PageSize=20");
+    const organizations = await page.api("GET", "/api/v1/organizations");
     return {
         documentId,
         chatId: chat.id,
@@ -373,6 +374,7 @@ async function prepare(page) {
         unitId: (units.items ?? units)[0]?.id,
         userId: users.items.find((user) => user.id !== me.id)?.id ?? me.id,
         roleId: (roles.items ?? roles)[0]?.id,
+        organizationId: organizations[0]?.id,
     };
 }
 
@@ -447,6 +449,11 @@ function shots(ids) {
         { name: "admin-unit-types", path: "/admin/unit-types", ready: { uk: "Типи підрозділів", en: "Unit types" } },
         { name: "admin-audit", path: "/admin/audit", ready: { uk: "Журнал аудиту", en: "Audit log" } },
         { name: "admin-organizations", path: "/admin/organizations", ready: { uk: "odc_", en: "odc_" } },
+        {
+            name: "admin-organization",
+            path: `/admin/organizations/${ids.organizationId}`,
+            ready: { uk: "Останні події", en: "Latest events" },
+        },
         { name: "organization-bar", path: "/", ready: { uk: "Усі організації", en: "All organizations" }, crop: "#main > div > section" },
     ];
 }

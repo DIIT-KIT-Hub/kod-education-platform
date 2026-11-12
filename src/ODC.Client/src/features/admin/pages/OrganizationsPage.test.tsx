@@ -59,6 +59,20 @@ describe("OrganizationsPage", () => {
         expect(within(suspended).getByText("Призупинена")).toBeInTheDocument();
         expect(within(suspended).getByRole("button", { name: "Відновити" })).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Нова організація" })).toHaveAttribute("href", "/admin/units/new");
+        expect(within(org).getByRole("link", { name: "Перша організація" })).toHaveAttribute("href", "/admin/organizations/o-1");
+        expect(within(org).getByText(/листопада 2026/)).toBeInTheDocument();
+    });
+
+    it("sums up the registry", async () => {
+        mockApi("get", "/api/v1/organizations", [makeOrganization(), fund]);
+        renderPage(<OrganizationsPage />, { path: "/admin/organizations" });
+
+        await rowOf("Фонд");
+        const figure = (label: string) => screen.getByText(label).parentElement as HTMLElement;
+        expect(within(figure("Організацій")).getByText("2")).toBeInTheDocument();
+        expect(within(figure("Працюють")).getByText("1")).toBeInTheDocument();
+        expect(within(figure("Призупинено")).getByText("1")).toBeInTheDocument();
+        expect(within(figure("Працівників разом")).getByText("15")).toBeInTheDocument();
     });
 
     it("suspends an organization after a confirmation", async () => {

@@ -60,6 +60,8 @@ export const adminKeys = {
     importRoles: ["admin", "import-roles"] as const,
     audit: (filters: AuditFilters) => ["admin", "audit", filters] as const,
     organizations: ["admin", "organizations"] as const,
+    organizationDetails: ["admin", "organization"] as const,
+    organization: (id: string) => ["admin", "organization", id] as const,
 };
 
 /**
@@ -273,6 +275,19 @@ export const organizationsQuery = queryOptions({
     queryKey: adminKeys.organizations,
     queryFn: ({ signal }) => unwrap(api.GET("/api/v1/organizations", { signal })),
 });
+
+/**
+ * One organization in detail (platform administrators); an unknown one is shown as such by the page.
+ * @param id The organization.
+ * @returns The query.
+ */
+export function organizationQuery(id: string) {
+    return queryOptions({
+        queryKey: adminKeys.organization(id),
+        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/organizations/{id}", { signal, params: { path: { id } } })),
+        meta: { loadErrors: "refusal-is-content" },
+    });
+}
 
 export const adminApi = {
     createUnit: async (command: SaveUnitCommand) => createdId(await unwrap(api.POST("/api/v1/organization-units", { body: command }))),

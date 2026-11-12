@@ -55,11 +55,12 @@ public sealed class TenancyArchitectureTests
     public void Organization_files_are_stored_only_through_the_storage()
     {
         // The private folder is reached through LocalFileStorage / LocalMediaStorage (encrypted, per owner); the lifecycle
-        // and the backups move whole organization folders.
+        // and the backups move whole organization folders; the usage adds up their sizes.
         string[] allowed =
         [
             Path.Combine("Infrastructure", "Files", "LocalFileStorage.cs"),
             Path.Combine("Infrastructure", "Files", "StorageOptions.cs"),
+            Path.Combine("Infrastructure", "Files", "StorageUsage.cs"),
             Path.Combine("Infrastructure", "Media", "LocalMediaStorage.cs"),
             Path.Combine("Infrastructure", "Tenancy", "OrganizationProvisioning.cs"),
             Path.Combine("Infrastructure", "Tenancy", "OrganizationBackups.cs"),

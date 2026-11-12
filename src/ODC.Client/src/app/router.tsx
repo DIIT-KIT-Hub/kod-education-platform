@@ -294,6 +294,13 @@ export const router = createBrowserRouter(
                                             }),
                                         },
                                         {
+                                            path: "organizations/:id",
+                                            loader: requirePermission(Permissions.administrationAll),
+                                            lazy: async () => ({
+                                                Component: (await import("@/features/admin/pages/OrganizationPage")).OrganizationPage,
+                                            }),
+                                        },
+                                        {
                                             path: "roles",
                                             loader: requirePermission(Permissions.rolesManage),
                                             lazy: async () => ({ Component: (await import("@/features/admin/pages/RolesPage")).RolesPage }),

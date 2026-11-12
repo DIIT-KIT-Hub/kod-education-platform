@@ -56,6 +56,11 @@ msgstr "{0} are typing…"
 msgid "{0} та ще {rest}"
 msgstr "{0} and {rest} more"
 
+#. placeholder {0}: formatNumber(organization.storage.fileCount)
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "{0} шт."
+msgstr "{0} files"
+
 #. placeholder {0}: quoted[0]
 #. placeholder {1}: quoted[1]
 #. placeholder {2}: quoted.length - 2
@@ -143,6 +148,10 @@ msgstr "2FA not set up"
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "2FA увімкнено"
 msgstr "2FA enabled"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "AES-256-GCM, власний ключ організації"
+msgstr "AES-256-GCM, a key of the organization's own"
 
 #: src/shared/signing/formats.ts
 msgid "B-B — базовий"
@@ -258,9 +267,14 @@ msgstr "Author of the post"
 msgid "Адміністратор платформи"
 msgstr "Platform administrator"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Адміністратори"
+msgstr "Administrators"
+
 #: src/app/layout/navigation.ts
 #: src/features/admin/pages/AdminPage.tsx
 #: src/features/admin/pages/AuditPage.tsx
+#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx
 #: src/features/admin/pages/RoleEditorPage.tsx
 #: src/features/admin/pages/RolesPage.tsx
@@ -286,6 +300,10 @@ msgstr "Administration"
 msgctxt "help"
 msgid "Адміністрування в межах організацій"
 msgstr "Administration within organizations"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Адреса"
+msgstr "Address"
 
 #: src/features/chats/components/Composer.tsx
 #: src/features/news/components/RichTextEditor.tsx
@@ -316,6 +334,7 @@ msgctxt "help"
 msgid "Активація облікового запису, двофакторна автентифікація, резервні коди, паролі та вихід із системи."
 msgstr "Account activation, two-factor authentication, recovery codes, passwords and signing out."
 
+#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/UnitEditorPage.tsx
 #: src/features/admin/pages/UnitsPage.tsx
 #: src/features/admin/pages/UserEditorPage.tsx
@@ -330,6 +349,10 @@ msgstr "Active"
 #: src/features/auth/pages/LoginPage.tsx
 msgid "Активувати"
 msgstr "Activate"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Актуальна"
+msgstr "Up to date"
 
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Анонс"
@@ -352,13 +375,22 @@ msgstr "Archiving and deleting"
 msgid "Аудит"
 msgstr "Audit"
 
+#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx
 msgid "База даних"
 msgstr "Database"
 
-#: src/features/admin/pages/OrganizationsPage.tsx
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "База даних і файли"
+msgstr "Database and files"
+
+#: src/features/admin/components/OrganizationStateBadge.tsx
 msgid "База не оновлена"
 msgstr "Database not up to date"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "База організації не оновлена до поточної схеми, тому організація не відповідає на запити. Перезапустіть сервер або виконайте команду migrate (README, «Бази організацій: обслуговування»)."
+msgstr "The organization's database has not been updated to the current schema, so the organization answers no requests. Restart the server or run the migrate command (README, “Organization databases: maintenance”)."
 
 #: src/features/admin/pages/AdminPage.tsx
 msgid "Бази організацій: стан, призупинення, видалення, паролі."
@@ -417,7 +449,7 @@ msgctxt "audit"
 msgid "Блокування після спроб входу"
 msgstr "Locked out after failed sign-ins"
 
-#: src/features/admin/pages/OrganizationsPage.tsx
+#: src/features/admin/components/OrganizationActions.tsx
 msgid "Буде видалено базу даних організації, її ролі PostgreSQL, файли та ключ шифрування, а також членства людей у ній. Повернути їх можна лише з резервної копії оператора."
 msgstr "The organization's database, its PostgreSQL roles, files and encryption key will be deleted, together with people's memberships in it. They can only be brought back from the operator's backup."
 
@@ -436,6 +468,10 @@ msgstr "Archive"
 #: src/shared/i18n/display.ts
 msgid "В архіві"
 msgstr "Archived"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "В організації немає власного адміністратора: нею керують адміністратори платформи."
+msgstr "The organization has no administrator of its own: the platform administrators manage it."
 
 #: src/shared/i18n/display.ts
 msgid "В роботі"
@@ -470,7 +506,7 @@ msgid "Введіть код із листа"
 msgstr "Enter the code from the e-mail"
 
 #. placeholder {0}: organization?.code ?? ""
-#: src/features/admin/pages/OrganizationsPage.tsx
+#: src/features/admin/components/OrganizationActions.tsx
 msgid "Введіть код організації ({0})"
 msgstr "Type the organization's code ({0})"
 
@@ -553,7 +589,7 @@ msgctxt "help"
 msgid "Видалення чатів і повідомлень"
 msgstr "Deleting chats and messages"
 
-#: src/features/admin/pages/OrganizationsPage.tsx
+#: src/features/admin/components/OrganizationActions.tsx
 #: src/features/admin/pages/RoleEditorPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 #: src/features/chats/components/MembersDialog.tsx
@@ -577,11 +613,11 @@ msgstr "Delete the document permanently?"
 msgid "Видалити коментар?"
 msgstr "Delete the comment?"
 
-#: src/features/admin/pages/OrganizationsPage.tsx
+#: src/features/admin/components/OrganizationActions.tsx
 msgid "Видалити назавжди"
 msgstr "Delete for good"
 
-#: src/features/admin/pages/OrganizationsPage.tsx
+#: src/features/admin/components/OrganizationActions.tsx
 msgid "Видалити організацію назавжди?"
 msgstr "Delete the organization for good?"
 
@@ -790,7 +826,7 @@ msgstr "Decline"
 msgid "Відмову зафіксовано"
 msgstr "Decline recorded"
 
-#: src/features/admin/pages/OrganizationsPage.tsx
+#: src/features/admin/components/OrganizationActions.tsx
 msgid "Відновити"
 msgstr "Resume"
 
@@ -799,6 +835,7 @@ msgctxt "audit"
 msgid "Відновлення організації"
 msgstr "Organization resumed"
 
+#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "Відомості"
@@ -954,6 +991,10 @@ msgstr "Custom"
 msgid "Власник"
 msgstr "Owner"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Власні (власник і застосунок)"
+msgstr "Its own (owner and application)"
+
 #: src/features/admin/pages/OrganizationsPage.tsx
 msgid "Власні ролі PostgreSQL"
 msgstr "Own PostgreSQL roles"
@@ -1017,6 +1058,14 @@ msgstr "Sign-ins on other devices have ended"
 msgid "Входи, зміни прав, підписання документів."
 msgstr "Sign-ins, permission changes, document signing."
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Входили за 30 днів"
+msgstr "Signed in within 30 days"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Входів не було"
+msgstr "Never signed in"
+
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Галерея фото"
 msgstr "Photo gallery"
@@ -1038,6 +1087,10 @@ msgstr "Home page"
 #: src/app/layout/AppShell.tsx
 msgid "Головне меню"
 msgstr "Main menu"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Гостей з інших організацій"
+msgstr "Guests from other organizations"
 
 #: src/features/chats/display.ts
 msgid "Груповий чат"
@@ -1133,6 +1186,10 @@ msgstr "Back to news"
 msgid "До огляду довідки"
 msgstr "To the help overview"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "До організацій"
+msgstr "To organizations"
+
 #: src/features/chats/components/Composer.tsx
 msgid "До повідомлення можна додати не більше {maxFiles} файлів."
 msgstr "A message can have at most {maxFiles} files."
@@ -1207,6 +1264,10 @@ msgstr "Add signers in the required order."
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "Додайте подробиці або дайте відповідь…"
 msgstr "Add details or answer…"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Додайте працівників на сторінці користувачів організації."
+msgstr "Add employees on the organization's users page."
 
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/auth/pages/PhotoPage.tsx
@@ -1368,6 +1429,10 @@ msgctxt "help"
 msgid "Документи"
 msgstr "Documents"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Документи за станом"
+msgstr "Documents by status"
+
 #: src/features/home/HomePage.tsx
 msgid "Документи, де зараз Ваша черга"
 msgstr "Documents where it's your turn"
@@ -1375,6 +1440,10 @@ msgstr "Documents where it's your turn"
 #: src/features/home/HomePage.tsx
 msgid "Документи, які очікують на Ваш підпис, новини організації та швидкий доступ до сервісів — в одному місці."
 msgstr "Documents awaiting your signature, organization news and quick access to services — all in one place."
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Документів"
+msgstr "Documents"
 
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Документів не знайдено"
@@ -1504,6 +1573,7 @@ msgstr "Too many attempts"
 msgid "Заблоковані"
 msgstr "Blocked"
 
+#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/admin/pages/UsersPage.tsx
 msgid "Заблоковано"
@@ -1649,6 +1719,10 @@ msgstr "Replace file"
 msgid "Запам'ятати мене на цьому пристрої"
 msgstr "Remember me on this device"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Записи журналу аудиту організації."
+msgstr "Entries of the organization's audit log."
+
 #: src/shared/i18n/display.ts
 msgid "Запитання"
 msgstr "Question"
@@ -1667,7 +1741,7 @@ msgstr "Invitation sent to {0}."
 msgid "Застосувати"
 msgstr "Apply"
 
-#: src/features/admin/pages/OrganizationsPage.tsx
+#: src/features/admin/components/OrganizationActions.tsx
 msgid "Застосунок одразу почне користуватися новими."
 msgstr "The application starts using the new ones at once."
 
@@ -1854,6 +1928,7 @@ msgstr "Unit type changed"
 msgid "змінено"
 msgstr "edited"
 
+#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/news/pages/NewsManagePage.tsx
 msgid "Змінено"
 msgstr "Modified"
@@ -1885,12 +1960,12 @@ msgstr "Changed your phone? Ask an administrator to reset the authenticator — 
 msgid "Змінити"
 msgstr "Edit"
 
-#: src/features/admin/pages/OrganizationsPage.tsx
+#: src/features/admin/components/OrganizationActions.tsx
 msgid "Змінити паролі"
 msgstr "Change passwords"
 
 #. placeholder {0}: organization.name
-#: src/features/admin/pages/OrganizationsPage.tsx
+#: src/features/admin/components/OrganizationActions.tsx
 msgid "Змінити паролі бази «{0}»?"
 msgstr "Change the database passwords of “{0}”?"
 
@@ -1909,6 +1984,10 @@ msgstr "Change theme"
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Змінити фото"
 msgstr "Change photo"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Змініть запит."
+msgstr "Change the search."
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Змініть файл, реквізити або маршрут і збережіть документ або надішліть його на підпис."
@@ -2125,9 +2204,17 @@ msgctxt "help"
 msgid "Керування публікаціями"
 msgstr "Managing posts"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Керувати користувачами"
+msgstr "Manage users"
+
 #: src/features/structure/pages/StructurePage.tsx
 msgid "Керувати структурою"
 msgstr "Manage structure"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Керують користувачами організації: роль адміністратора або дозвіл «Керування користувачами»."
+msgstr "They manage the organization's users: the administrator role or the “Manage users” permission."
 
 #: src/features/help/contents.ts
 msgctxt "help"
@@ -2155,6 +2242,7 @@ msgctxt "help"
 msgid "Ключі та надавачі"
 msgstr "Keys and providers"
 
+#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx
 #: src/features/admin/pages/RoleEditorPage.tsx
 #: src/features/admin/pages/RolesPage.tsx
@@ -2217,8 +2305,8 @@ msgid "кодів залишилось"
 msgstr "codes left"
 
 #: src/features/admin/pages/OrganizationsPage.tsx
-msgid "Кожна організація має власну базу даних, ролі PostgreSQL і ключ шифрування файлів."
-msgstr "Every organization has its own database, PostgreSQL roles and file encryption key."
+msgid "Кожна організація має власну базу даних, ролі PostgreSQL і ключ шифрування файлів. Відкрийте організацію, щоб побачити її людей, адміністраторів, дані й останні події."
+msgstr "Every organization has its own database, PostgreSQL roles and file encryption key. Open an organization to see its people, administrators, data and latest events."
 
 #: src/features/auth/pages/PhotoPage.tsx
 msgid "Колеги бачать Ваше фото в документах, новинах і структурі. Без фото кабінетом користуватися не можна."
@@ -2403,6 +2491,22 @@ msgstr "Only units of organizations whose structure you manage."
 msgid "Любов"
 msgstr "Love"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Людей ще немає"
+msgstr "No people yet"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Люди"
+msgstr "People"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Люди організації"
+msgstr "People of the organization"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Людина"
+msgstr "Person"
+
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Малий заголовок"
 msgstr "Small heading"
@@ -2469,6 +2573,10 @@ msgstr "You may have been removed from the chat, or it was deleted."
 #: src/features/news/pages/ArticlePage.tsx
 msgid "Можливо, її було видалено або знято з публікації."
 msgstr "It may have been deleted or unpublished."
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Можливо, її видалено."
+msgstr "It may have been deleted."
 
 #: src/app/pages/NotFoundPage.tsx
 msgid "Можливо, посилання застаріло або сторінку перенесено."
@@ -2718,7 +2826,11 @@ msgstr "Next year"
 msgid "Натисніть або перетягніть інше фото, щоб замінити."
 msgstr "Click or drop another photo to replace it."
 
-#: src/features/admin/pages/OrganizationsPage.tsx
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Не активували запис"
+msgstr "Not activated"
+
+#: src/features/admin/components/OrganizationActions.tsx
 msgid "Не вдалося видалити організацію."
 msgstr "Could not delete the organization."
 
@@ -2738,7 +2850,7 @@ msgstr "Could not leave the chat."
 msgid "Не вдалося вийти. Спробуйте ще раз."
 msgstr "Could not sign out. Try again."
 
-#: src/features/admin/pages/OrganizationsPage.tsx
+#: src/features/admin/components/OrganizationActions.tsx
 #: src/features/admin/pages/RoleEditorPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 #: src/features/admin/pages/UserEditorPage.tsx
@@ -2901,6 +3013,10 @@ msgstr "Could not forward the message."
 msgid "Не вдалося почати чат."
 msgstr "Could not start the chat."
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Не вдалося прочитати базу організації. Подробиці — у журналі сервера."
+msgstr "The organization's database could not be read. See the server log for details."
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не вдалося розпочати підписання."
 msgstr "Could not start signing."
@@ -3041,6 +3157,10 @@ msgstr "Move down"
 msgid "Низький"
 msgstr "Low"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Нікого не знайдено"
+msgstr "Nobody found"
+
 #: src/features/chats/components/PeoplePicker.tsx
 msgid "Нікого не знайдено."
 msgstr "Nobody found."
@@ -3171,6 +3291,10 @@ msgstr "New file · {0}"
 msgid "Новий чат"
 msgstr "New chat"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Новин"
+msgstr "News"
+
 #: src/features/news/pages/NewsPage.tsx
 msgid "Новин не знайдено"
 msgstr "No news found"
@@ -3243,7 +3367,7 @@ msgstr "New codes"
 msgid "Нові коди — збережіть їх зараз, вони більше не відображатимуться:"
 msgstr "New codes — save them now, they will not be shown again:"
 
-#: src/features/admin/pages/OrganizationsPage.tsx
+#: src/features/admin/components/OrganizationActions.tsx
 msgid "Нові паролі бази"
 msgstr "New database passwords"
 
@@ -3363,6 +3487,7 @@ msgstr "Account blocked."
 msgid "Обліковий запис кількох організацій"
 msgstr "Account in several organizations"
 
+#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx
 msgid "Обліковий запис майстер-бази"
 msgstr "Master database account"
@@ -3431,6 +3556,7 @@ msgstr "separate from the data (detached)"
 msgid "Оновити"
 msgstr "Reload"
 
+#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/UsersImportPage.tsx
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 #: src/features/tickets/pages/TicketsPage.tsx
@@ -3484,6 +3610,7 @@ msgid "Опубліковано"
 msgstr "Published"
 
 #: src/features/admin/pages/AdminPage.tsx
+#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx
 msgid "Організації"
 msgstr "Organizations"
@@ -3524,18 +3651,30 @@ msgid "Організації: перемикач і робота в кільк�
 msgstr "Organizations: the switcher and work in several organizations"
 
 #: src/features/admin/pages/OrganizationsPage.tsx
+msgid "Організацій"
+msgstr "Organizations"
+
+#: src/features/admin/pages/OrganizationsPage.tsx
 msgid "Організацій ще немає"
 msgstr "No organizations yet"
 
 #. placeholder {0}: organization.name
-#: src/features/admin/pages/OrganizationsPage.tsx
+#: src/features/admin/components/OrganizationActions.tsx
 msgid "Організацію «{0}» видалено."
 msgstr "The organization “{0}” was deleted."
 
 #. placeholder {0}: organization.name
-#: src/features/admin/pages/OrganizationsPage.tsx
+#: src/features/admin/components/OrganizationActions.tsx
 msgid "Організацію «{0}» призупинено."
 msgstr "The organization “{0}” was suspended."
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Організацію не знайдено"
+msgstr "Organization not found"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Організацію призупинено: вона не відповідає на запити, а її база закрита для застосунку. Люди показані з їхніх облікових записів, без посад; кількість документів, новин і подій з'явиться після відновлення."
+msgstr "The organization is suspended: it answers no requests and its database is closed to the application. People are shown from their accounts, without positions; the numbers of documents, news and events appear after it is resumed."
 
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "організація"
@@ -3543,6 +3682,7 @@ msgstr "organization"
 
 #: src/app/layout/navigation.ts
 #: src/app/layout/OrganizationSwitcher.tsx
+#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx
 #: src/features/admin/pages/UnitsPage.tsx
 #: src/features/admin/pages/UnitTypesPage.tsx
@@ -3553,7 +3693,7 @@ msgid "Організація"
 msgstr "Organization"
 
 #. placeholder {0}: organization.name
-#: src/features/admin/pages/OrganizationsPage.tsx
+#: src/features/admin/components/OrganizationActions.tsx
 msgid "Організація «{0}» знову працює."
 msgstr "The organization “{0}” works again."
 
@@ -3561,9 +3701,13 @@ msgstr "The organization “{0}” works again."
 msgid "Організація верхнього рівня"
 msgstr "Top-level organization"
 
-#: src/features/admin/pages/OrganizationsPage.tsx
+#: src/features/admin/components/OrganizationActions.tsx
 msgid "Організація перестане відповідати на запити, а люди, які працюють лише в ній, вийдуть з системи. Дані збережуться."
 msgstr "The organization stops answering requests, and the people who work only there are signed out. The data is kept."
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Організація створюється або видаляється: сервер завершить це під час наступного запуску."
+msgstr "The organization is being created or deleted: the server finishes this at its next start."
 
 #. placeholder {0}: unit.organization.name
 #: src/features/structure/pages/UnitPage.tsx
@@ -3611,6 +3755,11 @@ msgstr "One-to-one and group chats with colleagues in real time: messages, forma
 msgid "Останні оголошення"
 msgstr "Latest announcements"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Останні події"
+msgstr "Latest events"
+
+#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/admin/pages/UsersPage.tsx
 msgid "Останній вхід"
@@ -3641,6 +3790,10 @@ msgstr "The latest signed version of the document does not match the system's re
 msgid "Остання підписана версія містить інший документ. Підписання зупинено."
 msgstr "The latest signed version contains a different document. Signing stopped."
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Остання подія"
+msgstr "Latest event"
+
 #: src/features/chats/components/MembersDialog.tsx
 #: src/shared/ui/DatePicker.tsx
 msgid "Очистити"
@@ -3654,6 +3807,7 @@ msgstr "Clear history"
 msgid "Очистити історію?"
 msgstr "Clear the history?"
 
+#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/admin/pages/UsersPage.tsx
 msgid "Очікує активації"
@@ -3699,7 +3853,7 @@ msgid "Параметри"
 msgstr "Parameters"
 
 #. placeholder {0}: organization.name
-#: src/features/admin/pages/OrganizationsPage.tsx
+#: src/features/admin/components/OrganizationActions.tsx
 msgid "Паролі бази «{0}» змінено."
 msgstr "The database passwords of “{0}” were changed."
 
@@ -3816,6 +3970,10 @@ msgstr "View"
 #: src/features/chats/components/MessageItem.tsx
 msgid "Переглянуто"
 msgstr "Seen"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Перейти в організацію"
+msgstr "Go to the organization"
 
 #: src/app/layout/AppShell.tsx
 msgid "Перейти до змісту"
@@ -4058,6 +4216,7 @@ msgstr "Units"
 msgid "Підрозділи цього типу можуть стояти на верхньому рівні структури й обмежують дозвіл «Документи організації». Підходить для компанії, установи, навчального чи медичного закладу, фонду, дочірнього підприємства."
 msgstr "Units of this type can sit at the top level of the structure and scope the “Organization documents” permission. Suitable for a company, institution, school, hospital, foundation or subsidiary."
 
+#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/UnitTypesPage.tsx
 msgid "Підрозділів"
 msgstr "Units"
@@ -4195,6 +4354,7 @@ msgstr "No messages yet"
 msgid "Повідомте про помилку, запропонуйте покращення або поставте запитання — відповідь прийде сюди й у сповіщення."
 msgstr "Report a bug, suggest an improvement or ask a question — the answer comes here and in a notification."
 
+#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Повна назва"
 msgstr "Full name"
@@ -4211,9 +4371,17 @@ msgstr "Confirm new password"
 msgid "Повторіть пароль"
 msgstr "Confirm password"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Події з'являться, коли база організації буде доступна."
+msgstr "Events appear when the organization's database is available."
+
 #: src/features/admin/pages/AuditPage.tsx
 msgid "Подій не знайдено"
 msgstr "No events found"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Подій ще немає."
+msgstr "No events yet."
 
 #: src/features/admin/pages/AuditPage.tsx
 #: src/shared/i18n/display.ts
@@ -4235,6 +4403,12 @@ msgstr "Timestamp"
 #: src/features/admin/pages/RoleEditorPage.tsx
 msgid "Позначте дозволи, які надає роль."
 msgstr "Select the permissions this role grants."
+
+#. placeholder {0}: formatNumber(organization.people.length)
+#. placeholder {1}: formatNumber(organization.memberCount)
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Показано {0} з {1} за прізвищем."
+msgstr "Showing {0} of {1} by last name."
 
 #: src/features/notifications/pages/NotificationsPage.tsx
 #: src/features/tickets/pages/TicketsAdminPage.tsx
@@ -4347,6 +4521,7 @@ msgstr "Order in lists"
 msgid "Посад не призначено"
 msgstr "No positions assigned"
 
+#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/UsersPage.tsx
 #: src/features/structure/pages/UnitPage.tsx
 #: src/shared/signing/KeyPanel.tsx
@@ -4408,6 +4583,10 @@ msgstr "Current file · {0}"
 msgid "потребує агента ІІТ"
 msgstr "requires the IIT agent"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Потребує оновлення"
+msgstr "Needs an update"
+
 #: src/shared/signing/KeyPanel.tsx
 msgid "потребує сервісу надавача"
 msgstr "requires a provider service"
@@ -4449,6 +4628,10 @@ msgstr "E-mail"
 msgid "Пошту підтверджено. Пароль знатимете лише Ви: адміністратори його не бачать."
 msgstr "E-mail confirmed. Only you will know the password: administrators never see it."
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Пошук за ім'ям, поштою або посадою"
+msgstr "Search by name, e-mail or position"
+
 #: src/features/structure/pages/UnitPage.tsx
 msgid "Пошук працівника"
 msgstr "Search staff"
@@ -4485,6 +4668,7 @@ msgstr "Staff"
 msgid "Працівники підрозділу"
 msgstr "Unit staff"
 
+#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx
 #: src/features/admin/pages/UnitsPage.tsx
 #: src/features/structure/components/UnitTree.tsx
@@ -4499,6 +4683,10 @@ msgstr "Employees with this role are listed first among the unit's staff, marked
 msgid "Працівників не знайдено"
 msgstr "No staff found"
 
+#: src/features/admin/pages/OrganizationsPage.tsx
+msgid "Працівників разом"
+msgstr "Employees in total"
+
 #. placeholder {0}: child.staffCount
 #: src/features/structure/pages/UnitPage.tsx
 msgid "працівників: {0}"
@@ -4508,6 +4696,10 @@ msgstr "staff: {0}"
 msgctxt "organization-state"
 msgid "Працює"
 msgstr "Active"
+
+#: src/features/admin/pages/OrganizationsPage.tsx
+msgid "Працюють"
+msgstr "Working"
 
 #: src/features/chats/components/MessageItem.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
@@ -4562,11 +4754,15 @@ msgid "Призупинення організації"
 msgstr "Organization suspended"
 
 #: src/features/admin/pages/OrganizationsPage.tsx
+msgid "Призупинено"
+msgstr "Suspended"
+
+#: src/features/admin/components/OrganizationActions.tsx
 msgid "Призупинити"
 msgstr "Suspend"
 
 #. placeholder {0}: organization.name
-#: src/features/admin/pages/OrganizationsPage.tsx
+#: src/features/admin/components/OrganizationActions.tsx
 msgid "Призупинити «{0}»?"
 msgstr "Suspend “{0}”?"
 
@@ -4818,6 +5014,10 @@ msgstr "Profile sections"
 msgid "Розділювач"
 msgstr "Divider"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Розмір бази"
+msgstr "Database size"
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Розмір файлу не може перевищувати 25 МБ."
 msgstr "The file size cannot exceed 25 MB."
@@ -4836,6 +5036,10 @@ msgstr "No roles found"
 #: src/shared/i18n/display.ts
 msgid "Ролі"
 msgstr "Roles"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Ролі PostgreSQL"
+msgstr "PostgreSQL roles"
 
 #: src/features/admin/pages/AdminPage.tsx
 #: src/features/admin/pages/RolesPage.tsx
@@ -4919,6 +5123,10 @@ msgstr "The key certificate has been revoked (it is on the revocation list)."
 msgid "Сесії завершено."
 msgstr "Sessions signed out."
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Система"
+msgstr "System"
+
 #: src/features/admin/pages/RolesPage.tsx
 msgid "Системна"
 msgstr "System"
@@ -4931,7 +5139,7 @@ msgstr "The system administrator always has all permissions."
 msgid "Скасовано."
 msgstr "Cancelled."
 
-#: src/features/admin/pages/OrganizationsPage.tsx
+#: src/features/admin/components/OrganizationActions.tsx
 #: src/features/chats/components/Composer.tsx
 #: src/features/chats/components/NewChatDialog.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
@@ -4984,6 +5192,7 @@ msgstr "Copy"
 msgid "Скопіювати коди"
 msgstr "Copy codes"
 
+#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Скорочена назва"
 msgstr "Short name"
@@ -5005,6 +5214,10 @@ msgstr "Funny"
 #: src/shared/ui/DataGrid.tsx
 msgid "Сортувати"
 msgstr "Sort"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Список з'явиться, коли база організації буде доступна."
+msgstr "The list appears when the organization's database is available."
 
 #: src/features/help/contents.ts
 msgctxt "help"
@@ -5059,6 +5272,7 @@ msgstr "Try another name or code."
 msgid "Сталася помилка"
 msgstr "Something went wrong"
 
+#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx
 #: src/features/tickets/pages/TicketPage.tsx
 #: src/features/tickets/pages/TicketsAdminPage.tsx
@@ -5133,6 +5347,8 @@ msgctxt "help"
 msgid "Створення та редагування публікації"
 msgstr "Creating and editing a post"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+#: src/features/admin/pages/OrganizationsPage.tsx
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/admin/pages/UsersImportPage.tsx
 #: src/features/documents/pages/DocumentPage.tsx
@@ -5250,6 +5466,10 @@ msgstr "Sad"
 #: src/features/help/pages/HelpTopicPage.tsx
 msgid "Сусідні сторінки"
 msgstr "Neighbouring pages"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Схема"
+msgstr "Schema"
 
 #: src/shared/ui/PasswordInput.tsx
 msgid "Сховати пароль"
@@ -5405,6 +5625,10 @@ msgstr "No signatures found in the file."
 msgid "У цьому PDF немає підписів. Якщо файл завантажено з картки документа, візьміть підписаний PDF у розділі «Підписи», а не оригінал документа."
 msgstr "This PDF has no signatures. If you downloaded it from a document card, take the signed PDF from the “Signatures” section, not the original document."
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Увесь журнал"
+msgstr "The whole log"
+
 #: src/features/news/pages/NewsManagePage.tsx
 msgid "Увесь кабінет"
 msgstr "Entire cabinet"
@@ -5504,6 +5728,10 @@ msgstr "All statuses"
 msgid "Усі типи"
 msgstr "All types"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Усі, хто обіймає посаду в організації."
+msgstr "Everyone who holds a position in the organization."
+
 #: src/features/chats/components/Conversation.tsx
 msgid "Учасники"
 msgstr "Members"
@@ -5567,6 +5795,7 @@ msgstr "Signature file"
 msgid "файл підпису поруч із документом"
 msgstr "signature file next to the document"
 
+#: src/features/admin/pages/OrganizationPage.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "Файли"
 msgstr "Files"
@@ -5763,6 +5992,10 @@ msgctxt "help"
 msgid "Чати"
 msgstr "Chats"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Чатів"
+msgstr "Chats"
+
 #: src/features/chats/components/ChatList.tsx
 msgid "Чатів ще немає"
 msgstr "No chats yet"
@@ -5806,6 +6039,10 @@ msgstr "Preparing the template for download."
 #: src/app/layout/AppShell.tsx
 msgid "Швидка навігація"
 msgstr "Quick navigation"
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Шифрування файлів"
+msgstr "File encryption"
 
 #: src/features/news/components/Discussion.tsx
 msgid "Ще відповідей: {hidden}"

@@ -8,6 +8,8 @@ using ODC.IntegrationTests.Documents;
 using ODC.IntegrationTests.Hosting;
 using ODC.Web.Features.Admin.Organizations;
 using ODC.Web.Infrastructure.Tenancy;
+using ODC.Web.Shared.Domain.Access;
+using ODC.Web.Shared.Domain.Audit;
 using ODC.Web.Shared.Domain.Tenancy;
 
 namespace ODC.IntegrationTests.Tenancy;
@@ -111,6 +113,52 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         Assert.Equal(0L, await ScalarAsync<long>(connection, "SELECT count(*) FROM pg_database WHERE datname = @a", created.DatabaseName));
         Assert.Equal(0L, await ScalarAsync<long>(connection, "SELECT count(*) FROM pg_roles WHERE starts_with(rolname, @a)", created.DatabaseName + "_"));
+    }
+
+    [Fact]
+    public async Task A_platform_administrator_sees_an_organization_in_detail_and_nobody_else_does()
+    {
+        using var admin = await app.Accounts.AdminAsync();
+
+        // A new employee, who has not activated the account yet.
+        var email = $"detail-{Guid.NewGuid():N}@odc.local";
+        await People.CreateUserAsync(admin, email, "ORG", SystemRoles.Employee);
+        var org = Assert.Single(await admin.GetAsync<List<OrganizationListItem>>("/api/v1/organizations"), o => o.Code == "ORG");
+
+        // An active organization: its own database gives the counts, the positions, the administrators and the events.
+        var details = await admin.GetAsync<OrganizationDetails>($"/api/v1/organizations/{org.Id}");
+        Assert.Equal("ORG", details.Code);
+        Assert.NotNull(details.Content);
+        Assert.True(details.Content.Units > 0);
+        Assert.True(details.Storage.DatabaseSize > 0);
+        Assert.True(details.Storage.IsCurrent);
+        Assert.Equal(org.MemberCount, details.MemberCount);
+        var hr = Assert.Single(details.People, p => p.Email == Demo.Hr);
+        Assert.NotNull(hr.Position);
+        Assert.NotNull(hr.Unit);
+        Assert.Contains(details.Administrators, p => p.Email == Demo.Hr);
+        Assert.DoesNotContain(details.Administrators, p => p.Email == Demo.Engineer);
+        Assert.DoesNotContain(details.People, p => p.Email == Demo.FundHead);
+        Assert.Contains(details.People, p => p.Email == email && p.AwaitsActivation);
+
+        // A suspended one: its database is closed, so the people come from their accounts and the events from the platform's trail.
+        var (id, _) = await CreateOrganizationAsync(admin);
+        await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/suspend", null));
+        var suspended = await admin.GetAsync<OrganizationDetails>($"/api/v1/organizations/{id}");
+        Assert.Equal(OrganizationState.Suspended, suspended.State);
+        Assert.Null(suspended.Content);
+        Assert.Empty(suspended.Administrators);
+        Assert.Contains(suspended.RecentEvents, e => e.Action == AuditActions.OrganizationSuspended);
+
+        using (var unknown = await admin.GetAsync($"/api/v1/organizations/{Guid.NewGuid()}"))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        }
+
+        // An administrator of one organization is not a platform administrator.
+        using var hrClient = await app.Accounts.SignInAsync(Demo.Hr);
+        using var refused = await hrClient.GetAsync($"/api/v1/organizations/{org.Id}");
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
     }
 
     [Fact]
