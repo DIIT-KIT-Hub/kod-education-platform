@@ -167,7 +167,7 @@ describe("UserEditorPage — an existing account", () => {
         const page = renderExisting();
 
         await page.user.click(await screen.findByRole("button", { name: "Заблокувати" }));
-        expect(await answerConfirm(page.user, "Заблокувати")).toBe("Заблокувати обліковий запис? Усі сесії буде завершено.");
+        expect(await answerConfirm(page.user, "Заблокувати")).toBe("Заблокувати обліковий запис?");
 
         await findToast("Обліковий запис заблоковано.");
         expect(status[0]?.body).toEqual({ isActive: false });
@@ -213,7 +213,7 @@ describe("UserEditorPage — an existing account", () => {
         const page = renderExisting();
 
         await page.user.click(await screen.findByRole("button", { name: "Скинути пароль" }));
-        expect(await answerConfirm(page.user, "Скинути пароль")).toMatch(/^Скинути пароль\? Поточний пароль перестане діяти/);
+        expect(await answerConfirm(page.user, "Скинути пароль")).toBe("Скинути пароль?");
         await findToast("Пароль скинуто. Користувач отримає лист з інструкцією.");
 
         await page.user.click(screen.getByRole("button", { name: "Скинути автентифікатор" }));

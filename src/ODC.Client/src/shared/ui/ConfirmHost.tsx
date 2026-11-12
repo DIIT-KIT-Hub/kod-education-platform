@@ -114,6 +114,7 @@ export function ConfirmHost() {
             open={request !== null}
             onClose={() => answer(false)}
             title={request?.title ?? ""}
+            description={request?.text}
             actions={
                 <>
                     <Button variant="secondary" onClick={() => answer(false)}>
@@ -125,7 +126,6 @@ export function ConfirmHost() {
                 </>
             }
         >
-            {request?.text && <p>{request.text}</p>}
             {request?.option && (
                 <Checkbox checked={checked} onChange={(event) => setChecked(event.target.checked)} hint={request.option.hint}>
                     {request.option.label}

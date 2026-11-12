@@ -87,7 +87,7 @@ describe("SecurityPage", () => {
 
         await page.user.type(await screen.findByRole("textbox", { name: "Код із застосунку-автентифікатора" }), "654321");
         await page.user.click(screen.getByRole("button", { name: "Нові коди" }));
-        await confirmDialog(page, "Згенерувати нові коди? Старі перестануть діяти.", "Нові коди");
+        await confirmDialog(page, "Згенерувати нові коди?", "Нові коди");
 
         expect(await screen.findByText("AAAA-1111")).toBeInTheDocument();
         expect(screen.getByText("BBBB-2222")).toBeInTheDocument();
@@ -103,7 +103,7 @@ describe("SecurityPage", () => {
         const input = await screen.findByRole("textbox", { name: "Код із застосунку-автентифікатора" });
         await page.user.type(input, "000000");
         await page.user.click(screen.getByRole("button", { name: "Нові коди" }));
-        await confirmDialog(page, "Згенерувати нові коди? Старі перестануть діяти.", "Нові коди");
+        await confirmDialog(page, "Згенерувати нові коди?", "Нові коди");
 
         expect(await screen.findByText("Неправильний код.")).toBeInTheDocument();
         await waitFor(() => expect(input).toHaveValue(""));

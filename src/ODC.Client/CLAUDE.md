@@ -108,6 +108,9 @@ there is none, `GET login/pending` (password already set → the authenticator s
 - Global UI services are module stores read with `useSyncExternalStore`: `toast(text, { tone })` (`success` by
   default, `error`, `warning`, `info`; a top-layer popover, so it shows above modal dialogs), `await confirm({...})`,
   `await confirmWithOption({..., option})` (a check box such as "also delete for…"; null when cancelled).
+- **Dialogs** ask one short question: `title` is the question alone ("Скинути пароль?"), the explanation goes to
+  `text` of `confirm` / `description` of `Dialog` (muted, smaller). A form inside a dialog ends with `DialogActions`
+  (cancel first, the action last, right-aligned, full width on phones) so its submit button stays in the form.
 - Loading data shows skeletons shaped like the content (`shared/ui/Skeleton`: `SkeletonTable`, `SkeletonList`,
   `SkeletonCards`, `SkeletonPage`, `SkeletonMessages`, `SkeletonText`, primitives `Skeleton` in a `SkeletonGroup`), not
   a spinner; `Spinner` stays only for a running action (a message being sent).

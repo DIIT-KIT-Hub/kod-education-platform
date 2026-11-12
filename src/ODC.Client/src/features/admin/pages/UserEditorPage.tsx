@@ -307,8 +307,9 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
         }
 
         const activate = !existing.isActive;
-        const question = activate ? t`Розблокувати обліковий запис?` : t`Заблокувати обліковий запис? Усі сесії буде завершено.`;
-        if (!(await confirm({ title: question, confirmText: activate ? t`Розблокувати` : t`Заблокувати`, danger: !activate }))) {
+        const question = activate ? t`Розблокувати обліковий запис?` : t`Заблокувати обліковий запис?`;
+        const text = activate ? undefined : t`Усі сесії буде завершено.`;
+        if (!(await confirm({ title: question, text, confirmText: activate ? t`Розблокувати` : t`Заблокувати`, danger: !activate }))) {
             return;
         }
 
@@ -323,8 +324,8 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
      * Resets the password after a confirmation: the owner chooses a new one through the activation.
      */
     async function resetPassword(): Promise<void> {
-        const question = t`Скинути пароль? Поточний пароль перестане діяти, усі сесії буде завершено. Користувач отримає лист і задасть новий пароль через активацію; автентифікатор залишиться.`;
-        if (!existing || !(await confirm({ title: question, confirmText: t`Скинути пароль`, danger: true }))) {
+        const text = t`Поточний пароль перестане діяти, усі сесії буде завершено. Користувач отримає лист і задасть новий пароль через активацію; автентифікатор залишиться.`;
+        if (!existing || !(await confirm({ title: t`Скинути пароль?`, text, confirmText: t`Скинути пароль`, danger: true }))) {
             return;
         }
 
@@ -353,8 +354,8 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
      * Resets the authenticator after a confirmation.
      */
     async function resetAuthenticator(): Promise<void> {
-        const question = t`Скинути автентифікатор? Під час наступного входу користувач прив'яже новий.`;
-        if (!existing || !(await confirm({ title: question, confirmText: t`Скинути автентифікатор` }))) {
+        const text = t`Під час наступного входу користувач прив'яже новий.`;
+        if (!existing || !(await confirm({ title: t`Скинути автентифікатор?`, text, confirmText: t`Скинути автентифікатор` }))) {
             return;
         }
 

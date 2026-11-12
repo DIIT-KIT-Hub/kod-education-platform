@@ -12,7 +12,7 @@ import { Badge } from "@/shared/ui/Badge";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { confirm } from "@/shared/ui/ConfirmHost";
 import { DataGrid, type GridColumn } from "@/shared/ui/DataGrid";
-import { Dialog } from "@/shared/ui/Dialog";
+import { Dialog, DialogActions } from "@/shared/ui/Dialog";
 import { Field } from "@/shared/ui/Field";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
@@ -55,8 +55,9 @@ export function OrganizationsPage() {
      * @param organization The organization.
      */
     async function suspend(organization: OrganizationListItem): Promise<void> {
-        const question = t`Призупинити «${organization.name}»? Організація перестане відповідати на запити, а люди, які працюють лише в ній, вийдуть з системи. Дані збережуться.`;
-        if (await confirm({ title: question, confirmText: t`Призупинити`, danger: true })) {
+        const question = t`Призупинити «${organization.name}»?`;
+        const text = t`Організація перестане відповідати на запити, а люди, які працюють лише в ній, вийдуть з системи. Дані збережуться.`;
+        if (await confirm({ title: question, text, confirmText: t`Призупинити`, danger: true })) {
             await run(organization.id, async () => {
                 await adminApi.suspendOrganization(organization.id);
                 return t`Організацію «${organization.name}» призупинено.`;
@@ -80,8 +81,8 @@ export function OrganizationsPage() {
      * @param organization The organization.
      */
     async function rotate(organization: OrganizationListItem): Promise<void> {
-        const question = t`Змінити паролі бази «${organization.name}»? Застосунок одразу почне користуватися новими.`;
-        if (await confirm({ title: question, confirmText: t`Змінити паролі` })) {
+        const question = t`Змінити паролі бази «${organization.name}»?`;
+        if (await confirm({ title: question, text: t`Застосунок одразу почне користуватися новими.`, confirmText: t`Змінити паролі` })) {
             await run(organization.id, async () => {
                 await adminApi.rotateOrganizationPasswords(organization.id);
                 return t`Паролі бази «${organization.name}» змінено.`;
@@ -295,20 +296,20 @@ function DeleteOrganizationDialog({ organization, onClose, onDeleted }: DeleteOr
             description={organization?.name}
         >
             <form className={layout.stack} noValidate onSubmit={(event) => void submit(event)}>
-                <p>
+                <p className={[layout.textSm, layout.muted].join(" ")}>
                     {t`Буде видалено базу даних організації, її ролі PostgreSQL, файли та ключ шифрування, а також членства людей у ній. Повернути їх можна лише з резервної копії оператора.`}
                 </p>
                 <Field label={t`Введіть код організації (${organization?.code ?? ""})`}>
                     {(ids) => <TextInput {...ids} value={code} onChange={(event) => setCode(event.target.value)} autoComplete="off" />}
                 </Field>
-                <div className={layout.cluster}>
+                <DialogActions>
                     <Button variant="secondary" onClick={close} disabled={busy}>
                         {t`Скасувати`}
                     </Button>
                     <Button type="submit" variant="danger" icon={Trash2} busy={busy} disabled={!matches}>
                         {t`Видалити назавжди`}
                     </Button>
-                </div>
+                </DialogActions>
             </form>
         </Dialog>
     );

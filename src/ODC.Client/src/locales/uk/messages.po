@@ -1514,8 +1514,8 @@ msgid "Заблокувати"
 msgstr "Заблокувати"
 
 #: src/features/admin/pages/UserEditorPage.tsx
-msgid "Заблокувати обліковий запис? Усі сесії буде завершено."
-msgstr "Заблокувати обліковий запис? Усі сесії буде завершено."
+msgid "Заблокувати обліковий запис?"
+msgstr "Заблокувати обліковий запис?"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Заборонити"
@@ -1667,6 +1667,10 @@ msgstr "Запрошення надіслано на {0}."
 msgid "Застосувати"
 msgstr "Застосувати"
 
+#: src/features/admin/pages/OrganizationsPage.tsx
+msgid "Застосунок одразу почне користуватися новими."
+msgstr "Застосунок одразу почне користуватися новими."
+
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 #: src/features/auth/pages/SetupAuthenticatorPage.tsx
 msgid "Захистіть вхід"
@@ -1796,8 +1800,8 @@ msgid "Звіт"
 msgstr "Звіт"
 
 #: src/features/profile/pages/SecurityPage.tsx
-msgid "Згенерувати нові коди? Старі перестануть діяти."
-msgstr "Згенерувати нові коди? Старі перестануть діяти."
+msgid "Згенерувати нові коди?"
+msgstr "Згенерувати нові коди?"
 
 #: src/features/news/components/Discussion.tsx
 msgid "Згорнути гілку"
@@ -1887,8 +1891,8 @@ msgstr "Змінити паролі"
 
 #. placeholder {0}: organization.name
 #: src/features/admin/pages/OrganizationsPage.tsx
-msgid "Змінити паролі бази «{0}»? Застосунок одразу почне користуватися новими."
-msgstr "Змінити паролі бази «{0}»? Застосунок одразу почне користуватися новими."
+msgid "Змінити паролі бази «{0}»?"
+msgstr "Змінити паролі бази «{0}»?"
 
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Змінити пароль"
@@ -3557,6 +3561,10 @@ msgstr "Організація «{0}» знову працює."
 msgid "Організація верхнього рівня"
 msgstr "Організація верхнього рівня"
 
+#: src/features/admin/pages/OrganizationsPage.tsx
+msgid "Організація перестане відповідати на запити, а люди, які працюють лише в ній, вийдуть з системи. Дані збережуться."
+msgstr "Організація перестане відповідати на запити, а люди, які працюють лише в ній, вийдуть з системи. Дані збережуться."
+
 #. placeholder {0}: unit.organization.name
 #: src/features/structure/pages/UnitPage.tsx
 msgid "Організація: {0}"
@@ -3878,6 +3886,10 @@ msgstr "ПІБ або e-mail"
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "ПІБ, електронну пошту та посади змінює адміністратор Вашої організації або відділ кадрів."
 msgstr "ПІБ, електронну пошту та посади змінює адміністратор Вашої організації або відділ кадрів."
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Під час наступного входу користувач прив'яже новий."
+msgstr "Під час наступного входу користувач прив'яже новий."
 
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Підзаголовок"
@@ -4383,6 +4395,10 @@ msgstr "Поточна організація"
 msgid "Поточний пароль"
 msgstr "Поточний пароль"
 
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Поточний пароль перестане діяти, усі сесії буде завершено. Користувач отримає лист і задасть новий пароль через активацію; автентифікатор залишиться."
+msgstr "Поточний пароль перестане діяти, усі сесії буде завершено. Користувач отримає лист і задасть новий пароль через активацію; автентифікатор залишиться."
+
 #. placeholder {0}: formatFileSize(existing.file.size)
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Поточний файл · {0}"
@@ -4551,8 +4567,8 @@ msgstr "Призупинити"
 
 #. placeholder {0}: organization.name
 #: src/features/admin/pages/OrganizationsPage.tsx
-msgid "Призупинити «{0}»? Організація перестане відповідати на запити, а люди, які працюють лише в ній, вийдуть з системи. Дані збережуться."
-msgstr "Призупинити «{0}»? Організація перестане відповідати на запити, а люди, які працюють лише в ній, вийдуть з системи. Дані збережуться."
+msgid "Призупинити «{0}»?"
+msgstr "Призупинити «{0}»?"
 
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Причина"
@@ -4940,16 +4956,16 @@ msgid "Скинути автентифікатор"
 msgstr "Скинути автентифікатор"
 
 #: src/features/admin/pages/UserEditorPage.tsx
-msgid "Скинути автентифікатор? Під час наступного входу користувач прив'яже новий."
-msgstr "Скинути автентифікатор? Під час наступного входу користувач прив'яже новий."
+msgid "Скинути автентифікатор?"
+msgstr "Скинути автентифікатор?"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Скинути пароль"
 msgstr "Скинути пароль"
 
 #: src/features/admin/pages/UserEditorPage.tsx
-msgid "Скинути пароль? Поточний пароль перестане діяти, усі сесії буде завершено. Користувач отримає лист і задасть новий пароль через активацію; автентифікатор залишиться."
-msgstr "Скинути пароль? Поточний пароль перестане діяти, усі сесії буде завершено. Користувач отримає лист і задасть новий пароль через активацію; автентифікатор залишиться."
+msgid "Скинути пароль?"
+msgstr "Скинути пароль?"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -5076,6 +5092,10 @@ msgstr "Стандартні ролі"
 #: src/features/news/components/Discussion.tsx
 msgid "Старі"
 msgstr "Старі"
+
+#: src/features/profile/pages/SecurityPage.tsx
+msgid "Старі перестануть діяти."
+msgstr "Старі перестануть діяти."
 
 #: src/features/admin/pages/UnitsPage.tsx
 #: src/features/admin/pages/UsersPage.tsx
@@ -5460,6 +5480,10 @@ msgstr "Усі події"
 #: src/features/admin/pages/UsersPage.tsx
 msgid "Усі ролі"
 msgstr "Усі ролі"
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Усі сесії буде завершено."
+msgstr "Усі сесії буде завершено."
 
 #: src/features/notifications/components/NotificationPanel.tsx
 #: src/features/notifications/pages/NotificationsPage.tsx

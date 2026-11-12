@@ -1514,8 +1514,8 @@ msgid "Заблокувати"
 msgstr "Block"
 
 #: src/features/admin/pages/UserEditorPage.tsx
-msgid "Заблокувати обліковий запис? Усі сесії буде завершено."
-msgstr "Block this account? All sessions will be signed out."
+msgid "Заблокувати обліковий запис?"
+msgstr "Block the account?"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Заборонити"
@@ -1667,6 +1667,10 @@ msgstr "Invitation sent to {0}."
 msgid "Застосувати"
 msgstr "Apply"
 
+#: src/features/admin/pages/OrganizationsPage.tsx
+msgid "Застосунок одразу почне користуватися новими."
+msgstr "The application starts using the new ones at once."
+
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 #: src/features/auth/pages/SetupAuthenticatorPage.tsx
 msgid "Захистіть вхід"
@@ -1796,8 +1800,8 @@ msgid "Звіт"
 msgstr "Report"
 
 #: src/features/profile/pages/SecurityPage.tsx
-msgid "Згенерувати нові коди? Старі перестануть діяти."
-msgstr "Generate new codes? The old ones will stop working."
+msgid "Згенерувати нові коди?"
+msgstr "Generate new codes?"
 
 #: src/features/news/components/Discussion.tsx
 msgid "Згорнути гілку"
@@ -1887,8 +1891,8 @@ msgstr "Change passwords"
 
 #. placeholder {0}: organization.name
 #: src/features/admin/pages/OrganizationsPage.tsx
-msgid "Змінити паролі бази «{0}»? Застосунок одразу почне користуватися новими."
-msgstr "Change the database passwords of “{0}”? The application starts using the new ones at once."
+msgid "Змінити паролі бази «{0}»?"
+msgstr "Change the database passwords of “{0}”?"
 
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Змінити пароль"
@@ -3557,6 +3561,10 @@ msgstr "The organization “{0}” works again."
 msgid "Організація верхнього рівня"
 msgstr "Top-level organization"
 
+#: src/features/admin/pages/OrganizationsPage.tsx
+msgid "Організація перестане відповідати на запити, а люди, які працюють лише в ній, вийдуть з системи. Дані збережуться."
+msgstr "The organization stops answering requests, and the people who work only there are signed out. The data is kept."
+
 #. placeholder {0}: unit.organization.name
 #: src/features/structure/pages/UnitPage.tsx
 msgid "Організація: {0}"
@@ -3878,6 +3886,10 @@ msgstr "Full name or email"
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "ПІБ, електронну пошту та посади змінює адміністратор Вашої організації або відділ кадрів."
 msgstr "Your name, email and positions are changed by the administrator of your organization or the HR department."
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Під час наступного входу користувач прив'яже новий."
+msgstr "The user links a new one at the next sign-in."
 
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Підзаголовок"
@@ -4383,6 +4395,10 @@ msgstr "Current organization"
 msgid "Поточний пароль"
 msgstr "Current password"
 
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Поточний пароль перестане діяти, усі сесії буде завершено. Користувач отримає лист і задасть новий пароль через активацію; автентифікатор залишиться."
+msgstr "The current password stops working and all sessions end. The user gets an e-mail and sets a new password through the activation; the authenticator stays."
+
 #. placeholder {0}: formatFileSize(existing.file.size)
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Поточний файл · {0}"
@@ -4551,8 +4567,8 @@ msgstr "Suspend"
 
 #. placeholder {0}: organization.name
 #: src/features/admin/pages/OrganizationsPage.tsx
-msgid "Призупинити «{0}»? Організація перестане відповідати на запити, а люди, які працюють лише в ній, вийдуть з системи. Дані збережуться."
-msgstr "Suspend “{0}”? The organization will stop answering requests and people who work only there will be signed out. The data stays."
+msgid "Призупинити «{0}»?"
+msgstr "Suspend “{0}”?"
 
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Причина"
@@ -4940,16 +4956,16 @@ msgid "Скинути автентифікатор"
 msgstr "Reset authenticator"
 
 #: src/features/admin/pages/UserEditorPage.tsx
-msgid "Скинути автентифікатор? Під час наступного входу користувач прив'яже новий."
-msgstr "Reset the authenticator? The user will link a new one at their next sign-in."
+msgid "Скинути автентифікатор?"
+msgstr "Reset the authenticator?"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Скинути пароль"
 msgstr "Reset password"
 
 #: src/features/admin/pages/UserEditorPage.tsx
-msgid "Скинути пароль? Поточний пароль перестане діяти, усі сесії буде завершено. Користувач отримає лист і задасть новий пароль через активацію; автентифікатор залишиться."
-msgstr "Reset the password? The current password stops working and all sessions end. The user will get an e-mail and set a new password through the activation; the authenticator stays."
+msgid "Скинути пароль?"
+msgstr "Reset the password?"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -5076,6 +5092,10 @@ msgstr "Standard roles"
 #: src/features/news/components/Discussion.tsx
 msgid "Старі"
 msgstr "Oldest"
+
+#: src/features/profile/pages/SecurityPage.tsx
+msgid "Старі перестануть діяти."
+msgstr "The old ones stop working."
 
 #: src/features/admin/pages/UnitsPage.tsx
 #: src/features/admin/pages/UsersPage.tsx
@@ -5460,6 +5480,10 @@ msgstr "All events"
 #: src/features/admin/pages/UsersPage.tsx
 msgid "Усі ролі"
 msgstr "All roles"
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Усі сесії буде завершено."
+msgstr "All sessions will end."
 
 #: src/features/notifications/components/NotificationPanel.tsx
 #: src/features/notifications/pages/NotificationsPage.tsx

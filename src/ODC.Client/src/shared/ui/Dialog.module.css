@@ -50,8 +50,10 @@
     gap: var(--ds-space-4);
     align-items: flex-start;
 }
+/* A dialog asks one short question; the explanation goes under it (description), muted and smaller. */
 .title {
-    font-size: var(--ds-fs-xl);
+    font-size: var(--ds-fs-lg);
+    line-height: 1.35;
 }
 .actions {
     display: flex;

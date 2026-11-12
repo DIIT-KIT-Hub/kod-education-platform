@@ -136,7 +136,9 @@
     display: flex;
     width: 100%;
 }
+/* A square that never yields its width to a long neighbour in a flex row (the close button beside a long title). */
 .iconOnly {
+    flex: none;
     padding: 0;
     width: var(--ds-control-height);
 }

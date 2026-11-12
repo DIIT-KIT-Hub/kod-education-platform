@@ -35,7 +35,7 @@ import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
-import { Dialog } from "@/shared/ui/Dialog";
+import { Dialog, DialogActions } from "@/shared/ui/Dialog";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { Field } from "@/shared/ui/Field";
 import { Icon } from "@/shared/ui/Icon";
@@ -508,14 +508,14 @@ function RejectDialog({ open, documentId, onClose, onRejected }: RejectDialogPro
                 <Field label={t`Причина`} required error={formState.errors.reason?.message}>
                     {(control) => <Textarea {...control} {...register("reason")} maxLength={1000} />}
                 </Field>
-                <div className={layout.cluster}>
+                <DialogActions>
                     <Button variant="secondary" onClick={onClose}>
                         {t`Скасувати`}
                     </Button>
                     <Button type="submit" variant="danger" icon={Ban} busy={formState.isSubmitting}>
                         {t`Відмовити`}
                     </Button>
-                </div>
+                </DialogActions>
             </form>
         </Dialog>
     );

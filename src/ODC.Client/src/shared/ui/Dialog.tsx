@@ -83,8 +83,19 @@ export function Dialog({ open, onClose, title, children, actions, wide, descript
                     </Button>
                 </header>
                 {children}
-                {actions && <div className={styles.actions}>{actions}</div>}
+                {actions && <DialogActions>{actions}</DialogActions>}
             </div>
         </dialog>
     );
+}
+
+/**
+ * The buttons at the bottom of a dialog (cancel first, the action last, on the right; full width on phones). Dialogs
+ * pass them as `actions`; a form inside a dialog puts this row at its end, so its submit button stays in the form.
+ * @param props The props.
+ * @param props.children The buttons.
+ * @returns The row.
+ */
+export function DialogActions({ children }: { readonly children: ReactNode }) {
+    return <div className={styles.actions}>{children}</div>;
 }

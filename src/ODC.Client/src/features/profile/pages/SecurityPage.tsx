@@ -89,7 +89,7 @@ function RecoveryCodes({ profile }: { readonly profile: ProfileDto }) {
             return;
         }
 
-        if (!(await confirm({ title: t`Згенерувати нові коди? Старі перестануть діяти.`, confirmText: t`Нові коди` }))) {
+        if (!(await confirm({ title: t`Згенерувати нові коди?`, text: t`Старі перестануть діяти.`, confirmText: t`Нові коди` }))) {
             return;
         }
 
