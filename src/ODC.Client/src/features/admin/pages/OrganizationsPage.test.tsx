@@ -59,7 +59,7 @@ describe("OrganizationsPage", () => {
         expect(within(suspended).getByText("Призупинена")).toBeInTheDocument();
         expect(within(suspended).getByRole("button", { name: "Відновити" })).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Нова організація" })).toHaveAttribute("href", "/admin/units/new");
-        expect(within(org).getByRole("link", { name: "Перша організація" })).toHaveAttribute("href", "/admin/organizations/o-1");
+        expect(within(org).getByRole("link", { name: "Перша організація" })).toHaveAttribute("href", "/admin/organizations/ORG");
         expect(within(org).getByText(/листопада 2026/)).toBeInTheDocument();
     });
 

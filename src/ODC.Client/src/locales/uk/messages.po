@@ -56,7 +56,7 @@ msgstr "{0} пишуть…"
 msgid "{0} та ще {rest}"
 msgstr "{0} та ще {rest}"
 
-#. placeholder {0}: formatNumber(organization.storage.fileCount)
+#. placeholder {0}: formatNumber(storage.fileCount)
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "{0} шт."
 msgstr "{0} шт."
@@ -351,8 +351,8 @@ msgid "Активувати"
 msgstr "Активувати"
 
 #: src/features/admin/pages/OrganizationPage.tsx
-msgid "Актуальна"
-msgstr "Актуальна"
+msgid "актуальна"
+msgstr "актуальна"
 
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Анонс"
@@ -395,6 +395,10 @@ msgstr "База організації не оновлена до поточн�
 #: src/features/admin/pages/AdminPage.tsx
 msgid "Бази організацій: стан, призупинення, видалення, паролі."
 msgstr "Бази організацій: стан, призупинення, видалення, паролі."
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Базу оновлено"
+msgstr "Базу оновлено"
 
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Батьківський підрозділ"
@@ -2547,6 +2551,11 @@ msgstr "Межі повноважень адміністраторів"
 msgid "Меню"
 msgstr "Меню"
 
+#. placeholder {0}: formatDate(migration.at)
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "міграція від {0}"
+msgstr "міграція від {0}"
+
 #: src/app/layout/UserMenu.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Мій профіль"
@@ -3556,7 +3565,6 @@ msgstr "окремо від даних (зовнішній)"
 msgid "Оновити"
 msgstr "Оновити"
 
-#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/UsersImportPage.tsx
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 #: src/features/tickets/pages/TicketsPage.tsx
@@ -4580,8 +4588,8 @@ msgid "потребує агента ІІТ"
 msgstr "потребує агента ІІТ"
 
 #: src/features/admin/pages/OrganizationPage.tsx
-msgid "Потребує оновлення"
-msgstr "Потребує оновлення"
+msgid "потребує оновлення"
+msgstr "потребує оновлення"
 
 #: src/shared/signing/KeyPanel.tsx
 msgid "потребує сервісу надавача"

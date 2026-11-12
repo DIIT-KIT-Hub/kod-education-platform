@@ -128,7 +128,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         var org = Assert.Single(await admin.GetAsync<List<OrganizationListItem>>("/api/v1/organizations"), o => o.Code == "ORG");
 
         // An active organization: its own database gives the counts, the positions, the administrators and the events.
-        var details = await admin.GetAsync<OrganizationDetails>($"/api/v1/organizations/{org.Id}");
+        var details = await admin.GetAsync<OrganizationDetails>("/api/v1/organizations/org");
         Assert.Equal("ORG", details.Code);
         Assert.NotNull(details.Content);
         Assert.True(details.Content.Units > 0);
@@ -146,7 +146,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         // A suspended one: its database is closed, so the people come from their accounts and the events from the platform's trail.
         var (id, code) = await CreateOrganizationAsync(admin);
         await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/suspend", null));
-        var suspended = await admin.GetAsync<OrganizationDetails>($"/api/v1/organizations/{id}");
+        var suspended = await admin.GetAsync<OrganizationDetails>($"/api/v1/organizations/{code}");
         Assert.Equal(OrganizationState.Suspended, suspended.State);
         Assert.Null(suspended.Content);
         Assert.Empty(suspended.Administrators);
@@ -162,14 +162,14 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         var platformLog = await admin.GetAsync<PagedResult<AuditEntryDto>>("/api/v1/audit-entries?trail=platform&pageSize=100");
         Assert.All(platformLog.Items, e => Assert.Null(e.OrganizationCode));
 
-        using (var unknown = await admin.GetAsync($"/api/v1/organizations/{Guid.NewGuid()}"))
+        using (var unknown = await admin.GetAsync("/api/v1/organizations/NOPE"))
         {
             Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
         }
 
         // An administrator of one organization is not a platform administrator.
         using var hrClient = await app.Accounts.SignInAsync(Demo.Hr);
-        using var refused = await hrClient.GetAsync($"/api/v1/organizations/{org.Id}");
+        using var refused = await hrClient.GetAsync("/api/v1/organizations/ORG");
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
     }
 

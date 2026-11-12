@@ -253,6 +253,8 @@
     text-size-adjust: 100%;
     scroll-behavior: smooth;
     interpolate-size: allow-keywords;
+    /* The page keeps the room of its scrollbar, so a list that gets shorter (a filter) never shifts the layout sideways. */
+    scrollbar-gutter: stable;
 }
 
 :global(body) {

@@ -32,12 +32,12 @@ export function OrganizationsPage() {
             title: t`Організація`,
             primary: true,
             render: (organization) => (
-                <GridPrimary to={`/admin/organizations/${organization.id}`} secondary={organization.shortName}>
+                <GridPrimary to={`/admin/organizations/${organization.code}`} secondary={organization.shortName}>
                     {organization.name}
                 </GridPrimary>
             ),
         },
-        { key: "code", title: t`Код`, render: (organization) => <span className={layout.mono}>{organization.code}</span> },
+        { key: "code", title: t`Код`, render: (organization) => organization.code },
         {
             key: "state",
             title: t`Стан`,
@@ -48,7 +48,7 @@ export function OrganizationsPage() {
             title: t`База даних`,
             render: (organization) => (
                 <span className={layout.stackSm}>
-                    <span className={layout.mono}>{organization.databaseName}</span>
+                    <span>{organization.databaseName}</span>
                     <span className={[layout.textSm, layout.muted].join(" ")}>
                         {organization.ownRoles ? t`Власні ролі PostgreSQL` : t`Обліковий запис майстер-бази`}
                         {organization.migratedAt && ` · ${t`оновлено ${formatDateTime(organization.migratedAt)}`}`}

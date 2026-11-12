@@ -294,7 +294,7 @@ export const router = createBrowserRouter(
                                             }),
                                         },
                                         {
-                                            path: "organizations/:id",
+                                            path: "organizations/:code",
                                             loader: requirePermission(Permissions.administrationAll),
                                             lazy: async () => ({
                                                 Component: (await import("@/features/admin/pages/OrganizationPage")).OrganizationPage,

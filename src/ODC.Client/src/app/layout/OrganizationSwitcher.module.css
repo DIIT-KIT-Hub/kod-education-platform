@@ -83,8 +83,9 @@
     min-width: 9rem;
 }
 
-/* The select fills the switch and may narrow below its usual minimum (higher specificity than the compact select). */
-.bar .actions > .switch > * {
+/* The select's button (not its list, a sibling in the top layer) fills the switch and may narrow below its usual
+   minimum (higher specificity than the compact select). */
+.bar .actions > .switch > button {
     width: 100%;
     min-width: 0;
 }

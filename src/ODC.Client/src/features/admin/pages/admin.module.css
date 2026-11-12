@@ -12,9 +12,15 @@
     flex: 1 1 16rem;
 }
 
+/* A filter keeps its width whatever it shows, so choosing a value never moves the toolbar. */
 .filter {
-    width: 14rem;
+    width: 11rem;
     max-width: 100%;
+}
+
+.toolbar .filter > button {
+    width: 100%;
+    min-width: 0;
 }
 
 /* Hub ------------------------------------------------------------------------------------------------------------ */

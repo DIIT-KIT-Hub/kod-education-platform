@@ -105,7 +105,7 @@ function makeDetails(overrides: Partial<Schemas["OrganizationDetails"]> = {}): S
  * @returns The rendered page.
  */
 function renderOrganization() {
-    return renderPage(<OrganizationPage />, { path: "/admin/organizations/:id", url: "/admin/organizations/o-1" });
+    return renderPage(<OrganizationPage />, { path: "/admin/organizations/:code", url: "/admin/organizations/ORG" });
 }
 
 /**
@@ -119,7 +119,7 @@ async function cardOf(title: string): Promise<HTMLElement> {
 
 describe("OrganizationPage", () => {
     it("shows the key figures, the registry, the database, the administrators and the events", async () => {
-        mockApi("get", "/api/v1/organizations/{id}", makeDetails());
+        mockApi("get", "/api/v1/organizations/{code}", makeDetails());
         renderOrganization();
 
         expect(await screen.findByRole("heading", { level: 1, name: "Перша організація" })).toBeInTheDocument();
@@ -130,7 +130,7 @@ describe("OrganizationPage", () => {
         expect(within(figure("Документів")).getByText("7")).toBeInTheDocument();
         expect(within(figure("Гостей з інших організацій")).getByText("1")).toBeInTheDocument();
         expect(within(await cardOf("База даних і файли")).getByText("odc_org_org")).toBeInTheDocument();
-        expect(within(await cardOf("База даних і файли")).getByText("Актуальна")).toBeInTheDocument();
+        expect(within(await cardOf("База даних і файли")).getByText(/актуальна/)).toBeInTheDocument();
         expect(within(await cardOf("Адміністратори")).getByText("Поліщук Оксана Василівна")).toBeInTheDocument();
         expect(within(await cardOf("Документи за станом")).getByText("На підписанні").nextElementSibling).toHaveTextContent("2");
         expect(within(await cardOf("Останні події")).getByText("Призупинено організацію", { exact: false })).toBeInTheDocument();
@@ -138,7 +138,7 @@ describe("OrganizationPage", () => {
     });
 
     it("lists the people with their state and finds them", async () => {
-        mockApi("get", "/api/v1/organizations/{id}", makeDetails());
+        mockApi("get", "/api/v1/organizations/{code}", makeDetails());
         const page = renderOrganization();
 
         const people = await cardOf("Люди");
@@ -153,7 +153,7 @@ describe("OrganizationPage", () => {
     it("explains a suspended organization and offers to resume it", async () => {
         mockApi(
             "get",
-            "/api/v1/organizations/{id}",
+            "/api/v1/organizations/{code}",
             makeDetails({ state: "Suspended", content: null, administrators: [], recentEvents: [] }),
         );
         const resumed = mockApi("post", "/api/v1/organizations/{id}/resume", 204);
@@ -169,7 +169,7 @@ describe("OrganizationPage", () => {
     });
 
     it("suspends the organization after a confirmation", async () => {
-        mockApi("get", "/api/v1/organizations/{id}", makeDetails());
+        mockApi("get", "/api/v1/organizations/{code}", makeDetails());
         const suspended = mockApi("post", "/api/v1/organizations/{id}/suspend", 204);
         const page = renderOrganization();
 
@@ -181,7 +181,7 @@ describe("OrganizationPage", () => {
     });
 
     it("says that an unknown organization is not found", async () => {
-        mockApi("get", "/api/v1/organizations/{id}", () => problem(404, "not_found", "Організацію не знайдено."));
+        mockApi("get", "/api/v1/organizations/{code}", () => problem(404, "not_found", "Організацію не знайдено."));
         renderOrganization();
 
         expect(await screen.findByText("Можливо, її видалено.")).toBeInTheDocument();

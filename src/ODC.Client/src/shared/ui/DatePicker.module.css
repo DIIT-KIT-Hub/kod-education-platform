@@ -9,11 +9,10 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* The look of toolbars: as high and as round as a compact select beside it. */
 .compact .input {
-    min-height: var(--ds-control-height-sm);
-    padding-right: 2.5rem;
-    border-radius: var(--ds-radius-sm);
-    font-size: var(--ds-fs-sm);
+    padding-right: 3rem;
+    border-radius: var(--ds-radius-pill);
 }
 
 .input[data-rejected] {

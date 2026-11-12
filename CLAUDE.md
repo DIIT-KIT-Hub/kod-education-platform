@@ -152,7 +152,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   does the same for a platform administrator at work there (middleware) and a guest who comments on a news of the
   whole cabinet. `SearchAsync` / `DescribeGuestsAsync` give the pickers (signers, chat partners) people of other
   organizations with their organization in place of the position. `MemberCopies` writes profile changes to every
-  organization of memberships and participations.
+  organization of memberships and participations. The users list of an organization leaves out the copies of people
+  without a position there who work or take part elsewhere (`UserDirectory.PeopleOfThisOrganizationAsync`).
 - **Work across organizations** (`IAcrossOrganizations`, `Workplaces`): a person's organizations are their memberships
   (the default one first), participations and, for the switcher of a platform administrator, every other one
   (`OrganizationAccess.Member` / `Guest` / `Platform`; the auth context returns `organization` and `organizations`).
@@ -176,7 +177,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   the owner, the root unit, then `Active`; a failure removes it all. Renaming the root unit renames the organization; a
   unit never moves between organizations. The platform administrator suspends, resumes, deletes (a suspended one, the
   code typed again) and rotates the passwords on `/admin/organizations` (`Features/Admin/Organizations`, audited in the
-  platform's trail). `/admin/organizations/{id}` (`GetOrganization`) shows one in detail: the registry, the size of its
+  platform's trail). `/admin/organizations/{code}` (`GetOrganization`, addressed by the code) shows one in detail: the registry, the size of its
   database (`pg_database_size`) and files (`StorageUsage`), and, for an active one with the latest schema, what its
   database holds (read in a scope of that organization: counts, people with positions, the holders of `users.manage`,
   its audit trail merged with the platform's entries about it); a suspended one shows its people from their accounts. A

@@ -56,9 +56,9 @@ export function AuditPage() {
             key: "organization",
             title: t`Журнал`,
             nowrap: true,
-            render: (entry) => (entry.organizationCode ? <span className={layout.mono}>{entry.organizationCode}</span> : t`Платформа`),
+            render: (entry) => entry.organizationCode ?? t`Платформа`,
         },
-        { key: "ip", title: "IP", render: (entry) => <span className={layout.mono}>{entry.ipAddress ?? "—"}</span> },
+        { key: "ip", title: "IP", render: (entry) => entry.ipAddress ?? "—" },
     ];
 
     return (

@@ -35,9 +35,9 @@ public static partial class GetOrganization
     /// <summary>
     /// The request.
     /// </summary>
-    /// <param name="Id">The organization.</param>
+    /// <param name="Code">The code of the organization (its page is addressed by it, like the organization itself).</param>
     [RequirePermission(Permissions.Administration.AllOrganizations)]
-    public sealed record Query(Guid Id) : IQuery<Result<OrganizationDetails>>;
+    public sealed record Query(string Code) : IQuery<Result<OrganizationDetails>>;
 
     /// <summary>
     /// Reads the registry and the master database, then (an active organization with the latest schema) its own
@@ -61,7 +61,8 @@ public static partial class GetOrganization
         public async Task<Result<OrganizationDetails>> HandleAsync(Query request, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(request);
-            var organization = await db.Organizations.AsNoTracking().FirstOrDefaultAsync(o => o.Id == request.Id, cancellationToken);
+            var code = request.Code.Trim().ToUpperInvariant();
+            var organization = await db.Organizations.AsNoTracking().FirstOrDefaultAsync(o => o.Code == code, cancellationToken);
             if (organization is null)
             {
                 return Error.NotFound(Texts.T("Організацію не знайдено."));
@@ -247,9 +248,10 @@ public static partial class GetOrganization
 
             try
             {
-                return await db.Database
+                var sizes = await db.Database
                     .SqlQuery<long>($"SELECT pg_database_size(datname) AS \"Value\" FROM pg_database WHERE datname = {name}")
-                    .FirstOrDefaultAsync(cancellationToken);
+                    .ToListAsync(cancellationToken);
+                return sizes.Count == 0 ? null : sizes[0];
             }
             catch (DbException exception)
             {
@@ -304,24 +306,24 @@ public static partial class GetOrganization
     }
 
     /// <summary>
-    /// <c>GET /api/v1/organizations/{id}</c>.
+    /// <c>GET /api/v1/organizations/{code}</c>.
     /// </summary>
     internal sealed class Endpoint : IEndpoint
     {
         /// <inheritdoc />
-        public void Map(IEndpointRouteBuilder api) => api.MapOrganizations().MapGet("{id:guid}", HandleAsync);
+        public void Map(IEndpointRouteBuilder api) => api.MapOrganizations().MapGet("{code}", HandleAsync);
 
         /// <summary>
         /// Shows one organization in detail.
         /// </summary>
-        /// <param name="id">The organization.</param>
+        /// <param name="code">The code of the organization.</param>
         /// <param name="handler">The handler.</param>
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>The organization in detail.</returns>
         private static async Task<Results<Ok<OrganizationDetails>, ProblemHttpResult>> HandleAsync(
-            Guid id,
+            string code,
             IRequestHandler<Query, Result<OrganizationDetails>> handler,
             CancellationToken cancellationToken)
-            => (await handler.HandleAsync(new Query(id), cancellationToken)).ToOk();
+            => (await handler.HandleAsync(new Query(code), cancellationToken)).ToOk();
     }
 }

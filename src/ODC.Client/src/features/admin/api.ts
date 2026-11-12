@@ -63,7 +63,7 @@ export const adminKeys = {
     audit: (filters: AuditFilters) => ["admin", "audit", filters] as const,
     organizations: ["admin", "organizations"] as const,
     organizationDetails: ["admin", "organization"] as const,
-    organization: (id: string) => ["admin", "organization", id] as const,
+    organization: (code: string) => ["admin", "organization", code] as const,
 };
 
 /**
@@ -287,14 +287,14 @@ export const organizationsQuery = queryOptions({
 });
 
 /**
- * One organization in detail (platform administrators); an unknown one is shown as such by the page.
- * @param id The organization.
+ * One organization in detail (platform administrators), by its code; an unknown one is shown as such by the page.
+ * @param code The code of the organization.
  * @returns The query.
  */
-export function organizationQuery(id: string) {
+export function organizationQuery(code: string) {
     return queryOptions({
-        queryKey: adminKeys.organization(id),
-        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/organizations/{id}", { signal, params: { path: { id } } })),
+        queryKey: adminKeys.organization(code),
+        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/organizations/{code}", { signal, params: { path: { code } } })),
         meta: { loadErrors: "refusal-is-content" },
     });
 }

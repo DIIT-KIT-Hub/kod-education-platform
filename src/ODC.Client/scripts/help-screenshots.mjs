@@ -374,7 +374,7 @@ async function prepare(page) {
         unitId: (units.items ?? units)[0]?.id,
         userId: users.items.find((user) => user.id !== me.id)?.id ?? me.id,
         roleId: (roles.items ?? roles)[0]?.id,
-        organizationId: organizations[0]?.id,
+        organizationCode: organizations[0]?.code,
     };
 }
 
@@ -451,7 +451,7 @@ function shots(ids) {
         { name: "admin-organizations", path: "/admin/organizations", ready: { uk: "odc_", en: "odc_" } },
         {
             name: "admin-organization",
-            path: `/admin/organizations/${ids.organizationId}`,
+            path: `/admin/organizations/${ids.organizationCode}`,
             ready: { uk: "Останні події", en: "Latest events" },
         },
         { name: "organization-bar", path: "/", ready: { uk: "Усі організації", en: "All organizations" }, crop: "#main > div > section" },

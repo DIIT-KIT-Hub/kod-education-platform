@@ -1,0 +1,11 @@
+/* Two cards (or two halves of a card) side by side when each gets at least 24rem, one under the other below that. */
+.pair {
+    composes: cols from "../../../shared/styles/layout.module.css";
+    --_col-min: 24rem;
+    align-items: start;
+}
+
+/* Cards of one row keep the same height. */
+.pair.even {
+    align-items: stretch;
+}

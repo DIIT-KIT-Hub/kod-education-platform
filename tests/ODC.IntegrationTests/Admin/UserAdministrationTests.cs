@@ -42,8 +42,12 @@ public sealed class UserAdministrationTests(OdcApplication app)
         using var admin = await app.Accounts.AdminAsync();
         using var hr = await app.Accounts.SignInAsync(Demo.Hr);
 
-        var fundHead = await People.FindAsync(admin, Demo.FundHead);
+        var fundHead = await People.FindAsync(admin, Demo.FundHead, "FUND");
         Assert.NotNull(fundHead);
+
+        // The platform administrator works in the fund through a copy of their profile, not as one of its people.
+        Assert.Null(await People.FindAsync(admin, "admin@odc.local", "FUND"));
+        Assert.Null(await People.FindAsync(admin, Demo.FundHead));
         Assert.NotNull(await People.FindAsync(hr, Demo.Engineer));
         Assert.Null(await People.FindAsync(hr, Demo.FundHead));
 

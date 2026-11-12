@@ -7,7 +7,7 @@ import { useLocation, useNavigate, type Location, type To } from "react-router";
 export interface ViewParamsOptions {
     /** Replaces the current history entry instead of adding one. */
     readonly replace?: boolean;
-    /** Keeps the scroll position. */
+    /** Keeps the scroll position (the default); false scrolls to the top. */
     readonly preventScrollReset?: boolean;
 }
 
@@ -108,7 +108,9 @@ export function useViewParams() {
         const target = link(value);
         void navigate(target.to, {
             replace: options.replace ?? false,
-            preventScrollReset: options.preventScrollReset,
+            // A new view of the same page (a filter, a search, a page) keeps the scroll position: typing in a search box
+            // or choosing a filter must not throw the reader to the top.
+            preventScrollReset: options.preventScrollReset ?? true,
             state: target.state,
         });
     }

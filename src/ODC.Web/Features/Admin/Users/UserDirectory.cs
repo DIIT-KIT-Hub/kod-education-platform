@@ -140,6 +140,29 @@ internal sealed class UserDirectory(
         => member.PermissionOverrides.Where(o => o.ClaimType == claimType).Select(static o => o.ClaimValue).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
+    /// Leaves out the copies of people who work elsewhere and hold no position here: a platform administrator at work
+    /// here, a signer or chat member from another organization. An account without any position anywhere (just created,
+    /// waiting for one) stays.
+    /// </summary>
+    /// <param name="users">The members of this organization.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The people of this organization.</returns>
+    public async Task<IQueryable<Member>> PeopleOfThisOrganizationAsync(IQueryable<Member> users, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(users);
+        var positionless = await users.Where(static u => !u.Positions.Any()).Select(static u => u.Id).ToListAsync(cancellationToken);
+        if (positionless.Count == 0)
+        {
+            return users;
+        }
+
+        var elsewhere = await db.Memberships.AsNoTracking().Where(m => positionless.Contains(m.UserId)).Select(static m => m.UserId)
+            .Union(db.Participations.AsNoTracking().Where(p => positionless.Contains(p.UserId)).Select(static p => p.UserId))
+            .ToListAsync(cancellationToken);
+        return elsewhere.Count == 0 ? users : users.Where(u => !elsewhere.Contains(u.Id));
+    }
+
+    /// <summary>
     /// Applies the grid filters.
     /// </summary>
     /// <param name="users">The query.</param>
@@ -149,6 +172,7 @@ internal sealed class UserDirectory(
     public async Task<IQueryable<Member>> FilterAsync(IQueryable<Member> users, UserQuery filter, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(filter);
+        users = await PeopleOfThisOrganizationAsync(users, cancellationToken);
         users = filter.Status switch
         {
             UserStatusFilter.Active => users.Where(static u => u.IsActive),

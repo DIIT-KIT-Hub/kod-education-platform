@@ -36,6 +36,7 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { StatCard } from "@/shared/ui/StatCard";
 import { organizationQuery } from "../api";
 import { useListParams } from "../components/useListParams";
+import styles from "./OrganizationPage.module.css";
 import { OrganizationActionButtons, useOrganizationActions } from "../components/OrganizationActions";
 import { OrganizationStateBadge } from "../components/OrganizationStateBadge";
 
@@ -50,9 +51,9 @@ const documentStates: readonly DocumentStatus[] = ["Draft", "InSigning", "Signed
  */
 export function OrganizationPage() {
     const { t } = useLingui();
-    const { id = "" } = useParams();
+    const { code = "" } = useParams();
     const navigate = useNavigate();
-    const details = useQuery(organizationQuery(id));
+    const details = useQuery(organizationQuery(code));
     const actions = useOrganizationActions(() => navigate("/admin/organizations", { replace: true }));
     const breadcrumbs = [
         { text: t`Адміністрування`, to: "/admin" },
@@ -91,7 +92,7 @@ export function OrganizationPage() {
                 subtitle={
                     <span className={layout.cluster}>
                         {organization.shortName && <span>{organization.shortName}</span>}
-                        <span className={layout.mono}>{organization.code}</span>
+                        <span>{organization.code}</span>
                         <OrganizationStateBadge state={organization.state} isCurrent={organization.storage.isCurrent} />
                     </span>
                 }
@@ -111,52 +112,23 @@ export function OrganizationPage() {
             <div className={layout.stackLg}>
                 <StateNotice organization={organization} />
                 <KeyFigures organization={organization} />
-                <div className={layout.cols}>
+                <div className={[styles.pair, styles.even].join(" ")}>
                     <AdministratorsCard organization={organization} />
                     <Card title={t`Відомості`}>
                         <DescriptionList
                             items={[
                                 [t`Повна назва`, organization.name],
                                 [t`Скорочена назва`, organization.shortName ?? "—"],
-                                [t`Код`, <span className={layout.mono}>{organization.code}</span>],
-                                [t`Адреса`, <span className={layout.mono}>{`/o/${organization.code}`}</span>],
+                                [t`Код`, organization.code],
+                                [t`Адреса`, `/o/${organization.code}`],
                                 [t`Створено`, formatDateTime(organization.createdAt)],
                                 [t`Змінено`, formatDateTime(organization.updatedAt)],
                                 [t`Остання подія`, formatDateTime(organization.content?.lastActivityAt)],
                             ]}
                         />
                     </Card>
-                    <Card title={t`База даних і файли`}>
-                        <DescriptionList
-                            items={[
-                                [t`База даних`, <span className={layout.mono}>{organization.storage.databaseName}</span>],
-                                [
-                                    t`Розмір бази`,
-                                    organization.storage.databaseSize === null ? "—" : formatFileSize(organization.storage.databaseSize),
-                                ],
-                                [
-                                    t`Файли`,
-                                    `${formatFileSize(organization.storage.fileSize)} · ${t`${formatNumber(organization.storage.fileCount)} шт.`}`,
-                                ],
-                                [t`Шифрування файлів`, t`AES-256-GCM, власний ключ організації`],
-                                [
-                                    t`Ролі PostgreSQL`,
-                                    organization.storage.ownRoles ? t`Власні (власник і застосунок)` : t`Обліковий запис майстер-бази`,
-                                ],
-                                [
-                                    t`Схема`,
-                                    <span className={layout.stackSm}>
-                                        <span className={layout.mono}>{organization.storage.schemaVersion ?? "—"}</span>
-                                        <span className={[layout.textSm, layout.muted].join(" ")}>
-                                            {organization.storage.isCurrent ? t`Актуальна` : t`Потребує оновлення`}
-                                        </span>
-                                    </span>,
-                                ],
-                                [t`Оновлено`, formatDateTime(organization.storage.migratedAt)],
-                            ]}
-                        />
-                    </Card>
                 </div>
+                <StorageCard organization={organization} />
                 <PeopleCard organization={organization} />
                 <div className={layout.split}>
                     <EventsCard organization={organization} />
@@ -167,6 +139,21 @@ export function OrganizationPage() {
             {actions.dialog}
         </>
     );
+}
+
+/**
+ * The name and the moment of a migration from its identifier ("20261111213522_InitialCreate").
+ * @param version The identifier of the last migration.
+ * @returns The name and the moment (yyyy-MM-ddTHH:mm:ssZ), or null for something else.
+ */
+export function migrationOf(version: string | null): { readonly name: string; readonly at: string } | null {
+    const match = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})_(.+)$/.exec(version ?? "");
+    if (!match) {
+        return null;
+    }
+
+    const [, year, month, day, hour, minute, second, name = ""] = match;
+    return { name, at: `${year}-${month}-${day}T${hour}:${minute}:${second}Z` };
 }
 
 /**
@@ -233,12 +220,7 @@ function KeyFigures({ organization }: PartProps) {
             <StatCard icon={UserCheck} label={t`Входили за 30 днів`} value={content ? formatNumber(content.activeLast30Days) : "—"} />
             <StatCard icon={UsersRound} label={t`Гостей з інших організацій`} value={formatNumber(organization.guestCount)} />
             <StatCard icon={UserRoundX} label={t`Не активували запис`} value={content ? formatNumber(content.awaitingActivation) : "—"} />
-            <StatCard
-                icon={FileText}
-                label={t`Документів`}
-                value={content ? formatNumber(content.documents) : "—"}
-                href={at("/documents")}
-            />
+            <StatCard icon={FileText} label={t`Документів`} value={content ? formatNumber(content.documents) : "—"} />
             <StatCard icon={Network} label={t`Підрозділів`} value={content ? formatNumber(content.units) : "—"} href={at("/structure")} />
             <StatCard icon={Newspaper} label={t`Новин`} value={content ? formatNumber(content.news) : "—"} href={at("/news")} />
             <StatCard icon={MessagesSquare} label={t`Чатів`} value={content ? formatNumber(content.chats) : "—"} />
@@ -452,6 +434,47 @@ function EventsCard({ organization }: PartProps) {
                     })}
                 </List>
             )}
+        </Card>
+    );
+}
+
+/**
+ * The database and the files of the organization, across the page in two halves.
+ * @param props The props.
+ * @returns The card.
+ */
+function StorageCard({ organization }: PartProps) {
+    const { t } = useLingui();
+    const storage = organization.storage;
+    const migration = migrationOf(storage.schemaVersion);
+    return (
+        <Card title={t`База даних і файли`}>
+            <div className={styles.pair}>
+                <DescriptionList
+                    items={[
+                        [t`База даних`, storage.databaseName],
+                        [t`Розмір бази`, storage.databaseSize === null ? "—" : formatFileSize(storage.databaseSize)],
+                        [t`Ролі PostgreSQL`, storage.ownRoles ? t`Власні (власник і застосунок)` : t`Обліковий запис майстер-бази`],
+                        [
+                            t`Схема`,
+                            <span className={layout.stackSm}>
+                                <span>{migration ? migration.name : (storage.schemaVersion ?? "—")}</span>
+                                <span className={[layout.textSm, layout.muted].join(" ")}>
+                                    {migration && `${t`міграція від ${formatDate(migration.at)}`} · `}
+                                    {storage.isCurrent ? t`актуальна` : t`потребує оновлення`}
+                                </span>
+                            </span>,
+                        ],
+                    ]}
+                />
+                <DescriptionList
+                    items={[
+                        [t`Файли`, `${formatFileSize(storage.fileSize)} · ${t`${formatNumber(storage.fileCount)} шт.`}`],
+                        [t`Шифрування файлів`, t`AES-256-GCM, власний ключ організації`],
+                        [t`Базу оновлено`, formatDateTime(storage.migratedAt)],
+                    ]}
+                />
+            </div>
         </Card>
     );
 }

@@ -56,7 +56,7 @@ msgstr "{0} are typing…"
 msgid "{0} та ще {rest}"
 msgstr "{0} and {rest} more"
 
-#. placeholder {0}: formatNumber(organization.storage.fileCount)
+#. placeholder {0}: formatNumber(storage.fileCount)
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "{0} шт."
 msgstr "{0} files"
@@ -351,8 +351,8 @@ msgid "Активувати"
 msgstr "Activate"
 
 #: src/features/admin/pages/OrganizationPage.tsx
-msgid "Актуальна"
-msgstr "Up to date"
+msgid "актуальна"
+msgstr "up to date"
 
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Анонс"
@@ -395,6 +395,10 @@ msgstr "The organization's database has not been updated to the current schema, 
 #: src/features/admin/pages/AdminPage.tsx
 msgid "Бази організацій: стан, призупинення, видалення, паролі."
 msgstr "Organizations' databases: state, suspension, deletion, passwords."
+
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Базу оновлено"
+msgstr "Database updated"
 
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Батьківський підрозділ"
@@ -2547,6 +2551,11 @@ msgstr "Limits of administrator powers"
 msgid "Меню"
 msgstr "Menu"
 
+#. placeholder {0}: formatDate(migration.at)
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "міграція від {0}"
+msgstr "migration of {0}"
+
 #: src/app/layout/UserMenu.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Мій профіль"
@@ -3556,7 +3565,6 @@ msgstr "separate from the data (detached)"
 msgid "Оновити"
 msgstr "Reload"
 
-#: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/UsersImportPage.tsx
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 #: src/features/tickets/pages/TicketsPage.tsx
@@ -4580,8 +4588,8 @@ msgid "потребує агента ІІТ"
 msgstr "requires the IIT agent"
 
 #: src/features/admin/pages/OrganizationPage.tsx
-msgid "Потребує оновлення"
-msgstr "Needs an update"
+msgid "потребує оновлення"
+msgstr "needs an update"
 
 #: src/shared/signing/KeyPanel.tsx
 msgid "потребує сервісу надавача"

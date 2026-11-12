@@ -56,7 +56,7 @@ The auth context carries `organization` (the page's) and `organizations` (where 
 layout: a bar at the top of every page of the shell) shows the current organization (name, short name, code, how the
 user works there), switches by loading the cabinet again at the other address (`openInOrganization`: a fresh cache for
 another database) and leads a platform administrator to `/admin/organizations` (`OrganizationsPage`: totals and the
-registry) and on to one organization (`OrganizationPage` at `/admin/organizations/:id`: figures, administrators, the
+registry) and on to one organization (`OrganizationPage` at `/admin/organizations/:code`: figures, administrators, the
 registry, the database and files, its people with a search, its latest events). Both share the actions and the deletion
 dialog through `useOrganizationActions` (`features/admin/components/OrganizationActions`). The manual's screenshots
 `organization-bar`, `admin-organizations` and `admin-organization` show them. Lists gathered from several organizations
@@ -122,7 +122,8 @@ there is none, `GET login/pending` (password already set → the authenticator s
   signature verification, a file the signing wizard refuses to sign: too large or another checksum). Import and export
   report their start and end with toasts. Field errors stay under their fields.
 - List pages keep search, filters, sorting and paging in the history entry, not in the address bar: `useViewParams`
-  (`shared/lib/viewParams.ts`, the `useSearchParams` API over `location.state.view`) survives reloads and back/forward;
+  (`shared/lib/viewParams.ts`, the `useSearchParams` API over `location.state.view`) survives reloads and back/forward
+  and keeps the scroll position (typing a search or choosing a filter never jumps to the top; page links scroll up);
   an address that still has a query string is moved into the state once. `Tab`, `ButtonLink`, `StatCard` and
   breadcrumbs pass `to` through `viewTarget`, so `/documents?scope=AwaitingMe` opens `/documents` with that view; a
   plain `<Link>`/`navigate` to another page's view uses `viewTarget` too. (`DataGrid` sorts by `sortBy`/`descending`,
