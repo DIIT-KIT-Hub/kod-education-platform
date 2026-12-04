@@ -21,9 +21,13 @@ try
     builder.Services
         .AddApplication()
         .AddInfrastructure(builder.Configuration, builder.Environment)
-        .AddWebServices(builder.Configuration);
+        .AddWebServices(builder.Configuration)
+        .AddSettingsValidation();
 
     var app = builder.Build();
+
+    // Wrong settings stop here, before a database is migrated or seeded with them (SettingsValidation).
+    await app.Services.ValidateSettingsAsync();
     if (command is not null)
     {
         return await OperatorCommands.RunAsync(app, command);

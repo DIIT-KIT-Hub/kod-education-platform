@@ -160,6 +160,8 @@ export function RichTextEditor({ initialHtml, onChange, onUploadingChange, label
     const editor = useEditor({
         content: initialHtml,
         immediatelyRender: true,
+        // The CSP forbids inline <style>: the base styles are in shared/styles/global.module.css.
+        injectCSS: false,
         extensions: [
             StarterKit.configure({
                 heading: { levels: [2, 3, 4] },

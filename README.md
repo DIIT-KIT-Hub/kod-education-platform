@@ -139,7 +139,8 @@ tests/
 - Імпорт користувачів дотримується тієї ж ієрархії, що й ручне редагування: не можна змінити чи заблокувати обліковий запис із ширшими правами.
 - `X-Forwarded-For` / `X-Forwarded-Proto` приймаються лише від довірених проксі (`ReverseProxy:*`, loopback). Перший адміністратор теж створюється без пароля й активується листом на `Seed:AdminEmail` — пароля немає ні в налаштуваннях, ні у файлах, ні в логах.
 - CSRF: заголовок `X-CSRF-TOKEN` для всіх змінюючих REST-запитів (зокрема входу й виходу); токен прив'язаний до користувача.
-- Строгий **Content-Security-Policy** без inline-скриптів і `eval`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP, HSTS у Production.
+- Строгий **Content-Security-Policy** без inline-скриптів, inline-стилів (`<style>`; дозволено лише атрибути `style` очищеного HTML новин) і `eval`, `connect-src 'self'` без імені хоста з запиту, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP, HSTS на рік поза Development, без заголовка `Server`; відповіді API не кешуються (`Cache-Control: no-store`, якщо ендпоінт не вирішив інакше).
+- **Налаштування перевіряються під час запуску**, ще до міграцій: значення, яке не читається, зупиняє запуск, а поза Development — і налаштування розробника: `Email:SiteUrl` на локальній машині чи без https, `Seed:DemoData`, `Seed:AdminEmail` на `.local`. Перший адміністратор створюється лише в порожній майстер-базі.
 - Приватні файли (документи, підписи) лежать **поза `wwwroot`** (`App_Data/storage`), видаються лише через API після перевірки доступу, з контролем SHA-256.
 - Фото (профілю, у новинах, обкладинки) обробляє **libvips** (NetVips, нативні бібліотеки для Windows/Linux/macOS у пакеті): приймаються лише JPEG, PNG, WebP, AVIF і GIF (перевірка вмісту; JPEG і WebP — до 50 Мп, інші формати, які розпаковуються повністю, — до 25 Мп; не більше 8 спроб стиснення й 20 с на одне фото, окрема черга для фото профілю; переповнена черга — 503 `image_busy`), фото повертається за EXIF, метадані (зокрема GPS) видаляються, результат — **AVIF** до 100 КБ (новини, 1600 px) або квадрат 320 px (профіль) плюс мініатюра. Зберігаються в `App_Data/storage/media`, віддаються за `/media/{id}` лише користувачам, що увійшли, з кешуванням на рік. Невикористані фото, файли без запису в базі й тимчасові файли перерваних записів (`*.tmp`: обидва сховища пишуть через тимчасову назву) видаляються фоновим завданням через добу; видалення організації видаляє й зображення її новин.
 - **Завантаження файлів**: початок кожного файлу документа, чату чи звернення має відповідати його розширенню (PDF, ZIP-пакети DOCX/XLSX/ODT/ASiC, DOC/XLS, зображення, аудіо, відео, архіви, текст) — перейменований виконуваний файл відхиляється (400 `file_content_mismatch`). Книга XLSX для імпорту перевіряється до відкриття: кількість частин, розпакований розмір (до 100 МБ), ступінь стиснення, аркуш до 10 001 рядка й 100 стовпців. Експорт CSV знешкоджує формули (крім звичайних номерів телефону на кшталт `+380 (50) 123-45-67`).
@@ -326,25 +327,106 @@ cd src/ODC.Client && pnpm test
 | `Authentication:Jwt:*` | `SigningKeyPath` / `SigningKeyPassword` (PEM-ключ ES256), `AccessTokenLifetime` (5 хв), `RefreshTokenReuseInterval` (30 с), `TwoFactorTokenLifetime` (10 хв), `ClockSkew` (30 с), `Issuer`, `Audience` |
 | `Authentication:Activation:*` | `CodeLifetime` (10 хв), `PasswordStepLifetime` (15 хв), `MaxFailedAttempts` (5), `ResendInterval` (60 с), `MaxCodesPerHour` (5), `MinimumRequestDuration` (0,5 с) |
 | `Authentication:Passwords:*` | Максимальна довжина пароля, перевірка за базою витоків |
-| `DataProtection:CertificatePath`, `DataProtection:CertificatePassword` | PFX-сертифікат для шифрування ключів Data Protection (на Windows без нього — DPAPI) |
+| `DataProtection:CertificatePath`, `DataProtection:CertificatePassword` | PFX-сертифікат для шифрування ключів Data Protection (обов'язковий у Production на будь-якій ОС; в інших середовищах на Windows без нього — DPAPI) |
+| `DataProtection:PreviousCertificates` | Попередні сертифікати (`[{ "Path": …, "Password": … }]`): ключі, зашифровані ними, лишаються читабельними під час заміни сертифіката |
+| `RateLimits:*` | Ліміти запитів: `Account` (POST до `/api/v1/auth` і `/api/v1/profile` з однієї адреси за хвилину, 20), `Api` (запити до API однієї людини за хвилину, 300), `Activation` (запити активації з адреси за 10 хв, 30), `PeopleSearch` (пошук людей інших організацій за хвилину, 60), `EuSignProxy` (запити до проксі КЕП за хвилину, 240) |
+| `Security:Hsts:IncludeSubDomains`, `Security:Hsts:Preload` | HSTS для піддоменів і список preload (лише коли весь домен ваш; типово вимкнено) |
+| `AllowedHosts` | Імена хоста, на які відповідає сервер (типово `localhost`; у Production — ім'я кабінету, напр. `odc.example.gov.ua`) |
 | `ReverseProxy:KnownProxies`, `ReverseProxy:KnownNetworks` | Довірені reverse proxy (IP / CIDR) для `X-Forwarded-*` |
 | `Serilog:MinimumLevel` | Рівні логування (загальний і `Override` для просторів імен) |
 | `Logs:FilePath`, `Logs:RetainedFiles` | Файл логу (`App_Data/logs/odc-.log`, новий щодня — `odc-20261026.log`) і скільки файлів зберігати (31) |
-| `Logs:DatabaseTable`, `Logs:DatabaseRetentionDays` | Таблиця логів у БД (`logs`, створюється автоматично) і скільки днів зберігати записи (90) |
+| `Logs:DatabaseTable`, `Logs:DatabaseMinimumLevel`, `Logs:DatabaseRetentionDays` | Таблиця логів у БД (`logs`, створюється автоматично; порожньо — без логу в БД), найнижчий рівень, що туди пишеться (`Warning`), і скільки днів зберігати записи (90) |
+| `ConnectionStrings:Logs` | Окрема база для таблиці логів (рекомендовано в Production: лог не потрапляє в копії майстер-бази); порожньо — майстер-база |
 
-У Production також:
-- задайте `DataProtection:CertificatePath` (поза Windows без нього застосунок не запуститься);
-- задайте `Authentication:Jwt:SigningKeyPath` — ключ ES256, спільний для всіх серверів (з одним сервером можна покластися на згенерований);
-- вкажіть адреси reverse proxy в `ReverseProxy:*`;
-- налаштуйте пошту (`Email:*`, без неї користувачі не зможуть активувати облікові записи) і вкажіть справжню адресу кабінету в `Email:SiteUrl`;
-- вкажіть справжню пошту першого адміністратора в `Seed:AdminEmail` до першого запуску;
-- налаштуйте резервні копії (див. «Бази організацій: обслуговування»).
+## Розгортання в продакшн
+
+**Перелік перед першим запуском** (застосунок перевіряє більшість пунктів сам і не запуститься з налаштуваннями розробника):
+
+- `ASPNETCORE_ENVIRONMENT=Production` (типове значення для `dotnet ODC.Web.dll`).
+- `ConnectionStrings:Database` — обліковий запис із `CREATEDB` і `CREATEROLE`, без суперкористувача; `pg_hba.conf` — лише `scram-sha-256` і лише з сервера застосунку (див. «Бази організацій»). Бажано `ConnectionStrings:Logs` — окрема база для логу.
+- `DataProtection:CertificatePath` + `CertificatePassword` — PFX-сертифікат (без нього застосунок у Production не запуститься на жодній ОС). Сертифікат і майстер-база разом відкривають усе: зберігайте копію сертифіката окремо від копій бази.
+- `Authentication:Jwt:SigningKeyPath` (+ `SigningKeyPassword`) — PEM-ключ ES256, спільний для всіх серверів.
+- `Email:*` і `Email:SiteUrl` — публічна адреса https (не `localhost`); `Seed:AdminEmail` — справжня пошта першого адміністратора (не `.local`); `Seed:DemoData` вимкнено.
+- `AllowedHosts` — ім'я кабінету; `ReverseProxy:KnownProxies` / `KnownNetworks` — адреси reverse proxy.
+- `Signing:Iit:*` — бібліотека ІІТ для перевірки національних алгоритмів (`Required=true` — типово).
+- Резервні копії за розкладом (`backup --all` + `pg_dump` майстер-бази), шифрування дисків ОС.
+
+**Секрети** — лише в змінних середовища (`ConnectionStrings__Database`, `Email__Password`, `DataProtection__CertificatePassword`, …) або у файлі `appsettings.Production.json` поза репозиторієм (він у `.gitignore`, як і `*.pfx`, `*.pem`, `*.key`, `*.eml`). Приклад `appsettings.Production.json` без секретів:
+
+```json
+{
+  "AllowedHosts": "odc.example.gov.ua",
+  "Seed": { "AdminEmail": "admin@example.gov.ua" },
+  "Email": { "Host": "smtp.example.gov.ua", "FromAddress": "odc@example.gov.ua", "SiteUrl": "https://odc.example.gov.ua" },
+  "DataProtection": { "CertificatePath": "/etc/odc/dataprotection.pfx" },
+  "Authentication": { "Jwt": { "SigningKeyPath": "/etc/odc/jwt-signing-key.pem" } },
+  "ReverseProxy": { "KnownProxies": [ "127.0.0.1" ] },
+  "Storage": { "PrivateRoot": "/var/lib/odc/storage" },
+  "Organizations": { "BackupRoot": "/var/backups/odc" },
+  "Logs": { "FilePath": "/var/log/odc/odc-.log" }
+}
+```
+
+**Публікація**: `dotnet publish src/ODC.Web -c Release -r linux-x64 -o /opt/odc` (збирає й клієнт у `ClientApp`, копіює модулі ІІТ платформи в `iit/`).
+
+**systemd** (`/etc/systemd/system/odc.service`):
+
+```ini
+[Unit]
+Description=ODC
+After=network.target postgresql.service
+
+[Service]
+WorkingDirectory=/opt/odc
+ExecStart=/usr/bin/dotnet /opt/odc/ODC.Web.dll --urls http://127.0.0.1:5000
+User=odc
+Restart=always
+Environment=ASPNETCORE_ENVIRONMENT=Production
+EnvironmentFile=/etc/odc/secrets.env
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/odc /var/log/odc /var/backups/odc /opt/odc/App_Data
+
+[Install]
+WantedBy=multi-user.target
+```
+
+**nginx** (TLS на проксі; SignalR потребує WebSocket):
+
+```nginx
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name odc.example.gov.ua;
+    ssl_certificate     /etc/ssl/odc/fullchain.pem;
+    ssl_certificate_key /etc/ssl/odc/privkey.pem;
+    client_max_body_size 60m;
+
+    location / {
+        proxy_pass http://127.0.0.1:5000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 120s;
+    }
+}
+
+map $http_upgrade $connection_upgrade { default upgrade; '' close; }
+server { listen 80; server_name odc.example.gov.ua; return 301 https://$host$request_uri; }
+```
+
+`X-Forwarded-For` перезаписується адресою клієнта (`$remote_addr`), а не доповнюється: застосунок довіряє лише одному проксі.
+
+**Заміна сертифіката Data Protection**: додайте старий сертифікат у `DataProtection:PreviousCertificates`, новий — у `CertificatePath`, перезапустіть. Нові ключі шифруються новим сертифікатом, старі читаються попереднім. Через 90 днів (строк життя ключа) старі ключі вже не використовуються для нових даних, але ними зашифровано збережені секрети (паролі ролей баз, ключі файлів, автентифікатори): тримайте попередній сертифікат у списку, доки потрібні старі ключі.
 
 ## Бази організацій: обслуговування
 
 Кожна організація верхнього рівня має **власну базу** PostgreSQL (`<майстер>_org_<код>`, наприклад `odc_org_fund`) поруч із **майстер-базою** (`odc`: облікові записи, вхід, реєстр організацій, спільні каталоги, звернення, аудит платформи).
 
-**Ролі й доступ.** Для кожної бази застосунок створює дві ролі з випадковими паролями (256 біт): `<база>_owner` — власник бази, ним виконуються міграції й копії; `<база>_app` — робота застосунку (лише дані, без DDL). Право `CONNECT` мають тільки вони (`REVOKE … FROM PUBLIC`), тож роль однієї організації не під'єднається до бази іншої. Паролі зберігаються в реєстрі майстер-бази, зашифровані Data Protection окремо для кожної організації. Обліковий запис із `ConnectionStrings:Database` має мати `CREATEDB` і `CREATEROLE` (суперкористувач не потрібен). У `pg_hba.conf` дозвольте ці ролі лише до їхніх баз і лише з сервера застосунку, наприклад `hostssl odc_org_fund odc_org_fund_owner,odc_org_fund_app 10.0.0.5/32 scram-sha-256`. Без можливості створювати ролі вимкніть `Organizations:SeparateRoles`: тоді всі бази працюють з обліковим записом майстер-бази.
+**Ролі й доступ.** Для кожної бази застосунок створює дві ролі з випадковими паролями (256 біт): `<база>_owner` — власник бази, ним виконуються міграції й копії; `<база>_app` — робота застосунку (лише дані, без DDL). Право `CONNECT` мають тільки вони (`REVOKE … FROM PUBLIC`), тож роль однієї організації не під'єднається до бази іншої. Паролі зберігаються в реєстрі майстер-бази, зашифровані Data Protection окремо для кожної організації; PostgreSQL отримує лише їхній верифікатор SCRAM-SHA-256 (сам пароль не потрапляє ні в команду, ні в журнал запитів сервера), і лише коли роль нова або вже не входить зі збереженим паролем — не на кожному запуску. Процеси `pg_dump`/`pg_restore` запускаються з чистим середовищем (лише системні `PATH`, тимчасова тека й мова та змінні `PG*` цієї бази) і зупиняються разом із дочірніми, якщо копію скасовано; папки копій створюються з правами `0700` (Linux). Обліковий запис із `ConnectionStrings:Database` має мати `CREATEDB` і `CREATEROLE` (суперкористувач не потрібен). У `pg_hba.conf` дозвольте ці ролі лише до їхніх баз і лише з сервера застосунку, наприклад `hostssl odc_org_fund odc_org_fund_owner,odc_org_fund_app 10.0.0.5/32 scram-sha-256`. Без можливості створювати ролі вимкніть `Organizations:SeparateRoles`: тоді всі бази працюють з обліковим записом майстер-бази.
 
 **Файли.** Документи, підписи й вкладення чатів лежать у `Storage:PrivateRoot/orgs/{ідентифікатор}` і шифруються AES-256-GCM ключем своєї організації; звернення й зображення — у `platform` з ключем платформи. Ключі зберігаються в майстер-базі, зашифровані Data Protection, тож диск без майстер-бази й ключів Data Protection нічого не відкриває.
 
@@ -367,7 +449,7 @@ dotnet ODC.Web.dll rotate-passwords --all
 
 ## Логи
 
-Serilog пише кожну подію в три місця: **консоль**, **файл** `App_Data/logs/odc-YYYYMMDD.log` (ротація раз на добу, зберігається 31 файл) і **таблицю `logs`** у базі застосунку (час, рівень, повідомлення, шаблон, виняток, властивості в `jsonb`; записи старші за 90 днів видаляються). На кожен HTTP-запит — один рядок із методом, шляхом, статусом, тривалістю, IP та користувачем: API — Information, статичні файли, зображення й з’єднання SignalR — Debug, запити довші за 3 с — Warning, помилки — Error. Помилки запуску потрапляють у консоль ще до побудови хоста.
+Serilog пише події в три місця: **консоль**, **файл** `App_Data/logs/odc-YYYYMMDD.log` (ротація раз на добу, зберігається 31 файл) і **таблицю `logs`** (лише попередження й помилки, `Logs:DatabaseMinimumLevel`; в окремій базі `ConnectionStrings:Logs`, інакше в майстер-базі; час, рівень, повідомлення, шаблон, виняток, властивості в `jsonb`; записи старші за 90 днів видаляються). Адрес електронної пошти в логах немає: невідома адреса при вході записується в аудит лише як короткий хеш. На кожен HTTP-запит — один рядок із методом, шляхом, статусом, тривалістю, IP та користувачем: API — Information, статичні файли, зображення й з’єднання SignalR — Debug, запити довші за 3 с — Warning, помилки — Error. Помилки запуску потрапляють у консоль ще до побудови хоста.
 
 ## Мови інтерфейсу
 
@@ -396,10 +478,11 @@ Serilog пише кожну подію в три місця: **консоль**,
 
 ## Сторонні компоненти
 
-- IIT EUSignCP-JS (Бібліотека користувача ЦСК) — © АТ «ІІТ», використовується відповідно до умов постачальника.
+- IIT EUSignCP-JS (Бібліотека користувача ЦСК, `src/ODC.Web/wwwroot/lib/eusign`) і нативні модулі EUSignCP-CS (`src/ODC.Web/Native/iit`) — © АТ «ІІТ», використовуються відповідно до умов постачальника; ліцензія MIT на них не поширюється.
 - Manrope — SIL Open Font License 1.1 (`src/ODC.Client/src/shared/styles/fonts/OFL.txt`).
 - Lucide icons — ISC License (пакет `lucide-react`).
 - Залежності React-клієнта (React, React Router, TanStack Query, Lingui, zod, react-hook-form, openapi-fetch та ін.) — MIT; перелік і версії — `src/ODC.Client/package.json`.
+- Повний перелік і ліцензії серверних і клієнтських пакетів — [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## Команда
 
@@ -411,4 +494,4 @@ Serilog пише кожну подію в три місця: **консоль**,
 
 ## Ліцензія
 
-[MIT](LICENSE)
+[MIT](LICENSE) — для коду, написаного для ODC; сторонні компоненти мають власні умови ([THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)).

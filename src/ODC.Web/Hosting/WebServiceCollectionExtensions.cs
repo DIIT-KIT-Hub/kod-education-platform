@@ -6,7 +6,10 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Options;
 using ODC.Web.Endpoints;
 using ODC.Web.Features.Auth.Activation;
 using ODC.Web.Features.Chats;
@@ -59,7 +62,19 @@ internal static class WebServiceCollectionExtensions
 
             services.AddJwtAuthentication();
             services.AddPermissionAuthorization();
-            services.AddRateLimiting();
+            services.AddRateLimiting(configuration);
+
+            // HSTS outside Development (UseWebPipeline): a year; subdomains and the preload list only when the operator
+            // owns the whole domain (Security:Hsts:IncludeSubDomains / Preload).
+            services.AddHsts(options =>
+            {
+                options.MaxAge = TimeSpan.FromDays(365);
+                options.IncludeSubDomains = configuration.GetValue("Security:Hsts:IncludeSubDomains", false);
+                options.Preload = configuration.GetValue("Security:Hsts:Preload", false);
+            });
+
+            // No "Server: Kestrel": the answers do not name the server software.
+            services.Configure<KestrelServerOptions>(static options => options.AddServerHeader = false);
             services.AddTrustedProxies(configuration);
 
             services.AddAntiforgery(static options =>
@@ -77,7 +92,7 @@ internal static class WebServiceCollectionExtensions
             services.Configure<SigningOptions>(configuration.GetSection(SigningOptions.SectionName));
             services.AddHttpClient(EuSignProxyEndpoint.HttpClientName, static (sp, client) =>
                 {
-                    var seconds = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<SigningOptions>>().Value.ProxyTimeoutSeconds;
+                    var seconds = sp.GetRequiredService<IOptions<SigningOptions>>().Value.ProxyTimeoutSeconds;
                     client.Timeout = TimeSpan.FromSeconds(Math.Clamp(seconds, 5, 60));
                 })
                 .ConfigurePrimaryHttpMessageHandler(static () => new SocketsHttpHandler
@@ -168,15 +183,20 @@ internal static class WebServiceCollectionExtensions
         }
 
         /// <summary>
-        /// Adds rate limits: account forms (brute force), the REST API and the signing relay.
+        /// Adds rate limits: account forms (brute force), the REST API and the signing relay; the numbers come from the
+        /// section <c>RateLimits</c> (<see cref="RateLimitOptions"/>).
         /// </summary>
+        /// <param name="configuration">The configuration.</param>
         /// <returns>The service collection.</returns>
-        private IServiceCollection AddRateLimiting()
+        private IServiceCollection AddRateLimiting(IConfiguration configuration)
         {
-            services.AddRateLimiter(static options =>
+            services.AddOptions<RateLimitOptions>().Bind(configuration.GetSection(RateLimitOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
+            services.AddRateLimiter(static _ => { });
+            services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
             {
+                var limits = settings.Value;
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-                options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(static context =>
+                options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
                 {
                     var client = ClientAddress.Key(context.Connection.RemoteIpAddress);
 
@@ -185,9 +205,9 @@ internal static class WebServiceCollectionExtensions
                         && (context.Request.Path.StartsWithSegments("/api/v1/auth", StringComparison.OrdinalIgnoreCase)
                             || context.Request.Path.StartsWithSegments("/api/v1/profile", StringComparison.OrdinalIgnoreCase)))
                     {
-                        return RateLimitPartition.GetFixedWindowLimiter($"account:{client}", static _ => new FixedWindowRateLimiterOptions
+                        return RateLimitPartition.GetFixedWindowLimiter($"account:{client}", _ => new FixedWindowRateLimiterOptions
                         {
-                            PermitLimit = 20,
+                            PermitLimit = limits.Account,
                             Window = TimeSpan.FromMinutes(1),
                         });
                     }
@@ -195,10 +215,10 @@ internal static class WebServiceCollectionExtensions
                     if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
                     {
                         var key = context.User.UserId?.ToString() ?? client;
-                        return RateLimitPartition.GetTokenBucketLimiter($"api:{key}", static _ => new TokenBucketRateLimiterOptions
+                        return RateLimitPartition.GetTokenBucketLimiter($"api:{key}", _ => new TokenBucketRateLimiterOptions
                         {
-                            TokenLimit = 300,
-                            TokensPerPeriod = 300,
+                            TokenLimit = limits.Api,
+                            TokensPerPeriod = limits.Api,
                             ReplenishmentPeriod = TimeSpan.FromMinutes(1),
                         });
                     }
@@ -207,21 +227,21 @@ internal static class WebServiceCollectionExtensions
                 });
 
                 // Activation codes: per address the database limits them; per client this stops sweeps over many addresses.
-                options.AddPolicy(ActivationApi.RateLimitPolicy, static context =>
+                options.AddPolicy(ActivationApi.RateLimitPolicy, context =>
                     RateLimitPartition.GetFixedWindowLimiter(
                         $"activation:{ClientAddress.Key(context.Connection.RemoteIpAddress)}",
-                        static _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(10) }));
+                        _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.Activation, Window = TimeSpan.FromMinutes(10) }));
 
                 // The pickers that find people of other organizations: per person, so nobody walks the addresses.
-                options.AddPolicy(ExternalParticipants.SearchLimit, static context =>
+                options.AddPolicy(ExternalParticipants.SearchLimit, context =>
                     RateLimitPartition.GetFixedWindowLimiter(
                         $"people-search:{context.User.UserId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress)}",
-                        static _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
+                        _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.PeopleSearch, Window = TimeSpan.FromMinutes(1) }));
 
-                options.AddPolicy(EuSignProxyEndpoint.RateLimitPolicy, static context =>
+                options.AddPolicy(EuSignProxyEndpoint.RateLimitPolicy, context =>
                     RateLimitPartition.GetFixedWindowLimiter(
                         $"eusign:{context.User.UserId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress)}",
-                        static _ => new FixedWindowRateLimiterOptions { PermitLimit = 240, Window = TimeSpan.FromMinutes(1) }));
+                        _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.EuSignProxy, Window = TimeSpan.FromMinutes(1) }));
             });
 
             return services;

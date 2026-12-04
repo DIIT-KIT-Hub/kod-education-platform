@@ -55,11 +55,12 @@ internal static class WebApplicationExtensions
             app.UseRouting();
             app.UseAuthentication();
 
+            // After authentication (the language saved in the user's profile is a claim) and before the organization's
+            // middleware, so its answers (organization_not_found, no_organization) speak the user's language.
+            app.UseRequestLocalization();
+
             // After authentication, before authorization: the organization of the request and the permissions there.
             app.UseMiddleware<OrganizationMiddleware>();
-
-            // After authentication: the language saved in the user's profile is a claim.
-            app.UseRequestLocalization();
             app.UseAuthorization();
             app.UseRateLimiter();
             app.UseMiddleware<AccountSetupMiddleware>();

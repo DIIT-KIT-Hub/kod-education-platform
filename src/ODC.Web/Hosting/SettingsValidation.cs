@@ -1,0 +1,155 @@
+using System.Net;
+using System.Net.Mail;
+using Microsoft.Extensions.Options;
+using ODC.Web.Features.Auth.Activation;
+using ODC.Web.Features.Signing;
+using ODC.Web.Infrastructure.Files;
+using ODC.Web.Infrastructure.Identity;
+using ODC.Web.Infrastructure.Identity.Tokens;
+using ODC.Web.Infrastructure.Persistence.Seeding;
+using ODC.Web.Infrastructure.Tenancy;
+using ODC.Web.Shared.Email;
+
+namespace ODC.Web.Hosting;
+
+/// <summary>
+/// The settings are checked when the app starts (<c>Program</c> runs the checks right after the host is built, before
+/// the databases or an operator command), not when a request first needs them: a value that does not bind or breaks a
+/// data annotation stops the start, and outside Development so do the settings that would run the system with a
+/// developer's defaults — a site address on the local machine (it goes into the links of e-mails), demo data, a first
+/// administrator at a <c>.local</c> address. The relaxations of a developer's machine live in
+/// <c>appsettings.Development.json</c> only.
+/// </summary>
+public static class SettingsValidation
+{
+    /// <summary>
+    /// Registers the checks.
+    /// </summary>
+    /// <param name="services">The services.</param>
+    /// <returns>The same collection.</returns>
+    public static IServiceCollection AddSettingsValidation(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddSingleton<IValidateOptions<EmailOptions>, EmailSettings>();
+        services.AddSingleton<IValidateOptions<SeedOptions>, SeedSettings>();
+        services.AddSingleton<IValidateOptions<SessionLifetimeOptions>, SessionSettings>();
+
+        // Every section: it must bind (a wrong time span or number stops the start, not a request) and keep its ranges.
+        services.AddOptions<EmailOptions>().ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<SeedOptions>().ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<SessionLifetimeOptions>().ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<OrganizationOptions>().ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<PasswordSecurityOptions>().ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<JwtOptions>().ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<ActivationOptions>().ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<StorageOptions>().ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<SpaOptions>().ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<SigningOptions>().ValidateDataAnnotations().ValidateOnStart();
+        return services;
+    }
+
+    /// <summary>
+    /// Runs the checks at once (the host would run them only when it starts serving, after the databases were migrated
+    /// and seeded with the wrong settings).
+    /// </summary>
+    /// <param name="services">The application's services.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="OptionsValidationException">A setting is wrong.</exception>
+    public static async Task ValidateSettingsAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        if (services.GetService<IAsyncStartupValidator>() is { } validator)
+        {
+            await validator.ValidateAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Whether a host is the local machine.
+    /// </summary>
+    /// <param name="host">The host.</param>
+    /// <returns>The result.</returns>
+    internal static bool IsLocal(string host) =>
+        host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+        || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+        || (IPAddress.TryParse(host.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address));
+
+    /// <summary>
+    /// The site address: absolute; outside Development https and not the local machine.
+    /// </summary>
+    /// <param name="environment">The host environment.</param>
+    internal sealed class EmailSettings(IHostEnvironment environment) : IValidateOptions<EmailOptions>
+    {
+        /// <inheritdoc />
+        public ValidateOptionsResult Validate(string? name, EmailOptions options)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            if (!Uri.TryCreate(options.SiteUrl, UriKind.Absolute, out var site) || site.Scheme is not ("https" or "http"))
+            {
+                return ValidateOptionsResult.Fail("Email:SiteUrl must be the absolute address of the site (https://…): it goes into the links of e-mails.");
+            }
+
+            if (environment.IsDevelopment())
+            {
+                return ValidateOptionsResult.Success;
+            }
+
+            if (site.Scheme != "https")
+            {
+                return ValidateOptionsResult.Fail("Email:SiteUrl must use https outside Development.");
+            }
+
+            return IsLocal(site.Host)
+                ? ValidateOptionsResult.Fail("Email:SiteUrl names the local machine: set the public address of the site (links in e-mails would lead nowhere).")
+                : ValidateOptionsResult.Success;
+        }
+    }
+
+    /// <summary>
+    /// The first administrator and the demo data: a valid address; outside Development no demo data and no
+    /// <c>.local</c> address (the default of a developer's machine).
+    /// </summary>
+    /// <param name="environment">The host environment.</param>
+    internal sealed class SeedSettings(IHostEnvironment environment) : IValidateOptions<SeedOptions>
+    {
+        /// <inheritdoc />
+        public ValidateOptionsResult Validate(string? name, SeedOptions options)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            if (!MailAddress.TryCreate(options.AdminEmail, out var address) || address.Address != options.AdminEmail.Trim())
+            {
+                return ValidateOptionsResult.Fail("Seed:AdminEmail must be the e-mail address of the first administrator (they activate the account by e-mail).");
+            }
+
+            if (environment.IsDevelopment())
+            {
+                return ValidateOptionsResult.Success;
+            }
+
+            if (options.DemoData)
+            {
+                return ValidateOptionsResult.Fail("Seed:DemoData is on: demo organizations and accounts with a known password are for Development only.");
+            }
+
+            return address.Host.EndsWith(".local", StringComparison.OrdinalIgnoreCase)
+                ? ValidateOptionsResult.Fail("Seed:AdminEmail is a .local address: set the real address of the first administrator (the activation code goes there).")
+                : ValidateOptionsResult.Success;
+        }
+    }
+
+    /// <summary>
+    /// The session lifetimes: positive, the absolute one not shorter than the idle one.
+    /// </summary>
+    internal sealed class SessionSettings : IValidateOptions<SessionLifetimeOptions>
+    {
+        /// <inheritdoc />
+        public ValidateOptionsResult Validate(string? name, SessionLifetimeOptions options)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            return options.IdleTimeout > TimeSpan.Zero && options.AbsoluteLifetime >= options.IdleTimeout
+                ? ValidateOptionsResult.Success
+                : ValidateOptionsResult.Fail("Authentication:Session: IdleTimeout must be positive and AbsoluteLifetime at least as long.");
+        }
+    }
+}

@@ -52,8 +52,8 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         {
             if (separate)
             {
-                await EnsureRoleAsync(connection, owner, secrets.UnprotectPassword(organization.Id, organization.OwnerPassword!), OwnerConnectionLimit, cancellationToken);
-                await EnsureRoleAsync(connection, app, secrets.UnprotectPassword(organization.Id, organization.AppPassword!), OrganizationDatabases.MaxPoolSize + 2, cancellationToken);
+                await EnsureRoleAsync(connection, owner, secrets.UnprotectPassword(organization.Id, organization.OwnerPassword!), OwnerConnectionLimit, database, cancellationToken);
+                await EnsureRoleAsync(connection, app, secrets.UnprotectPassword(organization.Id, organization.AppPassword!), OrganizationDatabases.MaxPoolSize + 2, database, cancellationToken);
 
                 // The master's account creates the database for the owner and sets the owner's default privileges: it has to
                 // be able to act as the owner (a superuser always can).
@@ -159,8 +159,8 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     {
         ArgumentNullException.ThrowIfNull(organization);
         await using var connection = await OpenAsync(null, cancellationToken);
-        await ExecuteAsync(connection, $"ALTER ROLE {Quote(OrganizationDatabases.OwnerRole(organization.DatabaseName))} PASSWORD {Literal(ownerPassword)}", cancellationToken);
-        await ExecuteAsync(connection, $"ALTER ROLE {Quote(OrganizationDatabases.AppRole(organization.DatabaseName))} PASSWORD {Literal(appPassword)}", cancellationToken);
+        await ExecuteAsync(connection, $"ALTER ROLE {Quote(OrganizationDatabases.OwnerRole(organization.DatabaseName))} PASSWORD {Literal(ScramVerifier.Of(ownerPassword))}", cancellationToken);
+        await ExecuteAsync(connection, $"ALTER ROLE {Quote(OrganizationDatabases.AppRole(organization.DatabaseName))} PASSWORD {Literal(ScramVerifier.Of(appPassword))}", cancellationToken);
     }
 
     /// <summary>
@@ -222,22 +222,6 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     private static string Literal(string value) => "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
 
     /// <summary>
-    /// Creates a role or sets its password and attributes.
-    /// </summary>
-    /// <param name="connection">The master's connection.</param>
-    /// <param name="role">The role.</param>
-    /// <param name="password">Its password.</param>
-    /// <param name="connectionLimit">The most connections.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A task.</returns>
-    private static async Task EnsureRoleAsync(NpgsqlConnection connection, string role, string password, int connectionLimit, CancellationToken cancellationToken)
-    {
-        var exists = await ScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)", cancellationToken, ("role", role));
-        var attributes = $"LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT {connectionLimit} PASSWORD {Literal(password)}";
-        await ExecuteAsync(connection, exists ? $"ALTER ROLE {Quote(role)} WITH {attributes}" : $"CREATE ROLE {Quote(role)} WITH {attributes}", cancellationToken);
-    }
-
-    /// <summary>
     /// Runs a command.
     /// </summary>
     /// <param name="connection">The connection.</param>
@@ -274,6 +258,54 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         }
 
         return (T)(await command.ExecuteScalarAsync(cancellationToken))!;
+    }
+
+    /// <summary>
+    /// Creates a role or sets its attributes; the password is set (as its SCRAM-SHA-256 verifier, so the password itself
+    /// never appears in a command or the server's statement log) only for a new role or when the stored one no longer
+    /// signs in — not at every start.
+    /// </summary>
+    /// <param name="connection">The master's connection.</param>
+    /// <param name="role">The role.</param>
+    /// <param name="password">Its password.</param>
+    /// <param name="connectionLimit">The most connections.</param>
+    /// <param name="database">The organization's database (where the role signs in).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task EnsureRoleAsync(NpgsqlConnection connection, string role, string password, int connectionLimit, string database, CancellationToken cancellationToken)
+    {
+        var exists = await ScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)", cancellationToken, ("role", role));
+        var attributes = $"LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT {connectionLimit}";
+        if (!exists || !await SignsInAsync(role, password, database, cancellationToken))
+        {
+            attributes += $" PASSWORD {Literal(ScramVerifier.Of(password))}";
+        }
+
+        await ExecuteAsync(connection, exists ? $"ALTER ROLE {Quote(role)} WITH {attributes}" : $"CREATE ROLE {Quote(role)} WITH {attributes}", cancellationToken);
+    }
+
+    /// <summary>
+    /// Whether a role signs in to a database with a password (a missing database, a locked role or a refused password
+    /// all answer no).
+    /// </summary>
+    /// <param name="role">The role.</param>
+    /// <param name="password">The password.</param>
+    /// <param name="database">The database.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The result.</returns>
+    private async Task<bool> SignsInAsync(string role, string password, string database, CancellationToken cancellationToken)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(databases.AdministrationConnectionString(database)) { Username = role, Password = password, Timeout = 5 };
+        try
+        {
+            await using var attempt = new NpgsqlConnection(builder.ConnectionString);
+            await attempt.OpenAsync(cancellationToken);
+            return true;
+        }
+        catch (NpgsqlException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

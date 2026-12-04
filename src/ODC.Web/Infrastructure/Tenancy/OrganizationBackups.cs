@@ -52,6 +52,12 @@ public sealed class OrganizationBackups(
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     /// <summary>
+    /// The variables of the server's environment a PostgreSQL tool inherits; everything else (the server's own secrets,
+    /// a <c>PGPASSFILE</c> or <c>PGSERVICE</c> pointing elsewhere) stays out of the child process.
+    /// </summary>
+    private static readonly string[] InheritedVariables = ["PATH", "SystemRoot", "TEMP", "TMP", "LANG", "LD_LIBRARY_PATH"];
+
+    /// <summary>
     /// Backs up an organization into a new folder.
     /// </summary>
     /// <param name="organization">The organization.</param>
@@ -64,7 +70,7 @@ public sealed class OrganizationBackups(
         var folder = Path.Combine(
             Path.GetFullPath(Path.Combine(environment.ContentRootPath, options.Value.BackupRoot)),
             string.Create(CultureInfo.InvariantCulture, $"{organization.Code.ToLowerInvariant()}-{now:yyyyMMdd-HHmmss}"));
-        Directory.CreateDirectory(folder);
+        CreatePrivateFolder(folder);
         try
         {
             var key = keys.Of(organization);
@@ -72,8 +78,11 @@ public sealed class OrganizationBackups(
             {
                 using var dump = Start("pg_dump", organization, ["--format=custom", "--no-owner", "--no-privileges"], redirectInput: false);
                 var errors = dump.StandardError.ReadToEndAsync(cancellationToken);
-                await EncryptedFile.EncryptAsync(dump.StandardOutput.BaseStream, target, key, cancellationToken);
-                await dump.WaitForExitAsync(cancellationToken);
+                await StopOnFailureAsync(dump, async () =>
+                {
+                    await EncryptedFile.EncryptAsync(dump.StandardOutput.BaseStream, target, key, cancellationToken);
+                    await dump.WaitForExitAsync(cancellationToken);
+                });
                 if (dump.ExitCode != 0)
                 {
                     throw new InvalidOperationException($"pg_dump of {organization.Code} failed: {(await errors).Trim()}");
@@ -137,9 +146,12 @@ public sealed class OrganizationBackups(
         {
             using var restore = Start("pg_restore", organization, ["--no-owner", "--no-privileges", "--exit-on-error", "--dbname=" + organization.DatabaseName], redirectInput: true);
             var errors = restore.StandardError.ReadToEndAsync(cancellationToken);
-            await source.CopyToAsync(restore.StandardInput.BaseStream, cancellationToken);
-            restore.StandardInput.Close();
-            await restore.WaitForExitAsync(cancellationToken);
+            await StopOnFailureAsync(restore, async () =>
+            {
+                await source.CopyToAsync(restore.StandardInput.BaseStream, cancellationToken);
+                restore.StandardInput.Close();
+                await restore.WaitForExitAsync(cancellationToken);
+            });
             if (restore.ExitCode != 0)
             {
                 throw new InvalidOperationException($"pg_restore of {organization.Code} failed: {(await errors).Trim()}");
@@ -152,7 +164,7 @@ public sealed class OrganizationBackups(
             Directory.Delete(files, recursive: true);
         }
 
-        Directory.CreateDirectory(files);
+        CreatePrivateFolder(files);
         await ZipFile.ExtractToDirectoryAsync(Path.Combine(folder, FilesFile), files, cancellationToken);
 
         // A backup of an older schema is brought up to date at once (the registry already names the latest one).
@@ -170,8 +182,52 @@ public sealed class OrganizationBackups(
     }
 
     /// <summary>
+    /// Creates a folder only the server's account may enter (<c>0700</c> on Unix; on Windows the folder inherits the
+    /// access rules of the backup root, which the operator restricts).
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    private static void CreatePrivateFolder(string folder)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(folder);
+            return;
+        }
+
+        Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    }
+
+    /// <summary>
+    /// Runs the work of a tool's process and kills the process with its children when the work fails or is cancelled,
+    /// so a cancelled backup leaves no <c>pg_dump</c> behind holding a connection.
+    /// </summary>
+    /// <param name="process">The process.</param>
+    /// <param name="work">The work.</param>
+    /// <returns>A task.</returns>
+    private static async Task StopOnFailureAsync(Process process, Func<Task> work)
+    {
+        try
+        {
+            await work();
+        }
+        catch
+        {
+            try
+            {
+                process.Kill(entireProcessTree: true);
+            }
+            catch (InvalidOperationException)
+            {
+                // It has exited already.
+            }
+
+            throw;
+        }
+    }
+
+    /// <summary>
     /// Starts a PostgreSQL tool connected to the organization's database as its owner (the password goes through the
-    /// environment, never the command line).
+    /// environment, never the command line) with a clean environment.
     /// </summary>
     /// <param name="tool">The tool.</param>
     /// <param name="organization">The organization.</param>
@@ -192,6 +248,15 @@ public sealed class OrganizationBackups(
         foreach (var argument in arguments)
         {
             start.ArgumentList.Add(argument);
+        }
+
+        start.Environment.Clear();
+        foreach (var name in InheritedVariables)
+        {
+            if (Environment.GetEnvironmentVariable(name) is { } value)
+            {
+                start.Environment[name] = value;
+            }
         }
 
         start.Environment["PGHOST"] = connection.Host;

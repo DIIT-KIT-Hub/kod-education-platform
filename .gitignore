@@ -19,8 +19,14 @@ TestResults/
 App_Data/
 *.log
 
-# Local secrets
+# Local secrets (production settings, certificates and keys, e-mails written by Email:PickupDirectory)
 appsettings.*.local.json
+appsettings.Production.json
+*.pfx
+*.p12
+*.pem
+*.key
+*.eml
 .env
 .env.*
 

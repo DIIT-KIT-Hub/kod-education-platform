@@ -134,13 +134,13 @@ public sealed partial class DatabaseInitializer(
     }
 
     /// <summary>
-    /// Logs that the first administrator was created and where it is activated.
+    /// Logs that the first administrator was created and where it is activated (not the address: logs keep no e-mail
+    /// addresses).
     /// </summary>
     /// <param name="logger">The logger.</param>
-    /// <param name="email">The administrator e-mail.</param>
     /// <param name="activationUrl">The address of the activation page.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Created the first administrator {Email}. Activate the account at {ActivationUrl}: a one-time code goes to this e-mail")]
-    private static partial void LogAdministratorCreated(ILogger logger, string email, string activationUrl);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Created the first administrator (Seed:AdminEmail). Activate the account at {ActivationUrl}: a one-time code goes to that e-mail")]
+    private static partial void LogAdministratorCreated(ILogger logger, string activationUrl);
 
     /// <summary>
     /// Logs that the root unit of an organization was missing and was created again.
@@ -424,7 +424,9 @@ public sealed partial class DatabaseInitializer(
     }
 
     /// <summary>
-    /// Creates the first administrator when the first organization has none.
+    /// Creates the first administrator of a new cabinet: only while the master database holds no other account, so a
+    /// cabinet whose administrators all left (or a changed <c>Seed:AdminEmail</c>) never gets an account handed to
+    /// whoever controls that address; an interrupted first start finishes the placement.
     /// </summary>
     /// <param name="root">The first organization.</param>
     /// <param name="adminRole">The administrator role.</param>
@@ -432,13 +434,19 @@ public sealed partial class DatabaseInitializer(
     /// <returns>A task that completes when the administrator exists.</returns>
     private async Task SeedAdministratorAsync(Organization root, Role adminRole, CancellationToken cancellationToken)
     {
+        var settings = options.Value;
+        var adminAddress = userManager.NormalizeEmail(settings.AdminEmail);
+        if (await db.Users.AnyAsync(u => u.NormalizedEmail != adminAddress, cancellationToken))
+        {
+            return;
+        }
+
         var exists = await scopes.RunAsync(root, services => services.GetRequiredService<OrganizationDbContext>().StaffPositions.AnyAsync(p => p.RoleId == adminRole.Id, cancellationToken));
         if (exists)
         {
             return;
         }
 
-        var settings = options.Value;
         var admin = await userManager.FindByEmailAsync(settings.AdminEmail);
         if (admin is null)
         {
@@ -450,7 +458,7 @@ public sealed partial class DatabaseInitializer(
             }
 
             // No password exists anywhere: the administrator activates the account by e-mail like every other user.
-            LogAdministratorCreated(logger, settings.AdminEmail, emailOptions.Value.SiteUrl.TrimEnd('/') + AccountEmails.ActivationPath);
+            LogAdministratorCreated(logger, emailOptions.Value.SiteUrl.TrimEnd('/') + AccountEmails.ActivationPath);
         }
 
         await PlaceAsync(root, admin, [(root.Id, adminRole.Id, "Системний адміністратор", true)], cancellationToken);

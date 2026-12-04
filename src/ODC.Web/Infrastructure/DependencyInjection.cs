@@ -192,8 +192,11 @@ public static class DependencyInjection
 
         /// <summary>
         /// Stores Data Protection keys in the database encrypted at rest: with the X.509 certificate from
-        /// <c>DataProtection:CertificatePath</c> (any OS, required in production outside Windows) or with Windows DPAPI.
-        /// A database dump alone is then not enough to decrypt sessions or forge cookies.
+        /// <c>DataProtection:CertificatePath</c> (required in production on every OS: DPAPI ties the keys to one Windows
+        /// account and machine, so a restored server or a second node could not read them) or, elsewhere, with Windows
+        /// DPAPI. Keys written under earlier certificates stay readable through <c>DataProtection:PreviousCertificates</c>
+        /// (<c>Path</c> + <c>Password</c> each) while the certificate is rotated. A database dump alone is then not enough
+        /// to decrypt sessions or forge cookies.
         /// </summary>
         /// <param name="configuration">The configuration.</param>
         /// <param name="environment">The host environment.</param>
@@ -207,11 +210,16 @@ public static class DependencyInjection
             var certificatePath = configuration["DataProtection:CertificatePath"];
             if (!string.IsNullOrWhiteSpace(certificatePath))
             {
-                var certificate = X509CertificateLoader.LoadPkcs12FromFile(
-                    Path.GetFullPath(certificatePath, environment.ContentRootPath),
-                    configuration["DataProtection:CertificatePassword"],
-                    X509KeyStorageFlags.EphemeralKeySet);
-                builder.ProtectKeysWithCertificate(certificate).UnprotectKeysWithAnyCertificate(certificate);
+                var certificate = LoadCertificate(certificatePath, configuration["DataProtection:CertificatePassword"]);
+                var previous = configuration.GetSection("DataProtection:PreviousCertificates").GetChildren()
+                    .Where(static entry => !string.IsNullOrWhiteSpace(entry["Path"]))
+                    .Select(entry => LoadCertificate(entry["Path"]!, entry["Password"]));
+                builder.ProtectKeysWithCertificate(certificate).UnprotectKeysWithAnyCertificate([certificate, .. previous]);
+            }
+            else if (environment.IsProduction())
+            {
+                throw new InvalidOperationException(
+                    "Data Protection keys must be encrypted with a certificate in production: set DataProtection:CertificatePath (a PFX file) and DataProtection:CertificatePassword.");
             }
             else if (OperatingSystem.IsWindows())
             {
@@ -224,6 +232,12 @@ public static class DependencyInjection
             }
 
             return services;
+
+            // Loads a PFX file relative to the content root.
+            X509Certificate2 LoadCertificate(string path, string? password) => X509CertificateLoader.LoadPkcs12FromFile(
+                Path.GetFullPath(path, environment.ContentRootPath),
+                password,
+                X509KeyStorageFlags.EphemeralKeySet);
         }
     }
 }

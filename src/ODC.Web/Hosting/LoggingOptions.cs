@@ -1,3 +1,5 @@
+using Serilog.Events;
+
 namespace ODC.Web.Hosting;
 
 /// <summary>
@@ -23,7 +25,7 @@ public sealed class LoggingOptions
     public int RetainedFiles { get; set; } = 31;
 
     /// <summary>
-    /// Gets or sets the database table of the log (created on first use).
+    /// Gets or sets the database table of the log (created on first use); empty — no log in a database.
     /// </summary>
     public string DatabaseTable { get; set; } = "logs";
 
@@ -31,4 +33,10 @@ public sealed class LoggingOptions
     /// Gets or sets how many days log rows are kept in the database.
     /// </summary>
     public int DatabaseRetentionDays { get; set; } = 90;
+
+    /// <summary>
+    /// Gets or sets the lowest level written to the database (the rest goes to the console and the files): request
+    /// lines carry addresses and user identifiers, which need not live in a database for 90 days.
+    /// </summary>
+    public LogEventLevel DatabaseMinimumLevel { get; set; } = LogEventLevel.Warning;
 }

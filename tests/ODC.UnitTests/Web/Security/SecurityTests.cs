@@ -33,7 +33,10 @@ public sealed class SecurityTests
         Assert.Contains("script-src 'self';", csp, StringComparison.Ordinal);
         Assert.DoesNotContain("unsafe-eval", csp, StringComparison.Ordinal);
         Assert.DoesNotContain("script-src 'self' 'unsafe-inline'", csp, StringComparison.Ordinal);
-        Assert.Contains("connect-src 'self' wss://odc.example.com", csp, StringComparison.Ordinal);
+        Assert.Contains("style-src 'self';", csp, StringComparison.Ordinal);
+        Assert.Contains("style-src-attr 'unsafe-inline'", csp, StringComparison.Ordinal);
+        Assert.Contains("connect-src 'self';", csp, StringComparison.Ordinal);
+        Assert.DoesNotContain("odc.example.com", csp, StringComparison.Ordinal);
         Assert.Contains("frame-ancestors 'none'", csp, StringComparison.Ordinal);
         Assert.Contains("object-src 'none'", csp, StringComparison.Ordinal);
         Assert.Contains("base-uri 'self'", csp, StringComparison.Ordinal);
@@ -46,14 +49,36 @@ public sealed class SecurityTests
     }
 
     [Fact]
-    public async Task A_plain_http_page_allows_the_plain_web_socket_of_its_own_host()
+    public async Task The_policy_does_not_depend_on_the_host_of_the_request()
     {
-        var context = Context("/", https: false, host: "localhost:5000");
+        var context = Context("/", https: false, host: "evil.example:5000");
 
         await new SecurityHeadersMiddleware(static _ => Task.CompletedTask).InvokeAsync(context);
         await StartResponse(context);
 
-        Assert.Contains("connect-src 'self' ws://localhost:5000", context.Response.Headers.ContentSecurityPolicy.ToString(), StringComparison.Ordinal);
+        Assert.Equal(SecurityHeadersMiddleware.ContentSecurityPolicy, context.Response.Headers.ContentSecurityPolicy.ToString());
+    }
+
+    [Theory]
+    [InlineData("/api/v1/documents", null, "no-store")]
+    [InlineData("/api/v1/documents/1/file", "private, max-age=60", "private, max-age=60")]
+    [InlineData("/documents", null, "")]
+    public async Task Api_answers_are_not_cached_unless_the_endpoint_chose(string path, string? endpointChoice, string expected)
+    {
+        var context = Context(path, https: true, host: "odc.example.com");
+
+        await new SecurityHeadersMiddleware(http =>
+        {
+            if (endpointChoice is not null)
+            {
+                http.Response.Headers.CacheControl = endpointChoice;
+            }
+
+            return Task.CompletedTask;
+        }).InvokeAsync(context);
+        await StartResponse(context);
+
+        Assert.Equal(expected, context.Response.Headers.CacheControl.ToString());
     }
 
     [Theory]

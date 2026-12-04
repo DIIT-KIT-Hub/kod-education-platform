@@ -99,8 +99,10 @@ internal static partial class SpaHostingExtensions
     /// <returns>The redirect.</returns>
     private static IResult FormerPage(HttpContext context)
     {
-        var path = context.Request.Path.Value![FormerBasePath.Length..];
-        return Results.LocalRedirect($"{(path.Length == 0 ? "/" : path)}{context.Request.QueryString}");
+        // "/app//evil.example" would leave the site (and LocalRedirect would throw): such an address goes to the root.
+        var path = context.Request.Path.Value![FormerBasePath.Length..] is { Length: > 0 } rest ? rest : "/";
+        var local = path.StartsWith('/') && !path.StartsWith("//", StringComparison.Ordinal) && !path.StartsWith("/\\", StringComparison.Ordinal);
+        return Results.LocalRedirect(local ? $"{path}{context.Request.QueryString}" : "/");
     }
 
     /// <summary>

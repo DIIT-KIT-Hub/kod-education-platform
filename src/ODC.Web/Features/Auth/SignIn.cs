@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using ODC.Web.Endpoints;
+using ODC.Web.Features.Auth.Activation;
 using ODC.Web.Messaging;
 using ODC.Web.Security;
 using ODC.Web.Shared.Auditing;
@@ -66,7 +67,11 @@ public static class SignIn
                 // Spend comparable time to avoid revealing which e-mails exist.
                 _ = userManager.PasswordHasher.HashPassword(new User("timing@odc.local", "-", "-", null), password);
                 throttle.RecordPasswordFailure(email, source);
-                await audit.WriteAsync(AuditActions.SignInFailed, null, email, "Невідомий обліковий запис", cancellationToken);
+
+                // Not the typed text itself (it is sometimes a password typed into the wrong field): a short hash still
+                // tells repeated attempts at one address apart.
+                var typed = "sha256:" + AccountActivationService.HashEmail(userManager.NormalizeEmail(email))[..16];
+                await audit.WriteAsync(AuditActions.SignInFailed, null, typed, "Невідомий обліковий запис", cancellationToken);
                 return Error.Validation(SignInFlow.GenericError);
             }
 

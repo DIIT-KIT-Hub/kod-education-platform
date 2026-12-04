@@ -8,7 +8,9 @@ using Serilog.Sinks.PostgreSQL.ColumnWriters;
 namespace ODC.Web.Hosting;
 
 /// <summary>
-/// Configures Serilog: the console, a daily rolling file and the <c>logs</c> table of the application database.
+/// Configures Serilog: the console, a daily rolling file and the <c>logs</c> table (warnings and errors only by default)
+/// of the database <c>ConnectionStrings:Logs</c> — a database of its own, kept out of the master's backups — or, without
+/// it, of the master database.
 /// </summary>
 internal static class LoggingExtensions
 {
@@ -23,7 +25,9 @@ internal static class LoggingExtensions
         {
             var options = builder.Configuration.GetSection(LoggingOptions.SectionName).Get<LoggingOptions>() ?? new LoggingOptions();
             var filePath = Path.GetFullPath(options.FilePath, builder.Environment.ContentRootPath);
-            var connectionString = builder.Configuration.GetConnectionString("Database");
+            var connectionString = builder.Configuration.GetConnectionString("Logs") is { Length: > 0 } logs
+                ? logs
+                : builder.Configuration.GetConnectionString("Database");
 
             builder.Services.AddSerilog((services, logger) =>
             {
@@ -40,7 +44,7 @@ internal static class LoggingExtensions
                         formatProvider: CultureInfo.InvariantCulture,
                         outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}");
 
-                if (!string.IsNullOrWhiteSpace(connectionString))
+                if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(options.DatabaseTable))
                 {
                     logger.WriteTo.PostgreSQL(
                         connectionString,
@@ -54,6 +58,7 @@ internal static class LoggingExtensions
                             ["exception"] = new ExceptionColumnWriter(NpgsqlDbType.Text),
                             ["properties"] = new PropertiesColumnWriter(NpgsqlDbType.Jsonb),
                         },
+                        restrictedToMinimumLevel: options.DatabaseMinimumLevel,
                         formatProvider: CultureInfo.InvariantCulture,
                         needAutoCreateTable: true,
                         retentionTime: TimeSpan.FromDays(options.DatabaseRetentionDays));

@@ -114,8 +114,8 @@ public static class RenameChat                                   // Features/Cha
 - EF Core: filter before projecting into a record; .NET calls (`Texts.T`, `StoredText.Display`) only in the final
   projection. The InMemory test provider does not catch untranslatable queries — check them against PostgreSQL.
 - Secrets at rest go through Data Protection (application `ODC`, purposes `ODC.*`); keys live in the database and are
-  protected by DPAPI or a certificate. Identity changes go through `UserManager` (validators, security stamp); never
-  write `PasswordHash`. Accounts are created without a password (`IIdentityService.CreateAsync`), resets remove it.
+  protected by a certificate (required in production; `DataProtection:PreviousCertificates` during a rotation) or,
+  elsewhere, DPAPI. Identity changes go through `UserManager` (validators, security stamp); never write `PasswordHash`. Accounts are created without a password (`IIdentityService.CreateAsync`), resets remove it.
 - Side effects after the save: domain events (notifications, mail), `IEmailOutbox.Enqueue` (queued, sent in the
   background; check `outbox.IsEnabled`), `IAuditLogger`. E-mails: `EmailLayout.InLanguage(recipient.Language, …)` so
   texts follow the recipient; never secrets or codes in the subject; addresses are never logged.
@@ -125,8 +125,12 @@ public static class RenameChat                                   // Features/Cha
 - XML documentation on every type and member (it becomes the OpenAPI document the client types are generated from).
   After changing an endpoint or a contract: build, run the app, regenerate `schema.d.ts` (`pnpm api:types`, or
   `openapi-typescript <file> --root-types --root-types-no-schema-prefix`) and make the client typecheck.
-- Rate limits are in `AddRateLimiting()`: POSTs to `/api/v1/auth` and `/api/v1/profile` share a per-IP window; named
-  policies (`activation`, `eusign-proxy`) are applied with `RequireRateLimiting`.
+- Rate limits are in `AddRateLimiting()` with the numbers from `RateLimits:*` (`RateLimitOptions`): POSTs to
+  `/api/v1/auth` and `/api/v1/profile` share a per-IP window; named policies (`activation`, `eusign-proxy`,
+  `people-search`) are applied with `RequireRateLimiting`.
+- Settings: a new options class gets `AddOptions<T>().ValidateDataAnnotations().ValidateOnStart()` in
+  `Hosting/SettingsValidation` (and an `IValidateOptions<T>` when a value is unsafe outside Development); `Program` runs
+  the checks right after `Build()`, before migrations, seeding and operator commands.
 - Cookies: `__Host-` prefix, `Secure`, `HttpOnly`, `Path=/`; token cookies are written only by the JWT handler / sign-in
   manager, the activation cookie by `ActivationApi`.
 - Messages: Ukrainian `Texts.T("…")` with a literal key; English in `Shared/Localization/en/*.json` (the file names

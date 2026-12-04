@@ -251,8 +251,18 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - `SpaHostingExtensions`: static files of `Spa:Root` (`../ODC.Client/dist` in development, `ClientApp` when published;
   `/assets/*` cached for a year, the rest revalidated) and `index.html` as the fallback of every route without a file
   extension. Unknown `/api/*` addresses answer 404 problem details; the former `/app/*` addresses redirect to the root.
-- Errors answer with problem details (`ApiExceptionHandler`, RFC 9457). Strict CSP (`SecurityHeadersMiddleware`): no
-  inline scripts, no `eval`, `connect-src` allows the own origin and its WebSocket for SignalR.
+- Errors answer with problem details (`ApiExceptionHandler`, RFC 9457). Strict CSP (`SecurityHeadersMiddleware`, one
+  constant policy): no inline scripts, no `eval`, no inline `<style>` (`style-src 'self'`; only `style-src-attr
+  'unsafe-inline'` for the sanitized news HTML — the Tiptap editors run with `injectCSS: false` and their base styles
+  live in `global.module.css`), `connect-src 'self'` (covers the own WebSocket; no host from the request). `/api`
+  answers get `Cache-Control: no-store` unless the endpoint set one. HSTS (a year; `Security:Hsts:*`) outside
+  Development, no `Server` header, `AllowedHosts` is `localhost` unless configured. Request localization runs before
+  `OrganizationMiddleware`, so its errors are translated.
+- **Settings are validated at startup** (`Hosting/SettingsValidation`, called in `Program` right after `Build()`):
+  every options class must bind and keep its data annotations; outside Development `Email:SiteUrl` must be https and
+  not local, `Seed:DemoData` must be off and `Seed:AdminEmail` not `.local`. Production needs a Data Protection
+  certificate on every OS. The first administrator is seeded only into a master without other accounts. README
+  "Розгортання в продакшн" is the operator's checklist (nginx, systemd, `appsettings.Production.json`).
 - `AccountSetupMiddleware`: until a profile photo is uploaded, the API answers 403 (except `/api/v1/auth` and
   `/api/v1/profile/photo`); the client's guards lead the user to the same step.
 
@@ -534,7 +544,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 ## Logging
 
 Serilog (`Hosting/LoggingExtensions.cs`, `LoggingOptions`): console, daily rolling file `App_Data/logs/odc-YYYYMMDD.log`
-(31 files), PostgreSQL table `logs` (auto-created, 90-day retention). One line per request (`UseRequestLogging`): pages and
+(31 files), PostgreSQL table `logs` (Warning and above, `Logs:DatabaseMinimumLevel`; in `ConnectionStrings:Logs` when set,
+else the master; auto-created, 90-day retention). No e-mail addresses in logs. One line per request (`UseRequestLogging`): pages and
 API at Information, static files, images and the SignalR connection at Debug, >3 s Warning, failures Error. Levels in
 `Serilog:MinimumLevel`. Use `[LoggerMessage]` partial methods for new log statements.
 

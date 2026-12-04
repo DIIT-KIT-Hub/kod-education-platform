@@ -67,6 +67,21 @@ public sealed class SignInTests(OdcApplication app)
         Assert.Equal("invalid_characters", await ApiClient.ProblemCodeAsync(search));
     }
 
+    [Theory]
+    [InlineData("/app/documents?page=2", "/documents?page=2")]
+    [InlineData("/app", "/")]
+    [InlineData("/app//evil.example/x", "/")]
+    [InlineData("/app/\\evil.example", "/")]
+    public async Task Former_addresses_redirect_only_within_the_site(string address, string target)
+    {
+        using var anonymous = app.CreateApiClient();
+
+        using var response = await anonymous.GetAsync(address);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(target, response.Headers.Location?.OriginalString);
+    }
+
     [Fact]
     public async Task Wrong_passwords_slow_down_their_source_and_leave_the_owner_alone()
     {

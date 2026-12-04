@@ -16,7 +16,7 @@ the client passes `typecheck`, `lint`, `test` and `build` when it changed.
 | 3 | Guests and cross-organization exposure | H4, M4, L6, L7, L10, L11, L19, L20 | ✅ |
 | 4 | Qualified signatures and the signing proxy | C1, H2, H3, M7, M25, M26, L12, L14, L31, L32, L33, L41, D2 | ✅ |
 | 5 | Uploads and input | M5, M6, L13, L16, L17, L29, D1 | ✅ |
-| 6 | Configuration, headers, operability | H8, M8, M22, M31, L4, L15, L25, L30, L44, L45, I2, I3, I6, Z1, Z2, Z3, P1 | |
+| 6 | Configuration, headers, operability | H8, M8, M22, M31, L4, L15, L25, L30, L44, L45, I2, I3, I6, Z1, Z2, Z3, P1 | ✅ |
 | 7 | Resilience across organizations | H5, M13, M18, M19, L22, L23, L28 | |
 | 8 | Organization databases: roles, restore, lifecycle | H6, H7, M14, M15, M16, M17, M20 | |
 | 9 | Correctness: commits, events, concurrency, paging | M9, M10, M11, M12, M21, L18, L21, L24, L27 | |

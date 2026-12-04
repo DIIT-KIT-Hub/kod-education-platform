@@ -117,6 +117,8 @@ export function Composer({ chatId, editing }: ComposerProps) {
     const editor = useEditor({
         content: editing?.html ?? "",
         immediatelyRender: true,
+        // The CSP forbids inline <style>: the base styles are in shared/styles/global.module.css.
+        injectCSS: false,
         extensions: [
             StarterKit.configure({
                 heading: false,
