@@ -33,7 +33,7 @@ internal sealed partial class RichTextSanitizer : IRichTextSanitizer
         {
             AllowedTags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
-                "p", "br", "h2", "h3", "h4", "strong", "b", "em", "i", "u", "s", "code", "pre", "blockquote",
+                "p", "br", "h2", "h3", "h4", "strong", "b", "em", "i", "u", "s", "del", "code", "pre", "blockquote",
                 "ul", "ol", "li", "hr", "a", "img", "div", "table", "thead", "tbody", "tr", "th", "td", "colgroup", "col",
             },
             AllowedAttributes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

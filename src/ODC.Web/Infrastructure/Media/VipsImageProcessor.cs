@@ -8,15 +8,50 @@ namespace ODC.Web.Infrastructure.Media;
 /// <summary>
 /// Converts photos to AVIF with libvips (NetVips). Only the loaders of common photo formats are allowed; the image is
 /// decoded with shrink-on-load, turned upright by its EXIF orientation, converted to sRGB and saved without metadata.
-/// The quality is lowered (and then the size) until the main rendition fits the budget of its purpose. A semaphore
-/// bounds how many images are encoded at once, so a burst of uploads cannot exhaust the CPU or memory.
+/// The quality is lowered (and then the size) until the main rendition fits the budget of its purpose, in at most
+/// <see cref="MaxEncodes"/> encodings. Semaphores bound how many images are encoded at once — profile photos have a queue
+/// of their own, so a burst of chat and news images never holds up the setup of an account — and an image that waits
+/// longer than <see cref="QueueWait"/> for its turn or works longer than <see cref="Deadline"/> is refused
+/// (<see cref="ImageProcessingException"/>); the deadline is checked between the steps of the work.
 /// </summary>
 internal sealed partial class VipsImageProcessor : IImageProcessor, IDisposable
 {
     /// <summary>
-    /// The largest accepted image (pixels), a guard against decompression bombs.
+    /// The largest JPEG or WebP (pixels): both are decoded with shrink-on-load, so a large photo costs little more than
+    /// the rendition it becomes.
     /// </summary>
-    private const long MaxPixels = 80_000_000;
+    private const long MaxShrinkablePixels = 50_000_000;
+
+    /// <summary>
+    /// The largest image of the other formats (PNG, GIF, HEIF/AVIF, pixels): they are decoded in full before resizing,
+    /// so their size is what the server pays for (a guard against decompression bombs as well).
+    /// </summary>
+    private const long MaxDecodedPixels = 25_000_000;
+
+    /// <summary>
+    /// The most AVIF encodings of the main rendition (quality steps and smaller sizes together).
+    /// </summary>
+    private const int MaxEncodes = 8;
+
+    /// <summary>
+    /// The quality steps tried at each size.
+    /// </summary>
+    private static readonly int[] Qualities = [60, 45, 30];
+
+    /// <summary>
+    /// How long one image may work.
+    /// </summary>
+    private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(20);
+
+    /// <summary>
+    /// How long an image waits for its turn before the server answers "busy".
+    /// </summary>
+    private static readonly TimeSpan QueueWait = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// The loaders that decode with shrink-on-load.
+    /// </summary>
+    private static readonly FrozenSet<string> ShrinkableLoaders = FrozenSet.Create(StringComparer.Ordinal, "VipsForeignLoadJpegBuffer", "VipsForeignLoadWebpBuffer");
 
     /// <summary>
     /// The libvips loader classes of the accepted formats (<see cref="Image.FindLoadBuffer(byte[])"/> returns class names);
@@ -48,9 +83,14 @@ internal sealed partial class VipsImageProcessor : IImageProcessor, IDisposable
     }.ToFrozenDictionary();
 
     /// <summary>
-    /// Limits concurrent encodings.
+    /// Limits concurrent encodings of news and chat images.
     /// </summary>
     private readonly SemaphoreSlim _gate = new(Math.Max(1, Environment.ProcessorCount / 2));
+
+    /// <summary>
+    /// Limits concurrent encodings of profile photos (small and needed to finish the setup of an account).
+    /// </summary>
+    private readonly SemaphoreSlim _photoGate = new(Math.Max(1, Environment.ProcessorCount / 4));
 
     /// <summary>
     /// The logger.
@@ -77,11 +117,27 @@ internal sealed partial class VipsImageProcessor : IImageProcessor, IDisposable
     /// <inheritdoc />
     public async Task<ProcessedImage?> ProcessAsync(ReadOnlyMemory<byte> source, MediaPurpose purpose, ImageCrop? crop, CancellationToken cancellationToken)
     {
-        await _gate.WaitAsync(cancellationToken);
+        var gate = purpose == MediaPurpose.Avatar ? _photoGate : _gate;
+        if (!await gate.WaitAsync(QueueWait, cancellationToken))
+        {
+            LogBusy(purpose);
+            throw new ImageProcessingException("The image queue is full.") { Busy = true };
+        }
+
         try
         {
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            deadline.CancelAfter(Deadline);
             var data = source.ToArray();
-            return await Task.Run(() => Process(data, Presets[purpose], crop), cancellationToken);
+            try
+            {
+                return await Task.Run(() => Process(data, Presets[purpose], crop, deadline.Token), deadline.Token);
+            }
+            catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                LogTooSlow(purpose);
+                throw new ImageProcessingException("The image took longer than its deadline.", exception);
+            }
         }
         catch (VipsException exception)
         {
@@ -90,12 +146,16 @@ internal sealed partial class VipsImageProcessor : IImageProcessor, IDisposable
         }
         finally
         {
-            _gate.Release();
+            gate.Release();
         }
     }
 
     /// <inheritdoc />
-    public void Dispose() => _gate.Dispose();
+    public void Dispose()
+    {
+        _gate.Dispose();
+        _photoGate.Dispose();
+    }
 
     /// <summary>
     /// Produces the renditions.
@@ -103,8 +163,9 @@ internal sealed partial class VipsImageProcessor : IImageProcessor, IDisposable
     /// <param name="data">The uploaded file.</param>
     /// <param name="preset">The renditions to produce.</param>
     /// <param name="crop">The part chosen by the user.</param>
+    /// <param name="deadline">Cancelled when the image took too long (checked between the steps).</param>
     /// <returns>The renditions, or <see langword="null"/> when the file is not an accepted image.</returns>
-    private static ProcessedImage? Process(byte[] data, Preset preset, ImageCrop? crop)
+    private static ProcessedImage? Process(byte[] data, Preset preset, ImageCrop? crop, CancellationToken deadline)
     {
         var loader = Image.FindLoadBuffer(data);
         if (loader is null || !AllowedLoaders.Contains(loader))
@@ -114,16 +175,20 @@ internal sealed partial class VipsImageProcessor : IImageProcessor, IDisposable
 
         using (var header = Image.NewFromBuffer(data, access: Enums.Access.Sequential))
         {
-            if ((long)header.Width * header.Height > MaxPixels)
+            if ((long)header.Width * header.Height > (ShrinkableLoaders.Contains(loader) ? MaxShrinkablePixels : MaxDecodedPixels))
             {
                 return null;
             }
         }
 
+        deadline.ThrowIfCancellationRequested();
+
         // A crop is applied to an upright working copy; without one, shrink-on-load gives the main rendition directly.
         using var main = crop is { } area ? Crop(data, area, preset) : Fit(Image.ThumbnailBuffer(data, preset.MainSize, height: preset.MainSize, size: Enums.Size.Down, crop: preset.Square ? Enums.Interesting.Centre : null));
+        deadline.ThrowIfCancellationRequested();
         using var thumbnailSource = main.ThumbnailImage(preset.ThumbnailSize, height: preset.ThumbnailSize, size: Enums.Size.Down, crop: preset.Square ? Enums.Interesting.Centre : null);
-        var (bytes, width, height) = EncodeWithinBudget(main, preset.MaxBytes);
+        var (bytes, width, height) = EncodeWithinBudget(main, preset.MaxBytes, deadline);
+        deadline.ThrowIfCancellationRequested();
         var thumbnail = thumbnailSource.HeifsaveBuffer(q: 50, compression: Enums.ForeignHeifCompression.Av1, effort: 3, keep: Enums.ForeignKeep.None);
         return new ProcessedImage(bytes, thumbnail, width, height);
     }
@@ -165,23 +230,28 @@ internal sealed partial class VipsImageProcessor : IImageProcessor, IDisposable
     }
 
     /// <summary>
-    /// Encodes the main rendition, lowering the quality and then the dimensions until it fits the budget.
+    /// Encodes the main rendition, lowering the quality and then the dimensions until it fits the budget; after
+    /// <see cref="MaxEncodes"/> encodings the last (smallest) one is kept even if it is a little over the budget.
     /// </summary>
     /// <param name="image">The image in memory.</param>
     /// <param name="maxBytes">The size budget.</param>
+    /// <param name="deadline">Cancelled when the image took too long.</param>
     /// <returns>The AVIF bytes and their dimensions.</returns>
-    private static (byte[] Bytes, int Width, int Height) EncodeWithinBudget(Image image, int maxBytes)
+    private static (byte[] Bytes, int Width, int Height) EncodeWithinBudget(Image image, int maxBytes, CancellationToken deadline)
     {
         var current = image;
+        var encodes = 0;
         try
         {
             while (true)
             {
                 byte[] bytes = [];
-                foreach (var quality in (int[])[62, 54, 46, 38, 30])
+                foreach (var quality in Qualities)
                 {
+                    deadline.ThrowIfCancellationRequested();
                     bytes = current.HeifsaveBuffer(q: quality, compression: Enums.ForeignHeifCompression.Av1, effort: 3, keep: Enums.ForeignKeep.None);
-                    if (bytes.Length <= maxBytes)
+                    encodes++;
+                    if (bytes.Length <= maxBytes || encodes >= MaxEncodes)
                     {
                         return (bytes, current.Width, current.Height);
                     }
@@ -193,7 +263,7 @@ internal sealed partial class VipsImageProcessor : IImageProcessor, IDisposable
                     return (bytes, current.Width, current.Height);
                 }
 
-                var smaller = current.Resize(0.8).CopyMemory();
+                var smaller = current.Resize(0.7).CopyMemory();
                 if (!ReferenceEquals(current, image))
                 {
                     current.Dispose();
@@ -217,6 +287,20 @@ internal sealed partial class VipsImageProcessor : IImageProcessor, IDisposable
     /// <param name="reason">The libvips error.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "An uploaded image was rejected: {Reason}")]
     private partial void LogRejected(string reason);
+
+    /// <summary>
+    /// Logs an image that waited too long for its turn.
+    /// </summary>
+    /// <param name="purpose">What the image was for.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The image queue stayed full; a {Purpose} image was refused")]
+    private partial void LogBusy(MediaPurpose purpose);
+
+    /// <summary>
+    /// Logs an image that took longer than its deadline.
+    /// </summary>
+    /// <param name="purpose">What the image was for.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A {Purpose} image took longer than its deadline and was refused")]
+    private partial void LogTooSlow(MediaPurpose purpose);
 
     /// <summary>
     /// The renditions of a purpose.

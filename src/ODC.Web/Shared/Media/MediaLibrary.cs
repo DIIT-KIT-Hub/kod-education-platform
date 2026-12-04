@@ -50,7 +50,16 @@ internal sealed class MediaLibrary(MasterDbContext db, IImageProcessor processor
             return Error.Validation(Texts.T("Зображення не може бути більшим за {0} МБ.", FileRules.MaxImageSize / 1024 / 1024));
         }
 
-        var image = await processor.ProcessAsync(data, purpose, crop is { IsValid: true } ? crop : null, cancellationToken);
+        ProcessedImage? image;
+        try
+        {
+            image = await processor.ProcessAsync(data, purpose, crop is { IsValid: true } ? crop : null, cancellationToken);
+        }
+        catch (ImageProcessingException exception)
+        {
+            return exception.ToError();
+        }
+
         if (image is null)
         {
             return Error.Validation(Texts.T("Оберіть фото у форматі JPEG, PNG, WebP, AVIF або GIF."));

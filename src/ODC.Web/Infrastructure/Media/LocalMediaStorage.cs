@@ -76,6 +76,25 @@ internal sealed class LocalMediaStorage : IMediaStorage
         }
     }
 
+    /// <inheritdoc />
+    public IEnumerable<Guid> ListWrittenBefore(DateTimeOffset before)
+    {
+        if (!Directory.Exists(_root))
+        {
+            yield break;
+        }
+
+        // The main rendition is named by the identifier alone (the thumbnail ends with ".thumb", a temporary file with ".tmp").
+        foreach (var path in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+        {
+            var name = Path.GetFileName(path);
+            if (name.Length == 32 && Guid.TryParseExact(name, "N", out var id) && File.GetLastWriteTimeUtc(path) < before.UtcDateTime)
+            {
+                yield return id;
+            }
+        }
+    }
+
     /// <summary>
     /// Writes a file through a temporary name, so a reader never sees a half-written image.
     /// </summary>

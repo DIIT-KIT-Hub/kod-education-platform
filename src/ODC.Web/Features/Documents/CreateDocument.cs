@@ -61,6 +61,11 @@ public static class CreateDocument
                 return Error.Validation(Texts.T("Розмір файлу не може перевищувати {0} МБ.", FileRules.MaxDocumentSize / 1024 / 1024));
             }
 
+            if (!await FileSignatures.MatchesAsync(command.File.Content, command.File.FileName, cancellationToken))
+            {
+                return Error.Validation(FileSignatures.Mismatch(command.File.FileName), "file_content_mismatch");
+            }
+
             var allowedUnits = await desk.GetAuthorUnitsAsync(cancellationToken);
             if (!allowedUnits.Any(u => u.Id == command.OrganizationUnitId))
             {

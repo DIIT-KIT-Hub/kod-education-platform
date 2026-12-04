@@ -415,6 +415,9 @@ internal sealed class TwoOrganizations : IDisposable
 
         /// <inheritdoc />
         public void Delete(Guid id) => Stored.Remove(id);
+
+        /// <inheritdoc />
+        public IEnumerable<Guid> ListWrittenBefore(DateTimeOffset before) => [.. Stored];
     }
 
     /// <summary>

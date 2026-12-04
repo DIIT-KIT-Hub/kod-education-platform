@@ -139,7 +139,7 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         var oldKey = World.Files.In("documents").Single();
 
         var result = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Наказ (нова редакція)", "Нова редакція", DocumentKind.Memo, World.World.AHr.Id, SigningMode.Parallel, [World.SignerA2.Id], false, Upload("order.docx", "new")));
+            id, "Наказ (нова редакція)", "Нова редакція", DocumentKind.Memo, World.World.AHr.Id, SigningMode.Parallel, [World.SignerA2.Id], false, Upload("order.docx", "PK\u0003\u0004new")));
 
         Assert.True(result.IsSuccess);
         var document = await GetAsync(World.AuthorA, id);
@@ -186,7 +186,7 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         var id = await CreateAsync(submit: true);
 
         var result = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Інша назва", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id], false, Upload("other.pdf", "%PDF other")));
+            id, "Інша назва", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id], false, Upload("other.pdf", "%PDF-1.4 other")));
 
         Assert.Equal(ErrorType.Validation, result.Failure());
         Assert.Single(World.Files.In("documents"));

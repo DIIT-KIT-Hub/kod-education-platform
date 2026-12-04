@@ -78,12 +78,15 @@ internal sealed partial class LocalFileStorage : IFileStorage
         var (path, fileKey) = await ResolveAsync(key, cancellationToken);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
+        // The file is written under a temporary name and renamed when complete, so a crash or a failure never leaves a
+        // truncated file under the key; a stale temporary file is swept by MediaCleanupService.
+        var temporary = path + ".tmp";
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var buffer = ArrayPool<byte>.Shared.Rent(81920);
         long size = 0;
         try
         {
-            await using (var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
+            await using (var target = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
             {
                 using var writer = EncryptedFile.Write(target, fileKey);
                 int read;
@@ -107,10 +110,12 @@ internal sealed partial class LocalFileStorage : IFileStorage
 
                 await writer.CompleteAsync(cancellationToken);
             }
+
+            File.Move(temporary, path);
         }
         catch
         {
-            File.Delete(path);
+            File.Delete(temporary);
             throw;
         }
         finally

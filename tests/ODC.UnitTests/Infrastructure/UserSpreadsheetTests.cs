@@ -49,6 +49,8 @@ public sealed class UserSpreadsheetTests
     [InlineData("-2+3", "'-2+3")]
     [InlineData("@SUM(A1)", "'@SUM(A1)")]
     [InlineData("+380501234567", "+380501234567")]
+    [InlineData("+380 (50) 123-45-67", "+380 (50) 123-45-67")]
+    [InlineData("+380+HYPERLINK(\"http://evil\")", "'+380+HYPERLINK(\"http://evil\")")]
     [InlineData("Звичайний текст", "Звичайний текст")]
     public void A_CSV_export_neutralizes_cells_that_spreadsheets_would_evaluate(string value, string expected)
     {

@@ -91,6 +91,22 @@ public sealed class DocumentTests(OdcApplication app)
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Fact]
+    public async Task A_file_whose_content_is_not_its_type_is_refused()
+    {
+        using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        var unit = (await engineer.GetAsync<List<UnitOption>>("/api/v1/documents/author-units"))[0];
+
+        using var response = await engineer.SendFormAsync(
+            HttpMethod.Post,
+            "/api/v1/documents",
+            [("Title", "Наказ"), ("Kind", nameof(DocumentKind.Order)), ("OrganizationUnitId", unit.Id.ToString())],
+            new UploadedFile("file", "order.pdf", [0x4D, 0x5A, 0x90, 0x00], "application/pdf"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("file_content_mismatch", await ApiClient.ProblemCodeAsync(response));
+    }
+
     /// <summary>
     /// Registers a text document in the author's first unit and submits it to one signer.
     /// </summary>

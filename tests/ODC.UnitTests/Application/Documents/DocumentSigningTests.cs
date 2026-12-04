@@ -181,7 +181,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
     public async Task PAdES_is_offered_only_for_PDF_documents_and_appends_to_the_signed_PDF()
     {
         var pdf = await CreateAsync(submit: true, mode: SigningMode.Parallel);
-        var docx = (await World.As(World.AuthorA).SendAsync(Create([World.SignerA], submit: true, file: Upload("order.docx", "docx")))).Ok();
+        var docx = (await World.As(World.AuthorA).SendAsync(Create([World.SignerA], submit: true, file: Upload("order.docx", "PK\u0003\u0004docx")))).Ok();
 
         Assert.Equal(ErrorType.Validation, (await SignAsync(World.SignerA, docx, SignatureFormat.PAdES)).Failure());
         (await SignAsync(World.SignerA, pdf, SignatureFormat.PAdES)).Ok();
@@ -307,7 +307,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         await World.As(World.SignerA2).SendAsync(new RejectDocument.Command(id, "Новий файл"));
 
         var result = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Наказ про відпустки", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id, World.SignerA2.Id], false, Upload("v2.pdf", "%PDF v2")));
+            id, "Наказ про відпустки", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id, World.SignerA2.Id], false, Upload("v2.pdf", "%PDF-1.4 v2")));
 
         Assert.True(result.IsSuccess);
         var document = await GetAsync(World.AuthorA, id);

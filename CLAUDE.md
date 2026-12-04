@@ -334,13 +334,22 @@ e-mail is configured.
 
 - **Images** (`MediaFile`): every upload goes through `MediaLibrary` → `IImageProcessor` (`VipsImageProcessor`: loader
   allow-list, EXIF orientation, sRGB, metadata stripped, AVIF with quality/size lowered until the main rendition fits
-  its budget — news 1600 px / 100 KB, avatars 320 px square) → `IMediaStorage` (`App_Data/storage/media/xx/{id}.avif` +
+  its budget — news 1600 px / 100 KB, avatars 320 px square; at most 50 MP for JPEG/WebP (shrink-on-load) and 25 MP
+  for the formats decoded in full, at most 8 encodings, a 20 s deadline between the steps, its own queue for profile
+  photos; a full queue answers 503 `image_busy`, a missed deadline 400 `image_too_complex`) → `IMediaStorage` (`App_Data/storage/media/xx/{id}.avif` +
   `.thumb.avif`). Served by `GET /media/{id}` and `/media/{id}/thumb` to signed-in users, `immutable` cache: avatars
   and chat photos to everyone, a news image to its uploader until an article uses it, then to whoever may read that
   article (`MediaFile.OrganizationId` names the organization, `INewsImageAccess` checks it there; older images without
   one stay open). `NewsDesk.SyncImagesAsync` attaches only the author's own unattached images.
   `MediaLibrary.SaveChangesAsync` deletes files of removed images only after the database save. `MediaCleanupService`
-  removes unattached images after a day.
+  removes unattached images after a day, image files without a row and stale `*.tmp` files of interrupted writes
+  (both storages write through a temporary name); deleting an organization deletes its news images.
+- **Uploads and input**: the first bytes of every document, chat and request file must match its extension
+  (`FileSignatures`, 400 `file_content_mismatch`); an XLSX import is checked before ClosedXML opens it
+  (`WorkbookGuard`: parts, unpacked size, compression ratio, at most 10 001 × 100 cells); CSV export neutralizes formulas
+  except plain phone numbers; Markdown renders without raw HTML or generic attributes and through the sanitizer.
+  The `/api/v1` group refuses U+0000 in every value an endpoint binds (`NulCharacters`, 400 `invalid_characters`;
+  PostgreSQL cannot store it), and `ApiExceptionHandler` maps a refused character from PostgreSQL to the same answer.
 - **Profile photo is mandatory**: claim `odc:photo` (claims factory) → `AccountSetupMiddleware` (API 403) and the client
   guard `requireReadyUser` (→ `/account/photo`). The photo goes to `PUT /api/v1/profile/photo` (multipart, crop fractions
   from `PhotoPicker`), which re-issues the JWT cookies (`RefreshSignInAsync`). User DTOs carry `PhotoId`.

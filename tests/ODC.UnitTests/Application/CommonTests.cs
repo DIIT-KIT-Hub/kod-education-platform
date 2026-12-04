@@ -81,7 +81,7 @@ public sealed class CommonTests
     [Fact]
     public void Markdown_never_outputs_raw_html_or_script_urls()
     {
-        var renderer = new MarkdigRenderer();
+        var renderer = new MarkdigRenderer(new RichTextSanitizer());
 
         var html = renderer.ToHtml("<script>alert(1)</script>\n\n[x](javascript:alert(1)) [ok](https://example.com)");
 

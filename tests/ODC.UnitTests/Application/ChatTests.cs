@@ -339,9 +339,19 @@ public sealed class ChatTests : IDisposable
     private static SendChatMessage Text(string body, params FileUpload[] files) => new(Guid.NewGuid(), body, files);
 
     /// <summary>
-    /// Builds an uploaded file of a few bytes.
+    /// Builds an uploaded file of a few bytes that start like its type (the server checks the content against the name).
     /// </summary>
     /// <param name="name">The file name.</param>
     /// <returns>The upload.</returns>
-    private static FileUpload File(string name) => new(new MemoryStream([1, 2, 3, 4]), name, "application/octet-stream", 4);
+    private static FileUpload File(string name)
+    {
+        byte[] content = Path.GetExtension(name) switch
+        {
+            ".pdf" => [.. "%PDF-1.4 "u8],
+            ".png" => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A],
+            _ => [1, 2, 3, 4],
+        };
+
+        return new(new MemoryStream(content), name, "application/octet-stream", content.Length);
+    }
 }

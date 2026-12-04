@@ -98,6 +98,11 @@ public static class UpdateDocument
                     return Error.Validation(Texts.T("Розмір файлу не може перевищувати {0} МБ.", FileRules.MaxDocumentSize / 1024 / 1024));
                 }
 
+                if (!await FileSignatures.MatchesAsync(upload.Content, upload.FileName, cancellationToken))
+                {
+                    return Error.Validation(FileSignatures.Mismatch(upload.FileName), "file_content_mismatch");
+                }
+
                 var blob = await fileStorage.SaveAsync(upload.Content, "documents", FileRules.MaxDocumentSize, cancellationToken);
                 newFile = new StoredFile(upload.FileName, contentType, blob.Size, blob.Sha256, blob.StorageKey);
             }

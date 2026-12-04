@@ -84,5 +84,11 @@
   "Файл має містити рівно один новий підпис.": "The file must contain exactly one new signature.",
   "Файл має містити рівно один підпис.": "The file must contain exactly one signature.",
   "Час підпису не відповідає документу: підпишіть поточну версію документа.": "The signing time does not match the document: sign the current version of the document.",
-  "Некоректні параметри підпису.": "Invalid signature parameters."
+  "Некоректні параметри підпису.": "Invalid signature parameters.",
+  "Сервер зараз обробляє багато зображень. Спробуйте ще раз за хвилину.": "The server is processing many images right now. Try again in a minute.",
+  "Зображення надто велике або складне для обробки. Зменшіть його й спробуйте ще раз.": "The image is too large or too complex to process. Make it smaller and try again.",
+  "Аркуш завеликий: дозволено до {0} рядків і {1} стовпців (перевірте, чи немає даних у далеких клітинках).": "The sheet is too large: up to {0} rows and {1} columns are allowed (check for data in distant cells).",
+  "Книга Excel розпаковується в надто великий обсяг даних.": "The Excel workbook unpacks into too much data.",
+  "Вміст файлу «{0}» не відповідає його типу. Перевірте, що файл не пошкоджений і має правильне розширення.": "The content of the file “{0}” does not match its type. Check that the file is not damaged and has the right extension.",
+  "Запит містить недопустимі символи.": "The request contains characters that are not allowed."
 }

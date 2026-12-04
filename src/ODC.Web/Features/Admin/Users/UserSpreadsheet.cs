@@ -18,6 +18,11 @@ internal sealed class UserSpreadsheet : IUserSpreadsheet
     private const int MaxRows = 10_000;
 
     /// <summary>
+    /// The most columns of an imported sheet.
+    /// </summary>
+    private const int MaxColumns = 100;
+
+    /// <summary>
     /// The column headers written to files, in order.
     /// </summary>
     private static readonly string[] Headers =
@@ -43,7 +48,7 @@ internal sealed class UserSpreadsheet : IUserSpreadsheet
     public IReadOnlyList<UserSheetRow> Read(Stream content, SpreadsheetFormat format)
     {
         ArgumentNullException.ThrowIfNull(content);
-        var table = format == SpreadsheetFormat.Csv ? ReadCsv(content) : ReadXlsx(content);
+        var table = format == SpreadsheetFormat.Csv ? ReadCsv(content) : ReadXlsx(Seekable(content));
         if (table.Count == 0)
         {
             return [];
@@ -82,6 +87,17 @@ internal sealed class UserSpreadsheet : IUserSpreadsheet
     }
 
     /// <summary>
+    /// Prevents formula injection by prefixing values that spreadsheet apps would evaluate; a phone number (a plus, then
+    /// digits, spaces, hyphens and brackets only) stays as it is, but "+380+HYPERLINK(…)" does not.
+    /// </summary>
+    /// <param name="value">The cell value.</param>
+    /// <returns>The safe value.</returns>
+    internal static string? Neutralize(string? value)
+        => value is { Length: > 0 } && value[0] is '=' or '+' or '-' or '@' or '\t' or '\r' && !IsPhone(value)
+            ? "'" + value
+            : value;
+
+    /// <summary>
     /// Maps known columns to their index in the header row.
     /// </summary>
     /// <param name="header">The header row.</param>
@@ -113,9 +129,9 @@ internal sealed class UserSpreadsheet : IUserSpreadsheet
     {
         try
         {
-            using var workbook = new XLWorkbook(content);
+            using var workbook = WorkbookGuard.Open(content);
             var sheet = workbook.Worksheets.First();
-            var used = sheet.RangeUsed();
+            var used = WorkbookGuard.UsedRange(sheet, MaxRows + 1, MaxColumns);
             if (used is null)
             {
                 return [];
@@ -233,12 +249,28 @@ internal sealed class UserSpreadsheet : IUserSpreadsheet
     }
 
     /// <summary>
-    /// Prevents CSV formula injection by prefixing values that spreadsheet apps would evaluate.
+    /// Whether a value is a phone number with a country code.
     /// </summary>
-    /// <param name="value">The cell value.</param>
-    /// <returns>The safe value.</returns>
-    private static string? Neutralize(string? value)
-        => value is { Length: > 0 } && value[0] is '=' or '+' or '-' or '@' or '\t' or '\r' && !value.StartsWith("+380", StringComparison.Ordinal)
-            ? "'" + value
-            : value;
+    /// <param name="value">The value.</param>
+    /// <returns>The result.</returns>
+    private static bool IsPhone(string value)
+        => value.Length > 1 && value[0] == '+' && value.Skip(1).All(static c => char.IsAsciiDigit(c) || c is ' ' or '-' or '(' or ')') && value.Skip(1).Any(char.IsAsciiDigit);
+
+    /// <summary>
+    /// A seekable copy of an upload when it cannot seek itself (the package is read twice: checked, then opened).
+    /// </summary>
+    /// <param name="content">The upload.</param>
+    /// <returns>A seekable stream.</returns>
+    private static Stream Seekable(Stream content)
+    {
+        if (content.CanSeek)
+        {
+            return content;
+        }
+
+        var copy = new MemoryStream();
+        content.CopyTo(copy);
+        copy.Position = 0;
+        return copy;
+    }
 }

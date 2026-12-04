@@ -28,4 +28,12 @@ public interface IMediaStorage
     /// </summary>
     /// <param name="id">The image identifier.</param>
     void Delete(Guid id);
+
+    /// <summary>
+    /// Lists the images whose files were written before a time (the cleanup compares them with the rows and deletes
+    /// the files of images that have none: a save that failed after the files were written).
+    /// </summary>
+    /// <param name="before">The time.</param>
+    /// <returns>The image identifiers.</returns>
+    IEnumerable<Guid> ListWrittenBefore(DateTimeOffset before);
 }

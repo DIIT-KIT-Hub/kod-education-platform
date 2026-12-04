@@ -3,12 +3,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ODC.Web.Infrastructure.Files;
 using ODC.Web.Infrastructure.Persistence;
+using ODC.Web.Shared.Domain.Media;
 using ODC.Web.Shared.Domain.Organization;
 using ODC.Web.Shared.Domain.Tenancy;
 using ODC.Web.Shared.Domain.Users;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
 using ODC.Web.Shared.Localization;
+using ODC.Web.Shared.Media;
 
 namespace ODC.Web.Infrastructure.Tenancy;
 
@@ -29,6 +31,7 @@ namespace ODC.Web.Infrastructure.Tenancy;
 /// <param name="cache">The access cache.</param>
 /// <param name="identity">Ends sessions.</param>
 /// <param name="storage">The storage settings.</param>
+/// <param name="media">The image storage (the news images of an organization go with it).</param>
 /// <param name="environment">The host environment.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class OrganizationProvisioning(
@@ -42,6 +45,7 @@ internal sealed class OrganizationProvisioning(
     AccessCache cache,
     IIdentityService identity,
     IOptions<StorageOptions> storage,
+    IMediaStorage media,
     IHostEnvironment environment,
     TimeProvider timeProvider) : IOrganizationProvisioning
 {
@@ -200,8 +204,8 @@ internal sealed class OrganizationProvisioning(
     }
 
     /// <summary>
-    /// Deletes a suspended organization for good: its database, roles, files and key, its memberships, participations
-    /// and news in the index. Backups made before stay with the operator.
+    /// Deletes a suspended organization for good: its database, roles, files and key, its memberships, participations,
+    /// news in the index and news images. Backups made before stay with the operator.
     /// </summary>
     /// <param name="id">The organization.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -237,6 +241,13 @@ internal sealed class OrganizationProvisioning(
         }
 
         await master.GeneralArticles.Where(a => a.OrganizationId == organization.Id).ExecuteDeleteAsync(cancellationToken);
+
+        // The images of its news live in the platform's storage (rows in the master database): rows first, then files.
+        var images = master.MediaFiles.Where(m => m.OrganizationId == organization.Id && m.Purpose == MediaPurpose.News);
+        var imageIds = await images.Select(static m => m.Id).ToListAsync(cancellationToken);
+        await images.ExecuteDeleteAsync(cancellationToken);
+        imageIds.ForEach(media.Delete);
+
         master.Organizations.Remove(organization);
         await master.SaveChangesAsync(cancellationToken);
         registry.Invalidate();

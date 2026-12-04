@@ -54,6 +54,20 @@ public sealed class SignInTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task A_NUL_character_is_refused_with_400_before_it_reaches_the_database()
+    {
+        using var anonymous = app.CreateApiClient();
+        using var login = await anonymous.PostAsync("/api/v1/auth/login", new LoginRequest("nobody\0@example.com", "Not-The-Password-1", RememberMe: false));
+        Assert.Equal(HttpStatusCode.BadRequest, login.StatusCode);
+        Assert.Equal("invalid_characters", await ApiClient.ProblemCodeAsync(login));
+
+        using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        using var search = await engineer.GetAsync("/api/v1/documents?search=%00");
+        Assert.Equal(HttpStatusCode.BadRequest, search.StatusCode);
+        Assert.Equal("invalid_characters", await ApiClient.ProblemCodeAsync(search));
+    }
+
+    [Fact]
     public async Task Wrong_passwords_slow_down_their_source_and_leave_the_owner_alone()
     {
         using var guesser = app.CreateApiClient();

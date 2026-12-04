@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Npgsql;
+using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Shared.Kernel;
 using ODC.Web.Shared.Localization;
@@ -8,7 +10,8 @@ namespace ODC.Web.Hosting;
 
 /// <summary>
 /// Converts unhandled exceptions of <c>/api</c> requests into RFC 9457 problem details without leaking internals.
-/// Other requests fall through to the HTML error page.
+/// Other requests fall through to the HTML error page. Text PostgreSQL cannot store (U+0000 that got past
+/// <see cref="NulCharacters"/>) answers 400 <c>invalid_characters</c> instead of 500.
 /// </summary>
 /// <param name="problemDetails">The problem details service.</param>
 /// <param name="logger">The logger.</param>
@@ -24,8 +27,10 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
             return false;
         }
 
+        var invalidText = IsInvalidText(exception);
         var (status, detail) = exception switch
         {
+            _ when invalidText => (StatusCodes.Status400BadRequest, NulCharacters.Refusal().Message),
             DomainException domain => (StatusCodes.Status400BadRequest, domain.Message),
             BadHttpRequestException bad => (bad.StatusCode, Texts.T("Некоректний запит.")),
             UnauthorizedAccessException => (StatusCodes.Status403Forbidden, Texts.T("Недостатньо прав для виконання дії.")),
@@ -43,6 +48,10 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
         {
             problem.Extensions["code"] = "no_organization";
         }
+        else if (invalidText)
+        {
+            problem.Extensions["code"] = NulCharacters.ErrorCode;
+        }
 
         httpContext.Response.StatusCode = status;
         return await problemDetails.TryWriteAsync(new ProblemDetailsContext
@@ -51,6 +60,24 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
             Exception = exception,
             ProblemDetails = problem,
         });
+    }
+
+    /// <summary>
+    /// Whether PostgreSQL refused a text value (U+0000, or a character the database encoding lacks), at any depth.
+    /// </summary>
+    /// <param name="exception">The exception.</param>
+    /// <returns>The result.</returns>
+    private static bool IsInvalidText(Exception exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is PostgresException { SqlState: PostgresErrorCodes.CharacterNotInRepertoire or PostgresErrorCodes.UntranslatableCharacter })
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

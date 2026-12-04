@@ -8,7 +8,7 @@ namespace ODC.Web.Shared.Files;
 /// <summary>
 /// Checks and stores the files of a chat or request message in the private storage: photos are optimized to AVIF with a
 /// thumbnail (metadata stripped), other files of the allow-list (<see cref="FileRules.ChatFileTypes"/>) are stored as
-/// they are and always downloaded.
+/// they are and always downloaded. The content of every file must match its extension (<see cref="FileSignatures"/>).
 /// </summary>
 /// <param name="images">Optimizes photos.</param>
 /// <param name="files">The private file storage.</param>
@@ -59,11 +59,25 @@ public sealed class AttachmentStore(IImageProcessor images, IFileStorage files)
                 return Error.Validation(Texts.T("Розмір файлу перевищує {0} МБ.", FileRules.MaxChatFileSize / 1024 / 1024));
             }
 
+            if (!await FileSignatures.MatchesAsync(upload.Content, upload.FileName, cancellationToken))
+            {
+                return Error.Validation(FileSignatures.Mismatch(upload.FileName), "file_content_mismatch");
+            }
+
             if (FileRules.ChatPhotoExtensions.Contains(Path.GetExtension(upload.FileName)) && upload.Length <= FileRules.MaxImageSize)
             {
                 using var buffer = new MemoryStream();
                 await upload.Content.CopyToAsync(buffer, cancellationToken);
-                var photo = await images.ProcessAsync(buffer.ToArray(), MediaPurpose.Chat, crop: null, cancellationToken);
+                ProcessedImage? photo;
+                try
+                {
+                    photo = await images.ProcessAsync(buffer.ToArray(), MediaPurpose.Chat, crop: null, cancellationToken);
+                }
+                catch (ImageProcessingException exception)
+                {
+                    return exception.ToError();
+                }
+
                 if (photo is not null)
                 {
                     var main = await files.SaveAsync(new MemoryStream(photo.Main), category, FileRules.MaxChatFileSize, cancellationToken);
