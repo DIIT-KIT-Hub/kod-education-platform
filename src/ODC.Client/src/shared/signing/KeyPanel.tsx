@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { FileKey, FileBadge, KeyRound, RefreshCw } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { formatDateTime } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
@@ -28,7 +28,8 @@ export interface KeyPanelProps {
 /**
  * Reads a file key: provider, key file, password and optional certificates. The key file and the password go only to
  * the Web Worker; the password field is cleared as soon as it is handed over. Remount the panel (a new `key`) to clear
- * it after the key is released.
+ * it after the key is released: a key that finishes reading after the panel was replaced is released, not reported.
+ * Not a form: browsers neither submit it anywhere nor offer to save the key's password.
  * @param props The props.
  * @returns The panel.
  */
@@ -40,6 +41,15 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
     const [certificates, setCertificates] = useState<readonly File[]>([]);
     const [password, setPassword] = useState("");
     const [busy, setBusy] = useState(false);
+    const mounted = useRef(true);
+
+    // A key read after the panel left (another key, the wizard hidden) belongs to nobody.
+    useEffect(() => {
+        mounted.current = true;
+        return () => {
+            mounted.current = false;
+        };
+    }, []);
 
     // The provider list arrives with the library.
     useEffect(() => {
@@ -55,10 +65,12 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
 
     /**
      * Hands the key and the password to the worker.
-     * @param event The submit event.
      */
-    async function read(event: FormEvent): Promise<void> {
-        event.preventDefault();
+    async function read(): Promise<void> {
+        if (busy) {
+            return;
+        }
+
         if (!keyFile) {
             toast(t`Оберіть файл ключа.`, { tone: "warning" });
             return;
@@ -76,16 +88,37 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
             await client.init();
             const keyBuffer = await keyFile.arrayBuffer();
             const certificateBuffers = await Promise.all(certificates.map((file) => file.arrayBuffer()));
-            onRead(await client.readKey(keyFile.name, keyBuffer, secret, Number(provider), certificateBuffers));
+            const owner = await client.readKey(keyFile.name, keyBuffer, secret, Number(provider), certificateBuffers);
+            if (!mounted.current) {
+                await client.resetKey();
+                return;
+            }
+
+            onRead(owner);
         } catch (failure) {
-            toast(failure instanceof Error ? failure.message : String(failure), { tone: "error" });
+            if (mounted.current) {
+                toast(failure instanceof Error ? failure.message : String(failure), { tone: "error" });
+            }
         } finally {
-            setBusy(false);
+            if (mounted.current) {
+                setBusy(false);
+            }
+        }
+    }
+
+    /**
+     * Reads the key on Enter in the password field, as a form would.
+     * @param event The key event.
+     */
+    function readOnEnter(event: KeyboardEvent<HTMLInputElement>): void {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            void read();
         }
     }
 
     return (
-        <form className={layout.stack} onSubmit={(event) => void read(event)}>
+        <div className={layout.stack}>
             <Segmented
                 label={t`Тип ключа`}
                 value="file"
@@ -122,7 +155,8 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
                         {...control}
                         value={password}
                         onChange={(event) => setPassword(event.target.value)}
-                        autoComplete="off"
+                        onKeyDown={readOnEnter}
+                        autoComplete="new-password"
                         spellCheck={false}
                     />
                 )}
@@ -138,10 +172,10 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
                     onFiles={setCertificates}
                 />
             </details>
-            <Button type="submit" icon={KeyRound} block busy={busy}>
+            <Button icon={KeyRound} block busy={busy} onClick={() => void read()}>
                 {t`Зчитати ключ`}
             </Button>
-        </form>
+        </div>
     );
 }
 

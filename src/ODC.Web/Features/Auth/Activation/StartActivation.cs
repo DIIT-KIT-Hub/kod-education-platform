@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Web.Endpoints;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Kernel;
 
 namespace ODC.Web.Features.Auth.Activation;
@@ -15,12 +16,14 @@ public static class StartActivation
     /// Sends a code to the address.
     /// </summary>
     /// <param name="Email">The e-mail.</param>
+    [NoPermission("A step of the sign-in or of the own account.")]
     public sealed record Command(string? Email) : ICommand<Result<ActivationStart>>;
 
     /// <summary>
     /// The state of the activation of this browser.
     /// </summary>
     /// <param name="Flow">The activation read from the cookie.</param>
+    [NoPermission("A step of the sign-in or of the own account.")]
     public sealed record StatusQuery(ActivationFlow Flow) : IQuery<ActivationStatus>;
 
     /// <summary>

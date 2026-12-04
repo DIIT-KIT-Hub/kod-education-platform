@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Files;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
@@ -22,6 +23,7 @@ public static class CommentOnTicket
     /// <param name="Id">The ticket.</param>
     /// <param name="Body">The text.</param>
     /// <param name="Files">The attached files.</param>
+    [NoPermission("Every person writes requests to the support: the handler lets in the author and the handlers only.")]
     public sealed record Command(Guid Id, string? Body, IReadOnlyList<FileUpload> Files) : ICommand<Result>;
 
     /// <summary>

@@ -3,7 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Access;
+using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Kernel;
 using ODC.Web.Shared.Text;
 
@@ -18,6 +20,7 @@ public static class GetChat
     /// The request.
     /// </summary>
     /// <param name="ChatId">The chat.</param>
+    [RequirePermission(Permissions.Chats.Use)]
     public sealed record Query(Guid ChatId) : IQuery<Result<ChatDetails>>;
 
     /// <summary>

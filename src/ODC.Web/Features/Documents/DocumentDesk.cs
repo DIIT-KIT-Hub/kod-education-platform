@@ -16,15 +16,12 @@ namespace ODC.Web.Features.Documents;
 
 /// <summary>
 /// What the document slices share: who sees a document (<see cref="IAccessScope"/>), the units an author may file
-/// under, the notifications about the progress of signing, author-only state changes and the check of a cumulative
-/// signature file.
+/// under, the notifications about the progress of signing and author-only state changes.
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="catalog">The shared catalogs (which unit types are organizations).</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="accessScope">The data-level access rules.</param>
-/// <param name="fileStorage">The private file storage.</param>
-/// <param name="signatureInspector">The signature container inspector.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="participants">Admits signers from other organizations.</param>
 internal sealed class DocumentDesk(
@@ -32,8 +29,6 @@ internal sealed class DocumentDesk(
     Catalog catalog,
     ICurrentUser currentUser,
     IAccessScope accessScope,
-    IFileStorage fileStorage,
-    ISignatureInspector signatureInspector,
     IAuditLogger audit,
     ExternalParticipants participants)
 {
@@ -103,10 +98,21 @@ internal sealed class DocumentDesk(
     public async Task<Error?> CheckSignersAsync(List<Guid> signerIds, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(signerIds);
-        await participants.AdmitAsync(signerIds, Permissions.Documents.Sign, cancellationToken);
-        var active = await db.Members.CountAsync(u => signerIds.Contains(u.Id) && u.IsActive, cancellationToken);
-        return active == signerIds.Count ? null : Error.Validation(Texts.T("Серед підписантів є неактивні або неіснуючі користувачі."));
+        var members = await db.Members.Where(u => signerIds.Contains(u.Id) && u.IsActive).Select(static u => u.Id).ToListAsync(cancellationToken);
+        var rest = signerIds.Except(members).Where(id => id != currentUser.Id).ToList();
+        var eligible = rest.Count == 0 ? [] : await participants.EligibleAsync(rest, Permissions.Documents.Sign, cancellationToken);
+        return members.Count + eligible.Count == signerIds.Count ? null : Error.Validation(Texts.T("Серед підписантів є неактивні або неіснуючі користувачі."));
     }
+
+    /// <summary>
+    /// Admits the signers of other organizations (their participation and profile copies), once the document passed its
+    /// rules and right before it is saved. Nobody admits themselves.
+    /// </summary>
+    /// <param name="signerIds">The signers.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public Task AdmitSignersAsync(IReadOnlyCollection<Guid> signerIds, CancellationToken cancellationToken)
+        => participants.AdmitAsync([.. signerIds.Where(id => id != currentUser.Id)], Permissions.Documents.Sign, cancellationToken);
 
     /// <summary>
     /// Returns the units the current user may register documents in, in tree order: authors file documents under their
@@ -149,48 +155,6 @@ internal sealed class DocumentDesk(
     }
 
     /// <summary>
-    /// Checks that a cumulative signature file is the previous version with exactly one more signature, and finds the
-    /// new signer's certificate in a CAdES container (the earlier signers are already there).
-    /// </summary>
-    /// <param name="previous">The signature the new one was added to.</param>
-    /// <param name="signed">The new signature file.</param>
-    /// <param name="format">The signature format.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The new signer's certificate when it could be read, or a validation error.</returns>
-    public async Task<Result<SignerCertificate?>> CheckAppendedAsync(DocumentSignature previous, ReadOnlyMemory<byte> signed, SignatureFormat format, CancellationToken cancellationToken)
-    {
-        await using var stream = await fileStorage.OpenReadAsync(previous.File.StorageKey, cancellationToken);
-        using var copy = new MemoryStream();
-        await stream.CopyToAsync(copy, cancellationToken);
-        var before = copy.GetBuffer().AsMemory(0, (int)copy.Length);
-
-        var invalid = Error.Validation(Texts.T("Файл підпису не містить попередніх підписів документа. Підпишіть останню версію ще раз."));
-        var expected = signatureInspector.TryCountSignatures(before, format);
-        var actual = signatureInspector.TryCountSignatures(signed, format);
-        if (expected is { } count && actual is { } total && total != count + 1)
-        {
-            return invalid;
-        }
-
-        // A PDF signature is an incremental update: the earlier signed PDF stays byte for byte at the start.
-        if (format == SignatureFormat.PAdES && !signed.Span.StartsWith(before.Span))
-        {
-            return invalid;
-        }
-
-        if (format != SignatureFormat.CAdES)
-        {
-            return Result<SignerCertificate?>.Success(null);
-        }
-
-        var earlier = signatureInspector.TryReadSigners(before, format) ?? [];
-        var added = (signatureInspector.TryReadSigners(signed, format) ?? [])
-            .Where(s => !earlier.Any(e => e.SerialNumber == s.SerialNumber && e.IssuerName == s.IssuerName))
-            .ToList();
-        return Result<SignerCertificate?>.Success(added.Count == 1 ? added[0] : null);
-    }
-
-    /// <summary>
     /// Loads a document as its author, applies a state transition and saves it.
     /// </summary>
     /// <param name="id">The document identifier.</param>
@@ -209,7 +173,9 @@ internal sealed class DocumentDesk(
             .Include(static d => d.Signers)
             .Include(static d => d.Signatures)
             .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
-        if (document is null)
+
+        // A document the user cannot see does not exist for them (404 before 403, so nothing tells it apart).
+        if (document is null || !await IsVisibleAsync(id, cancellationToken))
         {
             return NotFound();
         }

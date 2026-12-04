@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
+using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Kernel;
 using ODC.Web.Shared.Localization;
 using ODC.Web.Shared.Text;
@@ -19,6 +21,7 @@ public static class EditChatMessage
     /// <param name="ChatId">The chat.</param>
     /// <param name="MessageId">The message.</param>
     /// <param name="Body">The body.</param>
+    [RequirePermission(Permissions.Chats.Use)]
     public sealed record Command(Guid ChatId, Guid MessageId, string? Body) : ICommand<Result<ChatMessageDto>>;
 
     /// <summary>

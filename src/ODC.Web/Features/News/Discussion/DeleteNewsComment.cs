@@ -4,7 +4,9 @@ using ODC.Web.Endpoints;
 using ODC.Web.Features.News.Domain;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Auditing;
+using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Audit;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
@@ -23,6 +25,7 @@ public static class DeleteNewsComment
     /// </summary>
     /// <param name="ArticleId">The article.</param>
     /// <param name="CommentId">The comment.</param>
+    [RequirePermission(Permissions.News.View)]
     public sealed record Command(Guid ArticleId, Guid CommentId) : ICommand<Result>;
 
     /// <summary>

@@ -267,6 +267,45 @@ internal sealed class TwoOrganizations : IDisposable
     public List<StaffPosition> PositionsOf(User user) => [.. Db.StaffPositions.Where(p => p.UserId == user.Id)];
 
     /// <summary>
+    /// Adds a role and saves it.
+    /// </summary>
+    /// <param name="code">The code.</param>
+    /// <param name="permissions">The permissions.</param>
+    /// <returns>The role.</returns>
+    public Role AddRole(string code, params string[] permissions)
+    {
+        var role = Role(code, permissions);
+        Master.SaveChanges();
+        return role;
+    }
+
+    /// <summary>
+    /// Adds a person with positions and saves them.
+    /// </summary>
+    /// <param name="email">The e-mail.</param>
+    /// <param name="positions">The positions: unit, role, main position flag.</param>
+    /// <returns>The user.</returns>
+    public User AddPerson(string email, params (OrganizationUnit Unit, Role Role, bool IsPrimary)[] positions)
+    {
+        var user = Person(email, positions);
+        Db.SaveChanges();
+        Master.SaveChanges();
+        return user;
+    }
+
+    /// <summary>
+    /// Records in the master database that a person also works in another organization (whose positions live in a
+    /// database of its own, so this one does not see them).
+    /// </summary>
+    /// <param name="user">The person.</param>
+    /// <param name="organizationId">The other organization.</param>
+    public void WorksElsewhere(User user, Guid organizationId)
+    {
+        Master.Memberships.Add(new Membership(user.Id, organizationId, DateTimeOffset.UtcNow));
+        Master.SaveChanges();
+    }
+
+    /// <summary>
     /// Adds a news article.
     /// </summary>
     /// <param name="title">The title.</param>

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ODC.Web.Infrastructure.Persistence;
+using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Shared.Access;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Users;
@@ -15,7 +16,8 @@ namespace ODC.Web.Features.Profile;
 /// <param name="currentUser">The current user.</param>
 /// <param name="accessScope">The administration scopes.</param>
 /// <param name="directory">The positions of people.</param>
-internal sealed class ProfileAccount(MasterDbContext db, ICurrentUser currentUser, IAccessScope accessScope, PositionDirectory directory)
+/// <param name="context">The organization of the request.</param>
+internal sealed class ProfileAccount(MasterDbContext db, ICurrentUser currentUser, IAccessScope accessScope, PositionDirectory directory, OrganizationContext context)
 {
     /// <summary>
     /// The route group of the profile endpoints.
@@ -71,6 +73,16 @@ internal sealed class ProfileAccount(MasterDbContext db, ICurrentUser currentUse
         }
 
         var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.Manage, cancellationToken);
-        return scope.Covers([.. positions.Select(static p => p.UnitId)]);
+        if (scope.IsCabinetWide)
+        {
+            return true;
+        }
+
+        // Positions in other organizations live in their databases: the master's memberships tell whether the account
+        // belongs to this organization alone.
+        var here = context.Require().Id;
+        var me = currentUser.Id;
+        return scope.Covers([.. positions.Select(static p => p.UnitId)])
+            && !await db.Memberships.AnyAsync(m => m.UserId == me && m.OrganizationId != here, cancellationToken);
     }
 }

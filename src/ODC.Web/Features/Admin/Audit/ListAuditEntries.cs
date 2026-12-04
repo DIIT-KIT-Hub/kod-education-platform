@@ -8,7 +8,9 @@ using ODC.Web.Security;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Audit;
 using ODC.Web.Shared.Domain.Tenancy;
+using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
+using ODC.Web.Shared.Localization;
 using ODC.Web.Shared.Paging;
 using ODC.Web.Shared.Text;
 
@@ -54,11 +56,16 @@ public static class ListAuditEntries
 
     /// <summary>
     /// Filters and pages the entries of every trail: the platform's (master database) and each organization's (its
-    /// database), merged by time (<c>audit.view</c> is platform-wide); or of one trail (<see cref="Query.Trail"/>).
+    /// database), merged by time; or of one trail (<see cref="Query.Trail"/>). Only a platform administrator reads every
+    /// trail and the platform's own: <c>audit.view</c> is an organization's permission, so anyone else reads the trail of
+    /// the organization of the request (where they hold it) with the platform's entries about it.
     /// </summary>
     /// <param name="db">The master database.</param>
     /// <param name="across">Reads every organization.</param>
-    internal sealed class Handler(MasterDbContext db, IAcrossOrganizations across) : IRequestHandler<Query, Result<PagedResult<AuditEntryDto>>>
+    /// <param name="currentUser">The signed-in user.</param>
+    /// <param name="organization">The organization of the request.</param>
+    internal sealed class Handler(MasterDbContext db, IAcrossOrganizations across, ICurrentUser currentUser, OrganizationContext organization)
+        : IRequestHandler<Query, Result<PagedResult<AuditEntryDto>>>
     {
         /// <inheritdoc />
         public async Task<Result<PagedResult<AuditEntryDto>>> HandleAsync(Query request, CancellationToken cancellationToken)
@@ -69,6 +76,18 @@ public static class ListAuditEntries
             var size = request.CurrentPageSize;
             var needed = request.CurrentPage * size;
             var trail = string.IsNullOrWhiteSpace(request.Trail) ? null : request.Trail.Trim();
+            if (!currentUser.Has(Permissions.Administration.AllOrganizations))
+            {
+                // An organization's auditor reads its own trail only; another trail is not theirs to know of.
+                var own = organization.Require().Code;
+                if (trail is not null && !string.Equals(trail, own, StringComparison.OrdinalIgnoreCase))
+                {
+                    return Error.NotFound(Texts.T("Журнал не знайдено."));
+                }
+
+                trail = own;
+            }
+
             var platformOnly = string.Equals(trail, PlatformTrail, StringComparison.OrdinalIgnoreCase);
             var code = trail?.ToUpperInvariant();
             var chosen = trail is null || platformOnly

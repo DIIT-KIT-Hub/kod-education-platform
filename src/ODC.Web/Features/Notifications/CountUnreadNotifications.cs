@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Web.Endpoints;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 
 namespace ODC.Web.Features.Notifications;
 
@@ -12,6 +13,7 @@ public static class CountUnreadNotifications
     /// <summary>
     /// The request.
     /// </summary>
+    [NoPermission("The person's own data: the handler reads only theirs.")]
     public sealed record Query : IQuery<int>;
 
     /// <summary>

@@ -101,7 +101,7 @@ public static class UpdateNewsArticle
                     article.Unpublish();
                 }
 
-                await desk.SyncImagesAsync(article, cancellationToken);
+                await desk.SyncImagesAsync(article, me, cancellationToken);
                 audit.Add(AuditActions.NewsChanged, nameof(NewsArticle), article.Id.ToString(), $"Змінено «{article.Title}»");
                 await db.SaveChangesAsync(cancellationToken);
                 await media.SaveChangesAsync(cancellationToken);

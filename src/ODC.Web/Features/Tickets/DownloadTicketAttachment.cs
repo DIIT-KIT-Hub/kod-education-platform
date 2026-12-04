@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Files;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
@@ -27,6 +28,7 @@ public static class DownloadTicketAttachment
     /// <param name="TicketId">The ticket.</param>
     /// <param name="AttachmentId">The file.</param>
     /// <param name="Thumbnail">Whether the thumbnail of a photo is wanted.</param>
+    [NoPermission("Every person writes requests to the support: the handler lets in the author and the handlers only.")]
     public sealed record Query(Guid TicketId, Guid AttachmentId, bool Thumbnail) : IQuery<Result<DownloadableFile>>;
 
     /// <summary>

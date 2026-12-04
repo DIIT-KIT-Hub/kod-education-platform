@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { makePage } from "@/test/factories";
+import { makePage, makeUser } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem, type RecordedRequest } from "@/test/server";
 import {
@@ -75,6 +75,23 @@ describe("AuditPage", () => {
 
         expect(await screen.findByText("Подій не знайдено")).toBeInTheDocument();
         expect(lastQuery(calls).Action).toBeUndefined();
+    });
+
+    it("lets only a platform administrator choose the trail", async () => {
+        mockApi("get", "/api/v1/audit-entries", makePage([makeAuditEntry()]));
+        renderPage(<AuditPage />, { path: "/admin/audit", user: makeUser({ permissions: ["audit.view"] }) });
+
+        await screen.findByText("Вхід у систему");
+        expect(screen.queryByRole("combobox", { name: "Журнал" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("columnheader", { name: "Журнал" })).not.toBeInTheDocument();
+    });
+
+    it("offers every trail to a platform administrator", async () => {
+        mockApi("get", "/api/v1/audit-entries", makePage([makeAuditEntry()]));
+        renderPage(<AuditPage />, { path: "/admin/audit", user: makeUser({ permissions: ["audit.view", "administration.all"] }) });
+
+        await screen.findByText("Вхід у систему");
+        expect(screen.getByRole("combobox", { name: "Журнал" })).toBeInTheDocument();
     });
 
     it("shows the server's message when the log cannot be loaded", async () => {

@@ -91,8 +91,14 @@ export function Content() {
                 organization…” — to revoke access, block the account instead.
             </p>
             <p>
-                Roles, the unit type catalog and the audit log are shared by the whole cabinet: the “Audit log” permission opens events of
-                all organizations.
+                Roles and the unit type catalog are shared by the whole cabinet. The “Audit log” permission opens the events of your own
+                organization; the logs of other organizations and of the platform are read only by the administrator of all organizations.
+            </p>
+            <p>
+                The account of a person who also works in another organization is changed as a whole (e-mail, name, blocking, password,
+                authenticator) only by the administrator of all organizations; an organization's administrator changes only that
+                person's positions in their own. Cabinet-wide permissions (such as handling requests) are granted only by those who manage
+                roles.
             </p>
         </>
     );

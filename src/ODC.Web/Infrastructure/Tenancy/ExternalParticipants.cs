@@ -3,6 +3,7 @@ using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Shared.Domain.Tenancy;
 using ODC.Web.Shared.Domain.Users;
 using ODC.Web.Shared.Models;
+using ODC.Web.Shared.Text;
 
 namespace ODC.Web.Infrastructure.Tenancy;
 
@@ -21,6 +22,7 @@ namespace ODC.Web.Infrastructure.Tenancy;
 /// <param name="cache">The access cache (the organizations of a person).</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="registry">The registry of organizations (the names shown next to people of other organizations).</param>
+/// <param name="scopes">Copies profiles in a unit of work of their own, so the request's pending changes stay unsaved.</param>
 public sealed class ExternalParticipants(
     MasterDbContext master,
     OrganizationDbContext db,
@@ -28,8 +30,14 @@ public sealed class ExternalParticipants(
     IAccountPermissions permissions,
     AccessCache cache,
     TimeProvider timeProvider,
-    OrganizationRegistry registry)
+    OrganizationRegistry registry,
+    OrganizationScopes scopes)
 {
+    /// <summary>
+    /// The rate limit policy of the people pickers that reach other organizations (per person).
+    /// </summary>
+    public const string SearchLimit = "people-search";
+
     /// <summary>
     /// Admits the people of other organizations among the given ones who hold a permission in an organization of theirs:
     /// records their participation and copies their profiles into the organization's database (again, when they are
@@ -41,33 +49,22 @@ public sealed class ExternalParticipants(
     /// <returns>The people admitted.</returns>
     public async Task<IReadOnlyList<Guid>> AdmitAsync(IReadOnlyCollection<Guid> userIds, string permission, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(userIds);
-        var here = organization.Require().Id;
-        var ids = userIds.Distinct().ToList();
-        if (ids.Count == 0)
-        {
-            return [];
-        }
-
-        var members = await master.Memberships.Where(m => m.OrganizationId == here && ids.Contains(m.UserId)).Select(static m => m.UserId).ToListAsync(cancellationToken);
-        var outside = ids.Except(members).ToList();
-        if (outside.Count == 0)
-        {
-            return [];
-        }
-
-        var admitted = new List<User>();
-        foreach (var user in await master.Users.AsNoTracking().Where(u => outside.Contains(u.Id) && u.IsActive).ToListAsync(cancellationToken))
-        {
-            if (await HoldsAsync(user.Id, permission, cancellationToken))
-            {
-                admitted.Add(user);
-            }
-        }
-
-        await CopyAsync(here, admitted, cancellationToken);
+        var admitted = await EligibleUsersAsync(userIds, permission, cancellationToken);
+        await CopyAsync(organization.Require().Id, admitted, cancellationToken);
         return [.. admitted.Select(static u => u.Id)];
     }
+
+    /// <summary>
+    /// Finds who among the given people of other organizations could be admitted (an active account holding the
+    /// permission in an organization of theirs) without admitting anyone: the check of a request, before its other rules
+    /// have been checked.
+    /// </summary>
+    /// <param name="userIds">The people (members of the organization are left out).</param>
+    /// <param name="permission">The permission they need.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The people who could be admitted.</returns>
+    public async Task<IReadOnlyList<Guid>> EligibleAsync(IReadOnlyCollection<Guid> userIds, string permission, CancellationToken cancellationToken)
+        => [.. (await EligibleUsersAsync(userIds, permission, cancellationToken)).Select(static u => u.Id)];
 
     /// <summary>
     /// Names the organizations of the guests among people found here (copies of people of other organizations have no
@@ -103,55 +100,43 @@ public sealed class ExternalParticipants(
     }
 
     /// <summary>
-    /// Finds people of other organizations for a picker (a signer, a chat partner): active accounts working elsewhere
-    /// but not here whose name or e-mail matches every word and who hold the permission in an organization of theirs.
-    /// Their organization stands in place of the position.
+    /// Finds a person of another organization for a picker (a signer, a chat partner) by the exact e-mail only: a
+    /// directory of every organization's people (names, photos, where they work) must not be walked by typing letters.
+    /// An active account working elsewhere but not here, holding the permission in an organization of theirs; their
+    /// organization stands in place of the position and the e-mail is not repeated.
     /// </summary>
-    /// <param name="words">The words of the search (each must match).</param>
+    /// <param name="search">What was typed: an e-mail address, or nothing is searched.</param>
     /// <param name="permission">The permission they need.</param>
     /// <param name="exclude">A person to leave out (the one who searches).</param>
-    /// <param name="take">How many to find at most.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The people, by name.</returns>
-    public async Task<List<UserLookupItem>> SearchAsync(IReadOnlyList<string> words, string permission, Guid? exclude, int take, CancellationToken cancellationToken)
+    /// <returns>The person, or nobody.</returns>
+    public async Task<List<UserLookupItem>> SearchAsync(string? search, string permission, Guid? exclude, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(words);
-        var here = organization.Require().Id;
-        var people = master.Users.AsNoTracking().Where(u => u.IsActive
-            && u.Id != exclude
-            && master.Memberships.Any(m => m.UserId == u.Id && m.OrganizationId != here)
-            && !master.Memberships.Any(m => m.UserId == u.Id && m.OrganizationId == here));
-        foreach (var word in words.Take(4))
+        if (EmailAddress.Normalize(search?.Trim()) is not { } email)
         {
-            people = people.Where(u => u.LastName.Contains(word) || u.FirstName.Contains(word) || (u.MiddleName != null && u.MiddleName.Contains(word)) || u.Email!.Contains(word));
+            return [];
         }
 
-        var found = await people
-            .OrderBy(static u => u.LastName)
-            .ThenBy(static u => u.FirstName)
-            .Take(take * 2)
+        var here = organization.Require().Id;
+        var normalized = email.ToUpperInvariant();
+        var found = await master.Users.AsNoTracking()
+            .Where(u => u.NormalizedEmail == normalized
+                && u.IsActive
+                && u.Id != exclude
+                && master.Memberships.Any(m => m.UserId == u.Id && m.OrganizationId != here)
+                && !master.Memberships.Any(m => m.UserId == u.Id && m.OrganizationId == here))
             .Select(u => new
             {
                 u.Id,
                 Name = u.LastName + " " + u.FirstName + (u.MiddleName != null ? " " + u.MiddleName : string.Empty),
-                u.Email,
                 u.PhotoId,
                 Organizations = master.Memberships.Where(m => m.UserId == u.Id).OrderBy(static m => m.CreatedAt).Select(static m => m.OrganizationId).ToList(),
             })
-            .ToListAsync(cancellationToken);
+            .FirstOrDefaultAsync(cancellationToken);
 
-        var result = new List<UserLookupItem>();
-        foreach (var person in found)
-        {
-            if (result.Count == take || !await HoldsAsync(person.Id, permission, cancellationToken))
-            {
-                continue;
-            }
-
-            result.Add(new UserLookupItem(person.Id, person.Name, person.Email ?? string.Empty, await NamesAsync(person.Organizations, cancellationToken), person.PhotoId));
-        }
-
-        return result;
+        return found is null || !await HoldsAsync(found.Id, permission, cancellationToken)
+            ? []
+            : [new UserLookupItem(found.Id, found.Name, string.Empty, await NamesAsync(found.Organizations, cancellationToken), found.PhotoId)];
     }
 
     /// <summary>
@@ -207,7 +192,44 @@ public sealed class ExternalParticipants(
         => (await cache.GetAsync($"union:{userId}", () => permissions.UnionAsync(userId, cancellationToken))).Contains(permission);
 
     /// <summary>
-    /// Records the participation of people and copies their profiles into the organization's database.
+    /// Finds the accounts among the given people of other organizations that may take part here.
+    /// </summary>
+    /// <param name="userIds">The people.</param>
+    /// <param name="permission">The permission they need.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The accounts.</returns>
+    private async Task<List<User>> EligibleUsersAsync(IReadOnlyCollection<Guid> userIds, string permission, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        var here = organization.Require().Id;
+        var ids = userIds.Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var members = await master.Memberships.Where(m => m.OrganizationId == here && ids.Contains(m.UserId)).Select(static m => m.UserId).ToListAsync(cancellationToken);
+        var outside = ids.Except(members).ToList();
+        var eligible = new List<User>();
+        if (outside.Count == 0)
+        {
+            return eligible;
+        }
+
+        foreach (var user in await master.Users.AsNoTracking().Where(u => outside.Contains(u.Id) && u.IsActive).ToListAsync(cancellationToken))
+        {
+            if (await HoldsAsync(user.Id, permission, cancellationToken))
+            {
+                eligible.Add(user);
+            }
+        }
+
+        return eligible;
+    }
+
+    /// <summary>
+    /// Records the participation of people and copies their profiles into the organization's database (in a unit of work
+    /// of its own: the request's pending changes are saved only by the request).
     /// </summary>
     /// <param name="organizationId">The organization.</param>
     /// <param name="people">The accounts.</param>
@@ -234,6 +256,7 @@ public sealed class ExternalParticipants(
             cache.Changed();
         }
 
-        await MemberSync.CopyAsync(db, [.. people.Select(MemberProfile.Of)], cancellationToken);
+        var profiles = people.Select(MemberProfile.Of).ToList();
+        await scopes.RunAsync(organization.Require(), services => MemberSync.CopyAsync(services.GetRequiredService<OrganizationDbContext>(), profiles, cancellationToken));
     }
 }

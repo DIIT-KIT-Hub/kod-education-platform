@@ -31,7 +31,8 @@ public static class DeleteRole
     /// <param name="db">The database context.</param>
     /// <param name="across">Reads every organization (positions with the role).</param>
     /// <param name="audit">The audit logger.</param>
-    internal sealed class Handler(MasterDbContext db, IAcrossOrganizations across, IAuditLogger audit) : IRequestHandler<Command, Result>
+    /// <param name="cache">The cache of permissions per organization.</param>
+    internal sealed class Handler(MasterDbContext db, IAcrossOrganizations across, IAuditLogger audit, AccessCache cache) : IRequestHandler<Command, Result>
     {
         /// <inheritdoc />
         public async Task<Result> HandleAsync(Command request, CancellationToken cancellationToken)
@@ -56,6 +57,7 @@ public static class DeleteRole
             db.Roles.Remove(role);
             audit.Add(AuditActions.RoleDeleted, nameof(Role), role.Id.ToString(), $"Видалено роль «{role.Name}»");
             await db.SaveChangesAsync(cancellationToken);
+            cache.Changed();
             return Result.Success();
         }
     }

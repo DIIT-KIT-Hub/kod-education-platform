@@ -84,6 +84,7 @@ function makeSignature(overrides: Partial<Schemas["DocumentSignatureItem"]> = {}
             validTo: null,
         },
         signedAt: "2026-11-03T10:00:00Z",
+        check: "Server",
         fileName: "order.pdf.p7s",
         size: 4096,
         ...overrides,
@@ -133,6 +134,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetails"]> = {}): Sche
         signatures: [],
         actions: noActions,
         combinedSignatureId: null,
+        annulledSignatures: [],
         ...overrides,
     };
 }
@@ -274,6 +276,7 @@ describe("DocumentPage", () => {
                         packaging: "Enveloped",
                         level: null,
                         certificate: { ...makeSignature().certificate, subjectFullName: "ІВАНЕНКО ПЕТРО", subjectTaxId: null },
+                        check: "Library",
                     }),
                 ],
             }),
@@ -287,6 +290,8 @@ describe("DocumentPage", () => {
             "КНЕДП ДПС · сертифікат № 58E2D9E7F900DD6E · 1234567890",
         );
         expect(screen.getByText("PAdES · з даними (внутрішній) · 03.11.2026, 12:00")).toBeInTheDocument();
+        expect(screen.getByText("Перевірено сервером: підпис, документ і кваліфікований сертифікат")).toBeInTheDocument();
+        expect(screen.getByText("Перевірено лише бібліотекою в браузері підписувача")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Файл підпису" })).toHaveAttribute("href", "/api/v1/documents/doc-1/signatures/sig-1/file");
         expect(screen.getByRole("link", { name: "Підписаний PDF" })).toHaveAttribute(
             "href",
@@ -294,6 +299,37 @@ describe("DocumentPage", () => {
         );
         expect(screen.getByText("Це оригінал без підписів. Підписані файли завантажуйте в розділі «Підписи».")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "«Перевірка підпису»" })).toHaveAttribute("href", "/signing/verify");
+    });
+
+    it("keeps the annulled signatures with the version they signed", async () => {
+        mockDocument(
+            makeDocument({
+                annulledSignatures: [
+                    {
+                        id: "ann-1",
+                        userId: "user-2",
+                        userName: "Коваленко Марія Андріївна",
+                        format: "CAdES",
+                        level: "B-LT",
+                        certificate: makeSignature().certificate,
+                        signedAt: "2026-11-03T10:00:00Z",
+                        check: "Server",
+                        signedFileName: "order-v1.pdf",
+                        reason: "FileReplaced",
+                        annulledAt: "2026-11-04T10:00:00Z",
+                    },
+                ],
+            }),
+        );
+        renderDocument();
+
+        await loaded();
+        expect(screen.getByRole("heading", { name: "Анульовані підписи" })).toBeInTheDocument();
+        expect(screen.getByText("Анульовано 04.11.2026, 12:00: файл документа замінено")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Підписана версія" })).toHaveAttribute(
+            "href",
+            "/api/v1/documents/doc-1/annulled-signatures/ann-1/document",
+        );
     });
 
     it("offers the document with all signatures of a cumulative chain", async () => {

@@ -115,6 +115,8 @@ public sealed class IsolationMatrixTests(OdcApplication app)
         (HttpMethod.Get, $"/api/v1/documents/{fund.DocumentId}", null),
         (HttpMethod.Get, $"/api/v1/documents/{fund.DocumentId}/file", null),
         (HttpMethod.Get, $"/api/v1/documents/{fund.DocumentId}/signatures", null),
+        (HttpMethod.Get, $"/api/v1/documents/{fund.DocumentId}/annulled-signatures/{fund.DocumentId}/document", null),
+        (HttpMethod.Get, $"/api/v1/documents/{fund.DocumentId}/annulled-signatures/{fund.DocumentId}/file", null),
         (HttpMethod.Get, $"/api/v1/documents/{fund.DocumentId}/edit", null),
         (HttpMethod.Post, $"/api/v1/documents/{fund.DocumentId}/signing-session", null),
         (HttpMethod.Post, $"/api/v1/documents/{fund.DocumentId}/rejections", new { reason = "Чужа відмова" }),

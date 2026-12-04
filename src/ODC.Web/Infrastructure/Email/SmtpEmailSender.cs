@@ -1,3 +1,4 @@
+using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Options;
@@ -149,7 +150,7 @@ internal sealed partial class SmtpEmailSender(EmailOutbox outbox, IOptions<Email
         {
             try
             {
-                await client.SendAsync(ToMime(batch[0], settings), cancellationToken);
+                await client.SendAsync(new SendRequest(ToMime(batch[0], settings)), cancellationToken);
                 sent++;
             }
             catch (Exception exception) when (exception is SmtpCommandException or ParseException or FormatException)

@@ -66,9 +66,12 @@ public static class RenameChat                                   // Features/Cha
 - Security is on by default: the `/api/v1` group requires a signed-in user and the `X-CSRF-TOKEN` header for every
   state-changing method (`RequireAntiforgeryToken`); anonymous endpoints opt out with `AllowAnonymous()` and must be on
   the list in `EndpointSecurityTests`. Permission checks: `.RequirePermission(Permissions.…)` on the endpoint (or its
-  group) plus `[RequirePermission]` on the request. Data visibility goes through `IAccessScope` /
+  group) plus `[RequirePermission]` on the request; a request that needs none says why with `[NoPermission("…")]`
+  (`SliceArchitectureTests` fails for a request with neither). Data visibility goes through `IAccessScope` /
   `AdministrationScope` — administration is scoped to the organizations of the admin's positions; only
-  `roles.manage` and `audit.view` are cabinet-wide.
+  `roles.manage` is cabinet-wide (`audit.view` reads the organization's own trail; every trail needs
+  `administration.all`). An account with a membership elsewhere is changed as a whole only by a platform administrator
+  (`UserDirectory.WholeAccountHereAsync`).
 - Desks are `internal sealed` helpers shared by the slices of **one** feature (loading with access checks, mapping,
   file handling). Another feature never takes them; use the feature's public request or a domain event instead.
 
@@ -93,8 +96,9 @@ public static class RenameChat                                   // Features/Cha
   raise further events (a few rounds at most). Events are in-process and not stored: no outbox — a crash between the
   save and the reaction loses a notification, which is acceptable here.
 - Current events: `DocumentSigningProgressed`, `TicketSubmitted`/`TicketCommented`/`TicketStatusChanged`/
-  `TicketAssigned`, `ChatMessagesPosted`, `NewsCommentPosted`, `ItemSeen`. Reactions: `Features/Notifications/
-  Reactions/*` (notifications) and `TicketMail` (e-mail to the handlers of requests). No feature references
+  `TicketAssigned`, `ChatMessagesPosted`, `NewsCommentPosted`, `ItemSeen`, `LeftOrganization`. Reactions:
+  `Features/Notifications/Reactions/*` (notifications), `TicketMail` (e-mail to the handlers of requests) and
+  `ChatOffboarding` (a person who left the organization leaves its group chats). No feature references
   `Features.Notifications`.
 - Allowed edges between features are listed in `SliceArchitectureTests.AllowedEdges`; a new one is a design decision.
 

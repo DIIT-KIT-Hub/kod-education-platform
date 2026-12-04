@@ -91,6 +91,14 @@ public static class UpdateUnit
                 return Error.Forbidden(Texts.T("Перетворити організацію на звичайний підрозділ може лише адміністратор усіх організацій: це змінює межі організацій і права їхніх працівників."));
             }
 
+            // An organization's code names it in every address (/o/{code}) and in the registry of all organizations: only a
+            // platform administrator changes it.
+            var root = unit.ParentId is null;
+            if (root && !scope.IsCabinetWide && !string.Equals(unit.Code, data.Code.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                return Error.Forbidden(Texts.T("Код організації змінює лише адміністратор усіх організацій: за ним працюють адреси та реєстр організацій."));
+            }
+
             var links = await db.OrganizationUnits.AsNoTracking().Select(static u => new { u.Id, u.ParentId }).ToListAsync(cancellationToken);
             var descendants = OrganizationTree.WithDescendants(links.Select(static l => (l.Id, l.ParentId)), [id]);
             descendants.Remove(id);
@@ -101,12 +109,14 @@ public static class UpdateUnit
                 unit.MoveTo(data.ParentId, descendants);
                 unit.SetActive(data.IsActive);
                 audit.Add(AuditActions.UnitChanged, nameof(OrganizationUnit), unit.Id.ToString(), $"Змінено {unit.Code} «{unit.Name}»");
-                await db.SaveChangesAsync(cancellationToken);
-                if (unit.ParentId is null)
+
+                // The registry first: it refuses a code another organization has, before the root unit takes it.
+                if (root && await provisioning.RenameAsync(unit.Id, unit.Code, unit.Name, unit.ShortName, cancellationToken) is { IsSuccess: false } renamed)
                 {
-                    await provisioning.RenameAsync(unit.Id, unit.Code, unit.Name, unit.ShortName, cancellationToken);
+                    return renamed;
                 }
 
+                await db.SaveChangesAsync(cancellationToken);
                 return Result.Success();
             });
         }

@@ -4,6 +4,7 @@ using ODC.Web.Endpoints;
 using ODC.Web.Features.Documents.Domain;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
@@ -26,12 +27,14 @@ public static class SigningTurn
     /// Takes the turn.
     /// </summary>
     /// <param name="Id">The document.</param>
+    [RequirePermission(Permissions.Documents.Sign)]
     public sealed record BeginCommand(Guid Id) : ICommand<Result<SigningSession>>;
 
     /// <summary>
     /// Gives up the turn.
     /// </summary>
     /// <param name="Id">The document.</param>
+    [RequirePermission(Permissions.Documents.Sign)]
     public sealed record EndCommand(Guid Id) : ICommand<Result>;
 
     /// <summary>

@@ -4,6 +4,8 @@ using ODC.Web.Endpoints;
 using ODC.Web.Features.News.Domain;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
+using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
 using ODC.Web.Shared.Localization;
@@ -22,6 +24,7 @@ public static class CommentOnNews
     /// <param name="ArticleId">The article.</param>
     /// <param name="ParentId">The comment answered, or <see langword="null"/> for a top-level comment.</param>
     /// <param name="Body">The text.</param>
+    [RequirePermission(Permissions.News.View)]
     public sealed record Command(Guid ArticleId, Guid? ParentId, string Body) : ICommand<Result<Guid>>;
 
     /// <summary>

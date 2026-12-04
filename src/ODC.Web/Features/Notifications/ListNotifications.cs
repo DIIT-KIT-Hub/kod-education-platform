@@ -4,6 +4,7 @@ using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Paging;
 
@@ -17,6 +18,7 @@ public static class ListNotifications
     /// <summary>
     /// Paging and filter of the notification list.
     /// </summary>
+    [NoPermission("The person's own data: the handler reads only theirs.")]
     public sealed record Query : PageRequest, IQuery<PagedResult<NotificationDto>>
     {
         /// <summary>

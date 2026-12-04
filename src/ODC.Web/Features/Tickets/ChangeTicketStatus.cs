@@ -3,6 +3,7 @@ using ODC.Web.Endpoints;
 using ODC.Web.Features.Tickets.Domain;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
 
@@ -18,6 +19,7 @@ public static class ChangeTicketStatus
     /// </summary>
     /// <param name="Id">The ticket.</param>
     /// <param name="Status">The new state.</param>
+    [NoPermission("Every person writes requests to the support: the handler lets in the author and the handlers only.")]
     public sealed record Command(Guid Id, TicketStatus Status) : ICommand<Result>;
 
     /// <summary>

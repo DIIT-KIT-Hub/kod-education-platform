@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
+using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Text;
 
 namespace ODC.Web.Features.Admin.Roles;
@@ -13,6 +15,7 @@ public static class ListRoleOptions
     /// <summary>
     /// The request.
     /// </summary>
+    [RequirePermission(Permissions.Users.View, Permissions.Users.Import)]
     public sealed record Query : IQuery<IReadOnlyList<RoleOption>>;
 
     /// <summary>

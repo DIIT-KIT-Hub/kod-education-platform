@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using ODC.Web.Shared.Kernel;
 
 namespace ODC.Web.Features.Auth.Activation;
@@ -81,6 +83,12 @@ public sealed class ActivationChallenge : Entity
     public DateTimeOffset? VerifiedAt { get; private set; }
 
     /// <summary>
+    /// Gets the hex SHA-256 of the browser nonce of the ticket that entered the right code: only that browser may choose
+    /// the password (other tickets of the same request, issued during the pause, cannot).
+    /// </summary>
+    public string? VerifiedBrowser { get; private set; }
+
+    /// <summary>
     /// Determines whether the code can still be entered or, once verified, the password chosen.
     /// </summary>
     /// <param name="now">The current moment.</param>
@@ -98,9 +106,20 @@ public sealed class ActivationChallenge : Entity
     /// </summary>
     /// <param name="now">The current moment.</param>
     /// <param name="passwordDeadline">The end of the time to choose the password.</param>
-    public void MarkVerified(DateTimeOffset now, DateTimeOffset passwordDeadline)
+    /// <param name="browser">The hash of the nonce of the browser that entered the code.</param>
+    public void MarkVerified(DateTimeOffset now, DateTimeOffset passwordDeadline, string browser)
     {
         VerifiedAt = now;
         ExpiresAt = passwordDeadline;
+        VerifiedBrowser = browser;
     }
+
+    /// <summary>
+    /// Determines whether the code was entered by the browser with this nonce hash.
+    /// </summary>
+    /// <param name="browser">The hash of the browser's nonce.</param>
+    /// <returns><see langword="true"/> when verified by that browser.</returns>
+    public bool IsVerifiedBy(string browser)
+        => VerifiedAt is not null && VerifiedBrowser is { } verified
+            && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(verified), Encoding.ASCII.GetBytes(browser));
 }

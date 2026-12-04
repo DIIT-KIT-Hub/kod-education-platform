@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Web.Endpoints;
 using ODC.Web.Features.News.Domain;
 using ODC.Web.Infrastructure.Persistence;
+using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Shared.Access;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Media;
@@ -23,7 +24,8 @@ namespace ODC.Web.Features.News;
 /// <param name="markdown">The Markdown renderer (articles written before the rich text editor).</param>
 /// <param name="media">The image library.</param>
 /// <param name="general">The index of the news of the whole cabinet.</param>
-internal sealed class NewsDesk(OrganizationDbContext db, Catalog catalog, IAccessScope accessScope, IMarkdownRenderer markdown, MediaLibrary media, GeneralNews general)
+/// <param name="organization">The organization of the request (whose database holds the articles).</param>
+internal sealed class NewsDesk(OrganizationDbContext db, Catalog catalog, IAccessScope accessScope, IMarkdownRenderer markdown, MediaLibrary media, GeneralNews general, OrganizationContext organization)
 {
     /// <summary>
     /// The error shown when an article belongs to an organization the current user does not manage the news of.
@@ -131,7 +133,7 @@ internal sealed class NewsDesk(OrganizationDbContext db, Catalog catalog, IAcces
                 return added.Error;
             }
 
-            added.Value.AttachTo(article.Id);
+            added.Value.AttachTo(article.Id, organization.Require().Id);
             article.SetCover(MediaUrls.Of(added.Value.Id));
         }
         else if (command.RemoveCover)
@@ -143,13 +145,16 @@ internal sealed class NewsDesk(OrganizationDbContext db, Catalog catalog, IAcces
     }
 
     /// <summary>
-    /// Attaches the uploaded images the article uses (text, galleries, cover) and removes those it no longer uses.
+    /// Attaches the uploaded images the article uses (text, galleries, cover) and removes those it no longer uses. Only
+    /// the editor's own uploads can join an article: an image of someone else's draft stays theirs.
     /// </summary>
     /// <param name="article">The article.</param>
+    /// <param name="me">The editor.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task that completes when the images are tracked.</returns>
-    public async Task SyncImagesAsync(NewsArticle article, CancellationToken cancellationToken)
+    public async Task SyncImagesAsync(NewsArticle article, Guid me, CancellationToken cancellationToken)
     {
+        var here = organization.Require().Id;
         var used = MediaUrls.IdsIn(article.Body).ToHashSet();
         if (MediaUrls.TryParse(article.CoverImageUrl, out var cover))
         {
@@ -158,13 +163,13 @@ internal sealed class NewsDesk(OrganizationDbContext db, Catalog catalog, IAcces
 
         var ids = used.ToList();
         var candidates = await media.Files
-            .Where(m => m.Purpose == MediaPurpose.News && (m.NewsArticleId == article.Id || (m.NewsArticleId == null && ids.Contains(m.Id))))
+            .Where(m => m.Purpose == MediaPurpose.News && (m.NewsArticleId == article.Id || (m.NewsArticleId == null && m.OwnerId == me && ids.Contains(m.Id))))
             .ToListAsync(cancellationToken);
         foreach (var image in candidates)
         {
             if (used.Contains(image.Id))
             {
-                image.AttachTo(article.Id);
+                image.AttachTo(article.Id, here);
             }
             else
             {

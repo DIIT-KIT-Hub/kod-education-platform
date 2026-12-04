@@ -51,6 +51,7 @@ public static class UpdateDocument
             var document = await db.Documents
                 .Include(static d => d.Signers)
                 .Include(static d => d.Signatures)
+                .Include(static d => d.AnnulledSignatures)
                 .FirstOrDefaultAsync(d => d.Id == command.Id, cancellationToken);
             if (document is null || !await desk.IsVisibleAsync(command.Id, cancellationToken))
             {
@@ -105,11 +106,17 @@ public static class UpdateDocument
             var removed = new List<DocumentSignature>();
             var result = await DomainErrors.GuardAsync(async () =>
             {
+                // Signatures that stop counting are kept as annulled with the file they were made on.
+                var now = timeProvider.GetUtcNow();
                 document.UpdateDetails(command.Title, command.Description, command.Kind, command.OrganizationUnitId);
-                removed.AddRange(document.SetRoute(signerIds, command.SigningMode));
+                var offRoute = document.SetRoute(signerIds, command.SigningMode);
+                document.Annul(offRoute, previousFile, AnnulmentReason.RouteChanged, now);
+                removed.AddRange(offRoute);
                 if (newFile is not null)
                 {
-                    removed.AddRange(document.ReplaceFile(newFile));
+                    var replaced = document.ReplaceFile(newFile);
+                    document.Annul(replaced, previousFile, AnnulmentReason.FileReplaced, now);
+                    removed.AddRange(replaced);
                 }
 
                 var details = newFile is null
@@ -127,21 +134,17 @@ public static class UpdateDocument
                     audit.Add(AuditActions.DocumentSubmitted, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
                 }
 
+                await desk.AdmitSignersAsync(signerIds, cancellationToken);
                 await db.SaveChangesAsync(cancellationToken);
                 return Result.Success();
             });
 
-            // Only files that are no longer referenced are deleted, and only after the database agreed.
+            // Only a file nothing refers to any more is deleted (a previous file nobody signed), after the database agreed.
             if (result.IsSuccess)
             {
-                if (newFile is not null)
+                if (newFile is not null && !document.Uses(previousFile.StorageKey))
                 {
                     await fileStorage.DeleteAsync(previousFile.StorageKey, CancellationToken.None);
-                }
-
-                foreach (var signature in removed)
-                {
-                    await fileStorage.DeleteAsync(signature.File.StorageKey, CancellationToken.None);
                 }
             }
             else if (newFile is not null)

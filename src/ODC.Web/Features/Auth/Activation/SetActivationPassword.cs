@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using ODC.Web.Endpoints;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Domain.Users;
 using ODC.Web.Shared.Kernel;
 using ODC.Web.Shared.Localization;
@@ -19,6 +20,7 @@ public static class SetActivationPassword
     /// </summary>
     /// <param name="Flow">The activation of this browser.</param>
     /// <param name="NewPassword">The password (Identity validators, breached-password check).</param>
+    [NoPermission("A step of the sign-in or of the own account.")]
     public sealed record Command(ActivationFlow Flow, string? NewPassword) : ICommand<Result<User>>;
 
     /// <summary>

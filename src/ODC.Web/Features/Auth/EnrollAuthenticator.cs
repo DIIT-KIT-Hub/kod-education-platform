@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Identity;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Auditing;
 using ODC.Web.Shared.Domain.Audit;
 using ODC.Web.Shared.Domain.Users;
@@ -14,7 +15,8 @@ using ODC.Web.Shared.Localization;
 namespace ODC.Web.Features.Auth;
 
 /// <summary>
-/// The second step of a sign-in for a user without an authenticator: the key with its QR code (created once), then the
+/// The second step of a sign-in for a user without an authenticator: the key with its QR code (new for every pending
+/// sign-in, kept in it until confirmed), then the
 /// first code enables two-factor authentication, issues the recovery codes and signs in.
 /// </summary>
 public static class EnrollAuthenticator
@@ -22,6 +24,7 @@ public static class EnrollAuthenticator
     /// <summary>
     /// The authenticator key of the pending user.
     /// </summary>
+    [NoPermission("A step of the sign-in or of the own account.")]
     public sealed record KeyQuery : IQuery<Result<AuthenticatorSetupResponse>>;
 
     /// <summary>
@@ -29,31 +32,24 @@ public static class EnrollAuthenticator
     /// </summary>
     /// <param name="Code">The code.</param>
     /// <param name="RememberMe">Whether the sign-in survives the browser session.</param>
+    [NoPermission("A step of the sign-in or of the own account.")]
     public sealed record Command(string? Code, bool RememberMe) : ICommand<Result<RecoveryCodesResponse>>;
 
     /// <summary>
     /// Creates the key once (later requests show the same one).
     /// </summary>
-    /// <param name="userManager">The user manager.</param>
     /// <param name="flow">The shared sign-in steps.</param>
-    internal sealed class KeyHandler(UserManager<User> userManager, SignInFlow flow) : IRequestHandler<KeyQuery, Result<AuthenticatorSetupResponse>>
+    internal sealed class KeyHandler(SignInFlow flow) : IRequestHandler<KeyQuery, Result<AuthenticatorSetupResponse>>
     {
         /// <inheritdoc />
         public async Task<Result<AuthenticatorSetupResponse>> HandleAsync(KeyQuery request, CancellationToken cancellationToken)
         {
-            if (await flow.PendingUserAsync() is not { TwoFactorEnabled: false } user)
+            if (await flow.PendingUserAsync() is not { TwoFactorEnabled: false } user || await flow.AuthenticatorDraftAsync() is not { } key)
             {
                 return SignInFlow.NoPendingSignIn();
             }
 
-            var key = await userManager.GetAuthenticatorKeyAsync(user);
-            if (string.IsNullOrEmpty(key))
-            {
-                await userManager.ResetAuthenticatorKeyAsync(user);
-                key = await userManager.GetAuthenticatorKeyAsync(user);
-            }
-
-            return new AuthenticatorSetupResponse(key!, AuthenticatorQrCode.FormatKey(key!), AuthenticatorQrCode.RenderSvg(AuthenticatorQrCode.BuildUri(user.Email!, key!)));
+            return new AuthenticatorSetupResponse(key, AuthenticatorQrCode.FormatKey(key), AuthenticatorQrCode.RenderSvg(AuthenticatorQrCode.BuildUri(user.Email!, key)));
         }
     }
 
@@ -86,6 +82,12 @@ public static class EnrollAuthenticator
             if (await userManager.IsLockedOutAsync(user))
             {
                 return SignInFlow.LockedOut();
+            }
+
+            // The key of this pending sign-in goes to the account now; it is enabled only after the right code.
+            if (!await flow.UseAuthenticatorDraftAsync(user, cancellationToken))
+            {
+                return SignInFlow.NoPendingSignIn();
             }
 
             if (!await userManager.VerifyTwoFactorTokenAsync(user, userManager.Options.Tokens.AuthenticatorTokenProvider, SignInFlow.NormalizeCode(request.Code)))

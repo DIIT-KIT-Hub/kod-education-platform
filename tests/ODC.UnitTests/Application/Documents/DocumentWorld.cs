@@ -26,6 +26,7 @@ using ODC.Web.Shared.Domain.Users;
 using ODC.Web.Shared.Email;
 using ODC.Web.Shared.Files;
 using ODC.Web.Shared.Identity;
+using ODC.Web.Shared.Kernel;
 using ODC.Web.Shared.Media;
 using ODC.Web.Shared.Text;
 
@@ -146,7 +147,7 @@ internal sealed class DocumentWorld : IDisposable
     public HashingFileStorage Files { get; } = new();
 
     /// <summary>Gets the scripted signature inspector.</summary>
-    public ScriptedSignatureInspector Inspector { get; } = new();
+    public ScriptedSignatureVerifier Verifier { get; } = new();
 
     /// <summary>Gets the audit entries.</summary>
     public RecordedAudit Audit { get; } = new();
@@ -265,7 +266,7 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton<IAuditLogger>(Audit);
         services.AddSingleton<IMarkdownRenderer, PlainMarkdown>();
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
-        services.AddSingleton<ISignatureInspector>(Inspector);
+        services.AddSingleton<ISignatureVerifier>(Verifier);
         services.AddSingleton<IDocumentNumberGenerator>(Numbers);
 
         // The request works in organization A; signers from elsewhere are admitted as in production.
@@ -389,11 +390,21 @@ internal sealed class DocumentWorld : IDisposable
     }
 
     /// <summary>
-    /// Reads signature files written as <c>SIG:serial1,serial2,…</c>: one signature per serial number, the last one being
-    /// the newest. Any other content cannot be parsed.
+    /// Verifies signature files written as <c>SIG:serial1,serial2,…</c>: one signature per serial number, the last one
+    /// being the newest. A first signature names one serial; an appended one repeats the previous file's serials and adds
+    /// one. The certificate is the newest serial's, the signing time the moment of receipt. Any other content is refused.
     /// </summary>
-    internal sealed class ScriptedSignatureInspector : ISignatureInspector
+    internal sealed class ScriptedSignatureVerifier : ISignatureVerifier
     {
+        /// <summary>Gets or sets who verifies the next signatures.</summary>
+        public SignatureCheck Check { get; set; } = SignatureCheck.Server;
+
+        /// <summary>Gets or sets the refusal of the next signatures, or <see langword="null"/>.</summary>
+        public Error? Refusal { get; set; }
+
+        /// <summary>Gets the evidence of the last verification.</summary>
+        public SignatureEvidence? Last { get; private set; }
+
         /// <summary>
         /// Builds the content of a signature file.
         /// </summary>
@@ -402,22 +413,41 @@ internal sealed class DocumentWorld : IDisposable
         public static byte[] File(params string[] serials) => Encoding.UTF8.GetBytes("SIG:" + string.Join(',', serials));
 
         /// <summary>
-        /// Returns the certificate the inspector reads for a serial number.
+        /// Returns the certificate the verifier reads for a serial number.
         /// </summary>
         /// <param name="serial">The serial number.</param>
         /// <returns>The certificate.</returns>
         public static SignerCertificate Certificate(string serial) => new($"Підписант {serial}", "ТОВ «Тест»", "1234567890", "КНЕДП «Тест»", serial, null, null);
 
         /// <inheritdoc />
-        public SignerCertificate? TryReadSigner(ReadOnlyMemory<byte> signature, SignatureFormat format)
-            => TryReadSigners(signature, format) is [.., var last] ? last : null;
+        public Result<VerifiedSignature> Verify(SignatureEvidence evidence)
+        {
+            ArgumentNullException.ThrowIfNull(evidence);
+            Last = evidence;
+            if (Refusal is { } refusal)
+            {
+                return refusal;
+            }
 
-        /// <inheritdoc />
-        public IReadOnlyList<SignerCertificate>? TryReadSigners(ReadOnlyMemory<byte> signature, SignatureFormat format)
-            => Serials(signature)?.Select(Certificate).ToList();
+            if (Serials(evidence.Signed) is not { Length: > 0 } serials)
+            {
+                return Error.Validation("Не вдалося прочитати файл підпису.", "signature_unreadable");
+            }
 
-        /// <inheritdoc />
-        public int? TryCountSignatures(ReadOnlyMemory<byte> signature, SignatureFormat format) => Serials(signature)?.Length;
+            if (evidence.Previous is { } previous)
+            {
+                if (Serials(previous) is not { } before || serials.Length != before.Length + 1 || !serials.Take(before.Length).SequenceEqual(before))
+                {
+                    return Error.Validation("Файл підпису не містить попередніх підписів документа.", "signature_chain");
+                }
+            }
+            else if (serials.Length != 1)
+            {
+                return Error.Validation("Файл має містити рівно один підпис.", "signature_signers");
+            }
+
+            return new VerifiedSignature(Certificate(serials[^1]), evidence.Now, Check);
+        }
 
         /// <summary>
         /// Parses the serial numbers.

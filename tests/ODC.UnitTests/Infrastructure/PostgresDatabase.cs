@@ -87,11 +87,13 @@ public sealed class PostgresDatabase : IAsyncLifetime
         // from the models, never from input; they are ordered so dependants go first.
         using (var master = new MasterDbContext(MasterOptions))
         {
-            master.Database.ExecuteSqlRaw(string.Concat(_masterTables.Select(static t => $"DELETE FROM {t};")));
+            var deleteMaster = string.Concat(_masterTables.Select(static t => $"DELETE FROM {t};"));
+            master.Database.ExecuteSqlRaw(deleteMaster);
         }
 
         using var organization = new OrganizationDbContext(OrganizationOptions);
-        organization.Database.ExecuteSqlRaw(string.Concat(_organizationTables.Select(static t => $"DELETE FROM {t};")));
+        var deleteOrganization = string.Concat(_organizationTables.Select(static t => $"DELETE FROM {t};"));
+        organization.Database.ExecuteSqlRaw(deleteOrganization);
     }
 
     /// <inheritdoc />

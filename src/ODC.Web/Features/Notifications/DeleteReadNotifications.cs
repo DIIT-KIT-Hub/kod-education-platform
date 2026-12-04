@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
 
@@ -16,6 +17,7 @@ public static class DeleteReadNotifications
     /// <summary>
     /// The request.
     /// </summary>
+    [NoPermission("The person's own data: the handler reads only theirs.")]
     public sealed record Command : ICommand<Result>;
 
     /// <summary>

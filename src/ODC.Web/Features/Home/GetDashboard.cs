@@ -7,6 +7,7 @@ using ODC.Web.Features.News;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
@@ -26,6 +27,7 @@ public static class GetDashboard
     /// <summary>
     /// The request.
     /// </summary>
+    [NoPermission("The home page of every signed-in person: each part checks its own permission.")]
     public sealed record Query : IQuery<DashboardSummary>;
 
     /// <summary>

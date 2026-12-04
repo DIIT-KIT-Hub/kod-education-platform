@@ -184,10 +184,17 @@ internal sealed class TrustList
             var bundle = new SignedCms();
             bundle.Decode(certificates);
             certificateCount = bundle.Certificates.Count;
+
+            // The published bundle carries no signature (its authenticity rests on HTTPS to the publisher and on the
+            // copy shipped with the app); a bundle that does carry one must not carry a broken one.
+            if (bundle.SignerInfos.Count > 0)
+            {
+                bundle.CheckSignature(verifySignatureOnly: true);
+            }
         }
         catch (CryptographicException)
         {
-            error = "The certificate bundle is not a valid PKCS#7 file.";
+            error = "The certificate bundle is not a valid PKCS#7 file or its signature does not verify.";
             return false;
         }
 
@@ -228,9 +235,11 @@ internal sealed class TrustList
             value = value[(scheme + 3)..];
         }
 
+        // A name with a dot only: an address literal or a single-label name (an internal host) in the downloaded list
+        // is ignored.
         var end = value.IndexOfAny(['/', ':', '?', '#']);
         var host = (end >= 0 ? value[..end] : value).ToLowerInvariant();
-        return Uri.CheckHostName(host) is UriHostNameType.Dns or UriHostNameType.IPv4 ? host : null;
+        return Uri.CheckHostName(host) == UriHostNameType.Dns && host.Contains('.', StringComparison.Ordinal) ? host : null;
     }
 
     /// <summary>

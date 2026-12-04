@@ -315,6 +315,11 @@ msgctxt "document-kind"
 msgid "Акт"
 msgstr "Акт"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Активацію заблоковано після невдалих кодів"
+msgstr "Активацію заблоковано після невдалих кодів"
+
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Активація облікового запису"
 msgstr "Активація облікового запису"
@@ -361,6 +366,16 @@ msgstr "Анонс"
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Анонс не може бути довшим за 500 символів."
 msgstr "Анонс не може бути довшим за 500 символів."
+
+#: src/features/documents/pages/DocumentPage.tsx
+msgid "Анульовані підписи"
+msgstr "Анульовані підписи"
+
+#. placeholder {0}: formatDateTime(signature.annulledAt)
+#. placeholder {1}: t(annulmentReasonNames[signature.reason])
+#: src/features/documents/pages/DocumentPage.tsx
+msgid "Анульовано {0}: {1}"
+msgstr "Анульовано {0}: {1}"
 
 #: src/features/signing/components/SigningInfo.tsx
 msgid "Апаратні та хмарні ключі"
@@ -504,6 +519,10 @@ msgstr "Введіть 6 цифр із застосунку-автентифік
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Введіть 6-значний код із застосунку."
 msgstr "Введіть 6-значний код із застосунку."
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Введіть код з додатка-автентифікатора."
+msgstr "Введіть код з додатка-автентифікатора."
 
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Введіть код із листа"
@@ -2271,6 +2290,10 @@ msgstr "КОД"
 msgid "Код з автентифікатора"
 msgstr "Код з автентифікатора"
 
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Код з додатка-автентифікатора"
+msgstr "Код з додатка-автентифікатора"
+
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Код з застосунку"
 msgstr "Код з застосунку"
@@ -2357,8 +2380,8 @@ msgid "контейнер з кількох файлів"
 msgstr "контейнер з кількох файлів"
 
 #: src/shared/signing/SigningWizard.tsx
-msgid "Контрольна сума останньої підписаної версії не збігається з зареєстрованою. Підписання заборонено."
-msgstr "Контрольна сума останньої підписаної версії не збігається з зареєстрованою. Підписання заборонено."
+msgid "Контрольна сума останньої підписаної версії не збігається з зареєстрованою: її змінено після підписання. Підписання заборонено."
+msgstr "Контрольна сума останньої підписаної версії не збігається з зареєстрованою: її змінено після підписання. Підписання заборонено."
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Контрольна сума файлу не збігається з зареєстрованою. Підписання заборонено."
@@ -3188,6 +3211,10 @@ msgstr "Нічого не знайдено. Спробуйте інші слов
 msgid "Нова"
 msgstr "Нова"
 
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Нова адреса стане логіном: підтвердіть зміну кодом. На попередню адресу прийде повідомлення."
+msgstr "Нова адреса стане логіном: підтвердіть зміну кодом. На попередню адресу прийде повідомлення."
+
 #: src/features/notifications/display.ts
 msgid "Нова відповідь у зверненні"
 msgstr "Нова відповідь у зверненні"
@@ -3909,6 +3936,14 @@ msgstr "Пароль скинуто. Користувач отримає лис�
 msgid "Пароль, двофакторна автентифікація, резервні коди та входи на інших пристроях."
 msgstr "Пароль, двофакторна автентифікація, резервні коди та входи на інших пристроях."
 
+#: src/shared/i18n/display.ts
+msgid "Перевірено лише бібліотекою в браузері підписувача"
+msgstr "Перевірено лише бібліотекою в браузері підписувача"
+
+#: src/shared/i18n/display.ts
+msgid "Перевірено сервером: підпис, документ і кваліфікований сертифікат"
+msgstr "Перевірено сервером: підпис, документ і кваліфікований сертифікат"
+
 #: src/features/signing/components/VerifyPanel.tsx
 #: src/features/signing/pages/SigningPages.tsx
 msgid "Перевірити"
@@ -4095,6 +4130,10 @@ msgstr "Підпис збережеться"
 msgid "Підписав(-ла)"
 msgstr "Підписав(-ла)"
 
+#: src/features/documents/pages/DocumentPage.tsx
+msgid "Підписана версія"
+msgstr "Підписана версія"
+
 #: src/shared/signing/formats.ts
 msgid "підписаний PDF"
 msgstr "підписаний PDF"
@@ -4150,6 +4189,10 @@ msgctxt "audit"
 msgid "Підписано файли"
 msgstr "Підписано файли"
 
+#: src/shared/i18n/display.ts
+msgid "підписанта прибрано з маршруту"
+msgstr "підписанта прибрано з маршруту"
+
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Підписантів не додано"
 msgstr "Підписантів не додано"
@@ -4183,12 +4226,20 @@ msgid "Підписи дійсні"
 msgstr "Підписи дійсні"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Підписи накладено на попередній файл. Після збереження всі {toRemove} підписи буде видалено, а підписанти підписуватимуть новий файл."
-msgstr "Підписи накладено на попередній файл. Після збереження всі {toRemove} підписи буде видалено, а підписанти підписуватимуть новий файл."
+msgid "Підписи накладено на попередній файл. Після збереження всі {toRemove} підписи буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл."
+msgstr "Підписи накладено на попередній файл. Після збереження всі {toRemove} підписи буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл."
+
+#: src/features/signing/components/VerifyPanel.tsx
+msgid "Підписи стосуються попередньої версії PDF: те, що додано в кінець файлу пізніше, ніхто не підписував."
+msgstr "Підписи стосуються попередньої версії PDF: те, що додано в кінець файлу пізніше, ніхто не підписував."
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Підписи тих, кого Ви прибрали з маршруту ({toRemove}), буде видалено після збереження."
-msgstr "Підписи тих, кого Ви прибрали з маршруту ({toRemove}), буде видалено після збереження."
+msgid "Підписи тих, кого Ви прибрали з маршруту ({toRemove}), буде анульовано після збереження (вони лишаться в картці)."
+msgstr "Підписи тих, кого Ви прибрали з маршруту ({toRemove}), буде анульовано після збереження (вони лишаться в картці)."
+
+#: src/features/documents/pages/DocumentPage.tsx
+msgid "Підписи, які перестали діяти після змін документа. Їх файли і підписані версії збережено."
+msgstr "Підписи, які перестали діяти після змін документа. Їх файли і підписані версії збережено."
 
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Підписів ще немає"
@@ -5783,9 +5834,17 @@ msgstr "Файл більший за 25 МБ: {0}"
 msgid "Файл документа"
 msgstr "Файл документа"
 
+#: src/shared/i18n/display.ts
+msgid "файл документа замінено"
+msgstr "файл документа замінено"
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Файл завеликий для підписання у браузері (понад 25 МБ)."
 msgstr "Файл завеликий для підписання у браузері (понад 25 МБ)."
+
+#: src/features/signing/components/VerifyPanel.tsx
+msgid "Файл змінено після останнього підпису"
+msgstr "Файл змінено після останнього підпису"
 
 #: src/features/admin/pages/UsersImportPage.tsx
 msgid "Файл імпорту не може бути більшим за 5 МБ."

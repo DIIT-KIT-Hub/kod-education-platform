@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
+using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Kernel;
 
 namespace ODC.Web.Features.Chats;
@@ -19,6 +21,7 @@ public static class GetChatMessages
     /// <param name="Before">The before.</param>
     /// <param name="After">The after.</param>
     /// <param name="Limit">The limit.</param>
+    [RequirePermission(Permissions.Chats.Use)]
     public sealed record Query(Guid ChatId, long? Before, long? After, int Limit) : IQuery<Result<ChatMessagePage>>;
 
     /// <summary>

@@ -88,6 +88,7 @@ public static class CreateDocument
                         document.Submit(timeProvider.GetUtcNow());
                     }
 
+                    await desk.AdmitSignersAsync(signerIds, cancellationToken);
                     db.Documents.Add(document);
                     audit.Add(AuditActions.DocumentCreated, nameof(Document), document.Id.ToString(), $"{number} «{document.Title}»");
                     await db.SaveChangesAsync(cancellationToken);

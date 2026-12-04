@@ -7,7 +7,8 @@ describe("organization addresses", () => {
         expect(organizationCodeOf("/o/fund")).toBe("fund");
         expect(organizationCodeOf("/documents/1")).toBeNull();
         expect(organizationCodeOf("/office/1")).toBeNull();
-        expect(organizationCodeOf("/o/bad_code/x")).toBeNull();
+        expect(organizationCodeOf("/o/org_2/x")).toBe("org_2");
+        expect(organizationCodeOf("/o/bad.code/x")).toBeNull();
     });
 
     it("keeps the page's addresses at the root in the default organization", () => {

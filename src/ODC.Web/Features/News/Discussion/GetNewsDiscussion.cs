@@ -4,6 +4,8 @@ using ODC.Web.Endpoints;
 using ODC.Web.Features.News.Domain;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
+using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Reactions;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
@@ -24,6 +26,7 @@ public static class GetNewsDiscussion
     /// <param name="Page">The 1-based page of threads.</param>
     /// <param name="PageSize">The threads per page.</param>
     /// <param name="Sort">The order of the threads.</param>
+    [RequirePermission(Permissions.News.View)]
     public sealed record Query(Guid ArticleId, int Page, int PageSize, CommentSort Sort) : IQuery<Result<NewsDiscussion>>;
 
     /// <summary>

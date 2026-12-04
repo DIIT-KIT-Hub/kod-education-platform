@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Access;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Models;
@@ -19,6 +20,7 @@ public static class ListUnitOptions
     /// The request.
     /// </summary>
     /// <param name="Permission">The administrative permission, e.g. <c>users.manage</c>.</param>
+    [RequirePermission(Permissions.Structure.Manage, Permissions.Users.View, Permissions.Users.Manage, Permissions.News.Manage)]
     public sealed record Query(string Permission) : IQuery<IReadOnlyList<UnitOption>>;
 
     /// <summary>

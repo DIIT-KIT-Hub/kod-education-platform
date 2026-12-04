@@ -10,7 +10,8 @@ namespace ODC.Web.Features.Documents.Persistence;
 internal sealed class DocumentConfiguration :
     IEntityTypeConfiguration<Document>,
     IEntityTypeConfiguration<DocumentSigner>,
-    IEntityTypeConfiguration<DocumentSignature>
+    IEntityTypeConfiguration<DocumentSignature>,
+    IEntityTypeConfiguration<AnnulledSignature>
 {
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<Document> builder)
@@ -51,6 +52,45 @@ internal sealed class DocumentConfiguration :
             .WithOne()
             .HasForeignKey(static s => s.DocumentId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(static d => d.AnnulledSignatures)
+            .WithOne()
+            .HasForeignKey(static s => s.DocumentId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+
+    /// <inheritdoc />
+    public void Configure(EntityTypeBuilder<AnnulledSignature> builder)
+    {
+        builder.ToTable("annulled_signatures");
+        builder.Property(static s => s.Level).HasMaxLength(32);
+        builder.HasIndex(static s => s.DocumentId);
+
+        ConfigureFile(builder.ComplexProperty(static s => s.File));
+        builder.ComplexProperty(static s => s.SignedFile, static file =>
+        {
+            file.Property(static f => f.FileName).HasColumnName("signed_file_name").HasMaxLength(StoredFile.FileNameMaxLength);
+            file.Property(static f => f.ContentType).HasColumnName("signed_file_content_type").HasMaxLength(128);
+            file.Property(static f => f.Size).HasColumnName("signed_file_size");
+            file.Property(static f => f.Sha256).HasColumnName("signed_file_sha256").HasMaxLength(64).IsFixedLength();
+            file.Property(static f => f.StorageKey).HasColumnName("signed_file_storage_key").HasMaxLength(512);
+            file.Ignore(static f => f.IsPdf);
+        });
+        builder.ComplexProperty(static s => s.Certificate, static c =>
+        {
+            c.Property(static x => x.SubjectFullName).HasColumnName("cert_subject").HasMaxLength(256);
+            c.Property(static x => x.SubjectOrganization).HasColumnName("cert_organization").HasMaxLength(256);
+            c.Property(static x => x.SubjectTaxId).HasColumnName("cert_tax_id").HasMaxLength(32);
+            c.Property(static x => x.IssuerName).HasColumnName("cert_issuer").HasMaxLength(256);
+            c.Property(static x => x.SerialNumber).HasColumnName("cert_serial").HasMaxLength(128);
+            c.Property(static x => x.ValidFrom).HasColumnName("cert_valid_from");
+            c.Property(static x => x.ValidTo).HasColumnName("cert_valid_to");
+        });
+
+        builder.HasOne(static s => s.User)
+            .WithMany()
+            .HasForeignKey(static s => s.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 
     /// <inheritdoc />

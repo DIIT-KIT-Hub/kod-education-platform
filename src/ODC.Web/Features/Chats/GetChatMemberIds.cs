@@ -1,4 +1,6 @@
 using ODC.Web.Messaging;
+using ODC.Web.Security;
+using ODC.Web.Shared.Domain.Access;
 
 namespace ODC.Web.Features.Chats;
 
@@ -11,6 +13,7 @@ public static class GetChatMemberIds
     /// The request.
     /// </summary>
     /// <param name="ChatId">The chat.</param>
+    [RequirePermission(Permissions.Chats.Use)]
     public sealed record Query(Guid ChatId) : IQuery<IReadOnlyList<Guid>?>;
 
     /// <summary>

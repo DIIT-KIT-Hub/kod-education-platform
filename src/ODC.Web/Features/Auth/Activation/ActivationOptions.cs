@@ -28,6 +28,12 @@ public sealed class ActivationOptions
     public int MaxFailedAttempts { get; set; } = 5;
 
     /// <summary>
+    /// Gets or sets the most wrong codes of one account over all its code requests until an administrator invites it
+    /// again: with six digits a guess then succeeds with a chance of about 1.5·10⁻⁵ per invitation.
+    /// </summary>
+    public int MaxFailedAttemptsPerAccount { get; set; } = 15;
+
+    /// <summary>
     /// Gets or sets the pause between two codes for one address.
     /// </summary>
     public TimeSpan ResendInterval { get; set; } = TimeSpan.FromSeconds(60);

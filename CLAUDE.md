@@ -143,15 +143,29 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   (`IAccountPermissions`); `OrganizationMiddleware` replaces the permission claims of the request with those of the
   chosen organization (`OrganizationPermissions.Effective`, cached for a minute in `AccessCache`, `Changed()` drops
   it): a member gets their positions' permissions there; a platform administrator (`administration.all`) gets every
-  permission everywhere and the platform-wide ones (`roles.manage`, `audit.view`, `tickets.manage`) follow the person;
-  anyone else is a **guest** with at most `documents.view`, `documents.sign`, `chats.use` (data rules decide what they
-  see: the documents they sign, the chats they are in).
-- **People of other organizations** (`ExternalParticipants`): `AdmitAsync` lets a signer or chat member from another
-  organization who holds the permission in their own take part: a `Participation` (master, written first) and a copy in
-  this organization's `members` (no membership); they work there as guests through `/o/{code}/…`. `EnsurePresentAsync`
+  permission everywhere and the platform-wide ones (`roles.manage`, `tickets.manage`) follow the person;
+  anyone else is a **guest**: with a `Participation` there (a signer, a chat member, a commenter) at most
+  `documents.view`, `documents.sign`, `chats.use`, `news.view` (data rules decide what they see: the documents they
+  sign, the chats they are in), without one only `news.view` (`OrganizationPermissions.Visitor`: the news of the whole
+  cabinet) plus the platform-wide ones. `OrganizationMiddleware.EnterAsync` decides it; `OrganizationScopes` uses it for
+  work across organizations on behalf of a person, so the pipeline checks their permissions *there* (else `System`).
+  Changing a role's permissions drops the cache (`AccessCache.Changed`); taking platform-wide ones away ends the
+  holders' sessions.
+- **Every request names its permission**: `[RequirePermission]` or `[NoPermission("why")]` (the person's own data,
+  rules in the handler) on every request type (`SliceArchitectureTests`); the `AuthorizationDecorator` checks it in the
+  organization of the request.
+- **Leaving an organization**: `UserDirectory.SaveMembersAsync` raises `LeftOrganization` for everyone whose last
+  position there is gone (`Memberships.SyncAsync` returns them); `ChatOffboarding` takes them out of the organization's
+  group chats (a chat they were alone in goes away). Their documents and one-to-one chats stay.
+- **People of other organizations** (`ExternalParticipants`): `EligibleAsync` checks (an active account holding the
+  permission in an organization of theirs) while a slice validates; `AdmitAsync` is called only once the change passed
+  its rules, right before the save: a `Participation` (master, written first) and a copy in this organization's
+  `members` (no membership, copied in a scope of its own); they work there as guests through `/o/{code}/…`. Nobody
+  admits themselves. `EnsurePresentAsync`
   does the same for a platform administrator at work there (middleware) and a guest who comments on a news of the
-  whole cabinet. `SearchAsync` / `DescribeGuestsAsync` give the pickers (signers, chat partners) people of other
-  organizations with their organization in place of the position. `MemberCopies` writes profile changes to every
+  whole cabinet. `SearchAsync` finds a person of another organization only by the whole e-mail address and returns no
+  address (the staff of an organization cannot be listed; rate limit `people-search`, 60 per minute per person);
+  `DescribeGuestsAsync` puts the organization in place of the position of guests who already take part here. `MemberCopies` writes profile changes to every
   organization of memberships and participations. The users list of an organization leaves out the copies of people
   without a position there who work or take part elsewhere (`UserDirectory.PeopleOfThisOrganizationAsync`).
 - **Work across organizations** (`IAcrossOrganizations`, `Workplaces`): a person's organizations are their memberships
@@ -160,8 +174,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `GatherAsync` / `GatherInAsync` / `EachAsync` run a read or change in each of a person's organizations (not every
   organization of a platform administrator): notifications (list, unread count, mark all read, delete read, items seen),
   the home page (documents waiting for the signature, counts) and the chat list carry `OrganizationId`/`OrganizationCode`
-  of each item. `EveryAsync` reads every active organization (role and unit-type usage, the audit log of `audit.view`,
-  which names the trail of each entry); `HoldersAsync` finds holders of a platform-wide permission everywhere (request
+  of each item. `EveryAsync` reads every active organization (role and unit-type usage, the audit log of a platform
+  administrator, which names the trail of each entry); `HoldersAsync` finds holders of a platform-wide permission everywhere (request
   handlers: lists, assignment, mail); `INotifier.NotifyWhereTheyWorkAsync` saves a notification in each recipient's
   home organization (requests to the support). Unit tests replace it with `SingleOrganization`.
 - **News of the whole cabinet** stay in the organization they were written in; `GeneralArticle` (master, written after
@@ -266,12 +280,25 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   goes into a token.
 - Revocation: sign-out deletes the family; a new security stamp (`IIdentityService.InvalidateSessionsAsync`: password
   change/reset, block, 2FA reset, "end all sessions", profile "sign out on other devices") stops every family bound to the
-  old stamp, while `RefreshSignInAsync` rebinds the current browser's family. Issued access tokens live until expiry
-  (≤ 5 min).
+  old stamp, while `RefreshSignInAsync` rebinds the current browser's family. A changing request (not GET/HEAD/OPTIONS)
+  also checks that its family stands (`RefreshTokenStore.IsCurrentAsync`: exists, not expired, bound to the account's
+  current stamp, account active), so a revoked sign-in changes nothing at once; reads keep working with the issued
+  access token until it expires (≤ 5 min), and a SignalR connection closes at that expiry.
+- Sign-in throttle (`SignInThrottle`, singleton, memory of one server): wrong passwords count per typed address and
+  client (`ClientAddress.Key`: IPv6 by its /64, the rate limits use the same key); after 5 that source waits 30 s,
+  doubling up to 15 min (429 `sign_in_delayed`, even with the right password) while the owner elsewhere signs in as
+  usual. Identity's own lockout is not fed by passwords (`lockoutOnFailure: false`); only 30 failures of one account
+  within an hour from anywhere lock it for 15 min. An unknown or passwordless account computes a dummy hash and answers
+  the same generic error.
+- Enrolling an authenticator: the key is a draft in the pending 2FA cookie (`AppClaimTypes.AuthenticatorDraft`,
+  encrypted) and is saved to the account only with the first right code, so a stolen password cannot replace the key.
+- Changing one's own e-mail (the sign-in name) needs the current authenticator code (`AuthenticatorCode`, error
+  `step_up_required`) and tells the previous address (`AccountEmails.EmailChanged`).
 
 Central Package Management (`Directory.Packages.props`). Keep every dependency on its newest version — NuGet
-packages, the dotnet tools (`dotnet-tools.json`), pnpm (`packageManager`) and the client packages — including releases
-published only days ago. Prereleases only where no stable release exists (StyleCop.Analyzers is beta-only); a major
+packages, the dotnet tools (`dotnet-tools.json`), pnpm (`packageManager`) and the client packages — once the release
+is three days old (pnpm `minimumReleaseAge`, Dependabot `cooldown`). Restores write `packages.lock.json` (commit
+them; CI restores in locked mode) and the client keeps `pnpm-lock.yaml`. Prereleases only where no stable release exists (StyleCop.Analyzers is beta-only); a major
 version that needs a newer SDK than the installed one (a .NET release candidate) waits for that SDK.
 
 ### Account activation (no temporary passwords)
@@ -287,15 +314,20 @@ e-mail is configured.
   `POST` e-mail → a 6-digit code by e-mail → `POST /code` → `POST /password` (Identity validators, `EmailConfirmed`)
   → `PasswordSignInAsync` opens the usual 2FA step (`login/authenticator` enrolment or `login/two-factor`) → photo.
 - State: `ActivationChallenge` rows (`activation_challenges`: SHA-256 of the address, nullable user, code encrypted with
-  Data Protection, expiry, failed attempts, `VerifiedAt`, `xmin`), bound to the browser by the encrypted cookie
-  `__Host-odc.activation` (time-limited protector, 30 min, `SameSite=Strict`). Only the newest row of an address is valid;
+  Data Protection, expiry, failed attempts, `VerifiedAt`, `VerifiedBrowser`, `xmin`), bound to the browser by the
+  encrypted cookie `__Host-odc.activation` (time-limited protector, 30 min, `SameSite=Strict`) that carries a random
+  nonce of its own: the right code records the SHA-256 of that nonce, and only that browser sees the password step and
+  may set the password (another browser holding a ticket of the same request gets `activation_expired`). Codes of one
+  address are issued one at a time (`pg_advisory_xact_lock` inside a transaction). Only the newest row of an address is valid;
   rows go away after the password is set and, at the latest, a day later (`RefreshTokenCleanupService`).
 - No enumeration: a row is written for **every** valid address (no e-mail and no matching code when there is no active
   account awaiting activation), so answers, limits and timing match (`MinimumRequestDuration` pads the request).
 - Limits in `ActivationOptions` (`Authentication:Activation`): code 10 min, password step 15 min, 5 wrong codes, 60 s
-  between codes, 5 codes per address per hour; plus the `activation` rate limit policy (30 requests / 10 min per IP).
+  between codes, 5 codes per address per hour, 15 wrong codes per account across requests
+  (`User.ActivationFailures`; then no more codes until an administrator resets the password, which clears it); plus
+  the `activation` rate limit policy (30 requests / 10 min per IP).
 - Error codes the client relies on: `activation_invalid`, `activation_expired`, `no_activation`, `too_many_codes` (429),
-  `email_unavailable` (503). Audit: `auth.activation-code-sent`, `auth.activation-failed`, `auth.account-activated`.
+  `email_unavailable` (503). Audit: `auth.activation-code-sent`, `auth.activation-failed`, `auth.activation-locked`, `auth.account-activated`.
 - There is no self-service "forgot password": the admin resets it and the user goes through the activation again.
 
 ### Images, news editor, discussion
@@ -303,7 +335,10 @@ e-mail is configured.
 - **Images** (`MediaFile`): every upload goes through `MediaLibrary` → `IImageProcessor` (`VipsImageProcessor`: loader
   allow-list, EXIF orientation, sRGB, metadata stripped, AVIF with quality/size lowered until the main rendition fits
   its budget — news 1600 px / 100 KB, avatars 320 px square) → `IMediaStorage` (`App_Data/storage/media/xx/{id}.avif` +
-  `.thumb.avif`). Served by `GET /media/{id}` and `/media/{id}/thumb` to signed-in users, `immutable` cache.
+  `.thumb.avif`). Served by `GET /media/{id}` and `/media/{id}/thumb` to signed-in users, `immutable` cache: avatars
+  and chat photos to everyone, a news image to its uploader until an article uses it, then to whoever may read that
+  article (`MediaFile.OrganizationId` names the organization, `INewsImageAccess` checks it there; older images without
+  one stay open). `NewsDesk.SyncImagesAsync` attaches only the author's own unattached images.
   `MediaLibrary.SaveChangesAsync` deletes files of removed images only after the database save. `MediaCleanupService`
   removes unattached images after a day.
 - **Profile photo is mandatory**: claim `odc:photo` (claims factory) → `AccountSetupMiddleware` (API 403) and the client
@@ -426,18 +461,43 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 ## Security invariants (do not break)
 
 - The private key and its password never leave the browser: they go only to the Web Worker
-  (`src/ODC.Client/src/shared/signing/eusign.worker.js`, IIT EUSignCP-JS). The server receives the finished signature + certificate data,
-  public OCSP/TSP/CMP messages through `/api/v1/eusign/proxy` (host allowlist; only hosts are logged), and for the file
-  signing tool only file names and parameters (`POST /api/v1/signing/journal` → audit `signing.files-signed`).
+  (`src/ODC.Client/src/shared/signing/eusign.worker.js`, IIT EUSignCP-JS). The server receives the finished signature
+  file only (never certificate data or a time reported by the browser), public OCSP/TSP/CMP messages through
+  `/api/v1/eusign/proxy`, and for the file signing tool only file names and parameters (`POST /api/v1/signing/journal`
+  → audit `signing.files-signed`; no certificate data: the server could not check it).
+- **The relay** (`EuSignProxyEndpoint`) asks for the antiforgery token (the worker adds `X-CSRF-TOKEN` to the library's
+  requests, `sendTokenToRelay`), contacts only hosts of the trust list or `Signing:AllowedHosts` (DNS names with a dot)
+  on the configured ports, and connects only to public addresses (`PublicAddresses.ConnectAsync`: loopback, private and
+  link-local addresses are refused after the name is resolved); only hosts are logged.
+- **The server verifies every document signature** (`ISignatureVerifier` → `DocumentSignatureVerifier`, review C1):
+  it reads the format's container (CMS, PAdES `/ByteRange`, ASiC through `SafeZip`: at most 100 entries / 50 MB, XAdES
+  with DTDs prohibited), requires exactly one new signer over the registered bytes (an appended file keeps every earlier
+  signer and the document unchanged), takes the certificate and the time from the signature (a verified RFC 3161
+  signature time-stamp of a trusted authority first, else the signing-time attribute within ±10 minutes of the
+  submission and the receipt, else the receipt), and checks the certificate: signing key usage, qualified statements,
+  issued to the signer (CN or surname + given names), in force at the signing time. ECDSA/RSA with SHA-2 are verified
+  by .NET with the chain to the CA certificates of the trust list (`QualifiedCertificateTrust`: only CA certificates of
+  the bundle are anchors, plus `Signing:AdditionalTrustAnchors`; OCSP/CRL when `Signing:CheckRevocation`); the
+  national algorithms (ДСТУ 4145, ГОСТ 34.311, ДСТУ 7564) by the IIT native library on the server
+  (`IitSignatureVerifier`, `Signing:Iit:*`). What the server cannot verify (XAdES, a national algorithm without the
+  library) is refused with 503 `signature_unverifiable` while `Signing:Iit:Required` (production default), else
+  stored as `SignatureCheck.Library` (development); the card shows who checked each signature. Error codes:
+  `signature_unreadable`, `signature_signers`, `signature_chain`, `signature_document_mismatch`, `signature_invalid`,
+  `signature_time`, `certificate_usage`, `certificate_not_qualified`, `certificate_other_person`,
+  `certificate_expired`, `certificate_untrusted`, `certificate_revoked`, `certificate_status_unknown`.
 - Before signing a document the browser checks the file's SHA-256 against the registered one.
 - **Signature chain** (`SignatureChain`, `Document.AddSignature`): the first signature fixes format + packaging; in the
   cumulative formats (CAdES, PAdES, ASiC) every next signature is added to the newest signed version
   (`BaseSignatureId` must equal `LatestSignature`), so the newest signature file holds the document with all signatures
   ("Document with all signatures" on the card). XAdES has no append in the IIT library: independent signatures, base null.
   The worker appends with `CtxAppendSign` / `CtxPDFSignData` on the signed PDF / `CtxASiCAppendSign` after checking the
-  previous version (signature count, same document). The server accepts only "previous version + exactly one signature"
-  (`ISignatureInspector.TryCountSignatures`, PDF byte prefix) and takes the new CMS signer's certificate. Removing a signer
-  from the route drops the whole cumulative chain.
+  previous version (signature count, same document, a PDF signed to its last byte). The server accepts only "previous
+  version + exactly one signature" (`DocumentSignatureVerifier`). Removing a signer from the route drops the whole
+  cumulative chain.
+- **Annulled signatures** (`AnnulledSignature`, review M7): a signature that stops counting (a new file, the signer
+  taken off the route) is kept with its file and the document version it signed (`Document.Annul`); the card lists them
+  ("Анульовані підписи") with both downloads (`/annulled-signatures/{id}/file` and `/document`). A previous file is
+  deleted only when nothing refers to it (`Document.Uses`); deleting a draft removes everything with it.
 - **Signing turn** (`Document.BeginSigning`, `SignatureChain.TurnDuration` = 10 min): the browser takes it when the signing
   window opens (`POST /api/v1/documents/{id}/signing-session`, 409 code `signing_turn` while someone else holds it — the
   window polls every 5 s), renews it right before signing, and gives it up on close (`DELETE`). `Document` also has an
@@ -455,7 +515,12 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 - Private files (documents, signatures) live outside `wwwroot` (`App_Data/storage`) and are served only through the API
   after an access check.
 - Administration is scoped to the organizations of the administrator's positions (`AdministrationScope`); `roles.manage`
-  and `audit.view` are cabinet-wide.
+  is cabinet-wide; `audit.view` reads the organization's own trail (every trail only with `administration.all`).
+  An account that also works in another organization (a membership elsewhere) is changed as a whole (e-mail, name,
+  status, password, authenticator) only by a platform administrator; an organization's administrator changes its
+  positions there. Platform-wide permissions are handed out only by holders of `roles.manage`; the last platform
+  administrator cannot lose the position; the code of an organization (its root unit) changes only with
+  `administration.all` (`OrganizationBoundaryTests`).
 
 ## Logging
 

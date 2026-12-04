@@ -15,3 +15,6 @@
 
 # The official signing library is vendored as-is.
 src/ODC.Web/wwwroot/lib/eusign/** -text -diff linguist-vendored
+
+# The vendor's native modules (the IIT signing library) stay byte for byte.
+src/ODC.Web/Native/** -text -diff

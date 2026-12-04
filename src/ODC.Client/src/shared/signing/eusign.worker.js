@@ -99,6 +99,11 @@ function loadLibrary(scripts) {
         }
     });
 
+    // A failed load (no network, a blocked script) is tried again by the next "init" instead of failing forever.
+    loaded.catch(() => {
+        loaded = null;
+    });
+
     return loaded;
 }
 
@@ -379,6 +384,27 @@ function pdfClaimedTimes(bytes) {
 }
 
 /**
+ * Tells whether the newest signature of a PDF covers the whole file: its /ByteRange [a b c d] must end at the end of
+ * the file (c + d = length). Anything after it (an incremental update made later) is not signed.
+ * @param {Uint8Array} bytes The PDF.
+ * @returns {boolean} True when the newest signature covers every byte.
+ */
+function pdfSignedToTheEnd(bytes) {
+    const text = new TextDecoder("latin1").decode(bytes);
+    const ranges = [...text.matchAll(/\/ByteRange\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]/g)];
+    if (ranges.length === 0) {
+        return false;
+    }
+
+    let end = 0;
+    for (const range of ranges) {
+        end = Math.max(end, Number(range[3]) + Number(range[4]));
+    }
+
+    return end === bytes.length;
+}
+
+/**
  * Describes a verified signature. The time is the signing-time attribute, otherwise the signature time-stamp,
  * otherwise (PDF only) the time the signature dictionary claims.
  * @param {any} signInfo The library sign info.
@@ -416,13 +442,16 @@ function checkPrevious(format, previous, data, expected) {
         count = euSign.ASiCGetSignsCount(previous);
     }
 
-    if (count !== expected) {
+    if (typeof count !== "number" || count !== expected) {
         throw new Error(t("Остання підписана версія документа не збігається з даними системи. Оновіть сторінку й спробуйте ще раз."));
     }
 
     let sameDocument = true;
     if (format === "PAdES") {
-        sameDocument = previous.length >= data.length && previous.subarray(0, data.length).every((b, i) => b === data[i]);
+        sameDocument =
+            previous.length >= data.length &&
+            previous.subarray(0, data.length).every((b, i) => b === data[i]) &&
+            pdfSignedToTheEnd(previous);
     } else if (format === "CAdES" && euSign.IsDataInSignedDataAvailable(previous)) {
         const inner = euSign.GetDataFromSignedData(previous);
         sameDocument = inner.length === data.length && inner.every((b, i) => b === data[i]);
@@ -433,12 +462,58 @@ function checkPrevious(format, previous, data, expected) {
     }
 }
 
+/** @type {string} The antiforgery token the relay asks for (the latest "init" brings the current one). */
+let relayToken = "";
+
+/** @type {boolean} Whether the request methods have been wrapped already. */
+let relayPatched = false;
+
+/**
+ * Makes every request of the library to the relay carry the antiforgery token of the signed-in person: the relay is a
+ * server endpoint that makes outgoing requests, so another site must not be able to make the browser call it.
+ * @param {string} proxy The relay URL (the library adds its query to it).
+ */
+function sendTokenToRelay(proxy) {
+    if (relayPatched) {
+        return;
+    }
+
+    relayPatched = true;
+    const open = XMLHttpRequest.prototype.open;
+    const send = XMLHttpRequest.prototype.send;
+
+    /**
+     * Remembers whether the request goes to the relay.
+     * @param {string} method The method.
+     * @param {string | URL} url The address.
+     * @param {...unknown} rest The other arguments.
+     * @returns {void}
+     */
+    XMLHttpRequest.prototype.open = function openWithToken(method, url, ...rest) {
+        this.toRelay = String(url).startsWith(proxy);
+        return open.call(this, method, url, ...rest);
+    };
+
+    /**
+     * Adds the token to a request to the relay.
+     * @param {Document | XMLHttpRequestBodyInit | null} [body] The body.
+     * @returns {void}
+     */
+    XMLHttpRequest.prototype.send = function sendWithToken(body) {
+        if (this.toRelay && relayToken) {
+            this.setRequestHeader("X-CSRF-TOKEN", relayToken);
+        }
+
+        return send.call(this, body);
+    };
+}
+
 /** Command handlers. */
 const handlers = {
     /**
      * Loads and configures the library.
-     * @param {{scripts: string[], proxy: string, casUrl: string, certificatesUrl: string, language?: string}} params The parameters
-     * (language: "uk" or "en", for the library's own error messages).
+     * @param {{scripts: string[], proxy: string, casUrl: string, certificatesUrl: string, language?: string, antiforgery?: string}} params The parameters
+     * (language: "uk" or "en", for the library's own error messages; antiforgery: the token the relay asks for).
      * @returns {Promise<{providers: string[]}>} The provider names.
      */
     async init(params) {
@@ -446,15 +521,26 @@ const handlers = {
             return { providers: providers.map((p) => p.issuerCNs[0]) };
         }
 
+        relayToken = params.antiforgery ?? "";
+        sendTokenToRelay(params.proxy);
         await loadLibrary(params.scripts);
-        euSign = EUSignCP();
-        euSign.Initialize();
-        euSign.SetErrorMessageLanguage(params.language === "en" ? EU_EN_LANG : EU_UA_LANG);
+        try {
+            euSign = EUSignCP();
+            euSign.Initialize();
+            euSign.SetErrorMessageLanguage(params.language === "en" ? EU_EN_LANG : EU_UA_LANG);
 
-        providers = await fetchResource(params.casUrl, "json");
-        applyBaseSettings(params.proxy);
-        euSign.SaveCertificates(await fetchResource(params.certificatesUrl, "bytes"));
-        verifyContext = euSign.CtxCreate();
+            providers = await fetchResource(params.casUrl, "json");
+            applyBaseSettings(params.proxy);
+            euSign.SaveCertificates(await fetchResource(params.certificatesUrl, "bytes"));
+            verifyContext = euSign.CtxCreate();
+        } catch (error) {
+            // A half-initialized library would make the next "init" return early and every later call fail
+            // strangely: forget it, so the next attempt starts over.
+            euSign = null;
+            verifyContext = null;
+            providers = [];
+            throw error;
+        }
 
         return { providers: providers.map((p) => p.issuerCNs[0]) };
     },
@@ -615,6 +701,7 @@ const handlers = {
         const signatures = [];
         let format = "CAdES";
         let content = null;
+        let changedAfterSigning = false;
 
         if (/\.pdf$/i.test(container.name)) {
             format = "PAdES";
@@ -632,6 +719,8 @@ const handlers = {
             for (let i = 0; i < count; i++) {
                 signatures.push(describeSignature(euSign.PDFVerifyData(i, container.data), claimed[i] || null));
             }
+
+            changedAfterSigning = !pdfSignedToTheEnd(container.data);
         } else if (/\.(asics|asice|scs|sce|zip)$/i.test(container.name)) {
             format = "ASiC";
             const count = euSign.ASiCGetSignsCount(container.data);
@@ -671,7 +760,7 @@ const handlers = {
             throw new Error(t("У файлі не знайдено підписів."));
         }
 
-        return { format, container: container.name, signatures, content };
+        return { format, container: container.name, signatures, content, changedAfterSigning };
     },
 
     /**

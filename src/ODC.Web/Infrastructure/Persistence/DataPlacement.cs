@@ -66,6 +66,7 @@ public static class DataPlacement
         typeof(Document),
         typeof(DocumentSigner),
         typeof(DocumentSignature),
+        typeof(AnnulledSignature),
         typeof(NewsArticle),
         typeof(NewsComment),
         typeof(NewsReaction),

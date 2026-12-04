@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Access;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Models;
@@ -21,6 +22,7 @@ public static class SearchChatPeople
     /// The request.
     /// </summary>
     /// <param name="Term">The term.</param>
+    [RequirePermission(Permissions.Chats.Use)]
     public sealed record Query(string? Term) : IQuery<IReadOnlyList<UserLookupItem>>;
 
     /// <summary>
@@ -52,7 +54,7 @@ public static class SearchChatPeople
             var own = await external.DescribeGuestsAsync(await directory.LookupAsync(people.OrderBy(static u => u.LastName).ThenBy(static u => u.FirstName).Take(20), cancellationToken), cancellationToken);
             if (own.Count < 20)
             {
-                own.AddRange((await external.SearchAsync(words, Permissions.Chats.Use, me, 20 - own.Count, cancellationToken)).Where(p => own.All(o => o.Id != p.Id)));
+                own.AddRange((await external.SearchAsync(term, Permissions.Chats.Use, me, cancellationToken)).Where(p => own.All(o => o.Id != p.Id)));
             }
 
             return own;
@@ -67,7 +69,7 @@ public static class SearchChatPeople
         /// <inheritdoc />
         public void Map(IEndpointRouteBuilder api)
         {
-            ChatRoom.MapChats(api).MapGet("people", HandleAsync);
+            ChatRoom.MapChats(api).MapGet("people", HandleAsync).RequireRateLimiting(ExternalParticipants.SearchLimit);
         }
 
         /// <summary>

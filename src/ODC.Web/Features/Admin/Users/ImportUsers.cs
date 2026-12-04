@@ -45,7 +45,6 @@ public static class ImportUsers
     /// <param name="organization">The organization's database (units).</param>
     /// <param name="currentUser">The current user.</param>
     /// <param name="identity">The identity store.</param>
-    /// <param name="permissions">Resolves effective permissions.</param>
     /// <param name="accessScope">The administration scopes.</param>
     /// <param name="spreadsheet">Reads the file.</param>
     /// <param name="directory">The user administration rules.</param>
@@ -55,7 +54,6 @@ public static class ImportUsers
         OrganizationDbContext organization,
         ICurrentUser currentUser,
         IIdentityService identity,
-        IPermissionResolver permissions,
         IAccessScope accessScope,
         IUserSpreadsheet spreadsheet,
         UserDirectory directory,
@@ -154,6 +152,7 @@ public static class ImportUsers
                 .Where(u => emails.Contains(u.NormalizedEmail!))
                 .ToDictionaryAsync(static u => u.Email!, StringComparer.OrdinalIgnoreCase, cancellationToken);
             var existingUnits = await directory.PositionUnitsAsync([.. existing.Values.Select(static u => u.Id)], cancellationToken);
+            var elsewhere = await directory.AccountsElsewhereAsync([.. existing.Values.Select(static u => u.Id)], scope, cancellationToken);
 
             foreach (var plan in plans)
             {
@@ -169,7 +168,7 @@ public static class ImportUsers
 
                 // Import replaces the personal data and positions, so it may change only accounts that belong entirely to
                 // the importer's organizations.
-                if (!scope.Covers(existingUnits.GetValueOrDefault(user.Id) ?? []))
+                if (!scope.Covers(existingUnits.GetValueOrDefault(user.Id) ?? []) || elsewhere.Contains(user.Id))
                 {
                     errors.Add(new ImportRowError(plan.Row, plan.Email, Texts.T("Обліковий запис із цією поштою вже існує й має посади в організаціях, якими Ви не керуєте, тому імпорт не може його змінювати.")));
                     continue;
@@ -186,7 +185,7 @@ public static class ImportUsers
                 }
 
                 // The same hierarchy rule as for manual editing: only accounts whose permissions the importer also has.
-                var target = await permissions.GetEffectivePermissionsAsync(user.Id, cancellationToken);
+                var target = await directory.PermissionsEverywhereAsync(user.Id, cancellationToken);
                 if (target.Any(p => !currentUser.Has(p)))
                 {
                     errors.Add(new ImportRowError(plan.Row, plan.Email, Texts.T("Цей обліковий запис має більше прав, ніж Ви, тому імпорт не може його змінювати.")));

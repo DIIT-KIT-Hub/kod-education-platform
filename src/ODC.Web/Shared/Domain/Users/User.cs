@@ -101,6 +101,12 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     /// </summary>
     public Guid? PhotoId { get; private set; }
 
+    /// <summary>
+    /// Gets the wrong activation codes entered for the account since its last invitation (every code request together):
+    /// past the limit the account gets no codes until an administrator invites it again.
+    /// </summary>
+    public int ActivationFailures { get; private set; }
+
     /// <inheritdoc />
     public DateTimeOffset CreatedAt { get; set; }
 
@@ -146,4 +152,14 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     /// </summary>
     /// <param name="photoId">The uploaded avatar image.</param>
     public void SetPhoto(Guid photoId) => PhotoId = photoId;
+
+    /// <summary>
+    /// Counts a wrong activation code.
+    /// </summary>
+    public void RecordActivationFailure() => ActivationFailures++;
+
+    /// <summary>
+    /// Clears the wrong activation codes (a new invitation, a completed activation).
+    /// </summary>
+    public void ResetActivationFailures() => ActivationFailures = 0;
 }

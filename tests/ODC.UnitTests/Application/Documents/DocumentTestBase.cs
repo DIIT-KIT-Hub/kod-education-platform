@@ -102,15 +102,13 @@ public abstract class DocumentTestBase : IDisposable
         var latest = baseSignatureId ?? details.CombinedSignatureId;
         var previous = details.Signatures.Select(static s => s.Certificate.SerialNumber).ToArray();
         var content = serials ?? (SignatureChain.IsCumulative(format) && latest is not null ? [.. previous, signer.Email!] : [signer.Email!]);
-        var bytes = DocumentWorld.ScriptedSignatureInspector.File(content);
+        var bytes = DocumentWorld.ScriptedSignatureVerifier.File(content);
         return await World.As(signer).SendAsync(new AddSignatureCommand(
             documentId,
             format,
             format == SignatureFormat.PAdES ? SignaturePackaging.Enveloped : SignaturePackaging.Detached,
             "B-LT",
             KeyMediaType.File,
-            null,
-            DocumentWorld.ScriptedSignatureInspector.Certificate(signer.Email!),
             new FileUpload(new MemoryStream(bytes), "signature.p7s", "application/pkcs7-signature", bytes.Length),
             SignatureChain.IsCumulative(format) ? latest : null));
     }

@@ -1,4 +1,6 @@
 using ODC.Web.Messaging;
+using ODC.Web.Security;
+using ODC.Web.Shared.Domain.Access;
 
 namespace ODC.Web.Features.News.Discussion;
 
@@ -12,6 +14,7 @@ public static class CanReadNewsDiscussion
     /// The request.
     /// </summary>
     /// <param name="ArticleId">The article.</param>
+    [RequirePermission(Permissions.News.View)]
     public sealed record Query(Guid ArticleId) : IQuery<bool>;
 
     /// <summary>

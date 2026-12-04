@@ -35,9 +35,9 @@ internal sealed class FakeProvisioning(OrganizationDbContext db) : IOrganization
     }
 
     /// <inheritdoc />
-    public Task RenameAsync(Guid id, string code, string name, string? shortName, CancellationToken cancellationToken)
+    public Task<Result> RenameAsync(Guid id, string code, string name, string? shortName, CancellationToken cancellationToken)
     {
         Renamed.Add(code);
-        return Task.CompletedTask;
+        return Task.FromResult(Result.Success());
     }
 }

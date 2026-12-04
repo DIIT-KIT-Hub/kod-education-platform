@@ -4,6 +4,7 @@ using ODC.Web.Endpoints;
 using ODC.Web.Features.Tickets.Domain;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Files;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
@@ -23,6 +24,7 @@ public static class SubmitTicket
     /// <param name="Subject">The subject.</param>
     /// <param name="Description">The description (plain text).</param>
     /// <param name="Files">The attached files.</param>
+    [NoPermission("Every person writes requests to the support: the handler lets in the author and the handlers only.")]
     public sealed record Command(TicketCategory Category, TicketPriority Priority, string Subject, string Description, IReadOnlyList<FileUpload> Files)
         : ICommand<Result<Guid>>;
 

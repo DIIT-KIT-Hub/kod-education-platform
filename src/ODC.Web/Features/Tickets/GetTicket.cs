@@ -4,6 +4,7 @@ using ODC.Web.Endpoints;
 using ODC.Web.Features.Tickets.Domain;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Access;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
@@ -21,6 +22,7 @@ public static class GetTicket
     /// The request.
     /// </summary>
     /// <param name="Id">The ticket.</param>
+    [NoPermission("Every person writes requests to the support: the handler lets in the author and the handlers only.")]
     public sealed record Query(Guid Id) : IQuery<Result<TicketDetails>>;
 
     /// <summary>

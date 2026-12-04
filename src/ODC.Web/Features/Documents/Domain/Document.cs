@@ -36,6 +36,11 @@ public sealed class Document : AuditableEntity
     private readonly List<DocumentSignature> _signatures = [];
 
     /// <summary>
+    /// The signatures that no longer count, kept with their files.
+    /// </summary>
+    private readonly List<AnnulledSignature> _annulled = [];
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="Document"/> class.
     /// </summary>
     /// <param name="registrationNumber">The unique registration number.</param>
@@ -153,6 +158,11 @@ public sealed class Document : AuditableEntity
     public IReadOnlyCollection<DocumentSignature> Signatures => _signatures;
 
     /// <summary>
+    /// Gets the signatures that no longer count because the document changed after they were made.
+    /// </summary>
+    public IReadOnlyCollection<AnnulledSignature> AnnulledSignatures => _annulled;
+
+    /// <summary>
     /// Gets the signer who holds the turn to add the next signature (see <see cref="BeginSigning"/>), if any.
     /// </summary>
     public Guid? SigningTurnUserId { get; private set; }
@@ -198,7 +208,7 @@ public sealed class Document : AuditableEntity
 
     /// <summary>
     /// Replaces the file of a draft or a rejected document. Every signature was made on the previous file, so all of them
-    /// are removed; the caller deletes their stored files.
+    /// are removed from the document; the caller keeps them with <see cref="Annul"/>.
     /// </summary>
     /// <param name="file">The new file.</param>
     /// <returns>The removed signatures.</returns>
@@ -215,7 +225,7 @@ public sealed class Document : AuditableEntity
 
     /// <summary>
     /// Replaces the signing route of a draft or a rejected document. Signatures of users who are no longer on the route
-    /// are removed (the caller deletes their stored files); signatures of the remaining signers are kept.
+    /// are removed (the caller keeps them with <see cref="Annul"/>); signatures of the remaining signers are kept.
     /// </summary>
     /// <param name="signerIds">The signers in signing order.</param>
     /// <param name="mode">The signing order mode.</param>
@@ -393,6 +403,7 @@ public sealed class Document : AuditableEntity
     /// <param name="moment">The current moment.</param>
     /// <param name="baseSignatureId">The signature whose file the new one was added to: the newest signature in a
     /// cumulative format, <see langword="null"/> for the first signature and for XAdES.</param>
+    /// <param name="check">Who verified the signature when it was received.</param>
     /// <returns>The created signature.</returns>
     public DocumentSignature AddSignature(
         Guid userId,
@@ -404,7 +415,8 @@ public sealed class Document : AuditableEntity
         SignerCertificate certificate,
         DateTimeOffset signedAt,
         DateTimeOffset moment,
-        Guid? baseSignatureId)
+        Guid? baseSignatureId,
+        SignatureCheck check = SignatureCheck.Server)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(certificate);
@@ -436,7 +448,7 @@ public sealed class Document : AuditableEntity
             throw new DomainException(Texts.T("Поки Ви підписували, документ підписав інший підписант. Підпишіть останню версію ще раз."));
         }
 
-        var signature = new DocumentSignature(Id, userId, format, packaging, level, keyMedia, file, certificate, signedAt, moment, baseSignatureId);
+        var signature = new DocumentSignature(Id, userId, format, packaging, level, keyMedia, file, certificate, signedAt, moment, check, baseSignatureId);
         _signatures.Add(signature);
         EndSigning(userId);
 
@@ -486,6 +498,32 @@ public sealed class Document : AuditableEntity
 
         Status = DocumentStatus.Archived;
     }
+
+    /// <summary>
+    /// Keeps signatures that were removed from the document as annulled, with their files and the document file they
+    /// were made on: the evidence of what someone signed outlives the change.
+    /// </summary>
+    /// <param name="removed">The removed signatures.</param>
+    /// <param name="signedFile">The document file they were made on.</param>
+    /// <param name="reason">Why they no longer count.</param>
+    /// <param name="at">When.</param>
+    public void Annul(IEnumerable<DocumentSignature> removed, StoredFile signedFile, AnnulmentReason reason, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(removed);
+        ArgumentNullException.ThrowIfNull(signedFile);
+        _annulled.AddRange(removed.Select(s => new AnnulledSignature(s, signedFile, reason, at)));
+    }
+
+    /// <summary>
+    /// Tells whether a stored file is still needed: the document's file, a signature's or one kept with an annulled
+    /// signature.
+    /// </summary>
+    /// <param name="storageKey">The storage key.</param>
+    /// <returns><see langword="true"/> when something still refers to it.</returns>
+    public bool Uses(string storageKey)
+        => File.StorageKey == storageKey
+            || _signatures.Any(s => s.File.StorageKey == storageKey)
+            || _annulled.Any(s => s.File.StorageKey == storageKey || s.SignedFile.StorageKey == storageKey);
 
     /// <summary>
     /// Ensures that a draft may be deleted.

@@ -71,7 +71,19 @@ internal sealed partial class JwtAuthenticationHandler(
                 // cookies: a SignalR connection opened with it would be closed at once (its expiry has passed) and
                 // reconnect with the same token until the skew ran out.
                 var expires = new DateTimeOffset(validated.SecurityToken.ValidTo, TimeSpan.Zero);
-                if (expires > TimeProvider.GetUtcNow() || string.IsNullOrEmpty(refreshToken) || !CanIssueCookies)
+                var renew = expires <= TimeProvider.GetUtcNow() && !string.IsNullOrEmpty(refreshToken) && CanIssueCookies;
+
+                // A changing request also needs the sign-in itself to stand: an access token lives for minutes after a
+                // sign-out elsewhere, a new password or a block, and must not change anything meanwhile. Reads keep
+                // that window (at most the token's lifetime) to spare the database a query per request.
+                if (!renew && !HttpMethods.IsGet(Request.Method) && !HttpMethods.IsHead(Request.Method) && !HttpMethods.IsOptions(Request.Method)
+                    && (!Guid.TryParse(validated.ClaimsIdentity.FindFirst(AppClaimTypes.Subject)?.Value, out var userId)
+                        || !await refreshTokens.IsCurrentAsync(signIn.Id, userId, Context.RequestAborted)))
+                {
+                    return AuthenticateResult.NoResult();
+                }
+
+                if (!renew)
                 {
                     return Success(validated.ClaimsIdentity, signIn, expires);
                 }

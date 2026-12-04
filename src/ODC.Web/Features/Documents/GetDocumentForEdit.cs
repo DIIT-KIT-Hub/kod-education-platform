@@ -4,6 +4,7 @@ using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Access;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Identity;
@@ -23,17 +24,20 @@ public static class GetDocumentForEdit
     /// A document as the editor shows it.
     /// </summary>
     /// <param name="Id">The document.</param>
+    [RequirePermission(Permissions.Documents.Create)]
     public sealed record Query(Guid Id) : IQuery<Result<DocumentEditModel>>;
 
     /// <summary>
     /// The units the current user may register documents in.
     /// </summary>
+    [RequirePermission(Permissions.Documents.Create)]
     public sealed record AuthorUnitsQuery : IQuery<IReadOnlyList<UnitOption>>;
 
     /// <summary>
     /// Active users to add to a signing route (at least two letters of a name or e-mail).
     /// </summary>
     /// <param name="Term">The search text.</param>
+    [RequirePermission(Permissions.Documents.Create)]
     public sealed record SignersQuery(string Term) : IQuery<IReadOnlyList<UserLookupItem>>;
 
     /// <summary>
@@ -138,10 +142,10 @@ public static class GetDocumentForEdit
                 cancellationToken);
             own = await external.DescribeGuestsAsync(own, cancellationToken);
 
-            // People of other organizations who sign documents in theirs follow the organization's own.
+            // A person of another organization who signs documents in theirs is found by the exact e-mail.
             if (own.Count < 10)
             {
-                own.AddRange((await external.SearchAsync([lowered], Permissions.Documents.Sign, null, 10 - own.Count, cancellationToken)).Where(p => own.All(o => o.Id != p.Id)));
+                own.AddRange((await external.SearchAsync(lowered, Permissions.Documents.Sign, currentUser.Id, cancellationToken)).Where(p => own.All(o => o.Id != p.Id)));
             }
 
             return own;
@@ -159,7 +163,7 @@ public static class GetDocumentForEdit
             var documents = DocumentDesk.MapDocuments(api);
             documents.MapGet("{id:guid}/edit", HandleAsync).RequirePermission(Permissions.Documents.Create);
             documents.MapGet("author-units", AuthorUnitsAsync).RequirePermission(Permissions.Documents.Create);
-            documents.MapGet("signers", SignersAsync).RequirePermission(Permissions.Documents.Create);
+            documents.MapGet("signers", SignersAsync).RequirePermission(Permissions.Documents.Create).RequireRateLimiting(ExternalParticipants.SearchLimit);
         }
 
         /// <summary>

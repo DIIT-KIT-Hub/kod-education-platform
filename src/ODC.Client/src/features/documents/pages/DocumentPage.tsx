@@ -12,6 +12,7 @@ import {
     FileX,
     Pencil,
     Send,
+    ShieldAlert,
     Signature,
     Trash2,
     Undo2,
@@ -24,7 +25,15 @@ import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { DocumentDetails, DocumentSignerItem } from "@/shared/api/schema";
-import { documentKindNames, formatNames, packagingNames, signerStatusNames, signingModeNames } from "@/shared/i18n/display";
+import {
+    annulmentReasonNames,
+    documentKindNames,
+    formatNames,
+    packagingNames,
+    signatureCheckNames,
+    signerStatusNames,
+    signingModeNames,
+} from "@/shared/i18n/display";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { viewTarget } from "@/shared/lib/viewParams";
 import { SigningWizard } from "@/shared/signing/SigningWizard";
@@ -336,7 +345,7 @@ function DocumentView({ document }: { readonly document: DocumentDetails }) {
                                     {document.signatures.map((signature) => (
                                         <li key={signature.id} className={styles.file}>
                                             <span className={styles.signatureIcon}>
-                                                <Icon icon={BadgeCheck} />
+                                                <Icon icon={signature.check === "Server" ? BadgeCheck : ShieldAlert} />
                                             </span>
                                             <span className={styles.fileText}>
                                                 <span className={styles.fileName}>{signature.certificate.subjectFullName}</span>
@@ -349,6 +358,9 @@ function DocumentView({ document }: { readonly document: DocumentDetails }) {
                                                     {signature.certificate.issuerName} · {t`сертифікат №`}{" "}
                                                     <span className={layout.mono}>{signature.certificate.serialNumber}</span>
                                                     {signature.certificate.subjectTaxId && ` · ${signature.certificate.subjectTaxId}`}
+                                                </span>
+                                                <span className={[layout.textSm, layout.muted].join(" ")}>
+                                                    {t(signatureCheckNames[signature.check])}
                                                 </span>
                                             </span>
                                             <ButtonLink
@@ -379,6 +391,51 @@ function DocumentView({ document }: { readonly document: DocumentDetails }) {
                             </>
                         )}
                     </Card>
+                    {document.annulledSignatures.length > 0 && (
+                        <Card
+                            title={t`Анульовані підписи`}
+                            subtitle={t`Підписи, які перестали діяти після змін документа. Їх файли і підписані версії збережено.`}
+                        >
+                            <ul className={styles.route}>
+                                {document.annulledSignatures.map((signature) => (
+                                    <li key={signature.id} className={styles.file}>
+                                        <span className={styles.signatureIcon}>
+                                            <Icon icon={FileX} />
+                                        </span>
+                                        <span className={styles.fileText}>
+                                            <span className={styles.fileName}>{signature.certificate.subjectFullName}</span>
+                                            <span className={[layout.textSm, layout.muted].join(" ")}>
+                                                {formatNames[signature.format]}
+                                                {signature.level ? ` ${signature.level}` : ""} · {formatDateTime(signature.signedAt)} ·{" "}
+                                                {signature.signedFileName}
+                                            </span>
+                                            <span className={[layout.textSm, layout.muted].join(" ")}>
+                                                {t`Анульовано ${formatDateTime(signature.annulledAt)}: ${t(annulmentReasonNames[signature.reason])}`}
+                                            </span>
+                                        </span>
+                                        <ButtonLink
+                                            href={apiUrl(`/api/v1/documents/${document.id}/annulled-signatures/${signature.id}/document`)}
+                                            download=""
+                                            variant="secondary"
+                                            size="sm"
+                                            icon={Download}
+                                        >
+                                            {t`Підписана версія`}
+                                        </ButtonLink>
+                                        <ButtonLink
+                                            href={apiUrl(`/api/v1/documents/${document.id}/annulled-signatures/${signature.id}/file`)}
+                                            download=""
+                                            variant="secondary"
+                                            size="sm"
+                                            icon={Download}
+                                        >
+                                            {t`Файл підпису`}
+                                        </ButtonLink>
+                                    </li>
+                                ))}
+                            </ul>
+                        </Card>
+                    )}
                 </div>
 
                 <Card title={t`Маршрут підписання`} subtitle={t(signingModeNames[document.signingMode])}>

@@ -24,6 +24,7 @@ namespace ODC.Web.Features.Documents;
 /// <param name="Actions">The actions available to the current user.</param>
 /// <param name="CombinedSignatureId">The signature whose file holds the document with every signature (the newest one of a
 /// cumulative format), or <see langword="null"/>.</param>
+/// <param name="AnnulledSignatures">The signatures that no longer count because the document changed after them.</param>
 public sealed record DocumentDetails(
     Guid Id,
     string RegistrationNumber,
@@ -41,4 +42,5 @@ public sealed record DocumentDetails(
     IReadOnlyList<DocumentSignerItem> Signers,
     IReadOnlyList<DocumentSignatureItem> Signatures,
     DocumentActions Actions,
-    Guid? CombinedSignatureId);
+    Guid? CombinedSignatureId,
+    IReadOnlyList<AnnulledSignatureItem> AnnulledSignatures);

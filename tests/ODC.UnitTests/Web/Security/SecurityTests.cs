@@ -126,7 +126,7 @@ public sealed class SecurityTests
         Assert.DoesNotContain("roles.manage", body, StringComparison.Ordinal);
         if (kind == "domain")
         {
-            Assert.Contains("Назва обов'язкова.", JsonDocument.Parse(body).RootElement.GetProperty("detail").GetString(), StringComparison.Ordinal);
+            Assert.Contains("Назва обов'язкова.", JsonElement.Parse(body).GetProperty("detail").GetString(), StringComparison.Ordinal);
         }
     }
 

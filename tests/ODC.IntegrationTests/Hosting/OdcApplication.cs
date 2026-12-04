@@ -73,6 +73,11 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
     public TestClock Clock { get; } = new();
 
     /// <summary>
+    /// Gets the certification authority the application trusts besides the trust list (qualified keys of the tests).
+    /// </summary>
+    public TestAuthority Authority { get; } = new();
+
+    /// <summary>
     /// Gets the folder the application writes its e-mails to.
     /// </summary>
     public Mailbox Mailbox { get; }
@@ -155,6 +160,7 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
         await File.WriteAllTextAsync(Path.Combine(_folder, "spa", "index.html"), "<!doctype html><title>ODC</title>", TestContext.Current.CancellationToken);
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         await File.WriteAllTextAsync(Path.Combine(_folder, "jwt.pem"), key.ExportPkcs8PrivateKeyPem(), TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(_folder, "test-ca.pem"), Authority.Root.ExportCertificatePem(), TestContext.Current.CancellationToken);
 
         // Starting the server runs the migrations and the seeding, as the real start does.
         _ = Server;
@@ -164,6 +170,7 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
+        Authority.Dispose();
         if (_connectionString is null)
         {
             return;
@@ -292,6 +299,9 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
         ["Storage:PrivateRoot"] = Path.Combine(_folder, "storage"),
         ["Signing:TrustList:RefreshInterval"] = "00:00:00",
         ["Signing:TrustList:CacheFolder"] = Path.Combine(_folder, "eusign"),
+        ["Signing:AdditionalTrustAnchors:0"] = Path.Combine(_folder, "test-ca.pem"),
+        ["Signing:CheckRevocation"] = "false",
+        ["Signing:Iit:Required"] = "true",
         ["Logs:FilePath"] = Path.Combine(_folder, "logs", "odc-.log"),
         ["Spa:Root"] = Path.Combine(_folder, "spa"),
         ["Serilog:MinimumLevel:Default"] = "Warning",

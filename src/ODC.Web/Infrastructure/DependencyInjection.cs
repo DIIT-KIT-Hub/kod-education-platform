@@ -130,7 +130,7 @@ public static class DependencyInjection
             services.AddSingleton<EmailOutbox>();
             services.AddSingleton<IEmailOutbox>(static provider => provider.GetRequiredService<EmailOutbox>());
             services.AddHostedService<SmtpEmailSender>();
-            services.AddSingleton<ISignatureInspector, CmsSignatureInspector>();
+            services.AddSingleton<ISignatureVerifier, DocumentSignatureVerifier>();
 
             return services;
         }

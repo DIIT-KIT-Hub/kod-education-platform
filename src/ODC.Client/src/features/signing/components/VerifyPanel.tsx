@@ -78,6 +78,11 @@ export function VerifyPanel() {
                         <Alert tone="inverse" icon={BadgeCheck} title={t`Підписи дійсні`}>
                             {t`${format} · ${container} · підписів: ${count}`}
                         </Alert>
+                        {result.changedAfterSigning && (
+                            <Alert tone="danger" title={t`Файл змінено після останнього підпису`}>
+                                {t`Підписи стосуються попередньої версії PDF: те, що додано в кінець файлу пізніше, ніхто не підписував.`}
+                            </Alert>
+                        )}
                         {result.signatures.map((signature, index) => (
                             <OwnerCard
                                 key={index}

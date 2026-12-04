@@ -141,15 +141,13 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         (await SignAsync(World.SignerA, id)).Ok();
 
         // The browser did not know about the first signature: a new chain would drop it.
-        var bytes = DocumentWorld.ScriptedSignatureInspector.File(World.SignerA2.Email!);
+        var bytes = DocumentWorld.ScriptedSignatureVerifier.File(World.SignerA2.Email!);
         var result = await World.As(World.SignerA2).SendAsync(new AddSignatureCommand(
             id,
             SignatureFormat.CAdES,
             SignaturePackaging.Detached,
             "B-LT",
             KeyMediaType.File,
-            null,
-            DocumentWorld.ScriptedSignatureInspector.Certificate(World.SignerA2.Email!),
             new FileUpload(new MemoryStream(bytes), "s.p7s", "application/pkcs7-signature", bytes.Length),
             null));
 
@@ -204,8 +202,6 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
             SignaturePackaging.Detached,
             null,
             KeyMediaType.File,
-            null,
-            DocumentWorld.ScriptedSignatureInspector.Certificate("1"),
             new FileUpload(new MemoryStream(), "s.p7s", "application/pkcs7-signature", 0),
             null);
 
@@ -227,8 +223,6 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
             SignaturePackaging.Detached,
             null,
             KeyMediaType.File,
-            null,
-            new SignerCertificate(" ", null, null, "КНЕДП", " ", null, null),
             new FileUpload(new MemoryStream(bytes), "s.xml", "application/xml", bytes.Length),
             null));
 
@@ -236,16 +230,35 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
     }
 
     [Fact]
-    public async Task A_signing_time_reported_by_the_browser_is_kept_only_when_plausible()
+    public async Task The_certificate_and_the_signing_time_come_from_the_verified_signature()
     {
         var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);
+        World.Verifier.Check = SignatureCheck.Library;
+        (await SignAsync(World.SignerA, id)).Ok();
 
-        await SendSignatureAt(World.SignerA, id, DocumentWorld.Start.AddMinutes(-2));
-        await SendSignatureAt(World.SignerA2, id, DocumentWorld.Start.AddYears(1));
+        // The verifier saw the registered document and the signer's name in the cabinet.
+        var evidence = World.Verifier.Last!;
+        Assert.Equal(World.SignerA.LastName, evidence.LastName);
+        Assert.True(evidence.Document.Length > 0);
+        Assert.Null(evidence.Previous);
 
-        var signatures = (await GetAsync(World.AuthorA, id)).Signatures;
-        Assert.Equal(DocumentWorld.Start.AddMinutes(-2), signatures.Single(s => s.UserId == World.SignerA.Id).SignedAt);
-        Assert.Equal(DocumentWorld.Start, signatures.Single(s => s.UserId == World.SignerA2.Id).SignedAt);
+        var signature = Assert.Single((await GetAsync(World.AuthorA, id)).Signatures);
+        Assert.Equal(World.SignerA.Email, signature.Certificate.SerialNumber);
+        Assert.Equal(DocumentWorld.Start, signature.SignedAt);
+        Assert.Equal(SignatureCheck.Library, signature.Check);
+    }
+
+    [Fact]
+    public async Task A_signature_the_server_refuses_is_neither_stored_nor_counted()
+    {
+        var id = await CreateAsync(submit: true, signers: [World.SignerA]);
+        World.Verifier.Refusal = Error.Validation("Сертифікат видано не кваліфікованим надавачем довірчих послуг зі списку довіри.", "certificate_untrusted");
+
+        var result = await SignAsync(World.SignerA, id);
+
+        Assert.Equal("certificate_untrusted", Assert.IsType<Error>(result.Error).Code);
+        Assert.Empty(World.Files.In("signatures"));
+        Assert.Empty((await GetAsync(World.AuthorA, id)).Signatures);
     }
 
     [Fact]
@@ -285,20 +298,56 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
     }
 
     [Fact]
-    public async Task A_new_file_for_a_declined_document_drops_its_signatures_and_their_files()
+    public async Task A_new_file_for_a_declined_document_annuls_its_signatures_and_keeps_what_was_signed()
     {
         var id = await CreateAsync(submit: true);
         (await SignAsync(World.SignerA, id)).Ok();
         var signatureKey = World.Files.In("signatures").Single();
+        var signedVersionKey = World.Files.In("documents").Single();
         await World.As(World.SignerA2).SendAsync(new RejectDocument.Command(id, "Новий файл"));
 
         var result = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
             id, "Наказ про відпустки", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id, World.SignerA2.Id], false, Upload("v2.pdf", "%PDF v2")));
 
         Assert.True(result.IsSuccess);
-        Assert.Empty((await GetAsync(World.AuthorA, id)).Signatures);
-        Assert.Contains(signatureKey, World.Files.Deleted);
+        var document = await GetAsync(World.AuthorA, id);
+        Assert.Empty(document.Signatures);
+        var annulled = Assert.Single(document.AnnulledSignatures);
+        Assert.Equal((World.SignerA.Id, AnnulmentReason.FileReplaced, "order.pdf"), (annulled.UserId, annulled.Reason, annulled.SignedFileName));
+        Assert.DoesNotContain(signatureKey, World.Files.Deleted);
+        Assert.DoesNotContain(signedVersionKey, World.Files.Deleted);
         Assert.Contains(World.Audit.Entries, e => e.Action == AuditActions.DocumentUpdated && e.Details!.Contains("анульовано підписів: 1", StringComparison.Ordinal));
+
+        // What was signed stays downloadable for those who see the document, and for nobody else.
+        var version = (await World.As(World.SignerA2).SendAsync(new DownloadDocumentFiles.AnnulledQuery(id, annulled.Id, SignedVersion: true))).Ok();
+        using (var reader = new StreamReader(version.Content))
+        {
+            Assert.Equal("%PDF-1.4 document", await reader.ReadToEndAsync(TestContext.Current.CancellationToken));
+        }
+
+        var signature = (await World.As(World.AuthorA).SendAsync(new DownloadDocumentFiles.AnnulledQuery(id, annulled.Id, SignedVersion: false))).Ok();
+        await signature.Content.DisposeAsync();
+        Assert.EndsWith(".p7s", signature.FileName, StringComparison.Ordinal);
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new DownloadDocumentFiles.AnnulledQuery(id, annulled.Id, SignedVersion: true))).Failure());
+    }
+
+    [Fact]
+    public async Task Taking_a_signer_off_the_route_annuls_the_signature_on_the_current_file_and_deleting_the_draft_removes_everything()
+    {
+        var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);
+        (await SignAsync(World.SignerA, id)).Ok();
+        await World.As(World.SignerA2).SendAsync(new RejectDocument.Command(id, "Без підписанта A"));
+
+        Assert.True((await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
+            id, "Наказ про відпустки", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Parallel, [World.SignerA2.Id], false, null))).IsSuccess);
+
+        var annulled = Assert.Single((await GetAsync(World.AuthorA, id)).AnnulledSignatures);
+        Assert.Equal(AnnulmentReason.RouteChanged, annulled.Reason);
+        Assert.Empty(World.Files.Deleted);
+
+        Assert.True((await World.As(World.AuthorA).SendAsync(new DeleteDocument.Command(id))).IsSuccess);
+
+        Assert.Equal(2, World.Files.Deleted.Count);
     }
 
     [Fact]
@@ -337,27 +386,5 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
 
         Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new DownloadDocumentFiles.SignatureQuery(id, signatureId))).Failure());
         Assert.Equal(ErrorType.NotFound, (await World.As(World.AuthorA).SendAsync(new DownloadDocumentFiles.SignatureQuery(id, Guid.NewGuid()))).Failure());
-    }
-
-    /// <summary>
-    /// Sends an independent signature with a reported signing time.
-    /// </summary>
-    /// <param name="signer">The signer.</param>
-    /// <param name="id">The document.</param>
-    /// <param name="signedAt">The time the browser reports.</param>
-    /// <returns>A task that completes when signed.</returns>
-    private async Task SendSignatureAt(ODC.Web.Shared.Domain.Users.User signer, Guid id, DateTimeOffset signedAt)
-    {
-        var bytes = DocumentWorld.ScriptedSignatureInspector.File(signer.Email!);
-        (await World.As(signer).SendAsync(new AddSignatureCommand(
-            id,
-            SignatureFormat.XAdES,
-            SignaturePackaging.Detached,
-            null,
-            KeyMediaType.File,
-            signedAt,
-            DocumentWorld.ScriptedSignatureInspector.Certificate(signer.Email!),
-            new FileUpload(new MemoryStream(bytes), "s.xml", "application/xml", bytes.Length),
-            null))).Ok();
     }
 }

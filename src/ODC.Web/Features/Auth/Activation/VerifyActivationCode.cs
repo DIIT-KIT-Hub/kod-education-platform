@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Web.Endpoints;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Kernel;
 
 namespace ODC.Web.Features.Auth.Activation;
@@ -15,6 +16,7 @@ public static class VerifyActivationCode
     /// </summary>
     /// <param name="Flow">The activation of this browser.</param>
     /// <param name="Code">The code.</param>
+    [NoPermission("A step of the sign-in or of the own account.")]
     public sealed record Command(ActivationFlow Flow, string? Code) : ICommand<Result<ActivatedAccount>>;
 
     /// <summary>

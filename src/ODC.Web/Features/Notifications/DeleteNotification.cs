@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Kernel;
 
 namespace ODC.Web.Features.Notifications;
@@ -15,6 +16,7 @@ public static class DeleteNotification
     /// The request.
     /// </summary>
     /// <param name="Id">The notification.</param>
+    [NoPermission("The person's own data: the handler reads only theirs.")]
     public sealed record Command(Guid Id) : ICommand<Result>;
 
     /// <summary>

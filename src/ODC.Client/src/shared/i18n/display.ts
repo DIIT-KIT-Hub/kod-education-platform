@@ -1,12 +1,14 @@
 import { msg } from "@lingui/core/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import type {
+    AnnulmentReason,
     AppModule,
     DocumentKind,
     DocumentStatus,
     NewsCategory,
     OrganizationState,
     ReactionKind,
+    SignatureCheck,
     SignaturePackaging,
     SignerStatus,
     SigningMode,
@@ -129,6 +131,22 @@ export const packagingNames: Record<SignaturePackaging, MessageDescriptor> = {
 };
 
 /**
+ * Why a signature of a document no longer counts.
+ */
+export const annulmentReasonNames: Record<AnnulmentReason, MessageDescriptor> = {
+    FileReplaced: msg`файл документа замінено`,
+    RouteChanged: msg`підписанта прибрано з маршруту`,
+};
+
+/**
+ * Who verified a signature when the cabinet received it.
+ */
+export const signatureCheckNames: Record<SignatureCheck, MessageDescriptor> = {
+    Server: msg`Перевірено сервером: підпис, документ і кваліфікований сертифікат`,
+    Library: msg`Перевірено лише бібліотекою в браузері підписувача`,
+};
+
+/**
  * The names of signature formats (not translated).
  */
 export const formatNames = { CAdES: "CAdES", XAdES: "XAdES", PAdES: "PAdES", AsicS: "ASiC-S", AsicE: "ASiC-E" } as const;
@@ -198,6 +216,7 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "auth.password-reset": msg({ message: "Скидання пароля", context: "audit" }),
     "auth.activation-code-sent": msg({ message: "Надіслано код активації", context: "audit" }),
     "auth.activation-failed": msg({ message: "Неправильний код активації", context: "audit" }),
+    "auth.activation-locked": msg({ message: "Активацію заблоковано після невдалих кодів", context: "audit" }),
     "auth.account-activated": msg({ message: "Активація облікового запису", context: "audit" }),
     "auth.session-revoked": msg({ message: "Завершення сесій", context: "audit" }),
     "users.created": msg({ message: "Створено користувача", context: "audit" }),

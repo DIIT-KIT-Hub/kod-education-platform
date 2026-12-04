@@ -88,5 +88,5 @@ export function describeError(error: unknown, fallback: string): string {
  * @returns True when the sign-in ended.
  */
 export function endsSignIn(status: number, path: string): boolean {
-    return status === 401 && !path.replace(/^\/o\/[A-Za-z0-9-]{1,32}(?=\/)/, "").startsWith("/api/v1/auth/");
+    return status === 401 && !path.replace(/^\/o\/[A-Za-z0-9_-]{1,32}(?=\/)/, "").startsWith("/api/v1/auth/");
 }

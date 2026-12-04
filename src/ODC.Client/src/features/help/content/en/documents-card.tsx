@@ -29,8 +29,14 @@ export function Content() {
                 <li>
                     <strong>Signatures</strong> — all applied QES: the full name from the certificate; signature format, level and type;
                     date; provider, certificate number, individual tax number / EDRPOU code; a download button: <Ui>Signature file</Ui>, for
-                    PAdES <Ui>Signed PDF</Ui>, and for cumulative signatures <Ui>Version after this signature</Ui>. If there are no
-                    signatures yet — “No signatures yet”.
+                    PAdES <Ui>Signed PDF</Ui>, and for cumulative signatures <Ui>Version after this signature</Ui>. Under each signature it
+                    says who checked it: “Checked by the server: the signature, the document and the qualified certificate” or “Checked only
+                    by the library in the signer's browser”. If there are no signatures yet — “No signatures yet”.
+                </li>
+                <li>
+                    <strong>Annulled signatures</strong> (only when there are any) — signatures that stopped counting after the document
+                    changed: who, when and why, with the <Ui>Signed version</Ui> (the document file signed then) and <Ui>Signature file</Ui>{" "}
+                    buttons.
                 </li>
                 <li>
                     <strong>Signing route</strong> — a timeline: step number, full name, position and unit, status and decision date. The

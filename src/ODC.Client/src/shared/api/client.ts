@@ -18,6 +18,14 @@ export function setAntiforgeryToken(token: string): void {
 }
 
 /**
+ * The antiforgery token of the current identity, for requests made outside this client (the signing library's relay).
+ * @returns The token, or an empty string before the auth context loaded.
+ */
+export function antiforgeryTokenNow(): string {
+    return antiforgeryToken;
+}
+
+/**
  * Listeners told when the server answers 401 to a signed-in request (the sign-in ended: signed out elsewhere, blocked,
  * expired).
  */

@@ -178,6 +178,73 @@ public sealed partial class AccountActivationTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Only_the_browser_that_entered_the_code_chooses_the_password()
+    {
+        await CreateUserAsync("owner@example.com");
+        await using var scope = _services.CreateAsyncScope();
+        var activation = scope.ServiceProvider.GetRequiredService<AccountActivationService>();
+
+        // Another browser asks for the same address during the pause and gets the same request with a nonce of its own.
+        var owner = activation.ReadTicket((await activation.StartAsync("owner@example.com", TestContext.Current.CancellationToken)).Ok().Ticket)!;
+        var other = activation.ReadTicket((await activation.StartAsync("owner@example.com", TestContext.Current.CancellationToken)).Ok().Ticket)!;
+        Assert.Equal(owner.ChallengeId, other.ChallengeId);
+        Assert.NotEqual(owner.Nonce, other.Nonce);
+
+        Assert.True((await activation.VerifyAsync(owner, CodeIn(Assert.Single(_emails.Sent)), TestContext.Current.CancellationToken)).IsSuccess);
+
+        // The other browser neither sees the password step nor can take it.
+        Assert.Equal(ActivationStage.Expired, (await activation.GetStatusAsync(other, TestContext.Current.CancellationToken)).Stage);
+        Assert.Equal(AccountActivationService.ExpiredCode, (await activation.VerifyAsync(other, CodeIn(_emails.Sent[0]), TestContext.Current.CancellationToken)).Error?.Code);
+        Assert.Equal(AccountActivationService.ExpiredCode, (await activation.CompleteAsync(other, Password, TestContext.Current.CancellationToken)).Error?.Code);
+
+        Assert.True((await activation.CompleteAsync(owner, Password, TestContext.Current.CancellationToken)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Wrong_codes_of_one_account_add_up_across_requests_until_an_administrator_invites_it_again()
+    {
+        var user = await CreateUserAsync("patient@example.com");
+        await using var scope = _services.CreateAsyncScope();
+        var activation = scope.ServiceProvider.GetRequiredService<AccountActivationService>();
+        var limits = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<ActivationOptions>>().Value;
+        var perCode = limits.MaxFailedAttempts;
+        var requests = limits.MaxFailedAttemptsPerAccount / perCode;
+
+        for (var request = 0; request < requests; request++)
+        {
+            var flow = activation.ReadTicket((await activation.StartAsync("patient@example.com", TestContext.Current.CancellationToken)).Ok().Ticket)!;
+            var wrong = CodeIn(_emails.Sent[^1]) == "000000" ? "111111" : "000000";
+            for (var attempt = 0; attempt < perCode; attempt++)
+            {
+                Assert.False((await activation.VerifyAsync(flow, wrong, TestContext.Current.CancellationToken)).IsSuccess);
+            }
+
+            _clock.Advance(TimeSpan.FromMinutes(2));
+        }
+
+        // The account answers like an unknown address now: no more codes, nothing a code could open.
+        var sent = _emails.Sent.Count;
+        var locked = activation.ReadTicket((await activation.StartAsync("patient@example.com", TestContext.Current.CancellationToken)).Ok().Ticket)!;
+        Assert.Equal(sent, _emails.Sent.Count);
+        Assert.Equal(AccountActivationService.InvalidCode, (await activation.VerifyAsync(locked, "123456", TestContext.Current.CancellationToken)).Error?.Code);
+
+        // A new invitation (an administrator's password reset) gives the account its codes back.
+        await using (var admin = _services.CreateAsyncScope())
+        {
+            var db = admin.ServiceProvider.GetRequiredService<MasterDbContext>();
+            var stored = await db.Users.SingleAsync(u => u.Id == user.Id, TestContext.Current.CancellationToken);
+            Assert.Equal(limits.MaxFailedAttemptsPerAccount, stored.ActivationFailures);
+            stored.ResetActivationFailures();
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        _clock.Advance(TimeSpan.FromMinutes(2));
+        await using var later = _services.CreateAsyncScope();
+        await later.ServiceProvider.GetRequiredService<AccountActivationService>().StartAsync("patient@example.com", TestContext.Current.CancellationToken);
+        Assert.Equal(sent + 1, _emails.Sent.Count);
+    }
+
+    [Fact]
     public void Tampered_or_foreign_tickets_are_rejected()
     {
         using var scope = _services.CreateScope();

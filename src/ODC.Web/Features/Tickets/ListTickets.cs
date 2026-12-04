@@ -21,6 +21,7 @@ public static class ListTickets
     /// <summary>
     /// The current user's requests.
     /// </summary>
+    [NoPermission("Every person writes requests to the support: the handler lets in the author and the handlers only.")]
     public sealed record MineQuery : TicketQuery, IQuery<PagedResult<TicketListItem>>;
 
     /// <summary>

@@ -68,6 +68,39 @@ export function Content() {
                         <td>No signatures found in the file.</td>
                         <td>The selected file doesn't contain a signature — make sure you uploaded the signed file.</td>
                     </tr>
+                    <tr>
+                        <td>The key certificate was issued to another person: sign with your own key.</td>
+                        <td>
+                            The server compares the certificate's owner with your name in the cabinet. Choose your own key; if your profile
+                            name differs from the certificate, contact the administrator.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>The certificate was not issued by a qualified trust service provider of the trust list.</td>
+                        <td>Sign with a qualified key (QES) of a listed provider.</td>
+                    </tr>
+                    <tr>
+                        <td>The certificate is not meant for signing: choose the signing key, not the encryption key.</td>
+                        <td>The key file holds several keys — choose the signing key or contact the provider.</td>
+                    </tr>
+                    <tr>
+                        <td>The signature was made for another document: sign the current version of the document.</td>
+                        <td>The document changed while you were signing. Close the window, open the document again and sign once more.</td>
+                    </tr>
+                    <tr>
+                        <td>The server cannot verify this signature (…)</td>
+                        <td>
+                            Choose CAdES, PAdES or ASiC (the server does not verify XAdES) or contact the administrator: the server lacks
+                            the library that verifies the national algorithms.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>The file was changed after the last signature</td>
+                        <td>
+                            When verifying a PDF: something was appended after its last signature. The signatures cover the earlier version;
+                            take the signed PDF from the document card.
+                        </td>
+                    </tr>
                 </tbody>
             </Table>
         </>

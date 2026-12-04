@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Infrastructure.Tenancy;
+using ODC.Web.Messaging;
 using ODC.Web.Shared.Access;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Users;
@@ -26,9 +27,12 @@ namespace ODC.Web.Features.Admin.Users;
 /// <param name="memberships">The memberships of accounts (who works in which organization).</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="permissions">Resolves effective permissions.</param>
+/// <param name="accountPermissions">The permissions of an account in every organization it works in.</param>
 /// <param name="accessScope">The administration scopes.</param>
+/// <param name="across">Finds the holders of a platform-wide permission.</param>
 /// <param name="outbox">The e-mail outbox.</param>
 /// <param name="emailOptions">The e-mail settings (site address for the links).</param>
+/// <param name="domainEvents">The domain events of the request (a person who left the organization).</param>
 internal sealed class UserDirectory(
     MasterDbContext db,
     OrganizationDbContext organization,
@@ -37,9 +41,12 @@ internal sealed class UserDirectory(
     Memberships memberships,
     ICurrentUser currentUser,
     IPermissionResolver permissions,
+    IAccountPermissions accountPermissions,
     IAccessScope accessScope,
+    IAcrossOrganizations across,
     IEmailOutbox outbox,
-    IOptions<EmailOptions> emailOptions)
+    IOptions<EmailOptions> emailOptions,
+    DomainEvents domainEvents)
 {
     /// <summary>
     /// The error shown when a position is placed outside the organizations the current user manages.
@@ -207,13 +214,16 @@ internal sealed class UserDirectory(
     }
 
     /// <summary>
-    /// Determines whether the current user may assign the role (prevents privilege escalation).
+    /// Determines whether the current user may assign the role (prevents privilege escalation). A role that carries a
+    /// platform-wide permission (the support desk, the roles catalog) reaches beyond the organization, so only a holder
+    /// of <c>roles.manage</c> hands it out.
     /// </summary>
     /// <param name="role">The role with its permissions.</param>
     /// <returns><see langword="true"/> when allowed.</returns>
     public bool CanAssign(Role role)
         => currentUser.Has(Permissions.Roles.Manage)
-            || (!role.IsAdministrator && role.Permissions.All(p => currentUser.Has(p.ClaimValue!)));
+            || (!role.IsAdministrator
+                && role.Permissions.All(p => currentUser.Has(p.ClaimValue!) && !OrganizationPermissions.PlatformWide.Contains(p.ClaimValue!)));
 
     /// <summary>
     /// Validates positions: units and roles exist and the roles may be assigned by the current user.
@@ -275,6 +285,83 @@ internal sealed class UserDirectory(
     }
 
     /// <summary>
+    /// Whether the account belongs to this organization alone, so that its administrator may change it as a whole
+    /// (personal data, e-mail, status, password, second factor). The positions of other organizations live in their
+    /// own databases, so the master's memberships decide: a person who also holds a position elsewhere (a platform
+    /// administrator included: their administrator position is a membership) is changed as a whole only by a platform
+    /// administrator (a cabinet-wide scope). Participations as a guest give the other organization no say over the
+    /// account, so they do not count.
+    /// </summary>
+    /// <param name="id">The account.</param>
+    /// <param name="scope">The administration scope of the operation.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether the account may be changed as a whole here.</returns>
+    public async Task<bool> WholeAccountHereAsync(Guid id, AdministrationScope scope, CancellationToken cancellationToken)
+        => (await AccountsElsewhereAsync([id], scope, cancellationToken)).Count == 0;
+
+    /// <summary>
+    /// The account's permissions here and in every organization it works in: nobody manages a person who holds more
+    /// anywhere (an administrator of another organization or of the platform) than the administrator holds here.
+    /// </summary>
+    /// <param name="id">The account.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The permissions.</returns>
+    public async Task<HashSet<string>> PermissionsEverywhereAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var target = new HashSet<string>(await permissions.GetEffectivePermissionsAsync(id, cancellationToken), StringComparer.Ordinal);
+        target.UnionWith(await accountPermissions.UnionAsync(id, cancellationToken));
+        return target;
+    }
+
+    /// <summary>
+    /// Whether the new positions take the platform administrator's role from the last active platform administrator
+    /// (nobody would be left to manage organizations, roles and other administrators).
+    /// </summary>
+    /// <param name="id">The account.</param>
+    /// <param name="roleIds">The roles of the account's new positions in this organization.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether the change must be refused.</returns>
+    public async Task<bool> DropsLastPlatformAdministratorAsync(Guid id, IReadOnlyCollection<Guid> roleIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(roleIds);
+        var granting = await catalog.RoleIdsGrantingAsync(Permissions.Administration.AllOrganizations, cancellationToken);
+        if (roleIds.Any(granting.Contains)
+            || !await organization.StaffPositions.AnyAsync(p => p.UserId == id && granting.Contains(p.RoleId), cancellationToken))
+        {
+            return false;
+        }
+
+        var others = (await across.HoldersAsync(Permissions.Administration.AllOrganizations, cancellationToken)).Where(h => h != id).ToList();
+        return !await db.Users.AnyAsync(u => others.Contains(u.Id) && u.IsActive, cancellationToken);
+    }
+
+    /// <summary>
+    /// The accounts among the given ones that also hold positions in another organization (none for a cabinet-wide
+    /// scope, which manages every organization).
+    /// </summary>
+    /// <param name="ids">The accounts.</param>
+    /// <param name="scope">The administration scope of the operation.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The accounts that belong to other organizations too.</returns>
+    public async Task<IReadOnlySet<Guid>> AccountsElsewhereAsync(IReadOnlyCollection<Guid> ids, AdministrationScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        ArgumentNullException.ThrowIfNull(scope);
+        if (scope.IsCabinetWide || ids.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        var here = context.Require().Id;
+        var elsewhere = await db.Memberships.AsNoTracking()
+            .Where(m => ids.Contains(m.UserId) && m.OrganizationId != here)
+            .Select(static m => m.UserId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return elsewhere.ToHashSet();
+    }
+
+    /// <summary>
     /// Loads a user for modification: the account must have a position in the administrator's organizations (all of
     /// its positions when <paramref name="requireWholeAccount"/> is set), and the current user's permissions must cover
     /// the target's permissions.
@@ -294,14 +381,14 @@ internal sealed class UserDirectory(
             return NotFound();
         }
 
-        if (requireWholeAccount && !scope.Covers(units))
+        if (requireWholeAccount && (!scope.Covers(units) || !await WholeAccountHereAsync(id, scope, cancellationToken)))
         {
             return Error.Forbidden(Texts.T(SharedAccountMessage));
         }
 
         if (id != currentUser.Id)
         {
-            var target = await permissions.GetEffectivePermissionsAsync(id, cancellationToken);
+            var target = await PermissionsEverywhereAsync(id, cancellationToken);
             if (target.Any(p => !currentUser.Has(p)))
             {
                 return Error.Forbidden(Texts.T("Цей обліковий запис має більше прав, ніж Ви, тому Ви не можете ним керувати."));
@@ -351,7 +438,8 @@ internal sealed class UserDirectory(
 
     /// <summary>
     /// Saves the changed positions and individual permissions (the organization's database) and records who works in the
-    /// organization now (the memberships of the master database).
+    /// organization now (the memberships of the master database). A person whose last position there is gone left the
+    /// organization: what they took part in as a member lets them go (<see cref="LeftOrganization"/>).
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
@@ -360,7 +448,10 @@ internal sealed class UserDirectory(
         var people = organization.ChangeTracker.Entries<Member>().Select(static e => e.Entity.Id).Distinct().ToList();
         await organization.SaveChangesAsync(cancellationToken);
         var placed = await organization.StaffPositions.Where(p => people.Contains(p.UserId)).Select(static p => p.UserId).Distinct().ToListAsync(cancellationToken);
-        await memberships.SyncAsync(context.Require().Id, [.. people.Select(id => (id, placed.Contains(id)))], cancellationToken);
+        foreach (var left in await memberships.SyncAsync(context.Require().Id, [.. people.Select(id => (id, placed.Contains(id)))], cancellationToken))
+        {
+            domainEvents.Raise(new LeftOrganization(left));
+        }
     }
 
     /// <summary>

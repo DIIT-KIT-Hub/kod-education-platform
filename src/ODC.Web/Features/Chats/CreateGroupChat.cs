@@ -3,6 +3,8 @@ using ODC.Web.Endpoints;
 using ODC.Web.Features.Chats.Domain;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
+using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Kernel;
 
 namespace ODC.Web.Features.Chats;
@@ -17,6 +19,7 @@ public static class CreateGroupChat
     /// </summary>
     /// <param name="Title">The title.</param>
     /// <param name="MemberIds">The member ids.</param>
+    [RequirePermission(Permissions.Chats.Use)]
     public sealed record Command(string? Title, IReadOnlyCollection<Guid> MemberIds) : ICommand<Result<Guid>>;
 
     /// <summary>
@@ -50,6 +53,7 @@ public static class CreateGroupChat
             {
                 var moment = timeProvider.GetUtcNow();
                 var chat = Chat.Group(me, title, memberIds, moment);
+                await room.AdmitPeopleAsync(memberIds, cancellationToken);
                 db.Chats.Add(chat);
                 var created = new ChatMessage(chat.Id, chat.NextSequence(moment), me, ChatEvent.Created, chat.Title);
                 db.ChatMessages.Add(created);

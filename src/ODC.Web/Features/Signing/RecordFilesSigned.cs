@@ -11,7 +11,9 @@ namespace ODC.Web.Features.Signing;
 
 /// <summary>
 /// The file signing tool's journal: the browser reports what it signed (names and parameters, never the content). Files
-/// are signed in the browser and never reach the server, so the audit entry is the only server-side trace.
+/// are signed in the browser and never reach the server, so the audit entry is the only server-side trace. It records
+/// what the person says they did, not a proof: no certificate data (the server could not check it), control characters
+/// taken out of the names, a level only from the known list.
 /// </summary>
 public static class RecordFilesSigned
 {
@@ -26,6 +28,11 @@ public static class RecordFilesSigned
     private const int MaxNameLength = 255;
 
     /// <summary>
+    /// The signature levels the signing tool offers.
+    /// </summary>
+    private static readonly string[] Levels = ["B-B", "B-T", "B-LT", "B-LTA"];
+
+    /// <summary>
     /// Writes the audit entry.
     /// </summary>
     /// <param name="db">The database context.</param>
@@ -38,7 +45,7 @@ public static class RecordFilesSigned
             ArgumentNullException.ThrowIfNull(request);
 
             var names = request.FileNames
-                .Select(static n => Path.GetFileName(n?.Trim() ?? string.Empty))
+                .Select(static n => Path.GetFileName(new string([.. (n ?? string.Empty).Where(static c => !char.IsControl(c))]).Trim()))
                 .Where(static n => n.Length > 0)
                 .Select(static n => n.Length > MaxNameLength ? n[..MaxNameLength] : n)
                 .ToList();
@@ -47,12 +54,14 @@ public static class RecordFilesSigned
                 return Error.Validation(Texts.T("Некоректний перелік підписаних файлів."));
             }
 
-            // The details are stored as written (like every audit entry); the certificate data identifies the key used.
-            var parameters = string.IsNullOrWhiteSpace(request.Level) ? request.Format.ToString() : $"{request.Format} {request.Level.Trim()}";
-            var signer = string.Join(", ", new[] { request.SignerName, request.Issuer, request.CertificateSerial is { } serial ? $"№ {serial}" : null }
-                .Where(static p => !string.IsNullOrWhiteSpace(p))
-                .Select(static p => p!.Trim()));
-            audit.Add(AuditActions.FilesSigned, details: $"{string.Join(", ", names)}: {parameters}{(signer.Length > 0 ? $"; {signer}" : string.Empty)}");
+            var level = request.Level?.Trim();
+            if (!Enum.IsDefined(request.Format) || (!string.IsNullOrEmpty(level) && !Levels.Contains(level, StringComparer.Ordinal)))
+            {
+                return Error.Validation(Texts.T("Некоректні параметри підпису."));
+            }
+
+            var parameters = string.IsNullOrEmpty(level) ? request.Format.ToString() : $"{request.Format} {level}";
+            audit.Add(AuditActions.FilesSigned, details: $"{string.Join(", ", names)}: {parameters}");
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();
         }

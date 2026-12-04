@@ -48,6 +48,6 @@ public sealed partial class OrganizationPathMiddleware(RequestDelegate next)
     /// The form of an organization's code.
     /// </summary>
     /// <returns>The expression.</returns>
-    [GeneratedRegex("^[A-Za-z0-9-]{1,32}$")]
+    [GeneratedRegex("^[A-Za-z0-9_-]{1,32}$")]
     private static partial Regex Code();
 }

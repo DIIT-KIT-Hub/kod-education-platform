@@ -4,6 +4,7 @@ using ODC.Web.Endpoints;
 using ODC.Web.Features.Documents.Domain;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Auditing;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Audit;
@@ -22,6 +23,7 @@ public static class DeleteDocument
     /// The request.
     /// </summary>
     /// <param name="Id">The document.</param>
+    [RequirePermission(Permissions.Documents.View)]
     public sealed record Command(Guid Id) : ICommand<Result>;
 
     /// <summary>
@@ -48,6 +50,7 @@ public static class DeleteDocument
             var document = await db.Documents
                 .Include(static d => d.Signers)
                 .Include(static d => d.Signatures)
+                .Include(static d => d.AnnulledSignatures)
                 .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
             if (document is null || !await desk.IsVisibleAsync(id, cancellationToken))
             {
@@ -70,7 +73,15 @@ public static class DeleteDocument
 
             if (result.IsSuccess)
             {
-                await fileStorage.DeleteAsync(document.File.StorageKey, CancellationToken.None);
+                // The annulled signatures go with the document (its deletion is audited), and so do their files.
+                var keys = document.AnnulledSignatures
+                    .SelectMany(static s => new[] { s.File.StorageKey, s.SignedFile.StorageKey })
+                    .Prepend(document.File.StorageKey)
+                    .Distinct(StringComparer.Ordinal);
+                foreach (var key in keys)
+                {
+                    await fileStorage.DeleteAsync(key, CancellationToken.None);
+                }
             }
 
             return result;

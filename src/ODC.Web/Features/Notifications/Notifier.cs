@@ -171,8 +171,8 @@ internal sealed partial class Notifier(
     private static partial void LogMarkReadFailed(ILogger logger, Guid entityId, Exception exception);
 
     /// <summary>
-    /// Sends saved notifications to the pages of their recipients with their unread counts in this organization (the
-    /// pages read the count of all organizations again).
+    /// Sends saved notifications to the pages of their recipients with their unread counts in all their organizations
+    /// (the badge shows that total).
     /// </summary>
     /// <param name="ids">The notifications.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -184,12 +184,13 @@ internal sealed partial class Notifier(
             .Where(n => ids.Contains(n.Id))
             .Select(static n => new { n.Id, n.UserId })
             .ToDictionaryAsync(static n => n.Id, static n => n.UserId, cancellationToken);
-        var users = owners.Values.Distinct().ToList();
-        var unread = await db.Notifications
-            .Where(n => users.Contains(n.UserId) && n.ReadAt == null)
-            .GroupBy(static n => n.UserId)
-            .Select(static g => new { g.Key, Count = g.Count() })
-            .ToDictionaryAsync(static g => g.Key, static g => g.Count, cancellationToken);
+        var unread = new Dictionary<Guid, int>();
+        foreach (var user in owners.Values.Distinct())
+        {
+            var counts = await across.GatherAsync(user, other => other.Notifications.CountAsync(n => n.UserId == user && n.ReadAt == null, cancellationToken), cancellationToken);
+            unread[user] = counts.Sum(static c => c.Value);
+        }
+
         var here = organization.Require();
         var notifications = (await db.Notifications.AsNoTracking().Where(n => ids.Contains(n.Id)).Select(NotificationRows.Dto).ToListAsync(cancellationToken))
             .Select(n => NotificationRows.In(n, here));

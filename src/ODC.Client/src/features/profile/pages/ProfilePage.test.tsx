@@ -130,8 +130,28 @@ describe("ProfilePage", () => {
             middleName: "",
             email: "taras@example.com",
             phoneNumber: null,
+            authenticatorCode: null,
         });
         await waitFor(() => expect(context).toHaveLength(1));
+    });
+
+    it("asks for the authenticator code before changing the e-mail", async () => {
+        const calls = mockApi("patch", "/api/v1/profile", () => problem(400, "step_up_required", "Невірний код."));
+        const page = renderProfile(makeProfile({ canEditPersonalData: true }));
+
+        const email = await screen.findByRole("textbox", { name: /Електронна пошта/ });
+        await page.user.clear(email);
+        await page.user.type(email, "new@example.com");
+        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+        expect(await screen.findByText("Введіть код з додатка-автентифікатора.")).toBeInTheDocument();
+        expect(calls).toHaveLength(0);
+
+        await page.user.type(screen.getByRole("textbox", { name: /Код з додатка-автентифікатора/ }), "654321");
+        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+
+        await waitFor(() => expect(calls).toHaveLength(1));
+        expect(calls[0]?.body).toMatchObject({ email: "new@example.com", authenticatorCode: "654321" });
+        expect(await screen.findByText("Невірний код.")).toBeInTheDocument();
     });
 
     it("asks for the names and a valid e-mail", async () => {
@@ -158,6 +178,7 @@ describe("ProfilePage", () => {
         const email = await screen.findByRole("textbox", { name: /Електронна пошта/ });
         await page.user.clear(email);
         await page.user.type(email, "busy@example.com");
+        await page.user.type(screen.getByRole("textbox", { name: /Код з додатка-автентифікатора/ }), "123456");
         await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
 
         expect(await screen.findByText("Адреса вже використовується.")).toBeInTheDocument();

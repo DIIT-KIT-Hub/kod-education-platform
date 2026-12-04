@@ -71,8 +71,19 @@ public sealed class MediaFile : AuditableEntity
     public Guid? NewsArticleId { get; private set; }
 
     /// <summary>
+    /// Gets the organization whose database holds the article (<see langword="null"/> for images attached before it was
+    /// recorded): the image is served to those who may read the article there.
+    /// </summary>
+    public Guid? OrganizationId { get; private set; }
+
+    /// <summary>
     /// Marks the image as used by an article.
     /// </summary>
     /// <param name="articleId">The article.</param>
-    public void AttachTo(Guid articleId) => NewsArticleId = articleId;
+    /// <param name="organizationId">The organization whose database holds the article.</param>
+    public void AttachTo(Guid articleId, Guid organizationId)
+    {
+        NewsArticleId = articleId;
+        OrganizationId = organizationId;
+    }
 }

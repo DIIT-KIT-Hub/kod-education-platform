@@ -157,6 +157,8 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     const [session, setSession] = useState<SigningSession | null>(null);
     const previous = useRef<ArrayBuffer | null>(null);
     const attempt = useRef(0);
+    // Whether this panel holds the turn to sign on the server (set the moment the server grants it, before the state follows).
+    const turnTaken = useRef(false);
     const shown = useRef(active);
     const [format, setFormat] = useState<SignFormat>("CAdES");
     const [packaging, setPackaging] = useState<SignPackaging>("Detached");
@@ -183,7 +185,8 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     const summaryLevel = levelTitle ? t(levelTitle) : level;
 
     /**
-     * Releases the key in the worker and clears the key form.
+     * Releases the key in the worker and clears the key form. Always asks the worker to release it, even when no key is
+     * shown yet: a key being read right now is released too (the key panel of the old round drops its result).
      */
     function forget(): void {
         setOwner(null);
@@ -207,6 +210,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         for (;;) {
             try {
                 fresh = await unwrap(api.POST("/api/v1/documents/{id}/signing-session", { params: { path: { id: target.documentId } } }));
+                turnTaken.current = true;
                 break;
             } catch (failure) {
                 if (current !== attempt.current) {
@@ -233,11 +237,16 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
 
         previous.current = null;
         if (fresh.baseSignatureId) {
-            const buffer = await download(apiUrl(`/api/v1/documents/${target.documentId}/signatures/${fresh.baseSignatureId}/file`)).catch(() => {
-                throw new Error(t`Не вдалося завантажити останню підписану версію документа.`);
-            });
+            const buffer = await download(apiUrl(`/api/v1/documents/${target.documentId}/signatures/${fresh.baseSignatureId}/file`)).catch(
+                () => {
+                    throw new DataStepError(t`Не вдалося завантажити останню підписану версію документа.`, false);
+                },
+            );
             if ((await sha256(buffer)) !== (fresh.baseSha256 ?? "").toLowerCase()) {
-                throw new Error(t`Контрольна сума останньої підписаної версії не збігається з зареєстрованою. Підписання заборонено.`);
+                throw new DataStepError(
+                    t`Контрольна сума останньої підписаної версії не збігається з зареєстрованою: її змінено після підписання. Підписання заборонено.`,
+                    true,
+                );
             }
 
             previous.current = buffer;
@@ -254,7 +263,8 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
      */
     function endSession(): void {
         attempt.current++;
-        if (target.kind === "document" && session) {
+        if (target.kind === "document" && (turnTaken.current || session)) {
+            turnTaken.current = false;
             setSession(null);
             void api
                 .DELETE("/api/v1/documents/{id}/signing-session", { params: { path: { id: target.documentId } }, keepalive: true })
@@ -314,10 +324,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
      */
     const deactivate = useEffectEvent(() => {
         shown.current = false;
-        if (owner) {
-            forget();
-        }
-
+        forget();
         endSession();
     });
 
@@ -364,6 +371,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 const fresh = await unwrap(
                     api.POST("/api/v1/documents/{id}/signing-session", { params: { path: { id: target.documentId } } }),
                 );
+                turnTaken.current = true;
                 if (fresh.baseSignatureId !== (session?.baseSignatureId ?? null)) {
                     await prepareSession();
                     throw new Error(
@@ -380,7 +388,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             await client.init();
             signed = await client.sign(chosenFormat, chosenPackaging, level, payload, base);
             if (target.kind === "document") {
-                await uploadSignature(target.documentId, owner, signed, {
+                await uploadSignature(target.documentId, signed, {
                     format: chosenFormat,
                     packaging: chosenPackaging,
                     level,
@@ -403,9 +411,6 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                         fileNames: names,
                         format: chosenFormat,
                         level,
-                        signerName: owner.fullName || owner.commonName || null,
-                        certificateSerial: owner.serial || null,
-                        issuer: owner.issuer || null,
                     },
                 })
                 .catch(() => undefined);
@@ -413,6 +418,8 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
 
         forget();
         if (target.kind === "document") {
+            // The stored signature ended the turn on the server.
+            turnTaken.current = false;
             attempt.current++;
             setSession(null);
             setDocumentSigned(true);
@@ -620,16 +627,15 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
 }
 
 /**
- * Uploads a document signature with the certificate data.
+ * Uploads a document signature. The server reads the certificate and the signing time from the signature itself and
+ * checks it against the document, so nothing about the key is sent beside it.
  * @param documentId The document.
- * @param owner The key owner.
  * @param signed The signature.
  * @param meta The parameters, the file name and the signed version the signature was added to.
  * @returns Resolves when stored.
  */
 async function uploadSignature(
     documentId: string,
-    owner: KeyOwner,
     signed: SignResult,
     meta: { format: SignFormat; packaging: SignPackaging; level: SignLevel; fileName: string; baseSignatureId: string | null },
 ): Promise<void> {
@@ -638,26 +644,6 @@ async function uploadSignature(
     form.append("Packaging", meta.packaging);
     form.append("Level", meta.level);
     form.append("KeyMedia", "File");
-    form.append("SignedAt", signed.signedAt);
-    form.append("SubjectFullName", owner.fullName || owner.commonName);
-    form.append("IssuerName", owner.issuer);
-    form.append("SerialNumber", owner.serial);
-    if (owner.organization) {
-        form.append("SubjectOrganization", owner.organization);
-    }
-
-    if (owner.drfo || owner.edrpou) {
-        form.append("SubjectTaxId", owner.drfo || owner.edrpou || "");
-    }
-
-    if (owner.validFrom) {
-        form.append("ValidFrom", owner.validFrom);
-    }
-
-    if (owner.validTo) {
-        form.append("ValidTo", owner.validTo);
-    }
-
     form.append("Signature", new Blob([signed.signature], { type: "application/octet-stream" }), meta.fileName);
     if (meta.baseSignatureId) {
         form.append("BaseSignatureId", meta.baseSignatureId);

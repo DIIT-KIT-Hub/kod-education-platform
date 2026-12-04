@@ -24,6 +24,12 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
     public const string ContextItem = "odc.organization";
 
     /// <summary>
+    /// The request item with the permissions of the access token (every organization of the person), for the work a
+    /// request does in another organization (<see cref="OrganizationScopes"/>).
+    /// </summary>
+    public const string TokenPermissionsItem = "odc.token-permissions";
+
+    /// <summary>
     /// Handles a request.
     /// </summary>
     /// <param name="context">The HTTP context.</param>
@@ -84,6 +90,9 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
                 ?? (platform ? all.FirstOrDefault(o => o.IsActive && schema.IsCurrent(o)) : null);
         }
 
+        // The token's own permissions (every organization) stay with the request: work it does in another organization
+        // (OrganizationScopes) is given the person's permissions there.
+        context.Items[TokenPermissionsItem] = token;
         HashSet<string> effective;
         if (chosen is null)
         {
@@ -91,22 +100,12 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
         }
         else
         {
-            // A platform administrator holds every permission everywhere; where they also work they are a member (their
-            // work there is the organization's own), elsewhere they use the platform's powers (audited twice).
-            var access = mine.Contains(chosen.Id) ? OrganizationAccess.Member : platform ? OrganizationAccess.Platform : OrganizationAccess.Guest;
-            organization.Enter(chosen, access);
-            if (access == OrganizationAccess.Platform)
+            effective = await EnterAsync(context.RequestServices, chosen, userId, token, cancellationToken);
+            if (organization.Access == OrganizationAccess.Platform)
             {
                 // What a platform administrator creates there points at their profile copy.
                 await context.RequestServices.GetRequiredService<ExternalParticipants>().EnsurePresentAsync(userId, cancellationToken);
             }
-
-            IReadOnlySet<string> here = access == OrganizationAccess.Member && !platform
-                ? await cache.GetAsync(
-                    $"permissions:{userId}:{chosen.Id}",
-                    async () => (IReadOnlySet<string>)(await context.RequestServices.GetRequiredService<IPermissionResolver>().GetEffectivePermissionsAsync(userId, cancellationToken)).ToHashSet(StringComparer.Ordinal))
-                : new HashSet<string>();
-            effective = OrganizationPermissions.Effective(platform ? OrganizationAccess.Platform : access, token, here);
         }
 
         context.User = WithPermissions(user, effective);
@@ -114,13 +113,38 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
     }
 
     /// <summary>
-    /// Answers that the organization is unavailable for now (its database is not up to date).
+    /// Enters a person into an organization in a scope (a request, or work a request does in another organization):
+    /// decides why they may act there and works out their permissions there.
     /// </summary>
-    /// <param name="context">The HTTP context.</param>
-    /// <returns>A task.</returns>
-    private static Task Unavailable(HttpContext context)
-        => Results.Problem(Texts.T("Організація тимчасово недоступна: її базу даних оновлюють."), statusCode: StatusCodes.Status503ServiceUnavailable, extensions: new Dictionary<string, object?> { ["code"] = "organization_unavailable" })
-            .ExecuteAsync(context);
+    /// <param name="services">The services of the scope.</param>
+    /// <param name="chosen">The organization.</param>
+    /// <param name="userId">The person.</param>
+    /// <param name="token">The permissions of their access token (every organization).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Their permissions there.</returns>
+    internal static async Task<HashSet<string>> EnterAsync(IServiceProvider services, Organization chosen, Guid userId, IReadOnlySet<string> token, CancellationToken cancellationToken)
+    {
+        var memberships = services.GetRequiredService<Memberships>();
+        var platform = OrganizationPermissions.IsPlatformAdministrator(token);
+
+        // A platform administrator holds every permission everywhere; where they also work they are a member (their
+        // work there is the organization's own), elsewhere they use the platform's powers (audited twice).
+        var access = (await memberships.OfAsync(userId, cancellationToken)).Contains(chosen.Id)
+            ? OrganizationAccess.Member
+            : platform ? OrganizationAccess.Platform : OrganizationAccess.Guest;
+        services.GetRequiredService<OrganizationContext>().Enter(chosen, access);
+
+        IReadOnlySet<string> here = access == OrganizationAccess.Member && !platform
+            ? await services.GetRequiredService<AccessCache>().GetAsync(
+                $"permissions:{userId}:{chosen.Id}",
+                async () => (IReadOnlySet<string>)(await services.GetRequiredService<IPermissionResolver>().GetEffectivePermissionsAsync(userId, cancellationToken)).ToHashSet(StringComparer.Ordinal))
+            : new HashSet<string>();
+
+        // A guest takes part only where the organization let them in (a signer, a chat member, a comment under its news
+        // of the whole cabinet); someone who merely lost their positions there keeps none of a participant's powers.
+        var participant = access != OrganizationAccess.Guest || (await memberships.ParticipationsOfAsync(userId, cancellationToken)).Contains(chosen.Id);
+        return OrganizationPermissions.Effective(platform ? OrganizationAccess.Platform : access, token, here, participant);
+    }
 
     /// <summary>
     /// Replaces the permission claims of the signed-in identity (the other claims and their issuer stay, so the
@@ -129,8 +153,9 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
     /// <param name="user">The principal.</param>
     /// <param name="permissions">The permissions.</param>
     /// <returns>The new principal.</returns>
-    private static ClaimsPrincipal WithPermissions(ClaimsPrincipal user, IEnumerable<string> permissions)
+    internal static ClaimsPrincipal WithPermissions(ClaimsPrincipal user, IEnumerable<string> permissions)
     {
+        ArgumentNullException.ThrowIfNull(user);
         if (user.Identity is not ClaimsIdentity identity)
         {
             return user;
@@ -146,4 +171,13 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
         replaced.AddClaims(permissions.Order(StringComparer.Ordinal).Select(p => new Claim(AppClaimTypes.Permission, p, ClaimValueTypes.String, issuer, issuer)));
         return new ClaimsPrincipal([replaced, .. user.Identities.Where(i => !ReferenceEquals(i, identity))]);
     }
+
+    /// <summary>
+    /// Answers that the organization is unavailable for now (its database is not up to date).
+    /// </summary>
+    /// <param name="context">The HTTP context.</param>
+    /// <returns>A task.</returns>
+    private static Task Unavailable(HttpContext context)
+        => Results.Problem(Texts.T("Організація тимчасово недоступна: її базу даних оновлюють."), statusCode: StatusCodes.Status503ServiceUnavailable, extensions: new Dictionary<string, object?> { ["code"] = "organization_unavailable" })
+            .ExecuteAsync(context);
 }

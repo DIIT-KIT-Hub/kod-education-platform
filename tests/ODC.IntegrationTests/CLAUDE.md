@@ -29,7 +29,8 @@ As with the unit tests, a failed build keeps the old DLL and `--no-build` runs t
   app), storage, logs, the trust list cache, an empty client (`Spa:Root`) and the e-mail pickup folder.
 - Settings: environment Development (Data Protection keys may stay unencrypted off Windows), `Seed:DemoData=true` with a
   random `Seed:DemoPassword`, no breached-password check, no trust list download, no activation padding. Nothing calls
-  the internet.
+  the internet. `Authority` (`Clients/TestAuthority`) is a test CA the host trusts (`Signing:AdditionalTrustAnchors`,
+  no revocation check, `Signing:Iit:Required=true`): it issues qualified certificates for signing documents.
 - One host and one database for all tests (`[Collection(IntegrationCollection.Name)]`, classes run one after another).
   Tests create what they look at and never rely on totals or on a clean database.
 - `TestClock` replaces `TimeProvider`: real time plus an offset that `Advance` moves forward (token lifetimes, idle
@@ -50,7 +51,7 @@ As with the unit tests, a failed build keeps the old DLL and `--no-build` runs t
   `LastCode` gives a used one (replay tests).
 - `Demo`: the demo accounts (`DatabaseInitializer.DemoStaff`) — first organization `ORG` (director, deputy, engineer,
   clerk, HR, heads of IT and finance, press), second organization `FUND` (head, HR, project coordinator).
-  `Demo.LockedOut` is locked by the sign-in tests: no other test may use it.
+  `Demo.LockedOut` collects wrong passwords in the sign-in tests (its client is slowed down): no other test may use it.
 - `People`: `CreateUserAsync(admin, email, unitCode, roleCode, organization)` (the administrator's form in that
   organization; an invitation e-mail follows — take it with `Mailbox.WaitForAsync` before activating, or the activation
   reads the invitation instead of the code), `FindAsync(client, email, organization)` (the user list the client may see
@@ -66,7 +67,7 @@ As with the unit tests, a failed build keeps the old DLL and `--no-build` runs t
 | --- | --- |
 | `Auth/` | sign-in (enrolment, codes, single use, same answer for wrong password and unknown address, lockout, the photo requirement, anonymous requests), activation (the first administrator, wrong codes, no enumeration), session (access token renewed by the refresh cookie, idle limit, sign-out, antiforgery) |
 | `Admin/` | invitation → activation → work; an HR specialist sees and manages only the people of their organization |
-| `Documents/` | registration with a file and a route, the signer's list, the file, hidden from another organization, rejection, a signer from another organization, refused file types |
+| `Documents/` | registration with a file and a route, the signer's list, the file, hidden from another organization, rejection, a signer from another organization, refused file types; the server's signature check (`SignatureVerificationTests`: a forged certificate, another person's key, other bytes and an unverifiable XAdES are refused, a key of the test CA is kept as checked by the server) |
 | `Chats/` | a one-to-one chat across organizations and its privacy, idempotent resend |
 | `Tickets/` | a request answered by support, seen only by the author and support |
 | `Tenancy/` | every organization's structure in its own database, an unknown organization (404), a person of one organization in another (no administration, no documents of their own); across organizations: the start context, the home page and notifications of a signer from another organization, chats in both lists, people of other organizations in the pickers, the news of the whole cabinet everywhere, the double audit of a platform administrator; the isolation matrix (`IsolationMatrixTests`: an employee, an HR specialist and the director of the first organization try to read and change the fund's document, file, chat, unit, person and notification at their own and at the fund's addresses — nothing is answered or changed; 40 alternating requests of two organizations never mix; an organization's address without a sign-in answers 401); the life of an organization (`OrganizationLifecycleTests`): own roles and who may connect, create → suspend → resume → new passwords → delete, an organization in detail (people with positions, administrators, a suspended one from the accounts, 403 for an organization's own administrator), encrypted files in its folder, restoring one organization from its backup while another keeps its data |

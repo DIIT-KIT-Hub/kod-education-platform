@@ -2186,6 +2186,78 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    }
+    "/api/v1/documents/{id}/annulled-signatures/{signatureId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    signatureId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    }
+    "/api/v1/documents/{id}/annulled-signatures/{signatureId}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    signatureId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/api/v1/documents/{id}/edit": {
         parameters: {
@@ -4655,6 +4727,48 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description A signature that no longer counts because the document changed after it was made. */
+        AnnulledSignatureItem: {
+            /**
+             * Format: uuid
+             * @description The identifier.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The signer's user identifier.
+             */
+            userId: string;
+            /** @description The signer's full name in the cabinet. */
+            userName: string;
+            /** @description The signature format. */
+            format: components["schemas"]["SignatureFormat"];
+            /** @description The signature level. */
+            level: null | string;
+            /** @description The certificate data. */
+            certificate: components["schemas"]["SignerCertificate"];
+            /**
+             * Format: date-time
+             * @description The signing time.
+             */
+            signedAt: string;
+            /** @description Who verified the signature when it was received. */
+            check: components["schemas"]["SignatureCheck"];
+            /** @description The name of the document file it was made on. */
+            signedFileName: string;
+            /** @description Why it no longer counts. */
+            reason: components["schemas"]["AnnulmentReason"];
+            /**
+             * Format: date-time
+             * @description When it stopped counting.
+             */
+            annulledAt: string;
+        };
+        /**
+         * @description Why a signature of a document no longer counts.
+         * @enum {unknown}
+         */
+        AnnulmentReason: "FileReplaced" | "RouteChanged";
         /** @description The one-time code from the activation e-mail. */
         ActivationCodeRequest: {
             /** @description The code (six digits; spaces and dashes are ignored). */
@@ -5235,6 +5349,8 @@ export interface components {
              *         cumulative format), or `null`.
              */
             combinedSignatureId: null | string;
+            /** @description The signatures that no longer count because the document changed after them. */
+            annulledSignatures: components["schemas"]["AnnulledSignatureItem"][];
         };
         /** @description The current data of a document opened in the editor. */
         DocumentEditModel: {
@@ -5365,6 +5481,8 @@ export interface components {
              * @description The signature file size.
              */
             size: number;
+            /** @description Who verified the signature when it was received: the server, or only the signer's browser. */
+            check: components["schemas"]["SignatureCheck"];
         };
         /** @description A step of the signing route. */
         DocumentSignerItem: {
@@ -5410,20 +5528,15 @@ export interface components {
             /** @description The target state. */
             status: components["schemas"]["DocumentStatus"];
         };
-        /** @description What the file signing tool reports after signing files in the browser: names and parameters only, never the content. */
+        /** @description What the file signing tool reports after signing files in the browser: names and parameters only, never the content
+         *     and never the certificate (the server cannot check what the browser says about it, so the journal does not record it). */
         FileSigningRecord: {
             /** @description The names of the signed files. */
             fileNames: string[];
             /** @description The signature format. */
             format: components["schemas"]["SignatureFormat"];
-            /** @description The signature level (e.g. `B-LT`). */
+            /** @description The signature level: `B-B`, `B-T`, `B-LT` or `B-LTA`. */
             level: null | string;
-            /** @description The signer's full name from the certificate. */
-            signerName: null | string;
-            /** @description The certificate serial number. */
-            certificateSerial: null | string;
-            /** @description The certificate issuer (trust service provider). */
-            issuer: null | string;
         };
         /** @description Body of `POST /api/v1/chats/{id}/forward`. */
         ForwardChatMessagesRequest: {
@@ -6535,6 +6648,8 @@ export interface components {
             email: null | string;
             /** @description The contact phone number. */
             phoneNumber: null | string;
+            /** @description The current authenticator code: required to change the e-mail (the sign-in name). */
+            authenticatorCode?: null | string;
         };
         /** @description How many readers chose an emotion. */
         ReactionCount: {
@@ -6732,6 +6847,11 @@ export interface components {
          */
         SignatureFormat: "CAdES" | "XAdES" | "PAdES" | "AsicS" | "AsicE";
         /**
+         * @description Who checked a signature cryptographically when it was received.
+         * @enum {unknown}
+         */
+        SignatureCheck: "Server" | "Library";
+        /**
          * @description Whether the signature contains the signed data.
          * @enum {unknown}
          */
@@ -6746,31 +6866,6 @@ export interface components {
             level?: null | string;
             /** @description Gets or sets the key storage type. */
             keyMedia?: components["schemas"]["KeyMediaType"];
-            /**
-             * Format: date-time
-             * @description Gets or sets the signing time reported by the library (time-stamp or local time).
-             */
-            signedAt?: null | string;
-            /** @description Gets or sets the signer's full name from the certificate. */
-            subjectFullName: string;
-            /** @description Gets or sets the organization from the certificate. */
-            subjectOrganization?: null | string;
-            /** @description Gets or sets the signer's taxpayer number (DRFO) or EDRPOU code. */
-            subjectTaxId?: null | string;
-            /** @description Gets or sets the issuer (QTSP) name. */
-            issuerName: string;
-            /** @description Gets or sets the certificate serial number. */
-            serialNumber: string;
-            /**
-             * Format: date-time
-             * @description Gets or sets the start of the certificate validity.
-             */
-            validFrom?: null | string;
-            /**
-             * Format: date-time
-             * @description Gets or sets the end of the certificate validity.
-             */
-            validTo?: null | string;
             /**
              * Format: uuid
              * @description Gets or sets the signature whose file the new one was added to (from the signing session).
@@ -7482,6 +7577,8 @@ export type ActivationStage = components['schemas']['ActivationStage'];
 export type ActivationStartRequest = components['schemas']['ActivationStartRequest'];
 export type ActivationStatusResponse = components['schemas']['ActivationStatusResponse'];
 export type ActivationVerifiedResponse = components['schemas']['ActivationVerifiedResponse'];
+export type AnnulledSignatureItem = components['schemas']['AnnulledSignatureItem'];
+export type AnnulmentReason = components['schemas']['AnnulmentReason'];
 export type AppModule = components['schemas']['AppModule'];
 export type AuditEntryDto = components['schemas']['AuditEntryDto'];
 export type AuthContextResponse = components['schemas']['AuthContextResponse'];
@@ -7585,6 +7682,7 @@ export type SaveUnitCommand = components['schemas']['SaveUnitCommand'];
 export type SaveUnitTypeCommand = components['schemas']['SaveUnitTypeCommand'];
 export type SaveUserCommand = components['schemas']['SaveUserCommand'];
 export type SendChatMessageForm = components['schemas']['SendChatMessageForm'];
+export type SignatureCheck = components['schemas']['SignatureCheck'];
 export type SignatureFormat = components['schemas']['SignatureFormat'];
 export type SignaturePackaging = components['schemas']['SignaturePackaging'];
 export type SignatureUploadForm = components['schemas']['SignatureUploadForm'];

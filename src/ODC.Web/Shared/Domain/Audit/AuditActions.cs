@@ -38,6 +38,9 @@ public static class AuditActions
     /// <summary>A wrong activation code entered for an account that waits for activation.</summary>
     public const string ActivationFailed = "auth.activation-failed";
 
+    /// <summary>Too many wrong activation codes: the account gets no codes until it is invited again.</summary>
+    public const string ActivationLocked = "auth.activation-locked";
+
     /// <summary>The owner proved the e-mail and chose the first password.</summary>
     public const string AccountActivated = "auth.account-activated";
 

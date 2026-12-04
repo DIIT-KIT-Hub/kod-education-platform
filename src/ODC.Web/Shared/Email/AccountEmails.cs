@@ -85,6 +85,28 @@ public static class AccountEmails
     }
 
     /// <summary>
+    /// Builds the notice to the former address that the e-mail of the account was changed.
+    /// </summary>
+    /// <param name="user">The user (already with the new address).</param>
+    /// <param name="previousEmail">The former address, which receives the notice.</param>
+    /// <param name="siteUrl">The public address of the cabinet.</param>
+    /// <returns>The e-mail in the user's language.</returns>
+    public static EmailMessage EmailChanged(User user, string previousEmail, string siteUrl)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(previousEmail, user.FullName, new EmailContent(
+            Texts.T("Електронну пошту облікового запису КОД змінено"),
+            Texts.T("Безпека"),
+            Texts.T("Пошту облікового запису змінено"),
+            Texts.T("Для входу до Кабінету організаційних документів тепер використовується інша адреса. Листи про обліковий запис більше не надходитимуть на цю."),
+            [new(Texts.T("Нова адреса"), user.Email!)],
+            null,
+            Texts.T("Відкрити кабінет"),
+            siteUrl.TrimEnd('/') + "/",
+            Texts.T("Якщо Ви цього не робили, негайно зверніться до адміністратора."))));
+    }
+
+    /// <summary>
     /// Builds the address of the activation page.
     /// </summary>
     /// <param name="siteUrl">The public address of the cabinet.</param>

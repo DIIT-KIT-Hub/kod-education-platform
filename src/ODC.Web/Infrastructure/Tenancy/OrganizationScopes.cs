@@ -1,10 +1,14 @@
+using ODC.Web.Security;
 using ODC.Web.Shared.Domain.Tenancy;
+using ODC.Web.Shared.Identity;
 
 namespace ODC.Web.Infrastructure.Tenancy;
 
 /// <summary>
-/// Runs the server's own work in the database of an organization: a scope of its own with the organization chosen, so
-/// every service (the organization's database, catalogs, positions) works as in a request of that organization.
+/// Runs work in the database of an organization: a scope of its own with the organization chosen, so every service (the
+/// organization's database, catalogs, positions) works as in a request of that organization. Inside a request (a list
+/// gathered from the person's organizations) the person acts there with their own access and permissions there, never
+/// with those of the request's organization; the server's own work (seeding, background services) acts as the system.
 /// </summary>
 /// <param name="scopes">Creates the scopes.</param>
 public sealed class OrganizationScopes(IServiceScopeFactory scopes)
@@ -21,8 +25,21 @@ public sealed class OrganizationScopes(IServiceScopeFactory scopes)
         ArgumentNullException.ThrowIfNull(organization);
         ArgumentNullException.ThrowIfNull(work);
         await using var scope = scopes.CreateAsyncScope();
-        scope.ServiceProvider.GetRequiredService<OrganizationContext>().Enter(organization, OrganizationAccess.System);
-        return await work(scope.ServiceProvider);
+        var services = scope.ServiceProvider;
+        var request = services.GetService<IHttpContextAccessor>()?.HttpContext;
+        if (request?.Items[OrganizationMiddleware.TokenPermissionsItem] is IReadOnlySet<string> token
+            && request.User.UserId is { } userId
+            && services.GetRequiredService<ICurrentUser>() is CurrentUser current)
+        {
+            var permissions = await OrganizationMiddleware.EnterAsync(services, organization, userId, token, request.RequestAborted);
+            current.Use(OrganizationMiddleware.WithPermissions(request.User, permissions));
+        }
+        else
+        {
+            services.GetRequiredService<OrganizationContext>().Enter(organization, OrganizationAccess.System);
+        }
+
+        return await work(services);
     }
 
     /// <summary>

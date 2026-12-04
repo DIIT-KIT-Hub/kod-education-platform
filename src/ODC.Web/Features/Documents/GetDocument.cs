@@ -4,6 +4,7 @@ using ODC.Web.Endpoints;
 using ODC.Web.Features.Documents.Domain;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Access;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Identity;
@@ -23,6 +24,7 @@ public static class GetDocument
     /// The request.
     /// </summary>
     /// <param name="Id">The document.</param>
+    [RequirePermission(Permissions.Documents.View)]
     public sealed record Query(Guid Id) : IQuery<Result<DocumentDetails>>;
 
     /// <summary>
@@ -56,6 +58,8 @@ public static class GetDocument
                 .Include(static d => d.OrganizationUnit)
                 .Include(static d => d.Signers).ThenInclude(static s => s.User)
                 .Include(static d => d.Signatures).ThenInclude(static s => s.User)
+                .Include(static d => d.AnnulledSignatures).ThenInclude(static s => s.User)
+                .AsSplitQuery()
                 .FirstAsync(d => d.Id == id, cancellationToken);
 
             var signerIds = document.Signers.Select(static s => s.UserId).ToList();
@@ -97,10 +101,15 @@ public static class GetDocument
                     .ToList(),
                 document.Signatures
                     .OrderBy(static s => s.SignedAt)
-                    .Select(s => new DocumentSignatureItem(s.Id, s.UserId, s.User!.FullName, s.Format, s.Packaging, s.Level, s.KeyMedia, s.Certificate, s.SignedAt, SignedFileName.For(document.File.FileName, s.Format), s.File.Size))
+                    .Select(s => new DocumentSignatureItem(s.Id, s.UserId, s.User!.FullName, s.Format, s.Packaging, s.Level, s.KeyMedia, s.Certificate, s.SignedAt, SignedFileName.For(document.File.FileName, s.Format), s.File.Size, s.Check))
                     .ToList(),
                 actions,
-                document.FirstSignature is { } first && SignatureChain.IsCumulative(first.Format) ? document.LatestSignature?.Id : null);
+                document.FirstSignature is { } first && SignatureChain.IsCumulative(first.Format) ? document.LatestSignature?.Id : null,
+                document.AnnulledSignatures
+                    .OrderByDescending(static s => s.AnnulledAt)
+                    .ThenBy(static s => s.SignedAt)
+                    .Select(static s => new AnnulledSignatureItem(s.Id, s.UserId, s.User!.FullName, s.Format, s.Level, s.Certificate, s.SignedAt, s.Check, s.SignedFile.FileName, s.Reason, s.AnnulledAt))
+                    .ToList());
         }
     }
 

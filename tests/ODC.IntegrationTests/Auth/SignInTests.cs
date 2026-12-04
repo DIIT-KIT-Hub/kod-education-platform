@@ -54,23 +54,23 @@ public sealed class SignInTests(OdcApplication app)
     }
 
     [Fact]
-    public async Task Five_wrong_passwords_lock_the_account_without_saying_so()
+    public async Task Wrong_passwords_slow_down_their_source_and_leave_the_owner_alone()
     {
-        using var client = app.CreateApiClient();
-        string? refusal = null;
+        using var guesser = app.CreateApiClient();
         for (var attempt = 0; attempt < 5; attempt++)
         {
-            using var wrong = await client.PostAsync("/api/v1/auth/login", new LoginRequest(Demo.LockedOut, "Not-The-Password-1", RememberMe: false));
+            using var wrong = await guesser.PostAsync("/api/v1/auth/login", new LoginRequest(Demo.LockedOut, "Not-The-Password-1", RememberMe: false));
             Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
-            refusal = await Detail(wrong);
         }
 
-        // The right password is refused with the same message while the lockout lasts (Identity counts it in real
-        // time, 15 minutes, so this account stays locked for the rest of the run).
-        using var locked = await client.PostAsync("/api/v1/auth/login", new LoginRequest(Demo.LockedOut, app.DemoPassword, RememberMe: false));
-        Assert.Equal(HttpStatusCode.BadRequest, locked.StatusCode);
-        Assert.Equal(refusal, await Detail(locked));
-        Assert.Null((await client.RefreshContextAsync()).User);
+        // That client now waits, even with the right password; the owner, from another address, signs in as usual.
+        using var delayed = await guesser.PostAsync("/api/v1/auth/login", new LoginRequest(Demo.LockedOut, app.DemoPassword, RememberMe: false));
+        Assert.Equal(HttpStatusCode.TooManyRequests, delayed.StatusCode);
+        Assert.Equal("sign_in_delayed", await ApiClient.ProblemCodeAsync(delayed));
+        Assert.Null((await guesser.RefreshContextAsync()).User);
+
+        using var owner = await app.Accounts.SignInAsync(Demo.LockedOut);
+        Assert.NotNull(owner.Context?.User);
     }
 
     [Fact]

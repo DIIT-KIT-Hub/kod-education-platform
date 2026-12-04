@@ -46,4 +46,17 @@ public static class AppClaimTypes
 
     /// <summary>The sign-in the token belongs to (<c>sid</c>, OpenID Connect): its refresh token family.</summary>
     public const string SessionId = "sid";
+
+    /// <summary>
+    /// A pending second-factor sign-in: the fingerprint of the account's security stamp
+    /// (<see cref="Tokens.JwtTokenService.StampFingerprint"/>): a password reset, a block or "end all sessions" in
+    /// between ends that sign-in too. The stamp itself never leaves the server.
+    /// </summary>
+    public const string PendingStamp = "odc:pending_stamp";
+
+    /// <summary>
+    /// A pending second-factor sign-in of a user without an authenticator: the key being enrolled, encrypted with Data
+    /// Protection. It is saved to the account only once its first code is entered, so a key never waits on the account.
+    /// </summary>
+    public const string AuthenticatorDraft = "odc:authenticator_draft";
 }

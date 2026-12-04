@@ -4,6 +4,8 @@ using ODC.Web.Endpoints;
 using ODC.Web.Features.News.Domain;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
+using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Reactions;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
@@ -22,6 +24,7 @@ public static class ReactToNews
     /// <param name="ArticleId">The article.</param>
     /// <param name="CommentId">The comment, or <see langword="null"/> for the article itself.</param>
     /// <param name="Kind">The reaction.</param>
+    [RequirePermission(Permissions.News.View)]
     public sealed record Command(Guid ArticleId, Guid? CommentId, ReactionKind Kind) : ICommand<Result<ReactionSummary>>;
 
     /// <summary>

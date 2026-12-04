@@ -1,3 +1,4 @@
+using ODC.Web.Features.Admin.Users;
 using ODC.Web.Features.Chats;
 using ODC.Web.Features.Chats.Domain;
 using ODC.Web.Shared.Files;
@@ -131,6 +132,27 @@ public sealed class ChatTests : IDisposable
         // The last member leaving deletes the chat.
         Assert.True((await owner.RemoveMemberAsync(chat, _world.EmployeeA.Id, CancellationToken.None)).IsSuccess);
         Assert.Empty(_world.Db.Chats);
+    }
+
+    [Fact]
+    public async Task A_person_who_leaves_the_organization_leaves_its_group_chats()
+    {
+        var leaving = _world.AddPerson("leaving@example.com", (_world.AHr, _world.Employee, true));
+        _world.WorksElsewhere(leaving, _world.A.Id);
+        var owner = _world.As(_world.EmployeeA).Chats;
+        var group = (await owner.CreateGroupAsync("Проєкт", [leaving.Id, _world.EmployeeS.Id], CancellationToken.None)).Ok();
+        var alone = (await _world.As(leaving).Chats.CreateGroupAsync("Нотатки", [_world.EmployeeS.Id], CancellationToken.None)).Ok();
+        Assert.True((await _world.As(_world.EmployeeS).Chats.RemoveMemberAsync(alone, _world.EmployeeS.Id, CancellationToken.None)).IsSuccess);
+
+        // A platform administrator takes the last position in A away.
+        var removed = await _world.As(_world.Admin).SendAsync(new UpdateUser.Command(leaving.Id, new SaveUserCommand(leaving.Email!, leaving.LastName, leaving.FirstName, leaving.MiddleName, leaving.PhoneNumber, [], [], [])));
+
+        Assert.True(removed.IsSuccess);
+        Assert.DoesNotContain(_world.Master.Memberships, m => m.UserId == leaving.Id && m.OrganizationId == _world.A.Id);
+        var details = (await owner.GetAsync(group, CancellationToken.None)).Ok();
+        Assert.DoesNotContain(details.Members, m => m.User.Id == leaving.Id);
+        Assert.Equal(2, details.Members.Count);
+        Assert.DoesNotContain(_world.Db.Chats, c => c.Id == alone);
     }
 
     [Fact]

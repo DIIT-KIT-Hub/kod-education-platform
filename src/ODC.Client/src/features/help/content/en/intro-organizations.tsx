@@ -82,9 +82,12 @@ export function Content() {
                 by itself.
             </p>
             <Note title="Colleagues from other organizations">
-                You can choose a person of another organization as a signer or a chat member — the search shows their organization instead
-                of the position. They work with the document or the chat as a guest (see “<Ref to="documents-route">Signing route</Ref>”, “
-                <Ref to="chats-start">Chat list and a new chat</Ref>”).
+                You can choose a person of another organization as a signer or a chat member. The search finds such a person only by their
+                whole e-mail address (a part of the address or the name finds nobody, so the staff of another organization cannot be listed)
+                and shows their organization instead of the position. They work with the document or the chat as a guest (see “
+                <Ref to="documents-route">Signing route</Ref>”, “<Ref to="chats-start">Chat list and a new chat</Ref>”). A guest sees only
+                what they were brought into and the news of the whole cabinet. A person who loses their last position in an organization
+                leaves its group chats.
             </Note>
         </>
     );

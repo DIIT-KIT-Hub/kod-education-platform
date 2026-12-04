@@ -196,6 +196,26 @@ public sealed partial class RefreshTokenStore(
     }
 
     /// <summary>
+    /// Determines whether a sign-in still stands: its family exists, has not expired and is bound to the account's current
+    /// security stamp, and the account is active. A changing request checks it, so a revoked sign-in (sign-out elsewhere,
+    /// a new password, a blocked account) cannot change anything with an access token it still holds.
+    /// </summary>
+    /// <param name="familyId">The family.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="true"/> when the sign-in stands.</returns>
+    public async Task<bool> IsCurrentAsync(Guid familyId, Guid userId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var now = timeProvider.GetUtcNow();
+        return await db.RefreshTokenFamilies.AnyAsync(
+            f => f.Id == familyId && f.UserId == userId && f.ExpiresAt > now
+                && db.Users.Any(u => u.Id == userId && u.IsActive && u.SecurityStamp == f.SecurityStamp),
+            cancellationToken);
+    }
+
+    /// <summary>
     /// Ends a sign-in (sign-out, or a new sign-in replacing it in the same browser).
     /// </summary>
     /// <param name="familyId">The family.</param>

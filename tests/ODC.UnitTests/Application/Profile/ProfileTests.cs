@@ -95,8 +95,10 @@ public sealed class ProfileTests : IDisposable
     [Fact]
     public async Task An_administrator_changes_their_names_and_e_mail()
     {
-        var result = await As(_world.Admin).SendAsync(new UpdateProfile.Command(new ProfileUpdateRequest(" Петренко ", "Петро", " ", "Petro@Example.com ", null)));
+        var withoutCode = await As(_world.Admin).SendAsync(new UpdateProfile.Command(new ProfileUpdateRequest(" Петренко ", "Петро", " ", "Petro@Example.com ", null)));
+        var result = await As(_world.Admin).SendAsync(new UpdateProfile.Command(new ProfileUpdateRequest(" Петренко ", "Петро", " ", "Petro@Example.com ", null, _identity.ValidCode)));
 
+        Assert.Equal(ErrorType.Validation, withoutCode.Failure());
         Assert.True(result.IsSuccess);
         var admin = Reload(_world.Admin);
         Assert.Equal("Петренко", admin.LastName);

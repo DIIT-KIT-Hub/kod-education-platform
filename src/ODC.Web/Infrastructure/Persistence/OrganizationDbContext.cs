@@ -64,6 +64,11 @@ public sealed class OrganizationDbContext(DbContextOptions<OrganizationDbContext
     public DbSet<DocumentSignature> DocumentSignatures => Set<DocumentSignature>();
 
     /// <summary>
+    /// Gets the signatures that no longer count, kept with their files.
+    /// </summary>
+    public DbSet<AnnulledSignature> AnnulledSignatures => Set<AnnulledSignature>();
+
+    /// <summary>
     /// Gets the news articles.
     /// </summary>
     public DbSet<NewsArticle> NewsArticles => Set<NewsArticle>();

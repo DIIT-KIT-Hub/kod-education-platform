@@ -5,6 +5,8 @@ using ODC.Web.Features.Chats.Domain;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
+using ODC.Web.Shared.Domain.Access;
 
 namespace ODC.Web.Features.Chats;
 
@@ -17,6 +19,7 @@ public static class ListChats
     /// <summary>
     /// The request.
     /// </summary>
+    [RequirePermission(Permissions.Chats.Use)]
     public sealed record Query : IQuery<IReadOnlyList<ChatSummary>>;
 
     /// <summary>

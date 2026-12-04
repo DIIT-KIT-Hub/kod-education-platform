@@ -37,16 +37,38 @@ internal sealed class TwoFactorJwtHandler(
             return AuthenticateResult.Fail("The second-factor token is not valid.");
         }
 
-        return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(validated.ClaimsIdentity), Scheme.Name));
+        // Identity (since .NET 11) checks the pending sign-in's security stamp claim. The token carries only the stamp's
+        // fingerprint, so the current stamp is put back here, and only while the fingerprint still matches it.
+        var identity = validated.ClaimsIdentity;
+        var stampType = Context.RequestServices.GetRequiredService<IOptions<IdentityOptions>>().Value.ClaimsIdentity.SecurityStampClaimType;
+        var users = Context.RequestServices.GetRequiredService<UserManager<Shared.Domain.Users.User>>();
+        if (identity.FindFirst(ClaimTypes.Name)?.Value is { } id
+            && await users.FindByIdAsync(id) is { } account
+            && identity.FindFirst(AppClaimTypes.PendingStamp)?.Value == JwtTokenService.StampFingerprint(account.SecurityStamp)
+            && identity.FindFirst(stampType) is null
+            && account.SecurityStamp is { } current)
+        {
+            identity.AddClaim(new Claim(stampType, current));
+        }
+
+        return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name));
     }
 
     /// <inheritdoc />
-    protected override Task HandleSignInAsync(ClaimsPrincipal user, AuthenticationProperties? properties)
+    protected override async Task HandleSignInAsync(ClaimsPrincipal user, AuthenticationProperties? properties)
     {
         ArgumentNullException.ThrowIfNull(user);
-        var (token, expires) = tokens.IssueTwoFactor(user.Claims, TimeProvider.GetUtcNow());
+
+        // The pending sign-in is bound to the account's security stamp (as its fingerprint): a password reset, a block or
+        // "end all sessions" before the second factor is entered ends it like any other sign-in. The stamp itself never
+        // goes into a token (Identity's own claim of it is left out and restored when the token is read).
+        var users = Context.RequestServices.GetRequiredService<UserManager<Shared.Domain.Users.User>>();
+        var stampType = Context.RequestServices.GetRequiredService<IOptions<IdentityOptions>>().Value.ClaimsIdentity.SecurityStampClaimType;
+        var account = user.FindFirstValue(ClaimTypes.Name) is { } id ? await users.FindByIdAsync(id) : null;
+        Claim[] stamp = [new(AppClaimTypes.PendingStamp, JwtTokenService.StampFingerprint(account?.SecurityStamp))];
+        var claims = user.Claims.Where(c => c.Type != AppClaimTypes.PendingStamp && c.Type != stampType).Concat(stamp);
+        var (token, expires) = tokens.IssueTwoFactor(claims, TimeProvider.GetUtcNow());
         Response.Cookies.Append(JwtDefaults.TwoFactorCookie, token, CookieOptions(expires));
-        return Task.CompletedTask;
     }
 
     /// <inheritdoc />

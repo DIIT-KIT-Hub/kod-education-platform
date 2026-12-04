@@ -12,13 +12,15 @@ import { PersonName } from "@/shared/ui/PersonName";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
-import { useAuthContext } from "@/shared/session/session";
+import { hasPermission, Permissions, useAuthContext, useCurrentUser } from "@/shared/session/session";
 import { auditQuery } from "../api";
 import { useListParams } from "../components/useListParams";
 import styles from "./admin.module.css";
 
 /**
- * The audit log: sign-ins, changes of rights and accounts, document actions; filtered by category, dates and text.
+ * The audit log: sign-ins, changes of rights and accounts, document actions; filtered by category, dates and text. An
+ * organization's auditor reads the trail of the organization of the page; only a platform administrator chooses among
+ * every trail and the platform's own.
  * @returns The page.
  */
 export function AuditPage() {
@@ -29,6 +31,7 @@ export function AuditPage() {
     const to = get("to");
     const trail = get("trail");
     const { organizations } = useAuthContext();
+    const everyTrail = hasPermission(useCurrentUser(), Permissions.administrationAll);
     const entries = useQuery(auditQuery({ ...list, category, from, to, trail }));
 
     const columns: GridColumn<AuditEntryDto>[] = [
@@ -52,12 +55,16 @@ export function AuditPage() {
             title: t`Користувач`,
             render: (entry) => (entry.userName ? <PersonName name={entry.userName} photoId={entry.userPhotoId} /> : "—"),
         },
-        {
-            key: "organization",
-            title: t`Журнал`,
-            nowrap: true,
-            render: (entry) => entry.organizationCode ?? t`Платформа`,
-        },
+        ...(everyTrail
+            ? [
+                  {
+                      key: "organization",
+                      title: t`Журнал`,
+                      nowrap: true,
+                      render: (entry: AuditEntryDto) => entry.organizationCode ?? t`Платформа`,
+                  },
+              ]
+            : []),
         { key: "ip", title: "IP", render: (entry) => entry.ipAddress ?? "—" },
     ];
 
@@ -75,22 +82,24 @@ export function AuditPage() {
                     placeholder={t`Користувач, деталі або IP`}
                     onSearch={(value) => setFilter("search", value)}
                 />
-                <div className={styles.filter}>
-                    <Select
-                        compact
-                        aria-label={t`Журнал`}
-                        value={trail ?? ""}
-                        onChange={(value) => setFilter("trail", value)}
-                        options={[
-                            { value: "", label: t`Усі журнали` },
-                            { value: "platform", label: t`Платформа` },
-                            ...organizations.map((organization) => ({
-                                value: organization.code,
-                                label: organization.shortName ?? organization.name,
-                            })),
-                        ]}
-                    />
-                </div>
+                {everyTrail && (
+                    <div className={styles.filter}>
+                        <Select
+                            compact
+                            aria-label={t`Журнал`}
+                            value={trail ?? ""}
+                            onChange={(value) => setFilter("trail", value)}
+                            options={[
+                                { value: "", label: t`Усі журнали` },
+                                { value: "platform", label: t`Платформа` },
+                                ...organizations.map((organization) => ({
+                                    value: organization.code,
+                                    label: organization.shortName ?? organization.name,
+                                })),
+                            ]}
+                        />
+                    </div>
+                )}
                 <div className={styles.filter}>
                     <Select
                         compact

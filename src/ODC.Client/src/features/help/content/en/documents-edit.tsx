@@ -47,12 +47,12 @@ export function Content() {
                     </tr>
                     <tr>
                         <td>A signer was removed from the route</td>
-                        <td>Their signature is deleted.</td>
+                        <td>Their signature is annulled (in the cumulative formats, so are the signatures added after it).</td>
                     </tr>
                     <tr>
                         <td>The file was replaced</td>
                         <td>
-                            <strong>All</strong> signatures are deleted: they were applied to the previous file. All signers will sign the
+                            <strong>All</strong> signatures are annulled: they were applied to the previous file. All signers will sign the
                             new file.
                         </td>
                     </tr>
@@ -60,7 +60,11 @@ export function Content() {
             </Table>
             <p>
                 The editor warns you in advance: signers whose signatures will be kept are marked <Ui>Signature will be kept</Ui>, and if
-                saving would delete signatures, a red warning with their count appears.
+                saving would annul signatures, a red warning with their count appears.
+            </p>
+            <p>
+                Annulled signatures don't disappear: the document card lists them under “Annulled signatures” together with the version of
+                the file that was signed then, so you can always see who signed what before the change.
             </p>
             <p>
                 The document's registration number doesn't change when it is edited. Every change is recorded in the audit log as “Document

@@ -54,6 +54,24 @@ public sealed class SessionTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task Another_device_cannot_change_anything_once_signed_out_from_elsewhere()
+    {
+        using var laptop = await app.Accounts.SignInAsync(Demo.Press);
+        using var phone = await app.Accounts.SignInAsync(Demo.Press);
+
+        using var signOut = await laptop.PostAsync("/api/v1/profile/sign-out-everywhere", null);
+        await ApiClient.ExpectAsync(signOut, HttpStatusCode.NoContent, HttpStatusCode.OK);
+
+        // The phone's access token is still within its five minutes, but its sign-in is gone: no change goes through.
+        using var change = await phone.SendJsonAsync(HttpMethod.Put, "/api/v1/notifications/read", null);
+        Assert.Equal(HttpStatusCode.Unauthorized, change.StatusCode);
+
+        // The device that asked keeps its sign-in, re-bound to the new security stamp.
+        using var own = await laptop.SendJsonAsync(HttpMethod.Put, "/api/v1/notifications/read", null);
+        Assert.True(own.IsSuccessStatusCode, own.StatusCode.ToString());
+    }
+
+    [Fact]
     public async Task Changes_without_the_antiforgery_token_are_refused()
     {
         using var client = await app.Accounts.SignInAsync(Demo.Director);

@@ -2,12 +2,15 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Auditing;
 using ODC.Web.Shared.Domain.Audit;
 using ODC.Web.Shared.Domain.Users;
+using ODC.Web.Shared.Email;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
 using ODC.Web.Shared.Localization;
@@ -21,9 +24,15 @@ namespace ODC.Web.Features.Profile;
 public static class UpdateProfile
 {
     /// <summary>
+    /// The error code of an e-mail change without the current authenticator code.
+    /// </summary>
+    public const string StepUpCode = "step_up_required";
+
+    /// <summary>
     /// The request.
     /// </summary>
     /// <param name="Changes">The changes; a missing name part or e-mail keeps the stored one.</param>
+    [NoPermission("The person's own data: the handler reads only theirs.")]
     public sealed record Command(ProfileUpdateRequest Changes) : ICommand<Result>;
 
     /// <summary>
@@ -33,7 +42,15 @@ public static class UpdateProfile
     /// <param name="account">The current user's account.</param>
     /// <param name="identity">The identity store.</param>
     /// <param name="audit">The audit logger.</param>
-    internal sealed class Handler(MasterDbContext db, ProfileAccount account, IIdentityService identity, IAuditLogger audit) : IRequestHandler<Command, Result>
+    /// <param name="outbox">Sends the notice to the former address.</param>
+    /// <param name="emailOptions">The e-mail settings (the address of the cabinet).</param>
+    internal sealed class Handler(
+        MasterDbContext db,
+        ProfileAccount account,
+        IIdentityService identity,
+        IAuditLogger audit,
+        IEmailOutbox outbox,
+        IOptions<EmailOptions> emailOptions) : IRequestHandler<Command, Result>
     {
         /// <inheritdoc />
         public async Task<Result> HandleAsync(Command request, CancellationToken cancellationToken)
@@ -80,7 +97,16 @@ public static class UpdateProfile
                 return Error.Conflict(Texts.T("Користувач із такою електронною поштою вже існує."));
             }
 
-            return await DomainErrors.GuardAsync(async () =>
+            // The e-mail is the sign-in name and the address of the activation codes: a stolen session must not move it.
+            var previous = user.Email;
+            var emailChanged = !string.Equals(email, previous, StringComparison.OrdinalIgnoreCase);
+            if (emailChanged && !await identity.VerifyAuthenticatorCodeAsync(user, update.AuthenticatorCode ?? string.Empty))
+            {
+                await audit.WriteAsync(AuditActions.SignInFailed, user.Id, user.FullName, "Неправильний код підтвердження (зміна пошти)", cancellationToken);
+                return Error.Validation(Texts.T("Щоб змінити електронну пошту, введіть поточний код із застосунку-автентифікатора."), StepUpCode);
+            }
+
+            var saved = await DomainErrors.GuardAsync(async () =>
             {
                 user.Email = email;
                 user.UserName = email;
@@ -88,6 +114,13 @@ public static class UpdateProfile
                 audit.Add(AuditActions.UserUpdated, nameof(User), user.Id.ToString(), $"Змінено {user.Email} (профіль)");
                 return await identity.UpdateAsync(user);
             });
+
+            if (saved.IsSuccess && emailChanged && previous is not null && outbox.IsEnabled)
+            {
+                outbox.Enqueue(AccountEmails.EmailChanged(user, previous, emailOptions.Value.SiteUrl));
+            }
+
+            return saved;
         }
     }
 

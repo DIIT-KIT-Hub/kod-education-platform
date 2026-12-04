@@ -22,6 +22,7 @@ public static class SetLanguage
     /// The request.
     /// </summary>
     /// <param name="Language">A supported language code (<see cref="Languages"/>).</param>
+    [NoPermission("A step of the sign-in or of the own account.")]
     public sealed record Command(string Language) : ICommand<Result>;
 
     /// <summary>

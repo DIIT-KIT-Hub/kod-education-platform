@@ -2,18 +2,21 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
+using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Messaging;
 using ODC.Web.Security;
 using ODC.Web.Shared.Auditing;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Audit;
+using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
 
 namespace ODC.Web.Features.Admin.Roles;
 
 /// <summary>
-/// Replaces a role's name, description and permissions. Holders get the new permissions with their next access token
-/// (at most its lifetime later).
+/// Replaces a role's name, description and permissions. The permissions of a request are read per organization (the
+/// access cache is dropped, so at once); the platform-wide ones travel in the access token, so holders who lose one have
+/// their sessions ended.
 /// </summary>
 public static class UpdateRole
 {
@@ -30,7 +33,10 @@ public static class UpdateRole
     /// </summary>
     /// <param name="db">The database context.</param>
     /// <param name="audit">The audit logger.</param>
-    internal sealed class Handler(MasterDbContext db, IAuditLogger audit) : IRequestHandler<Command, Result>
+    /// <param name="cache">The cache of permissions per organization.</param>
+    /// <param name="across">Reads every organization (the holders of the role).</param>
+    /// <param name="identity">The identity store (ends the sessions of holders).</param>
+    internal sealed class Handler(MasterDbContext db, IAuditLogger audit, AccessCache cache, IAcrossOrganizations across, IIdentityService identity) : IRequestHandler<Command, Result>
     {
         /// <inheritdoc />
         public async Task<Result> HandleAsync(Command request, CancellationToken cancellationToken)
@@ -48,7 +54,8 @@ public static class UpdateRole
                 return RoleRules.NameTaken(data.Name);
             }
 
-            return await DomainErrors.GuardAsync(async () =>
+            var before = role.Permissions.Select(static p => p.ClaimValue).OfType<string>().ToHashSet(StringComparer.Ordinal);
+            var saved = await DomainErrors.GuardAsync(async () =>
             {
                 role.Update(data.Name, data.Description, data.IsLeadership);
                 role.SetPermissions(data.Permissions);
@@ -56,6 +63,40 @@ public static class UpdateRole
                 await db.SaveChangesAsync(cancellationToken);
                 return Result.Success();
             });
+            if (!saved.IsSuccess)
+            {
+                return saved;
+            }
+
+            cache.Changed();
+            before.ExceptWith(role.Permissions.Select(static p => p.ClaimValue).OfType<string>());
+            if (before.Overlaps(OrganizationPermissions.PlatformWide))
+            {
+                await EndHolderSessionsAsync(role.Id, cancellationToken);
+            }
+
+            return saved;
+        }
+
+        /// <summary>
+        /// Ends the sessions of everyone holding the role anywhere: a platform-wide permission they lost would stay in
+        /// their access tokens otherwise.
+        /// </summary>
+        /// <param name="roleId">The role.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>A task.</returns>
+        private async Task EndHolderSessionsAsync(Guid roleId, CancellationToken cancellationToken)
+        {
+            var holders = (await across.EveryAsync(
+                    organization => organization.StaffPositions.AsNoTracking().Where(p => p.RoleId == roleId).Select(static p => p.UserId).Distinct().ToListAsync(cancellationToken),
+                    cancellationToken))
+                .SelectMany(static p => p.Value)
+                .Distinct()
+                .ToList();
+            foreach (var user in await db.Users.Where(u => holders.Contains(u.Id)).ToListAsync(cancellationToken))
+            {
+                await identity.InvalidateSessionsAsync(user);
+            }
         }
     }
 

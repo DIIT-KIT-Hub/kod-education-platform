@@ -86,7 +86,7 @@ public static class UpdateUser
                 return Error.Validation(Texts.T(UserDirectory.NoPositionsMessage));
             }
 
-            var wholeAccount = foreign.Count == 0;
+            var wholeAccount = foreign.Count == 0 && await directory.WholeAccountHereAsync(id, scope, cancellationToken);
             if (!wholeAccount && !directory.IsAccountUnchanged(entity, member, email, command))
             {
                 return Error.Forbidden(Texts.T(UserDirectory.SharedAccountMessage));
@@ -95,6 +95,11 @@ public static class UpdateUser
             if (await directory.ValidatePositionsAsync(managed, cancellationToken) is { } positionError)
             {
                 return positionError;
+            }
+
+            if (await directory.DropsLastPlatformAdministratorAsync(id, [.. foreign.Select(static p => p.RoleId), .. managed.Select(static p => p.RoleId)], cancellationToken))
+            {
+                return Error.Validation(Texts.T("Це останній адміністратор усіх організацій: спершу призначте іншого, а тоді змінюйте його посади."));
             }
 
             var foreignPrimary = foreign.Exists(static p => p.IsPrimary);

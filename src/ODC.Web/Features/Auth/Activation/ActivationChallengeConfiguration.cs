@@ -15,6 +15,7 @@ internal sealed class ActivationChallengeConfiguration : IEntityTypeConfiguratio
         builder.ToTable("activation_challenges");
         builder.Property(static c => c.EmailHash).HasMaxLength(ActivationChallenge.EmailHashLength).IsFixedLength();
         builder.Property(static c => c.ProtectedCode).HasMaxLength(512);
+        builder.Property(static c => c.VerifiedBrowser).HasMaxLength(ActivationChallenge.EmailHashLength).IsFixedLength();
 
         // PostgreSQL "xmin": parallel guesses of one code are all counted, and only one can verify it.
         builder.Property<uint>("Version").IsRowVersion();

@@ -3,10 +3,10 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Briefcase, Camera, Check, Save, ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { Link } from "react-router";
 import { z } from "zod";
-import { describeError } from "@/shared/api/problem";
+import { ApiError, describeError } from "@/shared/api/problem";
 import type { ProfileDto } from "@/shared/api/schema";
 import { moduleNames } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
@@ -174,7 +174,8 @@ function Modules({ profile }: ProfileCardProps) {
 
 /**
  * The name, the e-mail and the phone number. Everyone changes the phone; the name and the e-mail (the login) only users
- * who administer their whole account (a system administrator always), the others ask their administrator or HR.
+ * who administer their whole account (a system administrator always), the others ask their administrator or HR. A new
+ * e-mail needs the current authenticator code (it is the sign-in name), and the old address is told about the change.
  * @param props The profile.
  * @returns The card.
  */
@@ -206,9 +207,10 @@ function Contacts({ profile }: ProfileCardProps) {
             .trim()
             .max(32, t`Некоректний номер телефону.`)
             .refine((value) => value === "" || /^\+?[\d\s().-]{5,}$/u.test(value), t`Некоректний номер телефону.`),
+        authenticatorCode: z.string().trim().max(16),
     });
 
-    const { register, handleSubmit, formState, reset } = useForm({
+    const { register, handleSubmit, formState, reset, setError, control } = useForm({
         resolver: zodResolver(schema),
         defaultValues: {
             lastName: profile.lastName,
@@ -216,21 +218,30 @@ function Contacts({ profile }: ProfileCardProps) {
             middleName: profile.middleName ?? "",
             email: profile.email,
             phoneNumber: profile.phoneNumber ?? "",
+            authenticatorCode: "",
         },
     });
+    const email = useWatch({ control, name: "email" });
+    const emailChanged = editable && email.trim().toLowerCase() !== profile.email.toLowerCase();
 
     /**
      * Saves the changes; the name and the e-mail are sent only when the user may change them.
      * @param values The form values.
      */
     async function save(values: z.infer<typeof schema>): Promise<void> {
+        const { authenticatorCode, ...contacts } = values;
+        if (emailChanged && authenticatorCode === "") {
+            setError("authenticatorCode", { message: t`Введіть код з додатка-автентифікатора.` });
+            return;
+        }
+
         try {
             await profileApi.update(
                 editable
-                    ? { ...values, phoneNumber: values.phoneNumber || null }
-                    : { lastName: null, firstName: null, middleName: null, email: null, phoneNumber: values.phoneNumber || null },
+                    ? { ...contacts, phoneNumber: contacts.phoneNumber || null, authenticatorCode: emailChanged ? authenticatorCode : null }
+                    : { lastName: null, firstName: null, middleName: null, email: null, phoneNumber: contacts.phoneNumber || null },
             );
-            reset(values);
+            reset({ ...values, authenticatorCode: "" });
             await queryClient.invalidateQueries({ queryKey: profileKeys.all });
             if (editable) {
                 // The shell shows the name from the auth context, re-issued with the new tokens.
@@ -239,6 +250,11 @@ function Contacts({ profile }: ProfileCardProps) {
 
             toast(t`Зміни збережено.`);
         } catch (failure) {
+            if (failure instanceof ApiError && failure.code === "step_up_required") {
+                setError("authenticatorCode", { message: failure.detail });
+                return;
+            }
+
             toast(describeError(failure, t`Не вдалося зберегти зміни. Спробуйте ще раз.`), { tone: "error" });
         }
     }
@@ -275,6 +291,24 @@ function Contacts({ profile }: ProfileCardProps) {
                         )
                     }
                 </Field>
+                {emailChanged && (
+                    <Field
+                        label={t`Код з додатка-автентифікатора`}
+                        hint={t`Нова адреса стане логіном: підтвердіть зміну кодом. На попередню адресу прийде повідомлення.`}
+                        required
+                        error={formState.errors.authenticatorCode?.message}
+                    >
+                        {(ids) => (
+                            <TextInput
+                                {...ids}
+                                {...register("authenticatorCode")}
+                                inputMode="numeric"
+                                autoComplete="one-time-code"
+                                maxLength={16}
+                            />
+                        )}
+                    </Field>
+                )}
                 <Field label={t`Телефон`} error={formState.errors.phoneNumber?.message}>
                     {(ids) => (
                         <TextInput {...ids} {...register("phoneNumber")} type="tel" placeholder="+380…" autoComplete="tel" maxLength={32} />

@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
+using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Kernel;
 
 namespace ODC.Web.Features.Chats;
@@ -17,6 +19,7 @@ public static class MarkChatRead
     /// </summary>
     /// <param name="ChatId">The chat.</param>
     /// <param name="Sequence">The sequence.</param>
+    [RequirePermission(Permissions.Chats.Use)]
     public sealed record Command(Guid ChatId, long Sequence) : ICommand<Result>;
 
     /// <summary>

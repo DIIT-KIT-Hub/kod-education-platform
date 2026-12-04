@@ -60,7 +60,7 @@ public sealed class UserTokenProtector(IDataProtectionProvider dataProtection)
     /// <param name="value">The plain value.</param>
     /// <returns>The value to store.</returns>
     public string? Protect(Guid userId, string loginProvider, string name, string? value)
-        => value is null || !IsSecret(loginProvider, name) || IsProtected(value)
+        => string.IsNullOrEmpty(value) || !IsSecret(loginProvider, name) || IsProtected(value)
             ? value
             : Prefix + For(userId, name).Protect(value);
 

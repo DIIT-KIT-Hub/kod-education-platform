@@ -22,6 +22,7 @@ public sealed class DocumentSignature : Entity
     /// <param name="certificate">The signer's certificate data.</param>
     /// <param name="signedAt">The signing time (from the time-stamp when available).</param>
     /// <param name="createdAt">The moment the signature was received.</param>
+    /// <param name="check">Who verified the signature when it was received.</param>
     /// <param name="baseSignatureId">The signature whose file this one was added to (cumulative formats).</param>
     internal DocumentSignature(
         Guid documentId,
@@ -34,6 +35,7 @@ public sealed class DocumentSignature : Entity
         SignerCertificate certificate,
         DateTimeOffset signedAt,
         DateTimeOffset createdAt,
+        SignatureCheck check,
         Guid? baseSignatureId)
     {
         DocumentId = documentId;
@@ -46,6 +48,7 @@ public sealed class DocumentSignature : Entity
         Certificate = certificate;
         SignedAt = signedAt;
         CreatedAt = createdAt;
+        Check = check;
         BaseSignatureId = baseSignatureId;
     }
 
@@ -118,4 +121,9 @@ public sealed class DocumentSignature : Entity
     /// Gets the moment the signature was received by the server.
     /// </summary>
     public DateTimeOffset CreatedAt { get; private set; }
+
+    /// <summary>
+    /// Gets who verified the signature when it was received: the server, or only the signer's browser.
+    /// </summary>
+    public SignatureCheck Check { get; private set; }
 }

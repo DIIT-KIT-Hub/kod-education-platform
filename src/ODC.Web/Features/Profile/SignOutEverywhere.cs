@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using ODC.Web.Endpoints;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Auditing;
 using ODC.Web.Shared.Domain.Audit;
 using ODC.Web.Shared.Domain.Users;
@@ -20,6 +21,7 @@ public static class SignOutEverywhere
     /// <summary>
     /// The request.
     /// </summary>
+    [NoPermission("The person's own data: the handler reads only theirs.")]
     public sealed record Command : ICommand<Result>;
 
     /// <summary>

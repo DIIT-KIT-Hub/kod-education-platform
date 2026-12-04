@@ -4,6 +4,8 @@ using ODC.Web.Endpoints;
 using ODC.Web.Features.Chats.Domain;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
+using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Kernel;
 using ODC.Web.Shared.Localization;
 
@@ -20,6 +22,7 @@ public static class ForwardChatMessages
     /// <param name="ChatId">The chat.</param>
     /// <param name="SourceChatId">The source chat.</param>
     /// <param name="MessageIds">The message ids.</param>
+    [RequirePermission(Permissions.Chats.Use)]
     public sealed record Command(Guid ChatId, Guid SourceChatId, IReadOnlyCollection<Guid> MessageIds) : ICommand<Result<IReadOnlyList<ChatMessageDto>>>;
 
     /// <summary>

@@ -4,6 +4,7 @@ using ODC.Web.Endpoints;
 using ODC.Web.Features.Documents.Domain;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Auditing;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Audit;
@@ -24,6 +25,7 @@ public static class ChangeDocumentStatus
     /// </summary>
     /// <param name="Id">The document.</param>
     /// <param name="Status">The target state: in signing, draft or archived.</param>
+    [RequirePermission(Permissions.Documents.View)]
     public sealed record Command(Guid Id, DocumentStatus Status) : ICommand<Result>;
 
     /// <summary>

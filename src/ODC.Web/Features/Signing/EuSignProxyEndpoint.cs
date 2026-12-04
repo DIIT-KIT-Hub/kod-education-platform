@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Net.Http.Headers;
 using System.Text;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.Extensions.Options;
 
 namespace ODC.Web.Features.Signing;
@@ -13,6 +14,9 @@ namespace ODC.Web.Features.Signing;
 /// <remarks>
 /// Contract (defined by the library): <c>GET|POST {path}?address={absolute CA url}&amp;contentType={type}</c>;
 /// POST bodies are Base64 text with <c>Content-Type: X-user/base64-data</c>; responses are Base64 text with status 200.
+/// The signing worker adds the antiforgery token to every request (another site cannot make the browser use the relay),
+/// destinations are the providers' named hosts on the configured ports only, and the connection refuses addresses of
+/// the server's own networks whatever a name resolves to (<see cref="PublicAddresses"/>).
 /// </remarks>
 internal static partial class EuSignProxyEndpoint
 {
@@ -61,7 +65,8 @@ internal static partial class EuSignProxyEndpoint
     extension(IEndpointRouteBuilder endpoints)
     {
         /// <summary>
-        /// Maps the relay endpoint (authenticated users only, rate limited).
+        /// Maps the relay endpoint (authenticated users only, rate limited; the antiforgery token is checked by the handler
+        /// for every method, the library also reads through GET).
         /// </summary>
         /// <returns>The endpoint convention builder.</returns>
         public RouteHandlerBuilder MapEuSignProxy()
@@ -79,6 +84,7 @@ internal static partial class EuSignProxyEndpoint
     /// <param name="clientFactory">The HTTP client factory.</param>
     /// <param name="options">The signing options.</param>
     /// <param name="trustList">The current trust list (servers of the listed providers are allowed).</param>
+    /// <param name="antiforgery">Checks the antiforgery token.</param>
     /// <param name="logger">The logger.</param>
     /// <returns>The relay result.</returns>
     private static async Task<IResult> HandleAsync(
@@ -86,9 +92,19 @@ internal static partial class EuSignProxyEndpoint
         IHttpClientFactory clientFactory,
         IOptions<SigningOptions> options,
         TrustListStore trustList,
+        IAntiforgery antiforgery,
         ILogger<SigningOptions> logger)
     {
         var cancellationToken = context.RequestAborted;
+        try
+        {
+            await antiforgery.ValidateRequestAsync(context);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            return TypedResults.BadRequest();
+        }
+
         var address = context.Request.Query["address"].ToString();
         if (address.Length is 0 or > MaxAddressLength)
         {
@@ -100,14 +116,17 @@ internal static partial class EuSignProxyEndpoint
             address = "http://" + address;
         }
 
-        // Destinations: servers of the providers in the current trust list plus the configured extra hosts.
+        // Destinations: servers of the providers in the current trust list plus the configured extra hosts, by name and
+        // on the configured ports (the list is downloaded from outside: its ports and addresses are not trusted).
         var settings = options.Value;
         var list = trustList.Current;
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri)
             || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
             || !string.IsNullOrEmpty(uri.UserInfo)
             || !(list.ContainsHost(uri.IdnHost) || settings.AllowedHosts.Contains(uri.IdnHost, StringComparer.OrdinalIgnoreCase))
-            || !(list.Ports.Contains(uri.Port) || settings.AllowedPorts.Contains(uri.Port)))
+            || uri.HostNameType != UriHostNameType.Dns
+            || !uri.IdnHost.Contains('.', StringComparison.Ordinal)
+            || !settings.AllowedPorts.Contains(uri.Port))
         {
             LogRejected(logger, uri?.Host ?? "invalid");
             return TypedResults.BadRequest();
@@ -124,7 +143,7 @@ internal static partial class EuSignProxyEndpoint
         using var request = new HttpRequestMessage(HttpMethods.IsPost(context.Request.Method) ? HttpMethod.Post : HttpMethod.Get, uri);
         if (request.Method == HttpMethod.Post)
         {
-            if (context.Request.ContentType?.Contains(Base64ContentType, StringComparison.OrdinalIgnoreCase) != true)
+            if (!MediaTypeHeaderValue.TryParse(context.Request.ContentType, out var sent) || !string.Equals(sent.MediaType, Base64ContentType, StringComparison.OrdinalIgnoreCase))
             {
                 return TypedResults.BadRequest();
             }

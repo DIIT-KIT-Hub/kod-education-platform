@@ -8,7 +8,7 @@
 /**
  * An organization code in an address (latin letters, digits and dashes, up to 32).
  */
-const codePattern = /^\/o\/([A-Za-z0-9-]{1,32})(?=\/|$)/;
+const codePattern = /^\/o\/([A-Za-z0-9_-]{1,32})(?=\/|$)/;
 
 /**
  * Reads the organization code from an address.

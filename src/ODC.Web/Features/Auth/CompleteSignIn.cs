@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using ODC.Web.Endpoints;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Auditing;
 using ODC.Web.Shared.Domain.Audit;
 using ODC.Web.Shared.Domain.Users;
@@ -19,6 +20,7 @@ public static class CompleteSignIn
     /// <summary>
     /// The pending sign-in.
     /// </summary>
+    [NoPermission("A step of the sign-in or of the own account.")]
     public sealed record PendingQuery : IQuery<Result<PendingSignInResponse>>;
 
     /// <summary>
@@ -26,12 +28,14 @@ public static class CompleteSignIn
     /// </summary>
     /// <param name="Code">The code.</param>
     /// <param name="RememberMe">Whether the sign-in survives the browser session.</param>
+    [NoPermission("A step of the sign-in or of the own account.")]
     public sealed record AuthenticatorCommand(string? Code, bool RememberMe) : ICommand<Result>;
 
     /// <summary>
     /// A recovery code instead of the authenticator.
     /// </summary>
     /// <param name="Code">The recovery code.</param>
+    [NoPermission("A step of the sign-in or of the own account.")]
     public sealed record RecoveryCommand(string? Code) : ICommand<Result>;
 
     /// <summary>

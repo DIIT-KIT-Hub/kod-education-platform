@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Auditing;
 using ODC.Web.Shared.Domain.Audit;
 using ODC.Web.Shared.Domain.Users;
@@ -25,6 +26,7 @@ public static class ChangePassword
     /// </summary>
     /// <param name="CurrentPassword">The current password.</param>
     /// <param name="NewPassword">The new password (Identity validators, breached-password check).</param>
+    [NoPermission("A step of the sign-in or of the own account.")]
     public sealed record Command(string CurrentPassword, string NewPassword) : ICommand<Result>;
 
     /// <summary>

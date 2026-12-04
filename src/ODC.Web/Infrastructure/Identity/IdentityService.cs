@@ -24,6 +24,9 @@ internal sealed class IdentityService(UserManager<User> userManager) : IIdentity
     public async Task<Result> RemovePasswordAsync(User user)
     {
         ArgumentNullException.ThrowIfNull(user);
+
+        // A new invitation: the wrong activation codes of earlier ones no longer count.
+        user.ResetActivationFailures();
         if (user.AwaitsActivation)
         {
             // Already waiting: only end the sign-ins.

@@ -23,7 +23,9 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
         Assert.True((await World.As(World.SignerA2).SendAsync(new GetDocument.Query(id))).IsSuccess);
         Assert.Equal(ErrorType.NotFound, (await World.As(World.ReaderA).SendAsync(new GetDocument.Query(id))).Failure());
         Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new GetDocument.Query(id))).Failure());
-        Assert.Equal(ErrorType.NotFound, (await World.As(World.OutsiderA).SendAsync(new GetDocument.Query(id))).Failure());
+
+        // Without the permission to view documents the pipeline refuses before the data rules (the endpoint answers 403 too).
+        Assert.Equal(ErrorType.Forbidden, (await World.As(World.OutsiderA).SendAsync(new GetDocument.Query(id))).Failure());
         Assert.Equal(ErrorType.NotFound, (await World.As(World.AuthorA).SendAsync(new GetDocument.Query(Guid.NewGuid()))).Failure());
     }
 
@@ -174,7 +176,7 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
         World.SignerA.SetActive(false);
         World.World.Master.SaveChanges();
         Assert.DoesNotContain(await author.SendAsync(new GetDocumentForEdit.SignersQuery("Бонд")), u => u.Id == World.SignerA.Id);
-        Assert.Empty(await World.As(World.ReaderA).SendAsync(new GetDocumentForEdit.SignersQuery("Бонд")));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => World.As(World.ReaderA).SendAsync(new GetDocumentForEdit.SignersQuery("Бонд")));
     }
 
     [Fact]

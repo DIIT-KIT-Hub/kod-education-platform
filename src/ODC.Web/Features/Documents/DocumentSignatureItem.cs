@@ -16,6 +16,7 @@ namespace ODC.Web.Features.Documents;
 /// <param name="SignedAt">The signing time.</param>
 /// <param name="FileName">The signature file name.</param>
 /// <param name="Size">The signature file size.</param>
+/// <param name="Check">Who verified the signature when it was received: the server, or only the signer's browser.</param>
 public sealed record DocumentSignatureItem(
     Guid Id,
     Guid UserId,
@@ -27,4 +28,5 @@ public sealed record DocumentSignatureItem(
     SignerCertificate Certificate,
     DateTimeOffset SignedAt,
     string FileName,
-    long Size);
+    long Size,
+    SignatureCheck Check);

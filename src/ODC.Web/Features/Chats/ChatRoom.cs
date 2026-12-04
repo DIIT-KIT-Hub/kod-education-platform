@@ -129,16 +129,28 @@ internal sealed class ChatRoom(
         }
 
         var allowed = await (await ChatUsersAsync(cancellationToken)).Where(u => ids.Contains(u.Id)).Select(static u => u.Id).ToListAsync(cancellationToken);
+
+        // Nobody admits themselves: a guest without the right to chat here gains none by naming themselves.
         var rest = ids.Except(allowed).ToList();
         if (rest.Count > 0)
         {
-            rest = [.. rest.Except(await participants.AdmitAsync(rest, Permissions.Chats.Use, cancellationToken))];
+            rest = [.. rest.Except(await participants.EligibleAsync([.. rest.Where(id => id != Me)], Permissions.Chats.Use, cancellationToken))];
         }
 
         return rest.Count == 0
             ? null
             : Error.Validation(Texts.T("Цій людині не можна написати: обліковий запис заблоковано або чати для неї вимкнено."));
     }
+
+    /// <summary>
+    /// Admits the people of other organizations among the new members of a chat (their participation and profile copies),
+    /// once the change passed its rules and right before it is saved. Nobody admits themselves.
+    /// </summary>
+    /// <param name="userIds">The new members.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public Task AdmitPeopleAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+        => participants.AdmitAsync([.. userIds.Where(id => id != Me)], Permissions.Chats.Use, cancellationToken);
 
     /// <summary>
     /// Lists the members of a chat.
@@ -212,13 +224,21 @@ internal sealed class ChatRoom(
     /// <param name="change">Applies the change to the tracked chat and describes it; <see langword="null"/> when nothing changed.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The note, or nothing when nothing changed.</returns>
-    public async Task<Result<ChatMessageDto?>> ChangeAsync(Guid chatId, Func<Chat, Guid, Task<ChatChange?>> change, CancellationToken cancellationToken)
-    {
-        if (Me is not { } me)
-        {
-            return NotFound();
-        }
+    public Task<Result<ChatMessageDto?>> ChangeAsync(Guid chatId, Func<Chat, Guid, Task<ChatChange?>> change, CancellationToken cancellationToken)
+        => Me is { } me ? ChangeAsAsync(chatId, me, change, cancellationToken) : Task.FromResult<Result<ChatMessageDto?>>(NotFound());
 
+    /// <summary>
+    /// Changes a group chat on behalf of one of its members (the current user, or a person the organization let go) and
+    /// adds the system note about it; then tells the members.
+    /// </summary>
+    /// <param name="chatId">The chat.</param>
+    /// <param name="me">The member who acts.</param>
+    /// <param name="change">Applies the change to the tracked chat and describes it; <see langword="null"/> when nothing changed.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The note, or nothing when nothing changed.</returns>
+    public async Task<Result<ChatMessageDto?>> ChangeAsAsync(Guid chatId, Guid me, Func<Chat, Guid, Task<ChatChange?>> change, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(change);
         for (var attempt = 1; ; attempt++)
         {
             var chat = await db.Chats.Include(static c => c.Members).FirstOrDefaultAsync(c => c.Id == chatId, cancellationToken);

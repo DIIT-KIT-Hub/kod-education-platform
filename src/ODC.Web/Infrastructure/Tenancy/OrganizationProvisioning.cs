@@ -109,16 +109,23 @@ internal sealed class OrganizationProvisioning(
     }
 
     /// <inheritdoc />
-    public async Task RenameAsync(Guid id, string code, string name, string? shortName, CancellationToken cancellationToken)
+    public async Task<Result> RenameAsync(Guid id, string code, string name, string? shortName, CancellationToken cancellationToken)
     {
         if (await master.Organizations.FirstOrDefaultAsync(o => o.Id == id, cancellationToken) is not { } organization)
         {
-            return;
+            return Result.Success();
+        }
+
+        var normalized = code.Trim().ToUpperInvariant();
+        if (await master.Organizations.AnyAsync(o => o.Id != id && o.Code == normalized, cancellationToken))
+        {
+            return Error.Conflict(Texts.T("Організація з таким кодом уже існує."));
         }
 
         organization.Rename(code, name, shortName);
         await master.SaveChangesAsync(cancellationToken);
         registry.Invalidate();
+        return Result.Success();
     }
 
     /// <summary>

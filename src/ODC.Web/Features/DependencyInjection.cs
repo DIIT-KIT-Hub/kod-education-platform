@@ -36,6 +36,7 @@ public static class DependencyInjection
 
             services.AddScoped<DocumentDesk>();
             services.AddScoped<NewsDesk>();
+            services.AddScoped<INewsImageAccess, NewsImageAccess>();
             services.AddScoped<DiscussionAccess>();
             services.AddScoped<AttachmentStore>();
             services.AddScoped<INotifier, Notifier>();
@@ -47,6 +48,7 @@ public static class DependencyInjection
             services.AddScoped<UserDirectory>();
             services.AddScoped<ProfileAccount>();
             services.AddScoped<SignInFlow>();
+            services.AddSingleton<SignInThrottle>();
 
             return services;
         }

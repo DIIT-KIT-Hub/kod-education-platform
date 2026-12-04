@@ -22,31 +22,24 @@ namespace ODC.Web.Features.Documents;
 public static class AddSignature
 {
     /// <summary>
-    /// Containers up to this size are parsed on the server to extract the signer certificate.
-    /// </summary>
-    private const long InspectableSignatureSize = 10L * 1024 * 1024;
-
-    /// <summary>
     /// Allowed clock skew between the signer's browser and the server.
     /// </summary>
     private static readonly TimeSpan AllowedClockSkew = TimeSpan.FromMinutes(10);
 
     /// <summary>
-    /// Checks the file and the chain, stores the signature and tells the next signers or the author.
+    /// Verifies the signature on the server, stores it and tells the next signers or the author.
     /// </summary>
     /// <param name="db">The database context.</param>
     /// <param name="currentUser">The current user.</param>
-    /// <param name="desk">The shared document rules.</param>
     /// <param name="fileStorage">The private file storage.</param>
-    /// <param name="signatureInspector">The signature container inspector.</param>
+    /// <param name="verifier">Verifies the signature file against the document.</param>
     /// <param name="audit">The audit logger.</param>
     /// <param name="timeProvider">The clock.</param>
     internal sealed class Handler(
         OrganizationDbContext db,
         ICurrentUser currentUser,
-        DocumentDesk desk,
         IFileStorage fileStorage,
-        ISignatureInspector signatureInspector,
+        ISignatureVerifier verifier,
         IAuditLogger audit,
         TimeProvider timeProvider) : IRequestHandler<AddSignatureCommand, Result<Guid>>
     {
@@ -79,100 +72,102 @@ public static class AddSignature
                 return document is null ? DocumentDesk.NotFound() : Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."));
             }
 
+            var signer = await db.Members.AsNoTracking()
+                .Where(m => m.Id == me)
+                .Select(static m => new { m.LastName, m.FirstName, m.MiddleName })
+                .FirstOrDefaultAsync(cancellationToken);
+            if (signer is null)
+            {
+                return DocumentDesk.CannotSign();
+            }
+
+            // The new file must be the previous version plus exactly one signature (the chain rules themselves are
+            // enforced by Document.AddSignature, again after any reload).
+            ReadOnlyMemory<byte>? previous = null;
+            if (command.BaseSignatureId is { } baseId && SignatureChain.IsCumulative(command.Format))
+            {
+                if (document.Signatures.FirstOrDefault(s => s.Id == baseId) is not { } basis)
+                {
+                    return Error.Conflict(Texts.T("Поки Ви підписували, документ підписав інший підписант. Підпишіть останню версію ще раз."));
+                }
+
+                previous = await ReadAsync(basis.File.StorageKey, cancellationToken);
+            }
+
+            var signed = new byte[command.Signature.Length];
+            await command.Signature.Content.ReadExactlyAsync(signed, cancellationToken);
             var now = timeProvider.GetUtcNow();
-            var certificate = command.ReportedCertificate;
-            Stream content = command.Signature.Content;
-            MemoryStream? buffer = null;
-            var appended = command.BaseSignatureId is not null && SignatureChain.IsCumulative(command.Format);
-            try
+            var verified = verifier.Verify(new SignatureEvidence(
+                command.Format,
+                await ReadAsync(document.File.StorageKey, cancellationToken),
+                signed,
+                previous,
+                (document.SubmittedAt ?? now) - AllowedClockSkew,
+                now + AllowedClockSkew,
+                now,
+                signer.LastName,
+                signer.FirstName,
+                signer.MiddleName));
+            if (!verified.IsSuccess)
             {
-                if (appended || (command.Format == SignatureFormat.CAdES && command.Signature.Length <= InspectableSignatureSize))
-                {
-                    buffer = new MemoryStream((int)command.Signature.Length);
-                    await command.Signature.Content.CopyToAsync(buffer, cancellationToken);
-                    buffer.Position = 0;
-                    content = buffer;
-                }
+                return verified.Error;
+            }
 
-                if (appended)
+            var (certificate, signedAt, check) = verified.Value;
+            await using var content = new MemoryStream(signed, writable: false);
+            var blob = await fileStorage.SaveAsync(content, "signatures", FileRules.MaxSignatureSize, cancellationToken);
+            var contentType = DocumentDesk.SignatureContentType(command.Format);
+
+            var result = await DomainErrors.GuardAsync<Guid>(async () =>
+            {
+                for (var attempt = 1; ; attempt++)
                 {
-                    // The new file must be the previous version plus exactly one signature (the chain rules themselves
-                    // are enforced by Document.AddSignature, again after any reload).
-                    var previous = document.Signatures.FirstOrDefault(s => s.Id == command.BaseSignatureId);
-                    if (previous is null)
+                    try
                     {
-                        return Error.Conflict(Texts.T("Поки Ви підписували, документ підписав інший підписант. Підпишіть останню версію ще раз."));
+                        var file = new StoredFile(SignedFileName.For(document.File.FileName, command.Format), contentType, blob.Size, blob.Sha256, blob.StorageKey);
+                        var signature = document.AddSignature(me, command.Format, command.Packaging, command.Level, command.KeyMedia, file, certificate, signedAt, now, command.BaseSignatureId, check);
+                        audit.Add(AuditActions.DocumentSigned, nameof(Document), document.Id.ToString(), $"{document.RegistrationNumber}: {command.Format}, {certificate.IssuerName}, № {certificate.SerialNumber}, {check}");
+                        await db.SaveChangesAsync(cancellationToken);
+                        return signature.Id;
                     }
-
-                    var check = await desk.CheckAppendedAsync(previous, buffer!.GetBuffer().AsMemory(0, (int)buffer.Length), command.Format, cancellationToken);
-                    if (!check.IsSuccess)
+                    catch (DbUpdateConcurrencyException) when (attempt < DocumentDesk.MaxSaveAttempts)
                     {
-                        return check.Error;
-                    }
-
-                    certificate = check.Value ?? certificate;
-                }
-                else if (buffer is not null)
-                {
-                    certificate = signatureInspector.TryReadSigner(buffer.GetBuffer().AsMemory(0, (int)buffer.Length), command.Format) ?? certificate;
-                }
-
-                if (string.IsNullOrWhiteSpace(certificate.SubjectFullName) || string.IsNullOrWhiteSpace(certificate.SerialNumber))
-                {
-                    return Error.Validation(Texts.T("Не вдалося визначити сертифікат підписувача."));
-                }
-
-                var signedAt = command.SignedAt is { } reported && reported <= now + AllowedClockSkew && reported >= (document.SubmittedAt ?? now) - AllowedClockSkew
-                    ? reported
-                    : now;
-
-                var blob = await fileStorage.SaveAsync(content, "signatures", FileRules.MaxSignatureSize, cancellationToken);
-                var contentType = DocumentDesk.SignatureContentType(command.Format);
-
-                var result = await DomainErrors.GuardAsync<Guid>(async () =>
-                {
-                    for (var attempt = 1; ; attempt++)
-                    {
-                        try
+                        // Another signer of a parallel route (or the author) saved the document first. An independent
+                        // (XAdES) signature is still valid and is attached again; a cumulative one was made on a
+                        // version that is no longer the newest, and AddSignature asks to sign the newest one instead.
+                        db.DiscardChanges();
+                        document = await db.Documents
+                            .Include(static d => d.Signers)
+                            .Include(static d => d.Signatures)
+                            .FirstOrDefaultAsync(d => d.Id == command.DocumentId, cancellationToken);
+                        if (document is null)
                         {
-                            var file = new StoredFile(SignedFileName.For(document.File.FileName, command.Format), contentType, blob.Size, blob.Sha256, blob.StorageKey);
-                            var signature = document.AddSignature(me, command.Format, command.Packaging, command.Level, command.KeyMedia, file, certificate, signedAt, now, command.BaseSignatureId);
-                            audit.Add(AuditActions.DocumentSigned, nameof(Document), document.Id.ToString(), $"{document.RegistrationNumber}: {command.Format}, {certificate.IssuerName}, № {certificate.SerialNumber}");
-                            await db.SaveChangesAsync(cancellationToken);
-                            return signature.Id;
-                        }
-                        catch (DbUpdateConcurrencyException) when (attempt < DocumentDesk.MaxSaveAttempts)
-                        {
-                            // Another signer of a parallel route (or the author) saved the document first. An independent
-                            // (XAdES) signature is still valid and is attached again; a cumulative one was made on a
-                            // version that is no longer the newest, and AddSignature asks to sign the newest one instead.
-                            db.DiscardChanges();
-                            document = await db.Documents
-                                .Include(static d => d.Signers)
-                                .Include(static d => d.Signatures)
-                                .FirstOrDefaultAsync(d => d.Id == command.DocumentId, cancellationToken);
-                            if (document is null)
-                            {
-                                return DocumentDesk.NotFound();
-                            }
+                            return DocumentDesk.NotFound();
                         }
                     }
-                });
-
-                if (!result.IsSuccess)
-                {
-                    await fileStorage.DeleteAsync(blob.StorageKey, CancellationToken.None);
                 }
+            });
 
-                return result;
-            }
-            finally
+            if (!result.IsSuccess)
             {
-                if (buffer is not null)
-                {
-                    await buffer.DisposeAsync();
-                }
+                await fileStorage.DeleteAsync(blob.StorageKey, CancellationToken.None);
             }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Reads a stored file whole (a document or a signature file: both have a size limit).
+        /// </summary>
+        /// <param name="storageKey">The storage key.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>The bytes.</returns>
+        private async Task<byte[]> ReadAsync(string storageKey, CancellationToken cancellationToken)
+        {
+            await using var stream = await fileStorage.OpenReadAsync(storageKey, cancellationToken);
+            using var copy = new MemoryStream();
+            await stream.CopyToAsync(copy, cancellationToken);
+            return copy.ToArray();
         }
     }
 
@@ -192,7 +187,7 @@ public static class AddSignature
         /// Attaches a qualified electronic signature created in the signer's browser.
         /// </summary>
         /// <param name="id">The document.</param>
-        /// <param name="form">The signature parameters and the certificate data reported by the browser.</param>
+        /// <param name="form">The signature parameters.</param>
         /// <param name="signature">The signature file.</param>
         /// <param name="handler">The handler.</param>
         /// <param name="cancellationToken">The cancellation token.</param>
@@ -212,8 +207,6 @@ public static class AddSignature
                     form.Packaging,
                     form.Level,
                     form.KeyMedia,
-                    form.SignedAt,
-                    new SignerCertificate(form.SubjectFullName, form.SubjectOrganization, form.SubjectTaxId, form.IssuerName, form.SerialNumber, form.ValidFrom, form.ValidTo),
                     new FileUpload(content, signature.FileName, signature.ContentType, signature.Length),
                     form.BaseSignatureId),
                 cancellationToken);

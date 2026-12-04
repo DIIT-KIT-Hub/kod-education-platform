@@ -1,5 +1,6 @@
 import { i18n, type MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
+import { antiforgeryTokenNow } from "@/shared/api/client";
 
 /**
  * The owner of a key or of a verified signature, from the certificate.
@@ -70,6 +71,8 @@ export interface VerifyResult {
     readonly signatures: readonly VerifiedSignature[];
     /** The signed data of an enveloped signature. */
     readonly content: { readonly name: string; readonly data: Uint8Array<ArrayBuffer> } | null;
+    /** A PDF with bytes after its newest signature: what was added later is not signed. */
+    readonly changedAfterSigning?: boolean;
 }
 
 /**
@@ -177,9 +180,16 @@ export class SigningClient {
                 casUrl: absolute(config.casUrl),
                 certificatesUrl: absolute(config.certificatesUrl),
                 language: i18n.locale === "en" ? "en" : "uk",
+                antiforgery: antiforgeryTokenNow(),
             });
+            // A failed start leaves no half-ready worker behind: the next attempt begins with a fresh one.
+            const worker = this.worker;
             this.ready.catch(() => {
-                this.ready = null;
+                if (this.worker === worker) {
+                    worker.terminate();
+                    this.worker = null;
+                    this.ready = null;
+                }
             });
         }
 

@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ODC.Web.Endpoints;
 using ODC.Web.Features;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 
 namespace ODC.UnitTests.Architecture;
 
@@ -98,6 +99,19 @@ public sealed partial class SliceArchitectureTests
             select type.FullName;
 
         Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void Every_request_names_its_permission_or_says_why_it_needs_none()
+    {
+        var unmarked = App.GetTypes()
+            .Where(static t => t is { IsClass: true, IsAbstract: false } && t.GetInterfaces().Any(static i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IRequest<>)))
+            .Where(static t => t.GetCustomAttribute<RequirePermissionAttribute>() is null && t.GetCustomAttribute<NoPermissionAttribute>() is null)
+            .Select(static t => t.FullName)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.True(unmarked.Count == 0, "Requests without [RequirePermission] or [NoPermission]: " + string.Join(", ", unmarked));
     }
 
     [Fact]

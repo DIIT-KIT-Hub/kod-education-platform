@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Web.Endpoints;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Access;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Identity;
@@ -18,6 +19,7 @@ public static class GetProfile
     /// <summary>
     /// The request.
     /// </summary>
+    [NoPermission("The person's own data: the handler reads only theirs.")]
     public sealed record Query : IQuery<Result<ProfileDto>>;
 
     /// <summary>

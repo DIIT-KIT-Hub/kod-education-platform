@@ -9,11 +9,9 @@ namespace ODC.Web.Infrastructure.Tenancy;
 /// ones they take part in as a guest (<see cref="Participation"/>) and, for a platform administrator, every other
 /// active organization.
 /// </summary>
-/// <param name="master">The master database.</param>
 /// <param name="registry">The registry of organizations.</param>
-/// <param name="memberships">The memberships of people.</param>
-/// <param name="cache">The access cache.</param>
-public sealed class Workplaces(MasterDbContext master, OrganizationRegistry registry, Memberships memberships, AccessCache cache)
+/// <param name="memberships">The memberships and participations of people.</param>
+public sealed class Workplaces(OrganizationRegistry registry, Memberships memberships)
 {
     /// <summary>
     /// The organizations of a person.
@@ -27,9 +25,7 @@ public sealed class Workplaces(MasterDbContext master, OrganizationRegistry regi
     {
         var all = await registry.AllAsync(cancellationToken);
         var mine = await memberships.OfAsync(userId, cancellationToken);
-        var guest = await cache.GetAsync(
-            $"participations:{userId}",
-            () => master.Participations.AsNoTracking().Where(p => p.UserId == userId).Select(static p => p.OrganizationId).ToListAsync(cancellationToken));
+        var guest = await memberships.ParticipationsOfAsync(userId, cancellationToken);
 
         var result = new List<Workplace>();
         foreach (var id in mine)

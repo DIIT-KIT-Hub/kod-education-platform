@@ -126,6 +126,14 @@ public sealed class JwtTokenService
     }
 
     /// <summary>
+    /// The fingerprint of a security stamp that a pending second-factor sign-in carries instead of the stamp itself.
+    /// </summary>
+    /// <param name="securityStamp">The account's security stamp.</param>
+    /// <returns>The fingerprint.</returns>
+    public static string StampFingerprint(string? securityStamp)
+        => Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("odc-pending:" + (securityStamp ?? string.Empty))));
+
+    /// <summary>
     /// Issues an access token for the claims of a user.
     /// </summary>
     /// <param name="userClaims">The user's claims from the Identity claims factory.</param>

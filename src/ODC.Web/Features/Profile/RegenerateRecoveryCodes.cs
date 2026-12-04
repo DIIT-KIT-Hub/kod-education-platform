@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Web.Endpoints;
 using ODC.Web.Features.Auth;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
 using ODC.Web.Shared.Auditing;
 using ODC.Web.Shared.Domain.Audit;
 using ODC.Web.Shared.Identity;
@@ -19,6 +20,7 @@ public static class RegenerateRecoveryCodes
     /// The request.
     /// </summary>
     /// <param name="AuthenticatorCode">The current code of the authenticator app.</param>
+    [NoPermission("The person's own data: the handler reads only theirs.")]
     public sealed record Command(string AuthenticatorCode) : ICommand<Result<IReadOnlyList<string>>>;
 
     /// <summary>

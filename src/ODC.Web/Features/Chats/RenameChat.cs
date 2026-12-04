@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Web.Endpoints;
 using ODC.Web.Features.Chats.Domain;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
+using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Kernel;
 
 namespace ODC.Web.Features.Chats;
@@ -16,6 +18,7 @@ public static class RenameChat
     /// </summary>
     /// <param name="ChatId">The chat.</param>
     /// <param name="Title">The title.</param>
+    [RequirePermission(Permissions.Chats.Use)]
     public sealed record Command(Guid ChatId, string? Title) : ICommand<Result>;
 
     /// <summary>

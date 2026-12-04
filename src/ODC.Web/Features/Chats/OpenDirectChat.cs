@@ -4,6 +4,8 @@ using ODC.Web.Endpoints;
 using ODC.Web.Features.Chats.Domain;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
+using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Kernel;
 using ODC.Web.Shared.Localization;
 
@@ -18,6 +20,7 @@ public static class OpenDirectChat
     /// The request.
     /// </summary>
     /// <param name="UserId">The user.</param>
+    [RequirePermission(Permissions.Chats.Use)]
     public sealed record Command(Guid UserId) : ICommand<Result<Guid>>;
 
     /// <summary>
@@ -56,6 +59,7 @@ public static class OpenDirectChat
             }
 
             var chat = Chat.Direct(me, userId, timeProvider.GetUtcNow());
+            await room.AdmitPeopleAsync([userId], cancellationToken);
             db.Chats.Add(chat);
             try
             {

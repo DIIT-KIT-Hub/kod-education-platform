@@ -12,9 +12,11 @@ namespace ODC.Web.Features.Profile;
 /// <param name="MiddleName">The patronymic (empty to remove it).</param>
 /// <param name="Email">The e-mail address (login).</param>
 /// <param name="PhoneNumber">The contact phone number.</param>
+/// <param name="AuthenticatorCode">The current authenticator code: required to change the e-mail (the sign-in name).</param>
 public sealed record ProfileUpdateRequest(
     [MaxLength(User.NamePartMaxLength)] string? LastName,
     [MaxLength(User.NamePartMaxLength)] string? FirstName,
     [MaxLength(User.NamePartMaxLength)] string? MiddleName,
     [EmailAddress][MaxLength(User.EmailMaxLength)] string? Email,
-    [Phone][MaxLength(32)] string? PhoneNumber);
+    [Phone][MaxLength(32)] string? PhoneNumber,
+    [MaxLength(16)] string? AuthenticatorCode = null);

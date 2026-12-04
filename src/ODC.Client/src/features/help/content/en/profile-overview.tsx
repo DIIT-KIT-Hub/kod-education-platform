@@ -40,7 +40,9 @@ export function Content() {
             <p>
                 A user administrator who manages every organization of their positions (the system administrator always) sees{" "}
                 <Ui>Personal data</Ui> instead of this card and changes their own last name, first name, middle name and email. The new
-                email becomes the login at once. Positions are changed in the user administration.
+                email becomes the login at once, so the change is confirmed with a code from the authenticator app (the{" "}
+                <Ui>Authenticator app code</Ui> field appears under the email), and the previous address is told about the change. Positions
+                are changed in the user administration.
             </p>
             <p>
                 <strong>Interface language.</strong> The cabinet is available in Ukrainian and English. In the <Ui>Interface language</Ui>{" "}

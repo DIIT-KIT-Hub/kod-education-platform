@@ -18,8 +18,10 @@ using ODC.Web.Infrastructure.Identity.Tokens;
 using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Realtime;
 using ODC.Web.Security;
+using ODC.Web.Shared;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Localization;
+using ODC.Web.Shared.Signatures;
 
 namespace ODC.Web.Hosting;
 
@@ -84,9 +86,14 @@ internal static class WebServiceCollectionExtensions
                     AutomaticDecompression = DecompressionMethods.None,
                     PooledConnectionLifetime = TimeSpan.FromMinutes(5),
                     UseCookies = false,
+                    UseProxy = false,
+                    ConnectCallback = PublicAddresses.ConnectAsync,
                 });
 
             services.AddSingleton<TrustListStore>();
+            services.AddSingleton<ICertificateTrust, QualifiedCertificateTrust>();
+            services.AddSingleton<IitSignatureVerifier>();
+            services.AddSingleton<INationalSignatures>(static provider => provider.GetRequiredService<IitSignatureVerifier>());
             services.AddHostedService<TrustListRefreshService>();
             services.AddHttpClient(TrustListRefreshService.HttpClientName, static client => client.Timeout = TimeSpan.FromMinutes(2))
                 .ConfigurePrimaryHttpMessageHandler(static () => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
@@ -171,7 +178,7 @@ internal static class WebServiceCollectionExtensions
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
                 options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(static context =>
                 {
-                    var client = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                    var client = ClientAddress.Key(context.Connection.RemoteIpAddress);
 
                     // Requests that verify passwords or codes: the authentication API and the profile security actions.
                     if (HttpMethods.IsPost(context.Request.Method)
@@ -202,12 +209,18 @@ internal static class WebServiceCollectionExtensions
                 // Activation codes: per address the database limits them; per client this stops sweeps over many addresses.
                 options.AddPolicy(ActivationApi.RateLimitPolicy, static context =>
                     RateLimitPartition.GetFixedWindowLimiter(
-                        $"activation:{context.Connection.RemoteIpAddress}",
+                        $"activation:{ClientAddress.Key(context.Connection.RemoteIpAddress)}",
                         static _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(10) }));
+
+                // The pickers that find people of other organizations: per person, so nobody walks the addresses.
+                options.AddPolicy(ExternalParticipants.SearchLimit, static context =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        $"people-search:{context.User.UserId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress)}",
+                        static _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
 
                 options.AddPolicy(EuSignProxyEndpoint.RateLimitPolicy, static context =>
                     RateLimitPartition.GetFixedWindowLimiter(
-                        $"eusign:{context.User.UserId?.ToString() ?? context.Connection.RemoteIpAddress?.ToString()}",
+                        $"eusign:{context.User.UserId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress)}",
                         static _ => new FixedWindowRateLimiterOptions { PermitLimit = 240, Window = TimeSpan.FromMinutes(1) }));
             });
 

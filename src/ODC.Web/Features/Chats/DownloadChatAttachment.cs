@@ -4,6 +4,8 @@ using ODC.Web.Endpoints;
 using ODC.Web.Features.Chats.Domain;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
+using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Files;
 using ODC.Web.Shared.Kernel;
 using ODC.Web.Shared.Localization;
@@ -21,6 +23,7 @@ public static class DownloadChatAttachment
     /// <param name="ChatId">The chat.</param>
     /// <param name="AttachmentId">The attachment.</param>
     /// <param name="Thumbnail">The thumbnail.</param>
+    [RequirePermission(Permissions.Chats.Use)]
     public sealed record Query(Guid ChatId, Guid AttachmentId, bool Thumbnail) : IQuery<Result<DownloadableFile>>;
 
     /// <summary>

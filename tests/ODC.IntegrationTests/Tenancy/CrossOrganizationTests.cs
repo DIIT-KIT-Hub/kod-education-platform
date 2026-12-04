@@ -6,6 +6,7 @@ using ODC.IntegrationTests.Hosting;
 using ODC.Web.Features.Admin.Audit;
 using ODC.Web.Features.Chats;
 using ODC.Web.Features.Home;
+using ODC.Web.Features.Media;
 using ODC.Web.Features.News;
 using ODC.Web.Features.Notifications;
 using ODC.Web.Infrastructure.Tenancy;
@@ -99,6 +100,53 @@ public sealed class CrossOrganizationTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task People_of_other_organizations_are_found_only_by_their_whole_address_which_is_not_shown()
+    {
+        // The fund's HR manager takes no part in the first organization (people who do are found there by name).
+        using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        using var fundHr = await app.Accounts.SignInAsync(Demo.FundHr);
+        var fundHrId = fundHr.Context!.User!.Id;
+
+        // A part of the address or the name finds nobody of another organization: their staff cannot be listed.
+        Assert.DoesNotContain(await engineer.GetAsync<List<UserLookupItem>>("/api/v1/chats/people?term=hr.fund"), p => p.Id == fundHrId);
+        Assert.DoesNotContain(await engineer.GetAsync<List<UserLookupItem>>("/api/v1/documents/signers?term=hr.fund%40odc"), p => p.Id == fundHrId);
+
+        var found = await engineer.GetAsync<List<UserLookupItem>>($"/api/v1/chats/people?term={Uri.EscapeDataString(Demo.FundHr)}");
+        Assert.Equal(string.Empty, Assert.Single(found, p => p.Id == fundHrId).Email);
+    }
+
+    [Fact]
+    public async Task A_guest_without_a_part_in_an_organization_reads_only_its_news_of_the_whole_cabinet()
+    {
+        // The fund's HR manager signs nothing and chats with nobody of the first organization.
+        using var fundHr = await app.Accounts.SignInAsync(Demo.FundHr);
+
+        using var news = await fundHr.GetAsync("/o/ORG/api/v1/news?PageSize=5");
+        Assert.Equal(HttpStatusCode.OK, news.StatusCode);
+        foreach (var path in new[] { "/o/ORG/api/v1/documents", "/o/ORG/api/v1/chats", "/o/ORG/api/v1/chats/people?term=engineer%40odc.local" })
+        {
+            using var response = await fundHr.GetAsync(path);
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task A_news_image_is_seen_only_by_its_uploader_until_an_article_shows_it()
+    {
+        using var press = await app.Accounts.SignInAsync(Demo.Press);
+        using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        using var uploaded = await press.SendFormAsync(HttpMethod.Post, "/api/v1/media", [], new UploadedFile("file", "photo.png", TestFiles.Png(), "image/png"));
+        var image = await ApiClient.ReadAsync<MediaDto>(uploaded);
+
+        using var own = await press.GetAsync(image.Url);
+        Assert.Equal(HttpStatusCode.OK, own.StatusCode);
+        using var other = await engineer.GetAsync(image.Url);
+        Assert.Equal(HttpStatusCode.NotFound, other.StatusCode);
+        using var thumbnail = await engineer.GetAsync(image.ThumbnailUrl);
+        Assert.Equal(HttpStatusCode.NotFound, thumbnail.StatusCode);
+    }
+
+    [Fact]
     public async Task The_news_of_the_whole_cabinet_reach_every_organization_and_the_news_of_one_stay_there()
     {
         using var fundHead = await app.Accounts.SignInAsync(Demo.FundHead);
@@ -131,5 +179,22 @@ public sealed class CrossOrganizationTests(OdcApplication app)
         var trail = await admin.GetAsync<PagedResult<AuditEntryDto>>($"/api/v1/audit-entries?Search={Uri.EscapeDataString(code)}&PageSize=20");
         Assert.Contains(trail.Items, e => e.OrganizationCode == "FUND" && e.Details!.Contains(code, StringComparison.Ordinal));
         Assert.Contains(trail.Items, e => e.OrganizationCode == null && e.Details!.StartsWith("[FUND]", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_organizations_auditor_reads_only_its_own_trail()
+    {
+        using var director = await app.Accounts.SignInAsync(Demo.Director);
+        var title = $"Наказ для аудиту {Random.Shared.Next(1000, 9999)}";
+        await DocumentTests.CreateAsync(director, title, "Текст", director.Context!.User!.Id);
+
+        var own = await director.GetAsync<PagedResult<AuditEntryDto>>("/api/v1/audit-entries?PageSize=100");
+        Assert.Contains(own.Items, e => e.Details?.Contains(title, StringComparison.Ordinal) == true);
+        Assert.DoesNotContain(own.Items, e => e.OrganizationCode is not null && e.OrganizationCode != "ORG");
+
+        using var platform = await director.GetAsync("/api/v1/audit-entries?trail=platform");
+        Assert.Equal(HttpStatusCode.NotFound, platform.StatusCode);
+        using var fund = await director.GetAsync("/api/v1/audit-entries?trail=FUND");
+        Assert.Equal(HttpStatusCode.NotFound, fund.StatusCode);
     }
 }

@@ -1,5 +1,7 @@
 using ODC.Web.Features.Documents.Domain;
 using ODC.Web.Messaging;
+using ODC.Web.Security;
+using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Files;
 using ODC.Web.Shared.Kernel;
 
@@ -13,17 +15,14 @@ namespace ODC.Web.Features.Documents;
 /// <param name="Packaging">The packaging.</param>
 /// <param name="Level">The signature level reported by the library.</param>
 /// <param name="KeyMedia">The key storage type.</param>
-/// <param name="SignedAt">The signing time reported by the library.</param>
-/// <param name="ReportedCertificate">The certificate data reported by the library (used when the server cannot parse the container).</param>
 /// <param name="Signature">The signature file.</param>
 /// <param name="BaseSignatureId">The signature whose file the new one was added to (see <see cref="SigningSession"/>).</param>
+[RequirePermission(Permissions.Documents.Sign)]
 public sealed record AddSignatureCommand(
     Guid DocumentId,
     SignatureFormat Format,
     SignaturePackaging Packaging,
     string? Level,
     KeyMediaType KeyMedia,
-    DateTimeOffset? SignedAt,
-    SignerCertificate ReportedCertificate,
     FileUpload Signature,
     Guid? BaseSignatureId) : ICommand<Result<Guid>>;
