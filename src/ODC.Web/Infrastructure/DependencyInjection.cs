@@ -63,7 +63,9 @@ public static class DependencyInjection
             services.AddSingleton<OrganizationRegistry>();
             services.AddSingleton<OrganizationScopes>();
             services.AddSingleton<AccessCache>();
+            services.AddSingleton<MemberRepairs>();
             services.AddSingleton<MemberCopies>();
+            services.AddHostedService<MemberRepairService>();
             services.AddSingleton<IAccountPermissions, AccountPermissions>();
             services.AddScoped<OrganizationContext>();
             services.AddScoped<Memberships>();
@@ -75,7 +77,11 @@ public static class DependencyInjection
             services.AddSingleton<AuditableEntityInterceptor>();
             services.AddScoped<PendingAudit>();
             services.AddScoped<PendingAuditInterceptor>();
-            services.AddScoped(static provider => new MemberSync(provider.GetRequiredService<MemberCopies>().CopyAsync));
+            services.AddScoped(static provider =>
+            {
+                var copies = provider.GetRequiredService<MemberCopies>();
+                return new MemberSync(copies.CopyAsync, copies.Later);
+            });
             services.AddDbContext<MasterDbContext>((provider, options) => options
                 .UseNpgsql(connectionString, npgsql => npgsql
                     .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)

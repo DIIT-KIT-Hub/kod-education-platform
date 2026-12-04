@@ -53,7 +53,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
             if (separate)
             {
                 await EnsureRoleAsync(connection, owner, secrets.UnprotectPassword(organization.Id, organization.OwnerPassword!), OwnerConnectionLimit, database, cancellationToken);
-                await EnsureRoleAsync(connection, app, secrets.UnprotectPassword(organization.Id, organization.AppPassword!), OrganizationDatabases.MaxPoolSize + 2, database, cancellationToken);
+                await EnsureRoleAsync(connection, app, secrets.UnprotectPassword(organization.Id, organization.AppPassword!), databases.MaxPoolSize + 2, database, cancellationToken);
 
                 // The master's account creates the database for the owner and sets the owner's default privileges: it has to
                 // be able to act as the owner (a superuser always can).

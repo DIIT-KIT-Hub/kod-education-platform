@@ -26,8 +26,9 @@ internal interface INotifier
     Task NotifyWhereTheyWorkAsync(NotificationDraft draft, IReadOnlyCollection<Guid> recipients, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Marks the unread notifications of a user about something read (they opened the chat or the request), in all
-    /// their organizations.
+    /// Marks the unread notifications of a user about something read (they opened the chat or the request): where it
+    /// lives (the organization of the request), else in the user's home organization (requests to the support are told
+    /// there); never by walking every organization of the user.
     /// </summary>
     /// <param name="userId">The user.</param>
     /// <param name="entityId">The document, article, chat or request.</param>

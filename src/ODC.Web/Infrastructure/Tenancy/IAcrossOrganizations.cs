@@ -74,12 +74,23 @@ public interface IAcrossOrganizations
     Task<List<Guid>> HoldersAsync(string permission, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Runs a read in every active organization (the platform's figures: how many people hold a role, how many units
-    /// have a type).
+    /// Runs a read in every ready organization (the platform's figures: how many people hold a role, how many units
+    /// have a type); one that is not ready or fails is left out.
     /// </summary>
     /// <typeparam name="T">The result of one organization.</typeparam>
     /// <param name="work">The read, given the organization's database.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The results with their organizations.</returns>
     Task<List<Gathered<T>>> EveryAsync<T>(Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Runs a read in every active organization for a decision that needs all of them (whether a role or a unit type is
+    /// still used anywhere).
+    /// </summary>
+    /// <typeparam name="T">The result of one organization.</typeparam>
+    /// <param name="work">The read, given the organization's database.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The results with their organizations.</returns>
+    /// <exception cref="OrganizationUnavailableException">An active organization is not ready or failed.</exception>
+    Task<List<Gathered<T>>> EveryCompleteAsync<T>(Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken);
 }

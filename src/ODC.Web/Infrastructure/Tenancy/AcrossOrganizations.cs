@@ -8,15 +8,29 @@ namespace ODC.Web.Infrastructure.Tenancy;
 /// Gathers a person's own work from every organization they work in or take part in (memberships and participations;
 /// for a platform administrator not every organization, only those): notifications, documents waiting for their
 /// signature, chats. The organization of the request comes first even when it is neither. Each organization is read in a
-/// scope of its own, one after another (a person has a handful).
+/// scope of its own, a few at once (<see cref="Parallelism"/>), and the results keep the order of the organizations. An
+/// organization that is not ready or fails is left out (logged): the answer is partial, never an error — except
+/// <see cref="EveryCompleteAsync{T}"/>, which decides on every organization or on none.
 /// </summary>
 /// <param name="workplaces">The organizations of people.</param>
 /// <param name="scopes">Runs work in an organization.</param>
 /// <param name="context">The organization of the request.</param>
 /// <param name="registry">The registry of organizations.</param>
 /// <param name="cache">The access cache.</param>
-public sealed class AcrossOrganizations(Workplaces workplaces, OrganizationScopes scopes, OrganizationContext context, OrganizationRegistry registry, AccessCache cache) : IAcrossOrganizations
+/// <param name="schema">Tells which organizations are ready.</param>
+public sealed class AcrossOrganizations(
+    Workplaces workplaces,
+    OrganizationScopes scopes,
+    OrganizationContext context,
+    OrganizationRegistry registry,
+    AccessCache cache,
+    OrganizationSchema schema) : IAcrossOrganizations
 {
+    /// <summary>
+    /// How many organizations are read at once (each one takes a connection of its own pool).
+    /// </summary>
+    public const int Parallelism = 4;
+
     /// <inheritdoc />
     public async Task<IReadOnlyList<Organization>> OfAsync(Guid userId, CancellationToken cancellationToken)
     {
@@ -41,23 +55,21 @@ public sealed class AcrossOrganizations(Workplaces workplaces, OrganizationScope
     public async Task<List<Gathered<T>>> GatherInAsync<T>(Guid userId, Func<IServiceProvider, Task<T>> work, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(work);
-        var result = new List<Gathered<T>>();
-        foreach (var organization in await OfAsync(userId, cancellationToken))
-        {
-            result.Add(new Gathered<T>(organization, await scopes.RunAsync(organization, work)));
-        }
-
-        return result;
+        return await InEachAsync(await OfAsync(userId, cancellationToken), work, cancellationToken);
     }
 
     /// <inheritdoc />
     public async Task EachAsync(Guid userId, Func<OrganizationDbContext, Task> work, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(work);
-        foreach (var organization in await OfAsync(userId, cancellationToken))
-        {
-            await scopes.RunAsync(organization, services => work(services.GetRequiredService<OrganizationDbContext>()));
-        }
+        await InEachAsync(
+            await OfAsync(userId, cancellationToken),
+            async services =>
+            {
+                await work(services.GetRequiredService<OrganizationDbContext>());
+                return true;
+            },
+            cancellationToken);
     }
 
     /// <inheritdoc />
@@ -71,27 +83,48 @@ public sealed class AcrossOrganizations(Workplaces workplaces, OrganizationScope
     public Task<List<Guid>> HoldersAsync(string permission, CancellationToken cancellationToken)
         => cache.GetAsync($"holders:{permission}", async () =>
         {
-            var holders = new HashSet<Guid>();
-            foreach (var organization in (await registry.AllAsync(cancellationToken)).Where(static o => o.IsActive))
-            {
-                holders.UnionWith(await scopes.RunAsync(
-                    organization,
-                    services => services.GetRequiredService<OrganizationDbContext>().MemberIdsWithAsync(services.GetRequiredService<Catalog>(), permission, cancellationToken)));
-            }
-
-            return holders.ToList();
+            var found = await InEachAsync(
+                await registry.AllAsync(cancellationToken),
+                services => services.GetRequiredService<OrganizationDbContext>().MemberIdsWithAsync(services.GetRequiredService<Catalog>(), permission, cancellationToken),
+                cancellationToken);
+            return found.SelectMany(static f => f.Value).Distinct().ToList();
         });
 
     /// <inheritdoc />
     public async Task<List<Gathered<T>>> EveryAsync<T>(Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(work);
-        var result = new List<Gathered<T>>();
-        foreach (var organization in (await registry.AllAsync(cancellationToken)).Where(static o => o.IsActive))
-        {
-            result.Add(new Gathered<T>(organization, await scopes.RunAsync(organization, services => work(services.GetRequiredService<OrganizationDbContext>()))));
-        }
+        return await InEachAsync(await registry.AllAsync(cancellationToken), services => work(services.GetRequiredService<OrganizationDbContext>()), cancellationToken);
+    }
 
-        return result;
+    /// <inheritdoc />
+    public async Task<List<Gathered<T>>> EveryCompleteAsync<T>(Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        var active = (await registry.AllAsync(cancellationToken)).Where(static o => o.IsActive).ToList();
+        var result = await InEachAsync(active, services => work(services.GetRequiredService<OrganizationDbContext>()), cancellationToken);
+        return result.Count == active.Count
+            ? result
+            : throw new OrganizationUnavailableException("An organization did not answer a decision that needs every organization.");
+    }
+
+    /// <summary>
+    /// Runs work in the ready ones of some organizations, a few at once, leaving out those that are not ready or fail.
+    /// </summary>
+    /// <typeparam name="T">The result of one organization.</typeparam>
+    /// <param name="organizations">The organizations, in the order of the results.</param>
+    /// <param name="work">The work, given the organization's services.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The results of the organizations that answered, in their order.</returns>
+    private async Task<List<Gathered<T>>> InEachAsync<T>(IReadOnlyList<Organization> organizations, Func<IServiceProvider, Task<T>> work, CancellationToken cancellationToken)
+    {
+        var ready = organizations.Where(schema.IsReady).ToList();
+        var answers = new (bool Done, T? Value)[ready.Count];
+        await Parallel.ForAsync(
+            0,
+            ready.Count,
+            new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = cancellationToken },
+            async (index, _) => answers[index] = await scopes.TryRunAsync(ready[index], work, cancellationToken));
+        return [.. ready.Select((organization, index) => (organization, answers[index])).Where(static a => a.Item2.Done).Select(static a => new Gathered<T>(a.organization, a.Item2.Value!))];
     }
 }

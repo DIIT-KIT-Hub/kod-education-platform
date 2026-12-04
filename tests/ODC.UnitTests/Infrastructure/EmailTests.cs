@@ -1,10 +1,15 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MimeKit;
 using ODC.Web.Infrastructure.Email;
+using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Shared.Email;
 
 namespace ODC.UnitTests.Infrastructure;
@@ -63,18 +68,36 @@ public sealed partial class EmailTests : IDisposable
     }
 
     [Fact]
-    public void A_full_queue_drops_the_oldest_message_instead_of_blocking_a_request()
+    public void Ten_thousand_messages_are_all_kept_without_blocking_a_request()
     {
         var outbox = Outbox(Pickup());
 
-        for (var i = 0; i < 1001; i++)
+        for (var i = 0; i < 10_000; i++)
         {
             outbox.Enqueue(Message($"{i}@example.com"));
         }
 
         Assert.True(outbox.Reader.TryRead(out var oldest));
-        Assert.Equal("1@example.com", oldest!.To);
-        Assert.Equal(999, outbox.Reader.Count);
+        Assert.Equal("0@example.com", oldest!.To);
+        var rest = 0;
+        while (outbox.Reader.TryRead(out _))
+        {
+            rest++;
+        }
+
+        Assert.Equal(9_999, rest);
+    }
+
+    [Fact]
+    public void A_queued_message_is_encrypted_at_rest()
+    {
+        var outbox = Outbox(Pickup());
+        var message = Message("a@example.com") with { Text = "Код активації 123456" };
+
+        var payload = outbox.Seal(message);
+
+        Assert.DoesNotContain("123456", System.Text.Encoding.UTF8.GetString(payload), StringComparison.Ordinal);
+        Assert.Equal(message, outbox.Open(payload));
     }
 
     [Fact]
@@ -143,7 +166,7 @@ public sealed partial class EmailTests : IDisposable
     /// </summary>
     /// <param name="options">The settings.</param>
     /// <returns>The outbox.</returns>
-    private static EmailOutbox Outbox(EmailOptions options) => new(Options.Create(options), NullLogger<EmailOutbox>.Instance);
+    private static EmailOutbox Outbox(EmailOptions options) => new(Options.Create(options), new EphemeralDataProtectionProvider(), NullLogger<EmailOutbox>.Instance);
 
     /// <summary>
     /// Settings that write e-mails into the folder <c>mail</c> of the content root.
@@ -162,7 +185,11 @@ public sealed partial class EmailTests : IDisposable
     private async Task<string[]> SendAsync(EmailOutbox outbox, EmailOptions options, int count)
     {
         var log = new SentLog();
-        using var sender = new SmtpEmailSender(outbox, Options.Create(options), _folder.Environment, log);
+        var database = Guid.NewGuid().ToString();
+        await using var services = new ServiceCollection()
+            .AddDbContext<MasterDbContext>(o => o.UseInMemoryDatabase(database).ConfigureWarnings(static w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)))
+            .BuildServiceProvider();
+        using var sender = new SmtpEmailSender(outbox, services.GetRequiredService<IServiceScopeFactory>(), Options.Create(options), _folder.Environment, TimeProvider.System, log);
         await sender.StartAsync(Token);
         var deadline = DateTime.UtcNow.AddSeconds(10);
         while (log.Sent < count && DateTime.UtcNow < deadline)
@@ -214,7 +241,7 @@ public sealed partial class EmailTests : IDisposable
         /// The message of a sent batch.
         /// </summary>
         /// <returns>The pattern.</returns>
-        [GeneratedRegex(@"^Sent (d+) e-mail", RegexOptions.CultureInvariant)]
+        [GeneratedRegex(@"^Sent ([0-9]+) e-mail", RegexOptions.CultureInvariant)]
         private static partial Regex SentPattern();
     }
 }

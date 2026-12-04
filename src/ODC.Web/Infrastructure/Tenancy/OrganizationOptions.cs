@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace ODC.Web.Infrastructure.Tenancy;
 
 /// <summary>
@@ -21,7 +23,16 @@ public sealed class OrganizationOptions
     /// <summary>
     /// Gets or sets how many organizations' databases are migrated at once at the start.
     /// </summary>
+    [Range(1, 64)]
     public int MigrationParallelism { get; set; } = 4;
+
+    /// <summary>
+    /// Gets or sets the largest connection pool of one organization's database; its application role gets a connection
+    /// limit two higher (applied at every start). Every server of the cabinet keeps a pool per organization: the sum over
+    /// the organizations and servers must stay below the PostgreSQL <c>max_connections</c>.
+    /// </summary>
+    [Range(1, 200)]
+    public int MaxPoolSize { get; set; } = 10;
 
     /// <summary>
     /// Gets or sets the folder of <c>pg_dump</c> and <c>pg_restore</c> (empty: the system path).

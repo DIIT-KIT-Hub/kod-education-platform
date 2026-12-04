@@ -67,4 +67,8 @@ internal sealed class SingleOrganization(IServiceProvider services) : IAcrossOrg
         ArgumentNullException.ThrowIfNull(work);
         return [new Gathered<T>(Here, await work(Db))];
     }
+
+    /// <inheritdoc />
+    public Task<List<Gathered<T>>> EveryCompleteAsync<T>(Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken)
+        => EveryAsync(work, cancellationToken);
 }

@@ -3,7 +3,9 @@ using ODC.Web.Shared.Access;
 namespace ODC.Web.Infrastructure.Tenancy;
 
 /// <summary>
-/// Reads the permissions of an account in each of its organizations (their databases, one after another).
+/// Reads the permissions of an account in each of its organizations (their databases, one after another). An
+/// organization that is not ready or fails is left out (logged): its permissions are missing from the token until the
+/// next refresh, while sign-in and the other organizations keep working.
 /// </summary>
 /// <param name="scopes">Creates the scope of the master database.</param>
 /// <param name="registry">The registry of organizations.</param>
@@ -22,14 +24,18 @@ public sealed class AccountPermissions(IServiceScopeFactory scopes, Organization
         var union = new HashSet<string>(StringComparer.Ordinal);
         foreach (var id in mine)
         {
-            if (await registry.FindAsync(id, cancellationToken) is not { IsActive: true } organization)
+            if (await registry.FindAsync(id, cancellationToken) is not { } organization)
             {
                 continue;
             }
 
-            union.UnionWith(await organizations.RunAsync(
+            if (await organizations.TryRunAsync(
                 organization,
-                services => services.GetRequiredService<IPermissionResolver>().GetEffectivePermissionsAsync(userId, cancellationToken)));
+                services => services.GetRequiredService<IPermissionResolver>().GetEffectivePermissionsAsync(userId, cancellationToken),
+                cancellationToken) is (true, { } granted))
+            {
+                union.UnionWith(granted);
+            }
         }
 
         return union;

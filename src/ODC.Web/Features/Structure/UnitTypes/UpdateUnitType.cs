@@ -59,7 +59,7 @@ public static class UpdateUnitType
             }
 
             if (type.IsOrganization && !data.IsOrganization
-                && (await across.EveryAsync(organization => organization.OrganizationUnits.AnyAsync(u => u.TypeId == request.Id && u.ParentId == null, cancellationToken), cancellationToken)).Exists(static p => p.Value))
+                && (await across.EveryCompleteAsync(organization => organization.OrganizationUnits.AnyAsync(u => u.TypeId == request.Id && u.ParentId == null, cancellationToken), cancellationToken)).Exists(static p => p.Value))
             {
                 return Error.Conflict(Texts.T("Цей тип мають організації верхнього рівня, тому він має лишатися організацією. Спершу змініть їхній тип або вкладіть їх в іншу організацію."));
             }

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Web.Features.Auth.Activation;
 using ODC.Web.Features.News.Domain;
 using ODC.Web.Features.Tickets.Domain;
+using ODC.Web.Infrastructure.Email;
 using ODC.Web.Infrastructure.Files;
 using ODC.Web.Infrastructure.Identity.Tokens;
 using ODC.Web.Messaging;
@@ -108,6 +109,11 @@ public sealed class MasterDbContext(DbContextOptions<MasterDbContext> options)
     /// Gets the secrets of the platform (the key of its files), encrypted with Data Protection.
     /// </summary>
     public DbSet<PlatformSecret> PlatformSecrets => Set<PlatformSecret>();
+
+    /// <summary>
+    /// Gets the e-mails waiting to be sent (encrypted), with their attempts.
+    /// </summary>
+    public DbSet<OutboxEmail> OutboxEmails => Set<OutboxEmail>();
 
     /// <summary>
     /// Stops tracking every loaded entity and discards their pending changes (e.g. to reload after a concurrency conflict).

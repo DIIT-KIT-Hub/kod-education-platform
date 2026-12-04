@@ -23,6 +23,17 @@ internal sealed class ProtectedUserStore(MasterDbContext context, UserTokenProte
     }
 
     /// <inheritdoc />
+    public override Task<IdentityResult> UpdateAsync(User user, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        // The store attaches the account and marks every property changed: remember what it was, so the member copies
+        // follow only real profile changes.
+        MemberSync.RememberBefore(Context, user);
+        return base.UpdateAsync(user, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public override async Task<string?> GetTokenAsync(User user, string loginProvider, string name, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(user);

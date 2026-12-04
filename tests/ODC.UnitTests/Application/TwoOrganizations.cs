@@ -61,9 +61,10 @@ internal sealed class TwoOrganizations : IDisposable
     {
         Db = new OrganizationDbContext(organization);
 
-        // The organization's copies of the accounts follow the accounts, as MemberSync does in production.
+        // The organization's copies of the accounts follow the accounts, as MemberSync does in production (a change of
+        // only the last sign-in, written later there, is not copied here).
         Master = new MasterDbContext(new DbContextOptionsBuilder<MasterDbContext>(master)
-            .AddInterceptors(new MemberSync((profiles, cancellationToken) => MemberSync.CopyAsync(Db, profiles, cancellationToken)))
+            .AddInterceptors(new MemberSync((profiles, cancellationToken) => MemberSync.CopyAsync(Db, profiles, cancellationToken), static _ => { }))
             .Options);
 
         OrganizationType = new UnitType("ORGANIZATION", "Організація", isOrganization: true);
@@ -78,7 +79,14 @@ internal sealed class TwoOrganizations : IDisposable
         BProj = Unit("B-PROJ", DivisionType, B);
 
         // The registry of the master database (the tests keep both organizations in one database).
-        Master.Organizations.AddRange(new Organization(A.Id, A.Code, A.Name, "odc_tests_org_a"), new Organization(B.Id, B.Code, B.Name, "odc_tests_org_b"));
+        // Both have the latest schema: work across organizations skips a database that has not.
+        var registered = new[] { new Organization(A.Id, A.Code, A.Name, "odc_tests_org_a"), new Organization(B.Id, B.Code, B.Name, "odc_tests_org_b") };
+        foreach (var registry in registered)
+        {
+            registry.Migrated(OrganizationDatabaseAdmin.LatestMigration(), DateTimeOffset.UtcNow);
+        }
+
+        Master.Organizations.AddRange(registered);
 
         Hr = Role(SystemRoles.HrSpecialist, Permissions.Users.View, Permissions.Users.Manage, Permissions.Users.Import, Permissions.Users.Export, Permissions.Users.Security, Permissions.Documents.View);
         Employee = Role(SystemRoles.Employee, Permissions.Documents.View, Permissions.News.View, Permissions.Chats.Use);
@@ -234,6 +242,7 @@ internal sealed class TwoOrganizations : IDisposable
         services.AddSingleton<ExternalParticipants>();
         services.AddSingleton<IAcrossOrganizations>(static provider => new SingleOrganization(provider));
         services.AddSingleton<OrganizationRegistry>();
+        services.AddSingleton<OrganizationSchema>();
         services.AddSingleton<OrganizationScopes>();
         services.AddSingleton<IOrganizationProvisioning>(new FakeProvisioning(Db));
         services.AddSingleton<IDomainEventSource>(Master);

@@ -29,4 +29,16 @@ public sealed class OrganizationSchema
         ArgumentNullException.ThrowIfNull(organization);
         return string.Equals(organization.SchemaVersion, Latest, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// Whether an organization may be worked in: active (not suspended, being created or deleted) and with the latest
+    /// schema. The one check every walk over organizations uses (<see cref="OrganizationScopes.TryRunAsync{T}"/>).
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <returns>Whether it is ready.</returns>
+    public bool IsReady(Organization organization)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        return organization.IsActive && IsCurrent(organization);
+    }
 }

@@ -4,8 +4,9 @@ namespace ODC.Web.Shared.Domain.Tenancy;
 /// An account takes part in an organization it does not work in: it signs a document or talks in a chat there as a
 /// guest. Kept in the master database next to the memberships, so the lists that gather a person's work from all their
 /// organizations (documents waiting for their signature, chats, notifications) know which databases to read, and the
-/// person's profile is copied there too. Written before the organization's change it allows, so it may name an
-/// organization where nothing is left for the person: a list then finds nothing there.
+/// person's profile is copied there too. Written after the organization's change that admits the person was saved
+/// (<see cref="GuestsAdmitted"/>), so a refused change grants nothing; it may still name an organization where nothing is
+/// left for the person (a document deleted later): a list then finds nothing there.
 /// </summary>
 public sealed class Participation
 {

@@ -119,18 +119,23 @@ public sealed partial class DatabaseInitializer(
         var types = await SeedUnitTypesAsync(cancellationToken);
         var root = await SeedRootAsync(types, cancellationToken);
         await PrepareOrganizationsAsync(types, cancellationToken);
-        await SeedAdministratorAsync(root, roles[SystemRoles.Administrator], cancellationToken);
 
+        // The steps below need the first organization's database: when it is down, the cabinet still starts (the other
+        // organizations work) and the next start finishes them.
+        await AttemptAsync("administrator", () => SeedAdministratorAsync(root, roles[SystemRoles.Administrator], cancellationToken));
         if (options.Value.DemoData)
         {
-            var fund = await SeedDemoOrganizationAsync(types, cancellationToken);
-            var units = await SeedDemoUnitsAsync(root, fund, types, cancellationToken);
-            await SeedDemoStaffAsync(root, units, roles, cancellationToken);
-            await SeedDemoNewsAsync(root, fund, cancellationToken);
+            await AttemptAsync("demo", async () =>
+            {
+                var fund = await SeedDemoOrganizationAsync(types, cancellationToken);
+                var units = await SeedDemoUnitsAsync(root, fund, types, cancellationToken);
+                await SeedDemoStaffAsync(root, units, roles, cancellationToken);
+                await SeedDemoNewsAsync(root, fund, cancellationToken);
+            });
         }
 
         // Other organizations list the news of the whole cabinet through the index of the master database.
-        await GeneralNews.RebuildAsync(db, await registry.AllAsync(cancellationToken), scopes, cancellationToken);
+        await AttemptAsync("news index", async () => await GeneralNews.RebuildAsync(db, await registry.AllAsync(cancellationToken), scopes, cancellationToken));
     }
 
     /// <summary>
@@ -176,6 +181,25 @@ public sealed partial class DatabaseInitializer(
     private static partial void LogDeletionFinished(ILogger logger, string code);
 
     /// <summary>
+    /// Logs a seeding step that failed (the start goes on).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="step">The step.</param>
+    /// <param name="exception">The failure.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "Seeding step {Step} failed; the cabinet starts without it and the next start tries again")]
+    private static partial void LogStepFailed(ILogger logger, string step, Exception exception);
+
+    /// <summary>
+    /// Logs memberships brought in line with an organization's positions.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="code">The organization's code.</param>
+    /// <param name="added">The memberships added.</param>
+    /// <param name="removed">The memberships removed.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Memberships of organization {Code} did not match its positions: {Added} added, {Removed} removed")]
+    private static partial void LogMembershipsRepaired(ILogger logger, string code, int added, int removed);
+
+    /// <summary>
     /// Logs that demo data was created.
     /// </summary>
     /// <param name="logger">The logger.</param>
@@ -201,6 +225,24 @@ public sealed partial class DatabaseInitializer(
         }
 
         return member;
+    }
+
+    /// <summary>
+    /// Runs a seeding step that must not stop the start: a failure is logged.
+    /// </summary>
+    /// <param name="step">The step's name for the log.</param>
+    /// <param name="work">The step.</param>
+    /// <returns>A task.</returns>
+    private async Task AttemptAsync(string step, Func<Task> work)
+    {
+        try
+        {
+            await work();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            LogStepFailed(logger, step, exception);
+        }
     }
 
     /// <summary>
@@ -398,6 +440,16 @@ public sealed partial class DatabaseInitializer(
         if (!organization.IsActive)
         {
             return;
+        }
+
+        var positioned = await scopes.RunAsync(organization, services => services.GetRequiredService<OrganizationDbContext>().StaffPositions
+            .Select(static p => p.UserId)
+            .Distinct()
+            .ToListAsync(cancellationToken));
+        var (added, removed) = await scope.ServiceProvider.GetRequiredService<Memberships>().ReconcileAsync(id, positioned, cancellationToken);
+        if (added + removed > 0)
+        {
+            LogMembershipsRepaired(logger, organization.Code, added, removed);
         }
 
         var people = await master.Memberships.Where(m => m.OrganizationId == id).Select(static m => m.UserId)

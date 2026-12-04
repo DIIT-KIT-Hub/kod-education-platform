@@ -7,6 +7,7 @@ using ODC.Web.Features.Documents.Domain;
 using ODC.Web.Features.News.Domain;
 using ODC.Web.Features.Notifications.Domain;
 using ODC.Web.Features.Tickets.Domain;
+using ODC.Web.Infrastructure.Email;
 using ODC.Web.Infrastructure.Files;
 using ODC.Web.Infrastructure.Identity.Tokens;
 using ODC.Web.Shared.Domain.Access;
@@ -53,7 +54,8 @@ public static class DataPlacement
         typeof(Membership),
         typeof(Participation),
         typeof(GeneralArticle),
-        typeof(PlatformSecret));
+        typeof(PlatformSecret),
+        typeof(OutboxEmail));
 
     /// <summary>
     /// Gets the entities of an organization's database.

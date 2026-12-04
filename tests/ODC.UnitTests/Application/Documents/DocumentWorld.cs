@@ -277,8 +277,10 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton<ExternalParticipants>();
         services.AddMemoryCache();
         services.AddSingleton<AccessCache>();
+        services.AddSingleton<Memberships>();
         services.AddSingleton<IAcrossOrganizations>(static provider => new SingleOrganization(provider));
         services.AddSingleton<OrganizationRegistry>();
+        services.AddSingleton<OrganizationSchema>();
         services.AddSingleton<OrganizationScopes>();
         services.AddSingleton(Options.Create(new EmailOptions { SiteUrl = "https://odc.test/" }));
         return new Session(services.BuildServiceProvider());

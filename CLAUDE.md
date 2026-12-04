@@ -131,8 +131,11 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - **Registry** (master): `organizations` (`Organization`: code, name, `DatabaseName`, `State` (Creating / Active /
   Suspended / Deleting), `SchemaVersion`, the encrypted passwords of its roles and key of its files) and `memberships`
   (`Membership`: who works in which organization — kept by `Memberships.SyncAsync` whenever positions change: a person
-  with a position there is a member). `OrganizationRegistry` (singleton) keeps the registry in memory for a minute
-  (`Invalidate` after a change). The root unit of an organization's structure has the organization's identifier.
+  with a position there is a member; a write that races another request is read again and retried, and every start
+  brings the memberships in line with the positions of each organization's database: `Memberships.ReconcileAsync`).
+  `OrganizationRegistry` (singleton) keeps the registry in memory for a minute as one immutable snapshot
+  (`Invalidate` after a change; a read that was under way during an invalidation is not kept and is done again). The
+  root unit of an organization's structure has the organization's identifier.
 - **Routing** (`Infrastructure/Tenancy`): `/o/{code}/…` addresses are served as the plain ones
   (`OrganizationPathMiddleware` moves the code into `PathBase`); `OrganizationMiddleware` (after authentication)
   chooses the organization — the one of the address, else the person's earliest membership, else (a platform
@@ -159,11 +162,13 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   group chats (a chat they were alone in goes away). Their documents and one-to-one chats stay.
 - **People of other organizations** (`ExternalParticipants`): `EligibleAsync` checks (an active account holding the
   permission in an organization of theirs) while a slice validates; `AdmitAsync` is called only once the change passed
-  its rules, right before the save: a `Participation` (master, written first) and a copy in this organization's
-  `members` (no membership, copied in a scope of its own); they work there as guests through `/o/{code}/…`. Nobody
-  admits themselves. `EnsurePresentAsync`
-  does the same for a platform administrator at work there (middleware) and a guest who comments on a news of the
-  whole cabinet. `SearchAsync` finds a person of another organization only by the whole e-mail address and returns no
+  its rules, right before the save: a copy in this organization's `members` (no membership, copied in a scope of its
+  own) and the domain event `GuestsAdmitted`, so the `Participation` (master) is written by `GuestAdmission` only
+  after the request succeeded (a refused change grants nothing; a crash in between loses it until the route or the
+  chat is saved again); they work there as guests through `/o/{code}/…`. Nobody admits themselves.
+  `EnsurePresentAsync` copies the profile and records the participation at once for a platform administrator at work
+  there (middleware) and a guest who comments on a news of the whole cabinet. `Memberships.ParticipateAsync` writes a
+  participation once (a duplicate of a concurrent request is no failure). `SearchAsync` finds a person of another organization only by the whole e-mail address and returns no
   address (the staff of an organization cannot be listed; rate limit `people-search`, 60 per minute per person);
   `DescribeGuestsAsync` puts the organization in place of the position of guests who already take part here. `MemberCopies` writes profile changes to every
   organization of memberships and participations. The users list of an organization leaves out the copies of people
@@ -174,18 +179,28 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `GatherAsync` / `GatherInAsync` / `EachAsync` run a read or change in each of a person's organizations (not every
   organization of a platform administrator): notifications (list, unread count, mark all read, delete read, items seen),
   the home page (documents waiting for the signature, counts) and the chat list carry `OrganizationId`/`OrganizationCode`
-  of each item. `EveryAsync` reads every active organization (role and unit-type usage, the audit log of a platform
-  administrator, which names the trail of each entry); `HoldersAsync` finds holders of a platform-wide permission everywhere (request
-  handlers: lists, assignment, mail); `INotifier.NotifyWhereTheyWorkAsync` saves a notification in each recipient's
-  home organization (requests to the support). Unit tests replace it with `SingleOrganization`.
+  of each item. `EveryAsync` reads every active organization (the audit log of a platform administrator, which names
+  the trail of each entry); `EveryCompleteAsync` is for decisions that need every organization (is a role or unit type
+  still used: deleting a role or a unit type, taking the organization flag from a type a root unit uses) and answers 503
+  `organization_unavailable` (`OrganizationUnavailableException`) when one did not answer; `HoldersAsync` finds holders
+  of a platform-wide permission everywhere (request handlers: lists, assignment, mail);
+  `INotifier.NotifyWhereTheyWorkAsync` saves a notification in each recipient's home organization (requests to the
+  support), and `MarkReadAsync` marks read where the item lives, else in the home organization, never everywhere.
+  Every walk skips an organization that is not ready (`OrganizationSchema.IsReady`: active with the latest schema) and
+  leaves out one that fails (`OrganizationScopes.TryRunAsync` logs it), at most `AcrossOrganizations.Parallelism` (4)
+  at once, so one database that is down never fails a list, a sign-in or a token refresh. Unit tests replace it with
+  `SingleOrganization`.
 - **News of the whole cabinet** stay in the organization they were written in; `GeneralArticle` (master, written after
   the save by `NewsDesk.IndexAsync`, rebuilt at every start) lets every other organization list them (`ListNews` merges
   them, `OrganizationCode` names where they open). A guest sees only the news of the whole cabinet of an organization.
 - **Double audit**: what a platform administrator does in an organization they do not work in
   (`OrganizationAccess.Platform`; where they work they are a member) is audited there and, after its save, in the
   platform's trail with `[CODE]` in front of the details (`PendingAuditInterceptor`).
-- No outbox: the master's pointers (participations, the news index) are written so that a lost write only hides
-  something until the start repairs it, never shows what should not be seen.
+- No outbox for the master's pointers (participations, the news index): they are written so that a lost write only
+  hides something until the start (or the next change) repairs it, never shows what should not be seen. A start whose
+  first organization's database is down still starts: the administrator, demo data and the news index are seeded by
+  the next start (`DatabaseInitializer.AttemptAsync`); the news index keeps the entries of an organization it could
+  not read.
 - **Creating an organization** = creating a top-level unit (`CreateUnit` → `IOrganizationProvisioning`,
   `OrganizationProvisioning`): the registry row (`Creating`, new secrets), the roles, the database, the migrations as
   the owner, the root unit, then `Active`; a failure removes it all. Renaming the root unit renames the organization; a
@@ -200,7 +215,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `<database>_owner` owns the database and runs the migrations and backups, `<database>_app` serves the requests (data
   only through default privileges, no DDL); `CONNECT` is revoked from `PUBLIC`. Passwords (256 bits) live in the
   registry encrypted with Data Protection, a purpose per organization (`OrganizationSecrets`);
-  `OrganizationDatabases.ConnectionStringOf` builds the app role's connection, `OwnerConnectionStringOf` the owner's.
+  `OrganizationDatabases.ConnectionStringOf` builds the app role's connection once per organization and password (a
+  pool of `Organizations:MaxPoolSize`, 10; the app role's `CONNECTION LIMIT` is two more, applied at every start),
+  `OwnerConnectionStringOf` the owner's.
   `Organizations:SeparateRoles=false` uses the master's credentials for every database. A suspension locks the app role
   (`NOLOGIN`).
 - **Files** (`LocalFileStorage`, scoped): `{PrivateRoot}/orgs/{organization}/…` with the organization's key and
@@ -224,15 +241,19 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   - **Master** (`MasterDbContext : IdentityUserContext`): accounts (`users`, `user_logins`, `user_tokens`, an unused
     `user_claims`), refresh token families, activation challenges, Data Protection keys, the registry of organizations
     with memberships and participations, the index of the news of the whole cabinet, the catalogs every organization shares (roles with their permissions, unit types), images
-    (`media_files`), requests to the platform support, the platform's audit trail.
+    (`media_files`), requests to the platform support, the platform's audit trail, the e-mail queue (`email_outbox`).
   - **Organization** (`OrganizationDbContext`): the structure, **members** with their positions and individual
     permissions, documents, news with discussions, chats, notifications, the organization's audit trail, the document
     number sequence.
 - `Member` (table `members`) is the organization's copy of an account's profile (name, e-mail, phone, photo, active,
   awaiting activation, last sign-in). Authors, signers, chat members and notification actors point at members, so the
   organization's queries never join the master database. `MemberSync` (an interceptor of the master context) copies
-  every added or changed `User` into the databases of the account's organizations (`MemberCopies`) after the save — after the commit inside a transaction, nothing on a rollback — and the
-  seeding repairs missing copies at every start. Never edit a member's profile on the organization's side.
+  every added or changed `User` into the databases of the account's organizations (`MemberCopies`) after the save —
+  after the commit inside a transaction, nothing on a rollback — but only a real profile change at once: a change of
+  nothing but the last sign-in goes to `MemberRepairs` and is written within a minute (`MemberRepairService`), so a
+  sign-in never waits for an organization's database (`ProtectedUserStore.UpdateAsync` remembers the profile before the
+  Identity store marks every property changed). A copy an organization refuses (down, behind) waits in `MemberRepairs`
+  too; the seeding repairs every copy at start. Never edit a member's profile on the organization's side.
 - Positions (`StaffPosition`, table `staff_positions`) and individual permissions (`UserPermissionOverride`, table
   `permission_overrides`) belong to the member: `Member.SetPositions` / `SetPermissionOverrides`. They refer to roles
   and unit types by identifier only.
@@ -411,7 +432,10 @@ e-mail is configured.
   returns the history entries to add. `Number` is an identity column. Plain-text bodies; files go through
   `AttachmentStore` (shared with chats: `FileRules.ChatFileTypes`, photos → AVIF + thumbnail) into `IFileStorage`
   (`tickets/…`), served only to the author and handlers. Client allow-list: `shared/lib/attachments.ts`.
-- **E-mail** (`IEmailOutbox` → `EmailOutbox` channel → `SmtpEmailSender` background service, MailKit; settings
+- **E-mail** (`IEmailOutbox` → `EmailOutbox` channel → the master table `email_outbox` (`OutboxEmail`, the message
+  encrypted with Data Protection) → `SmtpEmailSender` background service, MailKit: due rows claimed for a lease with
+  `FOR UPDATE SKIP LOCKED`, a failure tried again after a growing pause up to 10 times, a permanent refusal dropped,
+  so a restart or a mail server that is down loses nothing; settings
   `Email:*` in `EmailOptions`, password only in user secrets): requests never wait for SMTP; nothing is sent without
   `Email:Host` and `Email:FromAddress`. Bodies are built by `EmailLayout` (inline-styled tables in the cabinet's
   style, plain text twin) inside `EmailLayout.InLanguage(user.Language, …)` so `Texts.T` follows the recipient. New

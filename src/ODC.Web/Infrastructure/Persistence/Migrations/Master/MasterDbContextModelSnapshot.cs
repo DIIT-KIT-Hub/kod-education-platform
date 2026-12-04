@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204154515_NewsImageOrganization";
+    public override string LastMigrationId => "20261204211450_EmailOutbox";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -411,6 +411,47 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_ticket_messages_ticket_id_created_at");
 
                 b.ToTable("ticket_messages");
+            });
+
+        modelBuilder.Entity("ODC.Web.Infrastructure.Email.OutboxEmail", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempts");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("FailedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("failed_at");
+
+                b.Property<string>("LastError")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("last_error");
+
+                b.Property<DateTimeOffset>("NextAttemptAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_attempt_at");
+
+                b.Property<byte[]>("Payload")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("payload");
+
+                b.HasKey("Id")
+                    .HasName("pk_email_outbox");
+
+                b.HasIndex("FailedAt", "NextAttemptAt")
+                    .HasDatabaseName("ix_email_outbox_failed_at_next_attempt_at");
+
+                b.ToTable("email_outbox");
             });
 
         modelBuilder.Entity("ODC.Web.Infrastructure.Files.PlatformSecret", b =>

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Options;
@@ -10,7 +11,9 @@ namespace ODC.Web.Infrastructure.Tenancy;
 /// Where the databases of organizations are and how they are opened: on the server of the master database, each under
 /// its own name (<c>&lt;master&gt;_org_&lt;code&gt;</c>, fixed at creation) and, with
 /// <see cref="OrganizationOptions.SeparateRoles"/>, with roles of its own: <c>&lt;database&gt;_app</c> for the requests
-/// (data only) and <c>&lt;database&gt;_owner</c> for the migrations. Npgsql keeps one small pool per connection string.
+/// (data only) and <c>&lt;database&gt;_owner</c> for the migrations. Npgsql keeps one small pool per connection string
+/// (<see cref="OrganizationOptions.MaxPoolSize"/>); the connection strings are built once per organization and password,
+/// so a request decrypts nothing.
 /// </summary>
 /// <param name="masterConnectionString">The connection string of the master database (its account creates databases and roles).</param>
 /// <param name="secrets">Decrypts the passwords of the roles.</param>
@@ -18,9 +21,15 @@ namespace ODC.Web.Infrastructure.Tenancy;
 public sealed class OrganizationDatabases(string masterConnectionString, OrganizationSecrets secrets, IOptions<OrganizationOptions> options)
 {
     /// <summary>
-    /// The largest pool of one organization (up to a hundred organizations share the server's connections).
+    /// The connection strings of the application roles, by organization and its encrypted password (a rotated password
+    /// makes a new one).
     /// </summary>
-    public const int MaxPoolSize = 10;
+    private readonly ConcurrentDictionary<(Guid Organization, string Database, string? Password), string> _connectionStrings = new();
+
+    /// <summary>
+    /// Gets the largest pool of one organization's database (its application role may open two more connections).
+    /// </summary>
+    public int MaxPoolSize => options.Value.MaxPoolSize;
 
     /// <summary>
     /// Gets a value indicating whether databases get roles of their own.
@@ -54,19 +63,22 @@ public sealed class OrganizationDatabases(string masterConnectionString, Organiz
     public string ConnectionStringOf(Organization organization)
     {
         ArgumentNullException.ThrowIfNull(organization);
-        var builder = new NpgsqlConnectionStringBuilder(masterConnectionString)
+        return _connectionStrings.GetOrAdd((organization.Id, organization.DatabaseName, organization.AppPassword), _ =>
         {
-            Database = organization.DatabaseName,
-            MaxPoolSize = MaxPoolSize,
-            ConnectionIdleLifetime = 60,
-        };
-        if (organization.AppPassword is { } password)
-        {
-            builder.Username = AppRole(organization.DatabaseName);
-            builder.Password = secrets.UnprotectPassword(organization.Id, password);
-        }
+            var builder = new NpgsqlConnectionStringBuilder(masterConnectionString)
+            {
+                Database = organization.DatabaseName,
+                MaxPoolSize = MaxPoolSize,
+                ConnectionIdleLifetime = 60,
+            };
+            if (organization.AppPassword is { } password)
+            {
+                builder.Username = AppRole(organization.DatabaseName);
+                builder.Password = secrets.UnprotectPassword(organization.Id, password);
+            }
 
-        return builder.ConnectionString;
+            return builder.ConnectionString;
+        });
     }
 
     /// <summary>

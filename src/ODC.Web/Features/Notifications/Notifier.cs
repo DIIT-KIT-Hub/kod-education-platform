@@ -122,21 +122,14 @@ internal sealed partial class Notifier(
     {
         try
         {
-            var changed = false;
             var moment = timeProvider.GetUtcNow();
-            await across.EachAsync(
-                userId,
-                async other =>
-                {
-                    var unread = await other.Notifications.Where(n => n.UserId == userId && n.EntityId == entityId && n.ReadAt == null).ToListAsync(cancellationToken);
-                    if (unread.Count > 0)
-                    {
-                        unread.ForEach(n => n.MarkRead(moment));
-                        await other.SaveChangesAsync(cancellationToken);
-                        changed = true;
-                    }
-                },
-                cancellationToken);
+            var here = organization.Current;
+            var changed = here is not null && await MarkReadInAsync(db, userId, entityId, moment, cancellationToken);
+            if (!changed && await across.HomeOfAsync(userId, cancellationToken) is { } home && home.Id != here?.Id)
+            {
+                await across.RunInAsync(home, async services => changed = await MarkReadInAsync(services.GetRequiredService<OrganizationDbContext>(), userId, entityId, moment, cancellationToken));
+            }
+
             if (changed)
             {
                 var counts = await across.GatherAsync(userId, other => other.Notifications.CountAsync(n => n.UserId == userId && n.ReadAt == null, cancellationToken), cancellationToken);
@@ -169,6 +162,28 @@ internal sealed partial class Notifier(
     /// <param name="exception">The failure.</param>
     [LoggerMessage(Level = LogLevel.Debug, Message = "Notifications about {EntityId} were not marked read")]
     private static partial void LogMarkReadFailed(ILogger logger, Guid entityId, Exception exception);
+
+    /// <summary>
+    /// Marks a user's unread notifications about something read in one organization's database.
+    /// </summary>
+    /// <param name="target">The organization's database.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="entityId">What they concern.</param>
+    /// <param name="moment">When.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether any was marked.</returns>
+    private static async Task<bool> MarkReadInAsync(OrganizationDbContext target, Guid userId, Guid entityId, DateTimeOffset moment, CancellationToken cancellationToken)
+    {
+        var unread = await target.Notifications.Where(n => n.UserId == userId && n.EntityId == entityId && n.ReadAt == null).ToListAsync(cancellationToken);
+        if (unread.Count == 0)
+        {
+            return false;
+        }
+
+        unread.ForEach(n => n.MarkRead(moment));
+        await target.SaveChangesAsync(cancellationToken);
+        return true;
+    }
 
     /// <summary>
     /// Sends saved notifications to the pages of their recipients with their unread counts in all their organizations

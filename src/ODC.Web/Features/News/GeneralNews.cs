@@ -30,22 +30,33 @@ internal sealed class GeneralNews(MasterDbContext master, OrganizationContext or
         ArgumentNullException.ThrowIfNull(organizations);
         ArgumentNullException.ThrowIfNull(scopes);
         var wanted = new Dictionary<Guid, GeneralArticle>();
-        foreach (var other in organizations.Where(static o => o.IsActive))
+        var unread = new HashSet<Guid>();
+        foreach (var other in organizations)
         {
-            var published = await scopes.RunAsync(other, services => services.GetRequiredService<OrganizationDbContext>().NewsArticles.AsNoTracking()
-                .Where(static a => a.OrganizationId == null && a.PublishedAt != null)
-                .Select(static a => new { a.Id, PublishedAt = a.PublishedAt!.Value })
-                .ToListAsync(cancellationToken));
-            foreach (var article in published)
+            var (done, published) = await scopes.TryRunAsync(
+                other,
+                services => services.GetRequiredService<OrganizationDbContext>().NewsArticles.AsNoTracking()
+                    .Where(static a => a.OrganizationId == null && a.PublishedAt != null)
+                    .Select(a => new GeneralArticle(a.Id, other.Id, a.PublishedAt!.Value))
+                    .ToListAsync(cancellationToken),
+                cancellationToken);
+            if (!done)
             {
-                wanted[article.Id] = new GeneralArticle(article.Id, other.Id, article.PublishedAt);
+                unread.Add(other.Id);
+                continue;
+            }
+
+            foreach (var article in published!)
+            {
+                wanted[article.ArticleId] = article;
             }
         }
 
         var existing = await master.GeneralArticles.ToListAsync(cancellationToken);
 
-        // A suspended organization's database is locked: its news stay in the index as they were (the list skips them).
-        var locked = organizations.Where(static o => !o.IsActive).Select(static o => o.Id).ToHashSet();
+        // A suspended organization's database is locked, and one that is behind or down could not be read: their news
+        // stay in the index as they were (the list skips organizations that are not ready).
+        var locked = unread;
         foreach (var entry in existing.Where(e => locked.Contains(e.OrganizationId)))
         {
             wanted[entry.ArticleId] = new GeneralArticle(entry.ArticleId, entry.OrganizationId, entry.PublishedAt);
@@ -115,13 +126,16 @@ internal sealed class GeneralNews(MasterDbContext master, OrganizationContext or
         var result = new List<Gathered<T>>();
         foreach (var group in entries.GroupBy(static e => e.OrganizationId))
         {
-            if (await registry.FindAsync(group.Key, cancellationToken) is not { IsActive: true } other)
+            if (await registry.FindAsync(group.Key, cancellationToken) is not { } other)
             {
                 continue;
             }
 
             var ids = group.Select(static e => e.ArticleId).ToList();
-            result.Add(new Gathered<T>(other, await scopes.RunAsync(other, services => read(services.GetRequiredService<OrganizationDbContext>(), ids))));
+            if (await scopes.TryRunAsync(other, services => read(services.GetRequiredService<OrganizationDbContext>(), ids), cancellationToken) is (true, var value))
+            {
+                result.Add(new Gathered<T>(other, value!));
+            }
         }
 
         return result;

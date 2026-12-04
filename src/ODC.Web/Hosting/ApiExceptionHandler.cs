@@ -35,10 +35,11 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
             BadHttpRequestException bad => (bad.StatusCode, Texts.T("Некоректний запит.")),
             UnauthorizedAccessException => (StatusCodes.Status403Forbidden, Texts.T("Недостатньо прав для виконання дії.")),
             NoOrganizationException => (StatusCodes.Status409Conflict, Texts.T("Оберіть організацію: Ви не працюєте в жодній.")),
+            OrganizationUnavailableException => (StatusCodes.Status503ServiceUnavailable, Texts.T("Одна з організацій зараз недоступна, тож зміну не перевірено в усіх. Спробуйте пізніше.")),
             _ => (StatusCodes.Status500InternalServerError, Texts.T("Сталася внутрішня помилка. Спробуйте пізніше.")),
         };
 
-        if (status >= StatusCodes.Status500InternalServerError)
+        if (status >= StatusCodes.Status500InternalServerError && exception is not OrganizationUnavailableException)
         {
             LogUnhandled(logger, httpContext.Request.Path, exception);
         }
@@ -47,6 +48,10 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
         if (exception is NoOrganizationException)
         {
             problem.Extensions["code"] = "no_organization";
+        }
+        else if (exception is OrganizationUnavailableException)
+        {
+            problem.Extensions["code"] = "organization_unavailable";
         }
         else if (invalidText)
         {

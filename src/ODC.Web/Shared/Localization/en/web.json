@@ -90,5 +90,6 @@
   "Аркуш завеликий: дозволено до {0} рядків і {1} стовпців (перевірте, чи немає даних у далеких клітинках).": "The sheet is too large: up to {0} rows and {1} columns are allowed (check for data in distant cells).",
   "Книга Excel розпаковується в надто великий обсяг даних.": "The Excel workbook unpacks into too much data.",
   "Вміст файлу «{0}» не відповідає його типу. Перевірте, що файл не пошкоджений і має правильне розширення.": "The content of the file “{0}” does not match its type. Check that the file is not damaged and has the right extension.",
-  "Запит містить недопустимі символи.": "The request contains characters that are not allowed."
+  "Запит містить недопустимі символи.": "The request contains characters that are not allowed.",
+  "Одна з організацій зараз недоступна, тож зміну не перевірено в усіх. Спробуйте пізніше.": "One of the organizations is unavailable right now, so the change could not be checked in all of them. Try again later."
 }

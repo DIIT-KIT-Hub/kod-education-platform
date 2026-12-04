@@ -96,7 +96,9 @@ public static class RenameChat                                   // Features/Cha
   raise further events (a few rounds at most). Events are in-process and not stored: no outbox — a crash between the
   save and the reaction loses a notification, which is acceptable here.
 - Current events: `DocumentSigningProgressed`, `TicketSubmitted`/`TicketCommented`/`TicketStatusChanged`/
-  `TicketAssigned`, `ChatMessagesPosted`, `NewsCommentPosted`, `ItemSeen`, `LeftOrganization`. Reactions:
+  `TicketAssigned`, `ChatMessagesPosted`, `NewsCommentPosted`, `ItemSeen`, `LeftOrganization`, `GuestsAdmitted`
+  (reaction `Infrastructure/Tenancy/GuestAdmission`: the participations of people of other organizations, written only
+  after the change that admitted them was saved). Reactions:
   `Features/Notifications/Reactions/*` (notifications), `TicketMail` (e-mail to the handlers of requests) and
   `ChatOffboarding` (a person who left the organization leaves its group chats). No feature references
   `Features.Notifications`.
@@ -116,8 +118,10 @@ public static class RenameChat                                   // Features/Cha
 - Secrets at rest go through Data Protection (application `ODC`, purposes `ODC.*`); keys live in the database and are
   protected by a certificate (required in production; `DataProtection:PreviousCertificates` during a rotation) or,
   elsewhere, DPAPI. Identity changes go through `UserManager` (validators, security stamp); never write `PasswordHash`. Accounts are created without a password (`IIdentityService.CreateAsync`), resets remove it.
-- Side effects after the save: domain events (notifications, mail), `IEmailOutbox.Enqueue` (queued, sent in the
-  background; check `outbox.IsEnabled`), `IAuditLogger`. E-mails: `EmailLayout.InLanguage(recipient.Language, …)` so
+- Side effects after the save: domain events (notifications, mail), `IEmailOutbox.Enqueue` (queued, stored encrypted in
+  the master table `email_outbox` and sent in the background with retries; check `outbox.IsEnabled`), `IAuditLogger`.
+  A concurrent write of the same unique key is a race, not a failure: `DatabaseErrors.IsUniqueViolation` / `IsRace`,
+  read again and retry (`Memberships`). E-mails: `EmailLayout.InLanguage(recipient.Language, …)` so
   texts follow the recipient; never secrets or codes in the subject; addresses are never logged.
 
 ## Other rules

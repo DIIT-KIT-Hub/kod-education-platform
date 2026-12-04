@@ -9,9 +9,13 @@ namespace ODC.Web.Infrastructure.Tenancy;
 /// organization's database, catalogs, positions) works as in a request of that organization. Inside a request (a list
 /// gathered from the person's organizations) the person acts there with their own access and permissions there, never
 /// with those of the request's organization; the server's own work (seeding, background services) acts as the system.
+/// Work that walks several organizations uses <see cref="TryRunAsync{T}"/>: one organization whose database is down or
+/// behind never stops the others.
 /// </summary>
 /// <param name="scopes">Creates the scopes.</param>
-public sealed class OrganizationScopes(IServiceScopeFactory scopes)
+/// <param name="schema">Tells which organizations are ready.</param>
+/// <param name="logger">The logger.</param>
+public sealed partial class OrganizationScopes(IServiceScopeFactory scopes, OrganizationSchema schema, ILogger<OrganizationScopes> logger)
 {
     /// <summary>
     /// Runs work in an organization.
@@ -43,6 +47,34 @@ public sealed class OrganizationScopes(IServiceScopeFactory scopes)
     }
 
     /// <summary>
+    /// Runs work in an organization when it is ready (<see cref="OrganizationSchema.IsReady"/>); a failure is logged and
+    /// leaves that organization out instead of failing the caller. Cancellation of the caller still throws.
+    /// </summary>
+    /// <typeparam name="T">The result type.</typeparam>
+    /// <param name="organization">The organization.</param>
+    /// <param name="work">The work, given the scope's services.</param>
+    /// <param name="cancellationToken">The caller's cancellation token.</param>
+    /// <returns>Whether the work ran, and its result.</returns>
+    public async Task<(bool Done, T? Value)> TryRunAsync<T>(Organization organization, Func<IServiceProvider, Task<T>> work, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        if (!schema.IsReady(organization))
+        {
+            return (false, default);
+        }
+
+        try
+        {
+            return (true, await RunAsync(organization, work));
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            LogLeftOut(logger, organization.Code, exception);
+            return (false, default);
+        }
+    }
+
+    /// <summary>
     /// Runs work in an organization.
     /// </summary>
     /// <param name="organization">The organization.</param>
@@ -57,4 +89,13 @@ public sealed class OrganizationScopes(IServiceScopeFactory scopes)
             return true;
         });
     }
+
+    /// <summary>
+    /// Logs an organization left out of work across organizations.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="code">The organization's code.</param>
+    /// <param name="exception">The failure.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Organization {Code} was left out of work across organizations")]
+    private static partial void LogLeftOut(ILogger logger, string code, Exception exception);
 }
