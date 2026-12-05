@@ -1,0 +1,208 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.Pkcs;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Extensions.Options;
+using ODC.Modules.Documents.Signing;
+using ODC.Platform.Shared.Signatures;
+
+namespace ODC.UnitTests.Modules.Documents;
+
+/// <summary>
+/// The server's verification of the national algorithms through the vendor's IIT library (the modules shipped in
+/// <c>src/ODC.Web/Native/iit</c>): the library starts with the CA certificates of the trust list in a store of its own,
+/// a certificate that is not issued by a listed CA or names servers outside the providers never reaches it, and one
+/// that only imitates a listed CA is refused by it. A real signature of the national algorithms needs a qualified key:
+/// that one is checked with a real key (the README of the modules).
+/// </summary>
+public sealed class IitSignatureVerifierTests : IDisposable
+{
+    /// <summary>
+    /// The document every test signs.
+    /// </summary>
+    private static readonly byte[] Document = Encoding.UTF8.GetBytes("Наказ № 1 про організацію документообігу");
+
+    /// <summary>
+    /// The content root (the trust list copy, the library's store).
+    /// </summary>
+    private readonly TemporaryFolder _folder = new();
+
+    /// <summary>
+    /// The certification authority of the tests (not on the trust list).
+    /// </summary>
+    private readonly TestAuthority _authority = new();
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="IitSignatureVerifierTests"/> class with the bundled trust list.
+    /// </summary>
+    public IitSignatureVerifierTests()
+    {
+        var bundled = Directory.CreateDirectory(Path.Combine(_folder.Path, "wwwroot", "lib", "eusign", "data")).FullName;
+        File.Copy(Bundled("CAs.json"), Path.Combine(bundled, "CAs.json"));
+        File.Copy(Bundled("CACertificates.p7b"), Path.Combine(bundled, "CACertificates.p7b"));
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _authority.Dispose();
+        _folder.Dispose();
+    }
+
+    [Fact]
+    public void The_library_starts_with_the_trust_list_and_refuses_a_certificate_that_only_imitates_a_listed_authority()
+    {
+        var verifier = Verifier(new IitOptions());
+
+        var (configured, ready, detail) = verifier.State();
+        Assert.True(ready, detail);
+        Assert.True(configured);
+        Assert.Contains("CA certificates in the store", detail, StringComparison.Ordinal);
+        Assert.Equal(new NationalSignatureState(true, true, detail), verifier.Describe());
+
+        using var imitation = Imitation(ProviderHost());
+        var refused = verifier.Verify(Sign(imitation), Document, imitation);
+        Assert.True(refused is NationalSignatureResult.Invalid or NationalSignatureResult.Untrusted, $"{refused}");
+        Assert.Equal(NationalSignatureResult.Invalid, verifier.Verify([1, 2, 3], Document, imitation));
+
+        // The store is filled once per trust list, in one folder of this process.
+        Assert.True(verifier.State().Ready);
+        Assert.Single(Directory.GetDirectories(Path.Combine(_folder.Path, "iit", $"p{System.Environment.ProcessId}")));
+    }
+
+    [Fact]
+    public void A_certificate_of_another_authority_or_naming_other_servers_never_reaches_the_library()
+    {
+        var verifier = Verifier(new IitOptions { Enabled = false });
+        using var stranger = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович"), DateTimeOffset.UtcNow.AddYears(-1), DateTimeOffset.UtcNow.AddYears(1));
+        using var elsewhere = Imitation("ocsp.example.org");
+        using var listed = Imitation(ProviderHost());
+
+        Assert.Equal(NationalSignatureResult.Untrusted, verifier.Verify(Sign(stranger), Document, stranger));
+        Assert.Equal(NationalSignatureResult.Untrusted, verifier.Verify(Sign(elsewhere), Document, elsewhere));
+
+        // A certificate the library would be asked about, with the library turned off.
+        Assert.Equal(NationalSignatureResult.Unavailable, verifier.Verify(Sign(listed), Document, listed));
+        Assert.Equal(new NationalSignatureState(false, true, "Signing:Iit:Enabled is off"), verifier.Describe());
+        Assert.Equal((false, false, "Signing:Iit:Enabled is off"), verifier.State());
+    }
+
+    [Fact]
+    public void Without_the_modules_of_the_library_nothing_starts()
+    {
+        var (_, ready, detail) = Verifier(new IitOptions { LibraryPath = "missing", Required = false }).State();
+
+        Assert.False(ready);
+        Assert.Contains($"{IitLibrary.FileName} is not in", detail, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(IitLibrary.ErrorBadSignature, NationalSignatureResult.Invalid)]
+    [InlineData(IitLibrary.ErrorMalformed, NationalSignatureResult.Invalid)]
+    [InlineData(IitLibrary.ErrorBadCertificate, NationalSignatureResult.Untrusted)]
+    [InlineData(IitLibrary.ErrorCertificateNotFound, NationalSignatureResult.Untrusted)]
+    [InlineData(IitLibrary.ErrorInvalidCertificateTime, NationalSignatureResult.Untrusted)]
+    [InlineData(IitLibrary.ErrorCertificateInCrl, NationalSignatureResult.Revoked)]
+    [InlineData(IitLibrary.ErrorCertificateBadByOcsp, NationalSignatureResult.Revoked)]
+    [InlineData(0x0051, NationalSignatureResult.RevocationUnknown)]
+    [InlineData(0x000D, NationalSignatureResult.RevocationUnknown)]
+    [InlineData(0x0001, NationalSignatureResult.Unavailable)]
+    public void Each_error_of_the_library_has_its_meaning(int error, NationalSignatureResult meaning)
+        => Assert.Equal(meaning, IitSignatureVerifier.Outcome(error));
+
+    [Theory]
+    [InlineData("00 1A 2B", "1a2b", true)]
+    [InlineData("1A2B", "001A2B", true)]
+    [InlineData("1A2B", "1A2C", false)]
+    [InlineData("", "", false)]
+    public void Serial_numbers_are_compared_as_numbers(string library, string certificate, bool same)
+        => Assert.Equal(same, IitSignatureVerifier.SameSerial(library, certificate));
+
+    [Fact]
+    public void Only_the_signers_certificate_stays_in_the_signature_given_to_the_library()
+    {
+        using var signer = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович"), DateTimeOffset.UtcNow.AddYears(-1), DateTimeOffset.UtcNow.AddYears(1));
+        var cms = new SignedCms(new ContentInfo(Document), detached: true);
+        cms.ComputeSignature(new CmsSigner(signer) { IncludeOption = X509IncludeOption.EndCertOnly });
+        cms.AddCertificate(_authority.Root);
+
+        var stripped = new SignedCms();
+        stripped.Decode(IitSignatureVerifier.OnlySigner(cms.Encode(), signer)!);
+
+        Assert.Equal([signer.Thumbprint], stripped.Certificates.Select(static c => c.Thumbprint));
+        Assert.Null(IitSignatureVerifier.OnlySigner([1, 2, 3], signer));
+    }
+
+    /// <summary>
+    /// The path of a file of the bundled trust list copied next to the tests.
+    /// </summary>
+    /// <param name="name">The file name.</param>
+    /// <returns>The path.</returns>
+    private static string Bundled(string name) => Path.Combine(AppContext.BaseDirectory, "TrustList", name);
+
+    /// <summary>
+    /// The host of the OCSP server of the first provider of the bundled list.
+    /// </summary>
+    /// <returns>The host.</returns>
+    private static string ProviderHost()
+    {
+        using var providers = JsonDocument.Parse(File.ReadAllBytes(Bundled("CAs.json")));
+        var address = providers.RootElement.EnumerateArray().Select(static p => p.TryGetProperty("ocspAccessPointAddress", out var a) ? a.GetString() : null).First(static a => !string.IsNullOrEmpty(a))!;
+        return address.Split('/')[0];
+    }
+
+    /// <summary>
+    /// A CA certificate of the bundled list that names its key.
+    /// </summary>
+    /// <returns>The certificate.</returns>
+    private static X509Certificate2 ListedAuthority()
+    {
+        var bundle = new SignedCms();
+        bundle.Decode(File.ReadAllBytes(Bundled("CACertificates.p7b")));
+        return bundle.Certificates.First(static c => c.Extensions.OfType<X509SubjectKeyIdentifierExtension>().Any());
+    }
+
+    /// <summary>
+    /// A certificate of the signer that names a listed CA as its issuer (its name and key identifier) and an OCSP server,
+    /// but is signed by a key of its own.
+    /// </summary>
+    /// <param name="ocspHost">The host of the OCSP server it names.</param>
+    /// <returns>The certificate with its private key.</returns>
+    private static X509Certificate2 Imitation(string ocspHost)
+    {
+        var authority = ListedAuthority();
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var request = new CertificateRequest(TestAuthority.Person("Шевченко", "Тарас Григорович"), key, HashAlgorithmName.SHA256);
+        request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.NonRepudiation, true));
+        request.CertificateExtensions.Add(X509AuthorityKeyIdentifierExtension.CreateFromSubjectKeyIdentifier(authority.Extensions.OfType<X509SubjectKeyIdentifierExtension>().First()));
+        request.CertificateExtensions.Add(new X509AuthorityInformationAccessExtension([$"http://{ocspHost}/services/ocsp/"], null));
+        using var issued = request.Create(authority.SubjectName, X509SignatureGenerator.CreateForECDsa(key), DateTimeOffset.UtcNow.AddYears(-1), DateTimeOffset.UtcNow.AddYears(1), [1, 2, 3, 4]);
+        return issued.CopyWithPrivateKey(key);
+    }
+
+    /// <summary>
+    /// A detached CMS signature of the document.
+    /// </summary>
+    /// <param name="certificate">The signer's certificate with its key.</param>
+    /// <returns>The signature.</returns>
+    private static byte[] Sign(X509Certificate2 certificate)
+    {
+        var cms = new SignedCms(new ContentInfo(Document), detached: true);
+        cms.ComputeSignature(new CmsSigner(certificate) { DigestAlgorithm = new Oid("2.16.840.1.101.3.4.2.1"), IncludeOption = X509IncludeOption.EndCertOnly });
+        return cms.Encode();
+    }
+
+    /// <summary>
+    /// A verifier on the test folder with the bundled trust list, no revocation check and no download.
+    /// </summary>
+    /// <param name="iit">The settings of the library.</param>
+    /// <returns>The verifier.</returns>
+    private IitSignatureVerifier Verifier(IitOptions iit)
+    {
+        iit.StorePath = "iit";
+        var options = Options.Create(new SigningOptions { CheckRevocation = false, Iit = iit, TrustList = { CacheFolder = "cache", RefreshInterval = TimeSpan.Zero } });
+        var environment = new WebEnvironment(_folder.Path);
+        return new IitSignatureVerifier(new TrustListStore(environment, options, new RecordingLogger<TrustListStore>()), options, environment, new RecordingLogger<IitSignatureVerifier>());
+    }
+}

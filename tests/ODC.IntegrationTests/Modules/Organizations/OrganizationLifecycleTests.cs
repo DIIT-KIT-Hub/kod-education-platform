@@ -1,10 +1,12 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using ODC.Modules.Organizations;
 using ODC.Modules.People.Audit;
+using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Audit;
@@ -262,6 +264,46 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task An_interrupted_rotation_of_the_passwords_is_settled_by_the_passwords_the_roles_accept()
+    {
+        app.RequireServer();
+        using var admin = await app.Accounts.AdminAsync();
+        var (id, code) = await CreateOrganizationAsync(admin);
+        var owner = $"Owner-{Guid.NewGuid():N}";
+        var application = $"App-{Guid.NewGuid():N}";
+
+        var (abandoned, keptCurrent, completed, madeCurrent, nothingLeft) = await app.InScopeAsync(async services =>
+        {
+            var master = services.GetRequiredService<MasterDbContext>();
+            var secrets = services.GetRequiredService<OrganizationSecrets>();
+            var provisioning = services.GetRequiredService<OrganizationProvisioning>();
+            var organization = await master.Organizations.SingleAsync(o => o.Id == id, TestContext.Current.CancellationToken);
+            var current = organization.OwnerPassword;
+
+            // Interrupted before the roles changed: the new passwords are forgotten.
+            organization.BeginPasswordChange(secrets.ProtectPassword(id, $"Never-{Guid.NewGuid():N}"), secrets.ProtectPassword(id, $"Never-{Guid.NewGuid():N}"));
+            await master.SaveChangesAsync(TestContext.Current.CancellationToken);
+            var abandoned = await provisioning.SettlePasswordChangeAsync(organization, TestContext.Current.CancellationToken);
+            var keptCurrent = organization.PendingOwnerPassword is null && organization.OwnerPassword == current;
+
+            // Interrupted after the roles changed: the new passwords become the current ones.
+            organization.BeginPasswordChange(secrets.ProtectPassword(id, owner), secrets.ProtectPassword(id, application));
+            await master.SaveChangesAsync(TestContext.Current.CancellationToken);
+            await services.GetRequiredService<OrganizationDatabaseAdmin>().ChangePasswordsAsync(organization, owner, application, TestContext.Current.CancellationToken);
+            var completed = await provisioning.SettlePasswordChangeAsync(organization, TestContext.Current.CancellationToken);
+            var madeCurrent = organization.PendingOwnerPassword is null && secrets.UnprotectPassword(id, organization.OwnerPassword!) == owner;
+            return (abandoned, keptCurrent, completed, madeCurrent, !await provisioning.SettlePasswordChangeAsync(organization, TestContext.Current.CancellationToken));
+        });
+
+        Assert.True(abandoned && keptCurrent, "a rotation the roles never saw is forgotten");
+        Assert.True(completed && madeCurrent, "a rotation the roles took is completed");
+        Assert.True(nothingLeft, "nothing is left to settle");
+        app.Services.GetRequiredService<OrganizationRegistry>().Invalidate();
+        using var open = await admin.GetAsync($"/o/{code}/api/v1/organization-units");
+        Assert.Equal(HttpStatusCode.OK, open.StatusCode);
+    }
+
+    [Fact]
     public async Task One_organization_is_restored_from_its_backup_and_another_stays_as_it_was()
     {
         app.RequireServer();
@@ -306,6 +348,11 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         }
 
         await Assert.ThrowsAnyAsync<Exception>(() => backups.RestoreAsync(organization, damaged, TestContext.Current.CancellationToken));
+
+        // A backup of another organization is refused before anything changes.
+        var foreign = await backups.BackupAsync((await registry.FindByCodeAsync("FUND", TestContext.Current.CancellationToken))!, TestContext.Current.CancellationToken);
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => backups.RestoreAsync(organization, foreign, TestContext.Current.CancellationToken));
+        Assert.Equal($"The backup is of the organization FUND, not of {code}.", refused.Message);
 
         var manifest = await backups.RestoreAsync(organization, folder, TestContext.Current.CancellationToken);
         Assert.Equal(id, manifest.OrganizationId);

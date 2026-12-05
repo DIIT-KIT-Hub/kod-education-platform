@@ -1,8 +1,5 @@
 using System.Net;
 using System.Text;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.Extensions.FileProviders;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Signing;
 
@@ -161,7 +158,7 @@ public sealed class TrustListRefreshTests : IDisposable
     /// <param name="logger">The logger, if the test reads it.</param>
     /// <returns>The store.</returns>
     private TrustListStore Store(RecordingLogger<TrustListStore>? logger = null)
-        => new(new Environment(_folder.Path), Options.Create(_options), logger ?? new RecordingLogger<TrustListStore>());
+        => new(new WebEnvironment(_folder.Path), Options.Create(_options), logger ?? new RecordingLogger<TrustListStore>());
 
     /// <summary>
     /// Runs the refresh once (its first round starts at once) until it logged the outcome.
@@ -189,31 +186,6 @@ public sealed class TrustListRefreshTests : IDisposable
         await Eventually.UntilAsync(() => logger.Messages.Any(m => m.StartsWith(outcome, StringComparison.Ordinal)), TimeSpan.FromSeconds(10), outcome);
         await service.StopAsync(TestContext.Current.CancellationToken);
         return requests;
-    }
-
-    /// <summary>
-    /// A web host environment on the test folder.
-    /// </summary>
-    /// <param name="root">The content root.</param>
-    private sealed class Environment(string root) : IWebHostEnvironment
-    {
-        /// <inheritdoc />
-        public string WebRootPath { get; set; } = Path.Combine(root, "wwwroot");
-
-        /// <inheritdoc />
-        public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
-
-        /// <inheritdoc />
-        public string ApplicationName { get; set; } = "ODC.Web";
-
-        /// <inheritdoc />
-        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
-
-        /// <inheritdoc />
-        public string ContentRootPath { get; set; } = root;
-
-        /// <inheritdoc />
-        public string EnvironmentName { get; set; } = "Development";
     }
 
     /// <summary>
@@ -245,49 +217,5 @@ public sealed class TrustListRefreshTests : IDisposable
     {
         /// <inheritdoc />
         public override bool CanSeek => false;
-    }
-
-    /// <summary>
-    /// A logger that keeps the formatted messages.
-    /// </summary>
-    /// <typeparam name="T">The category.</typeparam>
-    private sealed class RecordingLogger<T> : ILogger<T>
-    {
-        /// <summary>
-        /// The messages written so far.
-        /// </summary>
-        private readonly List<string> _messages = [];
-
-        /// <summary>
-        /// Gets a copy of the messages written so far.
-        /// </summary>
-        public IReadOnlyList<string> Messages
-        {
-            get
-            {
-                lock (_messages)
-                {
-                    return [.. _messages];
-                }
-            }
-        }
-
-        /// <inheritdoc />
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull
-            => null;
-
-        /// <inheritdoc />
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        /// <inheritdoc />
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            ArgumentNullException.ThrowIfNull(formatter);
-            lock (_messages)
-            {
-                _messages.Add(formatter(state, exception));
-            }
-        }
     }
 }
