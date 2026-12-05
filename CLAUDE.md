@@ -390,7 +390,7 @@ e-mail is configured.
   nonce of its own: the right code records the SHA-256 of that nonce, and only that browser sees the password step and
   may set the password (another browser holding a ticket of the same request gets `activation_expired`). Codes of one
   address are issued one at a time (`pg_advisory_xact_lock` inside a transaction). Only the newest row of an address is valid;
-  rows go away after the password is set and, at the latest, a day later (`RefreshTokenCleanupService`).
+  rows go away after the password is set and, at the latest, a day later (`ActivationCleanupService`).
 - No enumeration: a row is written for **every** valid address (no e-mail and no matching code when there is no active
   account awaiting activation), so answers, limits and timing match (`MinimumRequestDuration` pads the request).
 - Limits in `ActivationOptions` (`Authentication:Activation`): code 10 min, password step 15 min, 5 wrong codes, 60 s

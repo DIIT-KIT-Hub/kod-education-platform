@@ -14,16 +14,12 @@ using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Identity.Authentication;
 using ODC.Web.Infrastructure.Identity.Tokens;
 using ODC.Web.Infrastructure.Tenancy;
-using ODC.Web.Modules.Communication.Chats;
-using ODC.Web.Modules.Documents.Signing;
-using ODC.Web.Modules.Identity.Auth.Activation;
-using ODC.Web.Modules.Notifications;
 using ODC.Web.Realtime;
 using ODC.Web.Security;
 using ODC.Web.Shared;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Localization;
-using ODC.Web.Shared.Signatures;
+using ODC.Web.Shared.Realtime;
 
 namespace ODC.Web.Hosting;
 
@@ -58,8 +54,7 @@ internal static class WebServiceCollectionExtensions
             // Hub messages carry the same DTOs as the REST API: the same JSON conventions.
             services.AddSignalR(static options => options.AddFilter<OrganizationHubFilter>()).AddJsonProtocol(static options => ConfigureJson(options.PayloadSerializerOptions));
             services.AddSingleton<IUserIdProvider, SubjectUserIdProvider>();
-            services.AddSingleton<IChatEvents, LiveChatEvents>();
-            services.AddSingleton<INotificationEvents, LiveNotificationEvents>();
+            services.AddSingleton<ILiveMessages, LiveMessages>();
 
             services.AddJwtAuthentication();
             services.AddPermissionAuthorization();
@@ -90,30 +85,6 @@ internal static class WebServiceCollectionExtensions
             services.AddScoped<ICurrentUser>(static sp => sp.GetRequiredService<CurrentUser>());
 
             services.Configure<SpaOptions>(configuration.GetSection(SpaOptions.SectionName));
-            services.Configure<SigningOptions>(configuration.GetSection(SigningOptions.SectionName));
-            services.AddHttpClient(EuSignProxyEndpoint.HttpClientName, static (sp, client) =>
-                {
-                    var seconds = sp.GetRequiredService<IOptions<SigningOptions>>().Value.ProxyTimeoutSeconds;
-                    client.Timeout = TimeSpan.FromSeconds(Math.Clamp(seconds, 5, 60));
-                })
-                .ConfigurePrimaryHttpMessageHandler(static () => new SocketsHttpHandler
-                {
-                    AllowAutoRedirect = false,
-                    AutomaticDecompression = DecompressionMethods.None,
-                    PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-                    UseCookies = false,
-                    UseProxy = false,
-                    ConnectCallback = PublicAddresses.ConnectAsync,
-                });
-
-            services.AddSingleton<TrustListStore>();
-            services.AddSingleton<ICertificateTrust, QualifiedCertificateTrust>();
-            services.AddSingleton<IitSignatureVerifier>();
-            services.AddSingleton<INationalSignatures>(static provider => provider.GetRequiredService<IitSignatureVerifier>());
-            services.AddHostedService<TrustListRefreshService>();
-            services.AddHttpClient(TrustListRefreshService.HttpClientName, static client => client.Timeout = TimeSpan.FromMinutes(2))
-                .ConfigurePrimaryHttpMessageHandler(static () => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
-
             services.AddRequestLocalization(static options =>
             {
                 var cultures = Languages.All.Select(Languages.CultureOf).ToArray();
@@ -184,8 +155,9 @@ internal static class WebServiceCollectionExtensions
         }
 
         /// <summary>
-        /// Adds rate limits: account forms (brute force), the REST API and the signing relay; the numbers come from the
-        /// section <c>RateLimits</c> (<see cref="RateLimitOptions"/>).
+        /// Adds rate limits: account forms (brute force), the REST API and the people search (the modules add their own
+        /// policies: activation, the signing relay); the numbers come from the section <c>RateLimits</c>
+        /// (<see cref="RateLimitOptions"/>).
         /// </summary>
         /// <param name="configuration">The configuration.</param>
         /// <returns>The service collection.</returns>
@@ -227,22 +199,11 @@ internal static class WebServiceCollectionExtensions
                     return RateLimitPartition.GetNoLimiter("none");
                 });
 
-                // Activation codes: per address the database limits them; per client this stops sweeps over many addresses.
-                options.AddPolicy(ActivationApi.RateLimitPolicy, context =>
-                    RateLimitPartition.GetFixedWindowLimiter(
-                        $"activation:{ClientAddress.Key(context.Connection.RemoteIpAddress)}",
-                        _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.Activation, Window = TimeSpan.FromMinutes(10) }));
-
                 // The pickers that find people of other organizations: per person, so nobody walks the addresses.
                 options.AddPolicy(ExternalParticipants.SearchLimit, context =>
                     RateLimitPartition.GetFixedWindowLimiter(
                         $"people-search:{context.User.UserId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress)}",
                         _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.PeopleSearch, Window = TimeSpan.FromMinutes(1) }));
-
-                options.AddPolicy(EuSignProxyEndpoint.RateLimitPolicy, context =>
-                    RateLimitPartition.GetFixedWindowLimiter(
-                        $"eusign:{context.User.UserId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress)}",
-                        _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.EuSignProxy, Window = TimeSpan.FromMinutes(1) }));
             });
 
             return services;

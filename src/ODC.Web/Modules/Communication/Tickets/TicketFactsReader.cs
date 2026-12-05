@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Modules.Communication.Contracts;
+using ODC.Web.Modules.Communication.Tickets.Persistence;
 
 namespace ODC.Web.Modules.Communication.Tickets;
 

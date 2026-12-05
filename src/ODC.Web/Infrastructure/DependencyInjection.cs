@@ -15,10 +15,6 @@ using ODC.Web.Infrastructure.Persistence.Seeding;
 using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Infrastructure.Text;
 using ODC.Web.Messaging;
-using ODC.Web.Modules.Documents;
-using ODC.Web.Modules.Documents.Signing;
-using ODC.Web.Modules.Identity.Auth.Activation;
-using ODC.Web.Modules.People.Users;
 using ODC.Web.Shared.Auditing;
 using ODC.Web.Shared.Domain.Users;
 using ODC.Web.Shared.Email;
@@ -129,17 +125,14 @@ public static class DependencyInjection
 
             services.Configure<SessionLifetimeOptions>(configuration.GetSection(SessionLifetimeOptions.SectionName));
             services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
-            services.Configure<ActivationOptions>(configuration.GetSection(ActivationOptions.SectionName));
             services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
             services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
             services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
 
-            services.AddScoped<IDocumentNumberGenerator, DocumentNumberGenerator>();
             services.AddScoped<IAuditLogger, AuditLogger>();
             services.AddScoped<DatabaseInitializer>();
             services.AddScoped<IFileStorage, LocalFileStorage>();
             services.AddSingleton<StorageUsage>();
-            services.AddSingleton<IUserSpreadsheet, UserSpreadsheet>();
             services.AddSingleton<IMarkdownRenderer, MarkdigRenderer>();
             services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
             services.AddSingleton<IImageProcessor, VipsImageProcessor>();
@@ -148,7 +141,6 @@ public static class DependencyInjection
             services.AddSingleton<EmailOutbox>();
             services.AddSingleton<IEmailOutbox>(static provider => provider.GetRequiredService<EmailOutbox>());
             services.AddHostedService<SmtpEmailSender>();
-            services.AddSingleton<ISignatureVerifier, DocumentSignatureVerifier>();
 
             return services;
         }
@@ -202,7 +194,6 @@ public static class DependencyInjection
             services.AddSingleton<JwtSigningKey>();
             services.AddSingleton<JwtTokenService>();
             services.AddSingleton<RefreshTokenStore>();
-            services.AddScoped<AccountActivationService>();
             services.AddHostedService<RefreshTokenCleanupService>();
 
             return services;

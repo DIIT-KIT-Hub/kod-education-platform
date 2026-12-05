@@ -19,7 +19,8 @@ public static class DependencyInjection
         /// <returns>The service collection.</returns>
         public IServiceCollection AddApplication()
         {
-            services.AddMessaging(typeof(DependencyInjection).Assembly);
+            ModuleCatalog.Use(ApplicationModules.All);
+            services.AddMessaging(ModuleCatalog.Assemblies);
             services.AddScoped<IPermissionResolver, PermissionResolver>();
             services.AddScoped<IAccessScope, AccessScope>();
             services.AddScoped<Catalog>();
@@ -27,7 +28,7 @@ public static class DependencyInjection
             services.AddScoped<AttachmentStore>();
             services.AddScoped<MediaLibrary>();
 
-            foreach (var module in ApplicationModules.All)
+            foreach (var module in ModuleCatalog.All)
             {
                 module.AddServices(services);
             }

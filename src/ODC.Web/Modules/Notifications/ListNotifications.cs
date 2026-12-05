@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Messaging;
+using ODC.Web.Modules.Notifications.Persistence;
 using ODC.Web.Security;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Paging;

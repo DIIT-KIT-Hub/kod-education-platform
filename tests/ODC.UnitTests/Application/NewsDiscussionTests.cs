@@ -2,6 +2,7 @@ using ODC.Web.Modules.Communication.Contracts;
 using ODC.Web.Modules.Communication.Media;
 using ODC.Web.Modules.Communication.News;
 using ODC.Web.Modules.Communication.News.Discussion;
+using ODC.Web.Modules.Communication.News.Persistence;
 using ODC.Web.Shared.Domain.Reactions;
 using ODC.Web.Shared.Files;
 using ODC.Web.Shared.Kernel;

@@ -4,6 +4,7 @@ using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
 using ODC.Web.Modules.Documents.Domain;
+using ODC.Web.Modules.Documents.Persistence;
 using ODC.Web.Modules.Notifications.Contracts;
 using ODC.Web.Security;
 using ODC.Web.Shared.Access;

@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using ODC.Web.Infrastructure.Persistence;
+using ODC.Web.Modules;
 
 namespace ODC.UnitTests.Architecture;
 
@@ -28,9 +29,6 @@ public sealed partial class DataOwnershipTests
     /// </summary>
     private static readonly Dictionary<(string File, string Set), string> PlatformReads = new()
     {
-        [("OrganizationProvisioning", "GeneralArticles")] = "deleting an organization removes its entries of the news index",
-        [("RefreshTokenCleanupService", "ActivationChallenges")] = "the sign-in cleanup also removes expired activation challenges",
-        [("DatabaseInitializer", "NewsArticles")] = "the demo data seeds news",
     };
 
     /// <summary>
@@ -86,14 +84,28 @@ public sealed partial class DataOwnershipTests
     }
 
     /// <summary>
-    /// Lists the sets of a context type with their owners.
+    /// Lists the sets of a context type with their owners: the platform's properties of the context and the modules'
+    /// extension properties (compiled to static <c>get_</c> methods taking the context).
     /// </summary>
     /// <param name="context">The context type.</param>
     /// <returns>The set names and owners.</returns>
     private static IEnumerable<(string Name, string Owner)> SetsOf(Type context)
         => context.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(static p => p.PropertyType.IsGenericType && p.PropertyType.GetGenericTypeDefinition() == typeof(DbSet<>))
-            .Select(static p => (p.Name, OwnerOf(p.PropertyType.GetGenericArguments()[0])));
+            .Where(static p => IsSet(p.PropertyType))
+            .Select(static p => (p.Name, OwnerOf(p.PropertyType.GetGenericArguments()[0])))
+            .Concat(ModuleCatalog.Assemblies
+                .SelectMany(static a => a.GetTypes())
+                .Where(static t => t is { IsAbstract: true, IsSealed: true })
+                .SelectMany(static t => t.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly))
+                .Where(m => m.Name.StartsWith("get_", StringComparison.Ordinal) && m.GetParameters() is [var receiver] && receiver.ParameterType == context && IsSet(m.ReturnType))
+                .Select(static m => (m.Name[4..], OwnerOf(m.ReturnType.GetGenericArguments()[0]))));
+
+    /// <summary>
+    /// Tells whether a type is a <see cref="DbSet{TEntity}"/>.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns><see langword="true"/> for a set.</returns>
+    private static bool IsSet(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(DbSet<>);
 
     /// <summary>
     /// Finds the owner of an entity: the module of its namespace, else the platform.

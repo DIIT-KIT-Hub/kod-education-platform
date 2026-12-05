@@ -6,8 +6,6 @@ using ODC.Web.Infrastructure.Identity;
 using ODC.Web.Infrastructure.Identity.Tokens;
 using ODC.Web.Infrastructure.Persistence.Seeding;
 using ODC.Web.Infrastructure.Tenancy;
-using ODC.Web.Modules.Documents.Signing;
-using ODC.Web.Modules.Identity.Auth.Activation;
 using ODC.Web.Shared.Email;
 
 namespace ODC.Web.Hosting;
@@ -34,17 +32,15 @@ public static class SettingsValidation
         services.AddSingleton<IValidateOptions<SeedOptions>, SeedSettings>();
         services.AddSingleton<IValidateOptions<SessionLifetimeOptions>, SessionSettings>();
 
-        // Every section: it must bind (a wrong time span or number stops the start, not a request) and keep its ranges.
+        // Every section of the platform (the modules check theirs): it must bind (a wrong time span or number stops the start, not a request) and keep its ranges.
         services.AddOptions<EmailOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SeedOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SessionLifetimeOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<OrganizationOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<PasswordSecurityOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<JwtOptions>().ValidateDataAnnotations().ValidateOnStart();
-        services.AddOptions<ActivationOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<StorageOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SpaOptions>().ValidateDataAnnotations().ValidateOnStart();
-        services.AddOptions<SigningOptions>().ValidateDataAnnotations().ValidateOnStart();
         return services;
     }
 

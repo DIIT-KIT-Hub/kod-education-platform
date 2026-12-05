@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace ODC.Web.Hosting;
+namespace ODC.Web.Security;
 
 /// <summary>
 /// The rate limits (section <c>RateLimits</c>): how many requests a client or a person may send in a window. The

@@ -4,9 +4,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using ODC.Web.Infrastructure.Files;
 using ODC.Web.Infrastructure.Tenancy;
-using ODC.Web.Modules.Communication.Contracts;
-using ODC.Web.Modules.Communication.News;
-using ODC.Web.Modules.Communication.News.Domain;
+using ODC.Web.Modules;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Organization;
 using ODC.Web.Shared.Domain.Tenancy;
@@ -19,7 +17,7 @@ namespace ODC.Web.Infrastructure.Persistence.Seeding;
 /// Applies the migrations of the master database and of every organization's database and creates the mandatory initial
 /// data: predefined roles and the default unit types (master database), the first organization (the registry and its own
 /// database) and the first administrator with the position there. Optionally creates demo data: a second organization
-/// (the charity fund), the structures, staff and news. Brings the organizations' copies of the members' accounts
+/// (the charity fund), the structures and staff; the modules seed theirs (<see cref="IModuleSeed"/>). Brings the organizations' copies of the members' accounts
 /// (<see cref="Member"/>) up to date on every start.
 /// </summary>
 /// <param name="db">The master database.</param>
@@ -34,6 +32,7 @@ namespace ODC.Web.Infrastructure.Persistence.Seeding;
 /// <param name="organizationOptions">The settings of the organizations' databases.</param>
 /// <param name="emailOptions">The e-mail settings (the address of the activation page).</param>
 /// <param name="timeProvider">The clock.</param>
+/// <param name="seeds">What the modules do at the start.</param>
 /// <param name="logger">The logger.</param>
 public sealed partial class DatabaseInitializer(
     MasterDbContext db,
@@ -48,6 +47,7 @@ public sealed partial class DatabaseInitializer(
     IOptions<OrganizationOptions> organizationOptions,
     IOptions<EmailOptions> emailOptions,
     TimeProvider timeProvider,
+    IEnumerable<IModuleSeed> seeds,
     ILogger<DatabaseInitializer> logger)
 {
     /// <summary>
@@ -151,12 +151,17 @@ public sealed partial class DatabaseInitializer(
                 var fund = await SeedDemoOrganizationAsync(types, cancellationToken);
                 var units = await SeedDemoUnitsAsync(root, fund, types, cancellationToken);
                 await SeedDemoStaffAsync(root, units, roles, cancellationToken);
-                await SeedDemoNewsAsync(root, fund, cancellationToken);
+                foreach (var seed in seeds)
+                {
+                    await seed.SeedDemoAsync(root, fund, cancellationToken);
+                }
             });
         }
 
-        // Other organizations list the news of the whole cabinet through the index of the master database.
-        await AttemptAsync("news index", async () => await GeneralNews.RebuildAsync(db, await registry.AllAsync(cancellationToken), scopes, cancellationToken));
+        foreach (var seed in seeds)
+        {
+            await AttemptAsync(seed.GetType().Name, () => seed.StartAsync(cancellationToken));
+        }
     }
 
     /// <summary>
@@ -227,26 +232,6 @@ public sealed partial class DatabaseInitializer(
     /// <param name="count">The number of demo accounts.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "Created {Count} demo accounts")]
     private static partial void LogDemoCreated(ILogger logger, int count);
-
-    /// <summary>
-    /// Loads the tracked member of an account with its positions, copying the account when the organization does not
-    /// know the person yet.
-    /// </summary>
-    /// <param name="target">The organization's database.</param>
-    /// <param name="user">The account.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The member.</returns>
-    private static async Task<Member> MemberOfAsync(OrganizationDbContext target, User user, CancellationToken cancellationToken)
-    {
-        var member = await target.Members.Include(static m => m.Positions).FirstOrDefaultAsync(m => m.Id == user.Id, cancellationToken);
-        if (member is null)
-        {
-            member = new Member(MemberProfile.Of(user));
-            target.Members.Add(member);
-        }
-
-        return member;
-    }
 
     /// <summary>
     /// Runs a seeding step that must not stop the start: a failure is logged.
@@ -580,7 +565,7 @@ public sealed partial class DatabaseInitializer(
         await scopes.RunAsync(organization, async services =>
         {
             var target = services.GetRequiredService<OrganizationDbContext>();
-            (await MemberOfAsync(target, user, cancellationToken)).SetPositions(positions);
+            (await SeedMembers.TrackedAsync(target, user, cancellationToken)).SetPositions(positions);
             await target.SaveChangesAsync(cancellationToken);
         });
         await memberships.SyncAsync(organization.Id, [(user.Id, true)], cancellationToken);
@@ -706,88 +691,6 @@ public sealed partial class DatabaseInitializer(
         if (created > 0)
         {
             LogDemoCreated(logger, created);
-        }
-    }
-
-    /// <summary>
-    /// Creates demo news in each organization; the news of the whole cabinet goes to the first one for now.
-    /// </summary>
-    /// <param name="root">The first organization.</param>
-    /// <param name="fund">The fund, if it exists.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A task that completes when the news exist.</returns>
-    private async Task SeedDemoNewsAsync(Organization root, Organization? fund, CancellationToken cancellationToken)
-    {
-        (string Slug, string Title, string Summary, string Body, NewsCategory Category, bool Pinned, int DaysAgo, Organization Owner, bool ForCabinet)[] items =
-        [
-            (
-                "zapusk-kabinetu-orhanizatsiinykh-dokumentiv",
-                "Запущено Кабінет організаційних документів",
-                "Організація переходить на електронний документообіг із кваліфікованим електронним підписом.",
-                "## Що змінюється\n\nВідтепер накази, розпорядження, службові записки, договори та акти погоджуються **в електронному вигляді**.\n\n- підпис накладається у браузері — ключ і пароль не залишають Ваш пристрій;\n- підтримуються формати CAdES, XAdES, PAdES, ASiC-S та ASiC-E;\n- вхід захищено двофакторною автентифікацією.\n\nПитання щодо доступу — до відділу кадрів або системного адміністратора.",
-                NewsCategory.Announcement,
-                true,
-                1,
-                root,
-                true),
-            (
-                "novyi-poriadok-pohodzhennia-dohovoriv",
-                "Оновлено порядок погодження договорів",
-                "Договори погоджуються паралельним маршрутом: юридичний відділ, фінансовий департамент і керівник підрозділу.",
-                "Ініціатор створює документ виду **«Договір»**, обирає свій підрозділ і додає погоджувачів до маршруту.\n\n> Строк погодження — до трьох робочих днів.",
-                NewsCategory.News,
-                false,
-                3,
-                root,
-                false),
-            (
-                "navchannia-elektronnyi-pidpys",
-                "Навчання: робота з кваліфікованим електронним підписом",
-                "Запрошуємо працівників на онлайн-заняття з підписання та перевірки документів.",
-                "Розглянемо файлові ключі, формати CAdES, XAdES, PAdES і ASiC та перевірку підпису.\n\nРеєстрація — у відділі кадрів.",
-                NewsCategory.Training,
-                false,
-                6,
-                root,
-                false),
-            (
-                "fond-shukaie-volonteriv",
-                "Фонд «Відкриті серця» запрошує волонтерів",
-                "Відділ проєктів набирає волонтерів для зимової благодійної кампанії.",
-                "Потрібні координатори збору допомоги та водії.\n\nЗаявки приймає **відділ проєктів** фонду до кінця місяця.",
-                NewsCategory.Projects,
-                false,
-                2,
-                fund ?? root,
-                false),
-        ];
-
-        var author = await db.Users.OrderBy(static u => u.CreatedAt).FirstAsync(cancellationToken);
-        var now = timeProvider.GetUtcNow();
-        foreach (var group in items.GroupBy(static i => i.Owner.Id))
-        {
-            var owner = group.First().Owner;
-            await scopes.RunAsync(owner, async services =>
-            {
-                var target = services.GetRequiredService<OrganizationDbContext>();
-                if (await target.NewsArticles.AnyAsync(cancellationToken))
-                {
-                    return;
-                }
-
-                // The author must be known to the organization's database (a participant from another organization).
-                await MemberOfAsync(target, author, cancellationToken);
-                foreach (var item in group)
-                {
-                    var article = new NewsArticle(item.Slug, item.Title, item.Summary, item.Body, NewsBodyFormat.Markdown, item.Category, author.Id);
-                    article.Pin(item.Pinned);
-                    article.AssignTo(item.ForCabinet ? null : owner.Id);
-                    article.Publish(now.AddDays(-item.DaysAgo));
-                    target.NewsArticles.Add(article);
-                }
-
-                await target.SaveChangesAsync(cancellationToken);
-            });
         }
     }
 }

@@ -1,6 +1,7 @@
 using ODC.UnitTests.Infrastructure;
 using ODC.Web.Modules.Documents;
 using ODC.Web.Modules.Documents.Domain;
+using ODC.Web.Modules.Documents.Persistence;
 using ODC.Web.Modules.Notifications.Domain;
 using ODC.Web.Shared.Domain.Audit;
 using ODC.Web.Shared.Kernel;

@@ -9,6 +9,7 @@ using ODC.Web.Hosting;
 using ODC.Web.Infrastructure.Identity;
 using ODC.Web.Infrastructure.Persistence.Seeding;
 using ODC.Web.Infrastructure.Tenancy;
+using ODC.Web.Security;
 using ODC.Web.Shared.Email;
 
 namespace ODC.UnitTests.Web;

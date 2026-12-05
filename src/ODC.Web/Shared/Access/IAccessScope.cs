@@ -1,5 +1,3 @@
-using ODC.Web.Modules.Documents.Domain;
-
 namespace ODC.Web.Shared.Access;
 
 /// <summary>
@@ -31,20 +29,4 @@ public interface IAccessScope
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The scope.</returns>
     Task<AdministrationScope> GetAdministrationScopeAsync(string permission, CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Returns the units whose documents the current user may see beyond own documents, according to the widest
-    /// of <c>documents.view.all</c>, <c>documents.view.organization</c> and <c>documents.view.unit</c>.
-    /// </summary>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The unit identifiers, or <see langword="null"/> when every unit is visible.</returns>
-    Task<IReadOnlySet<Guid>?> GetDocumentUnitScopeAsync(CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Restricts a document query to the documents visible to the current user.
-    /// </summary>
-    /// <param name="query">The query.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The restricted query.</returns>
-    Task<IQueryable<Document>> VisibleDocumentsAsync(IQueryable<Document> query, CancellationToken cancellationToken);
 }

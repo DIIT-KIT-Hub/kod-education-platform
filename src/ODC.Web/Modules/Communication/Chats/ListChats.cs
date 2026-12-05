@@ -5,6 +5,7 @@ using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Messaging;
 using ODC.Web.Modules.Communication.Chats.Domain;
+using ODC.Web.Modules.Communication.Chats.Persistence;
 using ODC.Web.Security;
 using ODC.Web.Shared.Domain.Access;
 
@@ -72,23 +73,23 @@ public static class ListChats
                         c.LastSequence,
                         c.LastActivityAt,
                         m.LastReadSequence,
-                        MemberCount = db.ChatMembers.Count(x => x.ChatId == c.Id),
-                        Unread = db.ChatMessages.Count(x => x.ChatId == c.Id
+                        MemberCount = db.Set<ChatMember>().Count(x => x.ChatId == c.Id),
+                        Unread = db.Set<ChatMessage>().Count(x => x.ChatId == c.Id
                             && x.Sequence > m.LastReadSequence
                             && x.AuthorId != me
                             && x.Kind == ChatMessageKind.Text
                             && !x.IsDeleted
-                            && !db.HiddenChatMessages.Any(h => h.MessageId == x.Id && h.UserId == me)),
-                        Members = db.ChatMembers
+                            && !db.Set<HiddenChatMessage>().Any(h => h.MessageId == x.Id && h.UserId == me)),
+                        Members = db.Set<ChatMember>()
                             .Where(x => x.ChatId == c.Id && x.UserId != me)
                             .OrderBy(static x => x.JoinedAt)
                             .Take(4)
                             .Select(static x => new ChatRoom.PersonRow(x.UserId, x.User!.LastName, x.User.FirstName, x.User.MiddleName, x.User.PhotoId))
                             .ToList(),
-                        Last = db.ChatMessages
+                        Last = db.Set<ChatMessage>()
                             .Where(x => x.ChatId == c.Id
                                 && x.Sequence > m.ClearedSequence
-                                && !db.HiddenChatMessages.Any(h => h.MessageId == x.Id && h.UserId == me))
+                                && !db.Set<HiddenChatMessage>().Any(h => h.MessageId == x.Id && h.UserId == me))
                             .OrderByDescending(static x => x.Sequence)
                             .Select(static x => new
                             {

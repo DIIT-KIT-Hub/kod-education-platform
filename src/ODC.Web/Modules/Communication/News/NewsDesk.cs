@@ -3,6 +3,7 @@ using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Modules.Communication.News.Domain;
+using ODC.Web.Modules.Communication.News.Persistence;
 using ODC.Web.Shared.Access;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Media;

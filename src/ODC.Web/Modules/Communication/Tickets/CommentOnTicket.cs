@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Modules.Communication.Tickets.Persistence;
 using ODC.Web.Security;
 using ODC.Web.Shared.Files;
 using ODC.Web.Shared.Identity;

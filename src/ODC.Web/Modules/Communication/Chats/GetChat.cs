@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Modules.Communication.Chats.Persistence;
 using ODC.Web.Security;
 using ODC.Web.Shared.Access;
 using ODC.Web.Shared.Domain.Access;

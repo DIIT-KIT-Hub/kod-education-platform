@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Modules.Notifications.Domain;
+using ODC.Web.Modules.Notifications.Persistence;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
 using ODC.Web.Shared.Localization;

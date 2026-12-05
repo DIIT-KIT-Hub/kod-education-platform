@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Web.Infrastructure.Persistence;
-using ODC.Web.Modules.Documents.Domain;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Identity;
 
@@ -110,50 +109,6 @@ internal sealed class AccessScope(OrganizationDbContext db, Catalog catalog, ICu
 
         _administrationScopes[permission] = scope;
         return scope;
-    }
-
-    /// <inheritdoc />
-    public async Task<IReadOnlySet<Guid>?> GetDocumentUnitScopeAsync(CancellationToken cancellationToken)
-    {
-        if (currentUser.Has(Permissions.Documents.ViewAll))
-        {
-            return null;
-        }
-
-        if (currentUser.Has(Permissions.Documents.ViewOrganization))
-        {
-            return await GetOrganizationScopeAsync(cancellationToken);
-        }
-
-        return currentUser.Has(Permissions.Documents.ViewUnit)
-            ? await GetUnitScopeAsync(cancellationToken)
-            : new HashSet<Guid>();
-    }
-
-    /// <inheritdoc />
-    public async Task<IQueryable<Document>> VisibleDocumentsAsync(IQueryable<Document> query, CancellationToken cancellationToken)
-    {
-        if (currentUser.Id is not { } userId)
-        {
-            return query.Where(static _ => false);
-        }
-
-        var scope = await GetDocumentUnitScopeAsync(cancellationToken);
-        if (scope is null)
-        {
-            return query;
-        }
-
-        if (scope.Count > 0)
-        {
-            var units = scope.ToList();
-            return query.Where(d =>
-                d.AuthorId == userId
-                || d.Signers.Any(s => s.UserId == userId)
-                || units.Contains(d.OrganizationUnitId));
-        }
-
-        return query.Where(d => d.AuthorId == userId || d.Signers.Any(s => s.UserId == userId));
     }
 
     /// <summary>

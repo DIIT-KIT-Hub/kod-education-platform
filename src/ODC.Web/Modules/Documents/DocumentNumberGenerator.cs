@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using ODC.Web.Infrastructure.Persistence;
+using ODC.Web.Modules.Documents.Persistence;
 
 namespace ODC.Web.Modules.Documents;
 
@@ -15,7 +16,7 @@ internal sealed class DocumentNumberGenerator(OrganizationDbContext db, TimeProv
     public async Task<string> NextAsync(CancellationToken cancellationToken)
     {
         var next = await db.Database
-            .SqlQueryRaw<long>($"SELECT nextval('{OrganizationDbContext.DocumentNumberSequence}') AS \"Value\"")
+            .SqlQueryRaw<long>($"SELECT nextval('{DocumentConfiguration.NumberSequence}') AS \"Value\"")
             .SingleAsync(cancellationToken);
 
         return string.Create(CultureInfo.InvariantCulture, $"{timeProvider.GetUtcNow().Year}/{next:D6}");

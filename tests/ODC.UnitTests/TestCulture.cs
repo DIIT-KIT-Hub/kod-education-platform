@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using ODC.Web.Modules;
 
 namespace ODC.UnitTests;
 
@@ -19,5 +20,9 @@ internal static class TestCulture
         CultureInfo.DefaultThreadCurrentUICulture = ukrainian;
         CultureInfo.CurrentCulture = ukrainian;
         CultureInfo.CurrentUICulture = ukrainian;
+
+        // The platform finds the modules' entities, handlers and events through the catalog (the host sets it in
+        // AddApplication; contexts built by hand in tests need it before).
+        ModuleCatalog.Use(ApplicationModules.All);
     }
 }

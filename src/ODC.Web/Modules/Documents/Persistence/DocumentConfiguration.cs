@@ -13,10 +13,16 @@ internal sealed class DocumentConfiguration :
     IEntityTypeConfiguration<DocumentSignature>,
     IEntityTypeConfiguration<AnnulledSignature>
 {
+    /// <summary>
+    /// The name of the sequence that issues document registration numbers.
+    /// </summary>
+    public const string NumberSequence = "document_number_seq";
+
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<Document> builder)
     {
         builder.ToTable("documents");
+        builder.Metadata.Model.AddSequence(NumberSequence);
         builder.Property(static d => d.RegistrationNumber).HasMaxLength(32);
         builder.Property(static d => d.Title).HasMaxLength(Document.TitleMaxLength).HasColumnType("citext");
         builder.Property(static d => d.Description).HasMaxLength(Document.DescriptionMaxLength);

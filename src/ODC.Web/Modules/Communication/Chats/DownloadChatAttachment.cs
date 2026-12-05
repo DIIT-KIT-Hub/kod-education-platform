@@ -4,6 +4,7 @@ using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
 using ODC.Web.Modules.Communication.Chats.Domain;
+using ODC.Web.Modules.Communication.Chats.Persistence;
 using ODC.Web.Security;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Files;
@@ -48,7 +49,7 @@ public static class DownloadChatAttachment
 
             var attachment = await db.ChatAttachments
                 .AsNoTracking()
-                .Where(a => a.Id == attachmentId && a.ChatId == chatId && db.ChatMembers.Any(m => m.ChatId == chatId && m.UserId == me))
+                .Where(a => a.Id == attachmentId && a.ChatId == chatId && db.Set<ChatMember>().Any(m => m.ChatId == chatId && m.UserId == me))
                 .FirstOrDefaultAsync(cancellationToken);
             if (attachment is null)
             {

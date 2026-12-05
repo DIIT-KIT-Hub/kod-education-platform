@@ -17,23 +17,23 @@ public static class ApiEndpoints
     extension(IEndpointRouteBuilder app)
     {
         /// <summary>
-        /// Maps every <see cref="IEndpoint"/> of the assembly under <c>/api/v1</c>. The group is secure by default:
+        /// Maps every <see cref="IEndpoint"/> of the assemblies under <c>/api/v1</c>. The group is secure by default:
         /// signed-in users only (anonymous endpoints opt out with <c>AllowAnonymous</c>) and the antiforgery token is
         /// required for every state-changing request; a value holding U+0000 is refused before any handler runs
         /// (<see cref="NulCharacters"/>).
         /// </summary>
-        /// <param name="assembly">The assembly with the slices.</param>
+        /// <param name="assemblies">The assemblies with the slices (the modules).</param>
         /// <returns>The API group.</returns>
-        public RouteGroupBuilder MapApiEndpoints(Assembly assembly)
+        public RouteGroupBuilder MapApiEndpoints(params IReadOnlyList<Assembly> assemblies)
         {
-            ArgumentNullException.ThrowIfNull(assembly);
+            ArgumentNullException.ThrowIfNull(assemblies);
 
             var api = app.MapGroup(Base)
                 .RequireAuthorization()
                 .RequireAntiforgeryToken()
                 .AddEndpointFilterFactory(NulCharacters.Filter);
 
-            foreach (var type in FindEndpoints(assembly))
+            foreach (var type in assemblies.SelectMany(FindEndpoints))
             {
                 ((IEndpoint)Activator.CreateInstance(type)!).Map(api);
             }

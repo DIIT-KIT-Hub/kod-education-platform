@@ -6,9 +6,6 @@ using ODC.Web.Infrastructure.Email;
 using ODC.Web.Infrastructure.Files;
 using ODC.Web.Infrastructure.Identity.Tokens;
 using ODC.Web.Messaging;
-using ODC.Web.Modules.Communication.News.Domain;
-using ODC.Web.Modules.Communication.Tickets.Domain;
-using ODC.Web.Modules.Identity.Auth.Activation;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Audit;
 using ODC.Web.Shared.Domain.Media;
@@ -48,11 +45,6 @@ public sealed class MasterDbContext(DbContextOptions<MasterDbContext> options)
     public DbSet<Participation> Participations => Set<Participation>();
 
     /// <summary>
-    /// Gets the index of the news of the whole cabinet.
-    /// </summary>
-    public DbSet<GeneralArticle> GeneralArticles => Set<GeneralArticle>();
-
-    /// <summary>
     /// Gets the roles.
     /// </summary>
     public DbSet<Role> Roles => Set<Role>();
@@ -73,21 +65,6 @@ public sealed class MasterDbContext(DbContextOptions<MasterDbContext> options)
     public DbSet<MediaFile> MediaFiles => Set<MediaFile>();
 
     /// <summary>
-    /// Gets the requests of users.
-    /// </summary>
-    public DbSet<Ticket> Tickets => Set<Ticket>();
-
-    /// <summary>
-    /// Gets the messages and notes of requests.
-    /// </summary>
-    public DbSet<TicketMessage> TicketMessages => Set<TicketMessage>();
-
-    /// <summary>
-    /// Gets the files of request messages.
-    /// </summary>
-    public DbSet<TicketAttachment> TicketAttachments => Set<TicketAttachment>();
-
-    /// <summary>
     /// Gets the audit trail of the platform (sign-in, accounts, roles, catalogs, requests).
     /// </summary>
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
@@ -99,11 +76,6 @@ public sealed class MasterDbContext(DbContextOptions<MasterDbContext> options)
     /// Gets the refresh token families: one per sign-in, the only server-side state of the JWT authentication.
     /// </summary>
     public DbSet<RefreshTokenFamily> RefreshTokenFamilies => Set<RefreshTokenFamily>();
-
-    /// <summary>
-    /// Gets the requests of activation codes (accounts that wait for their owner to choose the first password).
-    /// </summary>
-    public DbSet<ActivationChallenge> ActivationChallenges => Set<ActivationChallenge>();
 
     /// <summary>
     /// Gets the secrets of the platform (the key of its files), encrypted with Data Protection.

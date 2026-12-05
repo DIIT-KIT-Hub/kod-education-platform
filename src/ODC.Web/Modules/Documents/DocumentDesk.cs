@@ -3,6 +3,7 @@ using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Modules.Documents.Domain;
+using ODC.Web.Modules.Documents.Persistence;
 using ODC.Web.Shared.Access;
 using ODC.Web.Shared.Auditing;
 using ODC.Web.Shared.Domain.Access;
@@ -14,13 +15,14 @@ using ODC.Web.Shared.Models;
 namespace ODC.Web.Modules.Documents;
 
 /// <summary>
-/// What the document slices share: who sees a document (<see cref="IAccessScope"/>), the units an author may file
+/// What the document slices share: who sees a document (<see cref="DocumentVisibility"/>), the units an author may file
 /// under, the notifications about the progress of signing and author-only state changes.
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="catalog">The shared catalogs (which unit types are organizations).</param>
 /// <param name="currentUser">The current user.</param>
-/// <param name="accessScope">The data-level access rules.</param>
+/// <param name="accessScope">The units of the user's positions.</param>
+/// <param name="visibility">Which documents the user sees.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="participants">Admits signers from other organizations.</param>
 internal sealed class DocumentDesk(
@@ -28,6 +30,7 @@ internal sealed class DocumentDesk(
     Catalog catalog,
     ICurrentUser currentUser,
     IAccessScope accessScope,
+    DocumentVisibility visibility,
     IAuditLogger audit,
     ExternalParticipants participants)
 {
@@ -83,7 +86,7 @@ internal sealed class DocumentDesk(
             return false;
         }
 
-        var visible = await accessScope.VisibleDocumentsAsync(db.Documents.AsNoTracking().Where(d => d.Id == id), cancellationToken);
+        var visible = await visibility.VisibleAsync(db.Documents.AsNoTracking().Where(d => d.Id == id), cancellationToken);
         return await visible.AnyAsync(cancellationToken);
     }
 

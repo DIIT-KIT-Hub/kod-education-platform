@@ -4,6 +4,7 @@ using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
 using ODC.Web.Modules.Communication.News.Domain;
+using ODC.Web.Modules.Communication.News.Persistence;
 using ODC.Web.Security;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Reactions;
@@ -56,15 +57,15 @@ public static class GetNewsDiscussion
             // A deleted top-level comment stays only as a placeholder of a branch that still has replies.
             var threads = db.NewsComments
                 .Where(c => c.ArticleId == articleId && c.ParentId == null)
-                .Where(c => !c.IsDeleted || db.NewsComments.Any(r => r.RootId == c.Id && r.Id != c.Id && !r.IsDeleted));
+                .Where(c => !c.IsDeleted || db.Set<NewsComment>().Any(r => r.RootId == c.Id && r.Id != c.Id && !r.IsDeleted));
             var threadCount = await threads.CountAsync(cancellationToken);
             var ordered = (request.Sort switch
             {
                 CommentSort.Oldest => threads.OrderBy(static c => c.CreatedAt),
                 CommentSort.Newest => threads.OrderByDescending(static c => c.CreatedAt),
                 _ => threads
-                    .OrderByDescending(c => db.NewsReactions.Count(r => r.CommentId == c.Id)
-                        + db.NewsComments.Count(r => r.RootId == c.Id && r.Id != c.Id && !r.IsDeleted))
+                    .OrderByDescending(c => db.Set<NewsReaction>().Count(r => r.CommentId == c.Id)
+                        + db.Set<NewsComment>().Count(r => r.RootId == c.Id && r.Id != c.Id && !r.IsDeleted))
                     .ThenBy(static c => c.CreatedAt),
             }).ThenById();
             var roots = await Rows(ordered.Skip((page - 1) * pageSize).Take(pageSize)).ToListAsync(cancellationToken);

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
 using ODC.Web.Modules.Communication.Chats.Domain;
+using ODC.Web.Modules.Communication.Chats.Persistence;
 using ODC.Web.Shared.Domain.Users;
 
 namespace ODC.Web.Modules.Communication.Chats;

@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using ODC.Web.Messaging;
-using ODC.Web.Modules.Communication.Chats;
+using ODC.Web.Modules.Communication.Contracts;
 using ODC.Web.Security;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Models;
@@ -12,7 +12,8 @@ namespace ODC.Web.Realtime;
 /// The one real-time connection of the client application (SignalR). Chat messages go to the connections of the
 /// members (users, not groups: the members are read from the database for every message). Every change itself goes
 /// through the REST API (antiforgery, validation); the hub only pushes chat events and notifications to a signed-in user
-/// and lets them tell the members of a chat that they are typing. The news discussion has no live updates: pages read
+/// (<see cref="LiveMessages"/>, the modules name the client methods) and lets them tell the members of a chat that they
+/// are typing. The news discussion has no live updates: pages read
 /// it on demand. A connection
 /// closes when its access token expires and the client reconnects with a fresh one, so a revoked sign-in stops
 /// receiving within minutes.
@@ -20,7 +21,7 @@ namespace ODC.Web.Realtime;
 /// <param name="services">The services of the call: the handlers are resolved inside the methods, after the call got the
 /// organization of its connection (<c>OrganizationHubFilter</c>; the hub is created before the filters run).</param>
 [Authorize]
-public sealed class LiveHub(IServiceProvider services) : Hub<ILiveClient>
+public sealed class LiveHub(IServiceProvider services) : Hub
 {
     /// <summary>
     /// The address of the hub (under the API: 401 without a sign-in, 403 until the account setup is finished).
@@ -81,6 +82,6 @@ public sealed class LiveHub(IServiceProvider services) : Hub<ILiveClient>
         }
 
         var others = members.Where(id => id != me).Select(static id => id.ToString()).ToList();
-        await Clients.Users(others).ChatTyping(chatId, new UserRef(me, user.FullName, user.PhotoId));
+        await Clients.Users(others).SendAsync("ChatTyping", chatId, new UserRef(me, user.FullName, user.PhotoId), Context.ConnectionAborted);
     }
 }

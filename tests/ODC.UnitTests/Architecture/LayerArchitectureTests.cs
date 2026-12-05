@@ -1,15 +1,18 @@
 using System.Reflection;
 using NetArchTest.Rules;
 using ODC.Web.Endpoints;
+using ODC.Web.Modules;
 
 namespace ODC.UnitTests.Architecture;
 
 /// <summary>
 /// The layers of the server, checked on the compiled code (NetArchTest reads the IL, so a fully qualified name or a
-/// <c>global::</c> reference counts as much as a <c>using</c>): <c>Shared</c> is the kernel every module builds on and
-/// knows no module and of the infrastructure only the database contexts; <c>Shared</c> and <c>Infrastructure</c> know
-/// nothing of the web layers (endpoints, hosting, the hub); <c>Infrastructure</c> knows the modules' entities and
-/// contracts, not their slices. Each exception is listed with its reason, so a new dependency fails until someone decides it is right.
+/// <c>global::</c> reference counts as much as a <c>using</c>): the platform (<c>Shared</c>, <c>Infrastructure</c>,
+/// <c>Messaging</c>, <c>Endpoints</c>, <c>Security</c>) knows no module — the modules bring their data, services, seeds and
+/// endpoints through <c>IModule</c>, and only the host (<c>Hosting</c>, <c>Realtime</c>, <c>Program</c>) puts them
+/// together; <c>Shared</c> knows of the infrastructure only the database contexts; <c>Shared</c> and
+/// <c>Infrastructure</c> know nothing of the web layers (endpoints, hosting, the hub). Each exception is listed with its
+/// reason, so a new dependency fails until someone decides it is right.
 /// </summary>
 public sealed class LayerArchitectureTests
 {
@@ -24,12 +27,15 @@ public sealed class LayerArchitectureTests
     private static readonly string[] WebLayers = ["ODC.Web.Endpoints", "ODC.Web.Hosting", "ODC.Web.Realtime"];
 
     /// <summary>
-    /// The types of <c>Shared</c> that know a module, with the reason.
+    /// The platform's namespaces.
     /// </summary>
-    private static readonly Dictionary<string, string> SharedOnModules = new(StringComparer.Ordinal)
+    private static readonly string[] Platform = ["ODC.Web.Shared", "ODC.Web.Infrastructure", "ODC.Web.Messaging", "ODC.Web.Endpoints", "ODC.Web.Security"];
+
+    /// <summary>
+    /// The types of the platform that know a module, with the reason.
+    /// </summary>
+    private static readonly Dictionary<string, string> PlatformOnModules = new(StringComparer.Ordinal)
     {
-        ["ODC.Web.Shared.Access.AccessScope"] = "the access rules decide which documents a person sees (Document, its signers)",
-        ["ODC.Web.Shared.Access.IAccessScope"] = "the same rules, as the modules ask them",
     };
 
     /// <summary>
@@ -40,19 +46,19 @@ public sealed class LayerArchitectureTests
         ["ODC.Web.Shared.Localization.LanguageCultureProvider"] = "reads the language claim of the access token (AppClaimTypes)",
     };
 
-    /// <summary>
-    /// The types of <c>Infrastructure</c> that know a module's slices (beyond its entities), with the reason.
-    /// </summary>
-    private static readonly Dictionary<string, string> InfrastructureOnSlices = new(StringComparer.Ordinal)
+    [Fact]
+    public void The_platform_knows_no_module()
     {
-    };
+        var modules = ModuleNamespaces();
+        var failing = Failing(InPlatform().ShouldNot().HaveDependencyOnAny(modules));
+
+        Assert.True(failing.SetEquals(failing.Intersect(PlatformOnModules.Keys)), Explain(failing.Except(PlatformOnModules.Keys), modules));
+    }
 
     [Fact]
-    public void Shared_knows_no_module()
+    public void Every_module_is_found()
     {
-        var failing = Failing(Types.InAssembly(App).That().ResideInNamespace("ODC.Web.Shared").ShouldNot().HaveDependencyOn("ODC.Web.Modules"));
-
-        Assert.True(failing.SetEquals(failing.Intersect(SharedOnModules.Keys)), Explain(failing.Except(SharedOnModules.Keys), ["ODC.Web.Modules"]));
+        Assert.Equal(["Communication", "Documents", "Identity", "Notifications", "Organizations", "People"], ModuleNamespaces().Select(static n => n.Split('.')[^1]).Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -72,32 +78,11 @@ public sealed class LayerArchitectureTests
     }
 
     [Fact]
-    public void The_infrastructure_knows_the_modules_entities_not_their_slices()
-    {
-        // By type: a dependency on a namespace would count its sub-namespaces (Communication.News covers News.Domain).
-        var slices = App.GetTypes()
-            .Where(static t => !t.IsNested && t.Namespace?.StartsWith("ODC.Web.Modules.", StringComparison.Ordinal) == true && !IsEntityOrMapping(t))
-            .Where(static t => !t.Namespace!.Split('.').Contains("Domain") && !t.Namespace.Split('.').Contains("Persistence") && !t.Namespace.Split('.').Contains("Contracts"))
-            .Where(static t => !t.Name.StartsWith('<'))
-            .Select(static t => t.FullName!)
-            .ToArray();
-
-        // The service registration and the seeding put the modules together; they are the composition, not a layer.
-        var failing = Failing(Types.InAssembly(App)
-            .That().ResideInNamespace("ODC.Web.Infrastructure")
-            .And().DoNotResideInNamespace("ODC.Web.Infrastructure.Persistence.Seeding")
-            .And().DoNotHaveName("DependencyInjection")
-            .ShouldNot().HaveDependencyOnAny(slices));
-
-        Assert.True(failing.SetEquals(failing.Intersect(InfrastructureOnSlices.Keys)), Explain(failing.Except(InfrastructureOnSlices.Keys), slices));
-    }
-
-    [Fact]
     public void The_exceptions_still_exist()
     {
         var names = App.GetTypes().Select(static t => t.FullName).ToHashSet(StringComparer.Ordinal);
 
-        Assert.All(SharedOnModules.Keys.Concat(SharedOnInfrastructure.Keys).Concat(InfrastructureOnSlices.Keys), name => Assert.Contains(name, names));
+        Assert.All(PlatformOnModules.Keys.Concat(SharedOnInfrastructure.Keys), name => Assert.Contains(name, names));
     }
 
     /// <summary>
@@ -126,16 +111,27 @@ public sealed class LayerArchitectureTests
     }
 
     /// <summary>
-    /// Whether a type is an entity or its EF Core configuration (an entity kept beside its slices, as
-    /// <c>ActivationChallenge</c>, is still an entity).
+    /// The types of the platform.
     /// </summary>
-    /// <param name="type">The type.</param>
-    /// <returns>Whether it is.</returns>
-    private static bool IsEntityOrMapping(Type type)
+    /// <returns>The predicate list.</returns>
+    private static PredicateList InPlatform()
     {
-        return typeof(ODC.Web.Shared.Kernel.Entity).IsAssignableFrom(type)
-            || type.GetInterfaces().Any(static i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(Microsoft.EntityFrameworkCore.IEntityTypeConfiguration<>));
+        var types = Types.InAssembly(App).That().ResideInNamespace(Platform[0]);
+        foreach (var space in Platform.Skip(1))
+        {
+            types = types.Or().ResideInNamespace(space);
+        }
+
+        return types;
     }
+
+    /// <summary>
+    /// The namespace of every module (<c>ODC.Web.Modules.&lt;Name&gt;</c>, a dependency counts its sub-namespaces); the
+    /// root <c>ODC.Web.Modules</c> holds the platform's abstractions of a module (<c>IModule</c>, <c>IModuleSeed</c>).
+    /// </summary>
+    /// <returns>The namespaces.</returns>
+    private static string[] ModuleNamespaces()
+        => [.. ModuleCatalog.All.Select(static m => m.GetType().Namespace!).Distinct(StringComparer.Ordinal)];
 
     /// <summary>
     /// Names what each type that breaks a rule depends on.

@@ -4,7 +4,7 @@ using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
 using ODC.Web.Modules.Documents.Domain;
-using ODC.Web.Shared.Access;
+using ODC.Web.Modules.Documents.Persistence;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
 using ODC.Web.Shared.Paging;
@@ -22,8 +22,8 @@ public static class ListDocuments
     /// </summary>
     /// <param name="db">The database context.</param>
     /// <param name="currentUser">The current user.</param>
-    /// <param name="accessScope">The data-level access rules.</param>
-    internal sealed class Handler(OrganizationDbContext db, ICurrentUser currentUser, IAccessScope accessScope) : IRequestHandler<DocumentQuery, Result<PagedResult<DocumentListItem>>>
+    /// <param name="visibility">Which documents the user sees.</param>
+    internal sealed class Handler(OrganizationDbContext db, ICurrentUser currentUser, DocumentVisibility visibility) : IRequestHandler<DocumentQuery, Result<PagedResult<DocumentListItem>>>
     {
         /// <inheritdoc />
         public async Task<Result<PagedResult<DocumentListItem>>> HandleAsync(DocumentQuery request, CancellationToken cancellationToken)
@@ -45,7 +45,7 @@ public static class ListDocuments
                 DocumentScope.Authored => documents.Where(d => d.AuthorId == me),
                 DocumentScope.Involved => documents.Where(d => d.Signers.Any(s => s.UserId == me)),
                 DocumentScope.SignedByMe => documents.Where(d => d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Signed)),
-                _ => await accessScope.VisibleDocumentsAsync(documents, cancellationToken),
+                _ => await visibility.VisibleAsync(documents, cancellationToken),
             };
 
             if (request.Status is { } status)

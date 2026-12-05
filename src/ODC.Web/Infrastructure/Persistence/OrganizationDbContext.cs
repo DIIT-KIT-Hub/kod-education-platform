@@ -1,9 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Web.Messaging;
-using ODC.Web.Modules.Communication.Chats.Domain;
-using ODC.Web.Modules.Communication.News.Domain;
-using ODC.Web.Modules.Documents.Domain;
-using ODC.Web.Modules.Notifications.Domain;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Audit;
 using ODC.Web.Shared.Domain.Organization;
@@ -23,11 +19,6 @@ namespace ODC.Web.Infrastructure.Persistence;
 public sealed class OrganizationDbContext(DbContextOptions<OrganizationDbContext> options) : DbContext(options), IDomainEventSource
 {
     /// <summary>
-    /// The name of the sequence that issues document registration numbers.
-    /// </summary>
-    public const string DocumentNumberSequence = "document_number_seq";
-
-    /// <summary>
     /// Gets the people the organization knows (copies of the accounts' profiles).
     /// </summary>
     public DbSet<Member> Members => Set<Member>();
@@ -46,82 +37,6 @@ public sealed class OrganizationDbContext(DbContextOptions<OrganizationDbContext
     /// Gets the organization units.
     /// </summary>
     public DbSet<OrganizationUnit> OrganizationUnits => Set<OrganizationUnit>();
-
-    /// <summary>
-    /// Gets the documents.
-    /// </summary>
-    public DbSet<Document> Documents => Set<Document>();
-
-    /// <summary>
-    /// Gets the signing route steps. Not used by the application (they are loaded through documents), but the set keeps
-    /// the entity's discovery order, and with it the generated constraint names, stable.
-    /// </summary>
-    public DbSet<DocumentSigner> DocumentSigners => Set<DocumentSigner>();
-
-    /// <summary>
-    /// Gets the document signatures.
-    /// </summary>
-    public DbSet<DocumentSignature> DocumentSignatures => Set<DocumentSignature>();
-
-    /// <summary>
-    /// Gets the signatures that no longer count, kept with their files.
-    /// </summary>
-    public DbSet<AnnulledSignature> AnnulledSignatures => Set<AnnulledSignature>();
-
-    /// <summary>
-    /// Gets the news articles.
-    /// </summary>
-    public DbSet<NewsArticle> NewsArticles => Set<NewsArticle>();
-
-    /// <summary>
-    /// Gets the comments on news articles.
-    /// </summary>
-    public DbSet<NewsComment> NewsComments => Set<NewsComment>();
-
-    /// <summary>
-    /// Gets the reactions to news articles and their comments.
-    /// </summary>
-    public DbSet<NewsReaction> NewsReactions => Set<NewsReaction>();
-
-    /// <summary>
-    /// Gets the views of news articles (one per reader).
-    /// </summary>
-    public DbSet<NewsView> NewsViews => Set<NewsView>();
-
-    /// <summary>
-    /// Gets the chats.
-    /// </summary>
-    public DbSet<Chat> Chats => Set<Chat>();
-
-    /// <summary>
-    /// Gets the members of chats.
-    /// </summary>
-    public DbSet<ChatMember> ChatMembers => Set<ChatMember>();
-
-    /// <summary>
-    /// Gets the chat messages.
-    /// </summary>
-    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
-
-    /// <summary>
-    /// Gets the files and photos of chat messages.
-    /// </summary>
-    public DbSet<ChatAttachment> ChatAttachments => Set<ChatAttachment>();
-
-    /// <summary>
-    /// Gets the reactions to chat messages.
-    /// </summary>
-    public DbSet<ChatReaction> ChatReactions => Set<ChatReaction>();
-
-    /// <summary>
-    /// Gets the chat messages members deleted only for themselves.
-    /// </summary>
-    public DbSet<HiddenChatMessage> HiddenChatMessages => Set<HiddenChatMessage>();
-
-    /// <summary>
-    /// Gets the notifications of members.
-    /// </summary>
-    public DbSet<Notification> Notifications => Set<Notification>();
 
     /// <summary>
     /// Gets the organization's audit trail.
@@ -154,7 +69,6 @@ public sealed class OrganizationDbContext(DbContextOptions<OrganizationDbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-        modelBuilder.HasSequence<long>(DocumentNumberSequence);
         ModelRules.ApplyConfigurations(modelBuilder, DataPlacement.Organization);
         ModelRules.KeysAssignedByDomain(modelBuilder, typeof(Member), typeof(StaffPosition), typeof(UserPermissionOverride));
     }

@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Web.Infrastructure.Persistence;
+using ODC.Web.Modules.Communication.Chats.Persistence;
 using ODC.Web.Modules.Communication.Contracts;
+using ODC.Web.Modules.Communication.News.Persistence;
 using ODC.Web.Modules.Organizations.Contracts;
 
 namespace ODC.Web.Modules.Communication;

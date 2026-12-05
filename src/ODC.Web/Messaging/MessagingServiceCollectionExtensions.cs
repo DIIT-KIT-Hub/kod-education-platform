@@ -21,26 +21,26 @@ public static class MessagingServiceCollectionExtensions
     extension(IServiceCollection services)
     {
         /// <summary>
-        /// Adds every request handler of the assembly wrapped in the pipeline, every domain event handler, and the
+        /// Adds every request handler of the assemblies wrapped in the pipeline, every domain event handler, and the
         /// delivery of domain events.
         /// </summary>
-        /// <param name="assembly">The assembly with the handlers.</param>
+        /// <param name="assemblies">The assemblies with the handlers (the platform and the modules).</param>
         /// <returns>The service collection.</returns>
-        public IServiceCollection AddMessaging(Assembly assembly)
+        public IServiceCollection AddMessaging(params IReadOnlyList<Assembly> assemblies)
         {
-            ArgumentNullException.ThrowIfNull(assembly);
+            ArgumentNullException.ThrowIfNull(assemblies);
 
             services.AddScoped<DomainEvents>();
             services.AddScoped<IDomainEventSource>(static provider => provider.GetRequiredService<DomainEvents>());
             services.AddScoped<DomainEventDispatcher>();
             services.TryAddScoped<IIntegrationEventOutbox, InProcessOutbox>();
 
-            foreach (var (handler, contract) in FindEventHandlers(assembly))
+            foreach (var (handler, contract) in assemblies.SelectMany(FindEventHandlers))
             {
                 services.AddScoped(contract, handler);
             }
 
-            foreach (var (handler, contract) in FindHandlers(assembly))
+            foreach (var (handler, contract) in assemblies.SelectMany(FindHandlers))
             {
                 services.AddScoped(handler);
                 var arguments = contract.GetGenericArguments();

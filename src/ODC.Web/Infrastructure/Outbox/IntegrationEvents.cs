@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ODC.Web.Modules;
 using ODC.Web.Shared.Kernel;
 
 namespace ODC.Web.Infrastructure.Outbox;
@@ -19,7 +20,7 @@ public static class IntegrationEvents
     /// <summary>
     /// The event types by name.
     /// </summary>
-    private static readonly FrozenDictionary<string, Type> Types = typeof(IntegrationEvents).Assembly.GetTypes()
+    private static readonly FrozenDictionary<string, Type> Types = ModuleCatalog.WithContracts.SelectMany(static a => a.GetTypes())
         .Where(static t => t is { IsClass: true, IsAbstract: false } && typeof(IIntegrationEvent).IsAssignableFrom(t))
         .ToFrozenDictionary(NameOf, StringComparer.Ordinal);
 

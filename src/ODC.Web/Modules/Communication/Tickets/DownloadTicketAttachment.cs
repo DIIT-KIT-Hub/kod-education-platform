@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
+using ODC.Web.Modules.Communication.Tickets.Domain;
+using ODC.Web.Modules.Communication.Tickets.Persistence;
 using ODC.Web.Security;
 using ODC.Web.Shared.Files;
 using ODC.Web.Shared.Identity;
@@ -53,7 +55,7 @@ public static class DownloadTicketAttachment
             var handler = desk.IsHandler;
             var attachment = await db.TicketAttachments
                 .AsNoTracking()
-                .Where(a => a.Id == attachmentId && a.TicketId == id && db.Tickets.Any(t => t.Id == id && (handler || t.AuthorId == me)))
+                .Where(a => a.Id == attachmentId && a.TicketId == id && db.Set<Ticket>().Any(t => t.Id == id && (handler || t.AuthorId == me)))
                 .FirstOrDefaultAsync(cancellationToken);
             if (attachment is null)
             {

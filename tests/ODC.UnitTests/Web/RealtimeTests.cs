@@ -9,18 +9,20 @@ using ODC.Web.Infrastructure.Identity;
 using ODC.Web.Messaging;
 using ODC.Web.Modules.Communication.Chats;
 using ODC.Web.Modules.Communication.Chats.Domain;
+using ODC.Web.Modules.Communication.Contracts;
 using ODC.Web.Modules.Notifications;
 using ODC.Web.Modules.Notifications.Domain;
 using ODC.Web.Realtime;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Models;
+using ODC.Web.Shared.Realtime;
 
 namespace ODC.UnitTests.Web;
 
 /// <summary>
-/// The SignalR hub (own-origin connections only, discussion groups only for readers of the article, typing signals only
-/// to the other members of a chat and not too often) and the senders that push changes to the open pages without ever
-/// failing or delaying the request that made them.
+/// The SignalR hub (own-origin connections only, typing signals only to the other members of a chat and not too often),
+/// the host's live messages that push the modules' changes to the open pages without ever failing or delaying the
+/// request that made them, and the modules' senders (the client method names and arguments the pages listen to).
 /// </summary>
 public sealed class RealtimeTests
 {
@@ -112,7 +114,7 @@ public sealed class RealtimeTests
     [Fact]
     public void Chat_changes_go_to_the_given_members_with_the_full_message()
     {
-        var events = new LiveChatEvents(Context(), NullLogger<LiveChatEvents>.Instance);
+        var events = new LiveChatEvents(new RecordingLive(_sent));
         var chat = Guid.NewGuid();
         var a = Guid.NewGuid();
         var b = Guid.NewGuid();
@@ -138,9 +140,21 @@ public sealed class RealtimeTests
     }
 
     [Fact]
-    public void A_chat_change_without_recipients_sends_nothing()
+    public void Live_messages_go_to_the_users_with_the_method_and_its_arguments()
     {
-        new LiveChatEvents(Context(), NullLogger<LiveChatEvents>.Instance).ChatChanged([], Guid.NewGuid());
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        var chat = Guid.NewGuid();
+
+        new LiveMessages(Context(), NullLogger<LiveMessages>.Instance).Send([a, b], "ChatRead", chat, a, 7L);
+
+        Assert.Equal([$"users {a},{b}: ChatRead({chat}, {a}, 7)"], _sent);
+    }
+
+    [Fact]
+    public void A_live_message_without_recipients_sends_nothing()
+    {
+        new LiveMessages(Context(), NullLogger<LiveMessages>.Instance).Send([], "ChatChanged", Guid.NewGuid());
 
         Assert.Empty(_sent);
     }
@@ -148,26 +162,39 @@ public sealed class RealtimeTests
     [Fact]
     public void Notifications_go_to_their_user_with_the_unread_count()
     {
-        var events = new LiveNotificationEvents(Context(), NullLogger<LiveNotificationEvents>.Instance);
+        var events = new LiveNotificationEvents(new RecordingLive(_sent));
         var user = Guid.NewGuid();
         var notification = new NotificationDto(Guid.NewGuid(), NotificationKind.TicketReply, null, Guid.NewGuid(), "Запит № 5", null, null, "/requests/x", 1, DateTimeOffset.UnixEpoch, null, Guid.NewGuid(), "ORG");
 
         events.Received(user, notification, 3);
         events.Changed(user, 0);
 
-        Assert.Equal([$"user {user}: NotificationReceived({notification.Id}, 3)", $"user {user}: NotificationsChanged(0)"], _sent);
+        Assert.Equal([$"users {user}: NotificationReceived({notification.Id}, 3)", $"users {user}: NotificationsChanged(0)"], _sent);
     }
 
     [Fact]
     public void A_failing_connection_never_fails_the_request_that_made_the_change()
     {
-        var hub = Context(fail: true);
+        var live = new LiveMessages(Context(fail: true), NullLogger<LiveMessages>.Instance);
 
-        new LiveChatEvents(hub, NullLogger<LiveChatEvents>.Instance).MessageAdded([Guid.NewGuid()], Message(Guid.NewGuid()));
-        new LiveNotificationEvents(hub, NullLogger<LiveNotificationEvents>.Instance).Changed(Guid.NewGuid(), 1);
+        new LiveChatEvents(live).MessageAdded([Guid.NewGuid()], Message(Guid.NewGuid()));
+        new LiveNotificationEvents(live).Changed(Guid.NewGuid(), 1);
 
         Assert.Empty(_sent);
     }
+
+    /// <summary>
+    /// Describes an argument of a call: an identifier for the records, the person of a typing signal.
+    /// </summary>
+    /// <param name="argument">The argument.</param>
+    /// <returns>The description.</returns>
+    private static string Describe(object? argument) => argument switch
+    {
+        ChatMessageDto message => message.Id.ToString(),
+        NotificationDto notification => notification.Id.ToString(),
+        UserRef user => $"{user.Id}, {user.FullName}",
+        _ => Convert.ToString(argument, System.Globalization.CultureInfo.InvariantCulture) ?? "null",
+    };
 
     /// <summary>
     /// A chat message to send.
@@ -316,14 +343,30 @@ public sealed class RealtimeTests
     }
 
     /// <summary>
-    /// The hub context of the senders.
+    /// The live messages of the modules, recorded as the clients would receive them.
+    /// </summary>
+    /// <param name="log">The record.</param>
+    private sealed class RecordingLive(List<string> log) : ILiveMessages
+    {
+        /// <inheritdoc />
+        public void Send(IReadOnlyCollection<Guid> users, string method, params object?[] arguments)
+        {
+            if (users.Count > 0)
+            {
+                log.Add($"users {string.Join(',', users)}: {method}({string.Join(", ", arguments.Select(Describe))})");
+            }
+        }
+    }
+
+    /// <summary>
+    /// The hub context of the live messages.
     /// </summary>
     /// <param name="clients">The clients.</param>
     /// <param name="groups">The groups.</param>
-    private sealed class FakeHubContext(FakeClients clients, IGroupManager groups) : IHubContext<LiveHub, ILiveClient>
+    private sealed class FakeHubContext(FakeClients clients, IGroupManager groups) : IHubContext<LiveHub>
     {
         /// <inheritdoc />
-        public IHubClients<ILiveClient> Clients => clients;
+        public IHubClients Clients => clients;
 
         /// <inheritdoc />
         public IGroupManager Groups => groups;
@@ -334,43 +377,49 @@ public sealed class RealtimeTests
     /// </summary>
     /// <param name="log">The record.</param>
     /// <param name="fail">Whether every send fails.</param>
-    private sealed class FakeClients(List<string> log, bool fail) : IHubCallerClients<ILiveClient>
+    private sealed class FakeClients(List<string> log, bool fail) : IHubCallerClients, IHubClients
     {
         /// <inheritdoc />
-        public ILiveClient All => To("all");
+        public IClientProxy All => To("all");
 
         /// <inheritdoc />
-        public ILiveClient Caller => To("caller");
+        public ISingleClientProxy Caller => To("caller");
 
         /// <inheritdoc />
-        public ILiveClient Others => To("others");
+        IClientProxy IHubCallerClients<IClientProxy>.Caller => Caller;
 
         /// <inheritdoc />
-        public ILiveClient AllExcept(IReadOnlyList<string> excludedConnectionIds) => To("all-except");
+        public IClientProxy Others => To("others");
 
         /// <inheritdoc />
-        public ILiveClient Client(string connectionId) => To($"client {connectionId}");
+        public IClientProxy AllExcept(IReadOnlyList<string> excludedConnectionIds) => To("all-except");
 
         /// <inheritdoc />
-        public ILiveClient Clients(IReadOnlyList<string> connectionIds) => To($"clients {string.Join(',', connectionIds)}");
+        public ISingleClientProxy Client(string connectionId) => To($"client {connectionId}");
 
         /// <inheritdoc />
-        public ILiveClient Group(string groupName) => To($"group {groupName}");
+        IClientProxy IHubClients<IClientProxy>.Client(string connectionId) => Client(connectionId);
 
         /// <inheritdoc />
-        public ILiveClient GroupExcept(string groupName, IReadOnlyList<string> excludedConnectionIds) => To($"group-except {groupName}");
+        public IClientProxy Clients(IReadOnlyList<string> connectionIds) => To($"clients {string.Join(',', connectionIds)}");
 
         /// <inheritdoc />
-        public ILiveClient Groups(IReadOnlyList<string> groupNames) => To($"groups {string.Join(',', groupNames)}");
+        public IClientProxy Group(string groupName) => To($"group {groupName}");
 
         /// <inheritdoc />
-        public ILiveClient OthersInGroup(string groupName) => To($"others-in {groupName}");
+        public IClientProxy GroupExcept(string groupName, IReadOnlyList<string> excludedConnectionIds) => To($"group-except {groupName}");
 
         /// <inheritdoc />
-        public ILiveClient User(string userId) => To($"user {userId}");
+        public IClientProxy Groups(IReadOnlyList<string> groupNames) => To($"groups {string.Join(',', groupNames)}");
 
         /// <inheritdoc />
-        public ILiveClient Users(IReadOnlyList<string> userIds) => To($"users {string.Join(',', userIds)}");
+        public IClientProxy OthersInGroup(string groupName) => To($"others-in {groupName}");
+
+        /// <inheritdoc />
+        public IClientProxy User(string userId) => To($"user {userId}");
+
+        /// <inheritdoc />
+        public IClientProxy Users(IReadOnlyList<string> userIds) => To($"users {string.Join(',', userIds)}");
 
         /// <summary>
         /// A recording client for a target.
@@ -386,49 +435,21 @@ public sealed class RealtimeTests
     /// <param name="log">The record.</param>
     /// <param name="target">The target of the calls.</param>
     /// <param name="fail">Whether every call fails.</param>
-    private sealed class RecordingClient(List<string> log, string target, bool fail) : ILiveClient
+    private sealed class RecordingClient(List<string> log, string target, bool fail) : ISingleClientProxy
     {
         /// <inheritdoc />
-        public Task ChatMessageAdded(ChatMessageDto message) => Record($"ChatMessageAdded({message.Id})");
-
-        /// <inheritdoc />
-        public Task ChatMessageChanged(ChatMessageDto message) => Record($"ChatMessageChanged({message.Id})");
-
-        /// <inheritdoc />
-        public Task ChatChanged(Guid chatId) => Record($"ChatChanged({chatId})");
-
-        /// <inheritdoc />
-        public Task ChatRemoved(Guid chatId) => Record($"ChatRemoved({chatId})");
-
-        /// <inheritdoc />
-        public Task ChatHistoryCleared(Guid chatId) => Record($"ChatHistoryCleared({chatId})");
-
-        /// <inheritdoc />
-        public Task ChatRead(Guid chatId, Guid userId, long sequence) => Record($"ChatRead({chatId}, {userId}, {sequence})");
-
-        /// <inheritdoc />
-        public Task ChatTyping(Guid chatId, UserRef user) => Record($"ChatTyping({chatId}, {user.Id}, {user.FullName})");
-
-        /// <inheritdoc />
-        public Task NotificationReceived(NotificationDto notification, int unreadCount) => Record($"NotificationReceived({notification.Id}, {unreadCount})");
-
-        /// <inheritdoc />
-        public Task NotificationsChanged(int unreadCount) => Record($"NotificationsChanged({unreadCount})");
-
-        /// <summary>
-        /// Records a call or fails it.
-        /// </summary>
-        /// <param name="call">The call.</param>
-        /// <returns>The completed or failed task.</returns>
-        private Task Record(string call)
+        public Task SendCoreAsync(string method, object?[] args, CancellationToken cancellationToken = default)
         {
             if (fail)
             {
                 return Task.FromException(new IOException("The connection is gone."));
             }
 
-            log.Add($"{target}: {call}");
+            log.Add($"{target}: {method}({string.Join(", ", args.Select(Describe))})");
             return Task.CompletedTask;
         }
+
+        /// <inheritdoc />
+        public Task<T> InvokeCoreAsync<T>(string method, object?[] args, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

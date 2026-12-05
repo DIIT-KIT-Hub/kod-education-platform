@@ -5,6 +5,7 @@ using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Messaging;
 using ODC.Web.Modules.Communication.Contracts;
 using ODC.Web.Modules.Communication.Tickets.Domain;
+using ODC.Web.Modules.Communication.Tickets.Persistence;
 using ODC.Web.Shared.Access;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Email;

@@ -1,3 +1,5 @@
+using ODC.Web.Modules.Notifications.Domain;
+
 namespace ODC.Web.Modules.Notifications;
 
 /// <summary>
@@ -9,9 +11,19 @@ public sealed class NotificationsModule : IModule
     public string Name => "Notifications";
 
     /// <inheritdoc />
+    public ModuleData Data { get; } = new(
+        [],
+        [typeof(Notification)],
+        static builder =>
+        {
+            builder.Properties<NotificationKind>().HaveConversion<string>().HaveMaxLength(32);
+        });
+
+    /// <inheritdoc />
     public void AddServices(IServiceCollection services)
     {
         services.AddScoped<INotifier, Notifier>();
         services.AddScoped<NotificationInbox>();
+        services.AddSingleton<INotificationEvents, LiveNotificationEvents>();
     }
 }

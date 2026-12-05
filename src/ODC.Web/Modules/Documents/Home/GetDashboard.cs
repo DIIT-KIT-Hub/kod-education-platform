@@ -6,6 +6,7 @@ using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Messaging;
 using ODC.Web.Modules.Communication.Contracts;
 using ODC.Web.Modules.Documents.Domain;
+using ODC.Web.Modules.Documents.Persistence;
 using ODC.Web.Security;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Identity;

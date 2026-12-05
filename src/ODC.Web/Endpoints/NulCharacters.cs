@@ -115,9 +115,9 @@ public static class NulCharacters
                 return false;
         }
 
-        // Only the contracts of this application are walked (records and classes of request values).
+        // Only the contracts of this application are walked (records and classes of request values of its assemblies).
         var type = value.GetType();
-        if (depth >= MaxDepth || type.IsPrimitive || type.IsEnum || type.Assembly != typeof(NulCharacters).Assembly)
+        if (depth >= MaxDepth || type.IsPrimitive || type.IsEnum || type.Assembly.GetName().Name?.StartsWith("ODC.", StringComparison.Ordinal) != true)
         {
             return false;
         }

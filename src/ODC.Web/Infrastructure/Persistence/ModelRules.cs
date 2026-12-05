@@ -1,9 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Web.Modules.Communication.Contracts;
-using ODC.Web.Modules.Communication.News.Domain;
-using ODC.Web.Modules.Communication.Tickets.Domain;
-using ODC.Web.Modules.Documents.Domain;
-using ODC.Web.Modules.Notifications.Domain;
+using ODC.Web.Modules;
 using ODC.Web.Shared.Domain.Media;
 using ODC.Web.Shared.Domain.Reactions;
 using ODC.Web.Shared.Kernel;
@@ -24,7 +20,10 @@ internal static class ModelRules
     public static void ApplyConfigurations(ModelBuilder builder, IReadOnlySet<Type> entities)
     {
         builder.HasPostgresExtension("citext");
-        builder.ApplyConfigurationsFromAssembly(typeof(ModelRules).Assembly, type => DataPlacement.Configures(type, entities));
+        foreach (var assembly in ModuleCatalog.Assemblies)
+        {
+            builder.ApplyConfigurationsFromAssembly(assembly, type => DataPlacement.Configures(type, entities));
+        }
     }
 
     /// <summary>
@@ -42,28 +41,18 @@ internal static class ModelRules
     }
 
     /// <summary>
-    /// Stores enums as readable strings.
+    /// Stores enums as readable strings: the platform's and those of the modules (<see cref="ModuleData.Conventions"/>).
     /// </summary>
     /// <param name="configurationBuilder">The conventions.</param>
     public static void EnumsAsStrings(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
-        configurationBuilder.Properties<DocumentKind>().HaveConversion<string>().HaveMaxLength(32);
-        configurationBuilder.Properties<DocumentStatus>().HaveConversion<string>().HaveMaxLength(32);
-        configurationBuilder.Properties<SigningMode>().HaveConversion<string>().HaveMaxLength(32);
-        configurationBuilder.Properties<SignerStatus>().HaveConversion<string>().HaveMaxLength(32);
-        configurationBuilder.Properties<SignatureFormat>().HaveConversion<string>().HaveMaxLength(32);
-        configurationBuilder.Properties<SignaturePackaging>().HaveConversion<string>().HaveMaxLength(32);
-        configurationBuilder.Properties<KeyMediaType>().HaveConversion<string>().HaveMaxLength(32);
-        configurationBuilder.Properties<NewsCategory>().HaveConversion<string>().HaveMaxLength(32);
-        configurationBuilder.Properties<NewsBodyFormat>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<ReactionKind>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<MediaPurpose>().HaveConversion<string>().HaveMaxLength(16);
-        configurationBuilder.Properties<TicketCategory>().HaveConversion<string>().HaveMaxLength(32);
-        configurationBuilder.Properties<TicketPriority>().HaveConversion<string>().HaveMaxLength(32);
-        configurationBuilder.Properties<TicketStatus>().HaveConversion<string>().HaveMaxLength(32);
-        configurationBuilder.Properties<TicketMessageKind>().HaveConversion<string>().HaveMaxLength(32);
-        configurationBuilder.Properties<NotificationKind>().HaveConversion<string>().HaveMaxLength(32);
+        foreach (var module in ModuleCatalog.All)
+        {
+            module.Data.Conventions?.Invoke(configurationBuilder);
+        }
     }
 
     /// <summary>

@@ -5,6 +5,7 @@ using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
 using ODC.Web.Modules.Documents.Domain;
+using ODC.Web.Modules.Documents.Persistence;
 using ODC.Web.Shared.Auditing;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Audit;

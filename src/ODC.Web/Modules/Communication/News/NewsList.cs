@@ -6,6 +6,7 @@ using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Messaging;
 using ODC.Web.Modules.Communication.Contracts;
 using ODC.Web.Modules.Communication.News.Domain;
+using ODC.Web.Modules.Communication.News.Persistence;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
@@ -149,9 +150,9 @@ internal static class NewsList
                     a.Author.PhotoId,
                     a.UpdatedAt ?? a.CreatedAt,
                     a.Organization != null ? new UnitRef(a.Organization.Id, a.Organization.Name) : null,
-                    db.NewsComments.Count(c => c.ArticleId == a.Id && !c.IsDeleted),
-                    db.NewsReactions.Count(r => r.ArticleId == a.Id && r.CommentId == null),
-                    db.NewsViews.Count(v => v.ArticleId == a.Id)));
+                    db.Set<NewsComment>().Count(c => c.ArticleId == a.Id && !c.IsDeleted),
+                    db.Set<NewsReaction>().Count(r => r.ArticleId == a.Id && r.CommentId == null),
+                    db.Set<NewsView>().Count(v => v.ArticleId == a.Id)));
     }
 
     /// <summary>

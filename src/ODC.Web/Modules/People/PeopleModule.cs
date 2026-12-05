@@ -15,5 +15,6 @@ public sealed class PeopleModule : IModule
     public void AddServices(IServiceCollection services)
     {
         services.AddScoped<UserDirectory>();
+        services.AddSingleton<IUserSpreadsheet, UserSpreadsheet>();
     }
 }

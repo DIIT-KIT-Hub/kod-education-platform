@@ -4,8 +4,7 @@ using ODC.Web.Infrastructure.Persistence;
 namespace ODC.Web.Infrastructure.Identity.Tokens;
 
 /// <summary>
-/// Periodically deletes expired refresh token families (idle timeout or absolute lifetime passed) and activation code
-/// requests older than a day.
+/// Periodically deletes expired refresh token families (idle timeout or absolute lifetime passed).
 /// </summary>
 /// <param name="scopeFactory">Creates scopes for the database context.</param>
 /// <param name="timeProvider">The clock.</param>
@@ -32,10 +31,6 @@ internal sealed partial class RefreshTokenCleanupService(
                 var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
                 var now = timeProvider.GetUtcNow();
                 var deleted = await db.RefreshTokenFamilies.Where(f => f.ExpiresAt <= now).ExecuteDeleteAsync(stoppingToken);
-
-                // Activation code requests are counted for the hourly limit, then kept no longer than a day.
-                var dayAgo = now.AddDays(-1);
-                deleted += await db.ActivationChallenges.Where(c => c.CreatedAt <= dayAgo).ExecuteDeleteAsync(stoppingToken);
                 if (deleted > 0)
                 {
                     LogCleaned(logger, deleted);
@@ -54,7 +49,7 @@ internal sealed partial class RefreshTokenCleanupService(
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="count">The number of deleted families.</param>
-    [LoggerMessage(Level = LogLevel.Information, Message = "Deleted {Count} expired refresh token families and activation code requests")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Deleted {Count} expired refresh token families")]
     private static partial void LogCleaned(ILogger logger, int count);
 
     /// <summary>

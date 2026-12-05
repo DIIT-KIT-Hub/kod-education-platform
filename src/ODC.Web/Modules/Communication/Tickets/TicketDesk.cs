@@ -3,6 +3,7 @@ using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Modules.Communication.Contracts;
 using ODC.Web.Modules.Communication.Tickets.Domain;
+using ODC.Web.Modules.Communication.Tickets.Persistence;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Files;
 using ODC.Web.Shared.Identity;
@@ -136,8 +137,8 @@ internal sealed class TicketDesk(MasterDbContext db, IAcrossOrganizations across
             : new UserRef(t.Assignee!.Id, t.Assignee.LastName + " " + t.Assignee.FirstName + (t.Assignee.MiddleName != null ? " " + t.Assignee.MiddleName : string.Empty), t.Assignee.PhotoId),
         t.CreatedAt,
         t.LastActivityAt,
-        db.TicketMessages.Count(m => m.TicketId == t.Id && m.Kind == TicketMessageKind.Comment),
-        db.TicketMessages
+        db.Set<TicketMessage>().Count(m => m.TicketId == t.Id && m.Kind == TicketMessageKind.Comment),
+        db.Set<TicketMessage>()
             .Where(m => m.TicketId == t.Id && m.Kind == TicketMessageKind.Comment)
             .OrderByDescending(static m => m.CreatedAt)
             .Select(static m => m.AuthorId)

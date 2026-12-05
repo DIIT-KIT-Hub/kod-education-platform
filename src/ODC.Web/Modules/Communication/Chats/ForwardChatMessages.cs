@@ -4,6 +4,7 @@ using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
 using ODC.Web.Modules.Communication.Chats.Domain;
+using ODC.Web.Modules.Communication.Chats.Persistence;
 using ODC.Web.Modules.Communication.Contracts;
 using ODC.Web.Security;
 using ODC.Web.Shared.Domain.Access;
@@ -73,7 +74,7 @@ public static class ForwardChatMessages
                     && m.Kind == ChatMessageKind.Text
                     && !m.IsDeleted
                     && m.Sequence > cleared.Value
-                    && !db.HiddenChatMessages.Any(h => h.MessageId == m.Id && h.UserId == me))
+                    && !db.Set<HiddenChatMessage>().Any(h => h.MessageId == m.Id && h.UserId == me))
                 .OrderBy(static m => m.Sequence)
                 .ToListAsync(cancellationToken);
             if (originals.Count != ids.Count)
