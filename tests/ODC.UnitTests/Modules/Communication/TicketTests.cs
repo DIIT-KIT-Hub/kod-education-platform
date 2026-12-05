@@ -202,6 +202,50 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.Equal(TicketCategory.Bug, _world.Master.Tickets.Single(t => t.Id == id).Category);
     }
 
+    [Fact]
+    public async Task A_refused_request_leaves_no_files_behind()
+    {
+        var author = _world.As(_world.EmployeeA);
+
+        var blank = await author.SendAsync(new SubmitTicket.Command(TicketCategory.Bug, TicketPriority.High, " ", "Опис", [File("log.txt")]));
+        var mixed = await author.SendAsync(Request(File("log.txt"), File("run.exe")));
+        var crowd = await author.SendAsync(Request([.. Enumerable.Range(0, TicketMessage.MaxAttachments + 1).Select(static i => File($"{i}.txt"))]));
+
+        Assert.Equal(ErrorType.Validation, blank.Failure());
+        Assert.Equal(ErrorType.Validation, mixed.Failure());
+        Assert.Equal(ErrorType.Validation, crowd.Failure());
+        Assert.Empty(_world.Files.Stored);
+        Assert.Empty(_world.Master.Tickets);
+    }
+
+    [Fact]
+    public async Task An_answer_needs_a_text_or_a_file_and_a_refused_one_leaves_no_files_behind()
+    {
+        var id = await SubmitAsync();
+        var author = _world.As(_world.EmployeeA);
+        var comments = _world.Master.TicketMessages.Count();
+
+        Assert.True((await author.SendAsync(new CommentOnTicket.Command(id, null, [File("screen.txt")]))).IsSuccess);
+        var stored = _world.Files.Stored.Count;
+        Assert.Equal(1, stored);
+
+        Assert.Equal(ErrorType.Validation, (await author.SendAsync(new CommentOnTicket.Command(id, " ", []))).Failure());
+        Assert.Equal(ErrorType.Validation, (await author.SendAsync(new CommentOnTicket.Command(id, new string('а', TicketMessage.BodyMaxLength + 1), [File("log.txt")]))).Failure());
+        Assert.Equal(ErrorType.Validation, (await author.SendAsync(new CommentOnTicket.Command(id, "Ось", [File("log.txt"), File("run.exe")]))).Failure());
+        Assert.Equal(stored, _world.Files.Stored.Count);
+        Assert.Equal(comments + 1, _world.Master.TicketMessages.Count());
+    }
+
+    [Fact]
+    public async Task Only_the_author_and_the_handlers_answer_a_request()
+    {
+        var id = await SubmitAsync();
+
+        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.EmployeeB).SendAsync(new CommentOnTicket.Command(id, "Я теж", []))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.HelpDeskB).SendAsync(new CommentOnTicket.Command(Guid.NewGuid(), "Відповідь", []))).Failure());
+        Assert.Equal(TicketStatus.New, _world.Master.Tickets.Single(t => t.Id == id).Status);
+    }
+
     /// <summary>
     /// Builds a request.
     /// </summary>

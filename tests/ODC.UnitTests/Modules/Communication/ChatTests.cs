@@ -2,6 +2,7 @@ using ODC.Modules.Communication.Chats;
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Persistence;
 using ODC.Modules.People.Users;
+using ODC.Platform.Shared.Domain.Reactions;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel;
 
@@ -341,6 +342,127 @@ public sealed class ChatTests : IClassFixture<PostgresDatabase>, IDisposable
         var group = (await a.CreateGroupAsync(null, [_world.EmployeeB.Id], CancellationToken.None)).Ok();
         var note = (await b.GetMessagesAsync(group, null, null, 50, CancellationToken.None)).Ok().Messages[0];
         Assert.Equal(ErrorType.Validation, (await b.HideAsync(group, note.Id, CancellationToken.None)).Failure());
+    }
+
+    [Fact]
+    public async Task A_reaction_is_set_changed_and_taken_back_by_the_same_kind()
+    {
+        var a = _world.As(_world.EmployeeA).Chats;
+        var b = _world.As(_world.EmployeeB).Chats;
+        var chat = (await a.OpenDirectAsync(_world.EmployeeB.Id, CancellationToken.None)).Ok();
+        var message = (await a.SendAsync(chat, Text("Привіт"), CancellationToken.None)).Ok();
+
+        var liked = (await b.ReactAsync(chat, message.Id, ReactionKind.Like, CancellationToken.None)).Ok();
+        var like = Assert.Single(liked.Reactions);
+        Assert.Equal(ReactionKind.Like, like.Kind);
+        Assert.Equal([_world.EmployeeB.Id], like.UserIds);
+
+        var both = (await a.ReactAsync(chat, message.Id, ReactionKind.Like, CancellationToken.None)).Ok();
+        Assert.Equal(2, Assert.Single(both.Reactions).UserIds.Count);
+
+        // Another kind replaces the person's reaction; the same kind again takes it back.
+        var changed = (await b.ReactAsync(chat, message.Id, ReactionKind.Love, CancellationToken.None)).Ok();
+        Assert.Equal([_world.EmployeeA.Id], Assert.Single(changed.Reactions, static r => r.Kind == ReactionKind.Like).UserIds);
+        Assert.Equal([_world.EmployeeB.Id], Assert.Single(changed.Reactions, static r => r.Kind == ReactionKind.Love).UserIds);
+        var back = (await b.ReactAsync(chat, message.Id, ReactionKind.Love, CancellationToken.None)).Ok();
+        Assert.Equal(ReactionKind.Like, Assert.Single(back.Reactions).Kind);
+        Assert.Single(_world.Db.ChatReactions);
+    }
+
+    [Fact]
+    public async Task Only_members_react_and_only_to_a_text_that_is_still_there()
+    {
+        var a = _world.As(_world.EmployeeA).Chats;
+        var chat = (await a.OpenDirectAsync(_world.EmployeeB.Id, CancellationToken.None)).Ok();
+        var message = (await a.SendAsync(chat, Text("Привіт"), CancellationToken.None)).Ok();
+        var deleted = (await a.SendAsync(chat, Text("Помилка"), CancellationToken.None)).Ok();
+        Assert.True((await a.DeleteAsync(chat, deleted.Id, CancellationToken.None)).IsSuccess);
+        var group = (await a.CreateGroupAsync("Проєкт", [_world.EmployeeB.Id], CancellationToken.None)).Ok();
+        var note = (await a.GetMessagesAsync(group, null, null, 50, CancellationToken.None)).Ok().Messages[0];
+
+        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.EmployeeS).Chats.ReactAsync(chat, message.Id, ReactionKind.Like, CancellationToken.None)).Failure());
+        Assert.Equal(ErrorType.NotFound, (await a.ReactAsync(chat, message.Id, (ReactionKind)99, CancellationToken.None)).Failure());
+        Assert.Equal(ErrorType.NotFound, (await a.ReactAsync(chat, deleted.Id, ReactionKind.Like, CancellationToken.None)).Failure());
+        Assert.Equal(ErrorType.NotFound, (await a.ReactAsync(group, note.Id, ReactionKind.Like, CancellationToken.None)).Failure());
+        Assert.Equal(ErrorType.NotFound, (await a.ReactAsync(group, message.Id, ReactionKind.Like, CancellationToken.None)).Failure());
+        Assert.Empty(_world.Db.ChatReactions);
+    }
+
+    [Fact]
+    public async Task Any_member_adds_people_to_a_group_and_the_chat_notes_who_came()
+    {
+        var owner = _world.As(_world.EmployeeA).Chats;
+        var group = (await owner.CreateGroupAsync("Проєкт", [_world.EmployeeB.Id], CancellationToken.None)).Ok();
+        var before = (await owner.GetMessagesAsync(group, null, null, 50, CancellationToken.None)).Ok().LastSequence;
+
+        // Adding people who are already there changes nothing and writes no note.
+        Assert.True((await owner.AddMembersAsync(group, [_world.EmployeeB.Id], CancellationToken.None)).IsSuccess);
+        Assert.Equal(before, (await owner.GetMessagesAsync(group, null, null, 50, CancellationToken.None)).Ok().LastSequence);
+
+        // Nobody adds themselves to a chat they are not in.
+        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.EmployeeS).Chats.AddMembersAsync(group, [_world.EmployeeS.Id], CancellationToken.None)).Failure());
+
+        Assert.True((await _world.As(_world.EmployeeB).Chats.AddMembersAsync(group, [_world.EmployeeS.Id, _world.EmployeeS.Id], CancellationToken.None)).IsSuccess);
+
+        var page = (await owner.GetMessagesAsync(group, null, null, 50, CancellationToken.None)).Ok();
+        var note = page.Messages[^1];
+        Assert.Equal((before + 1, ChatMessageKind.System, (ChatEvent?)ChatEvent.MembersAdded, _world.EmployeeB.Id), (note.Sequence, note.Kind, note.Event, note.Author.Id));
+        Assert.Contains(_world.EmployeeS.LastName, note.Text, StringComparison.Ordinal);
+        Assert.Equal(3, (await owner.GetAsync(group, CancellationToken.None)).Ok().Members.Count);
+        var joined = Assert.Single(await _world.As(_world.EmployeeS).Chats.ListAsync(CancellationToken.None));
+        Assert.Equal((group, 0), (joined.Id, joined.UnreadCount));
+        Assert.Contains(_world.ChatEvents.Added, e => e.Recipients.Contains(_world.EmployeeS.Id));
+    }
+
+    [Fact]
+    public async Task People_who_cannot_chat_too_many_people_or_a_direct_chat_are_refused()
+    {
+        var owner = _world.As(_world.EmployeeA).Chats;
+        var group = (await owner.CreateGroupAsync("Проєкт", [_world.EmployeeB.Id], CancellationToken.None)).Ok();
+        var direct = (await owner.OpenDirectAsync(_world.EmployeeB.Id, CancellationToken.None)).Ok();
+        var crowd = Enumerable.Range(0, Chat.MaxMembers + 1).Select(static _ => Guid.CreateVersion7()).ToList();
+
+        Assert.Equal(ErrorType.Validation, (await owner.AddMembersAsync(group, [_world.StewardA.Id], CancellationToken.None)).Failure());
+        Assert.Equal(ErrorType.Validation, (await owner.AddMembersAsync(group, [Guid.CreateVersion7()], CancellationToken.None)).Failure());
+        Assert.Equal(ErrorType.Validation, (await owner.AddMembersAsync(group, crowd, CancellationToken.None)).Failure());
+        Assert.Equal(ErrorType.Validation, (await owner.AddMembersAsync(direct, [_world.EmployeeS.Id], CancellationToken.None)).Failure());
+        Assert.Equal(2, (await owner.GetAsync(group, CancellationToken.None)).Ok().Members.Count);
+        Assert.Equal(2, (await owner.GetAsync(direct, CancellationToken.None)).Ok().Members.Count);
+    }
+
+    [Fact]
+    public async Task A_group_is_renamed_by_any_member_with_a_note_and_a_direct_chat_keeps_no_title()
+    {
+        var owner = _world.As(_world.EmployeeA).Chats;
+        var group = (await owner.CreateGroupAsync("Проєкт", [_world.EmployeeB.Id], CancellationToken.None)).Ok();
+        var direct = (await owner.OpenDirectAsync(_world.EmployeeB.Id, CancellationToken.None)).Ok();
+
+        Assert.True((await _world.As(_world.EmployeeB).Chats.RenameAsync(group, "  Звіт  ", CancellationToken.None)).IsSuccess);
+
+        Assert.Equal("Звіт", (await owner.GetAsync(group, CancellationToken.None)).Ok().Title);
+        var note = (await owner.GetMessagesAsync(group, null, null, 50, CancellationToken.None)).Ok().Messages[^1];
+        Assert.Equal(((ChatEvent?)ChatEvent.Renamed, "Звіт"), (note.Event, note.Text));
+        Assert.Equal(ErrorType.Validation, (await owner.RenameAsync(group, new string('а', Chat.TitleMaxLength + 1), CancellationToken.None)).Failure());
+        Assert.Equal(ErrorType.Validation, (await owner.RenameAsync(direct, "Ми", CancellationToken.None)).Failure());
+        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.EmployeeS).Chats.RenameAsync(group, "Чуже", CancellationToken.None)).Failure());
+        Assert.Equal("Звіт", (await owner.GetAsync(group, CancellationToken.None)).Ok().Title);
+    }
+
+    [Fact]
+    public async Task Only_the_author_edits_a_message_and_the_edit_is_sanitized()
+    {
+        var a = _world.As(_world.EmployeeA).Chats;
+        var chat = (await a.OpenDirectAsync(_world.EmployeeB.Id, CancellationToken.None)).Ok();
+        var message = (await a.SendAsync(chat, Text("<p>Було</p>"), CancellationToken.None)).Ok();
+
+        var edited = (await a.EditAsync(chat, message.Id, "<p><b>Стало</b><script>alert(1)</script></p>", CancellationToken.None)).Ok();
+
+        Assert.Equal(("Стало", true), (edited.Text, edited.EditedAt is not null));
+        Assert.DoesNotContain("script", edited.Body, StringComparison.Ordinal);
+        Assert.Equal(ErrorType.Forbidden, (await _world.As(_world.EmployeeB).Chats.EditAsync(chat, message.Id, "<p>Чуже</p>", CancellationToken.None)).Failure());
+        Assert.Equal(ErrorType.Validation, (await a.EditAsync(chat, message.Id, "<p> </p>", CancellationToken.None)).Failure());
+        Assert.Equal(ErrorType.Validation, (await a.EditAsync(chat, message.Id, null, CancellationToken.None)).Failure());
+        Assert.Equal("Стало", _world.Db.ChatMessages.Single(m => m.Id == message.Id).Text);
     }
 
     /// <summary>
