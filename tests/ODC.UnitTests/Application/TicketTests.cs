@@ -1,11 +1,11 @@
-using ODC.Web.Modules.Communication.Contracts;
-using ODC.Web.Modules.Communication.Tickets;
-using ODC.Web.Modules.Communication.Tickets.Domain;
-using ODC.Web.Modules.Communication.Tickets.Persistence;
-using ODC.Web.Modules.Notifications;
-using ODC.Web.Modules.Notifications.Domain;
-using ODC.Web.Shared.Files;
-using ODC.Web.Shared.Kernel;
+using ODC.Modules.Communication.Contracts;
+using ODC.Modules.Communication.Tickets;
+using ODC.Modules.Communication.Tickets.Domain;
+using ODC.Modules.Communication.Tickets.Persistence;
+using ODC.Modules.Notifications;
+using ODC.Modules.Notifications.Domain;
+using ODC.Platform.Shared.Files;
+using ODC.SharedKernel;
 
 namespace ODC.UnitTests.Application;
 

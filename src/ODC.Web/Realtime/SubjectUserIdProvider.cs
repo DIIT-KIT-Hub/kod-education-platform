@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.SignalR;
-using ODC.Web.Security;
+using ODC.Platform.Security;
 
 namespace ODC.Web.Realtime;
 

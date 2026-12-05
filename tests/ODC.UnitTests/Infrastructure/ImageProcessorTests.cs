@@ -1,9 +1,9 @@
 using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
 using NetVips;
-using ODC.Web.Infrastructure.Media;
-using ODC.Web.Shared.Domain.Media;
-using ODC.Web.Shared.Media;
+using ODC.Platform.Infrastructure.Media;
+using ODC.Platform.Shared.Domain.Media;
+using ODC.Platform.Shared.Media;
 
 namespace ODC.UnitTests.Infrastructure;
 

@@ -5,17 +5,18 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using ODC.Web.Infrastructure.Identity;
-using ODC.Web.Messaging;
-using ODC.Web.Modules.Communication.Chats;
-using ODC.Web.Modules.Communication.Chats.Domain;
-using ODC.Web.Modules.Communication.Contracts;
-using ODC.Web.Modules.Notifications;
-using ODC.Web.Modules.Notifications.Domain;
+using ODC.Modules.Communication.Chats;
+using ODC.Modules.Communication.Chats.Domain;
+using ODC.Modules.Communication.Contracts;
+using ODC.Modules.Notifications;
+using ODC.Modules.Notifications.Domain;
+using ODC.Platform.Infrastructure.Identity;
+using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Realtime;
+using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Messaging;
+using ODC.SharedKernel.Models;
 using ODC.Web.Realtime;
-using ODC.Web.Shared.Domain.Access;
-using ODC.Web.Shared.Models;
-using ODC.Web.Shared.Realtime;
 
 namespace ODC.UnitTests.Web;
 

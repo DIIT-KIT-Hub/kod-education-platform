@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The module Documents (docs/ARCHITECTURE.md): it references the platform and the contracts of the modules it uses,
+       never another module. Its internals are visible to the tests only: the host composes it through its public IModule. -->
+  <Import Project="../../ODC.Server.props" />
+
+  <PropertyGroup>
+    <!-- The IIT library (server-side verification of the national signature algorithms) is called through function pointers. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\ODC.Platform\ODC.Platform.csproj" />
+    <ProjectReference Include="..\ODC.Modules.Documents.Contracts\ODC.Modules.Documents.Contracts.csproj" />
+    <ProjectReference Include="..\ODC.Modules.Communication.Contracts\ODC.Modules.Communication.Contracts.csproj" />
+    <ProjectReference Include="..\ODC.Modules.Notifications.Contracts\ODC.Modules.Notifications.Contracts.csproj" />
+    <ProjectReference Include="..\ODC.Modules.Organizations.Contracts\ODC.Modules.Organizations.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ODC.UnitTests" />
+    <InternalsVisibleTo Include="ODC.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

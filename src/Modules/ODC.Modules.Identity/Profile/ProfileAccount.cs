@@ -1,0 +1,88 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Shared.Access;
+using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Identity;
+using ODC.SharedKernel.Access;
+
+namespace ODC.Modules.Identity.Profile;
+
+/// <summary>
+/// The current user's account as the profile slices load and change it.
+/// </summary>
+/// <param name="db">The database context.</param>
+/// <param name="currentUser">The current user.</param>
+/// <param name="accessScope">The administration scopes.</param>
+/// <param name="directory">The positions of people.</param>
+/// <param name="context">The organization of the request.</param>
+internal sealed class ProfileAccount(MasterDbContext db, ICurrentUser currentUser, IAccessScope accessScope, PositionDirectory directory, OrganizationContext context)
+{
+    /// <summary>
+    /// The route group of the profile endpoints.
+    /// </summary>
+    /// <param name="api">The API group.</param>
+    /// <returns>The group <c>/api/v1/profile</c>.</returns>
+    public static RouteGroupBuilder MapProfile(IEndpointRouteBuilder api) => api.MapGroup("profile").WithTags("Profile");
+
+    /// <summary>
+    /// Re-issues the token cookies of this browser after a change the access token carries (name, e-mail, photo,
+    /// security stamp). It keeps <c>auth_time</c>, so the absolute session lifetime is not extended.
+    /// </summary>
+    /// <param name="principal">The signed-in user.</param>
+    /// <param name="userManager">The user manager.</param>
+    /// <param name="signInManager">The sign-in manager.</param>
+    /// <returns>A task that completes when the cookies are written.</returns>
+    public static async Task RefreshSignInAsync(System.Security.Claims.ClaimsPrincipal principal, UserManager<User> userManager, SignInManager<User> signInManager)
+    {
+        if (await userManager.GetUserAsync(principal) is { } user)
+        {
+            await signInManager.RefreshSignInAsync(user);
+        }
+    }
+
+    /// <summary>
+    /// The positions of the current user, the primary one first.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The positions.</returns>
+    public async Task<List<HeldPosition>> PositionsAsync(CancellationToken cancellationToken)
+        => currentUser.Id is { } me ? await directory.AllAsync(me, cancellationToken) : [];
+
+    /// <summary>
+    /// Loads the tracked current user without related data.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The user or <see langword="null"/>.</returns>
+    public async Task<User?> LoadAsync(CancellationToken cancellationToken)
+        => currentUser.Id is { } me ? await db.Users.FirstOrDefaultAsync(u => u.Id == me, cancellationToken) : null;
+
+    /// <summary>
+    /// Determines whether the user may change own name and e-mail: like in the user administration, only an
+    /// administrator of users whose scope covers every position of the account (a system administrator always).
+    /// </summary>
+    /// <param name="positions">The current user's positions.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="true"/> when allowed.</returns>
+    public async Task<bool> CanEditPersonalDataAsync(IReadOnlyCollection<HeldPosition> positions, CancellationToken cancellationToken)
+    {
+        if (!currentUser.Has(Permissions.Users.Manage))
+        {
+            return false;
+        }
+
+        var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.Manage, cancellationToken);
+        if (scope.IsCabinetWide)
+        {
+            return true;
+        }
+
+        // Positions in other organizations live in their databases: the master's memberships tell whether the account
+        // belongs to this organization alone.
+        var here = context.Require().Id;
+        var me = currentUser.Id;
+        return scope.Covers([.. positions.Select(static p => p.UnitId)])
+            && !await db.Memberships.AnyAsync(m => m.UserId == me && m.OrganizationId != here, cancellationToken);
+    }
+}

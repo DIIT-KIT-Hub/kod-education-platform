@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.DataProtection;
-using ODC.Web.Infrastructure.Identity;
+using ODC.Platform.Infrastructure.Identity;
 
 namespace ODC.UnitTests.Infrastructure;
 

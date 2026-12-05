@@ -1,7 +1,8 @@
-using ODC.Web.Shared.Domain.Access;
-using ODC.Web.Shared.Domain.Organization;
-using ODC.Web.Shared.Domain.Users;
-using ODC.Web.Shared.Kernel;
+using ODC.Platform.Shared.Domain.Access;
+using ODC.Platform.Shared.Domain.Organization;
+using ODC.Platform.Shared.Domain.Users;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Access;
 
 namespace ODC.UnitTests.Domain;
 

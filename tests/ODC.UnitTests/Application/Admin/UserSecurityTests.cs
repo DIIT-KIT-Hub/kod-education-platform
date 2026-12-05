@@ -1,9 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
-using ODC.Web.Modules.People.Users;
-using ODC.Web.Shared.Domain.Audit;
-using ODC.Web.Shared.Domain.Users;
-using ODC.Web.Shared.Email;
-using ODC.Web.Shared.Kernel;
+using ODC.Modules.People.Users;
+using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Email;
+using ODC.SharedKernel;
 
 namespace ODC.UnitTests.Application.Admin;
 

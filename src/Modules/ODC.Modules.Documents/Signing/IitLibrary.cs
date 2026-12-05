@@ -1,0 +1,448 @@
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace ODC.Modules.Documents.Signing;
+
+/// <summary>
+/// The few functions of the IIT signing library ("ІІТ Користувач ЦСК", <c>EUSignCP.dll</c> on Windows,
+/// <c>euscp.so</c> on Linux, the official C# distribution EUSignCP-CS) the server needs to verify signatures: settings,
+/// the certificate store, the verification of a detached signature and the status of a certificate by OCSP. Loaded at
+/// run time from the folder of <see cref="IitOptions.LibraryPath"/>; our own minimal binding instead of the vendor's
+/// 40 000-line wrapper. The library keeps global state and is not thread-safe: <see cref="IitSignatureVerifier"/>
+/// calls it under one lock. Strings are windows-1251, a DWORD is a C <c>unsigned long</c> (<see cref="CULong"/>), and
+/// the structures are packed (64-bit processes only).
+/// </summary>
+internal sealed unsafe class IitLibrary
+{
+    /// <summary>
+    /// No error.
+    /// </summary>
+    public const int ErrorNone = 0x0000;
+
+    /// <summary>
+    /// The data (the signature or a certificate in it) cannot be parsed.
+    /// </summary>
+    public const int ErrorMalformed = 0x0021;
+
+    /// <summary>
+    /// The signature does not match.
+    /// </summary>
+    public const int ErrorBadSignature = 0x0023;
+
+    /// <summary>
+    /// A bad certificate.
+    /// </summary>
+    public const int ErrorBadCertificate = 0x0032;
+
+    /// <summary>
+    /// A certificate (the signer's or one of its chain) is not in the store.
+    /// </summary>
+    public const int ErrorCertificateNotFound = 0x0033;
+
+    /// <summary>
+    /// The certificate was not in force at the time.
+    /// </summary>
+    public const int ErrorInvalidCertificateTime = 0x0034;
+
+    /// <summary>
+    /// The certificate is on a revocation list.
+    /// </summary>
+    public const int ErrorCertificateInCrl = 0x0035;
+
+    /// <summary>
+    /// The OCSP server says the certificate is revoked or blocked.
+    /// </summary>
+    public const int ErrorCertificateBadByOcsp = 0x0053;
+
+    /// <summary>
+    /// The size of <c>EU_SIGN_INFO</c> (packed: a BOOL, 17 string pointers, two BOOLs and a SYSTEMTIME); allocated with
+    /// room to spare.
+    /// </summary>
+    private const int SignInfoSize = 256;
+
+    /// <summary>
+    /// The English language of the library's error descriptions.
+    /// </summary>
+    private const uint EnglishLanguage = 3;
+
+    /// <summary>
+    /// The text encoding of the library.
+    /// </summary>
+    private static readonly Encoding Cp1251 = CreateEncoding();
+
+    /// <summary>
+    /// EUSetSettingsFilePath.
+    /// </summary>
+    private readonly delegate* unmanaged<byte*, CULong> _setSettingsFilePath;
+
+    /// <summary>
+    /// EUInitialize.
+    /// </summary>
+    private readonly delegate* unmanaged<CULong> _initialize;
+
+    /// <summary>
+    /// EUSetUIMode.
+    /// </summary>
+    private readonly delegate* unmanaged<int, void> _setUiMode;
+
+    /// <summary>
+    /// EUSetRuntimeParameter.
+    /// </summary>
+    private readonly delegate* unmanaged<byte*, void*, CULong, CULong> _setRuntimeParameter;
+
+    /// <summary>
+    /// EUSetFileStoreSettings.
+    /// </summary>
+    private readonly delegate* unmanaged<byte*, int, int, int, int, int, int, CULong, CULong> _setFileStoreSettings;
+
+    /// <summary>
+    /// EUSetProxySettings.
+    /// </summary>
+    private readonly delegate* unmanaged<int, int, byte*, byte*, byte*, byte*, int, CULong> _setProxySettings;
+
+    /// <summary>
+    /// EUSetOCSPSettings.
+    /// </summary>
+    private readonly delegate* unmanaged<int, int, byte*, byte*, CULong> _setOcspSettings;
+
+    /// <summary>
+    /// EUSetTSPSettings.
+    /// </summary>
+    private readonly delegate* unmanaged<int, byte*, byte*, CULong> _setTspSettings;
+
+    /// <summary>
+    /// EUSetLDAPSettings.
+    /// </summary>
+    private readonly delegate* unmanaged<int, byte*, byte*, int, byte*, byte*, CULong> _setLdapSettings;
+
+    /// <summary>
+    /// EUSetCMPSettings.
+    /// </summary>
+    private readonly delegate* unmanaged<int, byte*, byte*, byte*, CULong> _setCmpSettings;
+
+    /// <summary>
+    /// EUSetModeSettings.
+    /// </summary>
+    private readonly delegate* unmanaged<int, CULong> _setModeSettings;
+
+    /// <summary>
+    /// EUSetOCSPAccessInfoModeSettings.
+    /// </summary>
+    private readonly delegate* unmanaged<int, CULong> _setOcspAccessInfoModeSettings;
+
+    /// <summary>
+    /// EUSetOCSPAccessInfoSettings.
+    /// </summary>
+    private readonly delegate* unmanaged<byte*, byte*, byte*, CULong> _setOcspAccessInfoSettings;
+
+    /// <summary>
+    /// EUSaveCertificates.
+    /// </summary>
+    private readonly delegate* unmanaged<byte*, CULong, CULong> _saveCertificates;
+
+    /// <summary>
+    /// EUVerifyDataOnTimeEx.
+    /// </summary>
+    private readonly delegate* unmanaged<byte*, CULong, CULong, byte*, byte*, CULong, void*, int, int, byte*, CULong> _verifyDataOnTimeEx;
+
+    /// <summary>
+    /// EUCheckCertificateByOCSP.
+    /// </summary>
+    private readonly delegate* unmanaged<byte*, CULong, CULong> _checkCertificateByOcsp;
+
+    /// <summary>
+    /// EUFreeSignInfo.
+    /// </summary>
+    private readonly delegate* unmanaged<byte*, void> _freeSignInfo;
+
+    /// <summary>
+    /// EUGetErrorLangDesc.
+    /// </summary>
+    private readonly delegate* unmanaged<CULong, CULong, byte*> _getErrorLangDesc;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="IitLibrary"/> class.
+    /// </summary>
+    /// <param name="handle">The loaded library.</param>
+    private IitLibrary(nint handle)
+    {
+        _setSettingsFilePath = (delegate* unmanaged<byte*, CULong>)Export(handle, "EUSetSettingsFilePath");
+        _initialize = (delegate* unmanaged<CULong>)Export(handle, "EUInitialize");
+        _setUiMode = (delegate* unmanaged<int, void>)Export(handle, "EUSetUIMode");
+        _setRuntimeParameter = (delegate* unmanaged<byte*, void*, CULong, CULong>)Export(handle, "EUSetRuntimeParameter");
+        _setFileStoreSettings = (delegate* unmanaged<byte*, int, int, int, int, int, int, CULong, CULong>)Export(handle, "EUSetFileStoreSettings");
+        _setProxySettings = (delegate* unmanaged<int, int, byte*, byte*, byte*, byte*, int, CULong>)Export(handle, "EUSetProxySettings");
+        _setOcspSettings = (delegate* unmanaged<int, int, byte*, byte*, CULong>)Export(handle, "EUSetOCSPSettings");
+        _setTspSettings = (delegate* unmanaged<int, byte*, byte*, CULong>)Export(handle, "EUSetTSPSettings");
+        _setLdapSettings = (delegate* unmanaged<int, byte*, byte*, int, byte*, byte*, CULong>)Export(handle, "EUSetLDAPSettings");
+        _setCmpSettings = (delegate* unmanaged<int, byte*, byte*, byte*, CULong>)Export(handle, "EUSetCMPSettings");
+        _setModeSettings = (delegate* unmanaged<int, CULong>)Export(handle, "EUSetModeSettings");
+        _setOcspAccessInfoModeSettings = (delegate* unmanaged<int, CULong>)Export(handle, "EUSetOCSPAccessInfoModeSettings");
+        _setOcspAccessInfoSettings = (delegate* unmanaged<byte*, byte*, byte*, CULong>)Export(handle, "EUSetOCSPAccessInfoSettings");
+        _saveCertificates = (delegate* unmanaged<byte*, CULong, CULong>)Export(handle, "EUSaveCertificates");
+        _verifyDataOnTimeEx = (delegate* unmanaged<byte*, CULong, CULong, byte*, byte*, CULong, void*, int, int, byte*, CULong>)Export(handle, "EUVerifyDataOnTimeEx");
+        _checkCertificateByOcsp = (delegate* unmanaged<byte*, CULong, CULong>)Export(handle, "EUCheckCertificateByOCSP");
+        _freeSignInfo = (delegate* unmanaged<byte*, void>)Export(handle, "EUFreeSignInfo");
+        _getErrorLangDesc = (delegate* unmanaged<CULong, CULong, byte*>)Export(handle, "EUGetErrorLangDesc");
+    }
+
+    /// <summary>
+    /// Gets the file name of the library on this platform.
+    /// </summary>
+    public static string FileName => OperatingSystem.IsWindows() ? "EUSignCP.dll" : "euscp.so";
+
+    /// <summary>
+    /// Loads the library from a folder (the library loads its other modules from the same folder).
+    /// </summary>
+    /// <param name="folder">The folder of the modules.</param>
+    /// <returns>The library.</returns>
+    /// <exception cref="PlatformNotSupportedException">A 32-bit process or another system than Windows or Linux.</exception>
+    public static IitLibrary Load(string folder)
+    {
+        if (!Environment.Is64BitProcess || !(OperatingSystem.IsWindows() || OperatingSystem.IsLinux()))
+        {
+            throw new PlatformNotSupportedException("The IIT library is bound for 64-bit Windows and Linux only.");
+        }
+
+        return new IitLibrary(NativeLibrary.Load(Path.Combine(folder, FileName)));
+    }
+
+    /// <summary>
+    /// Sets the file of the library's own settings (before <see cref="Initialize"/>; otherwise it keeps one next to its
+    /// modules, which are read-only in a container).
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The error code.</returns>
+    public int SetSettingsFile(string path)
+    {
+        fixed (byte* file = Text(path))
+        {
+            return Code(_setSettingsFilePath(file));
+        }
+    }
+
+    /// <summary>
+    /// Initializes the library.
+    /// </summary>
+    /// <returns>The error code.</returns>
+    public int Initialize() => Code(_initialize());
+
+    /// <summary>
+    /// Turns the library's own dialogs off.
+    /// </summary>
+    public void DisableUi() => _setUiMode(0);
+
+    /// <summary>
+    /// Sets a runtime parameter of four bytes (a BOOL or an integer).
+    /// </summary>
+    /// <param name="name">The parameter.</param>
+    /// <param name="value">The value.</param>
+    /// <returns>The error code.</returns>
+    public int SetRuntimeParameter(string name, int value)
+    {
+        fixed (byte* text = Text(name))
+        {
+            return Code(_setRuntimeParameter(text, &value, new CULong(sizeof(int))));
+        }
+    }
+
+    /// <summary>
+    /// Sets the file store of certificates and revocation lists.
+    /// </summary>
+    /// <param name="path">The folder of the store.</param>
+    /// <param name="checkCrls">Whether revocation lists decide a certificate's status.</param>
+    /// <param name="autoDownloadCrls">Whether revocation lists are downloaded by the addresses in certificates.</param>
+    /// <param name="saveLoadedCertificates">Whether certificates met in signatures are kept in the store.</param>
+    /// <returns>The error code.</returns>
+    public int SetFileStore(string path, bool checkCrls, bool autoDownloadCrls, bool saveLoadedCertificates)
+    {
+        fixed (byte* folder = Text(path))
+        {
+            return Code(_setFileStoreSettings(folder, Bool(checkCrls), 0, 0, 0, Bool(autoDownloadCrls), Bool(saveLoadedCertificates), new CULong(3600)));
+        }
+    }
+
+    /// <summary>
+    /// Turns the outgoing proxy, the time-stamp, LDAP and CMP servers off (none of them is needed to verify).
+    /// </summary>
+    /// <returns>The first error code, or <see cref="ErrorNone"/>.</returns>
+    public int DisableServices()
+    {
+        fixed (byte* empty = Text(string.Empty))
+        {
+            var proxy = Code(_setProxySettings(0, 1, empty, empty, empty, empty, 0));
+            var tsp = Code(_setTspSettings(0, empty, empty));
+            var ldap = Code(_setLdapSettings(0, empty, empty, 1, empty, empty));
+            var cmp = Code(_setCmpSettings(0, empty, empty, empty));
+            return new[] { proxy, tsp, ldap, cmp }.FirstOrDefault(static e => e != ErrorNone);
+        }
+    }
+
+    /// <summary>
+    /// Sets the OCSP use: asked before the store, the default server of each CA by its access point.
+    /// </summary>
+    /// <param name="use">Whether OCSP is used.</param>
+    /// <returns>The error code.</returns>
+    public int SetOcsp(bool use)
+    {
+        fixed (byte* empty = Text(string.Empty), port = Text("80"))
+        {
+            var ocsp = Code(_setOcspSettings(Bool(use), 1, empty, port));
+            return ocsp != ErrorNone ? ocsp : Code(_setOcspAccessInfoModeSettings(Bool(use)));
+        }
+    }
+
+    /// <summary>
+    /// Sets the OCSP server of a CA (by the CA's common name).
+    /// </summary>
+    /// <param name="issuer">The CA's common name.</param>
+    /// <param name="address">The OCSP access point.</param>
+    /// <param name="port">The port.</param>
+    /// <returns>The error code.</returns>
+    public int SetOcspAccessPoint(string issuer, string address, string port)
+    {
+        fixed (byte* name = Text(issuer), point = Text(address), number = Text(port))
+        {
+            return Code(_setOcspAccessInfoSettings(name, point, number));
+        }
+    }
+
+    /// <summary>
+    /// Sets whether the library works without any CA server.
+    /// </summary>
+    /// <param name="offline">Whether it is offline.</param>
+    /// <returns>The error code.</returns>
+    public int SetOffline(bool offline) => Code(_setModeSettings(Bool(offline)));
+
+    /// <summary>
+    /// Saves certificates (a PKCS#7 bundle or one certificate) into the store.
+    /// </summary>
+    /// <param name="certificates">The certificates.</param>
+    /// <returns>The error code.</returns>
+    public int SaveCertificates(byte[] certificates)
+    {
+        fixed (byte* data = certificates)
+        {
+            return Code(_saveCertificates(data, new CULong((nuint)certificates.Length)));
+        }
+    }
+
+    /// <summary>
+    /// Verifies the first signature of a detached CMS of a document, at the signing time (or the time stamp) of the
+    /// signature.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="signature">The signature.</param>
+    /// <param name="offline">Whether no CA server is asked.</param>
+    /// <param name="noCrls">Whether revocation lists are not used.</param>
+    /// <param name="signer">The issuer and serial of the signer's certificate the library verified with.</param>
+    /// <returns>The error code.</returns>
+    public int Verify(byte[] document, byte[] signature, bool offline, bool noCrls, out (string Issuer, string Serial) signer)
+    {
+        signer = (string.Empty, string.Empty);
+        var info = (byte*)NativeMemory.AllocZeroed(SignInfoSize);
+        try
+        {
+            int error;
+            fixed (byte* data = document, sign = signature)
+            {
+                error = Code(_verifyDataOnTimeEx(data, new CULong((nuint)document.Length), new CULong(0), null, sign, new CULong((nuint)signature.Length), null, Bool(offline), Bool(noCrls), info));
+            }
+
+            if (error != ErrorNone)
+            {
+                return error;
+            }
+
+            try
+            {
+                // filled (BOOL), then the string pointers issuer, issuerCN, serial, … without padding.
+                if (*(int*)info != 0)
+                {
+                    signer = (Read(*(byte**)(info + 4)), Read(*(byte**)(info + 4 + (2 * sizeof(nint)))));
+                }
+            }
+            finally
+            {
+                _freeSignInfo(info);
+            }
+
+            return ErrorNone;
+        }
+        finally
+        {
+            NativeMemory.Free(info);
+        }
+    }
+
+    /// <summary>
+    /// Asks the OCSP server of the certificate's CA for its status now.
+    /// </summary>
+    /// <param name="certificate">The certificate (DER).</param>
+    /// <returns>The error code.</returns>
+    public int CheckByOcsp(byte[] certificate)
+    {
+        fixed (byte* data = certificate)
+        {
+            return Code(_checkCertificateByOcsp(data, new CULong((nuint)certificate.Length)));
+        }
+    }
+
+    /// <summary>
+    /// The library's English description of an error.
+    /// </summary>
+    /// <param name="error">The error code.</param>
+    /// <returns>The description.</returns>
+    public string Describe(int error) => $"0x{error:X4} {Read(_getErrorLangDesc(new CULong((uint)error), new CULong(EnglishLanguage)))}";
+
+    /// <summary>
+    /// A function of the library.
+    /// </summary>
+    /// <param name="handle">The library.</param>
+    /// <param name="name">The function.</param>
+    /// <returns>Its address.</returns>
+    private static nint Export(nint handle, string name) => NativeLibrary.GetExport(handle, name);
+
+    /// <summary>
+    /// A DWORD result as an integer.
+    /// </summary>
+    /// <param name="value">The result.</param>
+    /// <returns>The error code.</returns>
+    private static int Code(CULong value) => unchecked((int)(ulong)value.Value);
+
+    /// <summary>
+    /// A BOOL.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>1 or 0.</returns>
+    private static int Bool(bool value) => value ? 1 : 0;
+
+    /// <summary>
+    /// A zero-terminated windows-1251 string.
+    /// </summary>
+    /// <param name="value">The text.</param>
+    /// <returns>The bytes.</returns>
+    private static byte[] Text(string value)
+    {
+        var bytes = new byte[Cp1251.GetByteCount(value) + 1];
+        Cp1251.GetBytes(value, bytes);
+        return bytes;
+    }
+
+    /// <summary>
+    /// Reads a zero-terminated windows-1251 string.
+    /// </summary>
+    /// <param name="text">The string, or null.</param>
+    /// <returns>The text.</returns>
+    private static string Read(byte* text) => text is null ? string.Empty : Cp1251.GetString(MemoryMarshal.CreateReadOnlySpanFromNullTerminated(text));
+
+    /// <summary>
+    /// The windows-1251 encoding (the code pages provider registered first).
+    /// </summary>
+    /// <returns>The encoding.</returns>
+    private static Encoding CreateEncoding()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        return Encoding.GetEncoding(1251);
+    }
+}

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The public API of the module Notifications for the other modules (interfaces, requests, results, integration events). It
+       references the shared kernel only. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\ODC.SharedKernel\ODC.SharedKernel.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ODC.UnitTests" />
+    <InternalsVisibleTo Include="ODC.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

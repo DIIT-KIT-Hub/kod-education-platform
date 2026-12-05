@@ -1,7 +1,7 @@
 using System.Net;
 using ODC.IntegrationTests.Clients;
 using ODC.IntegrationTests.Hosting;
-using ODC.Web.Shared.Domain.Access;
+using ODC.Platform.Shared.Domain.Access;
 
 namespace ODC.IntegrationTests.Admin;
 
@@ -53,7 +53,7 @@ public sealed class UserAdministrationTests(OdcApplication app)
         using var card = await hr.GetAsync($"/api/v1/users/{fundHead.Id}");
         Assert.Equal(HttpStatusCode.NotFound, card.StatusCode);
 
-        var units = await hr.GetAsync<List<ODC.Web.Shared.Models.UnitOption>>("/api/v1/users/units");
+        var units = await hr.GetAsync<List<ODC.SharedKernel.Models.UnitOption>>("/api/v1/users/units");
         Assert.DoesNotContain(units, u => u.Code.StartsWith("FUND", StringComparison.Ordinal));
     }
 }

@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using ODC.Web.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Persistence;
 
 #nullable disable
 
@@ -31,7 +31,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.HasSequence("document_number_seq");
 
-        modelBuilder.Entity("ODC.Web.Infrastructure.Outbox.InboxMessage", b =>
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Outbox.InboxMessage", b =>
             {
                 b.Property<Guid>("MessageId")
                     .HasColumnType("uuid")
@@ -55,7 +55,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("inbox_messages");
             });
 
-        modelBuilder.Entity("ODC.Web.Infrastructure.Outbox.OutboxMessage", b =>
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Outbox.OutboxMessage", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -110,7 +110,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("outbox_messages");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.Chat", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.Chats.Domain.Chat", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -167,7 +167,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("chats");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.ChatAttachment", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.Chats.Domain.ChatAttachment", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -236,7 +236,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("chat_attachments");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.ChatMember", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.Chats.Domain.ChatMember", b =>
             {
                 b.Property<Guid>("ChatId")
                     .HasColumnType("uuid")
@@ -271,7 +271,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("chat_members");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.ChatMessage", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.Chats.Domain.ChatMessage", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -354,7 +354,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("chat_messages");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.ChatReaction", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.Chats.Domain.ChatReaction", b =>
             {
                 b.Property<Guid>("MessageId")
                     .HasColumnType("uuid")
@@ -383,7 +383,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("chat_reactions");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.HiddenChatMessage", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.Chats.Domain.HiddenChatMessage", b =>
             {
                 b.Property<Guid>("MessageId")
                     .HasColumnType("uuid")
@@ -413,7 +413,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("chat_hidden_messages");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsArticle", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.News.Domain.NewsArticle", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -513,7 +513,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("news_articles");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsComment", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.News.Domain.NewsComment", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -579,7 +579,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("news_comments");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsReaction", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.News.Domain.NewsReaction", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -629,7 +629,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("news_reactions");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsView", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.News.Domain.NewsView", b =>
             {
                 b.Property<Guid>("ArticleId")
                     .HasColumnType("uuid")
@@ -652,7 +652,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("news_views");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.AnnulledSignature", b =>
+        modelBuilder.Entity("ODC.Modules.Documents.Domain.AnnulledSignature", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -699,7 +699,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("user_id");
 
-                b.ComplexProperty(typeof(Dictionary<string, object>), "Certificate", "ODC.Web.Modules.Documents.Domain.AnnulledSignature.Certificate#SignerCertificate", b1 =>
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Certificate", "ODC.Modules.Documents.Domain.AnnulledSignature.Certificate#SignerCertificate", b1 =>
                     {
                         b1.IsRequired();
 
@@ -740,7 +740,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                             .HasColumnName("cert_valid_to");
                     });
 
-                b.ComplexProperty(typeof(Dictionary<string, object>), "File", "ODC.Web.Modules.Documents.Domain.AnnulledSignature.File#StoredFile", b1 =>
+                b.ComplexProperty(typeof(Dictionary<string, object>), "File", "ODC.Modules.Documents.Domain.AnnulledSignature.File#StoredFile", b1 =>
                     {
                         b1.IsRequired();
 
@@ -774,7 +774,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                             .HasColumnName("file_storage_key");
                     });
 
-                b.ComplexProperty(typeof(Dictionary<string, object>), "SignedFile", "ODC.Web.Modules.Documents.Domain.AnnulledSignature.SignedFile#StoredFile", b1 =>
+                b.ComplexProperty(typeof(Dictionary<string, object>), "SignedFile", "ODC.Modules.Documents.Domain.AnnulledSignature.SignedFile#StoredFile", b1 =>
                     {
                         b1.IsRequired();
 
@@ -820,7 +820,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("annulled_signatures");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.Document", b =>
+        modelBuilder.Entity("ODC.Modules.Documents.Domain.Document", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -899,7 +899,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("xid")
                     .HasColumnName("xmin");
 
-                b.ComplexProperty(typeof(Dictionary<string, object>), "File", "ODC.Web.Modules.Documents.Domain.Document.File#StoredFile", b1 =>
+                b.ComplexProperty(typeof(Dictionary<string, object>), "File", "ODC.Modules.Documents.Domain.Document.File#StoredFile", b1 =>
                     {
                         b1.IsRequired();
 
@@ -952,7 +952,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("documents");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.DocumentSignature", b =>
+        modelBuilder.Entity("ODC.Modules.Documents.Domain.DocumentSignature", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -1005,7 +1005,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("user_id");
 
-                b.ComplexProperty(typeof(Dictionary<string, object>), "Certificate", "ODC.Web.Modules.Documents.Domain.DocumentSignature.Certificate#SignerCertificate", b1 =>
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Certificate", "ODC.Modules.Documents.Domain.DocumentSignature.Certificate#SignerCertificate", b1 =>
                     {
                         b1.IsRequired();
 
@@ -1046,7 +1046,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                             .HasColumnName("cert_valid_to");
                     });
 
-                b.ComplexProperty(typeof(Dictionary<string, object>), "File", "ODC.Web.Modules.Documents.Domain.DocumentSignature.File#StoredFile", b1 =>
+                b.ComplexProperty(typeof(Dictionary<string, object>), "File", "ODC.Modules.Documents.Domain.DocumentSignature.File#StoredFile", b1 =>
                     {
                         b1.IsRequired();
 
@@ -1092,7 +1092,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("document_signatures");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.DocumentSigner", b =>
+        modelBuilder.Entity("ODC.Modules.Documents.Domain.DocumentSigner", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -1138,7 +1138,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("document_signers");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Notifications.Domain.Notification", b =>
+        modelBuilder.Entity("ODC.Modules.Notifications.Domain.Notification", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -1215,7 +1215,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("notifications");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Access.UserPermissionOverride", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Access.UserPermissionOverride", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -1247,7 +1247,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("permission_overrides");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Audit.AuditEntry", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Audit.AuditEntry", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -1307,7 +1307,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("audit_entries");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Organization.OrganizationUnit", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Organization.OrganizationUnit", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -1376,7 +1376,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("organization_units");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Users.Member", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Users.Member", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -1438,7 +1438,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("members");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Users.StaffPosition", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Users.StaffPosition", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -1481,9 +1481,9 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("staff_positions");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.ChatAttachment", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.Chats.Domain.ChatAttachment", b =>
             {
-                b.HasOne("ODC.Web.Modules.Communication.Chats.Domain.ChatMessage", null)
+                b.HasOne("ODC.Modules.Communication.Chats.Domain.ChatMessage", null)
                     .WithMany("Attachments")
                     .HasForeignKey("MessageId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1491,16 +1491,16 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_chat_attachments_chat_messages_message_id");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.ChatMember", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.Chats.Domain.ChatMember", b =>
             {
-                b.HasOne("ODC.Web.Modules.Communication.Chats.Domain.Chat", null)
+                b.HasOne("ODC.Modules.Communication.Chats.Domain.Chat", null)
                     .WithMany("Members")
                     .HasForeignKey("ChatId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_chat_members_chats_chat_id");
 
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", "User")
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "User")
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1510,23 +1510,23 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.ChatMessage", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.Chats.Domain.ChatMessage", b =>
             {
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", "Author")
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "Author")
                     .WithMany()
                     .HasForeignKey("AuthorId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_chat_messages_members_author_id");
 
-                b.HasOne("ODC.Web.Modules.Communication.Chats.Domain.Chat", null)
+                b.HasOne("ODC.Modules.Communication.Chats.Domain.Chat", null)
                     .WithMany()
                     .HasForeignKey("ChatId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_chat_messages_chats_chat_id");
 
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", "ForwardedFrom")
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "ForwardedFrom")
                     .WithMany()
                     .HasForeignKey("ForwardedFromId")
                     .OnDelete(DeleteBehavior.Restrict)
@@ -1537,16 +1537,16 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("ForwardedFrom");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.ChatReaction", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.Chats.Domain.ChatReaction", b =>
             {
-                b.HasOne("ODC.Web.Modules.Communication.Chats.Domain.ChatMessage", null)
+                b.HasOne("ODC.Modules.Communication.Chats.Domain.ChatMessage", null)
                     .WithMany()
                     .HasForeignKey("MessageId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_chat_reactions_chat_messages_message_id");
 
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", null)
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1554,23 +1554,23 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_chat_reactions_members_user_id");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.HiddenChatMessage", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.Chats.Domain.HiddenChatMessage", b =>
             {
-                b.HasOne("ODC.Web.Modules.Communication.Chats.Domain.Chat", null)
+                b.HasOne("ODC.Modules.Communication.Chats.Domain.Chat", null)
                     .WithMany()
                     .HasForeignKey("ChatId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_chat_hidden_messages_chats_chat_id");
 
-                b.HasOne("ODC.Web.Modules.Communication.Chats.Domain.ChatMessage", null)
+                b.HasOne("ODC.Modules.Communication.Chats.Domain.ChatMessage", null)
                     .WithMany()
                     .HasForeignKey("MessageId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_chat_hidden_messages_chat_messages_message_id");
 
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", null)
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1578,16 +1578,16 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_chat_hidden_messages_members_user_id");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsArticle", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.News.Domain.NewsArticle", b =>
             {
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", "Author")
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "Author")
                     .WithMany()
                     .HasForeignKey("AuthorId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_news_articles_members_author_id");
 
-                b.HasOne("ODC.Web.Shared.Domain.Organization.OrganizationUnit", "Organization")
+                b.HasOne("ODC.Platform.Shared.Domain.Organization.OrganizationUnit", "Organization")
                     .WithMany()
                     .HasForeignKey("OrganizationId")
                     .OnDelete(DeleteBehavior.Restrict)
@@ -1598,23 +1598,23 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Organization");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsComment", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.News.Domain.NewsComment", b =>
             {
-                b.HasOne("ODC.Web.Modules.Communication.News.Domain.NewsArticle", null)
+                b.HasOne("ODC.Modules.Communication.News.Domain.NewsArticle", null)
                     .WithMany()
                     .HasForeignKey("ArticleId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_news_comments_news_articles_article_id");
 
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", "Author")
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "Author")
                     .WithMany()
                     .HasForeignKey("AuthorId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_news_comments_members_author_id");
 
-                b.HasOne("ODC.Web.Modules.Communication.News.Domain.NewsComment", null)
+                b.HasOne("ODC.Modules.Communication.News.Domain.NewsComment", null)
                     .WithMany()
                     .HasForeignKey("ParentId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1623,22 +1623,22 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Author");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsReaction", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.News.Domain.NewsReaction", b =>
             {
-                b.HasOne("ODC.Web.Modules.Communication.News.Domain.NewsArticle", null)
+                b.HasOne("ODC.Modules.Communication.News.Domain.NewsArticle", null)
                     .WithMany()
                     .HasForeignKey("ArticleId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_news_reactions_news_articles_article_id");
 
-                b.HasOne("ODC.Web.Modules.Communication.News.Domain.NewsComment", null)
+                b.HasOne("ODC.Modules.Communication.News.Domain.NewsComment", null)
                     .WithMany()
                     .HasForeignKey("CommentId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_news_reactions_news_comments_comment_id");
 
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", null)
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1646,16 +1646,16 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_news_reactions_members_user_id");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsView", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.News.Domain.NewsView", b =>
             {
-                b.HasOne("ODC.Web.Modules.Communication.News.Domain.NewsArticle", null)
+                b.HasOne("ODC.Modules.Communication.News.Domain.NewsArticle", null)
                     .WithMany()
                     .HasForeignKey("ArticleId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_news_views_news_articles_article_id");
 
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", null)
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1663,16 +1663,16 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_news_views_members_user_id");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.AnnulledSignature", b =>
+        modelBuilder.Entity("ODC.Modules.Documents.Domain.AnnulledSignature", b =>
             {
-                b.HasOne("ODC.Web.Modules.Documents.Domain.Document", null)
+                b.HasOne("ODC.Modules.Documents.Domain.Document", null)
                     .WithMany("AnnulledSignatures")
                     .HasForeignKey("DocumentId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_annulled_signatures_documents_document_id");
 
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", "User")
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "User")
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Restrict)
@@ -1682,16 +1682,16 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.Document", b =>
+        modelBuilder.Entity("ODC.Modules.Documents.Domain.Document", b =>
             {
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", "Author")
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "Author")
                     .WithMany()
                     .HasForeignKey("AuthorId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_documents_members_author_id");
 
-                b.HasOne("ODC.Web.Shared.Domain.Organization.OrganizationUnit", "OrganizationUnit")
+                b.HasOne("ODC.Platform.Shared.Domain.Organization.OrganizationUnit", "OrganizationUnit")
                     .WithMany()
                     .HasForeignKey("OrganizationUnitId")
                     .OnDelete(DeleteBehavior.Restrict)
@@ -1703,16 +1703,16 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("OrganizationUnit");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.DocumentSignature", b =>
+        modelBuilder.Entity("ODC.Modules.Documents.Domain.DocumentSignature", b =>
             {
-                b.HasOne("ODC.Web.Modules.Documents.Domain.Document", null)
+                b.HasOne("ODC.Modules.Documents.Domain.Document", null)
                     .WithMany("Signatures")
                     .HasForeignKey("DocumentId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_document_signatures_documents_document_id");
 
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", "User")
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "User")
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Restrict)
@@ -1722,16 +1722,16 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.DocumentSigner", b =>
+        modelBuilder.Entity("ODC.Modules.Documents.Domain.DocumentSigner", b =>
             {
-                b.HasOne("ODC.Web.Modules.Documents.Domain.Document", null)
+                b.HasOne("ODC.Modules.Documents.Domain.Document", null)
                     .WithMany("Signers")
                     .HasForeignKey("DocumentId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_document_signers_documents_document_id");
 
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", "User")
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "User")
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Restrict)
@@ -1741,15 +1741,15 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Notifications.Domain.Notification", b =>
+        modelBuilder.Entity("ODC.Modules.Notifications.Domain.Notification", b =>
             {
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", "Actor")
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "Actor")
                     .WithMany()
                     .HasForeignKey("ActorId")
                     .OnDelete(DeleteBehavior.SetNull)
                     .HasConstraintName("fk_notifications_members_actor_id");
 
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", null)
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1759,9 +1759,9 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Actor");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Access.UserPermissionOverride", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Access.UserPermissionOverride", b =>
             {
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", null)
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
                     .WithMany("PermissionOverrides")
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1769,9 +1769,9 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_permission_overrides_members_user_id");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Organization.OrganizationUnit", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Organization.OrganizationUnit", b =>
             {
-                b.HasOne("ODC.Web.Shared.Domain.Organization.OrganizationUnit", "Parent")
+                b.HasOne("ODC.Platform.Shared.Domain.Organization.OrganizationUnit", "Parent")
                     .WithMany("Children")
                     .HasForeignKey("ParentId")
                     .OnDelete(DeleteBehavior.Restrict)
@@ -1780,16 +1780,16 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Parent");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Users.StaffPosition", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Users.StaffPosition", b =>
             {
-                b.HasOne("ODC.Web.Shared.Domain.Organization.OrganizationUnit", "OrganizationUnit")
+                b.HasOne("ODC.Platform.Shared.Domain.Organization.OrganizationUnit", "OrganizationUnit")
                     .WithMany()
                     .HasForeignKey("OrganizationUnitId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_staff_positions_organization_units_organization_unit_id");
 
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", "Member")
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "Member")
                     .WithMany("Positions")
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1801,17 +1801,17 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("OrganizationUnit");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.Chat", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.Chats.Domain.Chat", b =>
             {
                 b.Navigation("Members");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.ChatMessage", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.Chats.Domain.ChatMessage", b =>
             {
                 b.Navigation("Attachments");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.Document", b =>
+        modelBuilder.Entity("ODC.Modules.Documents.Domain.Document", b =>
             {
                 b.Navigation("AnnulledSignatures");
 
@@ -1820,12 +1820,12 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Signers");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Organization.OrganizationUnit", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Organization.OrganizationUnit", b =>
             {
                 b.Navigation("Children");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Users.Member", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Users.Member", b =>
             {
                 b.Navigation("PermissionOverrides");
 

@@ -740,11 +740,98 @@
           "xunit.v3.runner.common": "[4.0.3]"
         }
       },
-      "odc.web": {
+      "odc.modules.communication": {
+        "type": "Project",
+        "dependencies": {
+          "ODC.Modules.Communication.Contracts": "[1.0.0, )",
+          "ODC.Modules.Notifications.Contracts": "[1.0.0, )",
+          "ODC.Modules.Organizations.Contracts": "[1.0.0, )",
+          "ODC.Modules.People.Contracts": "[1.0.0, )",
+          "ODC.Platform": "[1.0.0, )"
+        }
+      },
+      "odc.modules.communication.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "ODC.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "odc.modules.documents": {
+        "type": "Project",
+        "dependencies": {
+          "ODC.Modules.Communication.Contracts": "[1.0.0, )",
+          "ODC.Modules.Documents.Contracts": "[1.0.0, )",
+          "ODC.Modules.Notifications.Contracts": "[1.0.0, )",
+          "ODC.Modules.Organizations.Contracts": "[1.0.0, )",
+          "ODC.Platform": "[1.0.0, )"
+        }
+      },
+      "odc.modules.documents.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "ODC.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "odc.modules.identity": {
+        "type": "Project",
+        "dependencies": {
+          "ODC.Modules.Identity.Contracts": "[1.0.0, )",
+          "ODC.Platform": "[1.0.0, )",
+          "QRCoder": "[1.9.0, )"
+        }
+      },
+      "odc.modules.identity.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "ODC.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "odc.modules.notifications": {
+        "type": "Project",
+        "dependencies": {
+          "ODC.Modules.Communication.Contracts": "[1.0.0, )",
+          "ODC.Modules.Documents.Contracts": "[1.0.0, )",
+          "ODC.Modules.Notifications.Contracts": "[1.0.0, )",
+          "ODC.Platform": "[1.0.0, )"
+        }
+      },
+      "odc.modules.notifications.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "ODC.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "odc.modules.organizations": {
+        "type": "Project",
+        "dependencies": {
+          "ODC.Modules.Organizations.Contracts": "[1.0.0, )",
+          "ODC.Platform": "[1.0.0, )"
+        }
+      },
+      "odc.modules.organizations.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "ODC.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "odc.modules.people": {
         "type": "Project",
         "dependencies": {
           "ClosedXML": "[0.105.1, )",
           "CsvHelper": "[34.1.0, )",
+          "ODC.Modules.People.Contracts": "[1.0.0, )",
+          "ODC.Platform": "[1.0.0, )"
+        }
+      },
+      "odc.modules.people.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "ODC.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "odc.platform": {
+        "type": "Project",
+        "dependencies": {
           "EFCore.NamingConventions": "[11.0.0, )",
           "HtmlSanitizer": "[11.0.26, )",
           "MailKit": "[5.0.0, )",
@@ -756,7 +843,23 @@
           "NetVips": "[3.2.0, )",
           "NetVips.Native": "[8.18.7, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )",
-          "QRCoder": "[1.9.0, )",
+          "ODC.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "odc.sharedkernel": {
+        "type": "Project"
+      },
+      "odc.web": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.AspNetCore.OpenApi": "[11.0.0, )",
+          "ODC.Modules.Communication": "[1.0.0, )",
+          "ODC.Modules.Documents": "[1.0.0, )",
+          "ODC.Modules.Identity": "[1.0.0, )",
+          "ODC.Modules.Notifications": "[1.0.0, )",
+          "ODC.Modules.Organizations": "[1.0.0, )",
+          "ODC.Modules.People": "[1.0.0, )",
+          "ODC.Platform": "[1.0.0, )",
           "Scalar.AspNetCore": "[3.1.1, )",
           "Serilog.AspNetCore": "[11.0.0, )",
           "Serilog.Sinks.Postgresql.Alternative": "[4.3.0, )"

@@ -13,10 +13,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
 using ODC.IntegrationTests.Clients;
-using ODC.Web.Infrastructure.Persistence;
-using ODC.Web.Modules.Documents.Signing;
+using ODC.Modules.Documents.Signing;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Shared.Email;
 using ODC.Web.Realtime;
-using ODC.Web.Shared.Email;
 
 namespace ODC.IntegrationTests.Hosting;
 

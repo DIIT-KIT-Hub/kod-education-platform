@@ -1,0 +1,102 @@
+using System.Collections.Frozen;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
+using ODC.Platform.Infrastructure.Email;
+using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Identity.Tokens;
+using ODC.Platform.Infrastructure.Outbox;
+using ODC.Platform.Modules;
+using ODC.Platform.Shared.Domain.Access;
+using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Media;
+using ODC.Platform.Shared.Domain.Organization;
+using ODC.Platform.Shared.Domain.Tenancy;
+using ODC.Platform.Shared.Domain.Users;
+
+namespace ODC.Platform.Infrastructure.Persistence;
+
+/// <summary>
+/// Which database every entity lives in: the master database (<see cref="MasterDbContext"/>: accounts, sign-in, the
+/// catalogs every organization shares, requests to the platform support) or the database of an organization
+/// (<see cref="OrganizationDbContext"/>: its structure, people, documents, news, chats, notifications). The platform lists
+/// its own entities, every module its own (<see cref="IModule.Data"/>). Each context applies only the configurations of
+/// its own entities; the architecture tests check that every entity is placed.
+/// </summary>
+/// <remarks>
+/// The audit trail is in both: what an organization does is audited in its own database, the sign-in and the platform in
+/// the master database. Every organization has a database of its own (the registry: <see cref="Organization"/>).
+/// </remarks>
+public static class DataPlacement
+{
+    /// <summary>
+    /// Gets the platform's entities of the master database.
+    /// </summary>
+    public static FrozenSet<Type> PlatformMaster { get; } = FrozenSet.Create(
+        typeof(User),
+        typeof(IdentityUserClaim<Guid>),
+        typeof(IdentityUserLogin<Guid>),
+        typeof(IdentityUserToken<Guid>),
+        typeof(Role),
+        typeof(RolePermission),
+        typeof(UnitType),
+        typeof(MediaFile),
+        typeof(AuditEntry),
+        typeof(RefreshTokenFamily),
+        typeof(DataProtectionKey),
+        typeof(Organization),
+        typeof(Membership),
+        typeof(Participation),
+        typeof(PlatformSecret),
+        typeof(OutboxEmail),
+        typeof(OutboxMessage),
+        typeof(InboxMessage));
+
+    /// <summary>
+    /// Gets the platform's entities of every organization's database.
+    /// </summary>
+    public static FrozenSet<Type> PlatformOrganization { get; } = FrozenSet.Create(
+        typeof(Member),
+        typeof(StaffPosition),
+        typeof(UserPermissionOverride),
+        typeof(OrganizationUnit),
+        typeof(AuditEntry),
+        typeof(OutboxMessage),
+        typeof(InboxMessage));
+
+    /// <summary>
+    /// Gets the entities of the master database: the platform's and the modules'.
+    /// </summary>
+    public static FrozenSet<Type> Master => field ??= [.. PlatformMaster.Concat(ModuleCatalog.All.SelectMany(static m => m.Data.Master))];
+
+    /// <summary>
+    /// Gets the entities of every organization's database: the platform's and the modules'.
+    /// </summary>
+    public static FrozenSet<Type> Organization => field ??= [.. PlatformOrganization.Concat(ModuleCatalog.All.SelectMany(static m => m.Data.Organization))];
+
+    /// <summary>
+    /// Whether a configuration class configures only entities of a database (a class may configure several entities).
+    /// </summary>
+    /// <param name="configuration">The configuration class.</param>
+    /// <param name="entities">The entities of the database.</param>
+    /// <returns>Whether to apply it.</returns>
+    public static bool Configures(Type configuration, IReadOnlySet<Type> entities)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(entities);
+        var configured = ConfiguredEntities(configuration).ToList();
+        return configured.Count > 0 && configured.TrueForAll(entities.Contains);
+    }
+
+    /// <summary>
+    /// The entities a configuration class configures.
+    /// </summary>
+    /// <param name="configuration">The configuration class.</param>
+    /// <returns>The entity types.</returns>
+    public static IEnumerable<Type> ConfiguredEntities(Type configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        return configuration.GetInterfaces()
+            .Where(static i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(Microsoft.EntityFrameworkCore.IEntityTypeConfiguration<>))
+            .Select(static i => i.GetGenericArguments()[0]);
+    }
+}

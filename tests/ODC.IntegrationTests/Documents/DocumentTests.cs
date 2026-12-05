@@ -3,11 +3,11 @@ using System.Net;
 using System.Text;
 using ODC.IntegrationTests.Clients;
 using ODC.IntegrationTests.Hosting;
-using ODC.Web.Endpoints;
-using ODC.Web.Modules.Documents;
-using ODC.Web.Modules.Documents.Domain;
-using ODC.Web.Shared.Models;
-using ODC.Web.Shared.Paging;
+using ODC.Modules.Documents;
+using ODC.Modules.Documents.Domain;
+using ODC.Platform.Endpoints;
+using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Paging;
 
 namespace ODC.IntegrationTests.Documents;
 

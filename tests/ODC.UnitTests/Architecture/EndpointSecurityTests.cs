@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using ODC.Web.Endpoints;
+using ODC.Platform.Endpoints;
 
 namespace ODC.UnitTests.Architecture;
 

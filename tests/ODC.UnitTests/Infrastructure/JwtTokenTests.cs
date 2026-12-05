@@ -10,8 +10,8 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
-using ODC.Web.Infrastructure.Identity;
-using ODC.Web.Infrastructure.Identity.Tokens;
+using ODC.Platform.Infrastructure.Identity;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 
 namespace ODC.UnitTests.Infrastructure;
 

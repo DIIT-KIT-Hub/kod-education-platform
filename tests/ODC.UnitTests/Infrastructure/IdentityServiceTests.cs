@@ -6,12 +6,12 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
-using ODC.Web.Infrastructure.Identity;
-using ODC.Web.Infrastructure.Persistence;
-using ODC.Web.Shared.Domain.Access;
-using ODC.Web.Shared.Domain.Users;
-using ODC.Web.Shared.Identity;
-using ODC.Web.Shared.Kernel;
+using ODC.Platform.Infrastructure.Identity;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Shared.Domain.Access;
+using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Identity;
+using ODC.SharedKernel;
 
 namespace ODC.UnitTests.Infrastructure;
 
@@ -515,7 +515,7 @@ public sealed class IdentityServiceTests : IAsyncDisposable
     /// The permissions of an account, a fixed answer.
     /// </summary>
     /// <param name="permissions">The effective permissions.</param>
-    private sealed class FixedPermissions(params string[] permissions) : ODC.Web.Infrastructure.Tenancy.IAccountPermissions
+    private sealed class FixedPermissions(params string[] permissions) : ODC.Platform.Infrastructure.Tenancy.IAccountPermissions
     {
         /// <inheritdoc />
         public Task<IReadOnlySet<string>> UnionAsync(Guid userId, CancellationToken cancellationToken)

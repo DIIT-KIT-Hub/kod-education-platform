@@ -3,13 +3,13 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using ODC.Web.Infrastructure.Files;
-using ODC.Web.Infrastructure.Media;
-using ODC.Web.Infrastructure.Persistence;
-using ODC.Web.Infrastructure.Tenancy;
-using ODC.Web.Shared.Domain.Tenancy;
-using ODC.Web.Shared.Kernel;
-using ODC.Web.Shared.Media;
+using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Media;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Shared.Domain.Tenancy;
+using ODC.Platform.Shared.Media;
+using ODC.SharedKernel;
 
 namespace ODC.UnitTests.Infrastructure;
 

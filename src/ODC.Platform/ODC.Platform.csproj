@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The platform (docs/ARCHITECTURE.md): the database contexts and tenancy, identity and tokens, files, images, e-mail,
+       audit, the outbox, the mediator, the API group and security, and what a module is (IModule). It knows no module:
+       the modules bring their data, services, seeds and endpoints through IModule. -->
+  <Import Project="../ODC.Server.props" />
+
+  <ItemGroup>
+    <PackageReference Include="EFCore.NamingConventions" />
+    <PackageReference Include="HtmlSanitizer" />
+    <PackageReference Include="MailKit" />
+    <PackageReference Include="Markdig" />
+    <!-- libvips: fast, low-memory image processing with an AVIF (AV1) encoder; native binaries for Windows, Linux and macOS. -->
+    <PackageReference Include="NetVips" />
+    <PackageReference Include="NetVips.Native" />
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <!-- JWT access tokens (ES256): the token handler used by ASP.NET Core JwtBearer. -->
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ODC.SharedKernel\ODC.SharedKernel.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ODC.UnitTests" />
+    <InternalsVisibleTo Include="ODC.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

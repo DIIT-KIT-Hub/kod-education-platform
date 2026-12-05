@@ -3,8 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ODC.IntegrationTests.Clients;
 using ODC.IntegrationTests.Hosting;
-using ODC.Web.Modules.Identity.Auth;
-using ODC.Web.Security;
+using ODC.Modules.Identity.Auth;
+using ODC.Platform.Security;
 
 namespace ODC.IntegrationTests.Auth;
 

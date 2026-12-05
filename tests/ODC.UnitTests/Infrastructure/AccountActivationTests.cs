@@ -4,13 +4,13 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using ODC.Modules.Identity.Auth.Activation;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Shared.Auditing;
+using ODC.Platform.Shared.Domain.Access;
+using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Email;
 using ODC.UnitTests.Application;
-using ODC.Web.Infrastructure.Persistence;
-using ODC.Web.Modules.Identity.Auth.Activation;
-using ODC.Web.Shared.Auditing;
-using ODC.Web.Shared.Domain.Access;
-using ODC.Web.Shared.Domain.Users;
-using ODC.Web.Shared.Email;
 
 namespace ODC.UnitTests.Infrastructure;
 

@@ -2,12 +2,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ODC.IntegrationTests.Clients;
 using ODC.IntegrationTests.Hosting;
-using ODC.Web.Infrastructure.Outbox;
-using ODC.Web.Infrastructure.Persistence;
-using ODC.Web.Infrastructure.Tenancy;
-using ODC.Web.Shared.Domain.Tenancy;
-using ODC.Web.Shared.Domain.Users;
-using ODC.Web.Shared.Kernel;
+using ODC.Platform.Infrastructure.Outbox;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Shared.Domain.Tenancy;
+using ODC.Platform.Shared.Domain.Users;
+using ODC.SharedKernel;
 
 namespace ODC.IntegrationTests.Tenancy;
 

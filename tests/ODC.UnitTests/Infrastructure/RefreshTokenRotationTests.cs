@@ -4,10 +4,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
-using ODC.Web.Infrastructure.Identity;
-using ODC.Web.Infrastructure.Identity.Tokens;
-using ODC.Web.Infrastructure.Persistence;
-using ODC.Web.Shared.Domain.Users;
+using ODC.Platform.Infrastructure.Identity;
+using ODC.Platform.Infrastructure.Identity.Tokens;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Shared.Domain.Users;
 
 namespace ODC.UnitTests.Infrastructure;
 

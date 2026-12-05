@@ -2,11 +2,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
-using ODC.Web.Infrastructure.Email;
-using ODC.Web.Infrastructure.Persistence;
-using ODC.Web.Infrastructure.Tenancy;
-using ODC.Web.Shared.Domain.Tenancy;
-using ODC.Web.Shared.Domain.Users;
+using ODC.Platform.Infrastructure.Email;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Shared.Domain.Tenancy;
+using ODC.Platform.Shared.Domain.Users;
 
 namespace ODC.UnitTests.Infrastructure;
 

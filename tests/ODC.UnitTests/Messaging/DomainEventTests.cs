@@ -1,7 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
-using ODC.Web.Messaging;
-using ODC.Web.Shared.Identity;
-using ODC.Web.Shared.Kernel;
+using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Identity;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Messaging;
 
 namespace ODC.UnitTests.Messaging;
 

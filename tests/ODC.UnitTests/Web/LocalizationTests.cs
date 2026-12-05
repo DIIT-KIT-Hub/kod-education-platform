@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using ODC.Web.Shared.Localization;
+using ODC.SharedKernel.Localization;
+using ODC.UnitTests.Architecture;
 
 namespace ODC.UnitTests.Web;
 
@@ -9,14 +10,9 @@ namespace ODC.UnitTests.Web;
 /// </summary>
 public sealed partial class LocalizationTests
 {
-    /// <summary>
-    /// Source folders scanned for interface texts.
-    /// </summary>
-    private static readonly string[] SourceProjects = ["ODC.Web"];
-
     static LocalizationTests()
     {
-        Texts.Register(typeof(ODC.Web.Endpoints.IEndpoint).Assembly);
+        Texts.Register(ServerAssemblies.Platform);
     }
 
     [Fact]
@@ -79,28 +75,13 @@ public sealed partial class LocalizationTests
         => Assert.Equal(expected, Languages.Normalize(value));
 
     /// <summary>
-    /// Finds the repository root (the folder with the solution file).
-    /// </summary>
-    /// <returns>The path.</returns>
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "OrganizationalDocumentsCabinet.slnx")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("The repository root was not found.");
-    }
-
-    /// <summary>
     /// Lists the source files of the application projects (generated migrations excluded).
     /// </summary>
     /// <param name="pattern">The file name pattern.</param>
     /// <returns>The paths.</returns>
     private static IEnumerable<string> SourceFiles(string pattern)
-        => SourceProjects
-            .SelectMany(p => Directory.EnumerateFiles(Path.Combine(RepositoryRoot(), "src", p), pattern, SearchOption.AllDirectories))
+        => ServerAssemblies.SourceProjects()
+            .SelectMany(p => Directory.EnumerateFiles(p, pattern, SearchOption.AllDirectories))
             .Where(static f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 && !f.Contains($"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}", StringComparison.Ordinal));

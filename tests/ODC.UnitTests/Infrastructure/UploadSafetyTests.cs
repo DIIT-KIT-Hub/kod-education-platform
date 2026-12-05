@@ -4,15 +4,15 @@ using ClosedXML.Excel;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using NetVips;
-using ODC.Web.Endpoints;
-using ODC.Web.Infrastructure.Media;
-using ODC.Web.Infrastructure.Text;
-using ODC.Web.Modules.Documents.Domain;
-using ODC.Web.Modules.Documents.Signing;
-using ODC.Web.Modules.Identity.Auth;
-using ODC.Web.Modules.People.Users;
-using ODC.Web.Shared.Domain.Media;
-using ODC.Web.Shared.Files;
+using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Signing;
+using ODC.Modules.Identity.Auth;
+using ODC.Modules.People.Users;
+using ODC.Platform.Endpoints;
+using ODC.Platform.Infrastructure.Media;
+using ODC.Platform.Infrastructure.Text;
+using ODC.Platform.Shared.Domain.Media;
+using ODC.Platform.Shared.Files;
 
 namespace ODC.UnitTests.Infrastructure;
 

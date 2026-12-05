@@ -1,7 +1,7 @@
 using System.Net;
 using ODC.IntegrationTests.Clients;
 using ODC.IntegrationTests.Hosting;
-using ODC.Web.Modules.Identity.Auth;
+using ODC.Modules.Identity.Auth;
 
 namespace ODC.IntegrationTests.Auth;
 
@@ -109,7 +109,7 @@ public sealed class SignInTests(OdcApplication app)
         const string email = "no.photo.yet@odc.local";
         using (var admin = await app.Accounts.AdminAsync())
         {
-            await People.CreateUserAsync(admin, email, "HR", ODC.Web.Shared.Domain.Access.SystemRoles.Employee);
+            await People.CreateUserAsync(admin, email, "HR", ODC.Platform.Shared.Domain.Access.SystemRoles.Employee);
             await app.Mailbox.WaitForAsync(email);
         }
 

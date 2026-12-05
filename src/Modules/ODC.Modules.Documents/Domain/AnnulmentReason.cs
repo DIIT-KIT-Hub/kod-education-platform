@@ -1,0 +1,17 @@
+namespace ODC.Modules.Documents.Domain;
+
+/// <summary>
+/// Why a signature of a document no longer counts.
+/// </summary>
+public enum AnnulmentReason
+{
+    /// <summary>
+    /// The author replaced the document's file: the signature was made on the previous one.
+    /// </summary>
+    FileReplaced = 0,
+
+    /// <summary>
+    /// The author took the signer off the route (in a cumulative format the signatures added after it go too).
+    /// </summary>
+    RouteChanged = 1,
+}

@@ -1,9 +1,9 @@
 using System.Text;
+using ODC.Modules.Documents;
+using ODC.Modules.Documents.Domain;
+using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Files;
 using ODC.UnitTests.Infrastructure;
-using ODC.Web.Modules.Documents;
-using ODC.Web.Modules.Documents.Domain;
-using ODC.Web.Shared.Domain.Users;
-using ODC.Web.Shared.Files;
 
 namespace ODC.UnitTests.Application.Documents;
 
@@ -91,7 +91,7 @@ public abstract class DocumentTestBase : IDisposable
     /// <param name="serials">The serial numbers in the signature file (the signer's own last); the signer's e-mail when empty.</param>
     /// <param name="baseSignatureId">The signature the new one is added to (the newest one when null and cumulative).</param>
     /// <returns>The result.</returns>
-    internal async Task<ODC.Web.Shared.Kernel.Result<Guid>> SignAsync(
+    internal async Task<ODC.SharedKernel.Result<Guid>> SignAsync(
         User signer,
         Guid documentId,
         SignatureFormat format = SignatureFormat.CAdES,

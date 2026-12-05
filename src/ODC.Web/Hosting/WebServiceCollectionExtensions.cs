@@ -10,16 +10,17 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
-using ODC.Web.Endpoints;
-using ODC.Web.Infrastructure.Identity.Authentication;
-using ODC.Web.Infrastructure.Identity.Tokens;
-using ODC.Web.Infrastructure.Tenancy;
+using ODC.Platform.Endpoints;
+using ODC.Platform.Infrastructure.Identity.Authentication;
+using ODC.Platform.Infrastructure.Identity.Tokens;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Security;
+using ODC.Platform.Shared;
+using ODC.Platform.Shared.Identity;
+using ODC.Platform.Shared.Localization;
+using ODC.Platform.Shared.Realtime;
+using ODC.SharedKernel.Localization;
 using ODC.Web.Realtime;
-using ODC.Web.Security;
-using ODC.Web.Shared;
-using ODC.Web.Shared.Identity;
-using ODC.Web.Shared.Localization;
-using ODC.Web.Shared.Realtime;
 
 namespace ODC.Web.Hosting;
 

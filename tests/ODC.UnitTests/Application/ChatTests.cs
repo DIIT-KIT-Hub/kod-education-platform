@@ -1,10 +1,10 @@
+using ODC.Modules.Communication.Chats;
+using ODC.Modules.Communication.Chats.Domain;
+using ODC.Modules.Communication.Chats.Persistence;
+using ODC.Modules.People.Users;
+using ODC.Platform.Shared.Files;
+using ODC.SharedKernel;
 using ODC.UnitTests.Infrastructure;
-using ODC.Web.Modules.Communication.Chats;
-using ODC.Web.Modules.Communication.Chats.Domain;
-using ODC.Web.Modules.Communication.Chats.Persistence;
-using ODC.Web.Modules.People.Users;
-using ODC.Web.Shared.Files;
-using ODC.Web.Shared.Kernel;
 
 namespace ODC.UnitTests.Application;
 

@@ -1,9 +1,10 @@
-using ODC.Web.Modules.People.Audit;
-using ODC.Web.Modules.People.Roles;
-using ODC.Web.Shared.Domain.Access;
-using ODC.Web.Shared.Domain.Audit;
-using ODC.Web.Shared.Kernel;
-using ODC.Web.Shared.Text;
+using ODC.Modules.People.Audit;
+using ODC.Modules.People.Roles;
+using ODC.Platform.Shared.Domain.Access;
+using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Text;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Access;
 
 namespace ODC.UnitTests.Application.Admin;
 

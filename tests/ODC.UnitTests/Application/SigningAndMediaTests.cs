@@ -1,10 +1,10 @@
-using ODC.Web.Modules.Communication.Media;
-using ODC.Web.Modules.Documents.Domain;
-using ODC.Web.Modules.Documents.Signing;
-using ODC.Web.Shared.Domain.Audit;
-using ODC.Web.Shared.Domain.Users;
-using ODC.Web.Shared.Files;
-using ODC.Web.Shared.Kernel;
+using ODC.Modules.Communication.Media;
+using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Signing;
+using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Files;
+using ODC.SharedKernel;
 
 namespace ODC.UnitTests.Application;
 

@@ -3,29 +3,37 @@
 # (@DIIT-KIT-Hub/<team>) once the organization has one; an owner needs write access to the repository.
 
 # Tenancy: the registry, routing, organization databases and their roles, isolation tests
-/src/ODC.Web/Infrastructure/Tenancy/                    @ShpurykGleb
-/src/ODC.Web/Modules/Organizations/                     @ShpurykGleb
+/src/ODC.Platform/Infrastructure/Tenancy/               @ShpurykGleb
+/src/Modules/ODC.Modules.Organizations/                 @ShpurykGleb
+/src/Modules/ODC.Modules.Organizations.Contracts/       @ShpurykGleb
+/src/ODC.Platform/Infrastructure/Persistence/           @ShpurykGleb
 /src/ODC.Web/Infrastructure/Persistence/                @ShpurykGleb
 /tests/ODC.IntegrationTests/Tenancy/                    @ShpurykGleb
 /tests/ODC.UnitTests/Architecture/                      @ShpurykGleb
 
 # Identity: sign-in, 2FA, tokens, activation, permissions, security headers
-/src/ODC.Web/Infrastructure/Identity/                   @ShpurykGleb
-/src/ODC.Web/Modules/Identity/                          @ShpurykGleb
-/src/ODC.Web/Security/                                  @ShpurykGleb
-/src/ODC.Web/Shared/Domain/                             @ShpurykGleb
+/src/ODC.Platform/Infrastructure/Identity/              @ShpurykGleb
+/src/Modules/ODC.Modules.Identity/                      @ShpurykGleb
+/src/Modules/ODC.Modules.Identity.Contracts/            @ShpurykGleb
+/src/ODC.Platform/Security/                             @ShpurykGleb
+/src/ODC.SharedKernel/Security/                         @ShpurykGleb
+/src/ODC.SharedKernel/Access/                           @ShpurykGleb
+/src/ODC.Platform/Shared/Domain/                        @ShpurykGleb
 /src/ODC.Client/src/shared/session/                    @ShpurykGleb
 
 # Signing: the browser library and worker, the relay, the server-side verification, encrypted files
-/src/ODC.Web/Modules/Documents/Signing/                 @ShpurykGleb
-/src/ODC.Web/Infrastructure/Files/                      @ShpurykGleb
+/src/Modules/ODC.Modules.Documents/Signing/             @ShpurykGleb
+/src/ODC.Platform/Infrastructure/Files/                 @ShpurykGleb
 /src/ODC.Web/wwwroot/lib/eusign/                        @ShpurykGleb
 /src/ODC.Web/Native/                                    @ShpurykGleb
 /src/ODC.Client/src/shared/signing/                     @ShpurykGleb
 
-# Build, CI and security policy
+# Build, CI and security policy; the shape of the modular monolith (project references)
 /.github/                                               @ShpurykGleb
 /Directory.Build.props                                  @ShpurykGleb
 /Directory.Packages.props                               @ShpurykGleb
+/src/ODC.Server.props                                   @ShpurykGleb
+/src/**/*.csproj                                        @ShpurykGleb
+/src/ODC.Web/Composition/                               @ShpurykGleb
 /SECURITY.md                                            @ShpurykGleb
 /docs/threat-model.md                                   @ShpurykGleb

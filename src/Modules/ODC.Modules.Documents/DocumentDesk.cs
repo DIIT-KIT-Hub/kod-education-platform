@@ -1,0 +1,199 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Persistence;
+using ODC.Platform.Endpoints;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Shared.Access;
+using ODC.Platform.Shared.Auditing;
+using ODC.Platform.Shared.Identity;
+using ODC.Platform.Shared.Kernel;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Models;
+
+namespace ODC.Modules.Documents;
+
+/// <summary>
+/// What the document slices share: who sees a document (<see cref="DocumentVisibility"/>), the units an author may file
+/// under, the notifications about the progress of signing and author-only state changes.
+/// </summary>
+/// <param name="db">The database context.</param>
+/// <param name="catalog">The shared catalogs (which unit types are organizations).</param>
+/// <param name="currentUser">The current user.</param>
+/// <param name="accessScope">The units of the user's positions.</param>
+/// <param name="visibility">Which documents the user sees.</param>
+/// <param name="audit">The audit logger.</param>
+/// <param name="participants">Admits signers from other organizations.</param>
+internal sealed class DocumentDesk(
+    OrganizationDbContext db,
+    Catalog catalog,
+    ICurrentUser currentUser,
+    IAccessScope accessScope,
+    DocumentVisibility visibility,
+    IAuditLogger audit,
+    ExternalParticipants participants)
+{
+    /// <summary>
+    /// How many times a change is saved again when concurrent signers of a parallel route keep saving first.
+    /// </summary>
+    public const int MaxSaveAttempts = 3;
+
+    /// <summary>
+    /// The route group <c>/api/v1/documents</c> (people who see documents).
+    /// </summary>
+    /// <param name="api">The API group.</param>
+    /// <returns>The group.</returns>
+    public static RouteGroupBuilder MapDocuments(IEndpointRouteBuilder api)
+        => api.MapGroup("documents").RequirePermission(Permissions.Documents.View).WithTags("Documents");
+
+    /// <summary>
+    /// The error of a document the user cannot see.
+    /// </summary>
+    /// <returns>The error.</returns>
+    public static Error NotFound() => Error.NotFound(Texts.T("Документ не знайдено."));
+
+    /// <summary>
+    /// The error of a user without <c>documents.sign</c>.
+    /// </summary>
+    /// <returns>The error.</returns>
+    public static Error CannotSign() => Error.Forbidden(Texts.T("У Вас немає права підписувати документи."));
+
+    /// <summary>
+    /// Maps a signature format to the MIME type of its file (the name comes from <see cref="SignedFileName"/>).
+    /// </summary>
+    /// <param name="format">The format.</param>
+    /// <returns>The MIME type.</returns>
+    public static string SignatureContentType(SignatureFormat format) => format switch
+    {
+        SignatureFormat.XAdES => "application/xml",
+        SignatureFormat.PAdES => "application/pdf",
+        SignatureFormat.AsicS => "application/vnd.etsi.asic-s+zip",
+        SignatureFormat.AsicE => "application/vnd.etsi.asic-e+zip",
+        _ => "application/pkcs7-signature",
+    };
+
+    /// <summary>
+    /// Checks whether the current user can see the document.
+    /// </summary>
+    /// <param name="id">The document identifier.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="true"/> when visible.</returns>
+    public async Task<bool> IsVisibleAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (!currentUser.Has(Permissions.Documents.View))
+        {
+            return false;
+        }
+
+        var visible = await visibility.VisibleAsync(db.Documents.AsNoTracking().Where(d => d.Id == id), cancellationToken);
+        return await visible.AnyAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Checks the signers of a route: active members of the organization or people of other organizations who sign
+    /// documents in their own (their profiles are copied here, see <see cref="ExternalParticipants"/>).
+    /// </summary>
+    /// <param name="signerIds">The signers (distinct).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>An error, or <see langword="null"/> when every signer may sign.</returns>
+    public async Task<Error?> CheckSignersAsync(List<Guid> signerIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(signerIds);
+        var members = await db.Members.Where(u => signerIds.Contains(u.Id) && u.IsActive).Select(static u => u.Id).ToListAsync(cancellationToken);
+        var rest = signerIds.Except(members).Where(id => id != currentUser.Id).ToList();
+        var eligible = rest.Count == 0 ? [] : await participants.EligibleAsync(rest, Permissions.Documents.Sign, cancellationToken);
+        return members.Count + eligible.Count == signerIds.Count ? null : Error.Validation(Texts.T("Серед підписантів є неактивні або неіснуючі користувачі."));
+    }
+
+    /// <summary>
+    /// Admits the signers of other organizations (their participation and profile copies), once the document passed its
+    /// rules and right before it is saved. Nobody admits themselves.
+    /// </summary>
+    /// <param name="signerIds">The signers.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public Task AdmitSignersAsync(IReadOnlyCollection<Guid> signerIds, CancellationToken cancellationToken)
+        => participants.AdmitAsync([.. signerIds.Where(id => id != currentUser.Id)], Permissions.Documents.Sign, cancellationToken);
+
+    /// <summary>
+    /// Returns the units the current user may register documents in, in tree order: authors file documents under their
+    /// own units; the organization or system-wide viewers anywhere they can see.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The units.</returns>
+    public async Task<IReadOnlyList<UnitOption>> GetAuthorUnitsAsync(CancellationToken cancellationToken)
+    {
+        var organizationTypes = await catalog.OrganizationTypeIdsAsync(cancellationToken);
+        var units = await db.OrganizationUnits
+            .AsNoTracking()
+            .Where(static u => u.IsActive)
+            .Select(u => new { u.Id, u.ParentId, u.Name, u.Code, IsOrganization = organizationTypes.Contains(u.TypeId), u.SortOrder })
+            .ToListAsync(cancellationToken);
+
+        IReadOnlySet<Guid>? allowed = currentUser.Has(Permissions.Documents.ViewAll)
+            ? null
+            : currentUser.Has(Permissions.Documents.ViewOrganization)
+                ? await accessScope.GetOrganizationScopeAsync(cancellationToken)
+                : await accessScope.GetUnitScopeAsync(cancellationToken);
+
+        var children = units.ToLookup(static u => u.ParentId);
+        var result = new List<UnitOption>(units.Count);
+        void Walk(Guid? parentId, int depth)
+        {
+            foreach (var unit in children[parentId].OrderBy(static u => u.SortOrder).ThenBy(static u => u.Name, StringComparer.CurrentCulture))
+            {
+                if (allowed is null || allowed.Contains(unit.Id))
+                {
+                    result.Add(new UnitOption(unit.Id, unit.Name, unit.Code, unit.IsOrganization, depth));
+                }
+
+                Walk(unit.Id, depth + 1);
+            }
+        }
+
+        Walk(null, 0);
+        return result;
+    }
+
+    /// <summary>
+    /// Loads a document as its author, applies a state transition and saves it.
+    /// </summary>
+    /// <param name="id">The document identifier.</param>
+    /// <param name="mutation">The transition.</param>
+    /// <param name="auditAction">The audit action code.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The result.</returns>
+    public async Task<Result> MutateAsAuthorAsync(Guid id, Action<Document> mutation, string auditAction, CancellationToken cancellationToken)
+    {
+        if (currentUser.Id is not { } me)
+        {
+            return Error.Unauthorized();
+        }
+
+        var document = await db.Documents
+            .Include(static d => d.Signers)
+            .Include(static d => d.Signatures)
+            .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+
+        // A document the user cannot see does not exist for them (404 before 403, so nothing tells it apart).
+        if (document is null || !await IsVisibleAsync(id, cancellationToken))
+        {
+            return NotFound();
+        }
+
+        if (document.AuthorId != me)
+        {
+            return Error.Forbidden(Texts.T("Цю дію може виконати лише автор документа."));
+        }
+
+        return await DomainErrors.GuardAsync(async () =>
+        {
+            mutation(document);
+            audit.Add(auditAction, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
+            await db.SaveChangesAsync(cancellationToken);
+            return Result.Success();
+        });
+    }
+}

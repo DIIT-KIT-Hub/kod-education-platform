@@ -4,11 +4,11 @@ using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Microsoft.Extensions.Options;
-using ODC.Web.Modules.Documents;
-using ODC.Web.Modules.Documents.Domain;
-using ODC.Web.Modules.Documents.Signing;
-using ODC.Web.Shared.Kernel;
-using ODC.Web.Shared.Signatures;
+using ODC.Modules.Documents;
+using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Signing;
+using ODC.Platform.Shared.Signatures;
+using ODC.SharedKernel;
 
 namespace ODC.UnitTests.Infrastructure;
 

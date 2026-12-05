@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Reflection;
-using ODC.Web.Endpoints;
+using ODC.UnitTests.Architecture;
 
 namespace ODC.UnitTests.Web;
 
@@ -17,7 +17,7 @@ public sealed class ApiContractTests
     [Fact]
     public void Validation_attributes_of_record_contracts_are_on_the_constructor_parameters()
     {
-        var offenders = typeof(IEndpoint).Assembly.GetTypes()
+        var offenders = ServerAssemblies.Types()
             .Where(static type => type.GetMethod("<Clone>$") is not null)
             .SelectMany(static type => type.GetConstructors()
                 .SelectMany(static constructor => constructor.GetParameters())

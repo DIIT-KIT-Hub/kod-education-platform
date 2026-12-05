@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
-using ODC.Web.Infrastructure.Outbox;
-using ODC.Web.Infrastructure.Persistence;
-using ODC.Web.Shared.Domain.Audit;
+using ODC.Platform.Infrastructure.Outbox;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Shared.Domain.Audit;
 
 namespace ODC.UnitTests.Architecture;
 
@@ -22,7 +22,7 @@ public sealed class DataPlacementTests
     [Fact]
     public void Every_entity_configuration_is_placed_in_a_database()
     {
-        var configurations = typeof(MasterDbContext).Assembly.GetTypes()
+        var configurations = ServerAssemblies.Types()
             .Where(static t => t is { IsClass: true, IsAbstract: false } && DataPlacement.ConfiguredEntities(t).Any())
             .ToList();
 

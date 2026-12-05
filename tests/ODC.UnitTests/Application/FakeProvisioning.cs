@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Web.Infrastructure.Persistence;
-using ODC.Web.Infrastructure.Tenancy;
-using ODC.Web.Shared.Domain.Organization;
-using ODC.Web.Shared.Kernel;
-using ODC.Web.Shared.Localization;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Shared.Domain.Organization;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Localization;
 
 namespace ODC.UnitTests.Application;
 

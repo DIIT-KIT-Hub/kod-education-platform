@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The module Notifications (docs/ARCHITECTURE.md): it references the platform and the contracts of the modules it uses,
+       never another module. Its internals are visible to the tests only: the host composes it through its public IModule. -->
+  <Import Project="../../ODC.Server.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\ODC.Platform\ODC.Platform.csproj" />
+    <ProjectReference Include="..\ODC.Modules.Notifications.Contracts\ODC.Modules.Notifications.Contracts.csproj" />
+    <ProjectReference Include="..\ODC.Modules.Communication.Contracts\ODC.Modules.Communication.Contracts.csproj" />
+    <ProjectReference Include="..\ODC.Modules.Documents.Contracts\ODC.Modules.Documents.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ODC.UnitTests" />
+    <InternalsVisibleTo Include="ODC.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

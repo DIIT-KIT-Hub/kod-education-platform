@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
-using ODC.Web.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Persistence;
 
 namespace ODC.UnitTests.Infrastructure;
 

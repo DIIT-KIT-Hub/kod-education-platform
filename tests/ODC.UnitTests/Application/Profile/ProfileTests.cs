@@ -1,10 +1,10 @@
-using ODC.Web.Modules.Identity.Profile;
-using ODC.Web.Shared.Domain.Access;
-using ODC.Web.Shared.Domain.Audit;
-using ODC.Web.Shared.Domain.Users;
-using ODC.Web.Shared.Files;
-using ODC.Web.Shared.Kernel;
-using ODC.Web.Shared.Media;
+using ODC.Modules.Identity.Profile;
+using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Files;
+using ODC.Platform.Shared.Media;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Access;
 
 namespace ODC.UnitTests.Application.Profile;
 

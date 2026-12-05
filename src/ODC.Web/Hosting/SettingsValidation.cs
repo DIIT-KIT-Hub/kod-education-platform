@@ -1,12 +1,12 @@
 using System.Net;
 using System.Net.Mail;
 using Microsoft.Extensions.Options;
-using ODC.Web.Infrastructure.Files;
-using ODC.Web.Infrastructure.Identity;
-using ODC.Web.Infrastructure.Identity.Tokens;
-using ODC.Web.Infrastructure.Persistence.Seeding;
-using ODC.Web.Infrastructure.Tenancy;
-using ODC.Web.Shared.Email;
+using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Identity;
+using ODC.Platform.Infrastructure.Identity.Tokens;
+using ODC.Platform.Infrastructure.Persistence.Seeding;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Shared.Email;
 
 namespace ODC.Web.Hosting;
 

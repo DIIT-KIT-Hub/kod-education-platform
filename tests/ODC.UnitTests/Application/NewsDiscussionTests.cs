@@ -1,12 +1,12 @@
-using ODC.Web.Modules.Communication.Contracts;
-using ODC.Web.Modules.Communication.Media;
-using ODC.Web.Modules.Communication.News;
-using ODC.Web.Modules.Communication.News.Discussion;
-using ODC.Web.Modules.Communication.News.Persistence;
-using ODC.Web.Shared.Domain.Reactions;
-using ODC.Web.Shared.Files;
-using ODC.Web.Shared.Kernel;
-using ODC.Web.Shared.Media;
+using ODC.Modules.Communication.Contracts;
+using ODC.Modules.Communication.Media;
+using ODC.Modules.Communication.News;
+using ODC.Modules.Communication.News.Discussion;
+using ODC.Modules.Communication.News.Persistence;
+using ODC.Platform.Shared.Domain.Reactions;
+using ODC.Platform.Shared.Files;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Media;
 
 namespace ODC.UnitTests.Application;
 

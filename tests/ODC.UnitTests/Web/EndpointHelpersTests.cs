@@ -3,9 +3,9 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.OpenApi;
-using ODC.Web.Endpoints;
-using ODC.Web.Shared.Files;
-using ODC.Web.Shared.Kernel;
+using ODC.Platform.Endpoints;
+using ODC.Platform.Shared.Files;
+using ODC.SharedKernel;
 
 namespace ODC.UnitTests.Web;
 

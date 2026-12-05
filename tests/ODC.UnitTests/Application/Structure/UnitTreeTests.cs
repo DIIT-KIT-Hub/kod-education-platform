@@ -1,6 +1,6 @@
-using ODC.Web.Modules.People.Structure.Units;
-using ODC.Web.Shared.Kernel;
-using ODC.Web.Shared.Paging;
+using ODC.Modules.People.Structure.Units;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Paging;
 
 namespace ODC.UnitTests.Application.Structure;
 

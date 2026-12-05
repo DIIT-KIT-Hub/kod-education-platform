@@ -1,5 +1,5 @@
 using System.Text;
-using ODC.Web.Modules.People.Users;
+using ODC.Modules.People.Users;
 
 namespace ODC.UnitTests.Infrastructure;
 

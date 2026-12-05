@@ -1,7 +1,7 @@
 using System.Formats.Asn1;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using ODC.Web.Shared.Signatures;
+using ODC.Platform.Shared.Signatures;
 
 namespace ODC.UnitTests.Infrastructure;
 

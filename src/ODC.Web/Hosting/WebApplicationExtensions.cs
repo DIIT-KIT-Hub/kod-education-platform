@@ -1,11 +1,11 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using ODC.Web.Endpoints;
-using ODC.Web.Infrastructure.Persistence.Seeding;
-using ODC.Web.Infrastructure.Tenancy;
-using ODC.Web.Modules;
+using ODC.Platform.Endpoints;
+using ODC.Platform.Infrastructure.Persistence.Seeding;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Modules;
+using ODC.Platform.Security;
+using ODC.SharedKernel.Localization;
 using ODC.Web.Realtime;
-using ODC.Web.Security;
-using ODC.Web.Shared.Localization;
 using Scalar.AspNetCore;
 
 namespace ODC.Web.Hosting;

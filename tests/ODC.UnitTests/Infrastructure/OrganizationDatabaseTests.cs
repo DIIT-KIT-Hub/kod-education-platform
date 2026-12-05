@@ -2,10 +2,10 @@ using System.IO.Compression;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
 using Npgsql;
-using ODC.Web.Infrastructure.Files;
-using ODC.Web.Infrastructure.Tenancy;
-using ODC.Web.Shared.Domain.Tenancy;
-using ODC.Web.Shared.Kernel;
+using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Shared.Domain.Tenancy;
+using ODC.SharedKernel;
 
 namespace ODC.UnitTests.Infrastructure;
 

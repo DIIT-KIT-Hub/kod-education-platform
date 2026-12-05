@@ -1,5 +1,5 @@
-using ODC.Web.Modules.Identity.Auth;
-using ODC.Web.Shared;
+using ODC.Modules.Identity.Auth;
+using ODC.Platform.Shared;
 
 namespace ODC.UnitTests.Application.Auth;
 

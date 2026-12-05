@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using ODC.Web.Infrastructure.Auditing;
-using ODC.Web.Infrastructure.Persistence;
-using ODC.Web.Infrastructure.Tenancy;
-using ODC.Web.Shared.Auditing;
-using ODC.Web.Shared.Identity;
+using ODC.Platform.Infrastructure.Auditing;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Shared.Auditing;
+using ODC.Platform.Shared.Identity;
 
 namespace ODC.UnitTests.Infrastructure;
 

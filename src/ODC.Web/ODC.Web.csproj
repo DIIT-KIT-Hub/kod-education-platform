@@ -3,42 +3,21 @@
   <PropertyGroup>
     <RootNamespace>ODC.Web</RootNamespace>
     <UserSecretsId>odc-web-3b8f9c52-6a41-4e0b-9d7e-2f5c1a7e8d10</UserSecretsId>
-    <!-- The IIT library (server-side verification of the national signature algorithms) is called through function pointers. -->
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="ClosedXML" />
-    <PackageReference Include="CsvHelper" />
-    <PackageReference Include="EFCore.NamingConventions" />
-    <PackageReference Include="HtmlSanitizer" />
-    <PackageReference Include="MailKit" />
-    <PackageReference Include="Markdig" />
-    <!-- libvips: fast, low-memory image processing with an AVIF (AV1) encoder; native binaries for Windows, Linux and macOS. -->
-    <PackageReference Include="NetVips" />
-    <PackageReference Include="NetVips.Native" />
-    <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
-    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <!-- JWT access tokens (ES256): the token handler used by ASP.NET Core JwtBearer. -->
-    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
-    <PackageReference Include="QRCoder" />
+    <!-- Directly: its build props enable the XML comment generator of the OpenAPI document (interceptors). -->
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Scalar.AspNetCore" />
     <PackageReference Include="Serilog.AspNetCore" />
     <PackageReference Include="Serilog.Sinks.Postgresql.Alternative" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- Translations are embedded resources (Directory.Build.props), not published content. -->
-    <Content Remove="Shared\Localization\**" />
-  </ItemGroup>
-
-  <!-- The IIT signing library (EUSignCP-CS, the vendor's 64-bit modules; Features/Signing/IitLibrary): the modules of the
+  <!-- The IIT signing library (EUSignCP-CS, the vendor's 64-bit modules; ODC.Modules.Documents, Signing/IitLibrary): the modules of the
        target platform go to iit/ next to the app (a runtime identifier decides, else the system that builds), where
        Signing:Iit looks for them by default. -->
   <PropertyGroup>
@@ -52,6 +31,17 @@
     <None Remove="Native\**" />
     <Content Remove="Native\**" />
     <None Include="Native\iit\$(IitModules)\*" Condition="'$(IitModules)' != ''" Link="iit\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <!-- The host (docs/ARCHITECTURE.md): the platform and every module, put together in Program (ApplicationModules). -->
+  <ItemGroup>
+    <ProjectReference Include="..\ODC.Platform\ODC.Platform.csproj" />
+    <ProjectReference Include="..\Modules\ODC.Modules.Communication\ODC.Modules.Communication.csproj" />
+    <ProjectReference Include="..\Modules\ODC.Modules.Documents\ODC.Modules.Documents.csproj" />
+    <ProjectReference Include="..\Modules\ODC.Modules.Identity\ODC.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Modules\ODC.Modules.Notifications\ODC.Modules.Notifications.csproj" />
+    <ProjectReference Include="..\Modules\ODC.Modules.Organizations\ODC.Modules.Organizations.csproj" />
+    <ProjectReference Include="..\Modules\ODC.Modules.People\ODC.Modules.People.csproj" />
   </ItemGroup>
 
   <ItemGroup>

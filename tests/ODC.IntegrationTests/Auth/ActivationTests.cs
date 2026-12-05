@@ -1,7 +1,7 @@
 using System.Net;
 using ODC.IntegrationTests.Clients;
 using ODC.IntegrationTests.Hosting;
-using ODC.Web.Modules.Identity.Auth.Activation;
+using ODC.Modules.Identity.Auth.Activation;
 
 namespace ODC.IntegrationTests.Auth;
 
@@ -68,7 +68,7 @@ public sealed class ActivationTests(OdcApplication app)
     private async Task CreateAccountAsync(string email)
     {
         using var admin = await app.Accounts.AdminAsync();
-        await People.CreateUserAsync(admin, email, "ORG", ODC.Web.Shared.Domain.Access.SystemRoles.Employee);
+        await People.CreateUserAsync(admin, email, "ORG", ODC.Platform.Shared.Domain.Access.SystemRoles.Employee);
         await app.Mailbox.WaitForAsync(email);
     }
 }

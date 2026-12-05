@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The shared kernel (docs/ARCHITECTURE.md): entities, results and errors, guards, domain and integration events, the
+       request markers, the permission vocabulary with its attributes, the translations lookup, paging and the small
+       models the contracts carry. It references no other project; the ASP.NET Core framework only for the attributes the
+       requests and paging carry (AuthorizeAttribute, BindNever). -->
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ODC.UnitTests" />
+    <InternalsVisibleTo Include="ODC.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

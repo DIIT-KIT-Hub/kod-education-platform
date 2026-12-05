@@ -3,15 +3,15 @@ using System.Text.Json;
 using ODC.IntegrationTests.Clients;
 using ODC.IntegrationTests.Documents;
 using ODC.IntegrationTests.Hosting;
-using ODC.Web.Infrastructure.Tenancy;
-using ODC.Web.Modules.Communication.Chats;
-using ODC.Web.Modules.Communication.Contracts;
-using ODC.Web.Modules.Communication.Media;
-using ODC.Web.Modules.Documents.Home;
-using ODC.Web.Modules.Notifications;
-using ODC.Web.Modules.People.Audit;
-using ODC.Web.Shared.Models;
-using ODC.Web.Shared.Paging;
+using ODC.Modules.Communication.Chats;
+using ODC.Modules.Communication.Contracts;
+using ODC.Modules.Communication.Media;
+using ODC.Modules.Documents.Home;
+using ODC.Modules.Notifications;
+using ODC.Modules.People.Audit;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Paging;
 
 namespace ODC.IntegrationTests.Tenancy;
 
@@ -36,7 +36,7 @@ public sealed class CrossOrganizationTests(OdcApplication app)
 
         // The administrator works in the first organization (a member there) and uses the platform's powers in the fund.
         Assert.Equal(OrganizationAccess.Member, (await admin.RefreshContextAsync()).Organization?.Access);
-        var fund = await admin.GetAsync<ODC.Web.Modules.Identity.Auth.AuthContextResponse>("/o/FUND/api/v1/auth/context");
+        var fund = await admin.GetAsync<ODC.Modules.Identity.Auth.AuthContextResponse>("/o/FUND/api/v1/auth/context");
         Assert.Equal("FUND", fund.Organization?.Code);
         Assert.Equal(OrganizationAccess.Platform, fund.Organization?.Access);
         Assert.Contains(fund.Organizations, o => o.Code == "ORG" && o.Access == OrganizationAccess.Member);

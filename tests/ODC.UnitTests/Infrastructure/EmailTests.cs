@@ -8,9 +8,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MimeKit;
-using ODC.Web.Infrastructure.Email;
-using ODC.Web.Infrastructure.Persistence;
-using ODC.Web.Shared.Email;
+using ODC.Platform.Infrastructure.Email;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Shared.Email;
 
 namespace ODC.UnitTests.Infrastructure;
 

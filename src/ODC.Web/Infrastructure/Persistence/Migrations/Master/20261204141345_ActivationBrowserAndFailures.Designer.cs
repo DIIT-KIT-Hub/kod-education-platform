@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using ODC.Web.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Persistence;
 
 #nullable disable
 
@@ -130,7 +130,7 @@ partial class _20261204141345_ActivationBrowserAndFailures
                 b.ToTable("user_tokens");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Identity.Auth.Activation.ActivationChallenge", b =>
+        modelBuilder.Entity("ODC.Modules.Identity.Auth.Activation.ActivationChallenge", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -196,7 +196,7 @@ partial class _20261204141345_ActivationBrowserAndFailures
                 b.ToTable("activation_challenges");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.GeneralArticle", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.News.Domain.GeneralArticle", b =>
             {
                 b.Property<Guid>("ArticleId")
                     .HasColumnType("uuid")
@@ -219,7 +219,7 @@ partial class _20261204141345_ActivationBrowserAndFailures
                 b.ToTable("general_articles");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.Tickets.Domain.Ticket", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.Tickets.Domain.Ticket", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -299,7 +299,7 @@ partial class _20261204141345_ActivationBrowserAndFailures
                 b.ToTable("tickets");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.Tickets.Domain.TicketAttachment", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.Tickets.Domain.TicketAttachment", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -364,7 +364,7 @@ partial class _20261204141345_ActivationBrowserAndFailures
                 b.ToTable("ticket_attachments");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.Tickets.Domain.TicketMessage", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.Tickets.Domain.TicketMessage", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -411,7 +411,7 @@ partial class _20261204141345_ActivationBrowserAndFailures
                 b.ToTable("ticket_messages");
             });
 
-        modelBuilder.Entity("ODC.Web.Infrastructure.Files.PlatformSecret", b =>
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Files.PlatformSecret", b =>
             {
                 b.Property<string>("Name")
                     .HasMaxLength(64)
@@ -434,7 +434,7 @@ partial class _20261204141345_ActivationBrowserAndFailures
                 b.ToTable("platform_secrets");
             });
 
-        modelBuilder.Entity("ODC.Web.Infrastructure.Identity.Tokens.RefreshTokenFamily", b =>
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Identity.Tokens.RefreshTokenFamily", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -508,7 +508,7 @@ partial class _20261204141345_ActivationBrowserAndFailures
                 b.ToTable("refresh_token_families");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Access.Role", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Access.Role", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -571,7 +571,7 @@ partial class _20261204141345_ActivationBrowserAndFailures
                 b.ToTable("roles");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Access.RolePermission", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Access.RolePermission", b =>
             {
                 var id = b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
@@ -606,7 +606,7 @@ partial class _20261204141345_ActivationBrowserAndFailures
                 b.ToTable("role_claims");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Audit.AuditEntry", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Audit.AuditEntry", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -666,7 +666,7 @@ partial class _20261204141345_ActivationBrowserAndFailures
                 b.ToTable("audit_entries");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Media.MediaFile", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Media.MediaFile", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -718,7 +718,7 @@ partial class _20261204141345_ActivationBrowserAndFailures
                 b.ToTable("media_files");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Organization.UnitType", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Organization.UnitType", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -777,7 +777,7 @@ partial class _20261204141345_ActivationBrowserAndFailures
                 b.ToTable("unit_types");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Tenancy.Membership", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Tenancy.Membership", b =>
             {
                 b.Property<Guid>("UserId")
                     .HasColumnType("uuid")
@@ -800,7 +800,7 @@ partial class _20261204141345_ActivationBrowserAndFailures
                 b.ToTable("memberships");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Tenancy.Organization", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Tenancy.Organization", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -881,7 +881,7 @@ partial class _20261204141345_ActivationBrowserAndFailures
                 b.ToTable("organizations");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Tenancy.Participation", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Tenancy.Participation", b =>
             {
                 b.Property<Guid>("UserId")
                     .HasColumnType("uuid")
@@ -904,7 +904,7 @@ partial class _20261204141345_ActivationBrowserAndFailures
                 b.ToTable("participations");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Users.User", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Users.User", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -1039,7 +1039,7 @@ partial class _20261204141345_ActivationBrowserAndFailures
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
             {
-                b.HasOne("ODC.Web.Shared.Domain.Users.User", null)
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1049,7 +1049,7 @@ partial class _20261204141345_ActivationBrowserAndFailures
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
             {
-                b.HasOne("ODC.Web.Shared.Domain.Users.User", null)
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1059,7 +1059,7 @@ partial class _20261204141345_ActivationBrowserAndFailures
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
             {
-                b.HasOne("ODC.Web.Shared.Domain.Users.User", null)
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1067,18 +1067,18 @@ partial class _20261204141345_ActivationBrowserAndFailures
                     .HasConstraintName("fk_user_tokens_users_user_id");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Identity.Auth.Activation.ActivationChallenge", b =>
+        modelBuilder.Entity("ODC.Modules.Identity.Auth.Activation.ActivationChallenge", b =>
             {
-                b.HasOne("ODC.Web.Shared.Domain.Users.User", null)
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_activation_challenges_users_user_id");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.GeneralArticle", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.News.Domain.GeneralArticle", b =>
             {
-                b.HasOne("ODC.Web.Shared.Domain.Tenancy.Organization", null)
+                b.HasOne("ODC.Platform.Shared.Domain.Tenancy.Organization", null)
                     .WithMany()
                     .HasForeignKey("OrganizationId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1086,15 +1086,15 @@ partial class _20261204141345_ActivationBrowserAndFailures
                     .HasConstraintName("fk_general_articles_organizations_organization_id");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.Tickets.Domain.Ticket", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.Tickets.Domain.Ticket", b =>
             {
-                b.HasOne("ODC.Web.Shared.Domain.Users.User", "Assignee")
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", "Assignee")
                     .WithMany()
                     .HasForeignKey("AssigneeId")
                     .OnDelete(DeleteBehavior.SetNull)
                     .HasConstraintName("fk_tickets_users_assignee_id");
 
-                b.HasOne("ODC.Web.Shared.Domain.Users.User", "Author")
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", "Author")
                     .WithMany()
                     .HasForeignKey("AuthorId")
                     .OnDelete(DeleteBehavior.Restrict)
@@ -1106,9 +1106,9 @@ partial class _20261204141345_ActivationBrowserAndFailures
                 b.Navigation("Author");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.Tickets.Domain.TicketAttachment", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.Tickets.Domain.TicketAttachment", b =>
             {
-                b.HasOne("ODC.Web.Modules.Communication.Tickets.Domain.TicketMessage", null)
+                b.HasOne("ODC.Modules.Communication.Tickets.Domain.TicketMessage", null)
                     .WithMany("Attachments")
                     .HasForeignKey("MessageId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1116,16 +1116,16 @@ partial class _20261204141345_ActivationBrowserAndFailures
                     .HasConstraintName("fk_ticket_attachments_ticket_messages_message_id");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.Tickets.Domain.TicketMessage", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.Tickets.Domain.TicketMessage", b =>
             {
-                b.HasOne("ODC.Web.Shared.Domain.Users.User", "Author")
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", "Author")
                     .WithMany()
                     .HasForeignKey("AuthorId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_ticket_messages_users_author_id");
 
-                b.HasOne("ODC.Web.Modules.Communication.Tickets.Domain.Ticket", null)
+                b.HasOne("ODC.Modules.Communication.Tickets.Domain.Ticket", null)
                     .WithMany()
                     .HasForeignKey("TicketId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1135,9 +1135,9 @@ partial class _20261204141345_ActivationBrowserAndFailures
                 b.Navigation("Author");
             });
 
-        modelBuilder.Entity("ODC.Web.Infrastructure.Identity.Tokens.RefreshTokenFamily", b =>
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Identity.Tokens.RefreshTokenFamily", b =>
             {
-                b.HasOne("ODC.Web.Shared.Domain.Users.User", null)
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1145,9 +1145,9 @@ partial class _20261204141345_ActivationBrowserAndFailures
                     .HasConstraintName("fk_refresh_token_families_users_user_id");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Access.RolePermission", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Access.RolePermission", b =>
             {
-                b.HasOne("ODC.Web.Shared.Domain.Access.Role", null)
+                b.HasOne("ODC.Platform.Shared.Domain.Access.Role", null)
                     .WithMany("Permissions")
                     .HasForeignKey("RoleId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1155,16 +1155,16 @@ partial class _20261204141345_ActivationBrowserAndFailures
                     .HasConstraintName("fk_role_claims_roles_role_id");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Tenancy.Membership", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Tenancy.Membership", b =>
             {
-                b.HasOne("ODC.Web.Shared.Domain.Tenancy.Organization", null)
+                b.HasOne("ODC.Platform.Shared.Domain.Tenancy.Organization", null)
                     .WithMany()
                     .HasForeignKey("OrganizationId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_memberships_organizations_organization_id");
 
-                b.HasOne("ODC.Web.Shared.Domain.Users.User", null)
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1172,16 +1172,16 @@ partial class _20261204141345_ActivationBrowserAndFailures
                     .HasConstraintName("fk_memberships_users_user_id");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Tenancy.Participation", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Tenancy.Participation", b =>
             {
-                b.HasOne("ODC.Web.Shared.Domain.Tenancy.Organization", null)
+                b.HasOne("ODC.Platform.Shared.Domain.Tenancy.Organization", null)
                     .WithMany()
                     .HasForeignKey("OrganizationId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_participations_organizations_organization_id");
 
-                b.HasOne("ODC.Web.Shared.Domain.Users.User", null)
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1189,21 +1189,21 @@ partial class _20261204141345_ActivationBrowserAndFailures
                     .HasConstraintName("fk_participations_users_user_id");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Users.User", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Users.User", b =>
             {
-                b.HasOne("ODC.Web.Shared.Domain.Media.MediaFile", null)
+                b.HasOne("ODC.Platform.Shared.Domain.Media.MediaFile", null)
                     .WithMany()
                     .HasForeignKey("PhotoId")
                     .OnDelete(DeleteBehavior.SetNull)
                     .HasConstraintName("fk_users_media_files_photo_id");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.Tickets.Domain.TicketMessage", b =>
+        modelBuilder.Entity("ODC.Modules.Communication.Tickets.Domain.TicketMessage", b =>
             {
                 b.Navigation("Attachments");
             });
 
-        modelBuilder.Entity("ODC.Web.Shared.Domain.Access.Role", b =>
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Access.Role", b =>
             {
                 b.Navigation("Permissions");
             });

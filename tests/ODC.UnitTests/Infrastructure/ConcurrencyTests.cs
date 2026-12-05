@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Web.Infrastructure.Persistence;
-using ODC.Web.Modules.Communication.Chats;
-using ODC.Web.Modules.Communication.Chats.Domain;
-using ODC.Web.Modules.Communication.Chats.Persistence;
-using ODC.Web.Shared.Domain.Users;
+using ODC.Modules.Communication.Chats;
+using ODC.Modules.Communication.Chats.Domain;
+using ODC.Modules.Communication.Chats.Persistence;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Shared.Domain.Users;
 
 namespace ODC.UnitTests.Infrastructure;
 

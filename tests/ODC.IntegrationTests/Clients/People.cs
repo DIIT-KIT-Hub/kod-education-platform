@@ -1,7 +1,7 @@
-using ODC.Web.Modules.People.Roles;
-using ODC.Web.Modules.People.Users;
-using ODC.Web.Shared.Models;
-using ODC.Web.Shared.Paging;
+using ODC.Modules.People.Roles;
+using ODC.Modules.People.Users;
+using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Paging;
 
 namespace ODC.IntegrationTests.Clients;
 

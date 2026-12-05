@@ -1,4 +1,4 @@
-using ODC.Web.Shared.Kernel;
+using ODC.SharedKernel;
 
 namespace ODC.UnitTests.Application;
 

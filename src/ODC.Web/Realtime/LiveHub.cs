@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
-using ODC.Web.Messaging;
-using ODC.Web.Modules.Communication.Contracts;
-using ODC.Web.Security;
-using ODC.Web.Shared.Domain.Access;
-using ODC.Web.Shared.Models;
+using ODC.Modules.Communication.Contracts;
+using ODC.Platform.Messaging;
+using ODC.Platform.Security;
+using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Models;
 
 namespace ODC.Web.Realtime;
 

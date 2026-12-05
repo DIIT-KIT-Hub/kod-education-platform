@@ -4,8 +4,8 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using ODC.IntegrationTests.Clients;
 using ODC.IntegrationTests.Hosting;
-using ODC.Web.Modules.Documents;
-using ODC.Web.Modules.Documents.Domain;
+using ODC.Modules.Documents;
+using ODC.Modules.Documents.Domain;
 
 namespace ODC.IntegrationTests.Documents;
 

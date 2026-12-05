@@ -1,7 +1,8 @@
-using ODC.Web.Infrastructure.Text;
-using ODC.Web.Shared.Access;
-using ODC.Web.Shared.Paging;
-using ODC.Web.Shared.Text;
+using ODC.Platform.Infrastructure.Text;
+using ODC.Platform.Shared.Access;
+using ODC.Platform.Shared.Paging;
+using ODC.Platform.Shared.Text;
+using ODC.SharedKernel.Paging;
 
 namespace ODC.UnitTests.Application;
 

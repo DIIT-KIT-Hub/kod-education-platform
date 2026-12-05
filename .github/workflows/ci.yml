@@ -64,7 +64,7 @@ jobs:
         run: dotnet test tests/ODC.IntegrationTests -c Release --no-build --results-directory TestResults/integration --report-trx --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/tests/ODC.IntegrationTests/bin/Release/net11.0/iit
-      - name: Coverage of ODC.Web (minimum line coverage per run)
+      - name: Coverage of the server assemblies (minimum line coverage per run)
         run: |
           node .github/coverage/coverage-gate.mjs TestResults/unit/coverage.cobertura.xml "$UNIT_MINIMUM" unit
           node .github/coverage/coverage-gate.mjs TestResults/integration/coverage.cobertura.xml "$INTEGRATION_MINIMUM" integration
@@ -80,7 +80,7 @@ jobs:
             TestResults/**/coverage.cobertura.xml
       - name: Vulnerable NuGet packages (direct and transitive)
         run: |
-          dotnet list src/ODC.Web/ODC.Web.csproj package --vulnerable --include-transitive | tee vulnerable.txt
+          dotnet list OrganizationalDocumentsCabinet.slnx package --vulnerable --include-transitive | tee vulnerable.txt
           ! grep -q "has the following vulnerable packages" vulnerable.txt
 
   client:

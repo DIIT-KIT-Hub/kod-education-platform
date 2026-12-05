@@ -1,5 +1,5 @@
-using ODC.Web.Modules.Documents.Domain;
-using ODC.Web.Shared.Kernel;
+using ODC.Modules.Documents.Domain;
+using ODC.SharedKernel;
 
 namespace ODC.UnitTests.Domain;
 

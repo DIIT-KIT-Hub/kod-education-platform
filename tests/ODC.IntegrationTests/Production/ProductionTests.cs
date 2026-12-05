@@ -2,7 +2,7 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ODC.IntegrationTests.Hosting;
-using ODC.Web.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Persistence;
 
 namespace ODC.IntegrationTests.Production;
 

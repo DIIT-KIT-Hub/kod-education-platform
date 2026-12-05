@@ -5,12 +5,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using ODC.Platform.Infrastructure.Identity;
+using ODC.Platform.Infrastructure.Persistence.Seeding;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Security;
+using ODC.Platform.Shared.Email;
 using ODC.Web.Hosting;
-using ODC.Web.Infrastructure.Identity;
-using ODC.Web.Infrastructure.Persistence.Seeding;
-using ODC.Web.Infrastructure.Tenancy;
-using ODC.Web.Security;
-using ODC.Web.Shared.Email;
 
 namespace ODC.UnitTests.Web;
 

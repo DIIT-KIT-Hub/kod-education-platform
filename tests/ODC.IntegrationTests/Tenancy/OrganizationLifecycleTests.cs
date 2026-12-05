@@ -6,14 +6,14 @@ using Npgsql;
 using ODC.IntegrationTests.Clients;
 using ODC.IntegrationTests.Documents;
 using ODC.IntegrationTests.Hosting;
-using ODC.Web.Infrastructure.Tenancy;
-using ODC.Web.Modules.Organizations;
-using ODC.Web.Modules.People.Audit;
-using ODC.Web.Shared.Domain.Access;
-using ODC.Web.Shared.Domain.Audit;
-using ODC.Web.Shared.Domain.Tenancy;
-using ODC.Web.Shared.Kernel;
-using ODC.Web.Shared.Paging;
+using ODC.Modules.Organizations;
+using ODC.Modules.People.Audit;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Shared.Domain.Access;
+using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Tenancy;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Paging;
 
 namespace ODC.IntegrationTests.Tenancy;
 

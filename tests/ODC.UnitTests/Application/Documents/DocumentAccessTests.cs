@@ -1,8 +1,8 @@
+using ODC.Modules.Documents;
+using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Home;
+using ODC.SharedKernel;
 using ODC.UnitTests.Infrastructure;
-using ODC.Web.Modules.Documents;
-using ODC.Web.Modules.Documents.Domain;
-using ODC.Web.Modules.Documents.Home;
-using ODC.Web.Shared.Kernel;
 
 namespace ODC.UnitTests.Application.Documents;
 

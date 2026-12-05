@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The module People (docs/ARCHITECTURE.md): it references the platform and the contracts of the modules it uses,
+       never another module. Its internals are visible to the tests only: the host composes it through its public IModule. -->
+  <Import Project="../../ODC.Server.props" />
+
+  <ItemGroup>
+    <PackageReference Include="ClosedXML" />
+    <PackageReference Include="CsvHelper" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\ODC.Platform\ODC.Platform.csproj" />
+    <ProjectReference Include="..\ODC.Modules.People.Contracts\ODC.Modules.People.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ODC.UnitTests" />
+    <InternalsVisibleTo Include="ODC.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

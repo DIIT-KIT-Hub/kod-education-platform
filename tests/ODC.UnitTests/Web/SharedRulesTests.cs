@@ -2,13 +2,15 @@ using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
-using ODC.Web.Infrastructure.Identity;
-using ODC.Web.Shared.Domain.Users;
-using ODC.Web.Shared.Email;
-using ODC.Web.Shared.Files;
-using ODC.Web.Shared.Kernel;
-using ODC.Web.Shared.Localization;
-using ODC.Web.Shared.Text;
+using ODC.Platform.Infrastructure.Identity;
+using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Email;
+using ODC.Platform.Shared.Files;
+using ODC.Platform.Shared.Kernel;
+using ODC.Platform.Shared.Localization;
+using ODC.Platform.Shared.Text;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Localization;
 
 namespace ODC.UnitTests.Web;
 

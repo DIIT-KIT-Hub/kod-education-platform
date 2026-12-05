@@ -1,10 +1,10 @@
+using ODC.Modules.Documents;
+using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Persistence;
+using ODC.Modules.Notifications.Domain;
+using ODC.Platform.Shared.Domain.Audit;
+using ODC.SharedKernel;
 using ODC.UnitTests.Infrastructure;
-using ODC.Web.Modules.Documents;
-using ODC.Web.Modules.Documents.Domain;
-using ODC.Web.Modules.Documents.Persistence;
-using ODC.Web.Modules.Notifications.Domain;
-using ODC.Web.Shared.Domain.Audit;
-using ODC.Web.Shared.Kernel;
 
 namespace ODC.UnitTests.Application.Documents;
 

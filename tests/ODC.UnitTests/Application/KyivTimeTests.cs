@@ -1,4 +1,4 @@
-using ODC.Web.Shared.Text;
+using ODC.Platform.Shared.Text;
 
 namespace ODC.UnitTests.Application;
 

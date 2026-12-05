@@ -1,5 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
-using ODC.Web.Shared.Auditing;
+using ODC.Platform.Shared.Auditing;
 
 namespace ODC.UnitTests.Application;
 

@@ -2,10 +2,9 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
-using ODC.Web.Endpoints;
+using ODC.Platform.Infrastructure;
+using ODC.Platform.Modules;
 using ODC.Web.Hosting;
-using ODC.Web.Infrastructure;
-using ODC.Web.Modules;
 
 namespace ODC.UnitTests.Architecture;
 
@@ -28,7 +27,7 @@ internal sealed class RealPipeline : IAsyncDisposable
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
-            ApplicationName = typeof(IEndpoint).Assembly.GetName().Name,
+            ApplicationName = ServerAssemblies.Host.GetName().Name,
             EnvironmentName = Environments.Development,
             ContentRootPath = AppContext.BaseDirectory,
         });

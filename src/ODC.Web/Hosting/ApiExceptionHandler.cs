@@ -2,10 +2,11 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using ODC.Web.Endpoints;
-using ODC.Web.Infrastructure.Tenancy;
-using ODC.Web.Shared.Kernel;
-using ODC.Web.Shared.Localization;
+using ODC.Platform.Endpoints;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Shared.Kernel;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Localization;
 
 namespace ODC.Web.Hosting;
 

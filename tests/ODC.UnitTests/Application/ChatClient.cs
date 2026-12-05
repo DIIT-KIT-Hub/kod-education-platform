@@ -1,9 +1,9 @@
-using ODC.Web.Modules.Communication.Chats;
-using ODC.Web.Modules.Communication.Contracts;
-using ODC.Web.Shared.Domain.Reactions;
-using ODC.Web.Shared.Files;
-using ODC.Web.Shared.Kernel;
-using ODC.Web.Shared.Models;
+using ODC.Modules.Communication.Chats;
+using ODC.Modules.Communication.Contracts;
+using ODC.Platform.Shared.Domain.Reactions;
+using ODC.Platform.Shared.Files;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Models;
 
 namespace ODC.UnitTests.Application;
 

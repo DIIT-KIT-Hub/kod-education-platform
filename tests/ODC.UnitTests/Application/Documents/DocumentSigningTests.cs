@@ -1,12 +1,12 @@
 using System.Text;
+using ODC.Modules.Documents;
+using ODC.Modules.Documents.Domain;
+using ODC.Modules.Notifications;
+using ODC.Modules.Notifications.Domain;
+using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Files;
+using ODC.SharedKernel;
 using ODC.UnitTests.Infrastructure;
-using ODC.Web.Modules.Documents;
-using ODC.Web.Modules.Documents.Domain;
-using ODC.Web.Modules.Notifications;
-using ODC.Web.Modules.Notifications.Domain;
-using ODC.Web.Shared.Domain.Audit;
-using ODC.Web.Shared.Files;
-using ODC.Web.Shared.Kernel;
 
 namespace ODC.UnitTests.Application.Documents;
 

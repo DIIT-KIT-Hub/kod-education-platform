@@ -26,8 +26,8 @@
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)stylecop.json" Link="stylecop.json" />
   </ItemGroup>
 
-  <!-- Interface translations (ODC.Web.Shared.Localization.Texts): Shared/Localization/<language>/*.json, keyed by the
-       Ukrainian text. -->
+  <!-- Interface translations (ODC.SharedKernel.Localization.Texts reads them from every assembly): the platform's
+       Shared/Localization/<language>/*.json, keyed by the Ukrainian text. -->
   <ItemGroup>
     <EmbeddedResource Include="Shared\Localization\**\*.json" LogicalName="odc-i18n:%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>

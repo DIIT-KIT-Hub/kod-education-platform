@@ -1,14 +1,15 @@
+using ODC.Modules.Communication.Contracts;
+using ODC.Modules.Communication.News;
+using ODC.Modules.People.Contracts;
+using ODC.Modules.People.Structure.Units;
+using ODC.Modules.People.Users;
+using ODC.Platform.Shared.Access;
+using ODC.Platform.Shared.Domain.Access;
+using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Files;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Access;
 using ODC.UnitTests.Infrastructure;
-using ODC.Web.Modules.Communication.Contracts;
-using ODC.Web.Modules.Communication.News;
-using ODC.Web.Modules.People.Contracts;
-using ODC.Web.Modules.People.Structure.Units;
-using ODC.Web.Modules.People.Users;
-using ODC.Web.Shared.Access;
-using ODC.Web.Shared.Domain.Access;
-using ODC.Web.Shared.Domain.Users;
-using ODC.Web.Shared.Files;
-using ODC.Web.Shared.Kernel;
 
 namespace ODC.UnitTests.Application;
 

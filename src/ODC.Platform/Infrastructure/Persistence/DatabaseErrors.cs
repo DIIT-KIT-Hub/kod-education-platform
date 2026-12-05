@@ -1,0 +1,36 @@
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace ODC.Platform.Infrastructure.Persistence;
+
+/// <summary>
+/// Tells the database errors that a concurrent request causes and that a retry resolves.
+/// </summary>
+public static class DatabaseErrors
+{
+    /// <summary>
+    /// Whether a save failed because another request already wrote the same unique key (PostgreSQL 23505).
+    /// </summary>
+    /// <param name="exception">The failure.</param>
+    /// <returns><see langword="true"/> for a unique violation.</returns>
+    public static bool IsUniqueViolation(DbUpdateException exception)
+        => exception?.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
+
+    /// <summary>
+    /// Whether a save failed on a particular unique index or constraint.
+    /// </summary>
+    /// <param name="exception">The failure.</param>
+    /// <param name="constraint">The name of the index or constraint.</param>
+    /// <returns><see langword="true"/> for a unique violation of that index.</returns>
+    public static bool IsUniqueViolation(DbUpdateException exception, string constraint)
+        => exception?.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } postgres
+            && string.Equals(postgres.ConstraintName, constraint, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether a save raced another request: the same unique key written, or a row to change or delete already gone.
+    /// </summary>
+    /// <param name="exception">The failure.</param>
+    /// <returns><see langword="true"/> when reading again and retrying resolves it.</returns>
+    public static bool IsRace(DbUpdateException exception)
+        => exception is DbUpdateConcurrencyException || IsUniqueViolation(exception);
+}

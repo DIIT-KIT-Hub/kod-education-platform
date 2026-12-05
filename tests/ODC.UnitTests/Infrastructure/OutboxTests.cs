@@ -3,15 +3,17 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using ODC.Web.Infrastructure.Outbox;
-using ODC.Web.Infrastructure.Persistence;
-using ODC.Web.Infrastructure.Tenancy;
-using ODC.Web.Messaging;
-using ODC.Web.Modules.Communication.Contracts;
-using ODC.Web.Shared.Domain.Tenancy;
-using ODC.Web.Shared.Domain.Users;
-using ODC.Web.Shared.Identity;
-using ODC.Web.Shared.Kernel;
+using ODC.Modules.Communication.Contracts;
+using ODC.Platform.Infrastructure.Outbox;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Domain.Tenancy;
+using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Identity;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Messaging;
+using ODC.UnitTests.Architecture;
 
 namespace ODC.UnitTests.Infrastructure;
 
@@ -249,7 +251,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IDisposable
     [Fact]
     public void Every_integration_event_has_one_stable_name_and_survives_its_json()
     {
-        var types = typeof(IIntegrationEvent).Assembly.GetTypes()
+        var types = ServerAssemblies.Types()
             .Where(static t => t is { IsClass: true, IsAbstract: false } && typeof(IIntegrationEvent).IsAssignableFrom(t))
             .ToHashSet();
 
@@ -276,7 +278,8 @@ public sealed class OutboxTests(PostgresDatabase database) : IDisposable
     {
         // The dispatcher delivers without a request: nobody is signed in and there is no HTTP context.
         Type[] requestOnly = [typeof(ICurrentUser), typeof(Microsoft.AspNetCore.Http.IHttpContextAccessor)];
-        var offenders = MessagingServiceCollectionExtensions.FindEventHandlers(typeof(IIntegrationEvent).Assembly)
+        var handlers = ServerAssemblies.All.SelectMany(MessagingServiceCollectionExtensions.FindEventHandlers).ToList();
+        var offenders = handlers
             .Where(static h => typeof(IIntegrationEvent).IsAssignableFrom(h.Contract.GetGenericArguments()[0]))
             .Where(h => h.Handler.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
                 .Any(c => c.GetParameters().Any(p => requestOnly.Contains(p.ParameterType))))
@@ -284,7 +287,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IDisposable
             .ToList();
 
         Assert.Empty(offenders);
-        Assert.Contains(MessagingServiceCollectionExtensions.FindEventHandlers(typeof(IIntegrationEvent).Assembly), static h => typeof(IIntegrationEvent).IsAssignableFrom(h.Contract.GetGenericArguments()[0]));
+        Assert.Contains(handlers, static h => typeof(IIntegrationEvent).IsAssignableFrom(h.Contract.GetGenericArguments()[0]));
     }
 
     /// <summary>

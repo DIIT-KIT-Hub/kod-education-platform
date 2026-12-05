@@ -10,7 +10,24 @@
     <File Path="stylecop.json" />
   </Folder>
   <Folder Name="/src/">
+    <File Path="src/ODC.Server.props" />
+    <Project Path="src/ODC.SharedKernel/ODC.SharedKernel.csproj" />
+    <Project Path="src/ODC.Platform/ODC.Platform.csproj" />
     <Project Path="src/ODC.Web/ODC.Web.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/ODC.Modules.Organizations/ODC.Modules.Organizations.csproj" />
+    <Project Path="src/Modules/ODC.Modules.Organizations.Contracts/ODC.Modules.Organizations.Contracts.csproj" />
+    <Project Path="src/Modules/ODC.Modules.People/ODC.Modules.People.csproj" />
+    <Project Path="src/Modules/ODC.Modules.People.Contracts/ODC.Modules.People.Contracts.csproj" />
+    <Project Path="src/Modules/ODC.Modules.Identity/ODC.Modules.Identity.csproj" />
+    <Project Path="src/Modules/ODC.Modules.Identity.Contracts/ODC.Modules.Identity.Contracts.csproj" />
+    <Project Path="src/Modules/ODC.Modules.Communication/ODC.Modules.Communication.csproj" />
+    <Project Path="src/Modules/ODC.Modules.Communication.Contracts/ODC.Modules.Communication.Contracts.csproj" />
+    <Project Path="src/Modules/ODC.Modules.Documents/ODC.Modules.Documents.csproj" />
+    <Project Path="src/Modules/ODC.Modules.Documents.Contracts/ODC.Modules.Documents.Contracts.csproj" />
+    <Project Path="src/Modules/ODC.Modules.Notifications/ODC.Modules.Notifications.csproj" />
+    <Project Path="src/Modules/ODC.Modules.Notifications.Contracts/ODC.Modules.Notifications.Contracts.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj" />

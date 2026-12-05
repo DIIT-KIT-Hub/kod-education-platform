@@ -1,11 +1,11 @@
-using ODC.Web.Modules.People.Audit;
-using ODC.Web.Modules.People.Structure.Units;
-using ODC.Web.Modules.People.Users;
-using ODC.Web.Shared.Domain.Access;
-using ODC.Web.Shared.Domain.Audit;
-using ODC.Web.Shared.Domain.Users;
-using ODC.Web.Shared.Files;
-using ODC.Web.Shared.Kernel;
+using ODC.Modules.People.Audit;
+using ODC.Modules.People.Structure.Units;
+using ODC.Modules.People.Users;
+using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Files;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Access;
 
 namespace ODC.UnitTests.Application.Admin;
 

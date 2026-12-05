@@ -1,5 +1,5 @@
-using ODC.Web.Infrastructure.Tenancy;
-using ODC.Web.Shared.Access;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Shared.Access;
 
 namespace ODC.UnitTests.Application;
 

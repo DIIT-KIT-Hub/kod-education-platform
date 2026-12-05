@@ -1,0 +1,196 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Shared.Domain.Tenancy;
+
+namespace ODC.Platform.Infrastructure.Tenancy;
+
+/// <summary>
+/// Which organizations a person works in (the memberships of the master database): read for every request (cached), and
+/// brought in line with the positions after they change in an organization.
+/// </summary>
+/// <param name="master">The master database.</param>
+/// <param name="cache">The access cache.</param>
+/// <param name="timeProvider">The clock.</param>
+public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeProvider timeProvider)
+{
+    /// <summary>
+    /// How many times a write that raced another request is tried.
+    /// </summary>
+    private const int Attempts = 3;
+
+    /// <summary>
+    /// The organizations of a person, the earliest membership (the default organization) first.
+    /// </summary>
+    /// <param name="userId">The person.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The organization identifiers.</returns>
+    public Task<List<Guid>> OfAsync(Guid userId, CancellationToken cancellationToken)
+        => cache.GetAsync($"memberships:{userId}", () => master.Memberships
+            .AsNoTracking()
+            .Where(m => m.UserId == userId)
+            .OrderBy(static m => m.CreatedAt)
+            .Select(static m => m.OrganizationId)
+            .ToListAsync(cancellationToken));
+
+    /// <summary>
+    /// The organizations a person takes part in as a guest (their participations: a document to sign, a chat, a comment
+    /// under a news of the whole cabinet).
+    /// </summary>
+    /// <param name="userId">The person.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The organization identifiers.</returns>
+    public Task<List<Guid>> ParticipationsOfAsync(Guid userId, CancellationToken cancellationToken)
+        => cache.GetAsync($"participations:{userId}", () => master.Participations
+            .AsNoTracking()
+            .Where(p => p.UserId == userId)
+            .Select(static p => p.OrganizationId)
+            .ToListAsync(cancellationToken));
+
+    /// <summary>
+    /// Records who works in an organization after their positions there changed: a person with a position is a member,
+    /// a person without one is not. A concurrent request that wrote the same membership (or removed it) is no failure:
+    /// the memberships are read again and the change is tried again.
+    /// </summary>
+    /// <param name="organizationId">The organization.</param>
+    /// <param name="people">The people and whether they hold a position there now.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The people whose membership ended.</returns>
+    public async Task<IReadOnlyList<Guid>> SyncAsync(Guid organizationId, IReadOnlyCollection<(Guid UserId, bool HasPositions)> people, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(people);
+        if (people.Count == 0)
+        {
+            return [];
+        }
+
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                var left = await TrySyncAsync(organizationId, people, cancellationToken);
+                cache.Changed();
+                return left;
+            }
+            catch (DbUpdateException exception) when (attempt < Attempts && DatabaseErrors.IsRace(exception))
+            {
+                Forget<Membership>();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Brings the memberships of an organization in line with the positions in its database (at every start, so a lost
+    /// write or a restored database leaves no one with access they lost or without access they hold).
+    /// </summary>
+    /// <param name="organizationId">The organization.</param>
+    /// <param name="positioned">The people who hold a position there.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The number of memberships added and removed.</returns>
+    public async Task<(int Added, int Removed)> ReconcileAsync(Guid organizationId, IReadOnlyCollection<Guid> positioned, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(positioned);
+        var members = await master.Memberships.AsNoTracking().Where(m => m.OrganizationId == organizationId).Select(static m => m.UserId).ToListAsync(cancellationToken);
+        var holding = positioned.ToHashSet();
+        var added = holding.Except(members).ToList();
+        var removed = members.Where(id => !holding.Contains(id)).ToList();
+        if (added.Count == 0 && removed.Count == 0)
+        {
+            return (0, 0);
+        }
+
+        var left = await SyncAsync(organizationId, [.. added.Select(static id => (id, true)), .. removed.Select(static id => (id, false))], cancellationToken);
+        return (added.Count, left.Count);
+    }
+
+    /// <summary>
+    /// Records that people take part in an organization as guests (once; another request recording the same is no
+    /// failure).
+    /// </summary>
+    /// <param name="organizationId">The organization.</param>
+    /// <param name="userIds">The people.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task ParticipateAsync(Guid organizationId, IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        var ids = userIds.Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        for (var attempt = 1; ; attempt++)
+        {
+            var known = await master.Participations.Where(p => p.OrganizationId == organizationId && ids.Contains(p.UserId)).Select(static p => p.UserId).ToListAsync(cancellationToken);
+            if (known.Count == ids.Count)
+            {
+                return;
+            }
+
+            var now = timeProvider.GetUtcNow();
+            foreach (var id in ids.Except(known))
+            {
+                master.Participations.Add(new Participation(id, organizationId, now));
+            }
+
+            try
+            {
+                await master.SaveChangesAsync(cancellationToken);
+                cache.Changed();
+                return;
+            }
+            catch (DbUpdateException exception) when (attempt < Attempts && DatabaseErrors.IsUniqueViolation(exception))
+            {
+                Forget<Participation>();
+            }
+        }
+    }
+
+    /// <summary>
+    /// One attempt of <see cref="SyncAsync"/>.
+    /// </summary>
+    /// <param name="organizationId">The organization.</param>
+    /// <param name="people">The people and whether they hold a position there now.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The people whose membership ended.</returns>
+    private async Task<List<Guid>> TrySyncAsync(Guid organizationId, IReadOnlyCollection<(Guid UserId, bool HasPositions)> people, CancellationToken cancellationToken)
+    {
+        var ids = people.Select(static p => p.UserId).Distinct().ToList();
+        var existing = await master.Memberships
+            .Where(m => m.OrganizationId == organizationId && ids.Contains(m.UserId))
+            .ToDictionaryAsync(static m => m.UserId, cancellationToken);
+        var known = await master.Users.Where(u => ids.Contains(u.Id)).Select(static u => u.Id).ToListAsync(cancellationToken);
+        var now = timeProvider.GetUtcNow();
+        var left = new List<Guid>();
+        foreach (var (userId, hasPositions) in people)
+        {
+            if (hasPositions && !existing.ContainsKey(userId) && known.Contains(userId))
+            {
+                var membership = new Membership(userId, organizationId, now);
+                master.Memberships.Add(membership);
+                existing[userId] = membership;
+            }
+            else if (!hasPositions && existing.Remove(userId, out var ended))
+            {
+                master.Memberships.Remove(ended);
+                left.Add(userId);
+            }
+        }
+
+        await master.SaveChangesAsync(cancellationToken);
+        return left;
+    }
+
+    /// <summary>
+    /// Drops the tracked rows of a kind after a failed save, so the next attempt reads them again.
+    /// </summary>
+    /// <typeparam name="T">The kind of rows.</typeparam>
+    private void Forget<T>()
+        where T : class
+    {
+        foreach (var entry in master.ChangeTracker.Entries<T>().ToList())
+        {
+            entry.State = EntityState.Detached;
+        }
+    }
+}

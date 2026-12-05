@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
-using ODC.Web.Modules;
+using ODC.Platform.Modules;
+using ODC.Web.Composition;
 
 namespace ODC.IntegrationTests;
 

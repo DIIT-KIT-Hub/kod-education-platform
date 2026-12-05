@@ -1,5 +1,5 @@
-using ODC.Web.Infrastructure.Text;
-using ODC.Web.Shared.Media;
+using ODC.Platform.Infrastructure.Text;
+using ODC.SharedKernel.Media;
 
 namespace ODC.UnitTests.Infrastructure;
 

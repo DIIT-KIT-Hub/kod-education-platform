@@ -6,10 +6,11 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using ODC.Platform.Infrastructure.Identity;
+using ODC.Platform.Security;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Security;
 using ODC.Web.Hosting;
-using ODC.Web.Infrastructure.Identity;
-using ODC.Web.Security;
-using ODC.Web.Shared.Kernel;
 
 namespace ODC.UnitTests.Web.Security;
 

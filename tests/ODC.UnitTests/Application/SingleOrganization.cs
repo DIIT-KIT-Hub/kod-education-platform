@@ -1,8 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
-using ODC.Web.Infrastructure.Persistence;
-using ODC.Web.Infrastructure.Tenancy;
-using ODC.Web.Shared.Access;
-using ODC.Web.Shared.Domain.Tenancy;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Shared.Access;
+using ODC.Platform.Shared.Domain.Tenancy;
 
 namespace ODC.UnitTests.Application;
 
