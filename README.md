@@ -29,16 +29,16 @@ _English name: **ODC — Organizational Documents Cabinet**. Рішення — 
 
 ## Технології
 
-- **.NET 10 / C# 14** (primary constructors, `field`, extension members, collection expressions), рішення у форматі **`.slnx`**, Central Package Management.
+- **.NET 11 / C# 15** (primary constructors, `field`, extension members, collection expressions), рішення у форматі **`.slnx`**, Central Package Management.
 - **ASP.NET Core Web API** (REST, `/api/v1`), SignalR, OpenAPI + Scalar UI у Development. Серверних сторінок немає: той самий застосунок роздає зібраний React-клієнт.
 - **React-клієнт** (`src/ODC.Client`, корінь сайту `/`): React 19 з React Compiler, TypeScript, Vite 8, pnpm, лише CSS Modules, React Router, TanStack Query, react-hook-form + zod, Lingui, openapi-fetch (типи генеруються з OpenAPI), Tiptap, іконки lucide-react, тести Vitest.
-- **ASP.NET Core Identity** з усіма його таблицями (`users`, `roles`, `user_roles`, `role_claims`, `user_claims`, `user_logins`, `user_tokens`): `SignInManager`, `UserManager`, `RoleManager`, TOTP-автентифікатор, резервні коди, lockout, security stamp.
+- **ASP.NET Core Identity** без сховища ролей (`IdentityUserContext`): у майстер-базі — `users`, `user_logins`, `user_tokens` (і невикористана `user_claims`); `SignInManager`, `UserManager`, TOTP-автентифікатор, резервні коди, lockout, security stamp. Ролі з дозволами — власні таблиці `roles` і `role_claims` (без `RoleManager` і без `user_roles`), посади й індивідуальні дозволи — у базі організації.
 - **JWT** (`Microsoft.IdentityModel.JsonWebTokens`): stateless access-токени, підписані **ES256** (ECDSA P-256), і непрозорі refresh-токени з ротацією (RFC 9700) — у захищених cookie.
-- **Entity Framework Core 10 + PostgreSQL** (Npgsql, snake_case, `citext` для регістронезалежного пошуку, `xmin` як токен конкурентності).
+- **Entity Framework Core 11 + PostgreSQL** (Npgsql, snake_case, `citext` для регістронезалежного пошуку, `xmin` як токен конкурентності).
 - ClosedXML і CsvHelper (імпорт та експорт), HtmlSanitizer і Markdig (новини), NetVips (зображення), QRCoder (QR-коди 2FA).
 - **Serilog**: консоль, файл із щоденною ротацією, таблиця `logs` у PostgreSQL.
 - **StyleCop.Analyzers** + .NET analyzers, `TreatWarningsAsErrors`, обов'язкова XML-документація англійською.
-- xUnit v3 на Microsoft Testing Platform.
+- xUnit v3 на Microsoft Testing Platform, NetArchTest (архітектурні правила на IL), `WebApplicationFactory` (інтеграційні тести через HTTP на PostgreSQL), Vitest + MSW для клієнта.
 
 ## Архітектура (вертикальні зрізи)
 
@@ -64,12 +64,14 @@ src/
                         → features (auth, documents, news, structure, profile, admin, help…)
                         → app (маршрути, захист сторінок, оболонка).
 tests/
-└─ ODC.UnitTests        Доменні правила, сценарії через увесь конвеєр (EF Core InMemory), доменні події, архітектурні
-                        правила (межі функцій, захист кінцевих точок), JWT, активація, контракти API, переклади.
+├─ ODC.UnitTests        Доменні правила, сценарії через увесь конвеєр (EF Core InMemory і PostgreSQL), доменні події,
+│                       архітектурні правила (межі функцій, захист кінцевих точок), JWT, активація, контракти API, переклади.
+└─ ODC.IntegrationTests Увесь застосунок через HTTP на тимчасовій базі PostgreSQL: вхід з автентифікатором, активація,
+                        адміністрування, документи й підпис, чати, звернення, ізоляція організацій, запуск у Production.
 ```
 
 - Функції не викликають одна одну напряму: побічні дії в інших функціях (сповіщення, листи) виконуються через **доменні події**, які доставляються лише після успішного збереження змін. Дозволені залежності між функціями перевіряють архітектурні тести.
-- Прагматичний DDD: агрегати з інваріантами й доменні події; без репозиторіїв (сценарії працюють з `ApplicationDbContext`) і без окремих проєктів для кожного контексту.
+- Прагматичний DDD: агрегати з інваріантами й доменні події; без репозиторіїв (сценарії працюють з `MasterDbContext` і `OrganizationDbContext`) і без окремих проєктів для кожного контексту.
 - Клієнт спілкується із сервером лише через REST API і SignalR.
 
 ## Організації та структура
@@ -78,8 +80,8 @@ tests/
 - **Організація** — підрозділ, тип якого позначено як організацію. Лише організації можуть стояти на верхньому рівні дерева; організацію можна вкласти в іншу (дочірнє підприємство в холдингу). Організація підрозділу — найближча організація вище за деревом.
 - Перша організація створюється під час запуску з налаштувань `Seed:Organization*`, решту — в адмін-панелі («Нова організація»).
 - Коди підрозділів і типів унікальні для всього кабінету (вони використовуються в імпорті користувачів). Людина може мати посади в кількох організаціях; її обліковим записом керують адміністратори цих організацій (див. «Адміністрування в межах організацій»).
-- Новина належить організації або всьому кабінету: редагують її адміністратори новин цієї організації, а читають працівники всіх організацій. Ролі, каталог типів підрозділів і журнал аудиту спільні для всього кабінету.
-- Реєстраційні номери документів (`РРРР/NNNNNN`) поки що наскрізні для всього кабінету: так номер однозначно ідентифікує документ між організаціями. Окремі журнали реєстрації для кожної організації (лічильник на організацію й рік із префіксом організації) — можливе розширення `DocumentNumberGenerator`.
+- Новина належить організації або всьому кабінету: редагують її адміністратори новин цієї організації; новину організації читають її працівники, новину всього кабінету — працівники всіх організацій. Ролі й каталог типів підрозділів спільні для всього кабінету, а журнал аудиту в кожної організації свій (плюс журнал платформи).
+- Реєстраційні номери документів (`РРРР/NNNNNN`) видає послідовність бази організації, тож у кожної організації своя нумерація; документ однозначно визначають організація й номер. Лічильник на рік або префікс організації — можливе розширення `DocumentNumberGenerator`.
 
 ## Ролі та дозволи
 
@@ -227,46 +229,235 @@ tests/
 
 Базовий шлях `/api/v1`, JSON, enum як рядки, помилки у форматі RFC 9457 (`application/problem+json`). Автентифікація — JWT у cookie, які видає вхід (запит із простроченим access-токеном отримує нову пару автоматично; без входу — `401`). Для змінюючих запитів потрібен заголовок `X-CSRF-TOKEN`. У Development документація доступна на `/scalar` (OpenAPI — `/openapi/v1.json`).
 
-| Ресурс | Методи |
+Запит до іншої організації — з префіксом її коду: `/o/{code}/api/v1/…` (наприклад, `/o/fund/api/v1/documents`); без префікса — перша організація користувача. Ідентифікатор з іншої організації відповідає `404`.
+
+Таблицю нижче генерує тест `ApiReferenceTests` з кінцевих точок застосунку, тож вона не розходиться з кодом; після зміни API перепишіть її: `ODC_UPDATE_DOCS=1 dotnet test tests/ODC.UnitTests -c Lead --no-build -- --filter-class ODC.UnitTests.Web.ApiReferenceTests`. Позначка «без входу» — метод доступний і без входу.
+
+<!-- api-table:start -->
+
+### Вхід і сесія
+
+| Адреса | Методи |
 | --- | --- |
-| `/auth/context` | `GET` (мова, антифорджері-токен, поточний користувач із дозволами; без входу — `user: null`) |
-| `/auth/login` · `/auth/login/pending` · `/auth/login/two-factor` · `/auth/login/recovery` | `POST` (пароль → `next`: `two-factor` або `setup`) · `GET` · `POST` · `POST` |
-| `/auth/login/authenticator` | `GET` (ключ і QR), `POST` (прив’язка → резервні коди) |
-| `/auth/activation` · `/auth/activation/code` · `/auth/activation/password` | `GET` (етап активації цього браузера), `POST` (пошта → код на пошту), `DELETE` (почати знову) · `POST` (код із листа) · `POST` (перший пароль → `next`: `setup` або `two-factor`) |
-| `/auth/logout` · `/auth/password` · `/auth/language` | `POST` · `POST` · `PUT` |
-| `/dashboard` | `GET` (показники, документи на підпис, останні новини) |
-| `/documents` | `GET` (пагінація, фільтри), `POST` (multipart) |
-| `/documents/{id}` | `GET`, `PUT` (multipart; файл необов'язковий — без нього лишається поточний), `DELETE` |
-| `/documents/{id}/status` | `PUT` `{ "status": "InSigning" \| "Draft" \| "Archived" }` |
+| `/auth/context` | `GET` (без входу) |
+| `/auth/language` | `PUT` (без входу) |
+| `/auth/login` | `POST` (без входу) |
+| `/auth/login/authenticator` | `GET` (без входу), `POST` (без входу) |
+| `/auth/login/pending` | `GET` (без входу) |
+| `/auth/login/recovery` | `POST` (без входу) |
+| `/auth/login/two-factor` | `POST` (без входу) |
+| `/auth/logout` | `POST` (без входу) |
+| `/auth/password` | `POST` |
+
+### Активація облікового запису
+
+| Адреса | Методи |
+| --- | --- |
+| `/auth/activation` | `GET` (без входу), `POST` (без входу), `DELETE` (без входу) |
+| `/auth/activation/code` | `POST` (без входу) |
+| `/auth/activation/password` | `POST` (без входу) |
+
+### Головна
+
+| Адреса | Методи |
+| --- | --- |
+| `/dashboard` | `GET` |
+
+### Документи
+
+| Адреса | Методи |
+| --- | --- |
+| `/documents` | `GET`, `POST` |
+| `/documents/author-units` | `GET` |
+| `/documents/signers` | `GET` |
+| `/documents/{id}` | `GET`, `PUT`, `DELETE` |
+| `/documents/{id}/annulled-signatures/{signatureId}/document` | `GET` |
+| `/documents/{id}/annulled-signatures/{signatureId}/file` | `GET` |
+| `/documents/{id}/edit` | `GET` |
 | `/documents/{id}/file` | `GET` |
-| `/documents/{id}/signing-session` | `POST` (черга й версія для підпису; 409 `signing_turn`, поки підписує інший), `DELETE` |
-| `/documents/{id}/signatures` | `GET`, `POST` (multipart: підпис + дані сертифіката + `BaseSignatureId`) |
-| `/documents/{id}/signatures/{signatureId}/file` | `GET` |
 | `/documents/{id}/rejections` | `POST` |
-| `/news`, `/news/{slug}`, `/news/{id}`, `/news/{id}/cover`, `/news/organizations` | `GET`, `POST`, `PUT`, `DELETE` |
-| `/news/{id}/discussion?page&pageSize&sort=Best/Newest/Oldest` · `/news/{id}/comments` · `/news/{id}/reactions/{kind}` | `GET` (сторінка гілок із відповідями) · `POST`, `PUT`, `DELETE` · `POST` |
-| `/chats` · `/chats/people?term=` · `/chats/direct` | `GET` (мої чати з непрочитаними), `POST` (груповий чат) · `GET` (пошук людей) · `POST` (особистий чат: наявний або новий) |
-| `/chats/{id}` · `/chats/{id}/title` · `/chats/{id}/members` · `/chats/{id}/members/{userId}` | `GET` · `PUT` · `POST` · `DELETE` (вилучити або вийти) |
-| `/chats/{id}/messages?before&after&limit` · `/chats/{id}/messages/{messageId}` · `…/reactions/{kind}` | `GET` (сторінка або догрузка після номера), `POST` (multipart: `ClientId`, `Body`, `Files`) · `PUT`, `DELETE` · `POST` |
-| `/chats/{id}/read` · `/chats/{id}/attachments/{attachmentId}` (`/thumb`) | `PUT` (прочитано до номера) · `GET` (лише учасникам) |
-| `/tickets/mine` · `/tickets` · `/tickets/handlers` | `GET` (мої звернення) · `GET` (усі, `tickets.manage`), `POST` (multipart: поля й файли) · `GET` (хто опрацьовує) |
-| `/tickets/{id}` · `/tickets/{id}/messages` · `/tickets/{id}/status` · `/tickets/{id}/assignee` · `/tickets/{id}/classification` · `/tickets/{id}/attachments/{attachmentId}` (`/thumb`) | `GET` · `POST` (multipart) · `PUT` (автор — лише закрити) · `PUT` · `PUT` · `GET` (автору й тим, хто опрацьовує) |
-| `/notifications?page&pageSize&unreadOnly` · `/notifications/unread-count` · `/notifications/{id}/read` · `/notifications/read` · `/notifications/{id}` | `GET` · `GET` · `PUT` · `PUT` (усі), `DELETE` (прочитані) · `DELETE` |
-| `/live` | SignalR-хаб: повідомлення чатів (`ChatMessageAdded`, `ChatMessageChanged`, `ChatChanged`, `ChatRemoved`, `ChatRead`, `ChatTyping`) і сповіщення; змінюється все лише через REST, з хаба — тільки `Typing` |
-| `/organization-units`, `/organization-units/{id}`, `/organization-units/{id}/staff` · `/organization-units/list`, `/organization-units/options` | `GET`, `POST`, `PUT` · `GET` (список для керування з фільтрами; підрозділи, структурою яких керує користувач) |
-| `/unit-types`, `/unit-types/{id}` | `GET`, `POST`, `PUT`, `DELETE` |
-| `/users`, `/users/{id}` · `/users/units?manage=`, `/users/roles` | `GET`, `POST`, `PUT` · `GET` (підрозділи й ролі для фільтрів і посад) |
-| `/users/{id}/status` · `/users/{id}/password-resets` · `/users/{id}/invitations` · `/users/{id}/authenticator` · `/users/{id}/sessions` | `PUT` · `POST` (видалити пароль → повторна активація) · `POST` (запрошення ще раз) · `DELETE` · `DELETE` |
-| `/user-imports` (`?dryRun=true`), `/user-imports/template`, `/user-imports/roles` | `POST` (нові облікові записи отримують запрошення), `GET`, `GET` |
-| `/user-exports?format=Xlsx\|Csv` | `GET` |
-| `/roles`, `/roles/{id}`, `/permissions`, `/permissions/system-roles` | `GET`, `POST`, `PUT`, `DELETE` (стандартні ролі — для довідки) |
-| `/profile`, `/profile/photo`, `/profile/recovery-codes`, `/profile/sign-out-everywhere` | `GET`, `PATCH`, `PUT`, `POST` (нові резервні коди з кодом автентифікатора; вихід на всіх інших пристроях) |
-| `/signing/journal` | `POST` (назви підписаних файлів і параметри підпису → журнал аудиту) |
+| `/documents/{id}/signatures` | `GET`, `POST` |
+| `/documents/{id}/signatures/{signatureId}/file` | `GET` |
+| `/documents/{id}/signing-session` | `POST`, `DELETE` |
+| `/documents/{id}/status` | `PUT` |
+
+### Підпис
+
+| Адреса | Методи |
+| --- | --- |
+| `/eusign/certificates` | `GET` |
+| `/eusign/providers` | `GET` |
+| `/eusign/proxy` | `GET`, `POST` |
+| `/signing/journal` | `POST` |
+
+### Новини
+
+| Адреса | Методи |
+| --- | --- |
+| `/news` | `GET`, `POST` |
+| `/news/organizations` | `GET` |
+| `/news/{id}` | `GET`, `PUT`, `DELETE` |
+| `/news/{id}/cover` | `PUT` |
+| `/news/{slug}` | `GET` |
+
+### Обговорення новин
+
+| Адреса | Методи |
+| --- | --- |
+| `/news/{articleId}/comments` | `POST` |
+| `/news/{articleId}/comments/{commentId}` | `PUT`, `DELETE` |
+| `/news/{articleId}/comments/{commentId}/reactions/{kind}` | `POST` |
+| `/news/{articleId}/discussion` | `GET` |
+| `/news/{articleId}/reactions/{kind}` | `POST` |
+
+### Зображення
+
+| Адреса | Методи |
+| --- | --- |
+| `/media` | `POST` |
+
+### Чати
+
+| Адреса | Методи |
+| --- | --- |
+| `/chats` | `GET`, `POST` |
+| `/chats/direct` | `POST` |
+| `/chats/people` | `GET` |
+| `/chats/{id}` | `GET`, `DELETE` |
+| `/chats/{id}/attachments/{attachmentId}` | `GET` |
+| `/chats/{id}/attachments/{attachmentId}/thumb` | `GET` |
+| `/chats/{id}/clear` | `POST` |
+| `/chats/{id}/forward` | `POST` |
+| `/chats/{id}/members` | `POST` |
+| `/chats/{id}/members/{userId}` | `DELETE` |
+| `/chats/{id}/messages` | `GET`, `POST` |
+| `/chats/{id}/messages/{messageId}` | `PUT`, `DELETE` |
+| `/chats/{id}/messages/{messageId}/hide` | `POST` |
+| `/chats/{id}/messages/{messageId}/reactions/{kind}` | `POST` |
+| `/chats/{id}/read` | `PUT` |
+| `/chats/{id}/title` | `PUT` |
+
+### Звернення
+
+| Адреса | Методи |
+| --- | --- |
+| `/tickets` | `GET`, `POST` |
+| `/tickets/handlers` | `GET` |
+| `/tickets/mine` | `GET` |
+| `/tickets/{id}` | `GET` |
+| `/tickets/{id}/assignee` | `PUT` |
+| `/tickets/{id}/attachments/{attachmentId}` | `GET` |
+| `/tickets/{id}/attachments/{attachmentId}/thumb` | `GET` |
+| `/tickets/{id}/classification` | `PUT` |
+| `/tickets/{id}/messages` | `POST` |
+| `/tickets/{id}/status` | `PUT` |
+
+### Сповіщення
+
+| Адреса | Методи |
+| --- | --- |
+| `/notifications` | `GET` |
+| `/notifications/read` | `PUT`, `DELETE` |
+| `/notifications/unread-count` | `GET` |
+| `/notifications/{id}` | `DELETE` |
+| `/notifications/{id}/read` | `PUT` |
+
+### Структура
+
+| Адреса | Методи |
+| --- | --- |
+| `/organization-units` | `GET`, `POST` |
+| `/organization-units/list` | `GET` |
+| `/organization-units/options` | `GET` |
+| `/organization-units/{id}` | `GET`, `PUT` |
+| `/organization-units/{id}/staff` | `GET` |
+
+### Типи підрозділів
+
+| Адреса | Методи |
+| --- | --- |
+| `/unit-types` | `GET`, `POST` |
+| `/unit-types/{id}` | `GET`, `PUT`, `DELETE` |
+
+### Організації
+
+| Адреса | Методи |
+| --- | --- |
+| `/organizations` | `GET` |
+| `/organizations/{code}` | `GET` |
+| `/organizations/{id}` | `DELETE` |
+| `/organizations/{id}/resume` | `POST` |
+| `/organizations/{id}/rotate-passwords` | `POST` |
+| `/organizations/{id}/suspend` | `POST` |
+
+### Користувачі
+
+| Адреса | Методи |
+| --- | --- |
+| `/users` | `GET`, `POST` |
+| `/users/roles` | `GET` |
+| `/users/units` | `GET` |
+| `/users/{id}` | `GET`, `PUT` |
+| `/users/{id}/authenticator` | `DELETE` |
+| `/users/{id}/invitations` | `POST` |
+| `/users/{id}/password-resets` | `POST` |
+| `/users/{id}/sessions` | `DELETE` |
+| `/users/{id}/status` | `PUT` |
+
+### Імпорт користувачів
+
+| Адреса | Методи |
+| --- | --- |
+| `/user-imports` | `POST` |
+| `/user-imports/roles` | `GET` |
+| `/user-imports/template` | `GET` |
+
+### Експорт користувачів
+
+| Адреса | Методи |
+| --- | --- |
+| `/user-exports` | `GET` |
+
+### Ролі
+
+| Адреса | Методи |
+| --- | --- |
+| `/roles` | `GET`, `POST` |
+| `/roles/{id}` | `GET`, `PUT`, `DELETE` |
+
+### Дозволи
+
+| Адреса | Методи |
+| --- | --- |
+| `/permissions` | `GET` |
+| `/permissions/system-roles` | `GET` |
+
+### Профіль
+
+| Адреса | Методи |
+| --- | --- |
+| `/profile` | `GET`, `PATCH` |
+| `/profile/photo` | `PUT` |
+| `/profile/recovery-codes` | `POST` |
+| `/profile/sign-out-everywhere` | `POST` |
+
+### Журнал аудиту
+
+| Адреса | Методи |
+| --- | --- |
 | `/audit-entries` | `GET` |
+
+<!-- api-table:end -->
+
+Поза таблицею:
+
+- `/api/v1/live` — SignalR-хаб: повідомлення чатів (`ChatMessageAdded`, `ChatMessageChanged`, `ChatChanged`, `ChatRemoved`, `ChatRead`, `ChatTyping`) і сповіщення (`NotificationReceived`, `NotificationsChanged`); змінюється все лише через REST, з хаба — тільки `Typing`.
+- `/media/{id}`, `/media/{id}/thumb` — зображення (AVIF) для тих, хто увійшов, з кешуванням на рік.
+- `/health/live`, `/health/ready` — стан застосунку для балансувальника й моніторингу (без входу, лише слово стану).
 
 ## Запуск
 
-Потрібно: **.NET SDK 10.0.300+**, **PostgreSQL 14+** (розширення `citext` створюється міграцією), довірений dev-сертифікат (`dotnet dev-certs https --trust`), для клієнта — **Node.js 24+** і **pnpm** (`corepack enable` встановить версію з `package.json`).
+Потрібно: **.NET SDK 11.0.100+** (`global.json`), **PostgreSQL 14+** (розширення `citext` створюється міграцією), довірений dev-сертифікат (`dotnet dev-certs https --trust`), для клієнта — **Node.js 24+** і **pnpm** (`corepack enable` встановить версію з `package.json`).
 
 1. Налаштуйте секрети (вони не потрапляють у репозиторій):
 
@@ -305,9 +496,16 @@ dotnet ef migrations add <Name> --project src/ODC.Web --context OrganizationDbCo
 Тести:
 
 ```bash
-dotnet test --solution OrganizationalDocumentsCabinet.slnx
-cd src/ODC.Client && pnpm test
+dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Release -p:SkipClientBuild=true
+dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Release -p:SkipClientBuild=true
+dotnet test tests/ODC.UnitTests -c Release --no-build          # ~690 тестів, ~2 хв
+dotnet test tests/ODC.IntegrationTests -c Release --no-build   # ~62 тести, ~4 хв
+cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test
 ```
+
+- Тести документів, ротації токенів, активації, чатів і всі інтеграційні тести працюють на справжньому **PostgreSQL**. Сервер береться з `ODC_TEST_DATABASE` (рядок підключення) або з user-secrets `ODC.Web` (`ConnectionStrings:Database`); тести створюють власні бази (`odc_tests_*`, `odc_it_*`) і видаляють їх після себе, тож дані розробника не зачіпаються. Обліковому запису потрібні `CREATEDB` і `CREATEROLE` (інтеграційні тести створюють бази й ролі організацій), тесту резервної копії — `pg_dump` / `pg_restore` (`ODC_TEST_PG_TOOLS` або найновіша встановлена версія PostgreSQL).
+- Без сервера ці тести локально пропускаються, а на сервері збірки (`CI=true`) — падають.
+- **CI** (`.github/workflows/ci.yml`; push у `develop`, pull request-и): збірка Release із заблокованими залежностями, перевірка, що моделі відповідають міграціям, модульні й інтеграційні тести на PostgreSQL 18 з мінімальним покриттям, вразливі пакети NuGet, перевірки й збірка клієнта з `pnpm audit`, CodeQL. Як робити зміни — `CONTRIBUTING.md`, безпека — `SECURITY.md` і `docs/threat-model.md`.
 
 ### Налаштування (`appsettings.json`)
 
@@ -429,7 +627,7 @@ server { listen 80; server_name odc.example.gov.ua; return 301 https://$host$req
 
 **Ролі й доступ.** Для кожної бази застосунок створює дві ролі з випадковими паролями (256 біт): `<база>_owner` — власник бази, ним виконуються міграції й копії; `<база>_app` — робота застосунку (лише дані, без DDL). Право `CONNECT` мають тільки вони (`REVOKE … FROM PUBLIC`), тож роль однієї організації не під'єднається до бази іншої. Паролі зберігаються в реєстрі майстер-бази, зашифровані Data Protection окремо для кожної організації; PostgreSQL отримує лише їхній верифікатор SCRAM-SHA-256 (сам пароль не потрапляє ні в команду, ні в журнал запитів сервера), і лише коли роль нова або вже не входить зі збереженим паролем — не на кожному запуску. Процеси `pg_dump`/`pg_restore` запускаються з чистим середовищем (лише системні `PATH`, тимчасова тека й мова та змінні `PG*` цієї бази) і зупиняються разом із дочірніми, якщо копію скасовано; папки копій створюються з правами `0700` (Linux). Обліковий запис адміністрування (`ConnectionStrings:Administration`, інакше `ConnectionStrings:Database`) має мати `CREATEDB` і `CREATEROLE` — суперкористувач не потрібен: ролі організацій отримують лише `LOGIN`, ліміт з'єднань і пароль, а сам обліковий запис стає членом обох ролей (щоб створювати, видаляти бази й завершувати з'єднання). Наявну роль із `SUPERUSER`, `CREATEDB`, `CREATEROLE`, `REPLICATION` чи `BYPASSRLS` застосунок не змінює, а відмовляє (зніміть їх вручну). Журнал аудиту організації роль `_app` може лише читати й доповнювати (`UPDATE`/`DELETE` заборонено). У `pg_hba.conf` дозвольте ці ролі лише до їхніх баз і лише з сервера застосунку, наприклад `hostssl odc_org_fund odc_org_fund_owner,odc_org_fund_app 10.0.0.5/32 scram-sha-256`. Без можливості створювати ролі вимкніть `Organizations:SeparateRoles`: тоді всі бази працюють з обліковим записом майстер-бази.
 
-**Файли.** Документи, підписи й вкладення чатів лежать у `Storage:PrivateRoot/orgs/{ідентифікатор}` і шифруються AES-256-GCM ключем своєї організації; звернення й зображення — у `platform` з ключем платформи. Ключі зберігаються в майстер-базі, зашифровані Data Protection, тож диск без майстер-бази й ключів Data Protection нічого не відкриває.
+**Файли.** Документи, підписи й вкладення чатів лежать у `Storage:PrivateRoot/orgs/{ідентифікатор}` і шифруються AES-256-GCM ключем своєї організації; звернення й зображення — у `platform` з ключем платформи. Кожен файл має власний ключ, виведений (HKDF) з ключа власника та імені файлу в сховищі, тож файл, скопійований на місце іншого, не відкривається (файли першої версії формату `ODC1`, записані до грудня 2026, читаються як раніше). Ключі зберігаються в майстер-базі, зашифровані Data Protection, тож диск без майстер-бази й ключів Data Protection нічого не відкриває.
 
 **Створення, призупинення, видалення.** Нова організація — новий підрозділ верхнього рівня з типом «організація» (Адміністрування → Структура → «Нова організація»): застосунок створює ролі, базу, виконує міграції й додає корінь структури. Сторінка **Адміністрування → Організації** (адміністратор усіх організацій) показує стан і схему кожної бази та дає змогу **призупинити** організацію (запити до неї отримують 404, роль застосунку не може під'єднатися, люди, що працюють лише в ній, виходять з системи), **відновити** її, **змінити паролі бази** і **видалити** призупинену організацію (з повторним введенням коду): разом з нею назавжди видаляються база, ролі, файли й ключ. Перерване створення чи видалення завершується під час наступного запуску.
 

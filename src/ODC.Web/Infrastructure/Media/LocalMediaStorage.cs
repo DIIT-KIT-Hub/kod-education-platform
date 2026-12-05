@@ -45,8 +45,8 @@ internal sealed class LocalMediaStorage : IMediaStorage
 
         var key = await _keys.PlatformAsync(cancellationToken);
         Directory.CreateDirectory(Path.GetDirectoryName(PathOf(id, thumbnail: false))!);
-        await WriteAsync(PathOf(id, thumbnail: false), image.Main, key, cancellationToken);
-        await WriteAsync(PathOf(id, thumbnail: true), image.Thumbnail, key, cancellationToken);
+        await WriteAsync(PathOf(id, thumbnail: false), image.Main, key, BindingOf(id, thumbnail: false), cancellationToken);
+        await WriteAsync(PathOf(id, thumbnail: true), image.Thumbnail, key, BindingOf(id, thumbnail: true), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -56,7 +56,7 @@ internal sealed class LocalMediaStorage : IMediaStorage
         try
         {
             var file = new FileStream(PathOf(id, thumbnail), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 16384, FileOptions.Asynchronous | FileOptions.RandomAccess);
-            return EncryptedFile.Read(file, key);
+            return EncryptedFile.Read(file, key, BindingOf(id, thumbnail));
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -101,20 +101,31 @@ internal sealed class LocalMediaStorage : IMediaStorage
     /// <param name="path">The target path.</param>
     /// <param name="content">The content.</param>
     /// <param name="key">The platform's key.</param>
+    /// <param name="binding">What the file is stored as (<see cref="BindingOf"/>).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task that completes when written.</returns>
-    private static async Task WriteAsync(string path, byte[] content, byte[] key, CancellationToken cancellationToken)
+    private static async Task WriteAsync(string path, byte[] content, byte[] key, string binding, CancellationToken cancellationToken)
     {
         var temporary = path + ".tmp";
         await using (var target = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None, 16384, FileOptions.Asynchronous))
         {
-            using var writer = EncryptedFile.Write(target, key);
+            using var writer = EncryptedFile.Write(target, key, binding);
             await writer.WriteAsync(content, cancellationToken);
             await writer.CompleteAsync(cancellationToken);
         }
 
         File.Move(temporary, path, overwrite: true);
     }
+
+    /// <summary>
+    /// Returns what a rendition is stored as: its encryption is bound to it, so the file of one image (or its thumbnail)
+    /// put in place of another's does not open.
+    /// </summary>
+    /// <param name="id">The image identifier.</param>
+    /// <param name="thumbnail">Whether the thumbnail is meant.</param>
+    /// <returns>The binding.</returns>
+    private static string BindingOf(Guid id, bool thumbnail)
+        => string.Create(CultureInfo.InvariantCulture, $"media/{id:N}{(thumbnail ? ".thumb" : string.Empty)}");
 
     /// <summary>
     /// Returns the path of a rendition.

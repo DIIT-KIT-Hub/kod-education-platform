@@ -1,0 +1,132 @@
+# Threat model — ODC (Кабінет організаційних документів)
+
+What the cabinet protects, from whom, where the trust boundaries are and how each threat is met. Update it with every
+change that adds an asset, an entry point or a trust boundary (a new external service, a new kind of file, a new way to
+work across organizations), and review it before a release. Method: STRIDE per trust boundary; the mitigations name
+the code and the tests that keep them.
+
+## System
+
+One ASP.NET Core application (`src/ODC.Web`) serves the REST API (`/api/v1`), a SignalR hub (`/api/v1/live`), images
+(`/media`), the signing relay and the React client (`src/ODC.Client`). Data: a master PostgreSQL database (accounts,
+the registry of organizations, shared catalogs, the platform's audit trail, the e-mail queue) and one database per
+organization (structure, members, documents, news, chats, notifications, its audit trail). Private files are encrypted
+on disk, a key per organization. Qualified electronic signatures are made in the browser by the IIT library in a Web
+Worker; the server verifies every signature it stores.
+
+## Assets
+
+| Asset | Why it matters |
+| --- | --- |
+| Signers' private keys and their passwords | a stolen key signs anything in the owner's name (legal effect) |
+| Documents, signatures, annulled signatures | integrity and confidentiality of an organization's records; non-repudiation |
+| Accounts: password hashes, authenticator keys, recovery codes, refresh token families | taking over an account |
+| One organization's data (people, documents, chats, audit trail) | must never be seen or changed from another organization |
+| Permissions and positions | privilege escalation |
+| Secrets: Data Protection keys, the JWT signing key, organization database passwords, file keys, SMTP | each opens the assets above |
+| Audit trails | accountability; must not be altered by the application role |
+| Availability of each organization | one organization's failure must not stop the others |
+
+## Actors
+
+- **Anonymous visitor** — reaches only the sign-in, the activation, the client's page and the health words.
+- **Member** — a person with positions in an organization; acts there with the permissions of their positions.
+- **Guest** — a person of another organization admitted as a signer, a chat member or a commenter; at most
+  `documents.view`, `documents.sign`, `chats.use`, `news.view` there, and data rules narrow what they see.
+- **Organization administrator** — administration permissions scoped to the organizations of their positions.
+- **Platform administrator** (`administration.all`) — every permission everywhere; their work in an organization they do
+  not belong to is audited twice.
+- **Operator** — runs the server, PostgreSQL and the operator commands (`migrate`, `backup`, `restore`,
+  `rotate-passwords`); holds the production secrets.
+- **External attacker** — on the network, with a malicious page in the same browser, or with a stolen password.
+- **Malicious insider** — a legitimate user of one organization who tries to reach another one or more rights.
+
+## Trust boundaries
+
+```
+ Browser main thread ──postMessage──▶ Signing Web Worker (keys, passwords; IIT library)
+        │  HTTPS, __Host- cookies, X-CSRF-TOKEN                     │ OCSP / TSP / CMP through the relay
+        ▼                                                           ▼
+ ODC.Web ── /api/v1, /api/v1/live, /media ◀───────────── /api/v1/eusign/proxy ──▶ CA servers (allow-list, public IPs)
+   │ master role             │ <org>_app role (per organization)  │ files (AES-256-GCM, key per organization)
+   ▼                         ▼                                    ▼
+ Master database        Organization databases             App_Data/storage (orgs/<code>/…, platform/…)
+   │                                                        SMTP server ◀── e-mail outbox (encrypted rows)
+ Operator commands (owner roles, pg_dump/pg_restore, backups encrypted with the organization's key)
+```
+
+## Threats and mitigations
+
+### Tenancy (one organization must not reach another)
+
+| Threat | Mitigation | Kept by |
+| --- | --- | --- |
+| A request reads or changes another organization's data by its identifier | every request works in one organization (`OrganizationMiddleware` → `OrganizationContext`), `OrganizationDbContext` opens only that database; another organization's identifier is simply absent (404); no organization → 409 `no_organization` (fail closed) | `IsolationMatrixTests` (generated from every endpoint), `OrganizationLifecycleTests`, `TenancyArchitectureTests` |
+| A compromised application role reaches another database | a login role per database (`<db>_app`, data only, no DDL), `CONNECT` revoked from `PUBLIC`, passwords of 256 bits encrypted per organization | `OrganizationDatabaseTests`, README "Бази організацій: обслуговування" |
+| A storage key of another organization opens its files | files under `orgs/<code>/`, encrypted with that organization's key, the organization taken from the unit of work | `FileStorageTests` |
+| Permissions of one organization used in another | the token carries the union, `OrganizationMiddleware` replaces the permission claims with those of the chosen organization; guests get a fixed narrow set | `UserSecurityTests`, `CrossOrganizationTests` |
+| A hub call or background work runs in the wrong organization | `OrganizationHubFilter` enters the organization of the connection, server work uses `OrganizationScopes.RunAsync` | `TenancyArchitectureTests`, isolation matrix (hub) |
+| One organization's database down or behind stops everyone | walks across organizations skip and log a failing one; decisions that need every organization answer 503 | `ResilienceTests` |
+
+### Identity and sessions
+
+| Threat | Mitigation | Kept by |
+| --- | --- | --- |
+| Password guessing, credential stuffing | 12–128 characters, breached-password check, throttle per address and client with doubling delays, account lockout only after 30 failures an hour, mandatory TOTP 2FA (single-use codes) | `IdentityServiceTests`, `RateLimitTests` |
+| Account enumeration | same answers, limits and timing for every address (sign-in, activation with a minimum duration) | `AccountActivationTests` |
+| Temporary passwords intercepted | none exist: accounts start without a password and are activated by an e-mailed code bound to the browser (nonce cookie) | `AccountActivationTests`, `ActivationTests` |
+| Stolen tokens (XSS, network) | tokens only in `__Host-` `HttpOnly` `Secure` `SameSite` cookies; ES256 with fixed `typ`/`iss`/`aud`/`kid`; access tokens live 5 minutes; refresh tokens rotate and reuse revokes the family; strict CSP | `JwtTokenTests`, `RefreshTokenRotationTests` |
+| A revoked sign-in keeps working | a changed security stamp stops every family; changing requests check the family; SignalR closes at token expiry | `SessionTests` |
+| CSRF | antiforgery token bound to the identity on every state-changing endpoint | `EndpointSecurityTests` |
+| An authenticator replaced with a stolen password | the new key is a draft until the first right code; e-mail change needs a current code and tells the old address | `SignInTests` |
+
+### Authorization
+
+| Threat | Mitigation | Kept by |
+| --- | --- | --- |
+| An endpoint without a check | deny by default (fallback policy), every request type names its permission or why it needs none | `EndpointSecurityTests`, `SliceArchitectureTests` |
+| Privilege escalation through roles or imports | no role with more rights than the administrator's without `roles.manage`; platform-wide permissions only from `roles.manage` holders; scoped administration | `ScopedAdministrationTests`, `OrganizationBoundaryTests` |
+| An account shared with another organization changed by a local administrator | such an account changes as a whole only by a platform administrator | `OrganizationBoundaryTests` |
+
+### Signing
+
+| Threat | Mitigation | Kept by |
+| --- | --- | --- |
+| The private key or its password leaks to the server or the page | they go only into the Web Worker; the server receives the finished signature file only | `src/ODC.Client/src/shared/signing`, `SigningWizard.test.tsx` |
+| Forged or arbitrary bytes accepted as a signature | the server verifies every signature: container, exactly one new signer over the registered bytes, qualified certificate of that person, chain to the trust list, time from a trusted time-stamp; unverifiable formats refused in production | `DocumentSignatureVerifierTests`, `SignatureVerificationTests` |
+| A signer signs a different file than registered | the browser checks the SHA-256 before signing; the server checks the bytes | `previousVersion.test.ts`, verifier tests |
+| Lost or overwritten signatures in parallel routes | a signing turn, `xmin` concurrency, signatures only over the latest version | `DocumentSigningTests` |
+| The relay used as an open proxy or to reach the internal network (SSRF) | signed-in users with the antiforgery token, hosts of the trust list or `Signing:AllowedHosts` only, configured ports, public addresses only after resolution, size limits, timeouts, rate limit | `SigningProxyTests` |
+| A tampered trust list | downloaded from the vendor and validated before an atomic replacement, else the previous one stays | `TrustListTests` |
+
+### Files, images and input
+
+| Threat | Mitigation | Kept by |
+| --- | --- | --- |
+| Malicious uploads (renamed executables, zip bombs, decompression bombs) | content signatures per extension, XLSX package checks, image limits (megapixels, encodings, deadline) and re-encoding to AVIF without metadata | `UploadSafetyTests` |
+| Stored XSS in news, chats, Markdown | allow-list sanitizer, no raw HTML in Markdown, strict CSP without inline scripts | `RichTextSanitizerTests`, `SecurityTests` |
+| CSV formula injection | formulas neutralized in exports | `UserSpreadsheetTests` |
+| Files read from the disk directly | private files outside `wwwroot`, encrypted per organization (AES-256-GCM, a key per file by HKDF bound to its storage key) | `FileStorageTests` |
+
+### Operations
+
+| Threat | Mitigation | Kept by |
+| --- | --- | --- |
+| Secrets in the repository | user secrets in development, files outside the repository in production, `.gitignore`, secret scanning with push protection | `SECURITY.md` |
+| Development settings in production | settings validated at start (https site address, no demo data, no `.local` administrator, Data Protection certificate) | `SettingsValidationTests`, `ProductionTests` |
+| Backups leaking data | `pg_dump` encrypted with the organization's key, files already encrypted, restore only into a suspended organization after a full check | `OrganizationDatabaseTests` |
+| Personal data in logs | no e-mail addresses in logs; audit details without document contents | review rule (`CLAUDE.md`) |
+| Vulnerable dependencies | CI lists vulnerable NuGet packages, `pnpm audit --prod`, CodeQL gate, Dependabot with a cooldown | `.github/workflows/ci.yml` |
+
+## Residual risks and assumptions
+
+- An issued access token keeps reading for up to 5 minutes after revocation (changes are refused at once).
+- The sign-in throttle and the rate limits live in the memory of one server; several servers need a shared store.
+- SignalR with several servers needs a backplane; without it a user connected to another server misses live events
+  (data stays correct through REST).
+- The master's pointers (participations, the news index) have no outbox: a crash between two saves hides something
+  until the next start or change repairs it, never shows what should not be seen.
+- The IIT libraries are vendor binaries trusted as delivered; their integrity rests on the repository and the vendor.
+- The operator, PostgreSQL superusers and anyone with the Data Protection keys can read everything; the platform
+  administrator sees every organization (audited in both trails).
+- The browser and its extensions are trusted while the user signs; a compromised device can misuse a key it reads.

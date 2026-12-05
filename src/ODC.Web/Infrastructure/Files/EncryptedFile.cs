@@ -10,10 +10,14 @@ namespace ODC.Web.Infrastructure.Files;
 /// without the rest.
 /// </summary>
 /// <remarks>
-/// <para>Layout: <c>"ODC1"</c>, a random 16-byte salt, then the chunks, each the ciphertext of up to 64 KiB of content
+/// <para>Layout: <c>"ODC2"</c>, a random 16-byte salt, then the chunks, each the ciphertext of up to 64 KiB of content
 /// followed by its 16-byte tag. Every file has a key of its own, derived from the key of its owner (an organization or
-/// the platform) and the salt with HKDF-SHA256, so nonces never repeat under a key: the nonce is the chunk's number
-/// (11 bytes, big-endian) and a last-chunk flag. The header is the associated data of every chunk.</para>
+/// the platform), the salt and the file's binding (its storage key) with HKDF-SHA256, so nonces never repeat under a key
+/// and a file copied or moved under another storage key of the same owner does not open: the nonce is the chunk's
+/// number (11 bytes, big-endian) and a last-chunk flag. The header is the associated data of every chunk, so the version
+/// cannot be changed either.</para>
+/// <para>Files of the first version (<c>"ODC1"</c>, written before 2026-12) derive their key without the binding; they
+/// are still read, and every file written now has the second version.</para>
 /// <para>A changed, reordered, removed or appended chunk fails the authentication: the last chunk is sealed as the last,
 /// so a file cut at a chunk boundary does not open.</para>
 /// </remarks>
@@ -50,14 +54,24 @@ internal static class EncryptedFile
     private const int NonceSize = 12;
 
     /// <summary>
-    /// The first bytes of the format.
+    /// The first bytes of the format (the second version: keys bound to the storage key).
     /// </summary>
-    private static readonly byte[] Magic = "ODC1"u8.ToArray();
+    private static readonly byte[] Magic = "ODC2"u8.ToArray();
 
     /// <summary>
-    /// The HKDF info of the file keys.
+    /// The first bytes of the first version (keys not bound to the storage key; read only).
     /// </summary>
-    private static readonly byte[] Info = Encoding.ASCII.GetBytes("odc-file-v1");
+    private static readonly byte[] FirstMagic = "ODC1"u8.ToArray();
+
+    /// <summary>
+    /// The HKDF info of the file keys of the first version.
+    /// </summary>
+    private static readonly byte[] FirstInfo = Encoding.ASCII.GetBytes("odc-file-v1");
+
+    /// <summary>
+    /// The start of the HKDF info of the second version (the binding follows).
+    /// </summary>
+    private static readonly byte[] InfoPrefix = Encoding.ASCII.GetBytes("odc-file-v2:");
 
     /// <summary>
     /// Creates a random key.
@@ -70,8 +84,9 @@ internal static class EncryptedFile
     /// </summary>
     /// <param name="target">Where the file is written (left open).</param>
     /// <param name="key">The key of the owner.</param>
+    /// <param name="binding">What the file is stored as (its storage key): it opens only under the same one.</param>
     /// <returns>The writer: write the content, then complete it.</returns>
-    public static Writer Write(Stream target, ReadOnlySpan<byte> key) => new(target, key);
+    public static Writer Write(Stream target, ReadOnlySpan<byte> key, string binding) => new(target, key, binding);
 
     /// <summary>
     /// Encrypts a whole stream.
@@ -79,12 +94,13 @@ internal static class EncryptedFile
     /// <param name="source">The content.</param>
     /// <param name="target">Where the file is written (left open).</param>
     /// <param name="key">The key of the owner.</param>
+    /// <param name="binding">What the file is stored as (its storage key).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The size of the content.</returns>
-    public static async Task<long> EncryptAsync(Stream source, Stream target, byte[] key, CancellationToken cancellationToken)
+    public static async Task<long> EncryptAsync(Stream source, Stream target, byte[] key, string binding, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
-        using var writer = Write(target, key);
+        using var writer = Write(target, key, binding);
         var buffer = new byte[ChunkSize];
         int read;
         while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
@@ -101,24 +117,40 @@ internal static class EncryptedFile
     /// </summary>
     /// <param name="source">The file (disposed with the returned stream); seekable for ranges.</param>
     /// <param name="key">The key of the owner.</param>
+    /// <param name="binding">What the file is stored as (its storage key); a file written under another one does not open.</param>
     /// <returns>The content.</returns>
-    public static Stream Read(Stream source, ReadOnlySpan<byte> key) => new Reader(source, key);
+    public static Stream Read(Stream source, ReadOnlySpan<byte> key, string binding) => new Reader(source, key, binding);
 
     /// <summary>
     /// Derives the key of one file.
     /// </summary>
     /// <param name="key">The key of the owner.</param>
-    /// <param name="salt">The file's salt.</param>
+    /// <param name="header">The file's header (its version and salt).</param>
+    /// <param name="binding">What the file is stored as (ignored by the first version).</param>
     /// <returns>The file's key.</returns>
-    private static byte[] FileKey(ReadOnlySpan<byte> key, ReadOnlySpan<byte> salt)
+    private static byte[] FileKey(ReadOnlySpan<byte> key, ReadOnlySpan<byte> header, string binding)
     {
         if (key.Length != KeySize)
         {
             throw new ArgumentException("A file key has 32 bytes.", nameof(key));
         }
 
+        byte[] info;
+        if (header[..4].SequenceEqual(Magic))
+        {
+            info = [.. InfoPrefix, .. Encoding.UTF8.GetBytes(binding)];
+        }
+        else if (header[..4].SequenceEqual(FirstMagic))
+        {
+            info = FirstInfo;
+        }
+        else
+        {
+            throw new CryptographicException("The file is not an encrypted file of the cabinet.");
+        }
+
         var derived = new byte[KeySize];
-        HKDF.DeriveKey(HashAlgorithmName.SHA256, key, derived, salt, Info);
+        HKDF.DeriveKey(HashAlgorithmName.SHA256, key, derived, header[4..], info);
         return derived;
     }
 
@@ -185,14 +217,16 @@ internal static class EncryptedFile
         /// </summary>
         /// <param name="target">The target.</param>
         /// <param name="key">The key of the owner.</param>
-        public Writer(Stream target, ReadOnlySpan<byte> key)
+        /// <param name="binding">What the file is stored as.</param>
+        public Writer(Stream target, ReadOnlySpan<byte> key, string binding)
         {
             ArgumentNullException.ThrowIfNull(target);
+            ArgumentException.ThrowIfNullOrEmpty(binding);
             _target = target;
             _header = new byte[HeaderSize];
             Magic.CopyTo(_header, 0);
             RandomNumberGenerator.Fill(_header.AsSpan(4));
-            _aes = new AesGcm(FileKey(key, _header.AsSpan(4)), TagSize);
+            _aes = new AesGcm(FileKey(key, _header, binding), TagSize);
         }
 
         /// <summary>
@@ -287,6 +321,11 @@ internal static class EncryptedFile
         private readonly byte[] _key;
 
         /// <summary>
+        /// What the file is stored as.
+        /// </summary>
+        private readonly string _binding;
+
+        /// <summary>
         /// The content of the decrypted chunk.
         /// </summary>
         private readonly byte[] _chunk = new byte[ChunkSize];
@@ -351,11 +390,14 @@ internal static class EncryptedFile
         /// </summary>
         /// <param name="source">The encrypted file.</param>
         /// <param name="key">The key of the owner.</param>
-        public Reader(Stream source, ReadOnlySpan<byte> key)
+        /// <param name="binding">What the file is stored as.</param>
+        public Reader(Stream source, ReadOnlySpan<byte> key, string binding)
         {
             ArgumentNullException.ThrowIfNull(source);
+            ArgumentException.ThrowIfNullOrEmpty(binding);
             _source = source;
             _key = key.ToArray();
+            _binding = binding;
             if (source.CanSeek)
             {
                 var body = source.Length - HeaderSize;
@@ -549,13 +591,8 @@ internal static class EncryptedFile
             }
 
             _source.ReadExactly(header);
-            if (!header.AsSpan(0, 4).SequenceEqual(Magic))
-            {
-                throw new CryptographicException("The file is not an encrypted file of the cabinet.");
-            }
-
+            _aes = new AesGcm(FileKey(_key, header, _binding), TagSize);
             _header = header;
-            _aes = new AesGcm(FileKey(_key, header.AsSpan(4)), TagSize);
         }
     }
 }

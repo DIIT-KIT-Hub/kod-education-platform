@@ -188,7 +188,7 @@ public sealed class OrganizationDatabaseTests
         var cancellationToken = TestContext.Current.CancellationToken;
         await using (var target = File.Create(System.IO.Path.Combine(folder, OrganizationBackups.DumpFile)))
         {
-            await EncryptedFile.EncryptAsync(new MemoryStream(new byte[200_000]), target, key, cancellationToken);
+            await EncryptedFile.EncryptAsync(new MemoryStream(new byte[200_000]), target, key, OrganizationBackups.DumpFile, cancellationToken);
         }
 
         await using var zip = File.Create(System.IO.Path.Combine(folder, OrganizationBackups.FilesFile));

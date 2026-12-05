@@ -35,6 +35,7 @@ internal static class TrustListEndpoints
                     return Serve(context, list.Providers, "application/json", list.ProvidersETag, list.UpdatedAt);
                 })
                 .RequireAuthorization()
+                .WithTags("Signing")
                 .ExcludeFromDescription();
 
             endpoints.MapGet(CertificatesRoute, static (HttpContext context, TrustListStore store) =>
@@ -43,6 +44,7 @@ internal static class TrustListEndpoints
                     return Serve(context, list.Certificates, "application/x-pkcs7-certificates", list.CertificatesETag, list.UpdatedAt);
                 })
                 .RequireAuthorization()
+                .WithTags("Signing")
                 .ExcludeFromDescription();
 
             return endpoints;

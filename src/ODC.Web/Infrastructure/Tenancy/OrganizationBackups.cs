@@ -85,7 +85,7 @@ public sealed class OrganizationBackups(
     /// <returns>A task.</returns>
     public static async Task VerifyAsync(string folder, byte[] key, CancellationToken cancellationToken)
     {
-        await using (var dump = EncryptedFile.Read(File.OpenRead(Path.Combine(folder, DumpFile)), key))
+        await using (var dump = EncryptedFile.Read(File.OpenRead(Path.Combine(folder, DumpFile)), key, DumpFile))
         {
             await dump.CopyToAsync(Stream.Null, cancellationToken);
         }
@@ -141,7 +141,7 @@ public sealed class OrganizationBackups(
                 var errors = dump.StandardError.ReadToEndAsync(cancellationToken);
                 await StopOnFailureAsync(dump, async () =>
                 {
-                    await EncryptedFile.EncryptAsync(dump.StandardOutput.BaseStream, target, key, cancellationToken);
+                    await EncryptedFile.EncryptAsync(dump.StandardOutput.BaseStream, target, key, DumpFile, cancellationToken);
                     await dump.WaitForExitAsync(cancellationToken);
                 });
                 if (dump.ExitCode != 0)
@@ -217,7 +217,7 @@ public sealed class OrganizationBackups(
         var database = await admin.CreateRestoreDatabaseAsync(organization, cancellationToken);
         try
         {
-            await using (var source = EncryptedFile.Read(File.OpenRead(Path.Combine(folder, DumpFile)), key))
+            await using (var source = EncryptedFile.Read(File.OpenRead(Path.Combine(folder, DumpFile)), key, DumpFile))
             {
                 using var restore = Start("pg_restore", organization, ["--no-owner", "--no-privileges", "--exit-on-error", "--dbname=" + database], redirectInput: true);
                 var errors = restore.StandardError.ReadToEndAsync(cancellationToken);

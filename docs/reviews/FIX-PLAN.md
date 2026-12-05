@@ -22,4 +22,7 @@ the client passes `typecheck`, `lint`, `test` and `build` when it changed.
 | 9 | Correctness: commits, events, concurrency, paging | M9, M10, M11, M12, M21, L18, L21, L24, L27 | ✅ |
 | 10 | React client (and the news discussion moved off SignalR to plain REST, as in the LMS) | M23, M24, L34, L35, L36, L37, L38, L39, L40, I10 | ✅ |
 | 11 | Tests and CI | H9, M27, M28, M29, L26, L42, I11 | ✅ |
-| 12 | Documents and repository hygiene | L43, L47, L48, I5, I7, I8, I12 | |
+| 12 | Documents and repository hygiene | L43, L47, L48, I5, I7, I8, I12 | ✅ |
+
+I7 (R4-21) and I8 (R5-20) are "minor observations" whose details sit in report sections that are not in the delivered
+text (only their references are): nothing to act on until those details arrive.

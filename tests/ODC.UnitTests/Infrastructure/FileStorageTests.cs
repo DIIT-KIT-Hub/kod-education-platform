@@ -97,7 +97,7 @@ public sealed class FileStorageTests : IDisposable
         await Files(_a).SaveAsync(new MemoryStream(content), "documents", 1_000_000, Token);
 
         var onDisk = await File.ReadAllBytesAsync(Path.Combine(_folder.Path, Assert.Single(_folder.Files())), Token);
-        Assert.Equal("ODC1"u8.ToArray(), onDisk[..4]);
+        Assert.Equal("ODC2"u8.ToArray(), onDisk[..4]);
         Assert.Equal(-1, onDisk.AsSpan().IndexOf(content.AsSpan(0, 64)));
     }
 
@@ -311,14 +311,86 @@ public sealed class FileStorageTests : IDisposable
         var key = EncryptedFile.NewKey();
         byte[] content = [.. Enumerable.Range(0, (EncryptedFile.ChunkSize * 2) + 5).Select(static i => (byte)i)];
         var encrypted = new MemoryStream();
-        await EncryptedFile.EncryptAsync(new MemoryStream(content), encrypted, key, Token);
+        await EncryptedFile.EncryptAsync(new MemoryStream(content), encrypted, key, "documents/x", Token);
 
-        Assert.Equal(content, await ReadAllAsync(EncryptedFile.Read(new OnceStream(encrypted.ToArray()), key)));
+        Assert.Equal(content, await ReadAllAsync(EncryptedFile.Read(new OnceStream(encrypted.ToArray()), key, "documents/x")));
 
         // Without its last chunk the file ends at a chunk boundary: the chunk before was not sealed as the last.
         var cut = encrypted.ToArray()[..(EncryptedFile.HeaderSize + (2 * (EncryptedFile.ChunkSize + EncryptedFile.TagSize)))];
-        await Assert.ThrowsAnyAsync<CryptographicException>(() => ReadAllAsync(EncryptedFile.Read(new MemoryStream(cut), key)));
-        await Assert.ThrowsAnyAsync<CryptographicException>(() => ReadAllAsync(EncryptedFile.Read(new OnceStream(cut), key)));
+        await Assert.ThrowsAnyAsync<CryptographicException>(() => ReadAllAsync(EncryptedFile.Read(new MemoryStream(cut), key, "documents/x")));
+        await Assert.ThrowsAnyAsync<CryptographicException>(() => ReadAllAsync(EncryptedFile.Read(new OnceStream(cut), key, "documents/x")));
+    }
+
+    [Fact]
+    public async Task A_file_opens_only_under_its_own_storage_key_and_version()
+    {
+        var key = EncryptedFile.NewKey();
+        var encrypted = new MemoryStream();
+        await EncryptedFile.EncryptAsync(new MemoryStream([1, 2, 3]), encrypted, key, "documents/2026/03/a", Token);
+        var bytes = encrypted.ToArray();
+
+        Assert.Equal([1, 2, 3], await ReadAllAsync(EncryptedFile.Read(new MemoryStream(bytes), key, "documents/2026/03/a")));
+        await Assert.ThrowsAnyAsync<CryptographicException>(() => ReadAllAsync(EncryptedFile.Read(new MemoryStream(bytes), key, "documents/2026/03/b")));
+
+        // Claiming the first version (whose keys are not bound) changes the key and the associated data alike.
+        "ODC1"u8.CopyTo(bytes);
+        await Assert.ThrowsAnyAsync<CryptographicException>(() => ReadAllAsync(EncryptedFile.Read(new MemoryStream(bytes), key, "documents/2026/03/a")));
+    }
+
+    [Fact]
+    public async Task A_file_of_the_first_version_still_opens()
+    {
+        var key = EncryptedFile.NewKey();
+        byte[] content = [.. "written before the binding"u8];
+        var file = FirstVersion(key, content);
+
+        Assert.Equal(content, await ReadAllAsync(EncryptedFile.Read(new MemoryStream(file), key, "documents/2026/03/a")));
+        Assert.Equal(content, await ReadAllAsync(EncryptedFile.Read(new OnceStream(file), key, "documents/2026/03/b")));
+    }
+
+    [Fact]
+    public async Task A_stored_file_put_in_place_of_another_does_not_open()
+    {
+        var storage = Files(_a);
+        var first = await storage.SaveAsync(new MemoryStream([1, 2, 3]), "documents", 10, Token);
+        var second = await storage.SaveAsync(new MemoryStream([4, 5, 6]), "documents", 10, Token);
+        var root = Path.Combine(_folder.Path, "App_Data", "storage", "orgs", _a.Id.ToString("N"));
+        File.Copy(Path.Combine(root, first.StorageKey), Path.Combine(root, second.StorageKey), overwrite: true);
+
+        await using var stream = await storage.OpenReadAsync(second.StorageKey, Token);
+        await Assert.ThrowsAnyAsync<CryptographicException>(() => ReadAllAsync(stream));
+    }
+
+    [Fact]
+    public async Task A_thumbnail_put_in_place_of_its_image_does_not_open()
+    {
+        var media = Media();
+        var id = Guid.NewGuid();
+        await media.SaveAsync(id, new ProcessedImage([1, 2, 3], [4, 5], 10, 10), Token);
+        var main = Path.Combine(_folder.Path, _folder.Files().Single(static f => !f.EndsWith(".thumb", StringComparison.Ordinal)));
+        File.Copy(main + ".thumb", main, overwrite: true);
+
+        await using var stream = await media.OpenReadAsync(id, thumbnail: false, Token);
+        await Assert.ThrowsAnyAsync<CryptographicException>(() => ReadAllAsync(stream!));
+    }
+
+    /// <summary>
+    /// Writes a one-chunk file of the first version (<c>ODC1</c>: the file's key derived without the storage key), as the
+    /// cabinet wrote them before 2026-12.
+    /// </summary>
+    /// <param name="key">The key of the owner.</param>
+    /// <param name="content">The content (at most one chunk).</param>
+    /// <returns>The file.</returns>
+    private static byte[] FirstVersion(byte[] key, byte[] content)
+    {
+        byte[] header = [.. "ODC1"u8, .. RandomNumberGenerator.GetBytes(16)];
+        var fileKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, key, 32, header[4..], "odc-file-v1"u8.ToArray());
+        var nonce = new byte[12];
+        nonce[11] = 1;
+        var sealedChunk = new byte[content.Length + 16];
+        using var aes = new AesGcm(fileKey, 16);
+        aes.Encrypt(nonce, content, sealedChunk.AsSpan(0, content.Length), sealedChunk.AsSpan(content.Length), header);
+        return [.. header, .. sealedChunk];
     }
 
     /// <summary>

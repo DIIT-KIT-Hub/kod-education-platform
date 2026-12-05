@@ -86,13 +86,16 @@ typecheck, lint, tests, the production build and `pnpm audit --prod`; CodeQL (C#
 SARIF as an artifact and `.github/codeql/codeql-gate.mjs` fails on an error or a security severity of 7.0+ unless
 `.github/codeql/accepted.json` lists it with the reason. On the build server (`CI=true`) a test that needs PostgreSQL
 or its tools fails instead of skipping (`Required.SkipWhen` in both test projects). Secret scanning and push protection
-are repository settings on GitHub, not part of the workflow.
+are repository settings on GitHub, not part of the workflow. Process and policy: `CONTRIBUTING.md` (small pull requests
+into `develop` with CI), `SECURITY.md` (reporting, secrets), `docs/threat-model.md` (update it with a new asset, entry
+point or trust boundary), `.github/CODEOWNERS` (tenancy, identity, signing). The README's REST API table is generated
+(`ApiReferenceTests`, `ODC_UPDATE_DOCS=1`).
 
 Tooling on this machine: Windows, Git Bash + PowerShell, Node.js available (use it for scripts), `python` is only the
 Store stub. Bash heredocs with Ukrainian text and quotes sometimes break — write scripts to the scratchpad with the
 Write tool and run them with `node`. `/tmp` in Git Bash is not visible to Windows Node: pass `$(cygpath -w /tmp/x.js)`.
 
-## Architecture (vertical slices, .NET 10 / C# 14 + React)
+## Architecture (vertical slices, .NET 11 / C# 15 + React)
 
 The server is **one project organized by feature** (vertical slice architecture): a use case is one file with its
 request, handler and minimal API endpoint, and a feature folder holds its slices, contracts, entities and EF Core
@@ -241,7 +244,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   (`NOLOGIN`).
 - **Files** (`LocalFileStorage`, scoped): `{PrivateRoot}/orgs/{organization}/…` with the organization's key and
   `{PrivateRoot}/platform/…` (`tickets`, images) with the platform's key (`PlatformSecret`), every file in the
-  `EncryptedFile` format (AES-256-GCM in 64 KiB chunks, a key per file by HKDF, seekable for ranges). The organization
+  `EncryptedFile` format (AES-256-GCM in 64 KiB chunks, a key per file by HKDF bound to its storage key — `ODC2`; files of
+  the first version `ODC1` have no binding and are still read —, seekable for ranges). The organization
   is the unit of work's, so a storage key of another organization opens nothing. The SHA-256 of a document is of the
   content (the browser checks it before signing).
 - **Migrator**: every start (`DatabaseInitializer.PrepareOrganizationsAsync`, `Organizations:MigrationParallelism` at

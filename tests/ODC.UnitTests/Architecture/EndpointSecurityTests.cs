@@ -1,15 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Hosting;
 using ODC.Web.Endpoints;
-using ODC.Web.Features;
-using ODC.Web.Features.Media;
-using ODC.Web.Features.Signing;
-using ODC.Web.Hosting;
-using ODC.Web.Infrastructure;
 
 namespace ODC.UnitTests.Architecture;
 
@@ -80,46 +72,12 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
     ];
 
     /// <summary>
-    /// The empty client folder (<c>Spa:Root</c>): with it the client's fallback page is mapped as in production.
-    /// </summary>
-    private readonly string _client = Directory.CreateTempSubdirectory("odc-spa-").FullName;
-
-    /// <summary>
     /// The host.
     /// </summary>
-    private readonly WebApplication _app;
+    private readonly RealPipeline _pipeline = new();
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="EndpointSecurityTests"/> class.
-    /// </summary>
-    public EndpointSecurityTests()
-    {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(IEndpoint).Assembly.GetName().Name,
-            EnvironmentName = Environments.Development,
-            ContentRootPath = AppContext.BaseDirectory,
-        });
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["ConnectionStrings:Database"] = "Host=localhost;Database=odc_never_opened",
-            ["Spa:Root"] = _client,
-        });
-        File.WriteAllText(Path.Combine(_client, "index.html"), "<!doctype html>");
-        builder.Services
-            .AddApplication()
-            .AddInfrastructure(builder.Configuration, builder.Environment)
-            .AddWebServices(builder.Configuration);
-
-        _app = builder.Build();
-        _app.UseWebPipeline();
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        await _app.DisposeAsync();
-        Directory.Delete(_client, recursive: true);
-    }
+    /// <inheritdoc />
+    public ValueTask DisposeAsync() => _pipeline.DisposeAsync();
 
     [Fact]
     public void The_api_has_endpoints_to_check()
@@ -174,7 +132,7 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
     /// </summary>
     /// <returns>The endpoints with their names ("METHOD /route"), routes and whether the method is safe.</returns>
     private IEnumerable<(string Name, string Route, bool Safe, RouteEndpoint Endpoint)> Endpoints()
-        => from endpoint in ((IEndpointRouteBuilder)_app).DataSources.SelectMany(static s => s.Endpoints).OfType<RouteEndpoint>()
+        => from endpoint in _pipeline.Endpoints()
            from method in endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? ["*"]
            let route = "/" + endpoint.RoutePattern.RawText!.Trim('/')
            select ($"{method} {route}", route, HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method), endpoint);

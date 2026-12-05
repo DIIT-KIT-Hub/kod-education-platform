@@ -88,7 +88,7 @@ internal sealed partial class LocalFileStorage : IFileStorage
         {
             await using (var target = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
             {
-                using var writer = EncryptedFile.Write(target, fileKey);
+                using var writer = EncryptedFile.Write(target, fileKey, key);
                 int read;
                 while ((read = await content.ReadAsync(buffer.AsMemory(0, buffer.Length), cancellationToken)) > 0)
                 {
@@ -137,7 +137,7 @@ internal sealed partial class LocalFileStorage : IFileStorage
         }
 
         var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous | FileOptions.RandomAccess);
-        return EncryptedFile.Read(file, fileKey);
+        return EncryptedFile.Read(file, fileKey, storageKey);
     }
 
     /// <inheritdoc />

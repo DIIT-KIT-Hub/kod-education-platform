@@ -74,6 +74,7 @@ internal static partial class EuSignProxyEndpoint
                 .RequireAuthorization()
                 .RequireRateLimiting(RateLimitPolicy)
                 .DisableAntiforgery()
+                .WithTags("Signing")
                 .ExcludeFromDescription();
     }
 
