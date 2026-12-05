@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Web.Features.Documents.Domain;
 using ODC.Web.Infrastructure.Persistence;
+using ODC.Web.Modules.Documents.Domain;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Identity;
 

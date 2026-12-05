@@ -29,7 +29,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
 
             modelBuilder.HasSequence("document_number_seq");
 
-            modelBuilder.Entity("ODC.Web.Features.Chats.Domain.Chat", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.Chat", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -86,7 +86,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.ToTable("chats", (string)null);
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Chats.Domain.ChatAttachment", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.ChatAttachment", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -155,7 +155,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.ToTable("chat_attachments", (string)null);
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Chats.Domain.ChatMember", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.ChatMember", b =>
                 {
                     b.Property<Guid>("ChatId")
                         .HasColumnType("uuid")
@@ -190,7 +190,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.ToTable("chat_members", (string)null);
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Chats.Domain.ChatMessage", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.ChatMessage", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -273,7 +273,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.ToTable("chat_messages", (string)null);
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Chats.Domain.ChatReaction", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.ChatReaction", b =>
                 {
                     b.Property<Guid>("MessageId")
                         .HasColumnType("uuid")
@@ -302,7 +302,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.ToTable("chat_reactions", (string)null);
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Chats.Domain.HiddenChatMessage", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.HiddenChatMessage", b =>
                 {
                     b.Property<Guid>("MessageId")
                         .HasColumnType("uuid")
@@ -332,7 +332,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.ToTable("chat_hidden_messages", (string)null);
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Documents.Domain.Document", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.Document", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -411,7 +411,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
-                    b.ComplexProperty(typeof(Dictionary<string, object>), "File", "ODC.Web.Features.Documents.Domain.Document.File#StoredFile", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "File", "ODC.Web.Modules.Documents.Domain.Document.File#StoredFile", b1 =>
                         {
                             b1.IsRequired();
 
@@ -464,7 +464,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.ToTable("documents", (string)null);
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Documents.Domain.DocumentSignature", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.DocumentSignature", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -513,7 +513,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
-                    b.ComplexProperty(typeof(Dictionary<string, object>), "Certificate", "ODC.Web.Features.Documents.Domain.DocumentSignature.Certificate#SignerCertificate", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Certificate", "ODC.Web.Modules.Documents.Domain.DocumentSignature.Certificate#SignerCertificate", b1 =>
                         {
                             b1.IsRequired();
 
@@ -554,7 +554,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                                 .HasColumnName("cert_valid_to");
                         });
 
-                    b.ComplexProperty(typeof(Dictionary<string, object>), "File", "ODC.Web.Features.Documents.Domain.DocumentSignature.File#StoredFile", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "File", "ODC.Web.Modules.Documents.Domain.DocumentSignature.File#StoredFile", b1 =>
                         {
                             b1.IsRequired();
 
@@ -600,7 +600,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.ToTable("document_signatures", (string)null);
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Documents.Domain.DocumentSigner", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.DocumentSigner", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -646,7 +646,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.ToTable("document_signers", (string)null);
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.News.Domain.NewsArticle", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsArticle", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -740,7 +740,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.ToTable("news_articles", (string)null);
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.News.Domain.NewsComment", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsComment", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -806,7 +806,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.ToTable("news_comments", (string)null);
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.News.Domain.NewsReaction", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsReaction", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -856,7 +856,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.ToTable("news_reactions", (string)null);
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.News.Domain.NewsView", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsView", b =>
                 {
                     b.Property<Guid>("ArticleId")
                         .HasColumnType("uuid")
@@ -879,7 +879,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.ToTable("news_views", (string)null);
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Notifications.Domain.Notification", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Notifications.Domain.Notification", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -1216,9 +1216,9 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.ToTable("staff_positions", (string)null);
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Chats.Domain.ChatAttachment", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.ChatAttachment", b =>
                 {
-                    b.HasOne("ODC.Web.Features.Chats.Domain.ChatMessage", null)
+                    b.HasOne("ODC.Web.Modules.Communication.Chats.Domain.ChatMessage", null)
                         .WithMany("Attachments")
                         .HasForeignKey("MessageId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1226,9 +1226,9 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                         .HasConstraintName("fk_chat_attachments_chat_messages_message_id");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Chats.Domain.ChatMember", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.ChatMember", b =>
                 {
-                    b.HasOne("ODC.Web.Features.Chats.Domain.Chat", null)
+                    b.HasOne("ODC.Web.Modules.Communication.Chats.Domain.Chat", null)
                         .WithMany("Members")
                         .HasForeignKey("ChatId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1245,7 +1245,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Chats.Domain.ChatMessage", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.ChatMessage", b =>
                 {
                     b.HasOne("ODC.Web.Shared.Domain.Users.Member", "Author")
                         .WithMany()
@@ -1254,7 +1254,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                         .IsRequired()
                         .HasConstraintName("fk_chat_messages_members_author_id");
 
-                    b.HasOne("ODC.Web.Features.Chats.Domain.Chat", null)
+                    b.HasOne("ODC.Web.Modules.Communication.Chats.Domain.Chat", null)
                         .WithMany()
                         .HasForeignKey("ChatId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1272,9 +1272,9 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.Navigation("ForwardedFrom");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Chats.Domain.ChatReaction", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.ChatReaction", b =>
                 {
-                    b.HasOne("ODC.Web.Features.Chats.Domain.ChatMessage", null)
+                    b.HasOne("ODC.Web.Modules.Communication.Chats.Domain.ChatMessage", null)
                         .WithMany()
                         .HasForeignKey("MessageId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1289,16 +1289,16 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                         .HasConstraintName("fk_chat_reactions_members_user_id");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Chats.Domain.HiddenChatMessage", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.HiddenChatMessage", b =>
                 {
-                    b.HasOne("ODC.Web.Features.Chats.Domain.Chat", null)
+                    b.HasOne("ODC.Web.Modules.Communication.Chats.Domain.Chat", null)
                         .WithMany()
                         .HasForeignKey("ChatId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_chat_hidden_messages_chats_chat_id");
 
-                    b.HasOne("ODC.Web.Features.Chats.Domain.ChatMessage", null)
+                    b.HasOne("ODC.Web.Modules.Communication.Chats.Domain.ChatMessage", null)
                         .WithMany()
                         .HasForeignKey("MessageId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1313,7 +1313,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                         .HasConstraintName("fk_chat_hidden_messages_members_user_id");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Documents.Domain.Document", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.Document", b =>
                 {
                     b.HasOne("ODC.Web.Shared.Domain.Users.Member", "Author")
                         .WithMany()
@@ -1334,9 +1334,9 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.Navigation("OrganizationUnit");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Documents.Domain.DocumentSignature", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.DocumentSignature", b =>
                 {
-                    b.HasOne("ODC.Web.Features.Documents.Domain.Document", null)
+                    b.HasOne("ODC.Web.Modules.Documents.Domain.Document", null)
                         .WithMany("Signatures")
                         .HasForeignKey("DocumentId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1353,9 +1353,9 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Documents.Domain.DocumentSigner", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.DocumentSigner", b =>
                 {
-                    b.HasOne("ODC.Web.Features.Documents.Domain.Document", null)
+                    b.HasOne("ODC.Web.Modules.Documents.Domain.Document", null)
                         .WithMany("Signers")
                         .HasForeignKey("DocumentId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1372,7 +1372,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.News.Domain.NewsArticle", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsArticle", b =>
                 {
                     b.HasOne("ODC.Web.Shared.Domain.Users.Member", "Author")
                         .WithMany()
@@ -1392,9 +1392,9 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.Navigation("Organization");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.News.Domain.NewsComment", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsComment", b =>
                 {
-                    b.HasOne("ODC.Web.Features.News.Domain.NewsArticle", null)
+                    b.HasOne("ODC.Web.Modules.Communication.News.Domain.NewsArticle", null)
                         .WithMany()
                         .HasForeignKey("ArticleId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1408,7 +1408,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                         .IsRequired()
                         .HasConstraintName("fk_news_comments_members_author_id");
 
-                    b.HasOne("ODC.Web.Features.News.Domain.NewsComment", null)
+                    b.HasOne("ODC.Web.Modules.Communication.News.Domain.NewsComment", null)
                         .WithMany()
                         .HasForeignKey("ParentId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1417,16 +1417,16 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.Navigation("Author");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.News.Domain.NewsReaction", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsReaction", b =>
                 {
-                    b.HasOne("ODC.Web.Features.News.Domain.NewsArticle", null)
+                    b.HasOne("ODC.Web.Modules.Communication.News.Domain.NewsArticle", null)
                         .WithMany()
                         .HasForeignKey("ArticleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_news_reactions_news_articles_article_id");
 
-                    b.HasOne("ODC.Web.Features.News.Domain.NewsComment", null)
+                    b.HasOne("ODC.Web.Modules.Communication.News.Domain.NewsComment", null)
                         .WithMany()
                         .HasForeignKey("CommentId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1440,9 +1440,9 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                         .HasConstraintName("fk_news_reactions_members_user_id");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.News.Domain.NewsView", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsView", b =>
                 {
-                    b.HasOne("ODC.Web.Features.News.Domain.NewsArticle", null)
+                    b.HasOne("ODC.Web.Modules.Communication.News.Domain.NewsArticle", null)
                         .WithMany()
                         .HasForeignKey("ArticleId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1457,7 +1457,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                         .HasConstraintName("fk_news_views_members_user_id");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Notifications.Domain.Notification", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Notifications.Domain.Notification", b =>
                 {
                     b.HasOne("ODC.Web.Shared.Domain.Users.Member", "Actor")
                         .WithMany()
@@ -1517,17 +1517,17 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization
                     b.Navigation("OrganizationUnit");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Chats.Domain.Chat", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.Chat", b =>
                 {
                     b.Navigation("Members");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Chats.Domain.ChatMessage", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.ChatMessage", b =>
                 {
                     b.Navigation("Attachments");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Documents.Domain.Document", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.Document", b =>
                 {
                     b.Navigation("Signatures");
 

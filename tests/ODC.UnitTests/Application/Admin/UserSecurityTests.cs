@@ -1,5 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
-using ODC.Web.Features.Admin.Users;
+using ODC.Web.Modules.People.Users;
 using ODC.Web.Shared.Domain.Audit;
 using ODC.Web.Shared.Domain.Users;
 using ODC.Web.Shared.Email;

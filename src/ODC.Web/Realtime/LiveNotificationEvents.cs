@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.SignalR;
-using ODC.Web.Features.Notifications;
+using ODC.Web.Modules.Notifications;
 
 namespace ODC.Web.Realtime;
 

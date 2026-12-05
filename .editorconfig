@@ -155,6 +155,9 @@ dotnet_diagnostic.SA1601.severity = warning
 dotnet_diagnostic.SA1602.severity = warning
 dotnet_diagnostic.CS1591.severity = warning
 
+# A using nobody needs fails the build, so a module's usings name exactly what it depends on.
+dotnet_diagnostic.IDE0005.severity = warning
+
 #### .NET analyzers ####
 # Structured, source-generated logging is used everywhere ([LoggerMessage]).
 dotnet_diagnostic.CA1848.severity = warning

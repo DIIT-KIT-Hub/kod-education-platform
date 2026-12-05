@@ -1,0 +1,521 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
+using System.Security.Cryptography.Pkcs;
+using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
+using Microsoft.Extensions.Options;
+using ODC.Web.Shared.Signatures;
+
+namespace ODC.Web.Modules.Documents.Signing;
+
+/// <summary>
+/// Verifies signatures of the national algorithms on the server with the IIT library (<see cref="IitLibrary"/>): the
+/// signature value over the document's bytes, the signer's certificate chain to a CA certificate of the trust list
+/// (the library's store holds those and nothing else) and, when <see cref="SigningOptions.CheckRevocation"/> is on,
+/// the certificate's status from the OCSP server of its CA (the access points of the trust list). Before the library
+/// sees a signature, the server checks what it can itself: the issuer is a CA of the trust list, the addresses the
+/// certificate names are servers of the providers, and every certificate but the signer's is taken out of the
+/// signature, so the chain is built from the store only. One call at a time (the library keeps global state).
+/// </summary>
+/// <param name="store">The trust list.</param>
+/// <param name="options">The signing options.</param>
+/// <param name="environment">The host environment (relative paths).</param>
+/// <param name="logger">The logger.</param>
+internal sealed partial class IitSignatureVerifier(
+    TrustListStore store,
+    IOptions<SigningOptions> options,
+    IWebHostEnvironment environment,
+    ILogger<IitSignatureVerifier> logger) : INationalSignatures
+{
+    /// <summary>
+    /// The authority information access extension (OCSP and CA issuers addresses).
+    /// </summary>
+    private const string AuthorityInformationAccessOid = "1.3.6.1.5.5.7.1.1";
+
+    /// <summary>
+    /// Serializes every call of the library.
+    /// </summary>
+    private readonly Lock _gate = new();
+
+    /// <summary>
+    /// The CA certificates of each trust list snapshot by subject, with their key identifiers (read once per snapshot).
+    /// </summary>
+    private readonly ConditionalWeakTable<TrustList, Dictionary<string, List<byte[]>>> _authorities = [];
+
+    /// <summary>
+    /// The library once it started.
+    /// </summary>
+    private IitLibrary? _library;
+
+    /// <summary>
+    /// The trust list whose certificates the library's store holds.
+    /// </summary>
+    private TrustList? _stored;
+
+    /// <summary>
+    /// Whether the start was tried (it is not repeated: a fixed installation needs a restart).
+    /// </summary>
+    private bool _started;
+
+    /// <summary>
+    /// Why the library is not available.
+    /// </summary>
+    private string _problem = "not started";
+
+    /// <summary>
+    /// The state for the operator: whether the verification is on, whether it starts and takes the CA certificates
+    /// of the current trust list, and why not.
+    /// </summary>
+    /// <returns>The state.</returns>
+    public (bool Configured, bool Ready, string Detail) State()
+    {
+        var list = store.Current;
+        lock (_gate)
+        {
+            var configured = options.Value.Iit.Enabled;
+            if (Start() is not { } library)
+            {
+                return (configured, false, _problem);
+            }
+
+            return Stock(library, list)
+                ? (configured, true, $"{IitLibrary.FileName} in {LibraryFolder()}, {list.CertificateCount} CA certificates in the store")
+                : (configured, false, _problem);
+        }
+    }
+
+    /// <inheritdoc />
+    public NationalSignatureState Describe()
+    {
+        var (configured, ready, detail) = State();
+        return new NationalSignatureState(ready, configured || options.Value.Iit.Required, detail);
+    }
+
+    /// <inheritdoc />
+    public NationalSignatureResult Verify(byte[] signature, byte[] document, X509Certificate2 signer)
+    {
+        ArgumentNullException.ThrowIfNull(signature);
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(signer);
+        var list = store.Current;
+        if (!IssuedByListed(signer, list) || !NamesProviderServers(signer, list))
+        {
+            return NationalSignatureResult.Untrusted;
+        }
+
+        if (OnlySigner(signature, signer) is not { } stripped)
+        {
+            return NationalSignatureResult.Invalid;
+        }
+
+        var checkRevocation = options.Value.CheckRevocation;
+        lock (_gate)
+        {
+            if (Start() is not { } library || !Stock(library, list))
+            {
+                return NationalSignatureResult.Unavailable;
+            }
+
+            var error = library.Verify(document, stripped, offline: !checkRevocation, noCrls: true, out var verified);
+            if (error != IitLibrary.ErrorNone)
+            {
+                var result = Outcome(error);
+                if (result == NationalSignatureResult.Unavailable)
+                {
+                    LogLibraryError(logger, "verify", library.Describe(error));
+                }
+
+                return result;
+            }
+
+            if (!SameSerial(verified.Serial, signer.SerialNumber))
+            {
+                LogOtherSigner(logger, verified.Serial, signer.SerialNumber);
+                return NationalSignatureResult.Invalid;
+            }
+
+            if (!checkRevocation)
+            {
+                return NationalSignatureResult.Verified;
+            }
+
+            error = library.CheckByOcsp(signer.RawData);
+            if (error == IitLibrary.ErrorNone)
+            {
+                return NationalSignatureResult.Verified;
+            }
+
+            LogLibraryError(logger, "ocsp", library.Describe(error));
+            return error is IitLibrary.ErrorCertificateBadByOcsp or IitLibrary.ErrorCertificateInCrl
+                ? NationalSignatureResult.Revoked
+                : NationalSignatureResult.RevocationUnknown;
+        }
+    }
+
+    /// <summary>
+    /// What an error of the verification means.
+    /// </summary>
+    /// <param name="error">The error code.</param>
+    /// <returns>The outcome.</returns>
+    internal static NationalSignatureResult Outcome(int error) => error switch
+    {
+        IitLibrary.ErrorBadSignature or IitLibrary.ErrorMalformed => NationalSignatureResult.Invalid,
+        IitLibrary.ErrorBadCertificate or IitLibrary.ErrorCertificateNotFound or IitLibrary.ErrorInvalidCertificateTime => NationalSignatureResult.Untrusted,
+        IitLibrary.ErrorCertificateInCrl or IitLibrary.ErrorCertificateBadByOcsp => NationalSignatureResult.Revoked,
+
+        // No valid revocation list, a failed or bad OCSP answer, the OCSP server's certificate missing or invalid, a
+        // failed request or download.
+        0x0037 or 0x0051 or 0x0052 or 0x0054 or 0x0055 or 0x0005 or 0x000A or 0x000D => NationalSignatureResult.RevocationUnknown,
+        _ => NationalSignatureResult.Unavailable,
+    };
+
+    /// <summary>
+    /// Whether two serial numbers (hexadecimal, as the library and .NET write them) are the same.
+    /// </summary>
+    /// <param name="library">The library's.</param>
+    /// <param name="certificate">The certificate's.</param>
+    /// <returns>The result.</returns>
+    internal static bool SameSerial(string library, string certificate)
+    {
+        static string Normalize(string serial) => new string([.. serial.Where(char.IsAsciiHexDigit)]).TrimStart('0').ToUpperInvariant();
+        var left = Normalize(library);
+        return left.Length > 0 && left == Normalize(certificate);
+    }
+
+    /// <summary>
+    /// The signature with no certificate but the signer's (the chain then comes from the library's store only).
+    /// </summary>
+    /// <param name="signature">The signature.</param>
+    /// <param name="signer">The signer's certificate.</param>
+    /// <returns>The signature, or null when it cannot be re-encoded.</returns>
+    internal static byte[]? OnlySigner(byte[] signature, X509Certificate2 signer)
+    {
+        try
+        {
+            var cms = new SignedCms();
+            cms.Decode(signature);
+            foreach (var certificate in cms.Certificates.Cast<X509Certificate2>().ToList())
+            {
+                if (!certificate.RawDataMemory.Span.SequenceEqual(signer.RawDataMemory.Span))
+                {
+                    cms.RemoveCertificate(certificate);
+                }
+            }
+
+            return cms.Encode();
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The CA certificates of a bundle by subject, with their subject key identifiers.
+    /// </summary>
+    /// <param name="bundle">The PKCS#7 bundle.</param>
+    /// <returns>The authorities.</returns>
+    private static Dictionary<string, List<byte[]>> Authorities(byte[] bundle)
+    {
+        var cms = new SignedCms();
+        cms.Decode(bundle);
+        var result = new Dictionary<string, List<byte[]>>(StringComparer.Ordinal);
+        foreach (var certificate in cms.Certificates)
+        {
+            var key = Convert.ToHexString(certificate.SubjectName.RawData);
+            if (!result.TryGetValue(key, out var identifiers))
+            {
+                result[key] = identifiers = [];
+            }
+
+            if (certificate.Extensions.OfType<X509SubjectKeyIdentifierExtension>().FirstOrDefault() is { } identifier)
+            {
+                identifiers.Add(identifier.SubjectKeyIdentifierBytes.ToArray());
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// The OCSP access points of the providers (each CA name with its provider's server).
+    /// </summary>
+    /// <param name="providers">The provider list (<c>CAs.json</c>).</param>
+    /// <returns>The access points.</returns>
+    private static List<(string Issuer, string Address, string Port)> AccessPoints(byte[] providers)
+    {
+        using var document = JsonDocument.Parse(providers);
+        var result = new List<(string, string, string)>();
+        foreach (var entry in document.RootElement.EnumerateArray())
+        {
+            var address = entry.TryGetProperty("ocspAccessPointAddress", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString() : null;
+            if (TrustList.HostOf(address) is null)
+            {
+                continue;
+            }
+
+            var port = entry.TryGetProperty("ocspAccessPointPort", out var p) && p.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(p.GetString()) ? p.GetString()! : "80";
+            foreach (var name in entry.GetProperty("issuerCNs").EnumerateArray())
+            {
+                result.Add((name.GetString()!, address!, port));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Throws when a call of the library failed.
+    /// </summary>
+    /// <param name="library">The library.</param>
+    /// <param name="error">The error code.</param>
+    /// <param name="what">What was done.</param>
+    /// <exception cref="InvalidOperationException">The call failed.</exception>
+    private static void Require(IitLibrary library, int error, string what)
+    {
+        if (error != IitLibrary.ErrorNone)
+        {
+            throw new InvalidOperationException($"Could not {what}: {library.Describe(error)}");
+        }
+    }
+
+    /// <summary>
+    /// Removes store folders no library uses any more (a folder still held open stays until a later sweep).
+    /// </summary>
+    /// <param name="folders">The folders.</param>
+    private static void Sweep(IEnumerable<string> folders)
+    {
+        foreach (var folder in folders.ToList())
+        {
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Held open or already gone: the next sweep tries again.
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether the process a store folder (<c>p{id}</c>) belongs to is still running.
+    /// </summary>
+    /// <param name="name">The folder's name.</param>
+    /// <returns>The result (a name that is no process's counts as running: it is not ours to remove).</returns>
+    private static bool Running(string name)
+    {
+        if (!int.TryParse(name.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+        {
+            return true;
+        }
+
+        try
+        {
+            using var process = Process.GetProcessById(id);
+            return !process.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Logs a start that failed.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="reason">The reason.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "The IIT library did not start: {Reason}; signatures of the national algorithms are kept and not counted")]
+    private static partial void LogStartFailed(ILogger logger, string reason);
+
+    /// <summary>
+    /// Logs a start.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="folder">The folder of the library.</param>
+    [LoggerMessage(Level = LogLevel.Information, Message = "The IIT library started from {Folder}: signatures of the national algorithms are verified on the server")]
+    private static partial void LogStarted(ILogger logger, string folder);
+
+    /// <summary>
+    /// Logs an unexpected error of the library.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="operation">The operation.</param>
+    /// <param name="error">The library's error.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The IIT library failed to {Operation}: {Error}")]
+    private static partial void LogLibraryError(ILogger logger, string operation, string error);
+
+    /// <summary>
+    /// Logs a verification by another certificate than the signature's.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="verified">The serial the library verified with.</param>
+    /// <param name="carried">The serial of the certificate in the signature.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The IIT library verified a signature with certificate {Verified}, not with the certificate it carries ({Carried})")]
+    private static partial void LogOtherSigner(ILogger logger, string verified, string carried);
+
+    /// <summary>
+    /// Whether the certificate's issuer is a CA of the trust list (by name and, when the certificate names it, by the
+    /// key identifier).
+    /// </summary>
+    /// <param name="certificate">The signer's certificate.</param>
+    /// <param name="list">The trust list.</param>
+    /// <returns>The result.</returns>
+    private bool IssuedByListed(X509Certificate2 certificate, TrustList list)
+    {
+        if (!_authorities.GetValue(list, static l => Authorities(l.Certificates)).TryGetValue(Convert.ToHexString(certificate.IssuerName.RawData), out var identifiers))
+        {
+            return false;
+        }
+
+        var authority = certificate.Extensions.OfType<X509AuthorityKeyIdentifierExtension>().FirstOrDefault()?.KeyIdentifier;
+        return authority is not { } key || identifiers.Any(i => key.Span.SequenceEqual(i));
+    }
+
+    /// <summary>
+    /// Whether every address the certificate names (OCSP, the CA's certificate) is a server of a provider: the library
+    /// must never be led elsewhere by a certificate.
+    /// </summary>
+    /// <param name="certificate">The signer's certificate.</param>
+    /// <param name="list">The trust list.</param>
+    /// <returns>The result.</returns>
+    private bool NamesProviderServers(X509Certificate2 certificate, TrustList list)
+    {
+        if (certificate.Extensions[AuthorityInformationAccessOid] is not { } extension)
+        {
+            return true;
+        }
+
+        try
+        {
+            var access = new X509AuthorityInformationAccessExtension(extension.RawData, extension.Critical);
+            return access.EnumerateOcspUris().Concat(access.EnumerateCAIssuersUris()).All(address => TrustList.HostOf(address) is { } host
+                && (list.ContainsHost(host) || options.Value.AllowedHosts.Contains(host, StringComparer.OrdinalIgnoreCase)));
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Starts the library once (under the lock): no dialogs, no saved settings, a store of its own, no proxy, time
+    /// stamps, LDAP or CMP, OCSP of the providers when revocation is checked.
+    /// </summary>
+    /// <returns>The library, or null.</returns>
+    private IitLibrary? Start()
+    {
+        if (_started)
+        {
+            return _library;
+        }
+
+        _started = true;
+        var settings = options.Value;
+        if (!settings.Iit.Enabled)
+        {
+            _problem = "Signing:Iit:Enabled is off";
+            return null;
+        }
+
+        var folder = LibraryFolder();
+        try
+        {
+            if (!File.Exists(Path.Combine(folder, IitLibrary.FileName)))
+            {
+                throw new FileNotFoundException($"{IitLibrary.FileName} is not in {folder}");
+            }
+
+            var library = IitLibrary.Load(folder);
+            Directory.CreateDirectory(OwnFolder());
+            Require(library, library.SetSettingsFile(Path.Combine(OwnFolder(), "settings.ini")), "set the settings file");
+            Require(library, library.Initialize(), "initialize");
+            library.DisableUi();
+            Require(library, library.SetRuntimeParameter("SaveSettings", 0), "turn saving the settings off");
+            Require(library, library.SetRuntimeParameter("UIMode", 0), "turn the dialogs off");
+            Require(library, library.SetRuntimeParameter("ConnectionsTimeout", Math.Clamp(settings.ProxyTimeoutSeconds, 1, 120) * 1000), "set the timeout");
+            Require(library, library.DisableServices(), "turn the services off");
+            Require(library, library.SetOffline(!settings.CheckRevocation), "set the mode");
+            Require(library, library.SetOcsp(settings.CheckRevocation), "set OCSP");
+            _library = library;
+            LogStarted(logger, folder);
+            return library;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DllNotFoundException or BadImageFormatException or EntryPointNotFoundException or PlatformNotSupportedException or InvalidOperationException)
+        {
+            _problem = exception.Message;
+            LogStartFailed(logger, exception.Message);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Puts the CA certificates and OCSP access points of a trust list into the library (under the lock), in a new empty
+    /// store folder of this process, so a CA that left the list is never trusted again; then removes the former folders
+    /// of this process and those of processes that ended (another process — the operator's <c>check</c> next to the
+    /// running app — keeps its own).
+    /// </summary>
+    /// <param name="library">The library.</param>
+    /// <param name="list">The trust list.</param>
+    /// <returns>Whether the store holds the list.</returns>
+    private bool Stock(IitLibrary library, TrustList list)
+    {
+        if (ReferenceEquals(_stored, list))
+        {
+            return true;
+        }
+
+        var root = Folder(options.Value.Iit.StorePath);
+        var own = OwnFolder();
+        var folder = Path.Combine(own, $"{list.CertificatesETag.Trim('"')[..16]}-{Path.GetRandomFileName()}");
+        try
+        {
+            Directory.CreateDirectory(folder);
+            Require(library, library.SetFileStore(folder, checkCrls: false, autoDownloadCrls: false, saveLoadedCertificates: false), "set the store");
+            Require(library, library.SaveCertificates(list.Certificates), "save the CA certificates");
+            foreach (var (issuer, address, port) in AccessPoints(list.Providers))
+            {
+                Require(library, library.SetOcspAccessPoint(issuer, address, port), "set an OCSP access point");
+            }
+
+            _stored = list;
+            Sweep(Directory.EnumerateDirectories(own).Where(f => f != folder));
+            Sweep(Directory.EnumerateDirectories(root, "p*").Where(f => f != own && !Running(Path.GetFileName(f))));
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or JsonException)
+        {
+            _problem = exception.Message;
+            LogLibraryError(logger, "stock the store", exception.Message);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// The folder of the library's modules: the configured one, else the modules shipped with the app.
+    /// </summary>
+    /// <returns>The folder.</returns>
+    private string LibraryFolder() => string.IsNullOrWhiteSpace(options.Value.Iit.LibraryPath)
+        ? Path.Combine(AppContext.BaseDirectory, "iit")
+        : Folder(options.Value.Iit.LibraryPath);
+
+    /// <summary>
+    /// The store folder of this process (its settings file and its certificate stores).
+    /// </summary>
+    /// <returns>The folder.</returns>
+    private string OwnFolder() => Path.Combine(Folder(options.Value.Iit.StorePath), $"p{Environment.ProcessId}");
+
+    /// <summary>
+    /// A folder of the settings as an absolute path.
+    /// </summary>
+    /// <param name="path">The configured path.</param>
+    /// <returns>The folder.</returns>
+    private string Folder(string path) => Path.GetFullPath(path, environment.ContentRootPath);
+}

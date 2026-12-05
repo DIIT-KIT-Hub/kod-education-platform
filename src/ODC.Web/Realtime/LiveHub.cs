@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
-using ODC.Web.Features.Chats;
 using ODC.Web.Messaging;
+using ODC.Web.Modules.Communication.Chats;
 using ODC.Web.Security;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Models;

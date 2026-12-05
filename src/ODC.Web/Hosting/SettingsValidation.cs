@@ -1,13 +1,13 @@
 using System.Net;
 using System.Net.Mail;
 using Microsoft.Extensions.Options;
-using ODC.Web.Features.Auth.Activation;
-using ODC.Web.Features.Signing;
 using ODC.Web.Infrastructure.Files;
 using ODC.Web.Infrastructure.Identity;
 using ODC.Web.Infrastructure.Identity.Tokens;
 using ODC.Web.Infrastructure.Persistence.Seeding;
 using ODC.Web.Infrastructure.Tenancy;
+using ODC.Web.Modules.Documents.Signing;
+using ODC.Web.Modules.Identity.Auth.Activation;
 using ODC.Web.Shared.Email;
 
 namespace ODC.Web.Hosting;

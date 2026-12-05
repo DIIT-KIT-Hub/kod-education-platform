@@ -4,8 +4,8 @@ using System.Text;
 using ODC.IntegrationTests.Clients;
 using ODC.IntegrationTests.Hosting;
 using ODC.Web.Endpoints;
-using ODC.Web.Features.Documents;
-using ODC.Web.Features.Documents.Domain;
+using ODC.Web.Modules.Documents;
+using ODC.Web.Modules.Documents.Domain;
 using ODC.Web.Shared.Models;
 using ODC.Web.Shared.Paging;
 

@@ -1,7 +1,7 @@
 using System.Globalization;
-using ODC.Web.Features;
 using ODC.Web.Hosting;
 using ODC.Web.Infrastructure;
+using ODC.Web.Modules;
 using ODC.Web.Shared.Localization;
 using Serilog;
 

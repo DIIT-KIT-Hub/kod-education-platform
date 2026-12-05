@@ -1,7 +1,7 @@
-using ODC.Web.Features.Chats;
-using ODC.Web.Features.News.Discussion;
-using ODC.Web.Features.Notifications;
-using ODC.Web.Features.Notifications.Domain;
+using ODC.Web.Modules.Communication.Chats;
+using ODC.Web.Modules.Communication.News.Discussion;
+using ODC.Web.Modules.Notifications;
+using ODC.Web.Modules.Notifications.Domain;
 using ODC.Web.Shared.Kernel;
 
 namespace ODC.UnitTests.Application;

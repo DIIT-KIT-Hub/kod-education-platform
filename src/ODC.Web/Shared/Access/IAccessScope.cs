@@ -1,4 +1,4 @@
-using ODC.Web.Features.Documents.Domain;
+using ODC.Web.Modules.Documents.Domain;
 
 namespace ODC.Web.Shared.Access;
 

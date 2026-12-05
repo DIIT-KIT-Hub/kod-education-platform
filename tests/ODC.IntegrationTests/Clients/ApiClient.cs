@@ -1,8 +1,7 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using ODC.Web.Features.Auth;
+using ODC.Web.Modules.Identity.Auth;
 
 namespace ODC.IntegrationTests.Clients;
 

@@ -6,10 +6,10 @@ namespace ODC.UnitTests.Architecture;
 
 /// <summary>
 /// The layers of the server, checked on the compiled code (NetArchTest reads the IL, so a fully qualified name or a
-/// <c>global::</c> reference counts as much as a <c>using</c>): <c>Shared</c> is the kernel every feature builds on and
-/// knows no feature and of the infrastructure only the database contexts; <c>Shared</c> and <c>Infrastructure</c> know
-/// nothing of the web layers (endpoints, hosting, the hub); <c>Infrastructure</c> knows the features' entities, not their
-/// slices. Each exception is listed with its reason, so a new dependency fails until someone decides it is right.
+/// <c>global::</c> reference counts as much as a <c>using</c>): <c>Shared</c> is the kernel every module builds on and
+/// knows no module and of the infrastructure only the database contexts; <c>Shared</c> and <c>Infrastructure</c> know
+/// nothing of the web layers (endpoints, hosting, the hub); <c>Infrastructure</c> knows the modules' entities and
+/// contracts, not their slices. Each exception is listed with its reason, so a new dependency fails until someone decides it is right.
 /// </summary>
 public sealed class LayerArchitectureTests
 {
@@ -24,12 +24,12 @@ public sealed class LayerArchitectureTests
     private static readonly string[] WebLayers = ["ODC.Web.Endpoints", "ODC.Web.Hosting", "ODC.Web.Realtime"];
 
     /// <summary>
-    /// The types of <c>Shared</c> that know a feature, with the reason.
+    /// The types of <c>Shared</c> that know a module, with the reason.
     /// </summary>
-    private static readonly Dictionary<string, string> SharedOnFeatures = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, string> SharedOnModules = new(StringComparer.Ordinal)
     {
         ["ODC.Web.Shared.Access.AccessScope"] = "the access rules decide which documents a person sees (Document, its signers)",
-        ["ODC.Web.Shared.Access.IAccessScope"] = "the same rules, as the features ask them",
+        ["ODC.Web.Shared.Access.IAccessScope"] = "the same rules, as the modules ask them",
     };
 
     /// <summary>
@@ -41,19 +41,18 @@ public sealed class LayerArchitectureTests
     };
 
     /// <summary>
-    /// The types of <c>Infrastructure</c> that know a feature's slices (beyond its entities), with the reason.
+    /// The types of <c>Infrastructure</c> that know a module's slices (beyond its entities), with the reason.
     /// </summary>
     private static readonly Dictionary<string, string> InfrastructureOnSlices = new(StringComparer.Ordinal)
     {
-        ["ODC.Web.Infrastructure.Signatures.DocumentSignatureVerifier"] = "implements the documents' ISignatureVerifier with the signing feature's formats",
     };
 
     [Fact]
-    public void Shared_knows_no_feature()
+    public void Shared_knows_no_module()
     {
-        var failing = Failing(Types.InAssembly(App).That().ResideInNamespace("ODC.Web.Shared").ShouldNot().HaveDependencyOn("ODC.Web.Features"));
+        var failing = Failing(Types.InAssembly(App).That().ResideInNamespace("ODC.Web.Shared").ShouldNot().HaveDependencyOn("ODC.Web.Modules"));
 
-        Assert.True(failing.SetEquals(failing.Intersect(SharedOnFeatures.Keys)), Explain(failing.Except(SharedOnFeatures.Keys), ["ODC.Web.Features"]));
+        Assert.True(failing.SetEquals(failing.Intersect(SharedOnModules.Keys)), Explain(failing.Except(SharedOnModules.Keys), ["ODC.Web.Modules"]));
     }
 
     [Fact]
@@ -73,17 +72,17 @@ public sealed class LayerArchitectureTests
     }
 
     [Fact]
-    public void The_infrastructure_knows_the_features_entities_not_their_slices()
+    public void The_infrastructure_knows_the_modules_entities_not_their_slices()
     {
-        // By type: a dependency on a namespace would count its sub-namespaces (Features.News covers News.Domain).
+        // By type: a dependency on a namespace would count its sub-namespaces (Communication.News covers News.Domain).
         var slices = App.GetTypes()
-            .Where(static t => !t.IsNested && t.Namespace?.StartsWith("ODC.Web.Features.", StringComparison.Ordinal) == true && !IsEntityOrMapping(t))
-            .Where(static t => !t.Namespace!.Split('.').Contains("Domain") && !t.Namespace.Split('.').Contains("Persistence"))
+            .Where(static t => !t.IsNested && t.Namespace?.StartsWith("ODC.Web.Modules.", StringComparison.Ordinal) == true && !IsEntityOrMapping(t))
+            .Where(static t => !t.Namespace!.Split('.').Contains("Domain") && !t.Namespace.Split('.').Contains("Persistence") && !t.Namespace.Split('.').Contains("Contracts"))
             .Where(static t => !t.Name.StartsWith('<'))
             .Select(static t => t.FullName!)
             .ToArray();
 
-        // The service registration and the seeding put the features together; they are the composition, not a layer.
+        // The service registration and the seeding put the modules together; they are the composition, not a layer.
         var failing = Failing(Types.InAssembly(App)
             .That().ResideInNamespace("ODC.Web.Infrastructure")
             .And().DoNotResideInNamespace("ODC.Web.Infrastructure.Persistence.Seeding")
@@ -98,7 +97,7 @@ public sealed class LayerArchitectureTests
     {
         var names = App.GetTypes().Select(static t => t.FullName).ToHashSet(StringComparer.Ordinal);
 
-        Assert.All(SharedOnFeatures.Keys.Concat(SharedOnInfrastructure.Keys).Concat(InfrastructureOnSlices.Keys), name => Assert.Contains(name, names));
+        Assert.All(SharedOnModules.Keys.Concat(SharedOnInfrastructure.Keys).Concat(InfrastructureOnSlices.Keys), name => Assert.Contains(name, names));
     }
 
     /// <summary>

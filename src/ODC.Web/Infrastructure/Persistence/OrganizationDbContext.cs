@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Web.Features.Chats.Domain;
-using ODC.Web.Features.Documents.Domain;
-using ODC.Web.Features.News.Domain;
-using ODC.Web.Features.Notifications.Domain;
 using ODC.Web.Messaging;
+using ODC.Web.Modules.Communication.Chats.Domain;
+using ODC.Web.Modules.Communication.News.Domain;
+using ODC.Web.Modules.Documents.Domain;
+using ODC.Web.Modules.Notifications.Domain;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Audit;
 using ODC.Web.Shared.Domain.Organization;

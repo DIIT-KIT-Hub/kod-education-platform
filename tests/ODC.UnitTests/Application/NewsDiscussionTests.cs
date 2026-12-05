@@ -1,7 +1,7 @@
-using ODC.Web.Features.Media;
-using ODC.Web.Features.News;
-using ODC.Web.Features.News.Discussion;
-using ODC.Web.Features.News.Domain;
+using ODC.Web.Modules.Communication.Media;
+using ODC.Web.Modules.Communication.News;
+using ODC.Web.Modules.Communication.News.Discussion;
+using ODC.Web.Modules.Communication.News.Domain;
 using ODC.Web.Shared.Domain.Reactions;
 using ODC.Web.Shared.Files;
 using ODC.Web.Shared.Kernel;

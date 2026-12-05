@@ -1,7 +1,8 @@
-using ODC.Web.Features.Notifications;
-using ODC.Web.Features.Notifications.Domain;
-using ODC.Web.Features.Tickets;
-using ODC.Web.Features.Tickets.Domain;
+using ODC.Web.Modules.Communication.Contracts;
+using ODC.Web.Modules.Communication.Tickets;
+using ODC.Web.Modules.Communication.Tickets.Domain;
+using ODC.Web.Modules.Notifications;
+using ODC.Web.Modules.Notifications.Domain;
 using ODC.Web.Shared.Files;
 using ODC.Web.Shared.Kernel;
 

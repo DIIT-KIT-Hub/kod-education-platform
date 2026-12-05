@@ -1,4 +1,4 @@
-using ODC.Web.Features.Structure.UnitTypes;
+using ODC.Web.Modules.People.Structure.UnitTypes;
 using ODC.Web.Shared.Kernel;
 
 namespace ODC.UnitTests.Application.Structure;

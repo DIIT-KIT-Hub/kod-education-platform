@@ -2,9 +2,9 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using ODC.IntegrationTests.Hosting;
-using ODC.Web.Features.Auth;
-using ODC.Web.Features.Auth.Activation;
 using ODC.Web.Infrastructure.Identity;
+using ODC.Web.Modules.Identity.Auth;
+using ODC.Web.Modules.Identity.Auth.Activation;
 
 namespace ODC.IntegrationTests.Clients;
 

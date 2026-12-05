@@ -1,4 +1,4 @@
-using ODC.Web.Features.Structure.Units;
+using ODC.Web.Modules.People.Structure.Units;
 using ODC.Web.Shared.Kernel;
 using ODC.Web.Shared.Paging;
 

@@ -1,0 +1,38 @@
+using ODC.Web.Shared.Domain.Tenancy;
+
+namespace ODC.Web.Modules.Organizations;
+
+/// <summary>
+/// An organization as the platform administrator inspects it: the registry, its database and files, what it holds,
+/// its administrators, its people and its latest events.
+/// </summary>
+/// <param name="Id">The identifier.</param>
+/// <param name="Code">The code (its address is <c>/o/{code}</c>).</param>
+/// <param name="Name">The name.</param>
+/// <param name="ShortName">The abbreviation.</param>
+/// <param name="State">The state.</param>
+/// <param name="CreatedAt">When it was created.</param>
+/// <param name="UpdatedAt">When the registry entry last changed (a rename, a suspension, new passwords).</param>
+/// <param name="Storage">Its database and files.</param>
+/// <param name="MemberCount">How many people hold a position there.</param>
+/// <param name="GuestCount">How many people of other organizations take part there (signers, chat members).</param>
+/// <param name="Content">What its database holds, or <see langword="null"/> when it cannot be read (not active, an
+/// outdated schema, unreachable).</param>
+/// <param name="Administrators">The people who manage its users (an administrator's role or the permission).</param>
+/// <param name="People">Its people by name, at most 500 (the users page of the organization lists them all).</param>
+/// <param name="RecentEvents">The latest entries of its audit trail and of the platform's trail about it.</param>
+public sealed record OrganizationDetails(
+    Guid Id,
+    string Code,
+    string Name,
+    string? ShortName,
+    OrganizationState State,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? UpdatedAt,
+    OrganizationStorage Storage,
+    int MemberCount,
+    int GuestCount,
+    OrganizationContent? Content,
+    List<OrganizationPerson> Administrators,
+    List<OrganizationPerson> People,
+    List<OrganizationEvent> RecentEvents);

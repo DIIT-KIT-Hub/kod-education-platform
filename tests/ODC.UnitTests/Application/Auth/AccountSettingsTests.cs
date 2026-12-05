@@ -1,4 +1,4 @@
-using ODC.Web.Features.Auth;
+using ODC.Web.Modules.Identity.Auth;
 using ODC.Web.Shared.Domain.Audit;
 using ODC.Web.Shared.Domain.Users;
 using ODC.Web.Shared.Kernel;

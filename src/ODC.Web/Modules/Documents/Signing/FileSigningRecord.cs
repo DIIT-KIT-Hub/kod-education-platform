@@ -1,0 +1,20 @@
+using ODC.Web.Messaging;
+using ODC.Web.Modules.Documents.Domain;
+using ODC.Web.Security;
+using ODC.Web.Shared.Domain.Access;
+using ODC.Web.Shared.Kernel;
+
+namespace ODC.Web.Modules.Documents.Signing;
+
+/// <summary>
+/// What the file signing tool reports after signing files in the browser: names and parameters only, never the content
+/// and never the certificate (the server cannot check what the browser says about it, so the journal does not record it).
+/// </summary>
+/// <param name="FileNames">The names of the signed files.</param>
+/// <param name="Format">The signature format.</param>
+/// <param name="Level">The signature level: <c>B-B</c>, <c>B-T</c>, <c>B-LT</c> or <c>B-LTA</c>.</param>
+[RequirePermission(Permissions.Signing.Use)]
+public sealed record FileSigningRecord(
+    IReadOnlyList<string> FileNames,
+    SignatureFormat Format,
+    string? Level) : ICommand<Result>;

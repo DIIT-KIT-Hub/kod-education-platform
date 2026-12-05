@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using ODC.Web.Endpoints;
-using ODC.Web.Features.Media;
-using ODC.Web.Features.Signing;
 using ODC.Web.Infrastructure.Persistence.Seeding;
 using ODC.Web.Infrastructure.Tenancy;
+using ODC.Web.Modules.Communication.Media;
+using ODC.Web.Modules.Documents.Signing;
 using ODC.Web.Realtime;
 using ODC.Web.Security;
 using ODC.Web.Shared.Localization;

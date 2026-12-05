@@ -1,5 +1,5 @@
-using ODC.Web.Features.Admin.Roles;
-using ODC.Web.Features.Admin.Users;
+using ODC.Web.Modules.People.Roles;
+using ODC.Web.Modules.People.Users;
 using ODC.Web.Shared.Models;
 using ODC.Web.Shared.Paging;
 

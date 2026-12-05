@@ -1,0 +1,957 @@
+using System.Formats.Asn1;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Security.Cryptography.Pkcs;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using System.Xml;
+using System.Xml.Linq;
+using Microsoft.Extensions.Options;
+using ODC.Web.Modules.Documents.Domain;
+using ODC.Web.Shared.Kernel;
+using ODC.Web.Shared.Localization;
+using ODC.Web.Shared.Signatures;
+
+namespace ODC.Web.Modules.Documents.Signing;
+
+/// <summary>
+/// Verifies the signature files of documents on the server. It finds the new signature and the bytes it signs — the
+/// document (CAdES, ASiC-S), the signed byte ranges of the PDF (PAdES) or the manifest of the container (ASiC-E) — and
+/// checks that the file belongs to the document: the PDF starts with the document or the previous version, the
+/// container holds the document unchanged, a cumulative file keeps every earlier signature. A signature with SHA-2 and
+/// an ECDSA or RSA key is verified here in full (the value, the certificate's usage and qualification, the chain to a
+/// CA of the trust list at the signing time, revocation); one of the national algorithms by the provider's library on
+/// the server (<see cref="INationalSignatures"/>). What the server cannot verify — XAdES, a national algorithm while the
+/// library is not installed, an ASiC-E manifest with a national digest — is refused while
+/// <c>Signing:Iit:Required</c> is on, else kept as checked in the signer's browser only
+/// (<see cref="SignatureCheck.Library"/>). The certificate always has to be a qualified signing certificate of the
+/// signer, in force at the signing time.
+/// </summary>
+/// <param name="trust">The trust list of qualified providers.</param>
+/// <param name="national">The server-side verifier of the national algorithms.</param>
+/// <param name="options">The signing options.</param>
+internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INationalSignatures national, IOptions<SigningOptions> options) : ISignatureVerifier
+{
+    /// <summary>
+    /// The signing-time attribute.
+    /// </summary>
+    private const string SigningTimeOid = "1.2.840.113549.1.9.5";
+
+    /// <summary>
+    /// The message-digest attribute.
+    /// </summary>
+    private const string MessageDigestOid = "1.2.840.113549.1.9.4";
+
+    /// <summary>
+    /// The signature time-stamp attribute (RFC 3161 token over the signature value; CAdES-T and above).
+    /// </summary>
+    private const string SignatureTimeStampOid = "1.2.840.113549.1.9.16.2.14";
+
+    /// <summary>
+    /// The qualified-certificate statements extension (RFC 3739, ETSI EN 319 412-5).
+    /// </summary>
+    private const string QcStatementsOid = "1.3.6.1.5.5.7.1.3";
+
+    /// <summary>
+    /// The X.520 serialNumber attribute that carries «TINUA-…» / «EDRPOU…» identifiers in Ukrainian certificates.
+    /// </summary>
+    private const string SerialNumberOid = "2.5.4.5";
+
+    /// <summary>
+    /// The XML-DSig namespace.
+    /// </summary>
+    private const string XmlDsig = "http://www.w3.org/2000/09/xmldsig#";
+
+    /// <summary>
+    /// The SHA-2 digests the server computes, by algorithm.
+    /// </summary>
+    private static readonly Dictionary<string, Func<byte[], byte[]>> Sha2 = new(StringComparer.Ordinal)
+    {
+        ["2.16.840.1.101.3.4.2.1"] = SHA256.HashData,
+        ["2.16.840.1.101.3.4.2.2"] = SHA384.HashData,
+        ["2.16.840.1.101.3.4.2.3"] = SHA512.HashData,
+    };
+
+    /// <summary>
+    /// The SHA-2 digests of XML signatures and ASiC manifests, by algorithm URI.
+    /// </summary>
+    private static readonly Dictionary<string, Func<byte[], byte[]>> XmlSha2 = new(StringComparer.Ordinal)
+    {
+        ["http://www.w3.org/2001/04/xmlenc#sha256"] = SHA256.HashData,
+        ["http://www.w3.org/2001/04/xmldsig-more#sha384"] = SHA384.HashData,
+        ["http://www.w3.org/2001/04/xmlenc#sha512"] = SHA512.HashData,
+    };
+
+    /// <summary>
+    /// The national digests (ГОСТ 34.311, ДСТУ 7564 of 256, 384 and 512 bits) left to the provider's library.
+    /// </summary>
+    private static readonly HashSet<string> National = new(StringComparer.Ordinal)
+    {
+        "1.2.804.2.1.1.1.1.2.1", "1.2.804.2.1.1.1.1.2.2.1", "1.2.804.2.1.1.1.1.2.2.2", "1.2.804.2.1.1.1.1.2.2.3",
+    };
+
+    /// <summary>
+    /// The key algorithms whose signatures .NET verifies (RSA, ECDSA).
+    /// </summary>
+    private static readonly HashSet<string> VerifiableKeys = new(StringComparer.Ordinal) { "1.2.840.113549.1.1.1", "1.2.840.10045.2.1" };
+
+    /// <inheritdoc />
+    public Result<VerifiedSignature> Verify(SignatureEvidence evidence)
+    {
+        ArgumentNullException.ThrowIfNull(evidence);
+        var found = evidence.Format switch
+        {
+            SignatureFormat.CAdES => FromCades(evidence),
+            SignatureFormat.PAdES => FromPdf(evidence),
+            SignatureFormat.AsicS or SignatureFormat.AsicE => FromAsic(evidence),
+            SignatureFormat.XAdES => FromXml(evidence.Signed.ToArray(), evidence.Document.ToArray()),
+            _ => Unreadable(),
+        };
+
+        return found.IsSuccess ? Check(found.Value, evidence) : found.Error;
+    }
+
+    /// <summary>
+    /// Whether a certificate's owner is a person: the names compared without case, apostrophe forms and extra spaces; a
+    /// certificate without the patronymic matches by the surname and the first name.
+    /// </summary>
+    /// <param name="certificateName">The owner's name in the certificate.</param>
+    /// <param name="lastName">The person's surname.</param>
+    /// <param name="firstName">The person's first name.</param>
+    /// <param name="middleName">The person's patronymic.</param>
+    /// <returns>Whether it is the person.</returns>
+    internal static bool BelongsTo(string certificateName, string lastName, string firstName, string? middleName)
+    {
+        var owner = Normalize(certificateName);
+        return owner.Length > 0 && (owner == Normalize($"{lastName} {firstName} {middleName}") || owner == Normalize($"{lastName} {firstName}"));
+    }
+
+    /// <summary>
+    /// Describes a signer certificate.
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <returns>The certificate data.</returns>
+    internal static SignerCertificate Describe(X509Certificate2 certificate) => new(
+        certificate.GetNameInfo(X509NameType.SimpleName, forIssuer: false),
+        Attribute(certificate.SubjectName, "2.5.4.10"),
+        Attribute(certificate.SubjectName, SerialNumberOid),
+        certificate.GetNameInfo(X509NameType.SimpleName, forIssuer: true),
+        certificate.SerialNumber,
+        new DateTimeOffset(certificate.NotBefore.ToUniversalTime(), TimeSpan.Zero),
+        new DateTimeOffset(certificate.NotAfter.ToUniversalTime(), TimeSpan.Zero));
+
+    /// <summary>
+    /// Rewrites a CMS SignedData as a detached one with a single signer (the chosen one) and every certificate: the
+    /// form the verifiers take, whatever the container held (the document inside, earlier signers).
+    /// </summary>
+    /// <param name="cms">The CMS bytes.</param>
+    /// <param name="index">The signer to keep.</param>
+    /// <returns>The detached single-signer CMS.</returns>
+    internal static byte[] Reduce(byte[] cms, int index)
+    {
+        var outer = new AsnReader(cms, AsnEncodingRules.BER);
+        var contentInfo = outer.ReadSequence();
+        var contentType = contentInfo.ReadObjectIdentifier();
+        var signedData = contentInfo.ReadSequence(new Asn1Tag(TagClass.ContextSpecific, 0)).ReadSequence();
+        var version = signedData.ReadEncodedValue();
+        var digestAlgorithms = signedData.ReadEncodedValue();
+        var encapsulated = signedData.ReadSequence();
+        var encapsulatedType = encapsulated.ReadObjectIdentifier();
+        var extras = new List<ReadOnlyMemory<byte>>();
+        while (signedData.HasData && signedData.PeekTag().TagClass == TagClass.ContextSpecific)
+        {
+            extras.Add(signedData.ReadEncodedValue());
+        }
+
+        var signerInfos = signedData.ReadSetOf();
+        var signers = new List<ReadOnlyMemory<byte>>();
+        while (signerInfos.HasData)
+        {
+            signers.Add(signerInfos.ReadEncodedValue());
+        }
+
+        var writer = new AsnWriter(AsnEncodingRules.BER);
+        using (writer.PushSequence())
+        {
+            writer.WriteObjectIdentifier(contentType);
+            using (writer.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 0, isConstructed: true)))
+            {
+                using (writer.PushSequence())
+                {
+                    writer.WriteEncodedValue(version.Span);
+                    writer.WriteEncodedValue(digestAlgorithms.Span);
+                    using (writer.PushSequence())
+                    {
+                        writer.WriteObjectIdentifier(encapsulatedType);
+                    }
+
+                    foreach (var extra in extras)
+                    {
+                        writer.WriteEncodedValue(extra.Span);
+                    }
+
+                    using (writer.PushSetOf())
+                    {
+                        writer.WriteEncodedValue(signers[index].Span);
+                    }
+                }
+            }
+        }
+
+        return writer.Encode();
+    }
+
+    /// <summary>
+    /// Finds the new CAdES signature: the only one of a first signature, or the one more of an appended file that keeps
+    /// every earlier signature; the document is the content (inside or outside the container).
+    /// </summary>
+    /// <param name="evidence">The evidence.</param>
+    /// <returns>The signature found, or the refusal.</returns>
+    private static Result<Found> FromCades(SignatureEvidence evidence)
+    {
+        var bytes = evidence.Signed.ToArray();
+        if (Decode(bytes) is not { } cms)
+        {
+            return Unreadable();
+        }
+
+        var document = evidence.Document.ToArray();
+
+        // A detached signature decodes with empty content (Detached tells only how the object was constructed).
+        if (cms.ContentInfo.Content.Length > 0 && !cms.ContentInfo.Content.AsSpan().SequenceEqual(document))
+        {
+            return OtherDocument();
+        }
+
+        var index = 0;
+        if (evidence.Previous is { } previous)
+        {
+            if (Decode(previous.ToArray()) is not { } before || Added(before.SignerInfos, cms.SignerInfos) is not [var added])
+            {
+                return NotThePrevious();
+            }
+
+            index = added;
+        }
+        else if (cms.SignerInfos.Count != 1)
+        {
+            return Refused("signature_signers", Texts.T("Файл має містити рівно один підпис."));
+        }
+
+        return FromCms(bytes, index, document, dataChecked: true);
+    }
+
+    /// <summary>
+    /// Finds the new PAdES signature: the PDF is the document (or the previous version) followed by one incremental
+    /// update with exactly one signature, whose byte range covers the whole file but the signature itself.
+    /// </summary>
+    /// <param name="evidence">The evidence.</param>
+    /// <returns>The signature found, or the refusal.</returns>
+    private static Result<Found> FromPdf(SignatureEvidence evidence)
+    {
+        var pdf = evidence.Signed.ToArray();
+        var basis = evidence.Previous ?? evidence.Document;
+        if (!pdf.AsSpan().StartsWith(basis.Span))
+        {
+            return evidence.Previous is null ? OtherDocument() : NotThePrevious();
+        }
+
+        ReadOnlySpan<byte> marker = "/ByteRange"u8;
+        var tail = pdf.AsSpan(basis.Length);
+        var at = tail.IndexOf(marker);
+        if (at < 0 || tail[(at + marker.Length)..].IndexOf(marker) >= 0)
+        {
+            return Refused("signature_signers", Texts.T("Файл має містити рівно один новий підпис."));
+        }
+
+        if (ByteRange(pdf, basis.Length + at + marker.Length) is not [0, var length1, var offset2, var length2]
+            || length1 <= 0
+            || offset2 <= length1 + 1
+            || (long)offset2 + length2 != pdf.Length
+            || pdf[length1] != '<'
+            || pdf[offset2 - 1] != '>')
+        {
+            return Refused("signature_coverage", Texts.T("Підпис PDF охоплює не весь файл: підпишіть останню версію ще раз."));
+        }
+
+        byte[] contents;
+        try
+        {
+            contents = Convert.FromHexString(Encoding.ASCII.GetString(pdf, length1 + 1, offset2 - length1 - 2));
+            AsnDecoder.ReadEncodedValue(contents, AsnEncodingRules.BER, out _, out _, out var consumed);
+            contents = contents[..consumed];
+        }
+        catch (Exception exception) when (exception is FormatException or AsnContentException)
+        {
+            return Unreadable();
+        }
+
+        if (Decode(contents) is not { SignerInfos.Count: 1 })
+        {
+            return Unreadable();
+        }
+
+        var signed = new byte[length1 + length2];
+        pdf.AsSpan(0, length1).CopyTo(signed);
+        pdf.AsSpan(offset2, length2).CopyTo(signed.AsSpan(length1));
+        return FromCms(contents, 0, signed, dataChecked: true);
+    }
+
+    /// <summary>
+    /// Finds the new signature of an ASiC container: the container holds the document unchanged as its only data file,
+    /// an appended one keeps every earlier signature and manifest; the new CAdES signature signs the document (ASiC-S) or
+    /// its manifest, whose digest of the document is checked when it is SHA-2 (ASiC-E). A container of XAdES signatures
+    /// gives the newest one.
+    /// </summary>
+    /// <param name="evidence">The evidence.</param>
+    /// <returns>The signature found, or the refusal.</returns>
+    private static Result<Found> FromAsic(SignatureEvidence evidence)
+    {
+        if (SafeZip.Read(evidence.Signed) is not { } entries)
+        {
+            return Refused("signature_container", Texts.T("Контейнер ASiC пошкоджений або завеликий."));
+        }
+
+        var data = entries.Where(static e => !IsMeta(e.Key)).ToList();
+        if (data is not [var document] || !document.Value.AsSpan().SequenceEqual(evidence.Document.Span))
+        {
+            return OtherDocument();
+        }
+
+        Dictionary<string, byte[]>? before = null;
+        if (evidence.Previous is { } previous)
+        {
+            before = SafeZip.Read(previous);
+            if (before is null || before.Any(e => !IsMeta(e.Key) && !(entries.TryGetValue(e.Key, out var same) && same.AsSpan().SequenceEqual(e.Value))))
+            {
+                return NotThePrevious();
+            }
+        }
+
+        var added = new List<(string Name, byte[] Bytes, int Index)>();
+        foreach (var (name, bytes) in entries.Where(static e => IsMeta(e.Key) && e.Key.EndsWith(".p7s", StringComparison.OrdinalIgnoreCase)))
+        {
+            if (Decode(bytes) is not { } cms)
+            {
+                return Unreadable();
+            }
+
+            if (before?.TryGetValue(name, out var earlier) == true)
+            {
+                if (Decode(earlier) is not { } was || Added(was.SignerInfos, cms.SignerInfos) is not { } indexes)
+                {
+                    return NotThePrevious();
+                }
+
+                added.AddRange(indexes.Select(i => (name, bytes, i)));
+            }
+            else
+            {
+                added.AddRange(Enumerable.Range(0, cms.SignerInfos.Count).Select(i => (name, bytes, i)));
+            }
+        }
+
+        // Earlier signatures and manifests stay as they were (an XAdES signatures file grows by the new signature).
+        if (before is not null && before.Any(e => IsMeta(e.Key) && !IsXmlSignatures(e.Key) && !e.Key.EndsWith(".p7s", StringComparison.OrdinalIgnoreCase)
+            && !(entries.TryGetValue(e.Key, out var same) && same.AsSpan().SequenceEqual(e.Value))))
+        {
+            return NotThePrevious();
+        }
+
+        if (added.Count == 0 && entries.Where(static e => IsXmlSignatures(e.Key)).OrderBy(static e => e.Key, StringComparer.Ordinal).LastOrDefault() is { Value: { } xml })
+        {
+            return FromXml(xml, document.Value);
+        }
+
+        if (added is not [var (signatureName, signature, index)])
+        {
+            return Refused("signature_signers", Texts.T("Файл має містити рівно один новий підпис."));
+        }
+
+        if (evidence.Format == SignatureFormat.AsicS)
+        {
+            return FromCms(signature, index, document.Value, dataChecked: true);
+        }
+
+        foreach (var (name, manifest) in entries.Where(static e => IsMeta(e.Key) && e.Key.Contains("manifest", StringComparison.OrdinalIgnoreCase)))
+        {
+            if (Manifest(manifest) is not { } parsed)
+            {
+                return Unreadable();
+            }
+
+            if (!string.Equals(parsed.Signature, signatureName, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (parsed.References.FirstOrDefault(r => string.Equals(r.Uri, document.Key, StringComparison.Ordinal)) is not { } reference)
+            {
+                return OtherDocument();
+            }
+
+            var checkedHere = XmlSha2.TryGetValue(reference.Algorithm, out var hash);
+            if (checkedHere && !CryptographicOperations.FixedTimeEquals(hash!(document.Value), reference.Digest))
+            {
+                return OtherDocument();
+            }
+
+            return FromCms(signature, index, manifest, dataChecked: checkedHere);
+        }
+
+        return Unreadable();
+    }
+
+    /// <summary>
+    /// Reads the newest XML signature (XAdES): its certificate and signing time; a reference to an outside file with a
+    /// SHA-2 digest must match the document. The signature itself is not verified on the server.
+    /// </summary>
+    /// <param name="xml">The XML bytes.</param>
+    /// <param name="document">The document.</param>
+    /// <returns>The signature found, or the refusal.</returns>
+    private static Result<Found> FromXml(byte[] xml, byte[] document)
+    {
+        if (Load(xml) is not { } root)
+        {
+            return Unreadable();
+        }
+
+        XNamespace ds = XmlDsig;
+        if (root.DescendantsAndSelf(ds + "Signature").LastOrDefault() is not { } signature)
+        {
+            return Unreadable();
+        }
+
+        foreach (var reference in signature.Descendants(ds + "Reference"))
+        {
+            var uri = (string?)reference.Attribute("URI") ?? string.Empty;
+            var algorithm = (string?)reference.Element(ds + "DigestMethod")?.Attribute("Algorithm") ?? string.Empty;
+            if (uri.Length == 0 || uri.StartsWith('#') || !XmlSha2.TryGetValue(algorithm, out var hash))
+            {
+                continue;
+            }
+
+            if (Base64(reference.Element(ds + "DigestValue")?.Value) is not { } digest || !CryptographicOperations.FixedTimeEquals(hash(document), digest))
+            {
+                return OtherDocument();
+            }
+        }
+
+        if (Base64(signature.Descendants(ds + "X509Certificate").FirstOrDefault()?.Value) is not { } raw)
+        {
+            return Refused("signature_certificate", Texts.T("Підпис не містить сертифіката підписувача."));
+        }
+
+        X509Certificate2 certificate;
+        try
+        {
+            certificate = X509CertificateLoader.LoadCertificate(raw);
+        }
+        catch (CryptographicException)
+        {
+            return Unreadable();
+        }
+
+        var time = signature.Descendants().FirstOrDefault(static e => e.Name.LocalName == "SigningTime")?.Value;
+        DateTimeOffset? signingTime = DateTimeOffset.TryParse(time, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed) ? parsed : null;
+        return new Found(certificate, [], signingTime, null);
+    }
+
+    /// <summary>
+    /// Reads one signer of a CMS signature over known bytes: its certificate, signing time, digest and the detached
+    /// single-signer form the verifiers take.
+    /// </summary>
+    /// <param name="cms">The CMS bytes.</param>
+    /// <param name="index">The signer.</param>
+    /// <param name="data">The bytes it signs.</param>
+    /// <param name="dataChecked">Whether those bytes are known to stand for the document.</param>
+    /// <returns>The signature found, or the refusal.</returns>
+    private static Result<Found> FromCms(byte[] cms, int index, byte[] data, bool dataChecked)
+    {
+        var single = new SignedCms(new ContentInfo(data), detached: true);
+        byte[] reduced;
+        try
+        {
+            reduced = Reduce(cms, index);
+            single.Decode(reduced);
+        }
+        catch (Exception exception) when (exception is AsnContentException or CryptographicException or ArgumentOutOfRangeException)
+        {
+            return Unreadable();
+        }
+
+        var signer = single.SignerInfos[0];
+        if (signer.Certificate is not { } certificate)
+        {
+            return Refused("signature_certificate", Texts.T("Підпис не містить сертифіката підписувача."));
+        }
+
+        var attributes = signer.SignedAttributes.Cast<CryptographicAttributeObject>().ToList();
+        var digest = attributes.FirstOrDefault(static a => a.Oid.Value == MessageDigestOid)?.Values.Cast<AsnEncodedData>().Select(static v => DigestOf(v)).FirstOrDefault();
+        var time = attributes.FirstOrDefault(static a => a.Oid.Value == SigningTimeOid)?.Values.Cast<AsnEncodedData>().Select(static v => new Pkcs9SigningTime(v.RawData).SigningTime).FirstOrDefault();
+        DateTimeOffset? signingTime = time is { } moment ? new DateTimeOffset(DateTime.SpecifyKind(moment.ToUniversalTime(), DateTimeKind.Utc)) : null;
+        return new Found(certificate, single.Certificates, signingTime, new SignedBytes(reduced, data, signer.DigestAlgorithm.Value ?? string.Empty, digest, dataChecked))
+        {
+            Stamp = StampOf(signer),
+        };
+    }
+
+    /// <summary>
+    /// Reads the signature time-stamp (RFC 3161 token in the unsigned attribute <c>signature-time-stamp</c>) when .NET
+    /// can verify it: the token's own signature and that it covers this signer's signature value. A token of the
+    /// national algorithms cannot be verified here and is left out (the signing time then comes from the signature).
+    /// </summary>
+    /// <param name="signer">The signer.</param>
+    /// <returns>The time-stamp, or <see langword="null"/>.</returns>
+    private static TimeStamp? StampOf(SignerInfo signer)
+    {
+        foreach (var attribute in signer.UnsignedAttributes)
+        {
+            if (attribute.Oid.Value != SignatureTimeStampOid)
+            {
+                continue;
+            }
+
+            foreach (var value in attribute.Values)
+            {
+                try
+                {
+                    if (Rfc3161TimestampToken.TryDecode(value.RawData, out var token, out _)
+                        && token.VerifySignatureForSignerInfo(signer, out var authority)
+                        && authority is not null)
+                    {
+                        return new TimeStamp(token.TokenInfo.Timestamp, authority, token.AsSignedCms().Certificates);
+                    }
+                }
+                catch (CryptographicException)
+                {
+                    // An algorithm .NET does not know: the token stays unverified.
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The indexes of the signers a file added to an earlier one, when it keeps every earlier signer (the same signature
+    /// value).
+    /// </summary>
+    /// <param name="before">The earlier signers.</param>
+    /// <param name="after">The signers now.</param>
+    /// <returns>The indexes of the new signers, or <see langword="null"/> when an earlier one is missing.</returns>
+    private static List<int>? Added(SignerInfoCollection before, SignerInfoCollection after)
+    {
+        var now = Enumerable.Range(0, after.Count).Select(i => (Index: i, Value: after[i].GetSignature())).ToList();
+        foreach (SignerInfo earlier in before)
+        {
+            var value = earlier.GetSignature();
+            var match = now.FindIndex(n => n.Value.AsSpan().SequenceEqual(value));
+            if (match < 0)
+            {
+                return null;
+            }
+
+            now.RemoveAt(match);
+        }
+
+        return [.. now.Select(static n => n.Index)];
+    }
+
+    /// <summary>
+    /// Decodes a CMS container.
+    /// </summary>
+    /// <param name="bytes">The bytes.</param>
+    /// <returns>The container, or <see langword="null"/> when the bytes are not CMS.</returns>
+    private static SignedCms? Decode(byte[] bytes)
+    {
+        try
+        {
+            var cms = new SignedCms();
+            cms.Decode(bytes);
+            return cms;
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Reads the four numbers of a PDF <c>/ByteRange [a b c d]</c>.
+    /// </summary>
+    /// <param name="pdf">The PDF.</param>
+    /// <param name="start">Where the array may start (right after the key).</param>
+    /// <returns>The numbers, or <see langword="null"/>.</returns>
+    private static int[]? ByteRange(byte[] pdf, int start)
+    {
+        var open = Array.IndexOf(pdf, (byte)'[', start);
+        var close = open < 0 ? -1 : Array.IndexOf(pdf, (byte)']', open);
+        if (open < 0 || close < 0 || open - start > 16 || close - open > 128)
+        {
+            return null;
+        }
+
+        var parts = Encoding.ASCII.GetString(pdf, open + 1, close - open - 1).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var numbers = new int[parts.Length];
+        for (var i = 0; i < parts.Length; i++)
+        {
+            if (!int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out numbers[i]))
+            {
+                return null;
+            }
+        }
+
+        return numbers;
+    }
+
+    /// <summary>
+    /// Reads an ASiC manifest: the signature it belongs to and its references with their digests.
+    /// </summary>
+    /// <param name="xml">The manifest.</param>
+    /// <returns>The manifest, or <see langword="null"/> when it cannot be read.</returns>
+    private static AsicManifest? Manifest(byte[] xml)
+    {
+        if (Load(xml) is not { } root)
+        {
+            return null;
+        }
+
+        var signature = (string?)root.Descendants().FirstOrDefault(static e => e.Name.LocalName == "SigReference")?.Attribute("URI");
+        var references = new List<AsicReference>();
+        foreach (var reference in root.Descendants().Where(static e => e.Name.LocalName == "DataObjectReference"))
+        {
+            var algorithm = (string?)reference.Descendants().FirstOrDefault(static e => e.Name.LocalName == "DigestMethod")?.Attribute("Algorithm");
+            var digest = Base64(reference.Descendants().FirstOrDefault(static e => e.Name.LocalName == "DigestValue")?.Value);
+            if ((string?)reference.Attribute("URI") is { } uri && algorithm is not null && digest is not null)
+            {
+                references.Add(new AsicReference(uri, algorithm, digest));
+            }
+        }
+
+        return signature is null ? null : new AsicManifest(signature, references);
+    }
+
+    /// <summary>
+    /// Parses XML without document type definitions or outside resources.
+    /// </summary>
+    /// <param name="xml">The bytes.</param>
+    /// <returns>The root element, or <see langword="null"/>.</returns>
+    private static XElement? Load(byte[] xml)
+    {
+        try
+        {
+            using var reader = XmlReader.Create(new MemoryStream(xml, writable: false), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+            return XDocument.Load(reader).Root;
+        }
+        catch (XmlException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Decodes Base64 text (with any white space).
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The bytes, or <see langword="null"/>.</returns>
+    private static byte[]? Base64(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        try
+        {
+            return Convert.FromBase64String(string.Concat(text.Where(static c => !char.IsWhiteSpace(c))));
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Whether an entry of a container is its metadata (the signatures, manifests, the media type).
+    /// </summary>
+    /// <param name="name">The entry's name.</param>
+    /// <returns>Whether it is.</returns>
+    private static bool IsMeta(string name)
+        => name.StartsWith("META-INF/", StringComparison.OrdinalIgnoreCase) || string.Equals(name, "mimetype", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether an entry of a container holds XAdES signatures.
+    /// </summary>
+    /// <param name="name">The entry's name.</param>
+    /// <returns>Whether it does.</returns>
+    private static bool IsXmlSignatures(string name)
+        => IsMeta(name) && name.Contains("signature", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Reads the document hash of a signed attribute <c>messageDigest</c>.
+    /// </summary>
+    /// <param name="value">The attribute's value.</param>
+    /// <returns>The hash.</returns>
+    private static byte[] DigestOf(AsnEncodedData value)
+    {
+        var digest = new Pkcs9MessageDigest();
+        digest.CopyFrom(value);
+        return digest.MessageDigest;
+    }
+
+    /// <summary>
+    /// Why a certificate is no qualified signing certificate: its key usage is neither digital signature nor
+    /// non-repudiation, or it lacks the qualified-certificate statements.
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <returns>The refusal, or none.</returns>
+    private static Error? Unqualified(X509Certificate2 certificate)
+    {
+        var usage = certificate.Extensions.OfType<X509KeyUsageExtension>().FirstOrDefault();
+        if (usage is null || (usage.KeyUsages & (X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.NonRepudiation)) == 0)
+        {
+            return Refused("certificate_usage", Texts.T("Сертифікат не призначений для підпису: оберіть ключ підпису, а не шифрування."));
+        }
+
+        return certificate.Extensions[QcStatementsOid] is null
+            ? Refused("certificate_not_qualified", Texts.T("Сертифікат не є кваліфікованим: підпишіть кваліфікованим ключем (КЕП)."))
+            : null;
+    }
+
+    /// <summary>
+    /// An attribute of a distinguished name.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="oid">The attribute.</param>
+    /// <returns>Its value, or null.</returns>
+    private static string? Attribute(X500DistinguishedName name, string oid) =>
+        name.EnumerateRelativeDistinguishedNames()
+            .Where(static r => !r.HasMultipleElements)
+            .Where(r => r.GetSingleElementType().Value == oid)
+            .Select(static r => r.GetSingleElementValue())
+            .FirstOrDefault(static v => !string.IsNullOrWhiteSpace(v));
+
+    /// <summary>
+    /// A name for comparing: lower case, one apostrophe, single spaces.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The normalized name.</returns>
+    private static string Normalize(string name)
+    {
+        var text = new StringBuilder(name.Length);
+        foreach (var c in name.Trim().ToLower(CultureInfo.GetCultureInfo("uk-UA")))
+        {
+            var mapped = c is '’' or 'ʼ' or '`' or '‘' ? '\'' : c;
+            if (char.IsWhiteSpace(mapped))
+            {
+                if (text.Length > 0 && text[^1] != ' ')
+                {
+                    text.Append(' ');
+                }
+
+                continue;
+            }
+
+            text.Append(mapped);
+        }
+
+        return text.ToString().TrimEnd();
+    }
+
+    /// <summary>
+    /// The refusal of a file that is not a signature the server can read.
+    /// </summary>
+    /// <returns>The error.</returns>
+    private static Error Unreadable() => Refused("signature_unreadable", Texts.T("Не вдалося прочитати файл підпису."));
+
+    /// <summary>
+    /// The refusal of a signature made for other bytes.
+    /// </summary>
+    /// <returns>The error.</returns>
+    private static Error OtherDocument() => Refused("signature_document_mismatch", Texts.T("Підпис зроблено для іншого документа: підпишіть поточну версію документа."));
+
+    /// <summary>
+    /// The refusal of an appended file that is not the previous version plus one signature.
+    /// </summary>
+    /// <returns>The error.</returns>
+    private static Error NotThePrevious() => Refused("signature_chain", Texts.T("Файл підпису не містить попередніх підписів документа. Підпишіть останню версію ще раз."));
+
+    /// <summary>
+    /// The refusal of a revoked certificate.
+    /// </summary>
+    /// <returns>The error.</returns>
+    private static Error Revoked() => Refused("certificate_revoked", Texts.T("Сертифікат ключа скасовано або блоковано."));
+
+    /// <summary>
+    /// The refusal of a certificate whose status is unknown.
+    /// </summary>
+    /// <returns>The error.</returns>
+    private static Error StatusUnknown() => Refused("certificate_status_unknown", Texts.T("Не вдалося перевірити статус сертифіката в центрі сертифікації. Спробуйте пізніше."));
+
+    /// <summary>
+    /// The refusal of a certificate of no provider of the trust list.
+    /// </summary>
+    /// <returns>The error.</returns>
+    private static Error Untrusted() => Refused("certificate_untrusted", Texts.T("Сертифікат видано не кваліфікованим надавачем довірчих послуг зі списку довіри."));
+
+    /// <summary>
+    /// A refusal.
+    /// </summary>
+    /// <param name="code">The code.</param>
+    /// <param name="message">The message.</param>
+    /// <returns>The error.</returns>
+    private static Error Refused(string code, string message) => new(code, message, ErrorType.Validation);
+
+    /// <summary>
+    /// Checks the signature found: the certificate (qualified, for signing, the signer's, in force at the signing time),
+    /// then the signature itself here or by the library on the server.
+    /// </summary>
+    /// <param name="found">The signature found.</param>
+    /// <param name="evidence">The evidence.</param>
+    /// <returns>The verified signature, or the refusal.</returns>
+    private Result<VerifiedSignature> Check(Found found, SignatureEvidence evidence)
+    {
+        var certificate = found.Certificate;
+        if (Unqualified(certificate) is { } unqualified)
+        {
+            return unqualified;
+        }
+
+        var described = Describe(certificate);
+        var surname = Attribute(certificate.SubjectName, "2.5.4.4");
+        var given = Attribute(certificate.SubjectName, "2.5.4.42");
+        if (!BelongsTo(described.SubjectFullName ?? string.Empty, evidence.LastName, evidence.FirstName, evidence.MiddleName)
+            && !BelongsTo($"{surname} {given}", evidence.LastName, evidence.FirstName, evidence.MiddleName))
+        {
+            return Refused("certificate_other_person", Texts.T("Сертифікат ключа видано іншій особі: підпишіть власним ключем."));
+        }
+
+        // A verified time-stamp of a trusted authority is the best evidence of the time; then the time the signer's
+        // library put into the signature (bounded below); else the moment of receipt.
+        var signedAt = found.SigningTime ?? evidence.Now;
+        if (found.Stamp is { } stamp && trust.Check(stamp.Authority, stamp.Extra, stamp.At) == CertificateTrustResult.Trusted)
+        {
+            signedAt = stamp.At;
+        }
+
+        if (signedAt < evidence.NotBefore || signedAt > evidence.NotAfter)
+        {
+            return Refused("signature_time", Texts.T("Час підпису не відповідає документу: підпишіть поточну версію документа."));
+        }
+
+        if (signedAt < described.ValidFrom || signedAt > described.ValidTo)
+        {
+            return Refused("certificate_expired", Texts.T("На час підпису сертифікат ключа не був чинним."));
+        }
+
+        if (found.Signature is not { } signature)
+        {
+            return Unverified(described, signedAt);
+        }
+
+        if (Sha2.TryGetValue(signature.DigestAlgorithm, out var hash))
+        {
+            if (signature.MessageDigest is null || !CryptographicOperations.FixedTimeEquals(hash(signature.Data), signature.MessageDigest))
+            {
+                return OtherDocument();
+            }
+
+            if (VerifiableKeys.Contains(certificate.PublicKey.Oid.Value ?? string.Empty))
+            {
+                try
+                {
+                    var check = new SignedCms(new ContentInfo(signature.Data), detached: true);
+                    check.Decode(signature.Detached);
+                    check.SignerInfos[0].CheckSignature(verifySignatureOnly: true);
+                }
+                catch (CryptographicException)
+                {
+                    return Refused("signature_invalid", Texts.T("Підпис недійсний: він не відповідає документу або ключу сертифіката."));
+                }
+
+                return trust.Check(certificate, found.Extra, signedAt) switch
+                {
+                    CertificateTrustResult.Trusted => signature.DataChecked ? new VerifiedSignature(described, signedAt, SignatureCheck.Server) : Unverified(described, signedAt),
+                    CertificateTrustResult.Revoked => Revoked(),
+                    CertificateTrustResult.RevocationUnknown => StatusUnknown(),
+                    _ => Untrusted(),
+                };
+            }
+        }
+        else if (!National.Contains(signature.DigestAlgorithm))
+        {
+            return Refused("signature_algorithm", Texts.T("Невідомий алгоритм гешування підпису."));
+        }
+
+        return national.Verify(signature.Detached, signature.Data, certificate) switch
+        {
+            NationalSignatureResult.Verified => signature.DataChecked ? new VerifiedSignature(described, signedAt, SignatureCheck.Server) : Unverified(described, signedAt),
+            NationalSignatureResult.Invalid => Refused("signature_invalid", Texts.T("Підпис недійсний: він не відповідає документу або ключу сертифіката.")),
+            NationalSignatureResult.Untrusted => Untrusted(),
+            NationalSignatureResult.Revoked => Revoked(),
+            NationalSignatureResult.RevocationUnknown => StatusUnknown(),
+            _ => Unverified(described, signedAt),
+        };
+    }
+
+    /// <summary>
+    /// A signature the server could not verify itself: refused while the settings require the server's verification,
+    /// else kept as checked in the signer's browser only.
+    /// </summary>
+    /// <param name="certificate">The signer's certificate.</param>
+    /// <param name="signedAt">The signing time.</param>
+    /// <returns>The signature, or the refusal.</returns>
+    private Result<VerifiedSignature> Unverified(SignerCertificate certificate, DateTimeOffset signedAt)
+        => options.Value.Iit.Required
+            ? new Error("signature_unverifiable", Texts.T("Сервер не може перевірити цей підпис (формат XAdES або бібліотеку перевірки національних алгоритмів не встановлено). Оберіть CAdES, PAdES чи ASiC або зверніться до адміністратора."), ErrorType.Unavailable)
+            : new VerifiedSignature(certificate, signedAt, SignatureCheck.Library);
+
+    /// <summary>
+    /// A signature found in a file.
+    /// </summary>
+    /// <param name="Certificate">The signer's certificate.</param>
+    /// <param name="Extra">The other certificates the signature carries.</param>
+    /// <param name="SigningTime">The signing time the signature names.</param>
+    /// <param name="Signature">The CMS signature and the bytes it signs; <see langword="null"/> for XAdES.</param>
+    private sealed record Found(X509Certificate2 Certificate, X509Certificate2Collection Extra, DateTimeOffset? SigningTime, SignedBytes? Signature)
+    {
+        /// <summary>
+        /// Gets the verified signature time-stamp, if the signature carries one .NET can verify.
+        /// </summary>
+        public TimeStamp? Stamp { get; init; }
+    }
+
+    /// <summary>
+    /// A verified signature time-stamp.
+    /// </summary>
+    /// <param name="At">The time it certifies.</param>
+    /// <param name="Authority">The time-stamping authority's certificate.</param>
+    /// <param name="Extra">The certificates the token carries.</param>
+    private sealed record TimeStamp(DateTimeOffset At, X509Certificate2 Authority, X509Certificate2Collection Extra);
+
+    /// <summary>
+    /// A CMS signature with the bytes it signs.
+    /// </summary>
+    /// <param name="Detached">The detached single-signer CMS.</param>
+    /// <param name="Data">The signed bytes.</param>
+    /// <param name="DigestAlgorithm">The digest algorithm.</param>
+    /// <param name="MessageDigest">The signed digest of the bytes.</param>
+    /// <param name="DataChecked">Whether the bytes are known to stand for the document.</param>
+    private sealed record SignedBytes(byte[] Detached, byte[] Data, string DigestAlgorithm, byte[]? MessageDigest, bool DataChecked);
+
+    /// <summary>
+    /// An ASiC manifest.
+    /// </summary>
+    /// <param name="Signature">The signature file it belongs to.</param>
+    /// <param name="References">The files it names.</param>
+    private sealed record AsicManifest(string Signature, IReadOnlyList<AsicReference> References);
+
+    /// <summary>
+    /// A file an ASiC manifest names.
+    /// </summary>
+    /// <param name="Uri">The file.</param>
+    /// <param name="Algorithm">The digest algorithm.</param>
+    /// <param name="Digest">The digest.</param>
+    private sealed record AsicReference(string Uri, string Algorithm, byte[] Digest);
+}

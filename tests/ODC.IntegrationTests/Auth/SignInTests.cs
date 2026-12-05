@@ -1,7 +1,7 @@
 using System.Net;
 using ODC.IntegrationTests.Clients;
 using ODC.IntegrationTests.Hosting;
-using ODC.Web.Features.Auth;
+using ODC.Web.Modules.Identity.Auth;
 
 namespace ODC.IntegrationTests.Auth;
 

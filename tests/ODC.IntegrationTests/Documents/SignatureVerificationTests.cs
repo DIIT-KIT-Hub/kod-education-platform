@@ -1,12 +1,11 @@
-using System.Globalization;
 using System.Net;
 using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using ODC.IntegrationTests.Clients;
 using ODC.IntegrationTests.Hosting;
-using ODC.Web.Features.Documents;
-using ODC.Web.Features.Documents.Domain;
+using ODC.Web.Modules.Documents;
+using ODC.Web.Modules.Documents.Domain;
 
 namespace ODC.IntegrationTests.Documents;
 

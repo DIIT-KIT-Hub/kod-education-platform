@@ -1,6 +1,6 @@
-using ODC.Web.Features.Admin.Audit;
-using ODC.Web.Features.Admin.Users;
-using ODC.Web.Features.Structure.Units;
+using ODC.Web.Modules.People.Audit;
+using ODC.Web.Modules.People.Structure.Units;
+using ODC.Web.Modules.People.Users;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Audit;
 using ODC.Web.Shared.Domain.Users;

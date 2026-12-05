@@ -40,11 +40,11 @@ public sealed class TenancyArchitectureTests
     }
 
     [Fact]
-    public void Features_know_neither_connections_nor_the_secrets_of_databases_and_files()
+    public void Modules_know_neither_connections_nor_the_secrets_of_databases_and_files()
     {
         string[] forbidden = ["NpgsqlConnection", "OrganizationDatabases", "OrganizationDatabaseAdmin", "OrganizationSecrets", "FileKeys", "EncryptedFile"];
         var violations = Sources()
-            .Where(static f => f.Relative.StartsWith("Features", StringComparison.Ordinal))
+            .Where(static f => f.Relative.StartsWith("Modules", StringComparison.Ordinal))
             .SelectMany(f => f.Lines.Where(l => forbidden.Any(word => l.Contains(word, StringComparison.Ordinal))).Select(l => $"{f.Relative}: {l.Trim()}"))
             .ToList();
 

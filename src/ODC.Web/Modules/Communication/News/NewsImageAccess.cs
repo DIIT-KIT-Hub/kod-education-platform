@@ -1,0 +1,49 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Web.Infrastructure.Persistence;
+using ODC.Web.Infrastructure.Tenancy;
+using ODC.Web.Shared.Domain.Access;
+using ODC.Web.Shared.Identity;
+using ODC.Web.Shared.Media;
+
+namespace ODC.Web.Modules.Communication.News;
+
+/// <summary>
+/// Answers who may see a news image by the rules of its article, read in the organization that holds it with the
+/// person's own access there: a published article for those who read news there (a guest only the news of the whole
+/// cabinet), a draft for those who manage it.
+/// </summary>
+/// <param name="master">The master database (the registry of organizations).</param>
+/// <param name="schema">The schema an organization's database must have.</param>
+/// <param name="across">Runs work in another organization.</param>
+internal sealed class NewsImageAccess(MasterDbContext master, OrganizationSchema schema, IAcrossOrganizations across) : INewsImageAccess
+{
+    /// <inheritdoc />
+    public async Task<bool> MaySeeAsync(Guid articleId, Guid organizationId, CancellationToken cancellationToken)
+    {
+        var organization = await master.Organizations.AsNoTracking().FirstOrDefaultAsync(o => o.Id == organizationId, cancellationToken);
+        if (organization is not { IsActive: true } || !schema.IsCurrent(organization))
+        {
+            return false;
+        }
+
+        var visible = false;
+        await across.RunInAsync(organization, async services =>
+        {
+            if (!services.GetRequiredService<ICurrentUser>().Has(Permissions.News.View))
+            {
+                return;
+            }
+
+            var article = await services.GetRequiredService<OrganizationDbContext>().NewsArticles.AsNoTracking().FirstOrDefaultAsync(a => a.Id == articleId, cancellationToken);
+            if (article is null || (services.GetRequiredService<OrganizationContext>().Access == OrganizationAccess.Guest && article.OrganizationId is not null))
+            {
+                return;
+            }
+
+            var desk = services.GetRequiredService<NewsDesk>();
+            visible = article.IsPublished || NewsDesk.CanManage(article, await desk.ManageScopeAsync(cancellationToken));
+        });
+
+        return visible;
+    }
+}

@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.SignalR;
-using ODC.Web.Features.Chats;
+using ODC.Web.Modules.Communication.Chats;
 
 namespace ODC.Web.Realtime;
 

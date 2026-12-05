@@ -1,8 +1,9 @@
 using ODC.UnitTests.Infrastructure;
-using ODC.Web.Features.Admin.Users;
-using ODC.Web.Features.News;
-using ODC.Web.Features.News.Domain;
-using ODC.Web.Features.Structure.Units;
+using ODC.Web.Modules.Communication.News;
+using ODC.Web.Modules.Communication.News.Domain;
+using ODC.Web.Modules.People.Contracts;
+using ODC.Web.Modules.People.Structure.Units;
+using ODC.Web.Modules.People.Users;
 using ODC.Web.Shared.Access;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Users;

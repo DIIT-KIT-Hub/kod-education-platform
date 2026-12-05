@@ -1,6 +1,6 @@
-using ODC.Web.Features.Documents.Domain;
-using ODC.Web.Features.Media;
-using ODC.Web.Features.Signing;
+using ODC.Web.Modules.Communication.Media;
+using ODC.Web.Modules.Documents.Domain;
+using ODC.Web.Modules.Documents.Signing;
 using ODC.Web.Shared.Domain.Audit;
 using ODC.Web.Shared.Domain.Users;
 using ODC.Web.Shared.Files;

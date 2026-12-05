@@ -1,7 +1,7 @@
 using System.Text;
 using ODC.UnitTests.Infrastructure;
-using ODC.Web.Features.Documents;
-using ODC.Web.Features.Documents.Domain;
+using ODC.Web.Modules.Documents;
+using ODC.Web.Modules.Documents.Domain;
 using ODC.Web.Shared.Domain.Users;
 using ODC.Web.Shared.Files;
 

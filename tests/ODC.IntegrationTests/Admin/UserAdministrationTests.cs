@@ -1,7 +1,6 @@
 using System.Net;
 using ODC.IntegrationTests.Clients;
 using ODC.IntegrationTests.Hosting;
-using ODC.Web.Features.Admin.Users;
 using ODC.Web.Shared.Domain.Access;
 
 namespace ODC.IntegrationTests.Admin;

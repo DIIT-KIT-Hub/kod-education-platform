@@ -1,7 +1,7 @@
 using ODC.UnitTests.Infrastructure;
-using ODC.Web.Features.Admin.Users;
-using ODC.Web.Features.Chats;
-using ODC.Web.Features.Chats.Domain;
+using ODC.Web.Modules.Communication.Chats;
+using ODC.Web.Modules.Communication.Chats.Domain;
+using ODC.Web.Modules.People.Users;
 using ODC.Web.Shared.Files;
 using ODC.Web.Shared.Kernel;
 

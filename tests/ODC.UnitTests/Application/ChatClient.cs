@@ -1,5 +1,4 @@
-using ODC.Web.Features.Chats;
-using ODC.Web.Features.News.Domain;
+using ODC.Web.Modules.Communication.Chats;
 using ODC.Web.Shared.Domain.Reactions;
 using ODC.Web.Shared.Files;
 using ODC.Web.Shared.Kernel;

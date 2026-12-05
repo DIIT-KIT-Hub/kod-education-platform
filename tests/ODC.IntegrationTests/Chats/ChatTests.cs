@@ -1,7 +1,7 @@
 using System.Net;
 using ODC.IntegrationTests.Clients;
 using ODC.IntegrationTests.Hosting;
-using ODC.Web.Features.Chats;
+using ODC.Web.Modules.Communication.Chats;
 
 namespace ODC.IntegrationTests.Chats;
 

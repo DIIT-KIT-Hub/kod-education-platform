@@ -3,9 +3,9 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using ODC.Web.Endpoints;
-using ODC.Web.Features;
 using ODC.Web.Hosting;
 using ODC.Web.Infrastructure;
+using ODC.Web.Modules;
 
 namespace ODC.UnitTests.Architecture;
 

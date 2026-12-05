@@ -1,5 +1,5 @@
-using ODC.Web.Features.Admin.Audit;
-using ODC.Web.Features.Admin.Roles;
+using ODC.Web.Modules.People.Audit;
+using ODC.Web.Modules.People.Roles;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Audit;
 using ODC.Web.Shared.Kernel;

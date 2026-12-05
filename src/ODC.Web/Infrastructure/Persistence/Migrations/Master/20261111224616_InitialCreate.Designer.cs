@@ -130,7 +130,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Master
                     b.ToTable("user_tokens", (string)null);
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Auth.Activation.ActivationChallenge", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Identity.Auth.Activation.ActivationChallenge", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -190,7 +190,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Master
                     b.ToTable("activation_challenges", (string)null);
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.News.Domain.GeneralArticle", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.GeneralArticle", b =>
                 {
                     b.Property<Guid>("ArticleId")
                         .HasColumnType("uuid")
@@ -213,7 +213,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Master
                     b.ToTable("general_articles", (string)null);
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Tickets.Domain.Ticket", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.Tickets.Domain.Ticket", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -293,7 +293,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Master
                     b.ToTable("tickets", (string)null);
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Tickets.Domain.TicketAttachment", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.Tickets.Domain.TicketAttachment", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -358,7 +358,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Master
                     b.ToTable("ticket_attachments", (string)null);
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Tickets.Domain.TicketMessage", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.Tickets.Domain.TicketMessage", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -1057,7 +1057,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Master
                         .HasConstraintName("fk_user_tokens_users_user_id");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Auth.Activation.ActivationChallenge", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Identity.Auth.Activation.ActivationChallenge", b =>
                 {
                     b.HasOne("ODC.Web.Shared.Domain.Users.User", null)
                         .WithMany()
@@ -1066,7 +1066,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Master
                         .HasConstraintName("fk_activation_challenges_users_user_id");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.News.Domain.GeneralArticle", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.GeneralArticle", b =>
                 {
                     b.HasOne("ODC.Web.Shared.Domain.Tenancy.Organization", null)
                         .WithMany()
@@ -1076,7 +1076,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Master
                         .HasConstraintName("fk_general_articles_organizations_organization_id");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Tickets.Domain.Ticket", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.Tickets.Domain.Ticket", b =>
                 {
                     b.HasOne("ODC.Web.Shared.Domain.Users.User", "Assignee")
                         .WithMany()
@@ -1096,9 +1096,9 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Master
                     b.Navigation("Author");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Tickets.Domain.TicketAttachment", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.Tickets.Domain.TicketAttachment", b =>
                 {
-                    b.HasOne("ODC.Web.Features.Tickets.Domain.TicketMessage", null)
+                    b.HasOne("ODC.Web.Modules.Communication.Tickets.Domain.TicketMessage", null)
                         .WithMany("Attachments")
                         .HasForeignKey("MessageId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1106,7 +1106,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Master
                         .HasConstraintName("fk_ticket_attachments_ticket_messages_message_id");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Tickets.Domain.TicketMessage", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.Tickets.Domain.TicketMessage", b =>
                 {
                     b.HasOne("ODC.Web.Shared.Domain.Users.User", "Author")
                         .WithMany()
@@ -1115,7 +1115,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Master
                         .IsRequired()
                         .HasConstraintName("fk_ticket_messages_users_author_id");
 
-                    b.HasOne("ODC.Web.Features.Tickets.Domain.Ticket", null)
+                    b.HasOne("ODC.Web.Modules.Communication.Tickets.Domain.Ticket", null)
                         .WithMany()
                         .HasForeignKey("TicketId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1188,7 +1188,7 @@ namespace ODC.Web.Infrastructure.Persistence.Migrations.Master
                         .HasConstraintName("fk_users_media_files_photo_id");
                 });
 
-            modelBuilder.Entity("ODC.Web.Features.Tickets.Domain.TicketMessage", b =>
+            modelBuilder.Entity("ODC.Web.Modules.Communication.Tickets.Domain.TicketMessage", b =>
                 {
                     b.Navigation("Attachments");
                 });

@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Web.Features.Chats.Domain;
-using ODC.Web.Features.Documents.Domain;
-using ODC.Web.Features.News.Domain;
-using ODC.Web.Features.Notifications.Domain;
-using ODC.Web.Features.Tickets.Domain;
+using ODC.Web.Modules.Communication.Contracts;
+using ODC.Web.Modules.Communication.News.Domain;
+using ODC.Web.Modules.Communication.Tickets.Domain;
+using ODC.Web.Modules.Documents.Domain;
+using ODC.Web.Modules.Notifications.Domain;
 using ODC.Web.Shared.Domain.Media;
 using ODC.Web.Shared.Domain.Reactions;
 using ODC.Web.Shared.Kernel;

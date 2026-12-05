@@ -1,8 +1,9 @@
 using System.Net;
 using ODC.IntegrationTests.Clients;
 using ODC.IntegrationTests.Hosting;
-using ODC.Web.Features.Tickets;
-using ODC.Web.Features.Tickets.Domain;
+using ODC.Web.Modules.Communication.Contracts;
+using ODC.Web.Modules.Communication.Tickets;
+using ODC.Web.Modules.Communication.Tickets.Domain;
 using ODC.Web.Shared.Paging;
 
 namespace ODC.IntegrationTests.Tickets;

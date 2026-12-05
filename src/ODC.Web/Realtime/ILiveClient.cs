@@ -1,5 +1,5 @@
-using ODC.Web.Features.Chats;
-using ODC.Web.Features.Notifications;
+using ODC.Web.Modules.Communication.Chats;
+using ODC.Web.Modules.Notifications;
 using ODC.Web.Shared.Models;
 
 namespace ODC.Web.Realtime;
