@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { sendLive } from "@/shared/realtime/fakeLive";
 import { renderPage } from "@/test/render";
@@ -126,5 +126,136 @@ describe("Composer", () => {
         expect(await screen.findByText("Чат закрито.")).toBeInTheDocument();
         const thread = page.queryClient.getQueryData<ReturnType<typeof makeMessagePage>>(["chats", "thread", chatId]);
         expect(thread?.messages.map((message) => message.text)).toContain("Не дійде");
+    });
+
+    it("sends with Enter, keeps Shift+Enter as a new line and sends with Ctrl+Enter while formatting", async () => {
+        const calls = mockApi("post", "/api/v1/chats/{id}/messages", makeMessage(1));
+        const page = renderComposer();
+
+        await page.user.click(editor());
+        await page.user.keyboard("Рядок{Shift>}{Enter}{/Shift}");
+        expect(calls).toHaveLength(0);
+        await page.user.keyboard("{Enter}");
+        await waitFor(() => expect(calls).toHaveLength(1));
+
+        await page.user.click(screen.getByRole("button", { name: "Форматування" }));
+        expect(screen.getByText("Ctrl+Enter — надіслати, Enter — новий рядок")).toBeInTheDocument();
+        await page.user.click(editor());
+        await page.user.keyboard("Перший{Enter}Другий");
+        expect(calls).toHaveLength(1);
+        await page.user.keyboard("{Control>}{Enter}{/Control}");
+        await waitFor(() => expect(calls).toHaveLength(2));
+        expect((calls[1]?.body as FormData).get("body")).toMatch(/<p>Перший<\/p><p>Другий<\/p>$/);
+
+        await page.user.click(screen.getByRole("button", { name: "Сховати форматування" }));
+        expect(screen.queryByRole("toolbar", { name: "Форматування" })).not.toBeInTheDocument();
+    });
+
+    it("formats the text with the bar", async () => {
+        const calls = mockApi("post", "/api/v1/chats/{id}/messages", makeMessage(1));
+        const page = renderComposer();
+        await page.user.click(screen.getByRole("button", { name: "Форматування" }));
+        const bar = screen.getByRole("toolbar", { name: "Форматування" });
+
+        await page.user.click(editor());
+        await page.user.keyboard("Важливо{Control>}a{/Control}");
+        // Inline code takes every other mark away, so it goes on and off first.
+        await page.user.click(within(bar).getByRole("button", { name: "Код у рядку" }));
+        expect(within(bar).getByRole("button", { name: "Код у рядку" })).toHaveAttribute("aria-pressed", "true");
+        await page.user.click(within(bar).getByRole("button", { name: "Код у рядку" }));
+        for (const name of ["Жирний", "Курсив", "Підкреслений", "Закреслений"]) {
+            await page.user.click(within(bar).getByRole("button", { name }));
+            expect(within(bar).getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+        }
+        await page.user.click(within(bar).getByRole("button", { name: "Маркований список" }));
+        await page.user.keyboard("{Control>}{Enter}{/Control}");
+
+        await waitFor(() => expect(calls).toHaveLength(1));
+        const body = String((calls[0]?.body as FormData).get("body"));
+        expect(body).toMatch(/^<ul><li><p><strong><em><s><u>Важливо<\/u><\/s><\/em><\/strong><\/p><\/li><\/ul>/);
+
+        // The blocks, each on an empty editor.
+        for (const [name, element] of [
+            ["Нумерований список", "ol"],
+            ["Цитата", "blockquote"],
+            ["Блок коду", "pre"],
+        ] as const) {
+            await page.user.click(editor());
+            await page.user.keyboard("{Control>}a{/Control}{Backspace}");
+            await page.user.click(within(bar).getByRole("button", { name }));
+            expect(editor().querySelector(element)).not.toBeNull();
+        }
+    });
+
+    it("adds a link to the selected text, completes its address and takes it away again", async () => {
+        const page = renderComposer();
+        await page.user.click(screen.getByRole("button", { name: "Форматування" }));
+        await page.user.click(editor());
+        await page.user.keyboard("Сайт{Control>}a{/Control}");
+
+        await page.user.click(screen.getByRole("button", { name: "Посилання" }));
+        await page.user.click(screen.getByRole("button", { name: "Скасувати" }));
+        expect(screen.queryByRole("textbox", { name: "Адреса посилання" })).not.toBeInTheDocument();
+
+        await page.user.click(screen.getByRole("button", { name: "Посилання" }));
+        await page.user.type(screen.getByRole("textbox", { name: "Адреса посилання" }), "example.com");
+        await page.user.click(screen.getByRole("button", { name: "Додати" }));
+        expect(editor().querySelector("a")).toHaveAttribute("href", "https://example.com");
+        expect(screen.queryByRole("textbox", { name: "Адреса посилання" })).not.toBeInTheDocument();
+
+        // An address with its scheme stays as it is; an empty one removes the link.
+        await page.user.click(screen.getByRole("button", { name: "Прибрати посилання" }));
+        expect(editor().querySelector("a")).toBeNull();
+        await page.user.keyboard("{Control>}a{/Control}");
+        await page.user.click(screen.getByRole("button", { name: "Посилання" }));
+        await page.user.type(screen.getByRole("textbox", { name: "Адреса посилання" }), "mailto:info@odc.local{Enter}");
+        expect(editor().querySelector("a")).toHaveAttribute("href", "mailto:info@odc.local");
+        await page.user.keyboard("{Control>}a{/Control}");
+        await page.user.click(screen.getByRole("button", { name: "Прибрати посилання" }));
+        await page.user.click(screen.getByRole("button", { name: "Посилання" }));
+        await page.user.click(screen.getByRole("button", { name: "Додати" }));
+        expect(editor().querySelector("a")).toBeNull();
+    });
+
+    it("takes files pasted into the editor", async () => {
+        renderComposer();
+
+        // (A drop needs the editor to place it by coordinates, which happy-dom cannot lay out.)
+        fireEvent.paste(editor(), { clipboardData: { files: [makeFile("paste.pdf")], getData: () => "", types: ["Files"] } });
+        expect(await screen.findByText("paste.pdf")).toBeInTheDocument();
+        expect(screen.getByRole("list", { name: "Вкладення" }).children).toHaveLength(1);
+    });
+
+    it("edits a message: saves the new text, keeps an empty one from being saved and reports a failure", async () => {
+        const save = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(undefined);
+        const cancel = vi.fn();
+        const page = renderPage(<Composer chatId={chatId} editing={{ html: "<p>Старий текст</p>", save, cancel }} />, {
+            path: "/chats/:chatId",
+            url: `/chats/${chatId}`,
+            user: me,
+        });
+        expect(editor()).toHaveTextContent("Старий текст");
+        expect(fileInput()).toBeNull();
+        expect(screen.queryByRole("button", { name: "Додати файли" })).not.toBeInTheDocument();
+
+        // Files are not added to an edited message.
+        fireEvent.paste(editor(), { clipboardData: { files: [makeFile("paste.pdf")], getData: () => "", types: ["Files"] } });
+        expect(screen.queryByText("paste.pdf")).not.toBeInTheDocument();
+
+        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+        expect(await screen.findByText("Не вдалося зберегти повідомлення.")).toBeInTheDocument();
+        await page.user.click(editor());
+        await page.user.keyboard("{Enter}");
+        await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+        expect(save).toHaveBeenLastCalledWith(expect.stringContaining("Старий текст"));
+
+        await page.user.click(editor());
+        await page.user.keyboard("{Control>}a{/Control}{Backspace}");
+        expect(screen.getByRole("button", { name: "Зберегти" })).toBeDisabled();
+        await page.user.keyboard("{Enter}");
+        expect(save).toHaveBeenCalledTimes(2);
+
+        await page.user.click(screen.getByRole("button", { name: "Скасувати" }));
+        expect(cancel).toHaveBeenCalledOnce();
     });
 });

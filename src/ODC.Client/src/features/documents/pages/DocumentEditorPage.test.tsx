@@ -1,0 +1,204 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import type { Schemas } from "@/test/factories";
+import { navigatedTo, renderPage } from "@/test/render";
+import { mockApi, problem } from "@/test/server";
+import { DocumentEditorPage } from "./DocumentEditorPage";
+
+/** A unit the author registers documents in. */
+const unit: Schemas["UnitOption"] = { id: "unit-1", name: "Відділ кадрів", code: "HR", isOrganization: false, depth: 1 };
+
+/** Another unit of the author. */
+const otherUnit: Schemas["UnitOption"] = { id: "unit-2", name: "Бухгалтерія", code: "ACC", isOrganization: false, depth: 1 };
+
+/**
+ * A person found for the signing route.
+ * @param id The identifier.
+ * @param fullName The name.
+ * @returns The person.
+ */
+function person(id: string, fullName: string): Schemas["UserLookupItem"] {
+    return { id, fullName, email: `${id}@example.com`, position: "Директор", photoId: null };
+}
+
+/** A rejected document with two signers, one of whom signed the current file. */
+const rejected: Schemas["DocumentEditModel"] = {
+    id: "doc-1",
+    registrationNumber: "2026-0007",
+    title: "Наказ про відпустки",
+    description: "Графік на рік",
+    kind: "Order",
+    status: "Rejected",
+    unit,
+    signingMode: "Sequential",
+    signers: [person("u-1", "Ірина Коваль"), person("u-2", "Петро Шевчук")],
+    file: { fileName: "nakaz.pdf", contentType: "application/pdf", size: 2048, sha256: "aa", isPdf: true },
+    signedBy: ["u-1"],
+};
+
+/**
+ * Renders the editor of a new document.
+ * @param units The units of the author.
+ * @returns The page.
+ */
+function renderNew(units: Schemas["UnitOption"][] = [unit]) {
+    mockApi("get", "/api/v1/documents/author-units", units);
+    return renderPage(<DocumentEditorPage />, { path: "/documents/new", url: "/documents/new" });
+}
+
+/**
+ * Renders the editor of an existing document.
+ * @param answer The answer of the edit model.
+ * @returns The page.
+ */
+function renderExisting(answer: Schemas["DocumentEditModel"] | Response) {
+    mockApi("get", "/api/v1/documents/author-units", [unit]);
+    mockApi("get", "/api/v1/documents/{id}/edit", () => (answer instanceof Response ? answer : Response.json(answer)));
+    return renderPage(<DocumentEditorPage />, { path: "/documents/:id/edit", url: "/documents/doc-1/edit" });
+}
+
+/**
+ * The hidden file input of the drop zone.
+ * @returns The input.
+ */
+function fileInput(): HTMLInputElement {
+    return document.querySelector('input[type="file"]') as HTMLInputElement;
+}
+
+/**
+ * Finds a person through the search field and adds them to the route.
+ * @param page The rendered page.
+ * @param name The name shown in the results.
+ */
+async function addSigner(page: ReturnType<typeof renderPage>, name: string): Promise<void> {
+    await page.user.type(screen.getByRole("searchbox", { name: "Прізвище, ім'я або e-mail" }), "Ір");
+    await page.user.click(await screen.findByRole("button", { name: new RegExp(name) }));
+}
+
+describe("DocumentEditorPage", () => {
+    it("creates a document with its file and route and sends it to signing", async () => {
+        const created = mockApi("post", "/api/v1/documents", { id: "doc-9" });
+        const searched = mockApi("get", "/api/v1/documents/signers", [person("u-1", "Ірина Коваль")]);
+        const page = renderNew();
+
+        expect(await screen.findByRole("heading", { name: "Новий документ" })).toBeInTheDocument();
+        expect(screen.getByText("Підписантів ще немає")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Створити й надіслати на підпис" })).toBeDisabled();
+
+        await page.user.upload(fileInput(), new File(["%PDF"], "Grafik.pdf", { type: "application/pdf" }));
+        expect(screen.getByRole("textbox", { name: /Назва/ })).toHaveValue("Grafik");
+        await addSigner(page, "Ірина Коваль");
+        expect(searched[0]?.query.get("term")).toBe("Ір");
+        await page.user.click(screen.getByRole("button", { name: "Створити й надіслати на підпис" }));
+
+        expect(await screen.findByText("Документ створено й надіслано на підпис")).toBeInTheDocument();
+        expect(await navigatedTo()).toBe("/documents/doc-9");
+        const form = created[0]?.body as FormData;
+        expect(form.get("title")).toBe("Grafik");
+        expect(form.get("kind")).toBe("Memo");
+        expect(form.get("organizationUnitId")).toBe("unit-1");
+        expect(form.get("signingMode")).toBe("Sequential");
+        expect(form.getAll("signerIds")).toEqual(["u-1"]);
+        expect(form.get("submit")).toBe("true");
+        expect((form.get("file") as File).name).toBe("Grafik.pdf");
+        expect(created[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
+    });
+
+    it("asks for a file, a title and a unit and refuses files it cannot register", async () => {
+        const created = mockApi("post", "/api/v1/documents", { id: "doc-9" });
+        const page = renderNew([unit, otherUnit]);
+        await screen.findByRole("heading", { name: "Новий документ" });
+
+        await page.user.click(screen.getByRole("button", { name: "Зберегти чернетку" }));
+        expect(await screen.findByText("Вкажіть назву документа.")).toBeInTheDocument();
+        expect(screen.getByText("Оберіть підрозділ.")).toBeInTheDocument();
+
+        await page.user.type(screen.getByRole("textbox", { name: /Назва/ }), "Службова записка");
+        const combobox = screen.getByRole("combobox", { name: /Підрозділ/ });
+        await page.user.click(combobox);
+        await page.user.click(
+            within(document.getElementById(combobox.getAttribute("aria-controls") ?? "") as HTMLElement).getByRole("option", {
+                name: "Бухгалтерія",
+            }),
+        );
+        await page.user.click(screen.getByRole("button", { name: "Зберегти чернетку" }));
+        expect(await screen.findByText("Оберіть файл документа.")).toBeInTheDocument();
+
+        fireEvent.change(fileInput(), { target: { files: [new File(["MZ"], "setup.exe")] } });
+        expect(await screen.findByText("Цей тип файлу не підтримується.")).toBeInTheDocument();
+        const large = new File(["x"], "big.pdf");
+        Object.defineProperty(large, "size", { value: 26 * 1024 * 1024 });
+        fireEvent.change(fileInput(), { target: { files: [large] } });
+        expect(await screen.findByText("Розмір файлу не може перевищувати 25 МБ.")).toBeInTheDocument();
+        expect(created).toHaveLength(0);
+    });
+
+    it("saves a draft without signers and shows why the server refused one", async () => {
+        let attempt = 0;
+        const created = mockApi("post", "/api/v1/documents", () =>
+            ++attempt === 1 ? problem(400, "validation", "Назва вже зайнята.") : Response.json({ id: "doc-3" }),
+        );
+        const page = renderNew();
+        await screen.findByRole("heading", { name: "Новий документ" });
+        await page.user.upload(fileInput(), new File(["text"], "notes.txt", { type: "text/plain" }));
+
+        await page.user.click(screen.getByRole("button", { name: "Зберегти чернетку" }));
+        expect(await screen.findByText("Назва вже зайнята.")).toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Зберегти чернетку" }));
+
+        expect(await screen.findByText("Чернетку збережено")).toBeInTheDocument();
+        expect(await navigatedTo()).toBe("/documents/doc-3");
+        expect((created[1]?.body as FormData).get("submit")).toBe("false");
+    });
+
+    it("changes a rejected document: kept signatures, a new order and the signatures a change annuls", async () => {
+        const updated = mockApi("put", "/api/v1/documents/{id}", 204);
+        const page = renderExisting(rejected);
+
+        expect(await screen.findByRole("heading", { name: "Редагування документа" })).toBeInTheDocument();
+        expect(screen.getByText("Документ відхилено")).toBeInTheDocument();
+        expect(screen.getByText("Поточний файл · 2 КБ")).toBeInTheDocument();
+        expect(screen.getByRole("textbox", { name: /Назва/ })).toHaveValue("Наказ про відпустки");
+        expect(screen.getAllByText("Підпис збережеться")).toHaveLength(1);
+
+        // The signer who signed moves down; then is taken off the route, so their signature goes.
+        await page.user.click(screen.getAllByRole("button", { name: "Нижче" })[0] as HTMLElement);
+        const route = (screen.getAllByRole("button", { name: "Вище" })[0] as HTMLElement).closest("ol") as HTMLElement;
+        expect(within(route).getAllByRole("listitem")[0]).toHaveTextContent("Петро Шевчук");
+        await page.user.click(screen.getAllByRole("button", { name: "Прибрати" })[1] as HTMLElement);
+        expect(screen.getByText("Частину підписів буде анульовано")).toBeInTheDocument();
+        expect(screen.getByText(/Підписи тих, кого Ви прибрали з маршруту \(1\)/)).toBeInTheDocument();
+
+        await page.user.click(screen.getByRole("button", { name: "Зберегти й надіслати на підпис" }));
+        expect(await screen.findByText("Зміни збережено, документ надіслано на підписання")).toBeInTheDocument();
+        expect(await navigatedTo()).toBe("/documents/doc-1");
+        const form = updated[0]?.body as FormData;
+        expect(form.getAll("signerIds")).toEqual(["u-2"]);
+        expect(form.get("kind")).toBe("Order");
+        expect(form.get("file")).toBeNull();
+    });
+
+    it("warns that a new file annuls every signature and keeps none", async () => {
+        const updated = mockApi("put", "/api/v1/documents/{id}", 204);
+        const page = renderExisting(rejected);
+        await screen.findByRole("heading", { name: "Редагування документа" });
+
+        await page.user.upload(fileInput(), new File(["%PDF-2"], "nakaz-2.pdf", { type: "application/pdf" }));
+        expect(screen.getByText("nakaz-2.pdf")).toBeInTheDocument();
+        expect(screen.getByText(/Після збереження 1 підпис буде анульовано/)).toBeInTheDocument();
+        expect(screen.queryByText("Підпис збережеться")).not.toBeInTheDocument();
+
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
+        expect(await screen.findByText("Зміни збережено")).toBeInTheDocument();
+        await waitFor(() => expect((updated[0]?.body as FormData).get("submit")).toBe("false"));
+        expect(((updated[0]?.body as FormData).get("file") as File).name).toBe("nakaz-2.pdf");
+    });
+
+    it("says when a document cannot be changed", async () => {
+        renderExisting(problem(404, "not_found", "Документ не знайдено."));
+
+        expect(await screen.findByText("Документ не можна змінити")).toBeInTheDocument();
+        expect(screen.getByText("Документ не знайдено.")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "До документа" })).toHaveAttribute("href", "/documents/doc-1");
+    });
+});

@@ -1,0 +1,242 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setAntiforgeryToken } from "@/shared/api/client";
+import { SigningClient, SigningError } from "./client";
+
+/**
+ * A message the page posted to the worker.
+ */
+interface Posted {
+    /** The call number. */
+    readonly id: number;
+    /** The command. */
+    readonly cmd: string;
+    /** Its parameters. */
+    readonly params: Record<string, unknown>;
+    /** The buffers handed over. */
+    readonly transfer: readonly Transferable[];
+}
+
+/**
+ * Stands in for the Web Worker: records what it is sent and answers when the test says so.
+ */
+class FakeWorker {
+    /** Every worker started, oldest first. */
+    static started: FakeWorker[] = [];
+
+    /** The messages posted to this worker. */
+    readonly posted: Posted[] = [];
+
+    /** Whether the page ended it. */
+    terminated = false;
+
+    /** The page's reply handler. */
+    onmessage: ((event: MessageEvent) => void) | null = null;
+
+    /** The page's error handler. */
+    onerror: ((event: { preventDefault: () => void }) => void) | null = null;
+
+    /**
+     * Starts the worker.
+     * @param url The script.
+     * @param options The worker's options.
+     */
+    constructor(
+        readonly url: URL,
+        readonly options: WorkerOptions,
+    ) {
+        FakeWorker.started.push(this);
+    }
+
+    /**
+     * Receives a message of the page.
+     * @param message The message.
+     * @param transfer The buffers handed over.
+     */
+    postMessage(message: Omit<Posted, "transfer">, transfer: Transferable[] = []): void {
+        this.posted.push({ ...message, transfer });
+    }
+
+    /**
+     * Ends the worker.
+     */
+    terminate(): void {
+        this.terminated = true;
+    }
+
+    /**
+     * Answers a call as the worker does.
+     * @param reply The reply.
+     */
+    reply(reply: { id: number; result?: unknown; error?: { code: number; message: string; args?: (string | number)[] } }): void {
+        this.onmessage?.({ data: reply } as MessageEvent);
+    }
+
+    /**
+     * The newest call.
+     * @returns The posted message.
+     */
+    last(): Posted {
+        const message = this.posted.at(-1);
+        if (!message) {
+            throw new Error("Nothing posted.");
+        }
+
+        return message;
+    }
+}
+
+/**
+ * The worker the client started last.
+ * @returns The worker.
+ */
+function worker(): FakeWorker {
+    const started = FakeWorker.started.at(-1);
+    if (!started) {
+        throw new Error("No worker.");
+    }
+
+    return started;
+}
+
+/**
+ * Starts a client and lets its worker load the library.
+ * @returns The client.
+ */
+async function started(): Promise<SigningClient> {
+    const client = new SigningClient();
+    const ready = client.init();
+    worker().reply({ id: worker().last().id, result: { providers: ["АЦСК"] } });
+    await ready;
+    return client;
+}
+
+beforeEach(() => {
+    FakeWorker.started = [];
+    vi.stubGlobal("Worker", FakeWorker);
+});
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+    setAntiforgeryToken("");
+});
+
+describe("SigningClient", () => {
+    it("starts one worker with the library, the relay and the trust list of this site", async () => {
+        setAntiforgeryToken("token-1");
+        const client = new SigningClient();
+
+        const ready = client.init();
+        expect(client.init()).toBe(ready);
+        expect(FakeWorker.started).toHaveLength(1);
+        expect(worker().options).toEqual({ name: "eusign" });
+        const { cmd, params } = worker().last();
+        expect(cmd).toBe("init");
+        expect(params).toEqual({
+            scripts: [
+                `${window.location.origin}/lib/eusign/euscpt.js`,
+                `${window.location.origin}/lib/eusign/euscpm.js`,
+                `${window.location.origin}/lib/eusign/euscp.ex.js`,
+            ],
+            proxy: `${window.location.origin}/api/v1/eusign/proxy`,
+            casUrl: `${window.location.origin}/api/v1/eusign/providers`,
+            certificatesUrl: `${window.location.origin}/api/v1/eusign/certificates`,
+            language: "uk",
+            antiforgery: "token-1",
+        });
+
+        worker().reply({ id: worker().last().id, result: { providers: ["АЦСК"] } });
+        await expect(ready).resolves.toEqual({ providers: ["АЦСК"] });
+    });
+
+    it("hands the key, the files and the signed version to the worker and returns its answers", async () => {
+        const client = await started();
+        const key = new ArrayBuffer(4);
+        const certificate = new ArrayBuffer(2);
+
+        const owner = client.readKey("Key-6.dat", key, "секрет", -1, [certificate]);
+        expect(worker().last()).toMatchObject({ cmd: "readKey", params: { fileName: "Key-6.dat", password: "секрет", provider: -1 } });
+        expect(worker().last().transfer).toEqual([key, certificate]);
+        worker().reply({ id: worker().last().id, result: { fullName: "Тарас" } });
+        await expect(owner).resolves.toEqual({ fullName: "Тарас" });
+
+        const file = { name: "a.pdf", data: new ArrayBuffer(3) };
+        const signed = client.sign("PAdES", "Enveloped", "B-T", [file], { data: new ArrayBuffer(1), signatures: 1 });
+        expect(worker().last()).toMatchObject({
+            cmd: "sign",
+            params: { format: "PAdES", packaging: "Enveloped", level: "B-T", files: [file] },
+        });
+        worker().reply({ id: worker().last().id, result: { signature: new Uint8Array([1]), signedAt: "2026-12-01T10:00:00Z" } });
+        await expect(signed).resolves.toMatchObject({ signedAt: "2026-12-01T10:00:00Z" });
+
+        const verified = client.verify([file]);
+        expect(worker().last()).toMatchObject({ cmd: "verify", params: { files: [file] } });
+        expect(worker().last().transfer).toEqual([file.data]);
+        worker().reply({ id: worker().last().id, result: { format: "PAdES" } });
+        await expect(verified).resolves.toEqual({ format: "PAdES" });
+
+        const reset = client.resetKey();
+        expect(worker().last().cmd).toBe("reset");
+        worker().reply({ id: worker().last().id, result: null });
+        await expect(reset).resolves.toBeUndefined();
+
+        // A reply to a call that is no longer waiting changes nothing.
+        worker().reply({ id: 999, result: "late" });
+    });
+
+    it("translates the worker's own messages and shows the library's as they are", async () => {
+        const client = await started();
+
+        const wrongPassword = client.readKey("k.dat", new ArrayBuffer(1), "x", 0, []);
+        worker().reply({ id: worker().last().id, error: { code: 24, message: "Неправильний пароль або пошкоджений файл ключа." } });
+        await expect(wrongPassword).rejects.toEqual(new SigningError(24, "Неправильний пароль або пошкоджений файл ключа."));
+
+        const download = client.verify([]);
+        worker().reply({
+            id: worker().last().id,
+            error: { code: -1, message: "Не вдалося завантажити {0} ({1}).", args: ["euscp.js", 404] },
+        });
+        await expect(download).rejects.toThrow("Не вдалося завантажити euscp.js (404).");
+
+        const library = client.verify([]);
+        worker().reply({ id: worker().last().id, error: { code: 51, message: "Помилка ASN.1" } });
+        const error = (await library.catch((failure: unknown) => failure)) as SigningError;
+        expect(error).toBeInstanceOf(SigningError);
+        expect(error.code).toBe(51);
+        expect(error.message).toBe("Помилка ASN.1");
+        expect(error.name).toBe("SigningError");
+    });
+
+    it("starts afresh after a failed start and refuses calls without a worker", async () => {
+        const client = new SigningClient();
+        await expect(client.readKey("k.dat", new ArrayBuffer(1), "x", 0, [])).rejects.toThrow("Бібліотеку підпису не запущено.");
+        await expect(client.resetKey()).resolves.toBeUndefined();
+
+        const first = client.init();
+        const failed = worker();
+        failed.reply({ id: failed.last().id, error: { code: -1, message: "Невідома помилка бібліотеки підпису." } });
+        await expect(first).rejects.toThrow("Невідома помилка бібліотеки підпису.");
+        await Promise.resolve();
+        expect(failed.terminated).toBe(true);
+
+        const second = client.init();
+        expect(FakeWorker.started).toHaveLength(2);
+        expect(second).not.toBe(first);
+    });
+
+    it("fails every waiting call when the worker cannot load or the page lets it go", async () => {
+        const client = new SigningClient();
+        const ready = client.init();
+        const preventDefault = vi.fn();
+        worker().onerror?.({ preventDefault });
+        await expect(ready).rejects.toThrow("Не вдалося завантажити бібліотеку підпису.");
+        expect(preventDefault).toHaveBeenCalledOnce();
+
+        const other = await started();
+        const signing = other.sign("CAdES", "Detached", "B-B", [], null);
+        const current = worker();
+        other.dispose();
+        await expect(signing).rejects.toThrow("Скасовано.");
+        expect(current.terminated).toBe(true);
+        await expect(other.resetKey()).resolves.toBeUndefined();
+    });
+});

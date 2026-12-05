@@ -1,11 +1,22 @@
-import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { makePage } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
-import { mockApi, problem, type RecordedRequest } from "@/test/server";
+import { json, mockApi, problem, type RecordedRequest } from "@/test/server";
 import { makeArticle, makeNewsItem } from "@/features/news/testing";
 import { NewsEditorPage } from "./NewsEditorPage";
 import { NewsManagePage } from "./NewsManagePage";
+
+// The browser's image decoding is not part of these tests: a photo is "shrunk" to itself.
+vi.mock("@/shared/lib/image", () => ({
+    imageAccept: "image/jpeg,image/png,image/webp,image/avif,image/gif",
+    /**
+     * Stands in for the shrinking of large photos.
+     * @param file The photo.
+     * @returns The same photo.
+     */
+    shrinkImage: (file: File) => Promise.resolve(file),
+}));
 
 /** The organizations whose news the user manages. */
 const organizations = [
@@ -220,6 +231,132 @@ describe("NewsEditorPage", () => {
         await page.user.click(await screen.findByRole("button", { name: "Зберегти" }));
 
         expect(await screen.findByText("Ви не керуєте новинами цієї організації.")).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Редагування публікації" })).toBeInTheDocument();
+    });
+
+    /**
+     * The file input of the cover (the editor's own input for photos in the text comes first).
+     * @returns The input.
+     */
+    function coverInput(): HTMLInputElement {
+        return Array.from(document.querySelectorAll<HTMLInputElement>('input[type="file"]')).at(-1) as HTMLInputElement;
+    }
+
+    /**
+     * A picture file.
+     * @param name The file name.
+     * @param size A size to pretend, in bytes.
+     * @returns The file.
+     */
+    function picture(name: string, size?: number): File {
+        const file = new File(["png"], name, { type: "image/png" });
+        if (size !== undefined) {
+            Object.defineProperty(file, "size", { value: size });
+        }
+
+        return file;
+    }
+
+    it("uploads the cover of a new article after it is created", async () => {
+        const created = mockApi("post", "/api/v1/news", { id: "n-9" });
+        const cover = mockApi("put", "/api/v1/news/{id}/cover");
+        const page = renderNew();
+
+        await page.user.type(await screen.findByRole("textbox", { name: /Заголовок/ }), "Новий корпус");
+        await page.user.type(screen.getByRole("textbox", { name: /Анонс/ }), "Відкриття");
+        await page.user.click(screen.getByRole("textbox", { name: "Текст новини" }));
+        await page.user.keyboard("Запрошуємо");
+        fireEvent.change(coverInput(), { target: { files: [picture("cover.png")] } });
+        expect(await screen.findByText("cover.png")).toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+
+        expect(await navigatedTo()).toBe("/news/manage");
+        expect(created).toHaveLength(1);
+        expect(cover).toHaveLength(1);
+        expect(cover[0]?.path).toBe("/api/v1/news/n-9/cover");
+        expect((cover[0]?.body as FormData).get("file")).toBeInstanceOf(File);
+        expect(((cover[0]?.body as FormData).get("file") as File).name).toBe("cover.png");
+        expect(cover[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
+    });
+
+    it("uploads the cover of an existing article after it is saved", async () => {
+        const updated = mockApi("put", "/api/v1/news/{id}");
+        const cover = mockApi("put", "/api/v1/news/{id}/cover");
+        const article = makeArticle({ canManage: true });
+        const page = renderExisting(article);
+
+        await screen.findByRole("heading", { name: "Редагування публікації" });
+        fireEvent.change(coverInput(), { target: { files: [picture("new.png")] } });
+        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+
+        expect(await navigatedTo()).toBe("/news/manage");
+        expect(updated).toHaveLength(1);
+        expect(cover[0]?.path).toBe(`/api/v1/news/${article.id}/cover`);
+        expect(((cover[0]?.body as FormData).get("file") as File).name).toBe("new.png");
+    });
+
+    it("refuses a cover larger than 15 MB", async () => {
+        const updated = mockApi("put", "/api/v1/news/{id}");
+        const cover = mockApi("put", "/api/v1/news/{id}/cover");
+        const page = renderExisting();
+
+        await screen.findByRole("heading", { name: "Редагування публікації" });
+        fireEvent.change(coverInput(), { target: { files: [picture("huge.png", 16 * 1024 * 1024)] } });
+
+        expect(await screen.findByText("Зображення не може бути більшим за 15 МБ.")).toBeInTheDocument();
+        expect(screen.queryByText("huge.png")).not.toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+        expect(await navigatedTo()).toBe("/news/manage");
+        expect(updated).toHaveLength(1);
+        expect(cover).toHaveLength(0);
+    });
+
+    it("asks to wait while a photo of the text is still uploading", async () => {
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        mockApi("post", "/api/v1/media", async () => {
+            await gate;
+            return json({ id: "m-1", url: "/media/m-1", thumbnailUrl: "/media/m-1/thumb", width: 10, height: 10, size: 1 });
+        });
+        const updated = mockApi("put", "/api/v1/news/{id}");
+        const page = renderExisting();
+
+        await screen.findByRole("heading", { name: "Редагування публікації" });
+        fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [picture("text.png")] } });
+        expect(await screen.findByText(/Завантаження фото… \(1\)/)).toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+
+        expect(await screen.findByText("Дочекайтеся, поки завантажаться фото.")).toBeInTheDocument();
+        expect(updated).toHaveLength(0);
+        release();
+        await waitFor(() => expect(screen.queryByText(/Завантаження фото…/)).not.toBeInTheDocument());
+    });
+
+    it("shows the current cover and removes it on request", async () => {
+        const updated = mockApi("put", "/api/v1/news/{id}");
+        const page = renderExisting(makeArticle({ canManage: true, coverImageUrl: "/media/cover-1" }));
+
+        await screen.findByRole("heading", { name: "Редагування публікації" });
+        expect(document.querySelector('img[src="/media/cover-1"]')).not.toBeNull();
+        await page.user.click(screen.getByRole("checkbox", { name: "Прибрати обкладинку" }));
+        expect(document.querySelector('img[src="/media/cover-1"]')).toBeNull();
+        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+
+        expect(await navigatedTo()).toBe("/news/manage");
+        expect(updated[0]?.body).toMatchObject({ removeCover: true });
+    });
+
+    it("reports a refused deletion and stays on the page", async () => {
+        mockApi("delete", "/api/v1/news/{id}", () => problem(403, "forbidden", "Видаляти цю новину заборонено."));
+        const page = renderExisting();
+
+        await page.user.click(await screen.findByRole("button", { name: "Видалити" }));
+        const dialog = (await screen.findByRole("heading", { name: "Видалити публікацію остаточно?" })).closest("dialog") as HTMLElement;
+        await page.user.click(within(dialog).getAllByRole("button", { name: "Видалити" }).at(-1) as HTMLElement);
+
+        expect(await screen.findByText("Видаляти цю новину заборонено.")).toBeInTheDocument();
         expect(screen.getByRole("heading", { name: "Редагування публікації" })).toBeInTheDocument();
     });
 });

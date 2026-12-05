@@ -1,0 +1,165 @@
+import { screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { renderPage } from "@/test/render";
+import { mockApi, problem } from "@/test/server";
+import { answerConfirm, clearToastsAfterEach, findToast, toastTone } from "@/features/admin/testing";
+import { OrganizationActionButtons, useOrganizationActions, type OrganizationTarget } from "./OrganizationActions";
+
+clearToastsAfterEach();
+
+/**
+ * An organization the actions work on.
+ * @param overrides The fields to change.
+ * @returns The organization.
+ */
+function makeTarget(overrides: Partial<OrganizationTarget> = {}): OrganizationTarget {
+    return { id: "o-2", code: "FUND", name: "Фонд", state: "Active", ownRoles: true, ...overrides };
+}
+
+/**
+ * The buttons and the deletion dialog of an organization.
+ * @param props The organization and the callback.
+ * @param props.organization The organization.
+ * @param props.onDeleted Called after a deletion.
+ * @returns The harness.
+ */
+function Harness({ organization, onDeleted }: { readonly organization: OrganizationTarget; readonly onDeleted?: () => void }) {
+    const actions = useOrganizationActions(onDeleted);
+    return (
+        <>
+            <OrganizationActionButtons organization={organization} actions={actions} />
+            {actions.dialog}
+        </>
+    );
+}
+
+/**
+ * The names of the buttons on the page.
+ * @returns The names.
+ */
+function buttons(): string[] {
+    return screen
+        .queryAllByRole("button", { hidden: true })
+        .filter((button) => !button.closest("dialog"))
+        .map((button) => button.textContent ?? "");
+}
+
+/**
+ * Opens the deletion dialog of the suspended organization and types its code.
+ * @param user The simulated user.
+ * @param code What to type.
+ * @returns The dialog.
+ */
+async function openDeletion(user: ReturnType<typeof renderPage>["user"], code: string): Promise<HTMLElement> {
+    await user.click(screen.getByRole("button", { name: "Видалити" }));
+    const dialog = (await screen.findByRole("heading", { name: "Видалити організацію назавжди?" })).closest("dialog") as HTMLElement;
+    if (code) {
+        await user.type(within(dialog).getByRole("textbox", { name: /Введіть код організації/ }), code);
+    }
+
+    return dialog;
+}
+
+describe("OrganizationActionButtons", () => {
+    it("offers suspension and new passwords for a working organization", () => {
+        renderPage(<Harness organization={makeTarget()} />);
+
+        expect(buttons()).toEqual(["Призупинити", "Нові паролі бази"]);
+    });
+
+    it("offers resuming, deletion and new passwords for a suspended one", () => {
+        renderPage(<Harness organization={makeTarget({ state: "Suspended" })} />);
+
+        expect(buttons()).toEqual(["Відновити", "Видалити", "Нові паролі бази"]);
+    });
+
+    it("leaves out the passwords of a database that uses the master account", () => {
+        renderPage(<Harness organization={makeTarget({ ownRoles: false })} />);
+
+        expect(buttons()).toEqual(["Призупинити"]);
+    });
+
+    it("offers nothing while an organization is being deleted or created without roles", () => {
+        const deleting = renderPage(<Harness organization={makeTarget({ state: "Deleting" })} />);
+        expect(buttons()).toEqual([]);
+        deleting.unmount();
+
+        renderPage(<Harness organization={makeTarget({ state: "Creating", ownRoles: false })} />);
+        expect(buttons()).toEqual([]);
+    });
+});
+
+describe("useOrganizationActions", () => {
+    it("suspends nothing when the confirmation is cancelled, and changes no passwords", async () => {
+        const suspended = mockApi("post", "/api/v1/organizations/{id}/suspend", 204);
+        const rotated = mockApi("post", "/api/v1/organizations/{id}/rotate-passwords", 204);
+        const page = renderPage(<Harness organization={makeTarget()} />);
+
+        await page.user.click(screen.getByRole("button", { name: "Призупинити" }));
+        await answerConfirm(page.user, "Скасувати");
+        await page.user.click(screen.getByRole("button", { name: "Нові паролі бази" }));
+        await answerConfirm(page.user, "Скасувати");
+
+        expect(suspended).toHaveLength(0);
+        expect(rotated).toHaveLength(0);
+    });
+
+    it("reports the refusal of a resume, and says in general words when a rotation fails without a message", async () => {
+        mockApi("post", "/api/v1/organizations/{id}/resume", () => problem(409, "not_ready", "База недоступна."));
+        mockApi("post", "/api/v1/organizations/{id}/rotate-passwords", () => problem(500, "error", ""));
+        const page = renderPage(<Harness organization={makeTarget({ state: "Suspended" })} />);
+
+        await page.user.click(screen.getByRole("button", { name: "Відновити" }));
+        expect(await toastTone("База недоступна.")).toBe("error");
+
+        await page.user.click(screen.getByRole("button", { name: "Нові паролі бази" }));
+        await answerConfirm(page.user, "Змінити паролі");
+        expect(await toastTone("Не вдалося виконати дію. Спробуйте ще раз.")).toBe("error");
+        expect(screen.getByRole("button", { name: "Нові паролі бази" })).toBeEnabled();
+    });
+
+    it("deletes after the code is typed in any case, tells the caller and closes the dialog", async () => {
+        const deleted = mockApi("delete", "/api/v1/organizations/{id}", 204);
+        const onDeleted = vi.fn();
+        const page = renderPage(<Harness organization={makeTarget({ state: "Suspended" })} onDeleted={onDeleted} />);
+
+        const dialog = await openDeletion(page.user, " fund");
+        await page.user.click(within(dialog).getByRole("button", { name: "Видалити назавжди" }));
+
+        await findToast("Організацію «Фонд» видалено.");
+        expect(deleted[0]?.query.get("confirmation")).toBe("fund");
+        expect(deleted[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
+        expect(onDeleted).toHaveBeenCalledTimes(1);
+        expect(document.querySelector("dialog[open]")).toBeNull();
+    });
+
+    it("keeps the dialog open after a refusal, with the server's message or a general one", async () => {
+        mockApi("delete", "/api/v1/organizations/{id}", () => problem(409, "has_people", "В організації є люди."));
+        const onDeleted = vi.fn();
+        const page = renderPage(<Harness organization={makeTarget({ state: "Suspended" })} onDeleted={onDeleted} />);
+
+        const dialog = await openDeletion(page.user, "FUND");
+        await page.user.click(within(dialog).getByRole("button", { name: "Видалити назавжди" }));
+        expect(await toastTone("В організації є люди.")).toBe("error");
+
+        mockApi("delete", "/api/v1/organizations/{id}", () => problem(500, "error", ""));
+        await page.user.click(within(dialog).getByRole("button", { name: "Видалити назавжди" }));
+        expect(await toastTone("Не вдалося видалити організацію.")).toBe("error");
+        expect(document.querySelector("dialog[open]")).not.toBeNull();
+        expect(onDeleted).not.toHaveBeenCalled();
+    });
+
+    it("forgets the typed code when the dialog is cancelled", async () => {
+        const deleted = mockApi("delete", "/api/v1/organizations/{id}", 204);
+        const page = renderPage(<Harness organization={makeTarget({ state: "Suspended" })} />);
+
+        const dialog = await openDeletion(page.user, "FUN");
+        expect(within(dialog).getByRole("button", { name: "Видалити назавжди" })).toBeDisabled();
+        await page.user.click(within(dialog).getByRole("button", { name: "Скасувати" }));
+        expect(document.querySelector("dialog[open]")).toBeNull();
+
+        const again = await openDeletion(page.user, "");
+        expect(within(again).getByRole("textbox", { name: /Введіть код організації/ })).toHaveValue("");
+        expect(deleted).toHaveLength(0);
+    });
+});

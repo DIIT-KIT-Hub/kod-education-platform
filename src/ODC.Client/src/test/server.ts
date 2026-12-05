@@ -70,10 +70,11 @@ async function record(request: StrictRequest<DefaultBodyType>): Promise<Recorded
  * Mocks an endpoint and records the calls.
  * @param method The HTTP method.
  * @param path The OpenAPI path.
- * @param respond The answer: a JSON body (200), a status code without a body, or a function.
+ * @param respond The answer: a JSON body (200), a status code without a body, a whole response (`problem(…)`, sent
+ *     for every call) or a function.
  * @returns The requests the page sent, in order.
  */
-export function mockApi(method: ApiMethod, path: ApiPath, respond: JsonBodyType | number | Responder = 204): RecordedRequest[] {
+export function mockApi(method: ApiMethod, path: ApiPath, respond: JsonBodyType | number | Response | Responder = 204): RecordedRequest[] {
     const calls: RecordedRequest[] = [];
     server.use(
         http[method](pattern(path), async ({ request, params }) => {
@@ -81,6 +82,10 @@ export function mockApi(method: ApiMethod, path: ApiPath, respond: JsonBodyType 
             calls.push(recorded);
             if (typeof respond === "function") {
                 return respond(recorded, params as Record<string, string>);
+            }
+
+            if (respond instanceof Response) {
+                return respond.clone();
             }
 
             if (typeof respond === "number") {

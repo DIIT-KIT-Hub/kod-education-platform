@@ -3,7 +3,16 @@ import { describe, expect, it } from "vitest";
 import { Permissions } from "@/shared/session/session";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
-import { answerConfirm, clearToastsAfterEach, findToast, ids, makeUnitType, makeUnitTypes, userWith } from "@/features/admin/testing";
+import {
+    answerConfirm,
+    clearToastsAfterEach,
+    findToast,
+    ids,
+    makeUnitType,
+    makeUnitTypes,
+    toastTone,
+    userWith,
+} from "@/features/admin/testing";
 import { UnitTypeEditorPage } from "./UnitTypeEditorPage";
 import { UnitTypesPage } from "./UnitTypesPage";
 
@@ -146,5 +155,111 @@ describe("UnitTypeEditorPage", () => {
         await page.user.click(await screen.findByRole("button", { name: "Зберегти" }));
 
         await findToast("Тип із таким кодом уже існує.");
+    });
+});
+
+describe("UnitTypeEditorPage — edge cases", () => {
+    /**
+     * Renders the editor of an existing type.
+     * @param type The type.
+     * @param user The signed-in user.
+     * @returns The rendered page.
+     */
+    function renderType(type = makeUnitType(), user = userWith(Permissions.administrationAll, Permissions.structureManage)) {
+        mockApi("get", "/api/v1/unit-types/{id}", type);
+        return renderPage(<UnitTypeEditorPage />, { path: "/admin/unit-types/:id", url: `/admin/unit-types/${type.id}`, user });
+    }
+
+    it("starts a new type with the default icon and order, and sends the description trimmed", async () => {
+        const created = mockApi("post", "/api/v1/unit-types", { id: "t-new" });
+        const page = renderPage(<UnitTypeEditorPage />, { path: "/admin/unit-types/new" });
+
+        expect(await screen.findByRole("radio", { name: "folder-tree" })).toBeChecked();
+        expect(screen.getByRole("spinbutton", { name: /Порядок у списках/ })).toHaveValue(100);
+        await page.user.type(screen.getByRole("textbox", { name: /Назва/ }), "Відділення");
+        await page.user.type(screen.getByRole("textbox", { name: /Код/ }), "WARD");
+        await page.user.type(screen.getByRole("textbox", { name: "Опис" }), "  Лікувальний підрозділ ");
+        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+
+        await findToast("Тип підрозділу збережено");
+        expect(created[0]?.body).toMatchObject({ description: "Лікувальний підрозділ", icon: "folder-tree", isOrganization: false });
+        expect(created[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
+    });
+
+    it("asks for a number as the order", async () => {
+        const created = mockApi("post", "/api/v1/unit-types", { id: "never" });
+        const page = renderPage(<UnitTypeEditorPage />, { path: "/admin/unit-types/new" });
+
+        await page.user.type(await screen.findByRole("textbox", { name: /Назва/ }), "Цех");
+        await page.user.type(screen.getByRole("textbox", { name: /Код/ }), "SHOP");
+        await page.user.clear(screen.getByRole("spinbutton", { name: /Порядок у списках/ }));
+        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+
+        expect(await screen.findByText("Вкажіть число.")).toBeInTheDocument();
+        expect(created).toHaveLength(0);
+    });
+
+    it("shows the code and the number of units of the type in the header", async () => {
+        renderType(makeUnitType({ unitCount: 4 }));
+
+        expect(await screen.findByText("DEPARTMENT")).toBeInTheDocument();
+        expect(screen.getByText("Підрозділів: 4")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Типи підрозділів" })).toHaveAttribute("href", "/admin/unit-types");
+    });
+
+    it("says in general words when the save fails without a message", async () => {
+        mockApi("post", "/api/v1/unit-types", () => problem(500, "error", ""));
+        const page = renderPage(<UnitTypeEditorPage />, { path: "/admin/unit-types/new" });
+
+        await page.user.type(await screen.findByRole("textbox", { name: /Назва/ }), "Цех");
+        await page.user.type(screen.getByRole("textbox", { name: /Код/ }), "SHOP");
+        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+
+        expect(await toastTone("Не вдалося зберегти тип підрозділу. Спробуйте ще раз.")).toBe("error");
+        expect(screen.getByRole("button", { name: "Зберегти" })).toBeEnabled();
+    });
+
+    it("does not delete a type when the confirmation is cancelled", async () => {
+        const deleted = mockApi("delete", "/api/v1/unit-types/{id}");
+        const page = renderType();
+
+        await page.user.click(await screen.findByRole("button", { name: "Видалити тип" }));
+        await answerConfirm(page.user, "Скасувати");
+
+        expect(deleted).toHaveLength(0);
+        expect(screen.getByRole("button", { name: "Видалити тип" })).toBeEnabled();
+    });
+
+    it("reports a refused deletion with the server's message and with a general one", async () => {
+        mockApi("delete", "/api/v1/unit-types/{id}", () => problem(409, "in_use", "Тип використовується."));
+        const page = renderType();
+
+        await page.user.click(await screen.findByRole("button", { name: "Видалити тип" }));
+        await answerConfirm(page.user, "Видалити");
+        expect(await toastTone("Тип використовується.")).toBe("error");
+
+        mockApi("delete", "/api/v1/unit-types/{id}", () => problem(500, "error", ""));
+        await page.user.click(screen.getByRole("button", { name: "Видалити тип" }));
+        await answerConfirm(page.user, "Видалити");
+        expect(await toastTone("Не вдалося виконати дію. Спробуйте ще раз.")).toBe("error");
+    });
+
+    it("keeps the frame of the page when the type cannot be loaded", async () => {
+        mockApi("get", "/api/v1/unit-types/{id}", () => problem(404, "not_found", "Тип не знайдено."));
+        renderPage(<UnitTypeEditorPage />, { path: "/admin/unit-types/:id", url: "/admin/unit-types/missing" });
+
+        await findToast("Тип не знайдено.");
+        expect(screen.getByRole("heading", { level: 1, name: "Тип підрозділу" })).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Типи підрозділів" })).toHaveAttribute("href", "/admin/unit-types");
+        expect(screen.queryByRole("button", { name: "Зберегти" })).not.toBeInTheDocument();
+    });
+
+    it("explains to an organization's administrator why the catalog is read-only and offers no buttons", async () => {
+        renderType(makeUnitType(), organizationAdmin);
+
+        expect(await screen.findByText(/Каталог типів спільний для всіх організацій кабінету/)).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Зберегти" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Видалити тип" })).not.toBeInTheDocument();
+        expect(screen.getByRole("spinbutton", { name: /Порядок у списках/ })).toBeDisabled();
     });
 });

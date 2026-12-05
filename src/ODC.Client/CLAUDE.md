@@ -236,9 +236,9 @@ rule that keeps features apart):
   (user-event), `queryClient` and `router`. A navigation to an unrendered route shows its address:
   `await navigatedTo()`.
 - `mockApi(method, "/api/v1/documents/{id}", answer)` (`@/test/server`): mocks an endpoint (OpenAPI path) and returns
-  the recorded calls (`path`, `query`, `headers`, JSON or form `body`). The answer is a JSON body, a status code or
-  a function; `problem(status, code, detail)` builds the server's problem details. **Every request needs a handler**:
-  an unmocked call fails the test.
+  the recorded calls (`path`, `query`, `headers`, JSON or form `body`). The answer is a JSON body, a status code, a
+  whole response (`problem(status, code, detail)`: the server's problem details, sent for every call) or a function.
+  **Every request needs a handler**: an unmocked call fails the test.
 - `makeUser`, `makeAuthContext`, `makeUserRef`, `makePage` (`@/test/factories`); type other fixtures with
   `Schemas["DocumentDetails"]` so a contract change breaks the test at compile time.
 - `src/test/architecture.test.ts` checks the sources: every `queryFn` passes the abort signal, no hand-written
@@ -251,8 +251,9 @@ rule that keeps features apart):
   is found by its heading (`findByRole("heading", { name })` → `closest("dialog")`); its action button can share the
   name of the close button, take the last one.
 - The signing worker: `vi.mock("@/shared/signing/client", …)` with `FakeSigningClient` (`@/test/signing`, see its
-  comment): `signing` sets the answers (providers, failures), records the calls (`signingCommands()`); `resetSigning()`
-  before each test. A wizard that holds the turn sends a keepalive `DELETE` when it unmounts: answer it before the
+  comment): `signing` sets the answers (providers, failures, `verifyResult` / `verifyFailure`), records the calls
+  (`signingCommands()`); `resetSigning()` before each test. `client.test.ts` drives the real `SigningClient` against a
+  stand-in `Worker` global. A wizard that holds the turn sends a keepalive `DELETE` when it unmounts: answer it before the
   handlers are reset (`SigningWizard.test.tsx`).
 - Live hub messages: `vi.mock("@/shared/realtime/live", () => import("@/shared/realtime/fakeLive"))`, then
   `emitLive("NotificationReceived", dto, 3)` / `reconnectLive()`.
@@ -262,7 +263,17 @@ rule that keeps features apart):
   pointer moves fire a stray `mouseleave` (a hover-closed picker needs `fireEvent.click`); multipart parsing drops
   empty fields and reads non-ASCII file names as Latin-1 (use ASCII names when asserting `FormData`); `user-event`
   installs its own `navigator.clipboard` on setup, so stub the clipboard after `renderPage`. Lingui components need
-  `renderPage` (or an `I18nProvider`), not a bare `render`.
+  `renderPage` (or an `I18nProvider`), not a bare `render`. Nothing is laid out: `scrollTop` ignores writes (define
+  `scrollHeight`/`clientHeight`/`scrollTop` as plain properties when a test needs them), `scrollIntoView` is a spy away,
+  `IntersectionObserver` is missing (`vi.stubGlobal` a class that keeps the callback), and ProseMirror cannot place a
+  drop (a paste with `clipboardData.files` works). In Tiptap, typed text does not take the stored marks — select the
+  text, then apply them from the toolbar; toggling a block twice nests it instead of undoing it; inline code and code
+  blocks drop the other marks. Cache updates and live events re-render asynchronously: `findBy*`/`waitFor`. A plain
+  `Error` shows a page's fallback message (`describeError` reads only `ApiError`s).
+- One test file per module name: TypeScript drops `X.test.tsx` when `X.test.ts` exists (the lint then fails with
+  "not found by the project service").
+- `app/router.test.tsx` captures the route table the app gives `createBrowserRouter` and runs it in a memory router:
+  every lazy page loads, the guards redirect, restricted routes answer 403. A new route needs an entry there.
 - MSW matches handlers newest first: register `/api/v1/x/{id}` before fixed paths such as `/api/v1/x/options`.
 - Timing under the full parallel run: `findBy*`/`waitFor` wait up to 5 s (`configure` in `setup.ts`), a test up to
   20 s (`vite.config.ts`); the manual's search builds its index from every page, so its tests wait up to 30 s (45 s per test). A

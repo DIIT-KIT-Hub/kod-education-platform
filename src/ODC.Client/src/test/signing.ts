@@ -20,7 +20,7 @@ export type SigningCall =
           readonly files: readonly { readonly name: string; readonly text: string }[];
           readonly previous: { readonly text: string; readonly signatures: number } | null;
       }
-    | { readonly command: "verify" }
+    | { readonly command: "verify"; readonly files: readonly string[] }
     | { readonly command: "reset" }
     | { readonly command: "dispose" };
 
@@ -57,6 +57,10 @@ export const signing = {
     signFailure: null as Error | null,
     /** The signature the worker makes. */
     signature: new Uint8Array([0x30, 0x82, 0x01]),
+    /** What a verification finds, or null when it fails. */
+    verifyResult: null as VerifyResult | null,
+    /** A failure of a verification (used when there is no result). */
+    verifyFailure: new Error("Not scripted."),
     /** The calls of every client, in order. */
     calls: [] as SigningCall[],
 };
@@ -70,6 +74,8 @@ export function resetSigning(): void {
     signing.readKeyFailure = null;
     signing.signFailure = null;
     signing.signature = new Uint8Array([0x30, 0x82, 0x01]);
+    signing.verifyResult = null;
+    signing.verifyFailure = new Error("Not scripted.");
     signing.calls = [];
 }
 
@@ -143,12 +149,13 @@ export class FakeSigningClient {
     }
 
     /**
-     * Verifies (not used by the wizard).
-     * @returns No signatures.
+     * Verifies a signature container.
+     * @param files The container and the signed file.
+     * @returns {@link signing}.verifyResult, else fails with {@link signing}.verifyFailure.
      */
-    verify(): Promise<VerifyResult> {
-        signing.calls.push({ command: "verify" });
-        return Promise.reject(new Error("Not scripted."));
+    verify(files: readonly SignFile[]): Promise<VerifyResult> {
+        signing.calls.push({ command: "verify", files: files.map((file) => file.name) });
+        return signing.verifyResult ? Promise.resolve(signing.verifyResult) : Promise.reject(signing.verifyFailure);
     }
 
     /**

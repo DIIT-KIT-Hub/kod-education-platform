@@ -1,0 +1,366 @@
+import { I18nProvider } from "@lingui/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import { RouterProvider, createMemoryRouter, isRouteErrorResponse, type RouteObject } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { i18n } from "@/shared/i18n/i18n";
+import { authContextQuery, Permissions } from "@/shared/session/session";
+import { makeAuthContext, makeUser, type Schemas } from "@/test/factories";
+import { queryClient } from "./queryClient";
+import "./router";
+
+/** What the application gave to `createBrowserRouter` (the mock below keeps it; mocks reset between tests). */
+const given = vi.hoisted((): { routes: unknown[]; options: unknown } => ({ routes: [], options: undefined }));
+
+// The router is created at module level with the browser's history: capture its route table instead and run the same
+// routes in memory routers.
+vi.mock("react-router", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("react-router")>()),
+    createBrowserRouter: (routes: RouteObject[], options: unknown) => {
+        given.routes = routes;
+        given.options = options;
+        return {};
+    },
+}));
+
+// The shell loads notifications, chats and more: the routes are what is under test, not the menu.
+vi.mock("./layout/AppShell", async () => {
+    const { Outlet: Inner } = await import("react-router");
+    return { AppShell: () => <Inner /> };
+});
+
+/**
+ * The route table the application gave to `createBrowserRouter`.
+ * @returns The routes and the options.
+ */
+function captured() {
+    return { routes: given.routes as RouteObject[], options: given.options };
+}
+
+/**
+ * Puts the auth context of a user (or a visitor) into the app's query cache.
+ * @param user The user, or null for a visitor.
+ */
+function signedIn(user: Schemas["CurrentUserResponse"] | null) {
+    queryClient.setQueryData(authContextQuery.queryKey, makeAuthContext(user));
+}
+
+const routers: ReturnType<typeof createMemoryRouter>[] = [];
+
+/**
+ * Opens an address in a memory router with the application's routes and waits until its loaders and lazy modules settled.
+ * @param url The address.
+ * @returns The router.
+ */
+async function open(url: string) {
+    const router = createMemoryRouter(captured().routes, { initialEntries: [url] });
+    routers.push(router);
+    await waitFor(() => expect(router.state.initialized && router.state.navigation.state === "idle").toBe(true));
+    return router;
+}
+
+/**
+ * Where the router ended up.
+ * @param router The router.
+ * @returns The path with the query string.
+ */
+function at(router: ReturnType<typeof createMemoryRouter>): string {
+    return router.state.location.pathname + router.state.location.search;
+}
+
+/**
+ * The status of the error a loader refused with.
+ * @param router The router.
+ * @returns The status, or null without an error.
+ */
+function refusal(router: ReturnType<typeof createMemoryRouter>): number | null {
+    const error = Object.values(router.state.errors ?? {})[0];
+    return isRouteErrorResponse(error) ? error.status : null;
+}
+
+/**
+ * The route of the page the router ended up on.
+ * @param router The router.
+ * @returns The innermost matched route.
+ */
+function leafOf(router: ReturnType<typeof createMemoryRouter>): RouteObject {
+    const match = router.state.matches.at(-1);
+    if (!match) {
+        throw new Error("The address matched no route.");
+    }
+
+    return match.route;
+}
+
+/**
+ * Every route of the table, depth first.
+ * @param routes The routes.
+ * @returns The flat list.
+ */
+function flatten(routes: readonly RouteObject[]): RouteObject[] {
+    return routes.flatMap((route) => [route, ...flatten(route.children ?? [])]);
+}
+
+afterEach(() => {
+    for (const router of routers.splice(0)) {
+        router.dispose();
+    }
+
+    queryClient.clear();
+});
+
+describe("route table", () => {
+    it("serves the default organization from the root of the site", () => {
+        expect(captured().options).toEqual({ basename: "/" });
+    });
+
+    it("loads the module of every lazy route", async () => {
+        const lazy = flatten(captured().routes).filter((route) => route.lazy);
+        expect(lazy.length).toBeGreaterThan(40);
+
+        for (const route of lazy) {
+            const module = await (route.lazy as () => Promise<{ Component?: unknown }>)();
+            expect(typeof module.Component).toBe("function");
+        }
+    });
+});
+
+describe("pages of the cabinet", () => {
+    const pages = [
+        "/",
+        "/documents",
+        "/documents/new",
+        "/documents/5",
+        "/documents/5/edit",
+        "/chats",
+        "/chats/7",
+        "/news",
+        "/news/manage",
+        "/news/manage/new",
+        "/news/manage/3",
+        "/news/some-article",
+        "/signing",
+        "/signing/verify",
+        "/structure",
+        "/structure/2",
+        "/requests",
+        "/requests/new",
+        "/requests/4",
+        "/notifications",
+        "/profile",
+        "/profile/security",
+        "/help",
+        "/help/signing",
+        "/admin",
+        "/admin/users",
+        "/admin/users/new",
+        "/admin/users/import",
+        "/admin/users/9",
+        "/admin/organizations",
+        "/admin/organizations/fund",
+        "/admin/roles",
+        "/admin/roles/new",
+        "/admin/roles/3",
+        "/admin/units",
+        "/admin/units/new",
+        "/admin/units/3",
+        "/admin/unit-types",
+        "/admin/unit-types/new",
+        "/admin/unit-types/3",
+        "/admin/requests",
+        "/admin/audit",
+    ];
+
+    it.each(pages)("opens %s with its page for a user who may", async (url) => {
+        signedIn(makeUser());
+        const router = await open(url);
+
+        expect(at(router)).toBe(url);
+        expect(router.state.errors).toBeNull();
+        const leaf = leafOf(router);
+        expect(leaf.element).toBeTruthy();
+        expect(leaf.path).not.toBe("*");
+    });
+});
+
+describe("sign-in pages", () => {
+    const accountPages = [
+        "/account/login",
+        "/account/login-2fa",
+        "/account/login-recovery",
+        "/account/setup-authenticator",
+        "/account/lockout",
+    ];
+
+    it.each(accountPages)("opens %s for a visitor", async (url) => {
+        signedIn(null);
+        const router = await open(url);
+
+        expect(at(router)).toBe(url);
+        expect(leafOf(router).element).toBeTruthy();
+    });
+
+    it.each(accountPages)("sends a signed-in user from %s to the cabinet", async (url) => {
+        signedIn(makeUser());
+
+        expect(at(await open(url))).toBe("/");
+    });
+
+    it("opens the activation for a visitor and leads a signed-in user on", async () => {
+        signedIn(null);
+        expect(at(await open("/account/activate"))).toBe("/account/activate");
+
+        signedIn(makeUser());
+        expect(at(await open("/account/activate"))).toBe("/");
+
+        signedIn(makeUser({ photoId: null }));
+        expect(at(await open("/account/activate"))).toBe("/account/photo");
+    });
+
+    it("lets a signed-in user without a photo reach the photo and password pages", async () => {
+        signedIn(makeUser({ photoId: null }));
+
+        expect(at(await open("/account/photo"))).toBe("/account/photo");
+        expect(at(await open("/account/change-password"))).toBe("/account/change-password");
+    });
+
+    it("sends a visitor from the account pages to the sign-in with the address to come back to", async () => {
+        signedIn(null);
+
+        expect(at(await open("/account/photo"))).toBe("/account/login?returnUrl=%2Faccount%2Fphoto");
+        expect(at(await open("/account/change-password"))).toBe("/account/login?returnUrl=%2Faccount%2Fchange-password");
+    });
+});
+
+describe("guards in the table", () => {
+    it("sends a visitor to the sign-in page with the address asked for", async () => {
+        signedIn(null);
+
+        expect(at(await open("/documents/42?tab=route"))).toBe("/account/login?returnUrl=%2Fdocuments%2F42%3Ftab%3Droute");
+        expect(at(await open("/help/signing"))).toBe("/account/login?returnUrl=%2Fhelp%2Fsigning");
+    });
+
+    it("does not add a return address for the home page", async () => {
+        signedIn(null);
+
+        expect(at(await open("/"))).toBe("/account/login");
+    });
+
+    it("sends a user without a photo to the photo step", async () => {
+        signedIn(makeUser({ photoId: null }));
+
+        expect(at(await open("/chats"))).toBe("/account/photo?returnUrl=%2Fchats");
+        expect(at(await open("/help"))).toBe("/account/photo?returnUrl=%2Fhelp");
+    });
+
+    it("keeps the home and the personal pages open for a user without permissions", async () => {
+        signedIn(makeUser({ permissions: [] }));
+
+        for (const url of ["/", "/notifications", "/profile", "/requests", "/requests/new", "/help"]) {
+            const router = await open(url);
+            expect(at(router)).toBe(url);
+            expect(router.state.errors).toBeNull();
+        }
+    });
+
+    const restricted = [
+        "/documents",
+        "/documents/new",
+        "/documents/5/edit",
+        "/chats",
+        "/news",
+        "/news/manage",
+        "/signing",
+        "/structure",
+        "/admin",
+        "/admin/users",
+        "/admin/users/new",
+        "/admin/users/import",
+        "/admin/users/9",
+        "/admin/organizations",
+        "/admin/organizations/fund",
+        "/admin/roles",
+        "/admin/roles/new",
+        "/admin/units",
+        "/admin/unit-types/3",
+        "/admin/requests",
+        "/admin/audit",
+    ];
+
+    it.each(restricted)("answers 403 for %s to a user without its permission", async (url) => {
+        signedIn(makeUser({ permissions: [] }));
+        const router = await open(url);
+
+        expect(at(router)).toBe(url);
+        expect(refusal(router)).toBe(403);
+    });
+
+    it("lets one permission open the pages it covers and refuses the rest of the administration", async () => {
+        signedIn(makeUser({ permissions: [Permissions.usersView] }));
+
+        expect(refusal(await open("/admin"))).toBeNull();
+        expect(refusal(await open("/admin/users"))).toBeNull();
+        expect(refusal(await open("/admin/users/9"))).toBeNull();
+        expect(refusal(await open("/admin/users/new"))).toBe(403);
+        expect(refusal(await open("/admin/roles"))).toBe(403);
+    });
+
+    it("opens the import page for a holder of the export permission alone", async () => {
+        signedIn(makeUser({ permissions: [Permissions.usersExport] }));
+
+        expect(refusal(await open("/admin/users/import"))).toBeNull();
+    });
+
+    it("answers 403 for a news editor page without the manage permission", async () => {
+        signedIn(makeUser({ permissions: [Permissions.newsView] }));
+
+        expect(refusal(await open("/news"))).toBeNull();
+        expect(refusal(await open("/news/manage/new"))).toBe(403);
+    });
+});
+
+describe("rendered routes", () => {
+    /**
+     * Renders the application's routes at an address.
+     * @param url The address.
+     */
+    function renderAt(url: string) {
+        const router = createMemoryRouter(captured().routes, { initialEntries: [url] });
+        routers.push(router);
+        render(
+            <I18nProvider i18n={i18n}>
+                <QueryClientProvider client={queryClient}>
+                    <RouterProvider router={router} />
+                </QueryClientProvider>
+            </I18nProvider>,
+        );
+        return router;
+    }
+
+    it("shows the restricted view inside the layout for a forbidden page", async () => {
+        signedIn(makeUser({ permissions: [] }));
+        renderAt("/admin/audit");
+
+        expect(await screen.findByRole("heading", { name: "Доступ обмежено" })).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "На головну" })).toHaveAttribute("href", "/");
+    });
+
+    it("shows the not-found page for an unknown address, including the former /app addresses", async () => {
+        signedIn(makeUser());
+        const router = renderAt("/nowhere/at/all");
+
+        expect(await screen.findByText("Сторінку не знайдено")).toBeInTheDocument();
+        expect(leafOf(router).path).toBe("*");
+
+        await router.navigate("/app/documents");
+        expect(await screen.findByText("Сторінку не знайдено")).toBeInTheDocument();
+    });
+
+    it("renders the sign-in page of a visitor after the redirect", async () => {
+        signedIn(null);
+        const router = renderAt("/documents");
+
+        await waitFor(() => expect(at(router)).toBe("/account/login?returnUrl=%2Fdocuments"));
+        expect(await screen.findByRole("button", { name: /Увійти|Продовжити/ })).toBeInTheDocument();
+    });
+});

@@ -14,10 +14,11 @@ class FakeHub {
     readonly invoked: { method: string; args: unknown[] }[] = [];
     starts = 0;
     stops = 0;
+    reconnecting: () => void = () => undefined;
     reconnected: () => void = () => undefined;
     closed: () => void = () => undefined;
     private release: (() => void) | null = null;
-    private failNext = false;
+    private failNext = refuseFirstStart;
 
     /**
      * Starts the connection; resolves when the test calls `finishStart`.
@@ -114,7 +115,7 @@ class FakeHub {
 
     /** @param callback Called while reconnecting. */
     onreconnecting(callback: () => void): void {
-        void callback;
+        this.reconnecting = callback;
     }
 
     /** @param callback Called after an automatic reconnect. */
@@ -130,6 +131,12 @@ class FakeHub {
 
 const hubs: FakeHub[] = [];
 
+/** The reconnect policies the module gave to the builder. */
+const policies: { nextRetryDelayInMilliseconds: (context: { previousRetryCount: number }) => number | null }[] = [];
+
+/** Whether the next connection refuses its first start. */
+let refuseFirstStart = false;
+
 vi.mock("@microsoft/signalr", () => ({
     HubConnectionState: State,
     LogLevel: { Warning: 3, Error: 4 },
@@ -139,8 +146,12 @@ vi.mock("@microsoft/signalr", () => ({
             return this;
         }
 
-        /** @returns The builder. */
-        withAutomaticReconnect(): this {
+        /**
+         * @param policy The reconnect policy.
+         * @returns The builder.
+         */
+        withAutomaticReconnect(policy: (typeof policies)[number]): this {
+            policies.push(policy);
             return this;
         }
 
@@ -192,6 +203,8 @@ async function settle(): Promise<void> {
 
 beforeEach(() => {
     hubs.length = 0;
+    policies.length = 0;
+    refuseFirstStart = false;
 });
 
 afterEach(() => {
@@ -298,5 +311,137 @@ describe("the live connection", () => {
         expect(hub.stops).toBe(1);
         live.sendLive("Typing", "c1");
         expect(hub.invoked).toHaveLength(1);
+    });
+});
+
+describe("the live connection under failure", () => {
+    it("drops a handler of a page that left before the connection came up", async () => {
+        const live = await freshLive();
+        const handler = vi.fn();
+        const page = renderHook(() => live.useLiveEvent("NotificationReceived", handler));
+        const hub = firstHub();
+
+        page.unmount();
+        hub.finishStart();
+        await settle();
+        hub.emit("NotificationReceived", { id: 1 });
+
+        expect(handler).not.toHaveBeenCalled();
+    });
+
+    it("keeps trying after the first start was refused and catches up when it works", async () => {
+        vi.useFakeTimers();
+        refuseFirstStart = true;
+        const live = await freshLive();
+        const caughtUp = vi.fn();
+        renderHook(() => live.useLiveEvent("ChatMessageAdded", () => undefined, caughtUp));
+        const hub = firstHub();
+        await settle();
+        expect(hub.starts).toBe(1);
+
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(hub.starts).toBe(2);
+        hub.finishStart();
+        await settle();
+
+        expect(caughtUp).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not start again when nobody listens any more", async () => {
+        vi.useFakeTimers();
+        const live = await freshLive();
+        const page = renderHook(() => live.useLiveEvent("ChatMessageAdded", () => undefined));
+        const hub = firstHub();
+        hub.finishStart();
+        await settle();
+
+        hub.state = State.Disconnected;
+        hub.closed();
+        page.unmount();
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(hub.starts).toBe(1);
+
+        // A close after the last page left schedules nothing at all.
+        hub.closed();
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(hub.starts).toBe(1);
+    });
+
+    it("does not start a connection that is already up again", async () => {
+        vi.useFakeTimers();
+        const live = await freshLive();
+        renderHook(() => live.useLiveEvent("ChatMessageAdded", () => undefined));
+        const hub = firstHub();
+        hub.finishStart();
+        await settle();
+
+        hub.closed();
+        await vi.advanceTimersByTimeAsync(60_000);
+
+        expect(hub.starts).toBe(1);
+    });
+
+    it("waits longer after connections that dropped soon after coming up", async () => {
+        vi.useFakeTimers();
+        const live = await freshLive();
+        renderHook(() => live.useLiveEvent("ChatMessageAdded", () => undefined));
+        const hub = firstHub();
+        hub.finishStart();
+        await settle();
+
+        hub.reconnecting();
+        hub.reconnected();
+        hub.state = State.Disconnected;
+        hub.closed();
+        await vi.advanceTimersByTimeAsync(2999);
+        expect(hub.starts).toBe(1);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(hub.starts).toBe(2);
+    });
+
+    it("restarts at once after a connection that lived long", async () => {
+        vi.useFakeTimers();
+        const live = await freshLive();
+        renderHook(() => live.useLiveEvent("ChatMessageAdded", () => undefined));
+        const hub = firstHub();
+        hub.finishStart();
+        await settle();
+
+        await vi.advanceTimersByTimeAsync(20_000);
+        hub.state = State.Disconnected;
+        hub.closed();
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(hub.starts).toBe(2);
+    });
+
+    it("reconnects forever with pauses that grow up to half a minute", async () => {
+        const live = await freshLive();
+        renderHook(() => live.useLiveEvent("ChatMessageAdded", () => undefined));
+        const policy = policies[0];
+        if (!policy) {
+            throw new Error("The module gave no reconnect policy.");
+        }
+
+        const pauses = [0, 1, 2, 3, 4, 5, 6, 7, 50].map((previousRetryCount) =>
+            policy.nextRetryDelayInMilliseconds({ previousRetryCount }),
+        );
+
+        expect(pauses).toEqual([0, 1000, 3000, 5000, 10_000, 20_000, 30_000, 30_000, 30_000]);
+    });
+
+    it("ignores a signal the hub could not send and a sign-out without a connection", async () => {
+        const live = await freshLive();
+        await expect(live.disconnectLive()).resolves.toBeUndefined();
+
+        renderHook(() => live.useLiveEvent("ChatTyping", () => undefined));
+        const hub = firstHub();
+        hub.finishStart();
+        await settle();
+        hub.send = () => Promise.reject(new Error("closed"));
+        live.sendLive("Typing", "c1");
+        await settle();
+
+        expect(hub.state).toBe(State.Connected);
     });
 });

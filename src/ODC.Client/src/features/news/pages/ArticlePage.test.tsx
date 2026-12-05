@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { makeUserRef, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { mockApi, problem, type RecordedRequest } from "@/test/server";
-import { makeArticle, makeComment, makeDiscussion } from "@/features/news/testing";
+import { makeArticle, makeComment, makeDiscussion, makeReactions } from "@/features/news/testing";
 import { ArticlePage } from "./ArticlePage";
 
 /** The article id of the fixtures. */
@@ -224,5 +224,107 @@ describe("Discussion", () => {
         renderPage(<ArticlePage />, { path: "/news/:slug", url: "/news/new-building" });
 
         expect(await screen.findByText("Сервер недоступний.")).toBeInTheDocument();
+    });
+
+    it("continues a branch deeper than six levels on its own and goes back to all comments", async () => {
+        let deep = makeComment({ depth: 7, body: "Найглибша відповідь" });
+        for (let depth = 6; depth >= 0; depth--) {
+            deep = makeComment({ depth, body: `Рівень ${depth}`, replies: [deep] });
+        }
+        const scrolled = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
+        const { user } = renderArticle(makeArticle(), makeDiscussion({ comments: [deep], commentCount: 8 }));
+
+        expect(await screen.findByText("Рівень 6")).toBeInTheDocument();
+        expect(screen.queryByText("Найглибша відповідь")).not.toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Продовжити гілку (1) →" }));
+
+        expect(screen.getByText("Найглибша відповідь")).toBeInTheDocument();
+        expect(screen.queryByText("Рівень 0")).not.toBeInTheDocument();
+        expect(scrolled).toHaveBeenCalled();
+        await user.click(screen.getByRole("button", { name: "До всіх коментарів" }));
+        expect(screen.getByText("Рівень 0")).toBeInTheDocument();
+        scrolled.mockRestore();
+    });
+
+    it("folds a branch to one line and opens it again", async () => {
+        const removed = makeComment({ isDeleted: true, body: "", replies: [makeComment({ depth: 1, body: "Відповідь лишилась" })] });
+        const { user } = renderArticle(makeArticle(), makeDiscussion({ comments: [removed], commentCount: 2 }));
+        await screen.findByText("Відповідь лишилась");
+
+        await user.click(screen.getAllByRole("button", { name: "Згорнути гілку" })[0] as HTMLElement);
+        expect(screen.queryByText("Відповідь лишилась")).not.toBeInTheDocument();
+        const folded = screen.getByRole("button", { expanded: false, name: /Коментар видалено\..*відповідей: 1/ });
+        await user.click(folded);
+        expect(screen.getByText("Відповідь лишилась")).toBeInTheDocument();
+    });
+
+    it("reacts to a comment and reports an action the server refuses", async () => {
+        const target = makeComment({ author: makeUserRef({ id: "u-2", fullName: "Бондар Олег" }) });
+        let attempt = 0;
+        const reacted = mockApi("post", "/api/v1/news/{articleId}/comments/{commentId}/reactions/{kind}", () =>
+            ++attempt === 1 ? problem(403, "forbidden", "Реакції вимкнено.") : Response.json(makeReactions()),
+        );
+        const { user } = renderArticle(makeArticle(), makeDiscussion({ comments: [target] }));
+        await screen.findByRole("article", { name: "Коментар: Бондар Олег" });
+
+        await user.click(comment("Бондар Олег").getByRole("button", { name: "Поставити реакцію" }));
+        await user.click(comment("Бондар Олег").getByRole("menuitemradio", { name: "Подобається" }));
+        expect(await screen.findByText("Реакції вимкнено.")).toBeInTheDocument();
+
+        await user.click(comment("Бондар Олег").getByRole("button", { name: "Поставити реакцію" }));
+        await user.click(comment("Бондар Олег").getByRole("menuitemradio", { name: "Оплески" }));
+        await waitFor(() => expect(reacted).toHaveLength(2));
+        expect(reacted[1]?.path).toBe(`/api/v1/news/${articleId}/comments/${target.id}/reactions/Clap`);
+    });
+
+    it("sends a reply with Ctrl+Enter and closes the forms with Escape or their cancel button", async () => {
+        const mine = makeComment({ author: makeUserRef({ id: "u-me", fullName: "Шевченко Тарас" }), canEdit: true });
+        const posted = mockApi("post", "/api/v1/news/{articleId}/comments", makeComment());
+        const { user } = renderArticle(makeArticle(), makeDiscussion({ comments: [mine] }));
+        await screen.findByRole("article", { name: "Коментар: Шевченко Тарас" });
+
+        await user.click(comment("Шевченко Тарас").getByRole("button", { name: "Відповісти" }));
+        const reply = screen.getByRole("textbox", { name: "Відповідь на коментар" });
+        await user.type(reply, "{Escape}");
+        expect(screen.queryByRole("textbox", { name: "Відповідь на коментар" })).not.toBeInTheDocument();
+
+        await user.click(comment("Шевченко Тарас").getByRole("button", { name: "Відповісти" }));
+        // A blank reply is not sent.
+        await user.type(screen.getByRole("textbox", { name: "Відповідь на коментар" }), "   {Control>}{Enter}{/Control}");
+        expect(posted).toHaveLength(0);
+        await user.type(screen.getByRole("textbox", { name: "Відповідь на коментар" }), "Дякую{Control>}{Enter}{/Control}");
+        await waitFor(() => expect(posted[0]?.body).toEqual({ body: "Дякую", parentId: mine.id }));
+        await waitFor(() => expect(screen.queryByRole("textbox", { name: "Відповідь на коментар" })).not.toBeInTheDocument());
+
+        await user.click(comment("Шевченко Тарас").getByRole("button", { name: "Змінити" }));
+        await user.click(screen.getByRole("button", { name: "Скасувати" }));
+        expect(screen.queryByRole("textbox", { name: "Текст коментаря" })).not.toBeInTheDocument();
+    });
+
+    it("takes the reader to the last page after a new thread and shows its end", async () => {
+        const scrolled = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
+        const comments = Array.from({ length: 10 }, () => makeComment());
+        mockApi("post", "/api/v1/news/{articleId}/comments", makeComment());
+        const { user, calls } = renderArticle(makeArticle(), makeDiscussion({ comments, threadCount: 10, commentCount: 10, pageSize: 10 }));
+        await screen.findAllByRole("article", { name: /^Коментар:/ });
+
+        await user.type(screen.getByRole("textbox", { name: "Новий коментар" }), "Нова тема");
+        await user.click(screen.getByRole("button", { name: "Надіслати" }));
+
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ page: "2", sort: "Oldest" }));
+        await waitFor(() => expect(scrolled).toHaveBeenCalled());
+        scrolled.mockRestore();
+    });
+
+    it("scrolls to the comment a link names", async () => {
+        const target = makeComment({ body: "Ось тут" });
+        const scrolled = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
+        mockApi("get", "/api/v1/news/{slug}", makeArticle());
+        mockApi("get", "/api/v1/news/{articleId}/discussion", makeDiscussion({ comments: [target] }));
+        renderPage(<ArticlePage />, { path: "/news/:slug", url: `/news/${makeArticle().slug}#comment-${target.id}` });
+
+        await screen.findByText("Ось тут");
+        await waitFor(() => expect(scrolled.mock.contexts).toContainEqual(document.getElementById(`comment-${target.id}`)));
+        scrolled.mockRestore();
     });
 });

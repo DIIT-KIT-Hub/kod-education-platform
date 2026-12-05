@@ -13,6 +13,8 @@ import {
     makeUnitListItem,
     makeUnitOptions,
     makeUnitTypes,
+    optionsOf,
+    toastTone,
     userWith,
 } from "@/features/admin/testing";
 import { UnitEditorPage } from "./UnitEditorPage";
@@ -214,5 +216,138 @@ describe("UnitEditorPage", () => {
         await page.user.click(await screen.findByRole("button", { name: "Зберегти" }));
 
         await findToast("Підрозділ із таким кодом уже існує.");
+    });
+});
+
+describe("UnitEditorPage — choices and failures", () => {
+    /**
+     * Renders the editor of a new unit.
+     * @param user The signed-in user.
+     * @returns The rendered page.
+     */
+    function openNew(user = userWith(Permissions.administrationAll, Permissions.structureManage)) {
+        mockChoices();
+        return renderPage(<UnitEditorPage />, { path: "/admin/units/new", user });
+    }
+
+    /**
+     * Renders the editor of an existing unit.
+     * @param unit The unit.
+     * @param user The signed-in user.
+     * @returns The rendered page.
+     */
+    function openExisting(unit = makeUnitDetails(), user = userWith(Permissions.administrationAll, Permissions.structureManage)) {
+        mockApi("get", "/api/v1/organization-units/{id}", unit);
+        mockChoices();
+        return renderPage(<UnitEditorPage />, { path: "/admin/units/:id", url: `/admin/units/${unit.id}`, user });
+    }
+
+    it("asks for a type when the catalog has none", async () => {
+        const created = mockApi("post", "/api/v1/organization-units", { id: "never" });
+        mockApi("get", "/api/v1/unit-types", []);
+        mockApi("get", "/api/v1/organization-units/options", makeUnitOptions());
+        const page = renderPage(<UnitEditorPage />, { path: "/admin/units/new" });
+
+        await page.user.type(await screen.findByRole("textbox", { name: /Повна назва/ }), "Кафедра історії");
+        await page.user.type(screen.getByRole("textbox", { name: /Код/ }), "HIST");
+        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+
+        expect(await screen.findByText("Оберіть тип.")).toBeInTheDocument();
+        expect(created).toHaveLength(0);
+    });
+
+    it("lists the organization types first and leads a cabinet-wide administrator to the types catalog", async () => {
+        const rendered = openNew();
+
+        const type = await screen.findByRole("combobox", { name: /^Тип/ });
+        expect(await optionsOf(rendered.user, type)).toEqual(["Заклад · організація", "Кафедра"]);
+        expect(screen.getByRole("link", { name: "Додайте його" })).toHaveAttribute("href", "/admin/unit-types/new");
+        expect(screen.getByText("Без батьківського підрозділу — окрема організація верхнього рівня.")).toBeInTheDocument();
+    });
+
+    it("offers a cabinet-wide administrator to make a unit an organization of the top level", async () => {
+        const rendered = openNew();
+
+        const parent = await screen.findByRole("combobox", { name: /Батьківський підрозділ/ });
+        expect(await optionsOf(rendered.user, parent)).toEqual([
+            "— немає (організація верхнього рівня) —",
+            "Університет",
+            "Кафедра права",
+            "Ліцей",
+        ]);
+    });
+
+    it("offers an organization's administrator only the units of their organizations", async () => {
+        const rendered = openNew(organizationAdmin);
+
+        const parent = await screen.findByRole("combobox", { name: /Батьківський підрозділ/ });
+        expect(await optionsOf(rendered.user, parent)).toEqual(["Університет", "Кафедра права", "Ліцей"]);
+        expect(screen.getByText("Лише підрозділи організацій, структурою яких Ви керуєте.")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Додайте його" })).not.toBeInTheDocument();
+    });
+
+    it("lets an organization's administrator keep the top level of an organization they manage", async () => {
+        const rendered = openExisting(makeUnitDetails({ parentId: null, name: "Університет" }), organizationAdmin);
+
+        const parent = await screen.findByRole("combobox", { name: /Батьківський підрозділ/ });
+        expect(parent).toHaveTextContent("— немає (організація верхнього рівня) —");
+        expect((await optionsOf(rendered.user, parent))[0]).toBe("— немає (організація верхнього рівня) —");
+    });
+
+    it("does not offer a unit as its own parent and leads to the unit's page", async () => {
+        const rendered = openExisting();
+
+        const parent = await screen.findByRole("combobox", { name: /Батьківський підрозділ/ });
+        expect(await optionsOf(rendered.user, parent)).not.toContain("Кафедра права");
+        expect(screen.getByRole("link", { name: "Переглянути" })).toHaveAttribute("href", `/structure/${ids.department}`);
+    });
+
+    it("sends the short name and the order of a new unit", async () => {
+        const created = mockApi("post", "/api/v1/organization-units", { id: "u-new" });
+        const page = openNew();
+
+        await page.user.type(await screen.findByRole("textbox", { name: /Повна назва/ }), "Кафедра історії");
+        await page.user.type(screen.getByRole("textbox", { name: "Скорочена назва" }), "КІ");
+        await page.user.type(screen.getByRole("textbox", { name: /Код/ }), "HIST");
+        const order = screen.getByRole("spinbutton", { name: "Порядок відображення" });
+        await page.user.clear(order);
+        await page.user.type(order, "7");
+        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+
+        await findToast("Підрозділ збережено");
+        expect(created[0]?.body).toMatchObject({ shortName: "КІ", sortOrder: 7, name: "Кафедра історії" });
+        expect(created[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
+    });
+
+    it("asks for a number as the order", async () => {
+        const created = mockApi("post", "/api/v1/organization-units", { id: "never" });
+        const page = openNew();
+
+        await page.user.type(await screen.findByRole("textbox", { name: /Повна назва/ }), "Кафедра історії");
+        await page.user.type(screen.getByRole("textbox", { name: /Код/ }), "HIST");
+        await page.user.clear(screen.getByRole("spinbutton", { name: "Порядок відображення" }));
+        await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
+
+        expect(await screen.findByText("Вкажіть число.")).toBeInTheDocument();
+        expect(created).toHaveLength(0);
+    });
+
+    it("says in general words when the save fails without a message", async () => {
+        mockApi("put", "/api/v1/organization-units/{id}", () => problem(500, "error", ""));
+        const page = openExisting();
+
+        await page.user.click(await screen.findByRole("button", { name: "Зберегти" }));
+
+        expect(await toastTone("Не вдалося зберегти підрозділ. Спробуйте ще раз.")).toBe("error");
+    });
+
+    it("keeps the frame of the page when a choice cannot be loaded", async () => {
+        mockChoices();
+        mockApi("get", "/api/v1/unit-types", () => problem(500, "error", "Каталог недоступний."));
+        renderPage(<UnitEditorPage />, { path: "/admin/units/new" });
+
+        await findToast("Каталог недоступний.");
+        expect(screen.getByRole("heading", { level: 1, name: "Підрозділ" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Зберегти" })).not.toBeInTheDocument();
     });
 });

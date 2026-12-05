@@ -1,9 +1,9 @@
 import { screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Schemas } from "@/test/factories";
-import { renderPage } from "@/test/render";
+import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
-import { answerConfirm, clearToastsAfterEach, findToast } from "@/features/admin/testing";
+import { answerConfirm, clearToastsAfterEach, findToast, toastTone } from "@/features/admin/testing";
 import { OrganizationPage } from "./OrganizationPage";
 
 clearToastsAfterEach();
@@ -186,5 +186,194 @@ describe("OrganizationPage", () => {
 
         expect(await screen.findByText("Можливо, її видалено.")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "До організацій" })).toHaveAttribute("href", "/admin/organizations");
+    });
+});
+
+describe("OrganizationPage — states and details", () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    /**
+     * The details of an organization whose storage is changed.
+     * @param storage The changed fields of the storage.
+     * @param overrides The other changed fields.
+     * @returns The details.
+     */
+    function withStorage(
+        storage: Partial<Schemas["OrganizationDetails"]["storage"]>,
+        overrides: Partial<Schemas["OrganizationDetails"]> = {},
+    ) {
+        const details = makeDetails();
+        return makeDetails({ storage: { ...details.storage, ...storage }, ...overrides });
+    }
+
+    it("warns that a database behind the schema does not answer, and offers no way into the organization", async () => {
+        mockApi("get", "/api/v1/organizations/{code}", withStorage({ isCurrent: false }));
+        renderOrganization();
+
+        expect(await screen.findByText(/База організації не оновлена до поточної схеми/)).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Перейти в організацію" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Керувати користувачами" })).not.toBeInTheDocument();
+        expect(screen.getByText(/потребує оновлення/)).toBeInTheDocument();
+        expect(screen.getByText("Працівників").parentElement).not.toHaveAttribute("href");
+    });
+
+    it("says when the database could not be read and shows dashes for its figures", async () => {
+        mockApi("get", "/api/v1/organizations/{code}", makeDetails({ content: null, administrators: [] }));
+        renderOrganization();
+
+        expect(await screen.findByText("Не вдалося прочитати базу організації. Подробиці — у журналі сервера.")).toBeInTheDocument();
+        expect(within(screen.getByText("Документів").parentElement as HTMLElement).getByText("—")).toBeInTheDocument();
+        expect(screen.getByText("Список з'явиться, коли база організації буде доступна.")).toBeInTheDocument();
+        expect(screen.queryByRole("heading", { name: "Документи за станом" })).not.toBeInTheDocument();
+    });
+
+    it("explains an organization that is being created or deleted and offers no actions on it", async () => {
+        mockApi("get", "/api/v1/organizations/{code}", makeDetails({ state: "Deleting" }));
+        renderOrganization();
+
+        expect(await screen.findByText(/Організація створюється або видаляється/)).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Призупинити" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Відновити" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Нові паролі бази" })).not.toBeInTheDocument();
+    });
+
+    it("tells that an organization without an administrator of its own is run by the platform", async () => {
+        mockApi("get", "/api/v1/organizations/{code}", makeDetails({ administrators: [] }));
+        renderOrganization();
+
+        expect(
+            await screen.findByText("В організації немає власного адміністратора: нею керують адміністратори платформи."),
+        ).toBeInTheDocument();
+    });
+
+    it("describes the database and the files, also when little is known", async () => {
+        mockApi("get", "/api/v1/organizations/{code}", makeDetails());
+        renderOrganization();
+
+        const storage = await cardOf("База даних і файли");
+        expect(within(storage).getByText("Власні (власник і застосунок)")).toBeInTheDocument();
+        expect(within(storage).getByText("InitialCreate")).toBeInTheDocument();
+        expect(within(storage).getByText(/міграція від 11 листопада 2026/)).toBeInTheDocument();
+        expect(within(storage).getByText(/2 КБ · 3 файли/)).toBeInTheDocument();
+    });
+
+    it("shows dashes and the master account for a database nobody measured", async () => {
+        mockApi(
+            "get",
+            "/api/v1/organizations/{code}",
+            withStorage({ schemaVersion: "handmade", databaseSize: null, ownRoles: false, migratedAt: null, fileCount: 1 }),
+        );
+        renderOrganization();
+
+        const storage = await cardOf("База даних і файли");
+        expect(within(storage).getByText("Обліковий запис майстер-бази")).toBeInTheDocument();
+        expect(within(storage).getByText("handmade")).toBeInTheDocument();
+        expect(within(storage).getByText("Розмір бази").nextElementSibling).toHaveTextContent("—");
+        expect(within(storage).getByText("Базу оновлено").nextElementSibling).toHaveTextContent("—");
+        expect(within(storage).getByText(/2 КБ · 1 файл$/)).toBeInTheDocument();
+        expect(within(storage).queryByText(/міграція від/)).not.toBeInTheDocument();
+    });
+
+    it("says that only some of the people are listed and pages through them", async () => {
+        const people = Array.from({ length: 12 }, (_, index) =>
+            makePerson({ id: `u-${index}`, fullName: `Працівник ${String(index + 1).padStart(2, "0")}`, email: `p${index}@odc.local` }),
+        );
+        mockApi("get", "/api/v1/organizations/{code}", makeDetails({ memberCount: 25, people }));
+        const page = renderOrganization();
+
+        const card = await cardOf("Люди");
+        expect(within(card).getByText("Показано 12 з 25 за прізвищем.")).toBeInTheDocument();
+        expect(within(card).getByText("Працівник 10")).toBeInTheDocument();
+        expect(within(card).queryByText("Працівник 11")).not.toBeInTheDocument();
+        await page.user.click(within(card).getByRole("link", { name: "2" }));
+
+        expect(await within(card).findByText("Працівник 11")).toBeInTheDocument();
+        expect(within(card).queryByText("Працівник 01")).not.toBeInTheDocument();
+    });
+
+    it("shows people without a position or a sign-in as such, and says when there is nobody or nobody matches", async () => {
+        mockApi(
+            "get",
+            "/api/v1/organizations/{code}",
+            makeDetails({ people: [makePerson({ position: null, unit: null, lastSignInAt: null })], memberCount: 1 }),
+        );
+        const page = renderOrganization();
+
+        const card = await cardOf("Люди");
+        expect(within(card).getByText("Входів не було")).toBeInTheDocument();
+        expect(within(card).getAllByText("—").length).toBeGreaterThan(0);
+        expect(within(card).getByText("Усі, хто обіймає посаду в організації.")).toBeInTheDocument();
+        await page.user.type(within(card).getByRole("searchbox"), "nobody-by-this");
+
+        expect(await within(card).findByText("Нікого не знайдено")).toBeInTheDocument();
+        expect(within(card).getByText("Змініть запит.")).toBeInTheDocument();
+    });
+
+    it("says when the organization has no people yet", async () => {
+        mockApi("get", "/api/v1/organizations/{code}", makeDetails({ people: [], memberCount: 0 }));
+        renderOrganization();
+
+        expect(await within(await cardOf("Люди")).findByText("Людей ще немає")).toBeInTheDocument();
+    });
+
+    it("names events it does not know by their code and says when there are none", async () => {
+        const [event] = makeDetails().recentEvents;
+        mockApi(
+            "get",
+            "/api/v1/organizations/{code}",
+            makeDetails({ recentEvents: event ? [{ ...event, action: "something.unknown", userName: null }] : [] }),
+        );
+        renderOrganization();
+
+        expect(await within(await cardOf("Останні події")).findByText("something.unknown")).toBeInTheDocument();
+    });
+
+    it("says when there are no events yet", async () => {
+        mockApi("get", "/api/v1/organizations/{code}", makeDetails({ recentEvents: [] }));
+        renderOrganization();
+
+        expect(await within(await cardOf("Останні події")).findByText("Подій ще немає.")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Увесь журнал" })).toHaveAttribute("href", "/admin/audit");
+    });
+
+    it("opens the organization itself and its user administration with a full load", async () => {
+        const assign = vi.fn();
+        mockApi("get", "/api/v1/organizations/{code}", makeDetails());
+        const page = renderOrganization();
+        const enter = await screen.findByRole("button", { name: "Перейти в організацію" });
+
+        // Relative requests resolve against the location: stub it only once the page has loaded.
+        vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, assign });
+        await page.user.click(enter);
+        expect(assign).toHaveBeenLastCalledWith("/o/ORG/");
+        await page.user.click(screen.getByRole("button", { name: "Керувати користувачами" }));
+        expect(assign).toHaveBeenLastCalledWith("/o/ORG/admin/users");
+    });
+
+    it("deletes a suspended organization and leaves its page", async () => {
+        mockApi("get", "/api/v1/organizations/{code}", makeDetails({ state: "Suspended", content: null }));
+        const deleted = mockApi("delete", "/api/v1/organizations/{id}", 204);
+        const page = renderOrganization();
+
+        await page.user.click(await screen.findByRole("button", { name: "Видалити" }));
+        const dialog = (await screen.findByRole("heading", { name: "Видалити організацію назавжди?" })).closest("dialog") as HTMLElement;
+        await page.user.type(within(dialog).getByRole("textbox", { name: /Введіть код організації \(ORG\)/ }), "org");
+        await page.user.click(within(dialog).getByRole("button", { name: "Видалити назавжди" }));
+
+        await findToast("Організацію «Перша організація» видалено.");
+        expect(await navigatedTo()).toBe("/admin/organizations");
+        expect(deleted[0]?.query.get("confirmation")).toBe("org");
+    });
+
+    it("shows why a resume failed", async () => {
+        mockApi("get", "/api/v1/organizations/{code}", makeDetails({ state: "Suspended", content: null }));
+        mockApi("post", "/api/v1/organizations/{id}/resume", () => problem(409, "not_ready", "База недоступна."));
+        const page = renderOrganization();
+
+        await page.user.click(await screen.findByRole("button", { name: "Відновити" }));
+
+        expect(await toastTone("База недоступна.")).toBe("error");
     });
 });

@@ -1,0 +1,139 @@
+import { act, fireEvent, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { Permissions } from "@/shared/session/session";
+import { makeUser } from "@/test/factories";
+import { renderPage } from "@/test/render";
+import { NavGroups, type NavGroupsProps } from "./NavGroups";
+import { navigationFor } from "./navigation";
+
+/**
+ * Renders the menu of a user at an address.
+ * @param url The page the user is on.
+ * @param props The props of the menu besides the sections.
+ * @param permissions The user's permissions (all by default).
+ * @returns The rendered page.
+ */
+function renderMenu(url: string, props: Partial<NavGroupsProps> = {}, permissions?: string[]) {
+    const groups = navigationFor(makeUser(permissions ? { permissions } : {})).groups;
+    return renderPage(
+        <nav aria-label="Меню">
+            <NavGroups groups={groups} {...props} />
+        </nav>,
+        { path: "*", url },
+    );
+}
+
+/**
+ * The header button of a section.
+ * @param name The section's name.
+ * @returns The button.
+ */
+function header(name: string): HTMLElement {
+    return screen.getByRole("button", { name: new RegExp(`^${name}`, "u") });
+}
+
+/**
+ * The folding body of a section.
+ * @param name The section's name.
+ * @returns The element.
+ */
+function body(name: string): HTMLElement {
+    return document.getElementById(header(name).getAttribute("aria-controls") ?? "") as HTMLElement;
+}
+
+describe("NavGroups", () => {
+    it("opens the section of the current page and folds the others", () => {
+        renderMenu("/chats/7");
+
+        expect(header("Комунікації")).toHaveAttribute("aria-expanded", "true");
+        expect(header("Комунікації")).toHaveAttribute("data-current");
+        expect(header("Документообіг")).toHaveAttribute("aria-expanded", "false");
+        expect(header("Документообіг")).not.toHaveAttribute("data-current");
+        expect(body("Комунікації")).not.toHaveAttribute("inert");
+        expect(body("Документообіг")).toHaveAttribute("inert");
+        expect(within(body("Комунікації")).getByRole("link", { name: "Чати" })).toHaveAttribute("href", "/chats");
+    });
+
+    it("opens the section of a subpage of the administration", () => {
+        renderMenu("/admin/users");
+        expect(header("Організація")).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("keeps every section folded on a page that belongs to none", () => {
+        renderMenu("/notifications");
+
+        for (const name of ["Документообіг", "Комунікації", "Організація", "Особисте"]) {
+            expect(header(name)).toHaveAttribute("aria-expanded", "false");
+        }
+    });
+
+    it("opens another section and folds the open one, and folds a section that is clicked again", async () => {
+        const page = renderMenu("/documents");
+
+        await page.user.click(header("Особисте"));
+        expect(header("Особисте")).toHaveAttribute("aria-expanded", "true");
+        expect(header("Документообіг")).toHaveAttribute("aria-expanded", "false");
+
+        await page.user.click(header("Особисте"));
+        expect(header("Особисте")).toHaveAttribute("aria-expanded", "false");
+        expect(header("Документообіг")).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("lets the page open its own section again after the user went elsewhere", async () => {
+        const page = renderMenu("/documents");
+
+        await page.user.click(header("Комунікації"));
+        expect(header("Комунікації")).toHaveAttribute("aria-expanded", "true");
+        await act(() => page.router.navigate("/profile"));
+
+        expect(header("Особисте")).toHaveAttribute("aria-expanded", "true");
+        expect(header("Комунікації")).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("shows a section with one entry as that entry", () => {
+        renderMenu("/", {}, [Permissions.documentsView]);
+
+        expect(screen.queryByRole("button", { name: /^Документообіг/u })).not.toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Документи" })).toHaveAttribute("href", "/documents");
+        expect(screen.queryByRole("link", { name: "Підписання" })).not.toBeInTheDocument();
+    });
+
+    it("sums the unread counts of a folded section and shows them on the entry of an open one", () => {
+        renderMenu("/documents", { counts: { "/chats": 3, "/news": 4 } });
+
+        expect(within(header("Комунікації")).getByLabelText("Непрочитаних: 7")).toHaveTextContent("7");
+        expect(within(header("Документообіг")).queryByLabelText(/Непрочитаних/u)).not.toBeInTheDocument();
+    });
+
+    it("caps a large count and moves it from the header to the entry when the section is open", () => {
+        renderMenu("/chats", { counts: { "/chats": 150 } });
+
+        expect(within(header("Комунікації")).queryByLabelText(/Непрочитаних/u)).not.toBeInTheDocument();
+        expect(within(body("Комунікації")).getByLabelText("Непрочитаних: 150")).toHaveTextContent("99+");
+    });
+
+    it("caps the count of a folded section at 99+", () => {
+        renderMenu("/documents", { counts: { "/chats": 150 } });
+
+        expect(within(header("Комунікації")).getByLabelText("Непрочитаних: 150")).toHaveTextContent("99+");
+    });
+
+    it("keeps every entry reachable on the collapsed rail", () => {
+        renderMenu("/documents", { rail: true });
+
+        expect(body("Комунікації")).not.toHaveAttribute("inert");
+        expect(body("Особисте")).not.toHaveAttribute("inert");
+    });
+
+    it("reports a chosen link and the hint of an entry", async () => {
+        const onNavigate = vi.fn();
+        const onHint = vi.fn();
+        const page = renderMenu("/documents", { onNavigate, onHint });
+
+        fireEvent.mouseEnter(screen.getByRole("link", { name: "Підписання" }));
+        expect(onHint).toHaveBeenCalledWith(expect.anything(), "Підписання");
+        await page.user.click(screen.getByRole("link", { name: "Підписання" }));
+
+        expect(onNavigate).toHaveBeenCalledTimes(1);
+    });
+});

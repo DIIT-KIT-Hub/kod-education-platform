@@ -14,6 +14,7 @@ import {
     makeRoleOptions,
     makeUnitOptions,
     makeUserDetails,
+    toastTone,
     userWith,
 } from "@/features/admin/testing";
 import { UserEditorPage } from "./UserEditorPage";
@@ -284,5 +285,195 @@ describe("UserEditorPage — an existing account", () => {
         expect(screen.getByRole("heading", { level: 1, name: "Обліковий запис" })).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Користувачі" })).toHaveAttribute("href", "/admin/users");
         expect(screen.queryByRole("button", { name: "Зберегти" })).not.toBeInTheDocument();
+    });
+});
+
+/**
+ * Fills the personal data a new account needs.
+ * @param user The simulated user.
+ */
+async function fillPerson(user: ReturnType<typeof renderNew>["user"]): Promise<void> {
+    await user.type(await screen.findByRole("textbox", { name: /Прізвище/ }), "Бондар");
+    await user.type(screen.getByRole("textbox", { name: /Ім'я/ }), "Олег");
+    await user.type(screen.getByRole("textbox", { name: /Електронна пошта/ }), "oleg@odc.local");
+}
+
+describe("UserEditorPage — positions of a new account", () => {
+    it("starts without positions and takes them back", async () => {
+        const page = renderNew();
+
+        expect(await screen.findByText("Посад не призначено")).toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Додати посаду" }));
+        expect(screen.queryByText("Посад не призначено")).not.toBeInTheDocument();
+        expect(screen.getByRole("radio", { name: "Основна" })).toBeChecked();
+        await page.user.click(screen.getByRole("button", { name: "Прибрати посаду" }));
+
+        expect(screen.getByText("Посад не призначено")).toBeInTheDocument();
+    });
+
+    it("makes the first position the main one and lets another take over", async () => {
+        const created = mockApi("post", "/api/v1/users", { id: "u-new" });
+        const page = renderNew();
+
+        await fillPerson(page.user);
+        await page.user.type(screen.getByRole("textbox", { name: /По батькові/ }), "Іванович");
+        await page.user.type(screen.getByRole("textbox", { name: "Телефон" }), "+380671112233");
+        await page.user.click(screen.getByRole("button", { name: "Додати посаду" }));
+        await page.user.click(screen.getByRole("button", { name: "Додати посаду" }));
+        const [firstUnit, secondUnit] = screen.getAllByRole("combobox", { name: "Підрозділ" });
+        const [firstRole, secondRole] = screen.getAllByRole("combobox", { name: "Роль" });
+        await choose(page.user, firstUnit as HTMLElement, /Кафедра права/);
+        await choose(page.user, firstRole as HTMLElement, "Працівник");
+        await choose(page.user, secondUnit as HTMLElement, /Ліцей/);
+        await choose(page.user, secondRole as HTMLElement, "Керівник");
+        const [firstPrimary, secondPrimary] = screen.getAllByRole("radio", { name: "Основна" });
+        expect(firstPrimary).toBeChecked();
+        expect(secondPrimary).not.toBeChecked();
+        await page.user.click(secondPrimary as HTMLElement);
+        expect(secondPrimary).toBeChecked();
+        await page.user.click(screen.getByRole("button", { name: "Створити обліковий запис" }));
+
+        await findToast(/Обліковий запис створено/);
+        expect(created[0]?.body).toMatchObject({
+            middleName: "Іванович",
+            phoneNumber: "+380671112233",
+            positions: [
+                { unitId: ids.department, roleId: ids.role, title: null, isPrimary: false },
+                { unitId: ids.otherOrganization, roleId: ids.otherRole, title: null, isPrimary: true },
+            ],
+        });
+    });
+
+    it("says in general words when creating fails without a message", async () => {
+        mockApi("post", "/api/v1/users", () => problem(500, "error", ""));
+        const page = renderNew();
+
+        await fillPerson(page.user);
+        await page.user.click(screen.getByRole("button", { name: "Створити обліковий запис" }));
+
+        expect(await toastTone("Не вдалося виконати дію. Спробуйте ще раз.")).toBe("error");
+        expect(screen.getByRole("button", { name: "Створити обліковий запис" })).toBeEnabled();
+    });
+});
+
+describe("UserEditorPage — what the viewer may change", () => {
+    it("marks an account without a photo or an authenticator", async () => {
+        renderExisting(makeUserDetails({ photoId: null, twoFactorEnabled: false }));
+
+        expect(await screen.findByText("Без фото")).toBeInTheDocument();
+        expect(screen.getByText("2FA не налаштовано")).toBeInTheDocument();
+    });
+
+    it("marks the permissions that are in force now", async () => {
+        renderExisting(makeUserDetails({ effectivePermissions: ["documents.view"] }));
+
+        expect(await screen.findAllByText("діє зараз")).toHaveLength(1);
+    });
+
+    it("offers no changes when neither the account nor the positions may be edited", async () => {
+        renderExisting(makeUserDetails({ canEditAccount: false, canEditPositions: false, canManageSecurity: false }));
+
+        expect(await screen.findByRole("textbox", { name: /Прізвище/ })).toBeDisabled();
+        expect(screen.queryByRole("button", { name: "Зберегти зміни" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Додати посаду" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Прибрати посаду" })).not.toBeInTheDocument();
+        expect(screen.queryByText("Індивідуальні дозволи")).not.toBeInTheDocument();
+        expect(screen.queryByText("Обліковий запис кількох організацій")).not.toBeInTheDocument();
+        expect(screen.getByRole("combobox", { name: "Підрозділ" })).toBeDisabled();
+    });
+
+    it("lets an administrator of some organizations change the positions only and save", async () => {
+        const updated = mockApi("put", "/api/v1/users/{id}");
+        const page = renderExisting(makeUserDetails({ canEditAccount: false }));
+
+        await page.user.clear(await screen.findByRole("textbox", { name: "Назва посади" }));
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
+
+        await findToast("Зміни збережено.");
+        expect(screen.queryByText("Індивідуальні дозволи")).not.toBeInTheDocument();
+        expect(updated[0]?.body).toMatchObject({ positions: [{ unitId: ids.department, roleId: ids.role, title: null, isPrimary: true }] });
+    });
+
+    it("saves an account without the position that was taken away", async () => {
+        const updated = mockApi("put", "/api/v1/users/{id}");
+        const page = renderExisting();
+
+        await page.user.click(await screen.findByRole("button", { name: "Прибрати посаду" }));
+        expect(screen.getByText("Посад не призначено")).toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
+
+        await findToast("Зміни збережено.");
+        expect(updated[0]?.body).toMatchObject({ positions: [] });
+        expect(updated[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
+    });
+
+    it("keeps the main position of another organization and does not let it be replaced", async () => {
+        renderExisting(
+            makeUserDetails({
+                canEditAccount: false,
+                positions: [
+                    makePosition({ unitId: ids.foreignUnit, unitName: "Ліцей", isManaged: false, isPrimary: true, title: null }),
+                    makePosition({ isPrimary: false }),
+                ],
+            }),
+        );
+
+        expect(await screen.findByText("Посада в іншій організації. Змінює адміністратор цієї організації.")).toBeInTheDocument();
+        expect(screen.getByText("—")).toBeInTheDocument();
+        expect(screen.getAllByText("Основна")).toHaveLength(2);
+        expect(screen.getByRole("radio", { name: "Основна" })).toBeDisabled();
+    });
+});
+
+describe("UserEditorPage — failures of the account actions", () => {
+    it("does not block an account when the confirmation is cancelled", async () => {
+        const status = mockApi("put", "/api/v1/users/{id}/status");
+        const page = renderExisting();
+
+        await page.user.click(await screen.findByRole("button", { name: "Заблокувати" }));
+        await answerConfirm(page.user, "Скасувати");
+
+        expect(status).toHaveLength(0);
+    });
+
+    it("shows the server's refusal to block an account", async () => {
+        mockApi("put", "/api/v1/users/{id}/status", () => problem(409, "last_admin", "Не можна заблокувати останнього адміністратора."));
+        const page = renderExisting();
+
+        await page.user.click(await screen.findByRole("button", { name: "Заблокувати" }));
+        await answerConfirm(page.user, "Заблокувати");
+
+        expect(await toastTone("Не можна заблокувати останнього адміністратора.")).toBe("error");
+        expect(screen.getByRole("button", { name: "Заблокувати" })).toBeEnabled();
+    });
+
+    it("says in general words when resetting the authenticator fails without a message", async () => {
+        mockApi("delete", "/api/v1/users/{id}/authenticator", () => problem(500, "error", ""));
+        const page = renderExisting();
+
+        await page.user.click(await screen.findByRole("button", { name: "Скинути автентифікатор" }));
+        await answerConfirm(page.user, "Скинути автентифікатор");
+
+        expect(await toastTone("Не вдалося виконати дію. Спробуйте ще раз.")).toBe("error");
+    });
+
+    it("offers no invitation to a blocked account that awaits activation", async () => {
+        renderExisting(makeUserDetails({ awaitsActivation: true, isActive: false }));
+
+        expect(await screen.findByText("Заблоковано")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Надіслати запрошення ще раз" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Скинути пароль" })).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Скинути автентифікатор" })).toBeInTheDocument();
+    });
+
+    it("keeps the frame of the page when the permission catalog cannot be loaded", async () => {
+        mockApi("get", "/api/v1/users/{id}", makeUserDetails());
+        mockChoices();
+        mockApi("get", "/api/v1/permissions", () => problem(500, "error", "Каталог дозволів недоступний."));
+        renderPage(<UserEditorPage />, { path: "/admin/users/:id", url: `/admin/users/${ids.user}` });
+
+        await findToast("Каталог дозволів недоступний.");
+        expect(screen.getByRole("heading", { level: 1, name: "Обліковий запис" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Зберегти зміни" })).not.toBeInTheDocument();
     });
 });
