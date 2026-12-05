@@ -5,8 +5,10 @@ signature (QES) made in the browser**, several organizations with arbitrary unit
 position, news, profile, admin panel, user manual. The UI is Ukrainian with a full English translation.
 `README.md` (Ukrainian) is the user/operator documentation; this file is the working guide for changing the code.
 Every project has its own `CLAUDE.md` with its layout, rules and pitfalls — read the one of the project you touch:
-`src/ODC.Web` (the whole server: vertical slices, mediator, domain events), `src/ODC.Client`, `tests/ODC.UnitTests`,
-`tests/ODC.IntegrationTests`.
+`src/ODC.Web` (the host and the guide to the server's code: vertical slices, mediator, domain events),
+`src/ODC.Platform`, `src/ODC.SharedKernel`, `src/Modules` (the modules and their contracts), `src/ODC.Client`,
+`tests/ODC.UnitTests`, `tests/ODC.IntegrationTests`. The architecture and its decisions: `docs/ARCHITECTURE.md`,
+`docs/adr/`.
 
 Naming: the solution is `OrganizationalDocumentsCabinet.slnx` (the English expansion of the logo), projects are `ODC.*`
 (namespaces too), and every runtime identifier uses the same prefix: cookies `__Host-odc.*`, claim types `odc:*`, JWT
@@ -16,7 +18,8 @@ names are gone (only the git branch `KOD/full-refactoring` and the repository fo
 identifiers signs everyone out or makes stored keys unreadable — acceptable during development, not after a release.
 
 ODC.Web is an ASP.NET Core Web API (REST under `/api/v1`, a SignalR hub, image and signing endpoints) that also serves
-the React single-page application (`src/ODC.Client`) at the root of the site. There are no server-rendered pages.
+the React single-page application (`src/ODC.Client`) at the root of the site. It is the host of a modular monolith: the
+platform and six modules, each an assembly of its own, in one process. There are no server-rendered pages.
 
 ## Commands
 
@@ -25,10 +28,10 @@ the React single-page application (`src/ODC.Client`) at the root of the site. Th
 # from bin/Debug, which locks the Debug output. Warnings are errors (StyleCop + .NET analyzers).
 dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true 2>&1 | grep -E "error|warn" | sort -u
 
-# Tests (xUnit v3 on Microsoft Testing Platform; ~690 tests, ~2 minutes; the document tests need PostgreSQL, see tests/ODC.UnitTests/CLAUDE.md)
+# Tests (xUnit v3 on Microsoft Testing Platform; ~705 tests, ~3 minutes; the document tests need PostgreSQL, see tests/ODC.UnitTests/CLAUDE.md)
 dotnet test tests/ODC.UnitTests -c Lead --no-build
 
-# Integration tests: the whole app in memory on a throwaway PostgreSQL database, through HTTP (~62 tests, ~4 minutes)
+# Integration tests: the whole app in memory on a throwaway PostgreSQL database, through HTTP (~63 tests, ~4 minutes)
 dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true
 dotnet test tests/ODC.IntegrationTests -c Lead --no-build
 
@@ -67,8 +70,9 @@ password and activates the account by e-mail like everyone else. For your own ru
 codes land in `.eml` files instead of real mailboxes (the user's secrets contain a real SMTP server).
 
 A master database (`ConnectionStrings:Database`, e.g. `odc`) and one database per organization on the same server
-(`<master>_org_<code>`, e.g. `odc_org_org`, `odc_org_fund`; see "Databases" below). Each context has one migration
-(`InitialCreate`, 2026-11-11); the start migrates the master and every organization's database. A database created
+(`<master>_org_<code>`, e.g. `odc_org_org`, `odc_org_fund`; see "Databases" below). The migrations of both contexts live in
+the host (`src/ODC.Web/Infrastructure/Persistence/Migrations`, from `InitialCreate` of 2026-11-11); the start migrates
+the master and every organization's database. A database created
 before 2026-11-11 cannot be migrated: drop the master and every `<master>_org*` database and the roles
 `<master>_org_*_owner` / `_app`, and let the start create them again (ask the user first — it is their data). Never run
 `dotnet ef database update`: the design-time connection is the master's.
@@ -95,41 +99,48 @@ Tooling on this machine: Windows, Git Bash + PowerShell, Node.js available (use 
 Store stub. Bash heredocs with Ukrainian text and quotes sometimes break — write scripts to the scratchpad with the
 Write tool and run them with `node`. `/tmp` in Git Bash is not visible to Windows Node: pass `$(cygpath -w /tmp/x.js)`.
 
-## Architecture (vertical slices, .NET 11 / C# 15 + React)
+## Architecture (modular monolith, vertical slices, .NET 11 / C# 15 + React)
 
-The server is **one project organized by feature** (vertical slice architecture): a use case is one file with its
-request, handler and minimal API endpoint, and a feature folder holds its slices, contracts, entities and EF Core
-configurations. The client is sliced by feature the same way. Details and rules: `src/ODC.Web/CLAUDE.md`.
+The server is a **modular monolith** (docs/ARCHITECTURE.md, ADR 0001 and 0002): one process, six modules — business
+capabilities, each an assembly of its own with a contracts assembly —, the platform and the host. Inside every project
+the code is organized by feature (vertical slices): a use case is one file with its request, handler and minimal API
+endpoint, and a feature folder holds its slices, contracts, entities and EF Core configurations. The client is sliced by
+feature the same way. Details and rules: `src/ODC.Web/CLAUDE.md` and the guide of each project.
 
 ```
-src/ODC.Web             The server.
-  Features/<Area>/      Slices (Documents, Chats, Tickets, News (+ Discussion), Notifications, Admin (Users, Roles,
-                        Audit, Organizations), Structure (Units, UnitTypes), Auth (+ Activation), Profile, Media, Signing, Home);
-                        Domain/ = the feature's entities and domain events, Persistence/ = their configurations.
-  Shared/               Kernel (Entity, Result/Error, Guard, IDomainEvent), Domain/ (entities several features use:
-                        User, Role and the permission catalog, OrganizationUnit, UnitType, MediaFile, AuditEntry),
-                        access rules (IAccessScope, AdministrationScope), e-mail layout, files, media, paging, texts.
-  Messaging/            Our own mediator: IRequestHandler<,> injected directly, decorators
-                        Logging(Authorization(DomainEvents(handler))), domain event delivery. No MediatR.
-  Endpoints/            IEndpoint, the secure /api/v1 group (signed-in + antiforgery by default), Result → HTTP.
-  Infrastructure/       EF Core + PostgreSQL (MasterDbContext, OrganizationDbContext, DataPlacement, MemberSync, the
-                        migrations, seeding), Identity + JWT, e-mail outbox, file/media storage (libvips → AVIF), CMS
-                        signatures, sanitizer, audit.
-  Security/, Hosting/,  Middleware and permission policies; DI, pipeline, SPA hosting, logging; SignalR hub.
-  Realtime/
+src/ODC.SharedKernel    Entity, Result/Error, Guard, domain and integration events, request markers, the permission
+                        catalog and attributes, Texts, models, paging. References nothing of the cabinet.
+src/ODC.Platform        Messaging (our own mediator: IRequestHandler<,> injected directly, decorators
+                        Logging(Authorization(DomainEvents(handler))); no MediatR), Endpoints (the secure /api/v1 group,
+                        Result → HTTP), Security, Shared (the platform's entities: User, Member, Role, OrganizationUnit,
+                        UnitType, the registry, MediaFile, AuditEntry; access rules, e-mail layout, files, media, the
+                        translations), Modules (IModule, ModuleCatalog, IModuleSeed), Infrastructure (EF Core +
+                        PostgreSQL: MasterDbContext, OrganizationDbContext, DataPlacement, MemberSync, seeding; tenancy,
+                        Identity + JWT, e-mail outbox, file/media storage (libvips → AVIF), sanitizer, audit, the
+                        transactional outbox). Knows no module.
+src/Modules/ODC.Modules.<Module>   Organizations, People (structure, users, roles, audit log), Identity (sign-in,
+                        activation, profile), Documents (documents, signatures, signing relay, trust list, home page),
+                        Communication (chats, news + discussion, requests, news images), Notifications. Slices, Domain/
+                        (entities and events), Persistence/ (configurations). References the platform and contracts.
+src/Modules/ODC.Modules.<Module>.Contracts   What other modules may use: fact interfaces, requests, records,
+                        integration events. References only the shared kernel.
+src/ODC.Web             The host: Program, Hosting (DI, pipeline, SPA hosting, logging), Realtime (SignalR hub),
+                        Composition (ApplicationModules), the migrations of both databases.
 src/ODC.Client          React SPA at / (see "React client").
 tests/ODC.UnitTests     Domain rules, slices through the real pipeline (EF InMemory), domain events, architecture
-                        rules (slice boundaries, endpoint security), JWT, activation, localization, API contracts.
+                        rules (project references, module boundaries, endpoint security), JWT, activation,
+                        localization, API contracts.
 tests/ODC.IntegrationTests  The real host over HTTP (WebApplicationFactory) on a throwaway PostgreSQL database: sign-in
                         with the authenticator, activation by e-mail, sessions, administration, documents, chats,
                         requests, and what one organization must not see of another.
 ```
 
-- Features meet only along the edges listed in `tests/ODC.UnitTests/Architecture/SliceArchitectureTests.cs`; side
-  effects in other features go through **domain events** (e.g. notifications react to `DocumentSigningProgressed`,
-  `TicketSubmitted`, `ChatMessagesPosted`, `NewsCommentPosted`, `ItemSeen`), delivered after the request succeeded.
+- A module reaches another only through its contracts (`ModuleArchitectureTests`: project and assembly references,
+  the host taking a module only through its module class, internals visible only to the tests); side effects in other
+  modules go through **events** (e.g. notifications react to `DocumentSigningProgressed`, `TicketSubmitted`,
+  `ChatMessagesPosted`, `NewsCommentPosted`, `ItemSeen`), delivered after the request succeeded.
 - Pragmatic DDD: aggregates with invariants and domain events; no repositories (slices use `MasterDbContext` and
-  `OrganizationDbContext`), no separate bounded-context projects. Events other modules react to are integration
+  `OrganizationDbContext`; a module reads its own entities with `Set<T>()`). Events other modules react to are integration
   events (`IIntegrationEvent` + a stable `[IntegrationEvent("module.event")]` name): the **transactional outbox**
   (`Infrastructure/Outbox`) writes them into `outbox_messages` of the database being saved, in the same save, the
   request delivers them right after it succeeded, and `OutboxDispatcher` (every 5 s, every ready organization in its
@@ -176,7 +187,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   Changing a role's permissions drops the cache (`AccessCache.Changed`); taking platform-wide ones away ends the
   holders' sessions.
 - **Every request names its permission**: `[RequirePermission]` or `[NoPermission("why")]` (the person's own data,
-  rules in the handler) on every request type (`SliceArchitectureTests`); the `AuthorizationDecorator` checks it in the
+  rules in the handler) on every request type (`ModuleArchitectureTests`); the `AuthorizationDecorator` checks it in the
   organization of the request.
 - **Leaving an organization**: `UserDirectory.SaveMembersAsync` raises `LeftOrganization` for everyone whose last
   position there is gone (`Memberships.SyncAsync` returns them); `ChatOffboarding` takes them out of the organization's
@@ -227,7 +238,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   the owner, the root unit, then `Active`; a failure removes it all, so a database or roles of that name that already
   exist on the server are refused (409) before anything is created. Renaming the root unit renames the organization; a
   unit never moves between organizations. The platform administrator suspends, resumes, deletes (a suspended one, the
-  code typed again) and rotates the passwords on `/admin/organizations` (`Features/Admin/Organizations`, audited in the
+  code typed again) and rotates the passwords on `/admin/organizations` (module Organizations, audited in the
   platform's trail). `/admin/organizations/{code}` (`GetOrganization`, addressed by the code) shows one in detail: the registry, the size of its
   database (`pg_database_size`) and files (`StorageUsage`), and, for an active one with the latest schema, what its
   database holds (read in a scope of that organization: counts, people with positions, the holders of `users.manage`,
@@ -380,7 +391,7 @@ removes the password and changes the security stamp; the authenticator stays and
 Invitations / reset notices: `AccountEmails` (`Shared/Email`), sent by the user administration slices (`UserDirectory`) when
 e-mail is configured.
 
-- Flow (`AccountActivationService` in `Features/Auth/Activation`, slices `StartActivation`, `VerifyActivationCode`,
+- Flow (`AccountActivationService` in `ODC.Modules.Identity/Auth/Activation`, slices `StartActivation`, `VerifyActivationCode`,
   `SetActivationPassword` at `/api/v1/auth/activation`, client `features/auth/pages/ActivationPage.tsx` at `/account/activate`):
   `POST` e-mail → a 6-digit code by e-mail → `POST /code` → `POST /password` (Identity validators, `EmailConfirmed`)
   → `PasswordSignInAsync` opens the usual 2FA step (`login/authenticator` enrolment or `login/two-factor`) → photo.
@@ -451,7 +462,7 @@ e-mail is configured.
   token subject) with the full `ChatMessageDto`; the members are read from the database for every change, never from
   SignalR groups. Hub JSON uses the API conventions (enums as names). With several servers add a SignalR backplane
   (Redis).
-- **Chats** (`Features/Chats` slices + `ChatRoom`, client `features/chats`): one-to-one (`Chat.DirectKey`, unique per pair) and group chats (owner
+- **Chats** (`ODC.Modules.Communication/Chats` slices + `ChatRoom`, client `features/chats`): one-to-one (`Chat.DirectKey`, unique per pair) and group chats (owner
   removes people, anyone renames/adds/leaves; the last member leaving deletes the chat with its files). Every message
   takes the next `Chat.LastSequence` (xmin concurrency; a lost race shows either as the chat's version or as the unique
   index `ix_chat_messages_chat_id_sequence`, and `ChatRoom.NumberTaken` retries both), so numbers have no gaps: the client detects a gap in a
@@ -470,7 +481,7 @@ e-mail is configured.
   are served by `GET /api/v1/chats/{id}/attachments/{attachmentId}` to members only, as downloads. The client keeps
   each open conversation in the query cache (`threadQuery`, merged by `mergeMessages`), and `ChatSync` (mounted in the
   shell for users with `chats.use`) applies live events everywhere, including the unread badge of the menu.
-- **Requests** (`Ticket`, `Features/Tickets` slices + `TicketDesk`, client `features/tickets`, routes `/requests`, `/requests/new`, `/requests/:id`,
+- **Requests** (`Ticket`, `ODC.Modules.Communication/Tickets` slices + `TicketDesk`, client `features/tickets`, routes `/requests`, `/requests/new`, `/requests/:id`,
   `/admin/requests`; API `/api/v1/tickets`): every user submits requests and writes in their own; `tickets.manage`
   (cabinet-wide, module `Tickets`) sees all, answers, assigns (`PermissionHolders.UsersWith` lists the handlers; a
   system administrator always holds every permission), changes state/category/priority. `Ticket.Comment` makes the
@@ -487,8 +498,8 @@ e-mail is configured.
   style, plain text twin) inside `EmailLayout.InLanguage(user.Language, …)` so `Texts.T` follows the recipient. New
   requests: `TicketMail` (a reaction to the domain event `TicketSubmitted`) writes to every `tickets.manage` holder
   except the author.
-- **Notifications** (`Notification`, `Features/Notifications`, client `features/notifications`): other features never call
-  them. They raise domain events and `Features/Notifications/Reactions` turns them into notifications through the
+- **Notifications** (`Notification`, module Notifications, client `features/notifications`): other modules never call
+  them. They raise events and `ODC.Modules.Notifications/Reactions` turns them into notifications through the
   internal `INotifier` (`NotifyAsync(draft, recipients)`: saves separately, skips the actor and inactive accounts, logs
   failures instead of throwing) after the request succeeded; `ItemSeen` (document/ticket opened, chat read to the end
   or gone) marks the user's notifications about it read. `Collect` folds chat
@@ -526,7 +537,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 - Same Ukrainian word, different English: `Texts.In("context", "…")` looks up `"context|…"` first
   (e.g. `In("document-kind", "Довідка")` = Certificate, plain `T("Довідка")` = Help; `audit|…` for audit event names;
   the manual titles use the `help` context in the client).
-- Server translations: `src/ODC.Web/Shared/Localization/en/*.json` (flat `{ "uk": "en" }`, embedded automatically by
+- Server translations: `src/ODC.Platform/Shared/Localization/en/*.json` (flat `{ "uk": "en" }`, embedded automatically by
   `Directory.Build.props`; the file names `domain`, `application`, `infrastructure`, `web`, `common` follow the former
   projects — any of them works).
 - Data-annotation `ErrorMessage` stays a Ukrainian constant (translated when shown).

@@ -1,0 +1,36 @@
+# CLAUDE.md — ODC.Platform
+
+The platform of the modular monolith (docs/ARCHITECTURE.md): what every module builds on — the pipeline (`Messaging`),
+the API's conventions (`Endpoints`), security (`Security`), the platform's entities and shared services (`Shared`), the
+composition of the modules (`Modules`) and the implementations (`Infrastructure`: the two EF contexts with the
+platform's sets, tenancy, identity and tokens, files, media, e-mail, audit, the outbox, and the start of the databases
+in `Persistence/Seeding`). The folders, rules and gotchas are described in `src/ODC.Web/CLAUDE.md` and the root
+`CLAUDE.md`. Namespaces are `ODC.Platform.<folders>`.
+
+Rules of this project:
+
+- **It knows no module.** No reference to a module project, no module namespace in its code (the compiler sees to it:
+  `ModuleArchitectureTests.Every_project_references_only_what_its_layer_may_use`). The host passes the modules to
+  `ModuleCatalog.Use` (the tests' module initializers too) before `AddApplication`; `DataPlacement` takes their entities
+  from `IModule.Data`, `ModelRules` applies the configurations of `ModuleCatalog.Assemblies`, the pipeline and the
+  endpoints are found in the same assemblies, the outbox finds integration events in `ModuleCatalog.WithContracts`, the
+  host maps each module's extra endpoints (`IModule.MapEndpoints`). Reading the catalog before `Use` throws.
+- When the platform needs something a module knows, it defines a port and the module answers it: `IModuleSeed`
+  (Communication: the demo news and the index of the news of the whole cabinet), `IOrganizationRemoval`
+  (Communication: deleting an organization removes its news index and images), `ICertificateTrust` (Documents: the
+  trust list). The host answers `ILiveMessages` (`Shared/Realtime`: a change pushed to the open pages over its SignalR
+  hub; the chats and the notifications send through it).
+- **The start** (`Infrastructure/Persistence/Seeding/DatabaseInitializer`): migrates the master and every organization
+  (the migrator: roles, privileges, an interrupted creation or deletion, the members' copies), creates the platform's
+  own data (roles, unit types, the first organization and administrator, with `Seed:DemoData` the demo people) and runs
+  every `IModuleSeed` in the modules' order (`SeedDemoAsync`, then `StartAsync`), each step on its own: a failure is
+  logged and the next start tries again.
+- The migrations live in the host (`ModelRules.MigrationsAssembly = "ODC.Web"`): every place that builds context
+  options passes `MigrationsAssembly(ModelRules.MigrationsAssembly)` (the contexts, `OrganizationDatabaseAdmin`).
+- A type the modules or the host use is `public` (with its XML documentation); the rest stays `internal`, visible to the
+  tests only. Integration events of the platform's own (`LeftOrganization`, `GuestsAdmitted`) live in `Shared/Domain`.
+- The interface translations of every project live here (`Shared/Localization/en/*.json`, embedded by
+  `Directory.Build.props`).
+- References the shared kernel and the packages of the infrastructure (EF Core and Npgsql, Identity, Data Protection,
+  JWT, MailKit, HtmlSanitizer, Markdig, NetVips, OpenAPI); imports `src/ODC.Server.props` (ASP.NET Core and the web
+  SDK's global usings).

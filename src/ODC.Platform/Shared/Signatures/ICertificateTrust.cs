@@ -4,7 +4,7 @@ namespace ODC.Platform.Shared.Signatures;
 
 /// <summary>
 /// Whether a signer's certificate comes from a qualified trust service provider: the chain built to the CA
-/// certificates of the trust list at the moment of signing (implemented by <c>Features/Signing</c>).
+/// certificates of the trust list at the moment of signing (implemented by the module Documents: <c>Signing/QualifiedCertificateTrust</c>).
 /// </summary>
 public interface ICertificateTrust
 {

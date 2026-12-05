@@ -1,33 +1,41 @@
 # CLAUDE.md — ODC.Web
 
-The whole server in one project, organized as **vertical slices**: every use case is one file with its request, its
-handler and its minimal API endpoint. REST API under `/api/v1`, the SignalR hub, JWT authentication, security
-middleware, images, the signing proxy and trust list, and hosting of the React client (`src/ODC.Client`) at `/`.
-No server-rendered pages. Domain, Application and Infrastructure used to be separate projects (Clean Architecture);
-their code now lives in the folders below and their old guides are in the git history.
+The host of the server and the guide to its code. The server is several projects (docs/ARCHITECTURE.md): this one
+(`Program`, hosting, the hub, the composition and the migrations), the shared kernel (`src/ODC.SharedKernel`), the
+platform (`src/ODC.Platform`) and a project per module with its contracts (`src/Modules/ODC.Modules.<Module>`,
+`src/Modules/CLAUDE.md`). The code is organized as **vertical slices** everywhere: every use case is one file with its
+request, its handler and its minimal API endpoint. REST API under `/api/v1`, the SignalR hub, JWT authentication,
+security middleware, images, the signing proxy and trust list, and hosting of the React client (`src/ODC.Client`) at
+`/`. No server-rendered pages. The rules below (slices, domain, persistence) hold in every server project; a namespace
+is the project's assembly name followed by its folders. The host sees no project's internals: it composes the modules
+through their public `IModule` and the platform's public types.
 
 ## Layout
 
-| Folder | What lives there |
+| Project / folder | What lives there |
 | --- | --- |
-| `Features/<Area>/` | The slices of a feature (`Documents/CreateDocument.cs`, `Chats/PostChatMessage.cs`, …), its contracts (request/response records with the OpenAPI schema names the client uses), a feature helper ("desk": `DocumentDesk`, `TicketDesk`, `ChatRoom`, `NewsDesk`, `UserDirectory`, …), `Domain/` (the feature's own entities and domain events) and `Persistence/` (their EF Core configurations) |
-| `Features/Notifications/Reactions/` | Domain event handlers that turn the events of documents, requests, chats and news into notifications |
-| `Features/DependencyInjection.cs` | `AddApplication()`: `AddMessaging(assembly)` plus the desks and shared services |
-| `Shared/Kernel` | `Entity` (Guid v7 `Id`, `Raise` / `TakeDomainEvents`), `AuditableEntity`, `Guard`, `DomainException`, `DomainErrors.GuardAsync`, `Result`/`Result<T>`/`Error`/`IOutcome`, `IDomainEvent`, `ItemSeen` |
-| `Shared/Domain/` | Entities several features share: `Users` (`User : IdentityUser`, `Member` — the organization's copy with `StaffPosition`s), `Access` (`Role`, permission catalog `Permissions`, `SystemRoles`), `Organization` (`OrganizationUnit`, `UnitType`), `Media`, `Audit` (`AuditEntry`, `AuditActions`), `Reactions` (`ReactionKind`) |
-| `Shared/…` | Cross-feature services and ports: `Access` (`IAccessScope`, `AdministrationScope`, `PermissionResolver`, `PermissionHolders`, `Catalog`, `PositionDirectory`), `Identity` (`ICurrentUser`, `IIdentityService`), `Email` (`EmailLayout`, `AccountEmails`, `IEmailOutbox`), `Files` (`FileRules`, `AttachmentStore`), `Media` (`MediaLibrary`), `Text`, `Paging`, `Models`, `Localization` (`Texts`, `Languages`, `en/*.json`) |
-| `Messaging/` | Our own mediator (no MediatR): `IRequest<T>`/`ICommand<T>`/`IQuery<T>`, `IRequestHandler<,>`, the decorators, domain event delivery, `AddMessaging` |
+| **this project** `Program.cs` | the start: logging, `ModuleCatalog.Use(ApplicationModules.All)`, `AddApplication` → `AddInfrastructure` → `AddWebServices`, the settings check, the operator commands |
+| `Composition/ApplicationModules.cs` | the six modules in the order of their dependencies (services and seeds go in this order) |
+| `Hosting/` | `WebServiceCollectionExtensions` (JSON, OpenAPI, validation, the general rate limits — a module adds its own policies —, auth, SignalR), `WebApplicationExtensions` (pipeline order and mapping: `MapApiEndpoints(ModuleCatalog.Assemblies)`, every module's `MapEndpoints`), `SpaHostingExtensions`, `ApiExceptionHandler`, `DatabaseHealthCheck`, `SettingsValidation`, logging, operator commands |
+| `Realtime/` | `LiveHub` at `/api/v1/live` (untyped: the modules' senders name the client's methods; typing asks `Communication.Contracts.GetChatMemberIds`), `LiveMessages` (the platform's `ILiveMessages`: sent in the background, a failure only logged), `SubjectUserIdProvider`; the senders are the modules' (`LiveChatEvents`, `LiveNotificationEvents`; the news discussion has no live updates) |
+| `Infrastructure/Persistence/Migrations` | the migrations of both databases (`ModelRules.MigrationsAssembly` names this assembly) |
+| `wwwroot/lib/eusign`, `Native/iit` | the vendored IIT signing library (16 MB, do not edit); the vendor's IIT library for the server-side verification of the national algorithms (the build copies the target platform's to `iit/` next to the app) |
+| **`src/Modules/ODC.Modules.<Module>`** | A module (docs/ARCHITECTURE.md): `<Module>Module.cs` (`IModule`: its services, the implementations of its contracts, its entities in `Data`, its extra endpoints) and its features; its contracts are the project `…<Module>.Contracts`; it references the platform and the contracts it uses (`src/Modules/CLAUDE.md`) |
+| `<Feature>/` of a module | The slices of a feature (`Documents/CreateDocument.cs`, `Communication/Chats/PostChatMessage.cs`, …), its contracts (request/response records with the OpenAPI schema names the client uses), a feature helper ("desk": `DocumentDesk`, `TicketDesk`, `ChatRoom`, `NewsDesk`, `UserDirectory`, …), `Domain/` (the feature's own entities and domain events) and `Persistence/` (their EF Core configurations) |
+| `ODC.Modules.Notifications/Reactions/` | Event handlers that turn the events of the other modules into notifications |
+| **`src/ODC.SharedKernel`** | `Entity`, `AuditableEntity`, `Guard`, `DomainException`, `Result`/`Result<T>`/`Error`/`IOutcome`, `IDomainEvent`, `IIntegrationEvent`, the request markers, the permission catalog and attributes, `Texts`, `Languages`, models, paging, `MediaUrls` (`src/ODC.SharedKernel/CLAUDE.md`) |
+| **`src/ODC.Platform`** `Shared/Domain/` | The platform's entities, which the infrastructure and every module use: `Users` (`User : IdentityUser`, `Member` — the organization's copy with `StaffPosition`s), `Access` (`Role`, `SystemRoles`), `Organization` (`OrganizationUnit`, `UnitType`), `Tenancy`, `Media`, `Audit` (`AuditEntry`, `AuditActions`), `Reactions` (`ReactionKind`) |
+| `Shared/…` | Cross-module services and ports: `Access` (`IAccessScope`, `AdministrationScope`, `PermissionResolver`, `PermissionHolders`, `Catalog`, `PositionDirectory`), `Identity` (`ICurrentUser`, `IIdentityService`), `Email` (`EmailLayout`, `AccountEmails`, `IEmailOutbox`), `Files` (`FileRules`, `AttachmentStore`), `Media` (`MediaLibrary`), `Realtime` (`ILiveMessages`), `Kernel` (`DomainErrors`), `Text`, `Signatures`, `Localization` (`LanguageCultureProvider`, the translations `en/*.json`) |
+| `Modules/` | `IModule`, `ModuleData`, `ModuleCatalog`, `IModuleSeed`, `AddApplication()` (the pipeline, the shared services, every module's `AddServices`) |
+| `Messaging/` | Our own mediator (no MediatR): `IRequestHandler<,>`, the decorators, domain event delivery, `AddMessaging(assemblies)` (the request markers are in the shared kernel) |
 | `Endpoints/` | `IEndpoint`, `ApiEndpoints.MapApiEndpoints` (the secure `/api/v1` group), `RequirePermission`, `RequireAntiforgeryToken`, `ResultHttpExtensions` (`ToOk`, `ToCreated`, `ToNoContent`, `ToFile`, `ToProblem`), `NonNullableEnumSchemaTransformer` |
-| `Infrastructure/` | Implementations: `Persistence` (`MasterDbContext`, `OrganizationDbContext`, `DataPlacement`, `MemberSync`, shared configurations, one migration per database, seeding), `Identity` (sign-in manager, claims, JWT + refresh tokens in `Tokens/`, authentication handlers in `Authentication/`), `Email` (outbox → SMTP / pickup folder), `Files`, `Media` (libvips → AVIF, cleanup), `Signatures`, `Text`, `Auditing`; `AddInfrastructure()` |
-| `Security/` | `SecurityHeadersMiddleware` (strict CSP), `AccountSetupMiddleware` (photo required), permission policies (`RequirePermissionAttribute`), `CurrentUser` |
-| `Hosting/` | `WebServiceCollectionExtensions` (JSON, OpenAPI, validation, rate limits, auth, SignalR), `WebApplicationExtensions` (pipeline order and mapping), `SpaHostingExtensions`, `ApiExceptionHandler`, logging |
-| `Realtime/` | `LiveHub` at `/api/v1/live` and the event senders (chats, notifications; the news discussion is plain REST) |
-| `wwwroot/lib/eusign` | the vendored IIT signing library only (16 MB, do not edit) |
+| `Infrastructure/` | Implementations: `Persistence` (`MasterDbContext`, `OrganizationDbContext` — the platform's sets only —, `DataPlacement`, `ModelRules`, `MemberSync`, the platform's configurations, `Seeding/DatabaseInitializer`), `Tenancy`, `Identity` (sign-in manager, claims, JWT + refresh tokens in `Tokens/`, authentication handlers in `Authentication/`), `Email` (outbox → SMTP / pickup folder), `Files`, `Media` (libvips → AVIF, cleanup), `Text`, `Auditing`, `Outbox`; `AddInfrastructure()` |
+| `Security/` | `SecurityHeadersMiddleware` (strict CSP), `AccountSetupMiddleware` (photo required), permission policies, `CurrentUser`, `RateLimitOptions` |
 
 ## A slice
 
 ```csharp
-public static class RenameChat                                   // Features/Chats/RenameChat.cs
+public static class RenameChat                                   // ODC.Modules.Communication/Chats/RenameChat.cs
 {
     public sealed record Command(Guid ChatId, string? Title) : ICommand<Result>;  // the request (public)
 
@@ -46,7 +54,8 @@ public static class RenameChat                                   // Features/Cha
 ```
 
 - Endpoints inject the handler interface directly (no dispatcher, no `ISender`): the dependency is visible and checked
-  at startup. A handler may call another slice's public request the same way (`GetDashboard`, `LiveHub`).
+  at startup. A handler may call another slice's public request the same way (`ListNews` from the home page, the hub's
+  `GetChatMemberIds`); a request of another module must come from its contracts.
 - The interface resolves to `Logging(Authorization(DomainEvents(handler)))`:
   - `LoggingDecorator` logs the request name, the time and the error code of a failed result — never the request
     itself (it may hold passwords, codes or personal data);
@@ -73,13 +82,13 @@ public static class RenameChat                                   // Features/Cha
   state-changing method (`RequireAntiforgeryToken`); anonymous endpoints opt out with `AllowAnonymous()` and must be on
   the list in `EndpointSecurityTests`. Permission checks: `.RequirePermission(Permissions.…)` on the endpoint (or its
   group) plus `[RequirePermission]` on the request; a request that needs none says why with `[NoPermission("…")]`
-  (`SliceArchitectureTests` fails for a request with neither). Data visibility goes through `IAccessScope` /
+  (`ModuleArchitectureTests` fails for a request with neither). Data visibility goes through `IAccessScope` /
   `AdministrationScope` — administration is scoped to the organizations of the admin's positions; only
   `roles.manage` is cabinet-wide (`audit.view` reads the organization's own trail; every trail needs
   `administration.all`). An account with a membership elsewhere is changed as a whole only by a platform administrator
   (`UserDirectory.WholeAccountHereAsync`).
-- Desks are `internal sealed` helpers shared by the slices of **one** feature (loading with access checks, mapping,
-  file handling). Another feature never takes them; use the feature's public request or a domain event instead.
+- Desks are `internal sealed` helpers shared by the slices of **one** module (loading with access checks, mapping,
+  file handling). Another module cannot even see them; it uses the module's contracts or an integration event.
 
 ## Domain and domain events
 
@@ -87,13 +96,14 @@ public static class RenameChat                                   // Features/Cha
   `Document.AddSignature`, `Ticket.Comment`), `DomainException` with a translated message for a broken rule. EF Core
   needs a private parameterless constructor; collections are private `List<T>` fields exposed read-only. Mapping
   (tables, lengths, indexes, `xmin`) lives in `Persistence/` configurations, never as attributes on entities.
-  `Domain/` folders reference neither EF Core nor HTTP nor the pipeline (checked by `SliceArchitectureTests`); ASP.NET
-  Core Identity base types are the domain's own (`User : IdentityUser<Guid>`).
-- A feature owns its entities (`Features/Documents/Domain`); entities used by several features live in
-  `Shared/Domain`. The contexts are the units of work (no repositories): slices query `OrganizationDbContext` for the
-  organization's data and `MasterDbContext` for accounts, catalogs and requests (root `CLAUDE.md`, "Databases"); a
-  query never joins the two. Role names, unit types and people's positions on the organization's side come from
-  `Catalog` and `PositionDirectory`.
+  `Domain/` folders reference neither EF Core nor HTTP nor the pipeline nor another module (contracts aside; checked by
+  `ModuleArchitectureTests`); ASP.NET Core Identity base types are the domain's own (`User : IdentityUser<Guid>`).
+- A module owns its entities (`ODC.Modules.Documents/Domain`) and declares them per database in `IModule.Data`;
+  entities several modules use are the platform's (`ODC.Platform/Shared/Domain`). The contexts are the units of work (no
+  repositories): slices query `OrganizationDbContext` for the organization's data and `MasterDbContext` for accounts,
+  catalogs and requests (root `CLAUDE.md`, "Databases"); a query never joins the two. A module reads its own entities
+  with `db.Set<T>()` (the contexts keep only the platform's sets) and never another module's (it cannot name them).
+  Role names, unit types and people's positions on the organization's side come from `Catalog` and `PositionDirectory`.
 - **Domain events** decouple features: an entity raises one (`Raise(new TicketSubmitted(…))`) or a handler raises one
   through the scoped `DomainEvents` (`domainEvents.Raise(new ItemSeen(me, id))` for "the user saw it", or a batch of
   chat messages). `DomainEventsDecorator` takes them from the tracked entities and `DomainEvents` **after the handler
@@ -102,31 +112,31 @@ public static class RenameChat                                   // Features/Cha
   on its way leaves its events to the outer one, which may still fail (`DomainEventDispatcher.Depth`). The delivery runs
   after the save, so it uses the application's stopping token with a 30 s limit, not the request's (a client that went
   away still gets its notifications sent). A failing reaction is logged and never fails the request. Reactions may
-  raise further events (a few rounds at most). Events another module reacts to are **integration events**
-  (`IIntegrationEvent`, `[IntegrationEvent("module.event")]`): `OutboxInterceptor` writes them into the
-  `outbox_messages` of the database being saved in the same save (those raised after the last save are written by the
-  decorator), `OutboxDelivery` delivers the request's messages at once with an inbox row per handler, and
-  `OutboxDispatcher` delivers what is still due after `OutboxMessage.Grace` (a crash, a failed handler) in the scope of
-  the database's organization. So their handlers never use `ICurrentUser` (`OutboxTests` checks it) and the event
-  carries the actor. `ItemSeen` stays in-process (a lost read mark costs nothing).
-- Current events: `DocumentSigningProgressed`, `TicketSubmitted`/`TicketCommented`/`TicketStatusChanged`/
-  `TicketAssigned`, `ChatMessagesPosted`, `NewsCommentPosted`, `ItemSeen`, `LeftOrganization`, `GuestsAdmitted`
-  (reaction `Infrastructure/Tenancy/GuestAdmission`: the participations of people of other organizations, written only
-  after the change that admitted them was saved). Reactions:
-  `Features/Notifications/Reactions/*` (notifications), `TicketMail` (e-mail to the handlers of requests) and
-  `ChatOffboarding` (a person who left the organization leaves its group chats). No feature references
-  `Features.Notifications`.
-- Allowed edges between features are listed in `SliceArchitectureTests.AllowedEdges`; a new one is a design decision.
+  raise further events (a few rounds at most).
+- Events another module reacts to are **integration events** (`IIntegrationEvent`,
+  `[IntegrationEvent("module.event")]`, in the raising module's contracts or, for the platform's own, in
+  `Shared/Domain`): `OutboxInterceptor` writes them into the `outbox_messages` of the database being saved in the same
+  save (those raised after the last save are written by the decorator), `OutboxDelivery` delivers the request's
+  messages at once with an inbox row per handler, and `OutboxDispatcher` delivers what is still due after
+  `OutboxMessage.Grace` (a crash, a failed handler) in the scope of the database's organization. So their handlers never
+  use `ICurrentUser` (`OutboxTests` checks it), the event carries the actor, and a handler bears a second delivery.
+  `ItemSeen` (`Notifications.Contracts`) stays in-process (a lost read mark costs nothing). docs/ARCHITECTURE.md,
+  section 4, lists the events and their subscribers.
+- Reactions: `ODC.Modules.Notifications/Reactions/*` (notifications), `TicketMail` (e-mail to the handlers of
+  requests), `ChatOffboarding` (a person who left the organization leaves its group chats) and the platform's
+  `GuestAdmission` (the participations of people of other organizations, written only after the change that admitted
+  them was saved).
 
 ## Persistence
 
 - Schema: snake_case names, `citext` for case-insensitive text, PostgreSQL `xmin` as the concurrency token. Two
-  databases, one migration each (`InitialCreate`, 2026-11-11). A new entity goes into `DataPlacement` and gets its own
-  configuration class (a class configures entities of one database only). Add migrations per context:
+  databases. A new entity goes into its module's `Data` (or the platform's `DataPlacement`) and gets its own
+  configuration class (a class configures entities of one database only). Migrations live in this project; add them
+  per context:
   `dotnet ef migrations add <Name> --project src/ODC.Web --configuration Lead --context MasterDbContext --output-dir Infrastructure/Persistence/Migrations/Master`
   (and the same with `OrganizationDbContext` / `…/Organization`) with the environment variable `SkipClientBuild=true`
   (`-p:` is not passed through `dotnet ef`). Check `dotnet ef migrations has-pending-model-changes … --context <X>` for
-  both after moving entities: the snapshot names entity types by their full CLR name.
+  both after moving or renaming entities: the snapshot names entity types by their full CLR name.
 - EF Core: filter before projecting into a record; .NET calls (`Texts.T`, `StoredText.Display`) only in the final
   projection. The InMemory test provider does not catch untranslatable queries — check them against PostgreSQL.
 - Secrets at rest go through Data Protection (application `ODC`, purposes `ODC.*`); keys live in the database and are
@@ -145,21 +155,24 @@ public static class RenameChat                                   // Features/Cha
 
 ## Other rules
 
-- XML documentation on every type and member (it becomes the OpenAPI document the client types are generated from).
-  After changing an endpoint or a contract: build, run the app, regenerate `schema.d.ts` (`pnpm api:types`, or
+- XML documentation on every type and member (it becomes the OpenAPI document the client types are generated from;
+  the generator reads the modules' documentation files, so a description keeps the indentation of its continuation
+  lines). After changing an endpoint or a contract: build, run the app, regenerate `schema.d.ts` (`pnpm api:types`, or
   `openapi-typescript <file> --root-types --root-types-no-schema-prefix`) and make the client typecheck.
-- Rate limits are in `AddRateLimiting()` with the numbers from `RateLimits:*` (`RateLimitOptions`): POSTs to
-  `/api/v1/auth` and `/api/v1/profile` share a per-IP window; named policies (`activation`, `eusign-proxy`,
-  `people-search`) are applied with `RequireRateLimiting`.
-- Settings: a new options class gets `AddOptions<T>().ValidateDataAnnotations().ValidateOnStart()` in
-  `Hosting/SettingsValidation` (and an `IValidateOptions<T>` when a value is unsafe outside Development); `Program` runs
-  the checks right after `Build()`, before migrations, seeding and operator commands.
+- Rate limits: the general ones in `AddRateLimiting()` (host) with the numbers from `RateLimits:*`
+  (`RateLimitOptions`, platform): POSTs to `/api/v1/auth` and `/api/v1/profile` share a per-IP window, `people-search`
+  limits the pickers per person; a module adds the named policies of its own endpoints in `AddServices`
+  (`activation` — Identity, `eusign-proxy` — Documents) and applies them with `RequireRateLimiting`.
+- Settings: a new options class gets `AddOptions<T>().ValidateDataAnnotations().ValidateOnStart()` where it is
+  registered — the platform's and the host's in `Hosting/SettingsValidation`, a module's in its `AddServices`
+  (`ActivationOptions`, `SigningOptions`) — and an `IValidateOptions<T>` when a value is unsafe outside Development;
+  `Program` runs the checks right after `Build()`, before migrations, seeding and operator commands.
 - Cookies: `__Host-` prefix, `Secure`, `HttpOnly`, `Path=/`; token cookies are written only by the JWT handler / sign-in
   manager, the activation cookie by `ActivationApi`.
-- Messages: Ukrainian `Texts.T("…")` with a literal key; English in `Shared/Localization/en/*.json` (the file names
-  still follow the former projects: `domain`, `application`, `infrastructure`, `web`, `common`). Guard field names
-  (`Guard.Text(value, max, "Назва")`) are translated too. A new permission: `Permissions` module class, system role
-  seeding, the client (`shared/session`, `moduleNames`) and the manual. A new audit event: `AuditActions` + the client
-  (`auditActionNames`).
+- Messages: Ukrainian `Texts.T("…")` with a literal key; English in `src/ODC.Platform/Shared/Localization/en/*.json`
+  (the file names still follow the former projects: `domain`, `application`, `infrastructure`, `web`, `common`). Guard
+  field names (`Guard.Text(value, max, "Назва")`) are translated too. A new permission: `Permissions` module class
+  (shared kernel), system role seeding, the client (`shared/session`, `moduleNames`) and the manual. A new audit event:
+  `AuditActions` + the client (`auditActionNames`).
 - Logging: `[LoggerMessage]` partial methods.
 - `UserSecretsId` is `odc-web-3b8f9c52-…`; the user's secrets live under that id (changing it loses them).

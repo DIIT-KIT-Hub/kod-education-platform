@@ -2,14 +2,14 @@ namespace ODC.Platform.Modules;
 
 /// <summary>
 /// A module of the cabinet: a business capability with its own slices, entities and rules. Other modules reach it only
-/// through its contracts (<c>ODC.Web.Modules.&lt;Name&gt;.Contracts</c>); its slices, handlers, endpoints and EF Core
+/// through its contracts (<c>ODC.Modules.&lt;Name&gt;.Contracts</c>); its slices, handlers, endpoints and EF Core
 /// configurations are found by scanning its assembly. The platform knows the modules only through this interface and
 /// <see cref="ModuleCatalog"/>.
 /// </summary>
 public interface IModule
 {
     /// <summary>
-    /// Gets the name of the module (the folder and namespace below <c>ODC.Web.Modules</c>).
+    /// Gets the name of the module (its assembly and namespace are <c>ODC.Modules.&lt;Name&gt;</c>).
     /// </summary>
     string Name { get; }
 

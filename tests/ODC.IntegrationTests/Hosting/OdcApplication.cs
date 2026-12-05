@@ -300,6 +300,9 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
             {
                 await using var command = connection.CreateCommand();
                 command.CommandText = $"DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)";
+
+                // Dropping a database removes its files: on a busy server that takes longer than the default 30 s.
+                command.CommandTimeout = 300;
                 await command.ExecuteNonQueryAsync(CancellationToken.None);
             }
 

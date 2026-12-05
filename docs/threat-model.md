@@ -7,7 +7,8 @@ the code and the tests that keep them.
 
 ## System
 
-One ASP.NET Core application (`src/ODC.Web`) serves the REST API (`/api/v1`), a SignalR hub (`/api/v1/live`), images
+One ASP.NET Core application — a modular monolith ([architecture](ARCHITECTURE.md)): the host `src/ODC.Web` composes
+the platform `src/ODC.Platform` and six modules `src/Modules/ODC.Modules.*` in one process — serves the REST API (`/api/v1`), a SignalR hub (`/api/v1/live`), images
 (`/media`), the signing relay and the React client (`src/ODC.Client`). Data: a master PostgreSQL database (accounts,
 the registry of organizations, shared catalogs, the platform's audit trail, the e-mail queue) and one database per
 organization (structure, members, documents, news, chats, notifications, its audit trail). Private files are encrypted
@@ -84,7 +85,8 @@ Worker; the server verifies every signature it stores.
 
 | Threat | Mitigation | Kept by |
 | --- | --- | --- |
-| An endpoint without a check | deny by default (fallback policy), every request type names its permission or why it needs none | `EndpointSecurityTests`, `SliceArchitectureTests` |
+| An endpoint without a check | deny by default (fallback policy), every request type names its permission or why it needs none | `EndpointSecurityTests`, `ModuleArchitectureTests` |
+| A module reaches another module's data around its rules | a module is an assembly that references only the platform and other modules' contracts: another module's entities, sets and internals do not compile; the platform references no module | `ModuleArchitectureTests` (project and assembly references, `InternalsVisibleTo` only for tests) |
 | Privilege escalation through roles or imports | no role with more rights than the administrator's without `roles.manage`; platform-wide permissions only from `roles.manage` holders; scoped administration | `ScopedAdministrationTests`, `OrganizationBoundaryTests` |
 | An account shared with another organization changed by a local administrator | such an account changes as a whole only by a platform administrator | `OrganizationBoundaryTests` |
 
@@ -98,6 +100,21 @@ Worker; the server verifies every signature it stores.
 | Lost or overwritten signatures in parallel routes | a signing turn, `xmin` concurrency, signatures only over the latest version | `DocumentSigningTests` |
 | The relay used as an open proxy or to reach the internal network (SSRF) | signed-in users with the antiforgery token, hosts of the trust list or `Signing:AllowedHosts` only, configured ports, public addresses only after resolution, size limits, timeouts, rate limit | `SigningProxyTests` |
 | A tampered trust list | downloaded from the vendor and validated before an atomic replacement, else the previous one stays | `TrustListTests` |
+
+### Events between modules (transactional outbox)
+
+Integration events (`documents.signing-progressed`, `communication.*`, `people.left-organization`,
+`organizations.guests-admitted`) are rows of `outbox_messages` in the database the change was saved to (the master or
+the organization's), delivered by the request and, for what is left, by `OutboxDispatcher`.
+
+| Threat | Mitigation | Kept by |
+| --- | --- | --- |
+| A crash between the change and its reaction loses a notification, a support e-mail or a guest's participation | the event is written in the same save as the change and delivered again until it succeeds | `OutboxTests`, `OutboxDeliveryTests` |
+| A retried message repeats a reaction (two notifications, two e-mails) | `inbox_messages` records each handler that finished a message; a retry runs only the others | `OutboxTests` |
+| A reaction runs in the wrong organization or as the wrong person | the dispatcher delivers an organization's messages in a scope of that organization; handlers get only what the event carries (no current user, no HTTP context) | `OutboxTests` (`Reactions_to_integration_events_depend_on_nothing_of_the_request`), `OutboxDeliveryTests` |
+| A poisoned or unknown message blocks delivery or is silently dropped | a failing message waits with growing pauses and is dead after 10 attempts (logged, `/health/ready` degraded); an unknown name counts as a failed attempt | `OutboxTests` |
+| Event payloads expose personal data | payloads carry identifiers and short facts, stay in the database of their organization (encrypted backups as any data), processed rows are deleted after 7 days and dead ones after 30 | `OutboxDispatcher` cleanup, `OutboxTests` |
+| Two servers deliver the same message at once | a PostgreSQL advisory lock per database for the dispatcher; the inbox makes a double delivery harmless | `OutboxTests` (another server's lock) |
 
 ### Files, images and input
 
@@ -124,8 +141,10 @@ Worker; the server verifies every signature it stores.
 - The sign-in throttle and the rate limits live in the memory of one server; several servers need a shared store.
 - SignalR with several servers needs a backplane; without it a user connected to another server misses live events
   (data stays correct through REST).
-- The master's pointers (participations, the news index) have no outbox: a crash between two saves hides something
-  until the next start or change repairs it, never shows what should not be seen.
+- The participations of guests are written through the outbox (`organizations.guests-admitted`); the news index of the
+  master has none: a crash between two saves hides a news item until the next start rebuilds the index, never shows
+  what should not be seen.
+- A reaction runs at least once per handler: a handler that fails after its own save runs again on the retry.
 - The IIT libraries are vendor binaries trusted as delivered; their integrity rests on the repository and the vendor.
 - The operator, PostgreSQL superusers and anyone with the Data Protection keys can read everything; the platform
   administrator sees every organization (audited in both trails).

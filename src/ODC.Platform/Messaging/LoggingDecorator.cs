@@ -12,7 +12,7 @@ namespace ODC.Platform.Messaging;
 /// <typeparam name="TRequest">The request.</typeparam>
 /// <typeparam name="TResponse">The answer.</typeparam>
 /// <param name="inner">The next step.</param>
-/// <param name="loggerFactory">Creates the <c>ODC.Web.Messaging</c> logger.</param>
+/// <param name="loggerFactory">Creates the <c>ODC.Platform.Messaging</c> logger.</param>
 internal sealed partial class LoggingDecorator<TRequest, TResponse>(IRequestHandler<TRequest, TResponse> inner, ILoggerFactory loggerFactory)
     : IRequestHandler<TRequest, TResponse>
     where TRequest : IRequest<TResponse>
@@ -25,7 +25,7 @@ internal sealed partial class LoggingDecorator<TRequest, TResponse>(IRequestHand
     /// <summary>
     /// The logger shared by all requests.
     /// </summary>
-    private readonly ILogger _logger = loggerFactory.CreateLogger("ODC.Web.Messaging");
+    private readonly ILogger _logger = loggerFactory.CreateLogger("ODC.Platform.Messaging");
 
     /// <inheritdoc />
     public async Task<TResponse> HandleAsync(TRequest request, CancellationToken cancellationToken)

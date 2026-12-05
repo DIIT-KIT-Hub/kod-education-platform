@@ -43,7 +43,7 @@ cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test && pnpm build
 
 - Warnings are errors (StyleCop and the .NET analyzers); XML documentation in English on every type and member, JSDoc
   in the client.
-- New UI or server texts are Ukrainian with an English translation (`Texts.T` + `Shared/Localization/en/*.json`;
+- New UI or server texts are Ukrainian with an English translation (`Texts.T` + `src/ODC.Platform/Shared/Localization/en/*.json`;
   Lingui + `pnpm i18n:extract` in the client). `LocalizationTests` and the production client build fail on a missing
   translation.
 - A model change comes with its migration (`dotnet ef migrations add …`, one set per context; see `CLAUDE.md`). Never
@@ -52,8 +52,9 @@ cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test && pnpm build
   state-changing methods, add it to `IsolationMatrixTests` if it takes an identifier, and regenerate the REST API table
   of `README.md` (`ODC_UPDATE_DOCS=1 dotnet test tests/ODC.UnitTests -c Release --no-build -- --filter-class
   ODC.UnitTests.Web.ApiReferenceTests`).
-- A new dependency between features goes to `SliceArchitectureTests.AllowedEdges` on purpose; side effects in other
-  features go through domain events.
+- The server is a modular monolith (`docs/ARCHITECTURE.md`): a new dependency between modules is a `ProjectReference` to
+  the other module's `Contracts` and a decision (an arrow in `docs/ARCHITECTURE.md`); side effects in other modules go
+  through integration events (the outbox). A decision that changes the architecture gets an ADR in `docs/adr/`.
 - Update the docs your change makes wrong: `README.md`, the `CLAUDE.md` files, the user manual in the client,
   `docs/threat-model.md` when an asset, an entry point or a trust boundary changes.
 - Dependencies: keep them on the newest version once it is three days old; commit `packages.lock.json` and
