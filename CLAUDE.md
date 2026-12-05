@@ -25,10 +25,10 @@ the React single-page application (`src/ODC.Client`) at the root of the site. Th
 # from bin/Debug, which locks the Debug output. Warnings are errors (StyleCop + .NET analyzers).
 dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true 2>&1 | grep -E "error|warn" | sort -u
 
-# Tests (xUnit v3 on Microsoft Testing Platform; ~500 tests, ~75 seconds; the document tests need PostgreSQL, see tests/ODC.UnitTests/CLAUDE.md)
+# Tests (xUnit v3 on Microsoft Testing Platform; ~690 tests, ~2 minutes; the document tests need PostgreSQL, see tests/ODC.UnitTests/CLAUDE.md)
 dotnet test tests/ODC.UnitTests -c Lead --no-build
 
-# Integration tests: the whole app in memory on a throwaway PostgreSQL database, through HTTP (~22 tests, ~65 seconds)
+# Integration tests: the whole app in memory on a throwaway PostgreSQL database, through HTTP (~62 tests, ~4 minutes)
 dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true
 dotnet test tests/ODC.IntegrationTests -c Lead --no-build
 
@@ -76,6 +76,17 @@ before 2026-11-11 cannot be migrated: drop the master and every `<master>_org*` 
 Operator commands (the app with its usual settings does the work and stops; README "Бази організацій: обслуговування"):
 `dotnet run --project src/ODC.Web -c Lead -- migrate` | `backup CODE|--all` | `restore CODE FOLDER` |
 `rotate-passwords CODE|--all` (`Hosting/OperatorCommands`).
+
+**CI** (`.github/workflows/ci.yml`, on pushes to `develop`, pull requests and by hand): the server job builds in
+Release (locked restores), checks that both models match their migrations (`dotnet ef migrations
+has-pending-model-changes`), runs the unit and integration tests on a PostgreSQL 18 service with `pg_dump` 18 (TRX and
+Cobertura reports as artifacts; `.github/coverage/coverage-gate.mjs` fails a run below its minimum line coverage —
+raise the minimums in `ci.yml` when coverage grows) and lists vulnerable NuGet packages; the client job runs
+typecheck, lint, tests, the production build and `pnpm audit --prod`; CodeQL (C# and JavaScript/TypeScript) keeps its
+SARIF as an artifact and `.github/codeql/codeql-gate.mjs` fails on an error or a security severity of 7.0+ unless
+`.github/codeql/accepted.json` lists it with the reason. On the build server (`CI=true`) a test that needs PostgreSQL
+or its tools fails instead of skipping (`Required.SkipWhen` in both test projects). Secret scanning and push protection
+are repository settings on GitHub, not part of the workflow.
 
 Tooling on this machine: Windows, Git Bash + PowerShell, Node.js available (use it for scripts), `python` is only the
 Store stub. Bash heredocs with Ukrainian text and quotes sometimes break — write scripts to the scratchpad with the
@@ -431,7 +442,8 @@ e-mail is configured.
   (Redis).
 - **Chats** (`Features/Chats` slices + `ChatRoom`, client `features/chats`): one-to-one (`Chat.DirectKey`, unique per pair) and group chats (owner
   removes people, anyone renames/adds/leaves; the last member leaving deletes the chat with its files). Every message
-  takes the next `Chat.LastSequence` (xmin concurrency, retried), so numbers have no gaps: the client detects a gap in a
+  takes the next `Chat.LastSequence` (xmin concurrency; a lost race shows either as the chat's version or as the unique
+  index `ix_chat_messages_chat_id_sequence`, and `ChatRoom.NumberTaken` retries both), so numbers have no gaps: the client detects a gap in a
   live message and fetches `?after=`; members keep `LastReadSequence` (unread = newer text messages of others).
   Deleting works like Telegram: an own message for everyone (`DeleteChatMessage`, placeholder) or any message for oneself
   (`HideChatMessage` → `HiddenChatMessage`; the reader gets an empty `IsHidden` placeholder, so numbering keeps no gaps,

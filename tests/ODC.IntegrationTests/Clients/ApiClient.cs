@@ -10,8 +10,11 @@ namespace ODC.IntegrationTests.Clients;
 /// A browser-like client of the cabinet API: keeps the cookies (JWT, two-factor step, activation, antiforgery) and sends
 /// the antiforgery token in <c>X-CSRF-TOKEN</c> with every state-changing request, as the React client does.
 /// </summary>
-/// <param name="http">The HTTP client of the test server (cookies on).</param>
-public sealed class ApiClient(HttpClient http) : IDisposable
+/// <param name="http">The HTTP client of the test server.</param>
+/// <param name="cookies">The browser's cookie jar (the client's handler keeps the cookies there; a hub connection of the
+/// same browser shares it).</param>
+/// <param name="address">The browser's remote address.</param>
+public sealed class ApiClient(HttpClient http, CookieContainer cookies, string address) : IDisposable
 {
     /// <summary>
     /// The antiforgery token for the current identity.
@@ -27,6 +30,16 @@ public sealed class ApiClient(HttpClient http) : IDisposable
     /// Gets the underlying HTTP client.
     /// </summary>
     public HttpClient Http => http;
+
+    /// <summary>
+    /// Gets the browser's cookie jar.
+    /// </summary>
+    public CookieContainer Cookies => cookies;
+
+    /// <summary>
+    /// Gets the browser's remote address.
+    /// </summary>
+    public string Address => address;
 
     /// <summary>
     /// Gets the auth context of the last <see cref="RefreshContextAsync"/>.

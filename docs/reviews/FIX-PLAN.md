@@ -21,5 +21,5 @@ the client passes `typecheck`, `lint`, `test` and `build` when it changed.
 | 8 | Organization databases: roles, restore, lifecycle | H6, H7, M14, M15, M16, M17, M20 | ✅ |
 | 9 | Correctness: commits, events, concurrency, paging | M9, M10, M11, M12, M21, L18, L21, L24, L27 | ✅ |
 | 10 | React client (and the news discussion moved off SignalR to plain REST, as in the LMS) | M23, M24, L34, L35, L36, L37, L38, L39, L40, I10 | ✅ |
-| 11 | Tests and CI | H9, M27, M28, M29, L26, L42, I11 | |
+| 11 | Tests and CI | H9, M27, M28, M29, L26, L42, I11 | ✅ |
 | 12 | Documents and repository hygiene | L43, L47, L48, I5, I7, I8, I12 | |

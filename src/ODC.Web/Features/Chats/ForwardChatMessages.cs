@@ -127,7 +127,7 @@ public static class ForwardChatMessages
                         await db.SaveChangesAsync(cancellationToken);
                         committed = true;
                     }
-                    catch (DbUpdateConcurrencyException) when (attempt < ChatRoom.SendAttempts)
+                    catch (DbUpdateException exception) when (attempt < ChatRoom.SendAttempts && ChatRoom.NumberTaken(exception))
                     {
                         // Another message took a number: number these again.
                         db.DiscardChanges();

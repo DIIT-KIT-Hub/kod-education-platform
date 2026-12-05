@@ -1,0 +1,143 @@
+name: CI
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: Server (build, migrations, unit and integration tests, vulnerable packages)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:18@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
+        env:
+          POSTGRES_USER: odc
+          POSTGRES_PASSWORD: odc-ci-only
+          POSTGRES_DB: odc
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U odc" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # The tests create their own databases (and the organizations' roles) on this server. CI=true (set by GitHub) makes
+      # a test that needs PostgreSQL or the PostgreSQL tools fail instead of skipping (tests/*/Required.cs).
+      ODC_TEST_DATABASE: Host=localhost;Port=5432;Database=odc;Username=odc;Password=odc-ci-only
+      # pg_dump / pg_restore 18 for the backup and restore test.
+      ODC_TEST_PG_TOOLS: /usr/lib/postgresql/18/bin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+      - name: PostgreSQL 18 client tools (PGDG)
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSLo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-18
+          "$ODC_TEST_PG_TOOLS/pg_dump" --version
+      - run: dotnet tool restore
+      # Restores run in locked mode on the build server (Directory.Build.props: RestoreLockedMode when CI=true).
+      - run: dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Release -p:SkipClientBuild=true
+      - run: dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Release -p:SkipClientBuild=true
+      - name: The model matches the migrations (both databases)
+        env:
+          SkipClientBuild: "true"
+          ConnectionStrings__Database: ${{ env.ODC_TEST_DATABASE }}
+        run: |
+          dotnet ef migrations has-pending-model-changes --project src/ODC.Web --configuration Release --no-build --context MasterDbContext
+          dotnet ef migrations has-pending-model-changes --project src/ODC.Web --configuration Release --no-build --context OrganizationDbContext
+      # The IIT library's Linux modules come with the build (iit/ next to the tests); they load each other from there.
+      - name: Unit tests (TRX, coverage)
+        run: dotnet test tests/ODC.UnitTests -c Release --no-build --results-directory TestResults/unit --report-trx --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/tests/ODC.UnitTests/bin/Release/net11.0/iit
+      - name: Integration tests (TRX, coverage)
+        run: dotnet test tests/ODC.IntegrationTests -c Release --no-build --results-directory TestResults/integration --report-trx --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/tests/ODC.IntegrationTests/bin/Release/net11.0/iit
+      - name: Coverage of ODC.Web (minimum line coverage per run)
+        run: |
+          node .github/coverage/coverage-gate.mjs TestResults/unit/coverage.cobertura.xml "$UNIT_MINIMUM" unit
+          node .github/coverage/coverage-gate.mjs TestResults/integration/coverage.cobertura.xml "$INTEGRATION_MINIMUM" integration
+        env:
+          UNIT_MINIMUM: "27"
+          INTEGRATION_MINIMUM: "67"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: server-test-results
+          path: |
+            TestResults/**/*.trx
+            TestResults/**/coverage.cobertura.xml
+      - name: Vulnerable NuGet packages (direct and transitive)
+        run: |
+          dotnet list src/ODC.Web/ODC.Web.csproj package --vulnerable --include-transitive | tee vulnerable.txt
+          ! grep -q "has the following vulnerable packages" vulnerable.txt
+
+  client:
+    name: Client (typecheck, lint, tests, build, audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: src/ODC.Client
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm audit --prod --audit-level high
+
+  codeql:
+    name: CodeQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      security-events: write
+      actions: read
+      contents: read
+    strategy:
+      matrix:
+        language: [csharp, javascript-typescript]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        if: matrix.language == 'csharp'
+        with:
+          global-json-file: global.json
+      - uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.language == 'csharp' && 'manual' || 'none' }}
+      - if: matrix.language == 'csharp'
+        run: dotnet build src/ODC.Web/ODC.Web.csproj -c Release -p:SkipClientBuild=true
+      # The results are kept as an artifact and judged by .github/codeql/codeql-gate.mjs (an error or a security
+      # severity of 7.0+ fails the job unless .github/codeql/accepted.json lists it as reviewed, with the reason), so the
+      # job works whether or not code scanning (the Security tab) is enabled for the repository.
+      - uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
+        with:
+          upload: never
+          upload-database: false
+          output: codeql-results
+      - name: CodeQL findings (errors and high severity fail the job)
+        run: node .github/codeql/codeql-gate.mjs codeql-results/*.sarif
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: codeql-${{ matrix.language }}.sarif
+          path: codeql-results

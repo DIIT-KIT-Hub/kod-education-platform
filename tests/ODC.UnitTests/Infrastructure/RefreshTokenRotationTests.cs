@@ -3,15 +3,19 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using ODC.Web.Infrastructure.Identity;
 using ODC.Web.Infrastructure.Identity.Tokens;
 using ODC.Web.Infrastructure.Persistence;
+using ODC.Web.Shared.Domain.Users;
 
 namespace ODC.UnitTests.Infrastructure;
 
 /// <summary>
-/// Refresh token rotation with replay detection (RFC 9700 §4.14.2) on an in-memory database.
+/// Refresh token rotation with replay detection (RFC 9700 §4.14.2) on PostgreSQL (the store's concurrency check and the
+/// foreign key to the account are the real ones), including two requests of one browser at the same moment.
 /// </summary>
+[Collection(PostgresCollection.Name)]
 public sealed class RefreshTokenRotationTests : IDisposable
 {
     /// <summary>
@@ -27,7 +31,7 @@ public sealed class RefreshTokenRotationTests : IDisposable
     /// <summary>
     /// The controllable clock.
     /// </summary>
-    private readonly ManualClock _clock = new(new DateTimeOffset(2026, 10, 30, 9, 0, 0, TimeSpan.Zero));
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 10, 30, 9, 0, 0, TimeSpan.Zero));
 
     /// <summary>
     /// The store under test.
@@ -37,17 +41,28 @@ public sealed class RefreshTokenRotationTests : IDisposable
     /// <summary>
     /// The test user.
     /// </summary>
-    private readonly Guid _userId = Guid.CreateVersion7();
+    private readonly Guid _userId;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="RefreshTokenRotationTests"/> class.
+    /// Initializes a new instance of the <see cref="RefreshTokenRotationTests"/> class on an emptied test database
+    /// with one account.
     /// </summary>
-    public RefreshTokenRotationTests()
+    /// <param name="database">The test databases.</param>
+    public RefreshTokenRotationTests(PostgresDatabase database)
     {
-        var database = Guid.NewGuid().ToString();
+        ArgumentNullException.ThrowIfNull(database);
+        database.Reset();
         _services = new ServiceCollection()
-            .AddDbContext<MasterDbContext>(options => options.UseInMemoryDatabase(database))
+            .AddScoped(_ => new MasterDbContext(database.MasterOptions))
             .BuildServiceProvider();
+        using (var master = new MasterDbContext(database.MasterOptions))
+        {
+            var user = new User($"{Guid.NewGuid():N}@example.com", "Тестенко", "Тест", null);
+            master.Users.Add(user);
+            master.SaveChanges();
+            _userId = user.Id;
+        }
+
         _store = new RefreshTokenStore(
             _services.GetRequiredService<IServiceScopeFactory>(),
             new EphemeralDataProtectionProvider(),
@@ -89,6 +104,19 @@ public sealed class RefreshTokenRotationTests : IDisposable
         Assert.Equal(RefreshStatus.Refreshed, raced.Status);
         Assert.Equal(rotated.Token, raced.Token);
         Assert.Equal(RefreshStatus.Refreshed, (await RefreshAsync(rotated.Token!)).Status);
+    }
+
+    [Fact]
+    public async Task Two_requests_with_the_same_token_at_the_same_moment_both_go_on_with_one_rotation()
+    {
+        var first = await SignInAsync();
+
+        var both = await Task.WhenAll(RefreshAsync(first.Token!), RefreshAsync(first.Token!));
+
+        Assert.All(both, static r => Assert.Equal(RefreshStatus.Refreshed, r.Status));
+        Assert.Equal(both[0].Token, both[1].Token);
+        Assert.Equal(RefreshStatus.Refreshed, (await RefreshAsync(both[0].Token!)).Status);
+        Assert.Equal(1, await FamiliesAsync());
     }
 
     [Fact]
@@ -198,27 +226,6 @@ public sealed class RefreshTokenRotationTests : IDisposable
     private async Task<int> FamiliesAsync()
     {
         await using var scope = _services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<MasterDbContext>().RefreshTokenFamilies.CountAsync();
-    }
-
-    /// <summary>
-    /// A clock the test moves forward.
-    /// </summary>
-    /// <param name="start">The initial moment.</param>
-    private sealed class ManualClock(DateTimeOffset start) : TimeProvider
-    {
-        /// <summary>
-        /// The current moment.
-        /// </summary>
-        private DateTimeOffset _now = start;
-
-        /// <inheritdoc />
-        public override DateTimeOffset GetUtcNow() => _now;
-
-        /// <summary>
-        /// Moves the clock forward.
-        /// </summary>
-        /// <param name="by">The amount.</param>
-        public void Advance(TimeSpan by) => _now += by;
+        return await scope.ServiceProvider.GetRequiredService<MasterDbContext>().RefreshTokenFamilies.CountAsync(TestContext.Current.CancellationToken);
     }
 }

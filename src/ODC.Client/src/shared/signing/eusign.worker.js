@@ -13,7 +13,7 @@
  * Commands: init, readKey, sign, verify, reset.
  *
  * Localization: the worker has no access to the page's translations, so its own messages stay Ukrainian (marked with the
- * `t` function, with `{0}` placeholders filled from `error.args`) and are translated by eusign-client.js on the page.
+ * `t` function, with `{0}` placeholders filled from `error.args`) and are translated by client.ts on the page.
  * Library messages follow the `language` passed to "init".
  */
 
@@ -27,6 +27,9 @@
 
 "use strict";
 
+// The rules for the version a signature is added to live in a pure module (with tests); Vite bundles it into the worker.
+import { checkPrevious, pdfSignedToTheEnd } from "./previousVersion";
+
 /** Maximum size of data the library accepts (MB); the heap is 128 + 8 × this value. */
 self.EU_MAX_DATA_SIZE_MB = 25;
 
@@ -34,7 +37,7 @@ self.EU_MAX_DATA_SIZE_MB = 25;
 self.EU_MODULE_INITIALIZE_ON_LOAD = false;
 
 /**
- * Marks a Ukrainian message for translation; the page translates it (eusign-client.js) when the error arrives.
+ * Marks a Ukrainian message for translation; the page translates it (client.ts) when the error arrives.
  * @param {string} text The Ukrainian text.
  * @returns {string} The same text.
  */
@@ -384,27 +387,6 @@ function pdfClaimedTimes(bytes) {
 }
 
 /**
- * Tells whether the newest signature of a PDF covers the whole file: its /ByteRange [a b c d] must end at the end of
- * the file (c + d = length). Anything after it (an incremental update made later) is not signed.
- * @param {Uint8Array} bytes The PDF.
- * @returns {boolean} True when the newest signature covers every byte.
- */
-function pdfSignedToTheEnd(bytes) {
-    const text = new TextDecoder("latin1").decode(bytes);
-    const ranges = [...text.matchAll(/\/ByteRange\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]/g)];
-    if (ranges.length === 0) {
-        return false;
-    }
-
-    let end = 0;
-    for (const range of ranges) {
-        end = Math.max(end, Number(range[3]) + Number(range[4]));
-    }
-
-    return end === bytes.length;
-}
-
-/**
  * Describes a verified signature. The time is the signing-time attribute, otherwise the signature time-stamp,
  * otherwise (PDF only) the time the signature dictionary claims.
  * @param {any} signInfo The library sign info.
@@ -422,44 +404,6 @@ function describeSignature(signInfo, claimedTime) {
         isTimeStamp: signed ? Boolean(time.isTimeStamp) : Boolean(stamp),
         isClaimed: !signed && !stamp && Boolean(claimedTime),
     };
-}
-
-/**
- * Checks the signed version a new signature is about to be added to: it must hold exactly the signatures the server
- * knows about and contain this very document (a signed PDF starts with it, an enveloped CAdES container carries it).
- * @param {string} format The signature format.
- * @param {Uint8Array} previous The signed version.
- * @param {Uint8Array} data The document file.
- * @param {number} expected The number of signatures it must hold.
- */
-function checkPrevious(format, previous, data, expected) {
-    let count;
-    if (format === "PAdES") {
-        count = euSign.PDFGetSignsCount(previous);
-    } else if (format === "CAdES") {
-        count = euSign.CtxGetSignsCount(verifyContext, previous);
-    } else {
-        count = euSign.ASiCGetSignsCount(previous);
-    }
-
-    if (typeof count !== "number" || count !== expected) {
-        throw new Error(t("Остання підписана версія документа не збігається з даними системи. Оновіть сторінку й спробуйте ще раз."));
-    }
-
-    let sameDocument = true;
-    if (format === "PAdES") {
-        sameDocument =
-            previous.length >= data.length &&
-            previous.subarray(0, data.length).every((b, i) => b === data[i]) &&
-            pdfSignedToTheEnd(previous);
-    } else if (format === "CAdES" && euSign.IsDataInSignedDataAvailable(previous)) {
-        const inner = euSign.GetDataFromSignedData(previous);
-        sameDocument = inner.length === data.length && inner.every((b, i) => b === data[i]);
-    }
-
-    if (!sameDocument) {
-        throw new Error(t("Остання підписана версія містить інший документ. Підписання зупинено."));
-    }
 }
 
 /** @type {string} The antiforgery token the relay asks for (the latest "init" brings the current one). */
@@ -611,7 +555,12 @@ const handlers = {
         // so one file ends up holding every signature. XAdES has no append operation and stays independent.
         const previous = params.previous && params.format !== "XAdES" ? new Uint8Array(params.previous.data) : null;
         if (previous) {
-            checkPrevious(params.format, previous, files[0].data, params.previous.signatures);
+            checkPrevious(params.format, previous, files[0].data, params.previous.signatures, {
+                pdfSignatures: (bytes) => euSign.PDFGetSignsCount(bytes),
+                cadesSignatures: (bytes) => euSign.CtxGetSignsCount(verifyContext, bytes),
+                asicSignatures: (bytes) => euSign.ASiCGetSignsCount(bytes),
+                cadesContent: (bytes) => (euSign.IsDataInSignedDataAvailable(bytes) ? euSign.GetDataFromSignedData(bytes) : null),
+            });
         }
         const detached = params.packaging === "Detached";
         const cades = {

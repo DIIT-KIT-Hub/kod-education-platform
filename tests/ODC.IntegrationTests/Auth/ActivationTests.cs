@@ -54,7 +54,7 @@ public sealed class ActivationTests(OdcApplication app)
         Assert.Equal(
             await unknown.Content.ReadAsStringAsync(TestContext.Current.CancellationToken),
             (await active.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Replace(Demo.Engineer, "ghost@odc.local", StringComparison.Ordinal));
-        await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+        await app.MailSettledAsync();
         Assert.False(app.Mailbox.HasMailTo("ghost@odc.local"));
         Assert.False(app.Mailbox.HasMailTo(Demo.Engineer));
     }

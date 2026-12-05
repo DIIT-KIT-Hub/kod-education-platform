@@ -155,7 +155,9 @@ there is none, `GET login/pending` (password already set → the authenticator s
 - After a language change, queries other than the auth context are invalidated: some data comes translated by the
   server (permission titles, role and unit type names).
 - **Signing** (`shared/signing`): `SigningClient` (typed worker client; worker messages are Ukrainian and translated
-  through a table in `client.ts`), `SigningWizard` (document or local files), `KeyPanel`, format rules in `formats.ts`.
+  through a table in `client.ts`), `SigningWizard` (document or local files), `KeyPanel`, format rules in `formats.ts`,
+  the checks of the signed version a signature is added to in `previousVersion.ts` (pure: the worker passes the
+  library's functions in; Vite bundles it into the worker).
   The worker (`eusign.worker.js`, plain JS) is bundled by Vite (`new Worker(new URL(...))`); the IIT library stays in
   `ODC.Web/wwwroot/lib/eusign` (16 MB, served compressed by `MapStaticAssets`; the trust list fallback lives there too).
   Keep the order: key read only on the last step, released after signing / going back / closing / leaving. The private
@@ -248,6 +250,10 @@ rule that keeps features apart):
 - happy-dom lacks the popover API and modal dialogs; `src/test/setup.ts` adds minimal stand-ins. A confirmation dialog
   is found by its heading (`findByRole("heading", { name })` → `closest("dialog")`); its action button can share the
   name of the close button, take the last one.
+- The signing worker: `vi.mock("@/shared/signing/client", …)` with `FakeSigningClient` (`@/test/signing`, see its
+  comment): `signing` sets the answers (providers, failures), records the calls (`signingCommands()`); `resetSigning()`
+  before each test. A wizard that holds the turn sends a keepalive `DELETE` when it unmounts: answer it before the
+  handlers are reset (`SigningWizard.test.tsx`).
 - Live hub messages: `vi.mock("@/shared/realtime/live", () => import("@/shared/realtime/fakeLive"))`, then
   `emitLive("NotificationReceived", dto, 3)` / `reconnectLive()`.
 - `ButtonLink`, `StatCard` and breadcrumbs move a target's query string into the history state (`viewTarget`), so

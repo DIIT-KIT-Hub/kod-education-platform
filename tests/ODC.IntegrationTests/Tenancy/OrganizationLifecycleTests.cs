@@ -268,7 +268,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
     public async Task One_organization_is_restored_from_its_backup_and_another_stays_as_it_was()
     {
         app.RequireServer();
-        Assert.SkipWhen(app.PostgresTools is null, "pg_dump and pg_restore were not found: set ODC_TEST_PG_TOOLS.");
+        Required.SkipWhen(app.PostgresTools is null, "pg_dump and pg_restore were not found: set ODC_TEST_PG_TOOLS.");
         using var admin = await app.Accounts.AdminAsync();
         var (id, code) = await CreateOrganizationAsync(admin);
         var before = $"{code}-B";

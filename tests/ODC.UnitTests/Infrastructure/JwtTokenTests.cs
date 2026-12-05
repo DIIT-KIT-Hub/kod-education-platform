@@ -7,6 +7,7 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using ODC.Web.Infrastructure.Identity;
@@ -14,6 +15,11 @@ using ODC.Web.Infrastructure.Identity.Tokens;
 
 namespace ODC.UnitTests.Infrastructure;
 
+/// <summary>
+/// The JWT access and two-factor tokens: their form, their kinds, forged and expired ones, lifetimes on the service's own
+/// clock (a <see cref="FakeTimeProvider"/>: nothing here depends on the machine's clock or on how long a test runs), and
+/// the signing key.
+/// </summary>
 public sealed class JwtTokenTests : IDisposable
 {
     /// <summary>
@@ -37,6 +43,11 @@ public sealed class JwtTokenTests : IDisposable
     private readonly Guid _userId = Guid.CreateVersion7();
 
     /// <summary>
+    /// The clock of the token service.
+    /// </summary>
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 11, 2, 9, 0, 0, TimeSpan.Zero));
+
+    /// <summary>
     /// The signing key.
     /// </summary>
     private readonly JwtSigningKey _key;
@@ -52,7 +63,7 @@ public sealed class JwtTokenTests : IDisposable
     public JwtTokenTests()
     {
         _key = NewKey(_root);
-        _tokens = NewService(_key);
+        _tokens = NewService(_key, _clock);
     }
 
     /// <inheritdoc />
@@ -65,8 +76,8 @@ public sealed class JwtTokenTests : IDisposable
     [Fact]
     public async Task Access_token_is_es256_typed_and_carries_the_user_and_sign_in_but_not_the_stamp()
     {
-        var signIn = new SignInContext(Guid.CreateVersion7(), DateTimeOffset.UtcNow.AddMinutes(-10), "mfa", IsPersistent: true);
-        var issued = _tokens.IssueAccessToken(Claims(), signIn, DateTimeOffset.UtcNow.AddHours(1), DateTimeOffset.UtcNow);
+        var signIn = new SignInContext(Guid.CreateVersion7(), _clock.GetUtcNow().AddMinutes(-10), "mfa", IsPersistent: true);
+        var issued = _tokens.IssueAccessToken(Claims(), signIn, _clock.GetUtcNow().AddHours(1), _clock.GetUtcNow());
 
         var token = new JsonWebToken(issued.Token);
         Assert.Equal("ES256", token.Alg);
@@ -95,8 +106,8 @@ public sealed class JwtTokenTests : IDisposable
     [Fact]
     public async Task Token_kinds_cannot_stand_in_for_each_other()
     {
-        var access = Issue(DateTimeOffset.UtcNow).Token;
-        var (twoFactor, _) = _tokens.IssueTwoFactor([new Claim(ClaimTypes.Name, _userId.ToString())], DateTimeOffset.UtcNow);
+        var access = Issue(_clock.GetUtcNow()).Token;
+        var (twoFactor, _) = _tokens.IssueTwoFactor([new Claim(ClaimTypes.Name, _userId.ToString())], _clock.GetUtcNow());
 
         Assert.True((await _tokens.ValidateAccessTokenAsync(access)).IsValid);
         Assert.True((await _tokens.ValidateTwoFactorTokenAsync(twoFactor)).IsValid);
@@ -107,7 +118,7 @@ public sealed class JwtTokenTests : IDisposable
     [Fact]
     public async Task Tampered_unsigned_and_foreign_tokens_are_rejected()
     {
-        var parts = Issue(DateTimeOffset.UtcNow).Token.Split('.');
+        var parts = Issue(_clock.GetUtcNow()).Token.Split('.');
 
         // A payload with an extra permission keeps the old signature.
         var payload = Encoding.UTF8.GetString(Base64UrlEncoder.DecodeBytes(parts[1])).Replace("news.view", "roles.manage", StringComparison.Ordinal);
@@ -122,7 +133,7 @@ public sealed class JwtTokenTests : IDisposable
         try
         {
             using var otherKey = NewKey(otherRoot);
-            var foreign = NewService(otherKey).IssueAccessToken(Claims(), SignIn(DateTimeOffset.UtcNow), DateTimeOffset.UtcNow.AddHours(1), DateTimeOffset.UtcNow);
+            var foreign = NewService(otherKey, _clock).IssueAccessToken(Claims(), SignIn(_clock.GetUtcNow()), _clock.GetUtcNow().AddHours(1), _clock.GetUtcNow());
             Assert.False((await _tokens.ValidateAccessTokenAsync(foreign.Token)).IsValid);
         }
         finally
@@ -134,12 +145,15 @@ public sealed class JwtTokenTests : IDisposable
     [Fact]
     public async Task Expired_tokens_are_rejected_and_never_outlive_the_sign_in()
     {
-        var result = await _tokens.ValidateAccessTokenAsync(Issue(DateTimeOffset.UtcNow.AddHours(-1)).Token);
+        // Five minutes of lifetime, then the clock moves on.
+        var token = Issue(_clock.GetUtcNow()).Token;
+        _clock.Advance(TimeSpan.FromMinutes(6));
+        var result = await _tokens.ValidateAccessTokenAsync(token);
         Assert.False(result.IsValid);
         Assert.IsType<SecurityTokenExpiredException>(result.Exception, exactMatch: false);
 
         // An access token ends with its sign-in, even when that is sooner than its own lifetime (5 minutes).
-        var now = DateTimeOffset.UtcNow;
+        var now = _clock.GetUtcNow();
         var late = _tokens.IssueAccessToken(Claims(), SignIn(now), now.AddMinutes(2), now);
         Assert.True(late.ExpiresAt <= now.AddMinutes(2));
         Assert.Throws<InvalidOperationException>(() => _tokens.IssueAccessToken(Claims(), SignIn(now), now.AddSeconds(-1), now));
@@ -148,18 +162,18 @@ public sealed class JwtTokenTests : IDisposable
     [Fact]
     public async Task Lifetimes_are_checked_on_the_clock_the_tokens_are_issued_with()
     {
-        var clock = new ShiftedClock(TimeSpan.FromHours(2));
+        var clock = new FakeTimeProvider(_clock.GetUtcNow().AddHours(2));
         var tokens = NewService(_key, clock);
         var now = clock.GetUtcNow();
 
-        // Issued two hours "ahead" of the system clock: valid on its own clock, not yet valid on the system one.
+        // Issued two hours "ahead" of the other service's clock: valid on its own clock, not yet valid on the other one.
         var issued = tokens.IssueAccessToken(Claims(), SignIn(now), now.AddHours(1), now);
         Assert.True((await tokens.ValidateAccessTokenAsync(issued.Token)).IsValid);
         var early = await _tokens.ValidateAccessTokenAsync(issued.Token);
         Assert.IsType<SecurityTokenNotYetValidException>(early.Exception, exactMatch: false);
 
-        // A token of the system clock has expired by the shifted one, and says so (not a forgery).
-        var expired = await tokens.ValidateAccessTokenAsync(Issue(DateTimeOffset.UtcNow).Token);
+        // A token of the earlier clock has expired by the later one, and says so (not a forgery).
+        var expired = await tokens.ValidateAccessTokenAsync(Issue(_clock.GetUtcNow()).Token);
         Assert.IsType<SecurityTokenExpiredException>(expired.Exception, exactMatch: false);
     }
 
@@ -214,14 +228,14 @@ public sealed class JwtTokenTests : IDisposable
     /// Creates a token service.
     /// </summary>
     /// <param name="key">The signing key.</param>
-    /// <param name="clock">The clock lifetimes are checked against (the system clock when omitted).</param>
+    /// <param name="clock">The clock lifetimes are checked against.</param>
     /// <returns>The service.</returns>
-    private static JwtTokenService NewService(JwtSigningKey key, TimeProvider? clock = null)
+    private static JwtTokenService NewService(JwtSigningKey key, TimeProvider clock)
         => new(
             key,
             Options.Create(new JwtOptions()),
             Options.Create(new IdentityOptions { ClaimsIdentity = { UserIdClaimType = AppClaimTypes.Subject, UserNameClaimType = AppClaimTypes.Name } }),
-            clock ?? TimeProvider.System);
+            clock);
 
     /// <summary>
     /// Creates a sign-in that happened at a moment.
@@ -268,15 +282,5 @@ public sealed class JwtTokenTests : IDisposable
 
         /// <inheritdoc />
         public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
-    }
-
-    /// <summary>
-    /// A clock a fixed time ahead of the system clock.
-    /// </summary>
-    /// <param name="shift">How far ahead.</param>
-    private sealed class ShiftedClock(TimeSpan shift) : TimeProvider
-    {
-        /// <inheritdoc />
-        public override DateTimeOffset GetUtcNow() => System.GetUtcNow() + shift;
     }
 }

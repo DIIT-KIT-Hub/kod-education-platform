@@ -62,6 +62,11 @@ internal sealed class ChatRoom(
     public const int SendAttempts = 5;
 
     /// <summary>
+    /// The unique index of the message numbers of a chat.
+    /// </summary>
+    public const string SequenceIndex = "ix_chat_messages_chat_id_sequence";
+
+    /// <summary>
     /// The largest number of messages forwarded at once.
     /// </summary>
     public const int MaxForwarded = 100;
@@ -105,6 +110,16 @@ internal sealed class ChatRoom(
     /// </summary>
     /// <returns>The error.</returns>
     public static Error NotFound() => Error.NotFound(Texts.T("Чат не знайдено."));
+
+    /// <summary>
+    /// Whether a save lost the number of its message to another one sent at the same moment: the chat's row changed
+    /// meanwhile (<c>xmin</c>), or the other message's row took the number first (PostgreSQL may insert the message
+    /// before it checks the chat's version). Numbering the message again resolves both.
+    /// </summary>
+    /// <param name="exception">The failure.</param>
+    /// <returns><see langword="true"/> when the message should be numbered again.</returns>
+    public static bool NumberTaken(DbUpdateException exception)
+        => exception is DbUpdateConcurrencyException || DatabaseErrors.IsUniqueViolation(exception, SequenceIndex);
 
     /// <summary>
     /// Selects the active accounts that may use chats (role permissions and individual grants, minus denials).
@@ -269,7 +284,7 @@ internal sealed class ChatRoom(
             {
                 await db.SaveChangesAsync(cancellationToken);
             }
-            catch (DbUpdateConcurrencyException) when (attempt < SendAttempts)
+            catch (DbUpdateException exception) when (attempt < SendAttempts && NumberTaken(exception))
             {
                 db.DiscardChanges();
                 continue;

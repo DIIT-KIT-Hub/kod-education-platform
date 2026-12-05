@@ -119,8 +119,15 @@ public static class SigningTurn
                 return Error.Unauthorized();
             }
 
-            var document = await db.Documents.FirstOrDefaultAsync(d => d.Id == request.Id, cancellationToken);
-            if (document is null || document.SigningTurnUserId != me)
+            var document = await db.Documents.Include(static d => d.Signers).FirstOrDefaultAsync(d => d.Id == request.Id, cancellationToken);
+
+            // Only a signer of the document holds a turn on it; for anyone else it is not there (as when opening it).
+            if (document is null || !document.Signers.Any(s => s.UserId == me))
+            {
+                return DocumentDesk.NotFound();
+            }
+
+            if (document.SigningTurnUserId != me)
             {
                 return Result.Success();
             }

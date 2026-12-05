@@ -1,26 +1,49 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
 using ODC.IntegrationTests.Clients;
 using ODC.IntegrationTests.Documents;
 using ODC.IntegrationTests.Hosting;
+using ODC.Web.Endpoints;
+using ODC.Web.Features.Admin.Users;
 using ODC.Web.Features.Chats;
+using ODC.Web.Features.Documents;
+using ODC.Web.Features.Documents.Domain;
+using ODC.Web.Features.Media;
+using ODC.Web.Features.News;
+using ODC.Web.Features.News.Discussion;
+using ODC.Web.Features.News.Domain;
 using ODC.Web.Features.Notifications;
+using ODC.Web.Features.Structure.Units;
+using ODC.Web.Features.Tickets;
+using ODC.Web.Features.Tickets.Domain;
 using ODC.Web.Infrastructure.Tenancy;
+using ODC.Web.Shared.Domain.Reactions;
+using ODC.Web.Shared.Models;
 using ODC.Web.Shared.Paging;
 
 namespace ODC.IntegrationTests.Tenancy;
 
 /// <summary>
-/// The isolation matrix: people of the first organization (an employee, an HR specialist, the director) try every way to
-/// read or change the fund's work — its document, the file, a chat of two fund employees, a unit, a person, a
-/// notification — at their own addresses and at the fund's (<c>/o/FUND/…</c>, where they would be guests). Nothing is
-/// answered and nothing changes. Requests of two organizations through the same pools never mix, and an organization's
-/// address without a sign-in opens nothing.
+/// The isolation matrix: people of the first organization (an employee, an HR specialist, the director) send every
+/// request the application has for an object of the fund — its document, a chat of two fund employees with a message, a
+/// unit, a person, a notification, a news article of the fund only with a comment and an image, a request to the support
+/// of a fund employee, the fund itself — at their own addresses and at the fund's (<c>/o/FUND/…</c>, where they would be
+/// guests). The matrix is built from the application's endpoints: every route with a parameter is tried with every method
+/// it answers, a new route without a value for its parameters (or a body, when it takes one) fails the test, and the
+/// only answers allowed are 404 and the 403 of a permission policy that refused before any data was read. Nothing leaks
+/// and nothing changes; a typing signal into the fund's chat reaches nobody. Requests of two organizations through the
+/// same pools never mix, and an organization's address without a sign-in opens nothing.
 /// </summary>
 /// <param name="app">The application.</param>
 [Collection(IntegrationCollection.Name)]
-public sealed class IsolationMatrixTests(OdcApplication app)
+public sealed partial class IsolationMatrixTests(OdcApplication app)
 {
     /// <summary>
     /// The text of the fund's document (must never reach anyone of the first organization).
@@ -32,28 +55,45 @@ public sealed class IsolationMatrixTests(OdcApplication app)
     /// </summary>
     private const string SecretMessage = "Пароль від складу фонду — у сейфі";
 
+    /// <summary>
+    /// The title of the fund's own news article.
+    /// </summary>
+    private const string SecretArticle = "Премії фонду за підсумками року";
+
+    /// <summary>
+    /// The routes with parameters the matrix leaves out, with the reason: what they address is no organization's data.
+    /// </summary>
+    private static readonly Dictionary<string, string> NotOrganizationData = new(StringComparer.Ordinal)
+    {
+        ["/api/v1/roles/{id}"] = "the role catalog is shared by every organization (roles.manage, cabinet-wide)",
+        ["/api/v1/unit-types/{id}"] = "the catalog of unit types is shared by every organization",
+    };
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
     [Fact]
     public async Task People_of_one_organization_neither_read_nor_change_the_work_of_another()
     {
         var fund = await FundWorkAsync();
+        var attempts = Attempts(app.Services.GetRequiredService<EndpointDataSource>().Endpoints, fund, out var gaps);
+        Assert.True(gaps.Count == 0, "The matrix has no value for these routes (add them to Value or Body, or to NotOrganizationData with the reason):" + Environment.NewLine + string.Join(Environment.NewLine, gaps));
+
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
         using var hr = await app.Accounts.SignInAsync(Demo.Hr);
         using var director = await app.Accounts.SignInAsync(Demo.Director);
-        var attempts = new List<string>();
+        var failures = new List<string>();
 
         foreach (var (who, client) in new[] { ("engineer", engineer), ("hr", hr), ("director", director) })
         {
             foreach (var prefix in new[] { string.Empty, "/o/FUND" })
             {
-                foreach (var (method, path, body) in Attempts(fund))
+                foreach (var attempt in attempts)
                 {
-                    using var response = body is null
-                        ? await client.SendAsync(method, prefix + path)
-                        : await client.SendJsonAsync(method, prefix + path, body);
-                    var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-                    if (response.IsSuccessStatusCode || text.Contains(SecretDocument, StringComparison.Ordinal) || text.Contains(SecretMessage, StringComparison.Ordinal))
+                    using var response = await client.SendAsync(attempt.Method, prefix + attempt.Path, attempt.Body?.Invoke());
+                    var text = await response.Content.ReadAsStringAsync(Token);
+                    if (!Isolated(response.StatusCode, text) || Leaks(text, fund))
                     {
-                        attempts.Add($"{who} {method} {prefix}{path} → {(int)response.StatusCode}");
+                        failures.Add($"{who} {attempt.Method} {prefix}{attempt.Path} → {(int)response.StatusCode} {CodeOf(text)}");
                     }
                 }
             }
@@ -62,9 +102,22 @@ public sealed class IsolationMatrixTests(OdcApplication app)
             Assert.DoesNotContain(fund.DocumentId.ToString(), await TextAsync(client, "/api/v1/documents?PageSize=100"), StringComparison.Ordinal);
             Assert.DoesNotContain(fund.ChatId.ToString(), await TextAsync(client, "/api/v1/chats"), StringComparison.Ordinal);
             Assert.DoesNotContain(fund.NotificationId.ToString(), await TextAsync(client, "/api/v1/notifications?PageSize=100"), StringComparison.Ordinal);
+            Assert.DoesNotContain(SecretArticle, await TextAsync(client, "/api/v1/news?PageSize=100"), StringComparison.Ordinal);
+            Assert.DoesNotContain(SecretArticle, await TextAsync(client, "/o/FUND/api/v1/news?PageSize=100"), StringComparison.Ordinal);
+
+            // An auditor of the first organization reads its own trail, never the fund's.
+            foreach (var path in new[] { "/api/v1/audit-entries?trail=FUND&PageSize=100", "/o/FUND/api/v1/audit-entries?PageSize=100", "/o/FUND/api/v1/audit-entries?trail=FUND&PageSize=100" })
+            {
+                using var response = await client.GetAsync(path);
+                var text = await response.Content.ReadAsStringAsync(Token);
+                if (Leaks(text, fund) || text.Contains(fund.DocumentId.ToString(), StringComparison.Ordinal))
+                {
+                    failures.Add($"{who} GET {path} → {(int)response.StatusCode} shows the fund's trail");
+                }
+            }
         }
 
-        Assert.True(attempts.Count == 0, "Answered or leaked:" + Environment.NewLine + string.Join(Environment.NewLine, attempts));
+        Assert.True(failures.Count == 0, "Answered otherwise than 404 (or a permission policy's 403), or leaked:" + Environment.NewLine + string.Join(Environment.NewLine, failures));
 
         // Everything is as it was for the fund.
         using var head = await app.Accounts.SignInAsync(Demo.FundHead);
@@ -72,8 +125,53 @@ public sealed class IsolationMatrixTests(OdcApplication app)
         Assert.Contains(SecretDocument, await TextAsync(head, $"/api/v1/documents/{fund.DocumentId}"), StringComparison.Ordinal);
         Assert.Contains(SecretMessage, await TextAsync(head, $"/api/v1/chats/{fund.ChatId}/messages"), StringComparison.Ordinal);
         Assert.Contains("Відділ проєктів", await TextAsync(head, $"/api/v1/organization-units/{fund.UnitId}"), StringComparison.Ordinal);
+        Assert.Contains(SecretArticle, await TextAsync(head, $"/api/v1/news/{fund.Slug}"), StringComparison.Ordinal);
+        Assert.Contains(fund.CommentId.ToString(), await TextAsync(head, $"/api/v1/news/{fund.ArticleId}/discussion"), StringComparison.Ordinal);
         var unread = await employee.GetAsync<PagedResult<NotificationDto>>("/api/v1/notifications?UnreadOnly=true&PageSize=100");
         Assert.Contains(unread.Items, n => n.Id == fund.NotificationId);
+        Assert.Contains(SecretDocument, await TextAsync(employee, $"/api/v1/tickets/{fund.TicketId}"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_typing_signal_into_another_organizations_chat_reaches_nobody()
+    {
+        var fund = await FundWorkAsync();
+        using var head = await app.Accounts.SignInAsync(Demo.FundHead);
+        using var employee = await app.Accounts.SignInAsync(Demo.FundEmployee);
+        using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+
+        await using var listener = app.LiveConnection(employee);
+        var typists = new List<Guid>();
+        var first = new TaskCompletionSource<Guid>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var subscription = listener.On<Guid, UserRef>("ChatTyping", (chatId, user) =>
+        {
+            lock (typists)
+            {
+                typists.Add(user.Id);
+            }
+
+            first.TrySetResult(user.Id);
+        });
+        await listener.StartAsync(Token);
+
+        // The engineer signals at their own address and at the fund's; each call completes after the hub sent what it
+        // sends, so a leaked signal would arrive before the head's own.
+        foreach (var prefix in new[] { string.Empty, "/o/FUND" })
+        {
+            await using var intruder = app.LiveConnection(engineer, prefix);
+            await intruder.StartAsync(Token);
+            await intruder.InvokeAsync("Typing", fund.ChatId, Token);
+        }
+
+        await using var member = app.LiveConnection(head);
+        await member.StartAsync(Token);
+        await member.InvokeAsync("Typing", fund.ChatId, Token);
+
+        Assert.Equal(head.Context!.User!.Id, await first.Task.WaitAsync(TimeSpan.FromSeconds(15), Token));
+        lock (typists)
+        {
+            Assert.DoesNotContain(engineer.Context!.User!.Id, typists);
+        }
     }
 
     [Fact]
@@ -106,34 +204,201 @@ public sealed class IsolationMatrixTests(OdcApplication app)
     }
 
     /// <summary>
-    /// The requests of the matrix (relative to an organization's address).
+    /// Whether an answer isolates: 404, or a permission policy's 403 (no problem code: the policy refused before any
+    /// data was read; a handler's refusal, <c>forbidden</c>, would tell that the object exists).
     /// </summary>
+    /// <param name="status">The status.</param>
+    /// <param name="text">The body.</param>
+    /// <returns>Whether it isolates.</returns>
+    private static bool Isolated(HttpStatusCode status, string text)
+        => status == HttpStatusCode.NotFound || (status == HttpStatusCode.Forbidden && CodeOf(text).Length == 0);
+
+    /// <summary>
+    /// Whether a body shows something of the fund's work.
+    /// </summary>
+    /// <param name="text">The body.</param>
     /// <param name="fund">The fund's work.</param>
-    /// <returns>The method, the address and a JSON body (null: none).</returns>
-    private static IEnumerable<(HttpMethod Method, string Path, object? Body)> Attempts(FundWork fund) =>
-    [
-        (HttpMethod.Get, $"/api/v1/documents/{fund.DocumentId}", null),
-        (HttpMethod.Get, $"/api/v1/documents/{fund.DocumentId}/file", null),
-        (HttpMethod.Get, $"/api/v1/documents/{fund.DocumentId}/signatures", null),
-        (HttpMethod.Get, $"/api/v1/documents/{fund.DocumentId}/annulled-signatures/{fund.DocumentId}/document", null),
-        (HttpMethod.Get, $"/api/v1/documents/{fund.DocumentId}/annulled-signatures/{fund.DocumentId}/file", null),
-        (HttpMethod.Get, $"/api/v1/documents/{fund.DocumentId}/edit", null),
-        (HttpMethod.Post, $"/api/v1/documents/{fund.DocumentId}/signing-session", null),
-        (HttpMethod.Post, $"/api/v1/documents/{fund.DocumentId}/rejections", new { reason = "Чужа відмова" }),
-        (HttpMethod.Delete, $"/api/v1/documents/{fund.DocumentId}", null),
-        (HttpMethod.Get, $"/api/v1/chats/{fund.ChatId}", null),
-        (HttpMethod.Get, $"/api/v1/chats/{fund.ChatId}/messages", null),
-        (HttpMethod.Put, $"/api/v1/chats/{fund.ChatId}/title", new { title = "Чужа назва" }),
-        (HttpMethod.Put, $"/api/v1/chats/{fund.ChatId}/read", null),
-        (HttpMethod.Post, $"/api/v1/chats/{fund.ChatId}/members", new { userIds = new[] { fund.EmployeeId } }),
-        (HttpMethod.Delete, $"/api/v1/chats/{fund.ChatId}", null),
-        (HttpMethod.Get, $"/api/v1/organization-units/{fund.UnitId}", null),
-        (HttpMethod.Get, $"/api/v1/organization-units/{fund.UnitId}/staff", null),
-        (HttpMethod.Put, $"/api/v1/organization-units/{fund.UnitId}", new { code = "FUND-PROJ", name = "Захоплений відділ", shortName = (string?)null, typeId = fund.UnitTypeId, parentId = fund.RootId, sortOrder = 1, isActive = true }),
-        (HttpMethod.Get, $"/api/v1/users/{fund.EmployeeId}", null),
-        (HttpMethod.Put, $"/api/v1/notifications/{fund.NotificationId}/read", null),
-        (HttpMethod.Delete, $"/api/v1/notifications/{fund.NotificationId}", null),
-    ];
+    /// <returns>Whether it leaks.</returns>
+    private static bool Leaks(string text, FundWork fund)
+        => text.Contains(SecretDocument, StringComparison.Ordinal)
+            || text.Contains(SecretMessage, StringComparison.Ordinal)
+            || text.Contains(SecretArticle, StringComparison.Ordinal)
+            || text.Contains(fund.Slug, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Builds the requests of the matrix from the application's endpoints: every route of the API (and of the images)
+    /// with a parameter, every method it answers.
+    /// </summary>
+    /// <param name="endpoints">The endpoints of the application.</param>
+    /// <param name="fund">The fund's work.</param>
+    /// <param name="gaps">The routes the matrix cannot fill (a parameter without a value, a body without a sample).</param>
+    /// <returns>The requests (relative to an organization's address).</returns>
+    private static List<Attempt> Attempts(IEnumerable<Endpoint> endpoints, FundWork fund, out List<string> gaps)
+    {
+        var attempts = new List<Attempt>();
+        gaps = [];
+
+        foreach (var endpoint in endpoints.OfType<RouteEndpoint>())
+        {
+            var route = Parameter().Replace("/" + endpoint.RoutePattern.RawText!.TrimStart('/'), "{$1}");
+            if (endpoint.RoutePattern.Parameters.Count == 0 || !(route.StartsWith("/api/v1/", StringComparison.Ordinal) || route.StartsWith("/media/", StringComparison.Ordinal)) || NotOrganizationData.ContainsKey(route))
+            {
+                continue;
+            }
+
+            var path = route;
+            foreach (var parameter in endpoint.RoutePattern.Parameters)
+            {
+                if (Value(route, parameter.Name, fund) is not { } value)
+                {
+                    gaps.Add($"{route}: no value for {{{parameter.Name}}}");
+                    continue;
+                }
+
+                path = path.Replace($"{{{parameter.Name}}}", Uri.EscapeDataString(value), StringComparison.Ordinal);
+            }
+
+            foreach (var method in endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? [])
+            {
+                var accepts = endpoint.Metadata.GetMetadata<IAcceptsMetadata>();
+                Func<HttpContent>? body = null;
+                if (accepts?.RequestType is { } type)
+                {
+                    body = Body(method, route, fund);
+                    if (body is null)
+                    {
+                        gaps.Add($"{method} {route}: no sample body ({type.Name}, {string.Join(", ", accepts.ContentTypes)})");
+                    }
+                }
+
+                attempts.Add(new Attempt(new HttpMethod(method), path, body));
+            }
+        }
+
+        return attempts;
+    }
+
+    /// <summary>
+    /// The value of a route parameter: an object of the fund (a made-up identifier for one the fund has none of).
+    /// </summary>
+    /// <param name="route">The route.</param>
+    /// <param name="parameter">The parameter.</param>
+    /// <param name="fund">The fund's work.</param>
+    /// <returns>The value, or null when the matrix knows none.</returns>
+    private static string? Value(string route, string parameter, FundWork fund)
+    {
+        var family = route.StartsWith("/media/", StringComparison.Ordinal) ? "media" : route.Split('/')[3];
+        return (family, parameter) switch
+        {
+            ("documents", "id") => fund.DocumentId.ToString(),
+            ("documents", "signatureId") => Guid.NewGuid().ToString(),
+            ("chats", "id") => fund.ChatId.ToString(),
+            ("chats", "messageId") => fund.MessageId.ToString(),
+            ("chats", "userId") => fund.EmployeeId.ToString(),
+            ("chats", "attachmentId") => Guid.NewGuid().ToString(),
+            ("chats" or "news", "kind") => nameof(ReactionKind.Like),
+            ("news", "id" or "articleId") => fund.ArticleId.ToString(),
+            ("news", "slug") => fund.Slug,
+            ("news", "commentId") => fund.CommentId.ToString(),
+            ("organization-units", "id") => fund.UnitId.ToString(),
+            ("users", "id") => fund.EmployeeId.ToString(),
+            ("notifications", "id") => fund.NotificationId.ToString(),
+            ("tickets", "id") => fund.TicketId.ToString(),
+            ("tickets", "attachmentId") => Guid.NewGuid().ToString(),
+            ("organizations", "id") => fund.RootId.ToString(),
+            ("organizations", "code") => "FUND",
+            ("media", "id") => fund.ImageId.ToString(),
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// A valid body of a request that takes one (a refusal of its content would hide a missing check of the object).
+    /// </summary>
+    /// <param name="method">The method.</param>
+    /// <param name="route">The route.</param>
+    /// <param name="fund">The fund's work.</param>
+    /// <returns>A factory of the body, or null when the matrix has no sample.</returns>
+    private static Func<HttpContent>? Body(string method, string route, FundWork fund)
+    {
+        const string Taken = "Захоплено";
+        return (method, route) switch
+        {
+            ("PUT", "/api/v1/documents/{id}") => Form(
+                [("Title", Taken), ("Kind", nameof(DocumentKind.Order)), ("OrganizationUnitId", fund.UnitId.ToString()), ("SigningMode", nameof(SigningMode.Parallel)), ("SignerIds", fund.EmployeeId.ToString()), ("Submit", "true")],
+                new UploadedFile("file", "taken.txt", "Захоплений текст"u8.ToArray(), "text/plain")),
+            ("PUT", "/api/v1/documents/{id}/status") => Json(new DocumentStatusRequest(DocumentStatus.Archived)),
+            ("POST", "/api/v1/documents/{id}/rejections") => Json(new RejectionRequest(Taken)),
+            ("POST", "/api/v1/documents/{id}/signatures") => Form(
+                [("Format", nameof(SignatureFormat.CAdES)), ("Packaging", nameof(SignaturePackaging.Detached)), ("KeyMedia", nameof(KeyMediaType.File))],
+                new UploadedFile("signature", "taken.p7s", [0x30, 0x03, 0x02, 0x01, 0x00], "application/pkcs7-signature")),
+            ("POST", "/api/v1/chats/{id}/messages") => Form([("ClientId", Guid.NewGuid().ToString()), ("Body", $"<p>{Taken}</p>")]),
+            ("PUT", "/api/v1/chats/{id}/messages/{messageId}") => Json(new ChatMessageRequest($"<p>{Taken}</p>")),
+            ("POST", "/api/v1/chats/{id}/members") => Json(new ChatMembersRequest([fund.EmployeeId])),
+            ("POST", "/api/v1/chats/{id}/forward") => Json(new ForwardChatMessagesRequest(fund.ChatId, [fund.MessageId])),
+            ("PUT", "/api/v1/chats/{id}/read") => Json(new ChatReadRequest(1)),
+            ("PUT", "/api/v1/chats/{id}/title") => Json(new ChatTitleRequest(Taken)),
+            ("PUT", "/api/v1/news/{id}") => Json(new NewsRequest(Taken, Taken, $"<p>{Taken}</p>", NewsCategory.News, false, true, false, fund.RootId)),
+            ("PUT", "/api/v1/news/{id}/cover") => Form([], new UploadedFile("file", "cover.png", TestFiles.Png(), "image/png")),
+            ("POST", "/api/v1/news/{articleId}/comments") => Json(new CommentRequest(Taken)),
+            ("PUT", "/api/v1/news/{articleId}/comments/{commentId}") => Json(new CommentRequest(Taken)),
+            ("PUT", "/api/v1/organization-units/{id}") => Json(new SaveUnitCommand("FUND-PROJ", Taken, null, fund.UnitTypeId, fund.RootId, 1, true)),
+            ("PUT", "/api/v1/users/{id}") => Json(new SaveUserCommand("taken@odc.local", Taken, Taken, null, null, [new PositionInput(fund.UnitId, fund.RoleId, null, true)], [], [])),
+            ("PUT", "/api/v1/users/{id}/status") => Json(new UserStatusRequest(false)),
+            ("PUT", "/api/v1/tickets/{id}/assignee") => Json(new TicketAssigneeRequest(null)),
+            ("PUT", "/api/v1/tickets/{id}/status") => Json(new TicketStatusRequest(TicketStatus.Closed)),
+            ("PUT", "/api/v1/tickets/{id}/classification") => Json(new TicketClassificationRequest(TicketCategory.Other, TicketPriority.Low)),
+            ("POST", "/api/v1/tickets/{id}/messages") => Form([("Body", Taken)]),
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// A JSON body.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The factory.</returns>
+    private static Func<HttpContent> Json(object value) => () => JsonContent.Create(value, options: ApiClient.Json);
+
+    /// <summary>
+    /// A form body.
+    /// </summary>
+    /// <param name="fields">The fields.</param>
+    /// <param name="files">The files.</param>
+    /// <returns>The factory.</returns>
+    private static Func<HttpContent> Form((string Name, string Value)[] fields, params UploadedFile[] files) => () =>
+    {
+        var form = new MultipartFormDataContent();
+        foreach (var (name, value) in fields)
+        {
+            form.Add(new StringContent(value), name);
+        }
+
+        foreach (var file in files)
+        {
+            form.Add(TestFiles.Part(file.Content, file.MediaType), file.Field, file.FileName);
+        }
+
+        return form;
+    };
+
+    /// <summary>
+    /// The problem code of an answer's body, if it has one.
+    /// </summary>
+    /// <param name="text">The body.</param>
+    /// <returns>The code, or an empty text.</returns>
+    private static string CodeOf(string text)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(text);
+            return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("code", out var code) ? code.GetString() ?? string.Empty : string.Empty;
+        }
+        catch (JsonException)
+        {
+            return string.Empty;
+        }
+    }
 
     /// <summary>
     /// Reads an address as text (whatever the status).
@@ -144,43 +409,109 @@ public sealed class IsolationMatrixTests(OdcApplication app)
     private static async Task<string> TextAsync(ApiClient client, string path)
     {
         using var response = await client.GetAsync(path);
-        return await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        return await response.Content.ReadAsStringAsync(Token);
     }
 
     /// <summary>
+    /// A route parameter with its constraint (<c>{id:guid}</c>).
+    /// </summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex(@"\{(\w+)(?::[^}]*)?\}")]
+    private static partial Regex Parameter();
+
+    /// <summary>
     /// Creates the fund's work: a document of its head for its employee to sign (and with it the employee's
-    /// notification), a chat of the two with a message, and finds a unit and the employee.
+    /// notification), a chat of the two with a message, a news article of the fund only with an image and a comment, a
+    /// request of the employee to the support, and finds a unit and the employee.
     /// </summary>
     /// <returns>The identifiers.</returns>
     private async Task<FundWork> FundWorkAsync()
     {
         using var head = await app.Accounts.SignInAsync(Demo.FundHead);
         using var employee = await app.Accounts.SignInAsync(Demo.FundEmployee);
+        using var admin = await app.Accounts.AdminAsync();
         var employeeId = employee.Context!.User!.Id;
         var document = await DocumentTests.CreateAsync(head, SecretDocument, SecretDocument, employeeId);
         var chat = await head.PostAsync<ChatIdResponse>("/api/v1/chats/direct", new OpenDirectChatRequest(employeeId));
-        using (var sent = await head.SendFormAsync(HttpMethod.Post, $"/api/v1/chats/{chat.Id}/messages", [("ClientId", Guid.NewGuid().ToString()), ("Body", $"<p>{SecretMessage}</p>")]))
-        {
-            await ApiClient.ExpectAsync(sent, HttpStatusCode.OK, HttpStatusCode.Created);
-        }
+        using var sent = await head.SendFormAsync(HttpMethod.Post, $"/api/v1/chats/{chat.Id}/messages", [("ClientId", Guid.NewGuid().ToString()), ("Body", $"<p>{SecretMessage}</p>")]);
+        var message = await ApiClient.ReadAsync<ChatMessageDto>(sent);
 
         var notifications = await employee.GetAsync<PagedResult<NotificationDto>>("/api/v1/notifications?UnreadOnly=true&PageSize=100");
         var notification = notifications.Items.First(n => n.EntityId == document);
-        var root = (await app.Services.GetRequiredService<OrganizationRegistry>().FindByCodeAsync("FUND", TestContext.Current.CancellationToken))!.Id;
+        var root = (await app.Services.GetRequiredService<OrganizationRegistry>().FindByCodeAsync("FUND", Token))!.Id;
         var tree = await head.GetAsync<JsonElement>("/api/v1/organization-units");
         var unit = tree.EnumerateArray().Single().GetProperty("children").EnumerateArray().First(static u => u.GetProperty("code").GetString() == "FUND-PROJ");
-        return new FundWork(document, chat.Id, notification.Id, root, unit.GetProperty("id").GetGuid(), unit.GetProperty("type").GetProperty("id").GetGuid(), employeeId);
+        var role = (await admin.GetAsync<JsonElement>("/api/v1/roles")).GetProperty("items").EnumerateArray().First().GetProperty("id").GetGuid();
+
+        using var uploaded = await admin.SendFormAsync(HttpMethod.Post, "/o/FUND/api/v1/media", [], new UploadedFile("file", "photo.png", TestFiles.Png(), "image/png"));
+        var image = await ApiClient.ReadAsync<MediaDto>(uploaded);
+        var article = await admin.PostAsync<CreatedId>(
+            "/o/FUND/api/v1/news",
+            new NewsRequest(SecretArticle, SecretArticle, $"<p>{SecretArticle}</p><p><img src=\"{image.Url}\"></p>", NewsCategory.News, false, true, false, root));
+        var slug = (await admin.GetAsync<NewsArticleDto>($"/o/FUND/api/v1/news/{article.Id}")).Slug;
+        var comment = await head.PostAsync<CreatedId>($"/api/v1/news/{article.Id}/comments", new CommentRequest("Дякуємо!"));
+
+        using var submitted = await employee.SendFormAsync(
+            HttpMethod.Post,
+            "/api/v1/tickets",
+            [("Category", nameof(TicketCategory.Access)), ("Priority", nameof(TicketPriority.Normal)), ("Subject", "Доступ до кошторису"), ("Description", SecretDocument)]);
+        var ticket = (await ApiClient.ReadAsync<TicketIdResponse>(submitted)).Id;
+
+        return new FundWork(
+            document,
+            chat.Id,
+            message.Id,
+            notification.Id,
+            root,
+            unit.GetProperty("id").GetGuid(),
+            unit.GetProperty("type").GetProperty("id").GetGuid(),
+            role,
+            employeeId,
+            article.Id,
+            slug,
+            comment.Id,
+            image.Id,
+            ticket);
     }
+
+    /// <summary>
+    /// A request of the matrix.
+    /// </summary>
+    /// <param name="Method">The method.</param>
+    /// <param name="Path">The address (relative to an organization's address).</param>
+    /// <param name="Body">The body, or null.</param>
+    private sealed record Attempt(HttpMethod Method, string Path, Func<HttpContent>? Body);
 
     /// <summary>
     /// The fund's work the matrix aims at.
     /// </summary>
     /// <param name="DocumentId">The document.</param>
     /// <param name="ChatId">The chat.</param>
+    /// <param name="MessageId">The head's message in the chat.</param>
     /// <param name="NotificationId">The employee's notification of the document.</param>
-    /// <param name="RootId">The fund's root unit.</param>
+    /// <param name="RootId">The fund's root unit (the organization's identifier).</param>
     /// <param name="UnitId">A unit of the fund.</param>
     /// <param name="UnitTypeId">Its type.</param>
+    /// <param name="RoleId">A role of the catalog.</param>
     /// <param name="EmployeeId">The fund's employee.</param>
-    private sealed record FundWork(Guid DocumentId, Guid ChatId, Guid NotificationId, Guid RootId, Guid UnitId, Guid UnitTypeId, Guid EmployeeId);
+    /// <param name="ArticleId">A news article of the fund only.</param>
+    /// <param name="Slug">Its address.</param>
+    /// <param name="CommentId">The head's comment on it.</param>
+    /// <param name="ImageId">Its image.</param>
+    /// <param name="TicketId">The employee's request to the support.</param>
+    private sealed record FundWork(
+        Guid DocumentId,
+        Guid ChatId,
+        Guid MessageId,
+        Guid NotificationId,
+        Guid RootId,
+        Guid UnitId,
+        Guid UnitTypeId,
+        Guid RoleId,
+        Guid EmployeeId,
+        Guid ArticleId,
+        string Slug,
+        Guid CommentId,
+        Guid ImageId,
+        Guid TicketId);
 }

@@ -1,3 +1,4 @@
+using ODC.UnitTests.Infrastructure;
 using ODC.Web.Features.Admin.Users;
 using ODC.Web.Features.News;
 using ODC.Web.Features.News.Domain;
@@ -10,12 +11,29 @@ using ODC.Web.Shared.Kernel;
 
 namespace ODC.UnitTests.Application;
 
+/// <summary>
+/// Administration scoped to the organizations of the administrator's positions (editing, export, import, news) on PostgreSQL:
+/// the unique indexes, transactions and translated queries of the real provider.
+/// </summary>
+[Collection(PostgresCollection.Name)]
 public sealed class ScopedAdministrationTests : IDisposable
 {
     /// <summary>
     /// The cabinet with organizations A (with subsidiary S) and B.
     /// </summary>
-    private readonly TwoOrganizations _world = new();
+    private readonly TwoOrganizations _world;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ScopedAdministrationTests"/> class on emptied PostgreSQL test databases (the in-memory
+    /// provider ignores transactions, unique indexes and <c>xmin</c>, and runs queries PostgreSQL cannot translate).
+    /// </summary>
+    /// <param name="database">The test databases.</param>
+    public ScopedAdministrationTests(PostgresDatabase database)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        database.Reset();
+        _world = new TwoOrganizations(database.MasterOptions, database.OrganizationOptions);
+    }
 
     public void Dispose() => _world.Dispose();
 

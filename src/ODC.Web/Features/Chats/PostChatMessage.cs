@@ -100,7 +100,7 @@ public static class PostChatMessage
                         await db.SaveChangesAsync(cancellationToken);
                         committed = true;
                     }
-                    catch (DbUpdateConcurrencyException) when (attempt < ChatRoom.SendAttempts)
+                    catch (DbUpdateException exception) when (attempt < ChatRoom.SendAttempts && ChatRoom.NumberTaken(exception))
                     {
                         // Another message took the number: number this one again.
                         db.DiscardChanges();

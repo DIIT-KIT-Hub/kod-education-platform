@@ -7,7 +7,8 @@ namespace ODC.Web.Infrastructure.Tenancy;
 /// request pipeline, so <see cref="OrganizationMiddleware"/> leaves its choice on the connection's request
 /// (<see cref="OrganizationMiddleware.ContextItem"/>) and this filter enters it into the call's scope. Hubs resolve
 /// services that use the organization's database inside their methods, not in their constructors: the hub is created
-/// before the filters run.
+/// before the filters run. It also hands the connection's request to <see cref="IHttpContextAccessor"/> when the call runs
+/// outside it (the transports other than WebSockets), so the current user is the connection's.
 /// </summary>
 public sealed class OrganizationHubFilter : IHubFilter
 {
@@ -45,6 +46,14 @@ public sealed class OrganizationHubFilter : IHubFilter
     /// <param name="services">The services of the call.</param>
     private static void Enter(HubCallerContext caller, IServiceProvider services)
     {
+        // Over WebSockets the calls run inside the connection's request and the accessor finds it; over server-sent
+        // events and long polling they run on SignalR's own loop, where the accessor is empty and the current user
+        // would be nobody (a typing signal would fail the permission check of the handler it asks).
+        if (services.GetService<IHttpContextAccessor>() is { HttpContext: null } accessor && caller.GetHttpContext() is { } connection)
+        {
+            accessor.HttpContext = connection;
+        }
+
         if (caller.GetHttpContext()?.Items[OrganizationMiddleware.ContextItem] is OrganizationContext { Current: { } organization } chosen)
         {
             services.GetRequiredService<OrganizationContext>().Enter(organization, chosen.Access);

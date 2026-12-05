@@ -17,6 +17,16 @@ public static class DatabaseErrors
         => exception?.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 
     /// <summary>
+    /// Whether a save failed on a particular unique index or constraint.
+    /// </summary>
+    /// <param name="exception">The failure.</param>
+    /// <param name="constraint">The name of the index or constraint.</param>
+    /// <returns><see langword="true"/> for a unique violation of that index.</returns>
+    public static bool IsUniqueViolation(DbUpdateException exception, string constraint)
+        => exception?.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } postgres
+            && string.Equals(postgres.ConstraintName, constraint, StringComparison.Ordinal);
+
+    /// <summary>
     /// Whether a save raced another request: the same unique key written, or a row to change or delete already gone.
     /// </summary>
     /// <param name="exception">The failure.</param>

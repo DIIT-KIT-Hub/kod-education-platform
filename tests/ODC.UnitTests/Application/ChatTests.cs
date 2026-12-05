@@ -1,3 +1,4 @@
+using ODC.UnitTests.Infrastructure;
 using ODC.Web.Features.Admin.Users;
 using ODC.Web.Features.Chats;
 using ODC.Web.Features.Chats.Domain;
@@ -9,12 +10,25 @@ namespace ODC.UnitTests.Application;
 /// <summary>
 /// Chats: one-to-one and group membership, numbering, resends, read positions, sanitizing and attachments.
 /// </summary>
+[Collection(PostgresCollection.Name)]
 public sealed class ChatTests : IDisposable
 {
     /// <summary>
     /// The cabinet with organizations A (with subsidiary S) and B.
     /// </summary>
-    private readonly TwoOrganizations _world = new();
+    private readonly TwoOrganizations _world;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ChatTests"/> class on emptied PostgreSQL test databases (the in-memory
+    /// provider ignores transactions, unique indexes and <c>xmin</c>, and runs queries PostgreSQL cannot translate).
+    /// </summary>
+    /// <param name="database">The test databases.</param>
+    public ChatTests(PostgresDatabase database)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        database.Reset();
+        _world = new TwoOrganizations(database.MasterOptions, database.OrganizationOptions);
+    }
 
     public void Dispose() => _world.Dispose();
 

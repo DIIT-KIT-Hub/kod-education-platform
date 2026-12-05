@@ -1,0 +1,390 @@
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Schemas } from "@/test/factories";
+import { renderPage } from "@/test/render";
+import { file, json, mockApi, problem } from "@/test/server";
+import { resetSigning, signing, signingCommands, type SigningCall } from "@/test/signing";
+import { sha256 } from "./formats";
+import { SigningWizard, type SigningTarget } from "./SigningWizard";
+
+// The worker with the IIT library cannot run in a test: the client is a fake that answers like it (@/test/signing).
+vi.mock("@/shared/signing/client", async (original) => ({
+    ...(await original<typeof import("@/shared/signing/client")>()),
+    SigningClient: (await import("@/test/signing")).FakeSigningClient,
+}));
+
+/** The content of the stored document. */
+const documentText = "%PDF-1.7 наказ";
+
+/** The content of the newest signed version. */
+const signedText = "%PDF-1.7 наказ + підпис";
+
+/**
+ * The SHA-256 of a text, as the server registers it.
+ * @param value The text.
+ * @returns The lower-case hex digest.
+ */
+async function hashOf(value: string): Promise<string> {
+    return sha256(new TextEncoder().encode(value).buffer);
+}
+
+/**
+ * A signing session as the server grants it.
+ * @param overrides The fields to change.
+ * @returns The session.
+ */
+function makeSession(overrides: Partial<Schemas["SigningSession"]> = {}): Schemas["SigningSession"] {
+    return {
+        baseSignatureId: null,
+        baseSha256: null,
+        format: null,
+        packaging: null,
+        signatureCount: 0,
+        turnExpiresAt: "2026-12-01T10:10:00Z",
+        ...overrides,
+    };
+}
+
+/**
+ * The document to sign.
+ * @param documentId Its identifier.
+ * @returns The target.
+ */
+async function documentTarget(documentId = "d1"): Promise<SigningTarget> {
+    return { kind: "document", documentId, title: "Наказ № 5", fileName: "order.pdf", sha256: await hashOf(documentText) };
+}
+
+/**
+ * Hosts the wizard with a button that hides it, as the signing dialog does.
+ * @param props The props.
+ * @param props.target What is signed.
+ * @param props.onSigned Called after the signature was stored.
+ * @returns The wizard.
+ */
+function Host({ target, onSigned }: { readonly target: SigningTarget; readonly onSigned?: () => void }) {
+    const [active, setActive] = useState(true);
+    return (
+        <>
+            <button type="button" onClick={() => setActive(false)}>
+                Закрити вікно
+            </button>
+            <SigningWizard target={target} active={active} onSigned={onSigned} />
+        </>
+    );
+}
+
+/**
+ * Picks files in a file drop zone found by its title.
+ * @param title The zone's title.
+ * @param files The files.
+ */
+function pick(title: string, ...files: File[]): void {
+    const input = screen.getByText(title).closest("label")?.querySelector('input[type="file"]');
+    if (!(input instanceof HTMLInputElement)) {
+        throw new Error(`No file input under "${title}".`);
+    }
+
+    fireEvent.change(input, { target: { files } });
+}
+
+/**
+ * Reads the test key on the last step.
+ * @param user The user.
+ */
+async function readKey(user: ReturnType<typeof renderPage>["user"]): Promise<void> {
+    pick("Оберіть файл ключа", new File(["key"], "Key-6.dat"));
+    await user.type(screen.getByLabelText("Пароль захисту ключа"), "secret");
+    await user.click(screen.getByRole("button", { name: "Зчитати ключ" }));
+    expect(await screen.findByText("Шевченко Тарас Григорович")).toBeInTheDocument();
+}
+
+/**
+ * The sign call the wizard made.
+ * @returns The call.
+ */
+function signCall(): Extract<SigningCall, { command: "sign" }> {
+    const call = signing.calls.find((entry) => entry.command === "sign");
+    if (call?.command !== "sign") {
+        throw new Error("The wizard did not sign.");
+    }
+
+    return call;
+}
+
+describe("SigningWizard", () => {
+    beforeEach(() => resetSigning());
+
+    // A wizard that still holds the turn gives it up when it unmounts (a keepalive DELETE): answer that request before the
+    // handlers are reset (this hook runs before the one of the setup file).
+    afterEach(async () => {
+        mockApi("delete", "/api/v1/documents/{id}/signing-session", 204);
+        cleanup();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    describe("a document", () => {
+        it("checks the file, takes the turn, reads the key on the last step and uploads the signature", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            const sessions = mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
+            const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
+            const onSigned = vi.fn();
+            const { user } = renderPage(<Host target={await documentTarget()} onSigned={onSigned} />);
+
+            expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
+            expect(screen.queryByText("Підпис додається до попередніх")).not.toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+
+            // The key is read only now, on the last step.
+            expect(signingCommands()).not.toContain("readKey");
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(await screen.findByText("Документ підписано")).toBeInTheDocument();
+            expect(onSigned).toHaveBeenCalledOnce();
+            expect(signing.calls).toContainEqual({
+                command: "readKey",
+                fileName: "Key-6.dat",
+                password: "secret",
+                provider: -1,
+                certificates: 0,
+            });
+            expect(signCall()).toEqual({
+                command: "sign",
+                format: "CAdES",
+                packaging: "Detached",
+                level: "B-LT",
+                files: [{ name: "order.pdf", text: documentText }],
+                previous: null,
+            });
+
+            // The turn was taken when the panel opened and renewed right before signing.
+            expect(sessions).toHaveLength(2);
+            const upload = uploads[0];
+            expect(upload?.path).toBe("/api/v1/documents/d1/signatures");
+            expect(upload?.headers.get("X-CSRF-TOKEN")).toBeTruthy();
+            const form = upload?.body as FormData;
+            expect(form.get("format")).toBe("CAdES");
+            expect(form.get("packaging")).toBe("Detached");
+            expect(form.get("level")).toBe("B-LT");
+            expect(form.get("keyMedia")).toBe("File");
+            expect((form.get("signature") as File).name).toBe("order.pdf.p7s");
+            expect(form.get("baseSignatureId")).toBeNull();
+
+            // The key goes away after signing.
+            expect(signingCommands().slice(signingCommands().indexOf("sign"))).toContain("reset");
+        });
+
+        it("refuses a file whose checksum is not the registered one and takes no turn", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", "%PDF-1.7 змінений"));
+            const sessions = mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
+            renderPage(<Host target={await documentTarget()} />);
+
+            expect(
+                await screen.findByText("Контрольна сума файлу не збігається з зареєстрованою. Підписання заборонено."),
+            ).toBeInTheDocument();
+            expect(screen.queryByText("Цілісність підтверджено")).not.toBeInTheDocument();
+            expect(sessions).toHaveLength(0);
+        });
+
+        it("toasts a file that could not be loaded", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", 500);
+            renderPage(<Host target={await documentTarget()} />);
+
+            expect(await screen.findByText("Не вдалося завантажити файл документа.")).toBeInTheDocument();
+        });
+
+        it("waits while another signer holds the turn", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            mockApi("post", "/api/v1/documents/{id}/signing-session", () =>
+                problem(409, "signing_turn", "Документ зараз підписує інша особа."),
+            );
+            renderPage(<Host target={await documentTarget()} />);
+
+            expect(await screen.findByText("Зачекайте своєї черги")).toBeInTheDocument();
+            expect(screen.getByText("Документ зараз підписує інша особа.")).toBeInTheDocument();
+        });
+
+        it("adds the signature to the newest signed version after checking its checksum", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            mockApi("get", "/api/v1/documents/{id}/signatures/{signatureId}/file", () => file("order.pdf.p7s", signedText));
+            const session = makeSession({
+                baseSignatureId: "s1",
+                baseSha256: (await hashOf(signedText)).toUpperCase(),
+                format: "CAdES",
+                packaging: "Enveloped",
+                signatureCount: 1,
+            });
+            mockApi("post", "/api/v1/documents/{id}/signing-session", session);
+            const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
+            const { user } = renderPage(<Host target={await documentTarget()} />);
+
+            expect(await screen.findByText("Підпис додається до попередніх")).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            expect(
+                screen.getByText("Формат і тип підпису визначив перший підписант: Ваш підпис буде додано до того самого файлу."),
+            ).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(await screen.findByText("Документ підписано")).toBeInTheDocument();
+            expect(signCall()).toMatchObject({ format: "CAdES", packaging: "Enveloped", previous: { text: signedText, signatures: 1 } });
+            expect((uploads[0]?.body as FormData).get("baseSignatureId")).toBe("s1");
+        });
+
+        it("refuses a signed version changed after signing", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            mockApi("get", "/api/v1/documents/{id}/signatures/{signatureId}/file", () => file("order.pdf.p7s", "змінено"));
+            mockApi(
+                "post",
+                "/api/v1/documents/{id}/signing-session",
+                makeSession({
+                    baseSignatureId: "s1",
+                    baseSha256: await hashOf(signedText),
+                    format: "CAdES",
+                    packaging: "Enveloped",
+                    signatureCount: 1,
+                }),
+            );
+            renderPage(<Host target={await documentTarget()} />);
+
+            expect(
+                await screen.findByText(
+                    "Контрольна сума останньої підписаної версії не збігається з зареєстрованою: її змінено після підписання. Підписання заборонено.",
+                ),
+            ).toBeInTheDocument();
+        });
+
+        it("loads the newest version again when another signer signed meanwhile and does not sign", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            mockApi("get", "/api/v1/documents/{id}/signatures/{signatureId}/file", () => file("order.pdf.p7s", signedText));
+            const later = makeSession({
+                baseSignatureId: "s2",
+                baseSha256: await hashOf(signedText),
+                format: "CAdES",
+                packaging: "Detached",
+                signatureCount: 1,
+            });
+            let granted = 0;
+            mockApi("post", "/api/v1/documents/{id}/signing-session", () => json(granted++ === 0 ? makeSession() : later));
+            const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
+            const { user } = renderPage(<Host target={await documentTarget()} />);
+
+            expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(
+                await screen.findByText(
+                    "Поки Ви підписували, документ підписав інший підписант. Завантажено останню версію — натисніть «Підписати» ще раз.",
+                ),
+            ).toBeInTheDocument();
+            expect(signingCommands()).not.toContain("sign");
+            expect(uploads).toHaveLength(0);
+        });
+
+        it("toasts a signature the server refuses and stays on the step", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
+            mockApi("post", "/api/v1/documents/{id}/signatures", () =>
+                problem(400, "certificate_other_person", "Сертифікат видано іншій особі."),
+            );
+            const onSigned = vi.fn();
+            const { user } = renderPage(<Host target={await documentTarget()} onSigned={onSigned} />);
+
+            expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(await screen.findByText("Сертифікат видано іншій особі.")).toBeInTheDocument();
+            expect(screen.queryByText("Документ підписано")).not.toBeInTheDocument();
+            expect(onSigned).not.toHaveBeenCalled();
+        });
+
+        it("releases the key and gives up the turn when the window closes", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
+            const released = mockApi("delete", "/api/v1/documents/{id}/signing-session", 204);
+            const { user } = renderPage(<Host target={await documentTarget("d-closed")} />);
+
+            expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await readKey(user);
+            const before = signing.calls.length;
+            await user.click(screen.getByRole("button", { name: "Закрити вікно" }));
+
+            await waitFor(() =>
+                expect(released.filter((call) => call.path === "/api/v1/documents/d-closed/signing-session")).toHaveLength(1),
+            );
+            expect(signing.calls.slice(before).map((call) => call.command)).toContain("reset");
+            expect(screen.queryByText("Шевченко Тарас Григорович")).not.toBeInTheDocument();
+        });
+    });
+
+    describe("local files", () => {
+        it("signs the picked files on the device, records only their names and offers the signature", async () => {
+            const journal = mockApi("post", "/api/v1/signing/journal", 204);
+            const { user } = renderPage(<Host target={{ kind: "files" }} />);
+
+            pick("Перетягніть файли або натисніть, щоб обрати", new File(["текст"], "note.txt"));
+            expect(await screen.findByText("note.txt", { selector: "span" })).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(await screen.findByText("Файл підписано")).toBeInTheDocument();
+            expect(signCall()).toEqual({
+                command: "sign",
+                format: "CAdES",
+                packaging: "Detached",
+                level: "B-LT",
+                files: [{ name: "note.txt", text: "текст" }],
+                previous: null,
+            });
+            await waitFor(() => expect(journal).toHaveLength(1));
+            expect(journal[0]?.body).toEqual({ fileNames: ["note.txt"], format: "CAdES", level: "B-LT" });
+            expect(screen.getByRole("button", { name: "Підписати інші файли" })).toBeInTheDocument();
+        });
+
+        it("refuses files over 25 MB", async () => {
+            renderPage(<Host target={{ kind: "files" }} />);
+            const large = new File(["x"], "big.bin");
+            Object.defineProperty(large, "size", { value: 26 * 1024 * 1024 });
+
+            pick("Перетягніть файли або натисніть, щоб обрати", large);
+
+            expect(await screen.findByText("Файли понад 25 МБ не підтримуються.")).toBeInTheDocument();
+            expect(screen.queryByText("big.bin")).not.toBeInTheDocument();
+        });
+
+        it("shows the library's message when the key cannot be read", async () => {
+            signing.readKeyFailure = new Error("Невірний пароль або пошкоджений ключ.");
+            const { user } = renderPage(<Host target={{ kind: "files" }} />);
+
+            pick("Перетягніть файли або натисніть, щоб обрати", new File(["текст"], "note.txt"));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            pick("Оберіть файл ключа", new File(["key"], "Key-6.dat"));
+            await user.type(screen.getByLabelText("Пароль захисту ключа"), "wrong");
+            await user.click(screen.getByRole("button", { name: "Зчитати ключ" }));
+
+            expect(await screen.findByText("Невірний пароль або пошкоджений ключ.")).toBeInTheDocument();
+            expect(screen.getByLabelText("Пароль захисту ключа")).toHaveValue("");
+        });
+
+        it("toasts a library that does not load", async () => {
+            signing.initFailure = new Error("");
+            renderPage(<Host target={{ kind: "files" }} />);
+
+            expect(await screen.findByText("Не вдалося завантажити бібліотеку підпису.")).toBeInTheDocument();
+        });
+    });
+});

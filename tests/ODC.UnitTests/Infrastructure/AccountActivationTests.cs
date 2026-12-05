@@ -2,8 +2,8 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using ODC.UnitTests.Application;
 using ODC.Web.Features.Auth.Activation;
 using ODC.Web.Infrastructure.Persistence;
@@ -15,8 +15,10 @@ using ODC.Web.Shared.Email;
 namespace ODC.UnitTests.Infrastructure;
 
 /// <summary>
-/// Account activation: one-time codes by e-mail, limits, no account enumeration.
+/// Account activation: one-time codes by e-mail, limits, no account enumeration — on PostgreSQL, whose transactions and
+/// advisory locks keep the codes of one address one at a time (the in-memory provider ignores both).
 /// </summary>
+[Collection(PostgresCollection.Name)]
 public sealed partial class AccountActivationTests : IAsyncDisposable
 {
     /// <summary>
@@ -27,7 +29,7 @@ public sealed partial class AccountActivationTests : IAsyncDisposable
     /// <summary>
     /// The clock of the test.
     /// </summary>
-    private readonly ManualClock _clock = new(new DateTimeOffset(2026, 11, 7, 9, 0, 0, TimeSpan.Zero));
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 11, 7, 9, 0, 0, TimeSpan.Zero));
 
     /// <summary>
     /// The e-mails sent during the test.
@@ -40,16 +42,16 @@ public sealed partial class AccountActivationTests : IAsyncDisposable
     private readonly ServiceProvider _services;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="AccountActivationTests"/> class.
+    /// Initializes a new instance of the <see cref="AccountActivationTests"/> class on emptied test databases.
     /// </summary>
-    public AccountActivationTests()
+    /// <param name="database">The test databases.</param>
+    public AccountActivationTests(PostgresDatabase database)
     {
-        var database = Guid.NewGuid().ToString();
+        ArgumentNullException.ThrowIfNull(database);
+        database.Reset();
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddDbContext<MasterDbContext>(options => options
-            .UseInMemoryDatabase(database)
-            .ConfigureWarnings(static w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
+        services.AddScoped(_ => new MasterDbContext(database.MasterOptions));
         services.AddIdentityCore<User>(static options => options.User.RequireUniqueEmail = true)
             .AddRoles<Role>()
             .AddEntityFrameworkStores<MasterDbContext>();
@@ -245,6 +247,23 @@ public sealed partial class AccountActivationTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Two_requests_for_a_code_at_the_same_moment_send_one_code()
+    {
+        await CreateUserAsync("twice@example.com");
+
+        var starts = Enumerable.Range(0, 2).Select(async _ =>
+        {
+            await using var scope = _services.CreateAsyncScope();
+            return (await scope.ServiceProvider.GetRequiredService<AccountActivationService>().StartAsync("twice@example.com", TestContext.Current.CancellationToken)).IsSuccess;
+        });
+
+        Assert.All(await Task.WhenAll(starts), Assert.True);
+        Assert.Single(_emails.Sent);
+        await using var check = _services.CreateAsyncScope();
+        Assert.Single(await check.ServiceProvider.GetRequiredService<MasterDbContext>().ActivationChallenges.ToListAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public void Tampered_or_foreign_tickets_are_rejected()
     {
         using var scope = _services.CreateScope();
@@ -282,27 +301,6 @@ public sealed partial class AccountActivationTests : IAsyncDisposable
         Assert.True(result.Succeeded);
         Assert.True(user.AwaitsActivation);
         return user;
-    }
-
-    /// <summary>
-    /// A clock the test moves by hand.
-    /// </summary>
-    /// <param name="now">The starting moment.</param>
-    private sealed class ManualClock(DateTimeOffset now) : TimeProvider
-    {
-        /// <summary>
-        /// The current moment.
-        /// </summary>
-        private DateTimeOffset _now = now;
-
-        /// <inheritdoc />
-        public override DateTimeOffset GetUtcNow() => _now;
-
-        /// <summary>
-        /// Moves the clock forward.
-        /// </summary>
-        /// <param name="by">The time to add.</param>
-        public void Advance(TimeSpan by) => _now += by;
     }
 
     /// <summary>

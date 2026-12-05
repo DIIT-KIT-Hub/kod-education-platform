@@ -12,7 +12,8 @@ const wizardProps: SigningWizardProps[] = [];
 /** How many times the signing wizard stand-in was mounted. */
 const wizardMounts = { count: 0 };
 
-// The wizard has its own tests (shared/signing); here it is a stand-in that shows what the page passes to it.
+// The wizard has its own tests (shared/signing/SigningWizard.test.tsx, over a fake worker client); here it is a
+// stand-in that shows what the page passes to it.
 vi.mock("@/shared/signing/SigningWizard", async () => {
     const { useEffect } = await import("react");
     return {

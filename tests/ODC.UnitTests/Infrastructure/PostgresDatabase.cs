@@ -74,7 +74,7 @@ public sealed class PostgresDatabase : IAsyncLifetime
     /// Skips the current test when no PostgreSQL server is configured.
     /// </summary>
     public void RequireServer()
-        => Assert.SkipWhen(_masterConnectionString is null, "No PostgreSQL server: set ODC_TEST_DATABASE or the user secrets of ODC.Web.");
+        => Required.SkipWhen(_masterConnectionString is null, "No PostgreSQL server: set ODC_TEST_DATABASE or the user secrets of ODC.Web.");
 
     /// <summary>
     /// Empties every table of both databases (each test starts from clean databases).

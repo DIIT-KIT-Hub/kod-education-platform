@@ -1,13 +1,22 @@
+using System.Net;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
 using ODC.IntegrationTests.Clients;
+using ODC.Web.Features.Signing;
 using ODC.Web.Infrastructure.Persistence;
+using ODC.Web.Realtime;
+using ODC.Web.Shared.Email;
 
 namespace ODC.IntegrationTests.Hosting;
 
@@ -16,7 +25,9 @@ namespace ODC.IntegrationTests.Hosting;
 /// on a throwaway PostgreSQL database, with its own JWT signing key, e-mails written to a folder, a movable clock and no
 /// calls to the internet. The server comes from <c>ODC_TEST_DATABASE</c> (a connection string; CI) or from the developer's
 /// user secrets of ODC.Web (<c>ConnectionStrings:Database</c>); only the database name is replaced, so the developer's data
-/// is never touched. Without either the tests skip.
+/// is never touched. Without either the tests skip. The servers of the certification authorities the signing relay talks
+/// to are a fake (<see cref="CaServers"/>). The collection's host runs in Development; a test may start another one in
+/// Production (<see cref="InProduction"/>) with its own databases and the settings a production start requires.
 /// </summary>
 public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifetime
 {
@@ -31,6 +42,11 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
     private const string WebSecretsId = "odc-web-3b8f9c52-6a41-4e0b-9d7e-2f5c1a7e8d10";
 
     /// <summary>
+    /// The public name of the site in Production (HSTS is never sent to <c>localhost</c>).
+    /// </summary>
+    private const string ProductionHost = "odc.example.com";
+
+    /// <summary>
     /// The connection string of the test database, or null when no server is configured.
     /// </summary>
     private readonly string? _connectionString;
@@ -41,15 +57,35 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
     private readonly string _folder = Path.Combine(Path.GetTempPath(), $"odc-it-{Guid.NewGuid():N}");
 
     /// <summary>
+    /// The environment of the host.
+    /// </summary>
+    private readonly string _environment;
+
+    /// <summary>
+    /// The password of the Data Protection certificate (Production only).
+    /// </summary>
+    private readonly string _certificatePassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+
+    /// <summary>
     /// The last remote address handed to a client.
     /// </summary>
     private int _lastAddress;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="OdcApplication"/> class.
+    /// Initializes a new instance of the <see cref="OdcApplication"/> class: the shared host, in Development.
     /// </summary>
     public OdcApplication()
+        : this(Environments.Development)
     {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="OdcApplication"/> class.
+    /// </summary>
+    /// <param name="environment">The environment of the host.</param>
+    private OdcApplication(string environment)
+    {
+        _environment = environment;
         var configured = Environment.GetEnvironmentVariable("ODC_TEST_DATABASE")
             ?? new ConfigurationBuilder().AddUserSecrets(WebSecretsId).Build().GetConnectionString("Database");
         if (!string.IsNullOrWhiteSpace(configured))
@@ -66,6 +102,11 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
         Mailbox = new Mailbox(Path.Combine(_folder, "mail"));
         Accounts = new Accounts(this);
     }
+
+    /// <summary>
+    /// Gets the fake servers of the certification authorities (OCSP, TSP, CMP) behind the signing relay.
+    /// </summary>
+    public CaServers CaServers { get; } = new();
 
     /// <summary>
     /// Gets the clock of the application.
@@ -99,7 +140,8 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
 
     /// <summary>
     /// Gets the folder of <c>pg_dump</c> and <c>pg_restore</c> (<c>ODC_TEST_PG_TOOLS</c>, else the newest PostgreSQL
-    /// installation on Windows), or null when they are not found (the backup tests skip).
+    /// installation: <c>Program Files/PostgreSQL/*/bin</c> on Windows, <c>/usr/lib/postgresql/*/bin</c> on Linux), or null
+    /// when they are not found (the backup tests skip, and fail on the build server).
     /// </summary>
     public string? PostgresTools { get; } = FindPostgresTools();
 
@@ -111,10 +153,23 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
         => new NpgsqlConnectionStringBuilder(_connectionString) { Database = "postgres", Pooling = false }.ConnectionString;
 
     /// <summary>
+    /// Starts another host in Production on databases of its own: no demo data, a public https address, Data Protection
+    /// keys encrypted with a certificate. Dispose it at the end of the test (it drops its databases).
+    /// </summary>
+    /// <returns>The started host.</returns>
+    public static async Task<OdcApplication> InProduction()
+    {
+        var production = new OdcApplication(Environments.Production);
+        production.RequireServer();
+        await production.InitializeAsync();
+        return production;
+    }
+
+    /// <summary>
     /// Skips the current test when no PostgreSQL server is configured.
     /// </summary>
     public void RequireServer()
-        => Assert.SkipWhen(_connectionString is null, "No PostgreSQL server: set ODC_TEST_DATABASE or the user secrets of ODC.Web.");
+        => Required.SkipWhen(_connectionString is null, "No PostgreSQL server: set ODC_TEST_DATABASE or the user secrets of ODC.Web.");
 
     /// <summary>
     /// Creates a client that keeps cookies like a browser and has a remote address of its own.
@@ -123,16 +178,52 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
     public ApiClient CreateApiClient()
     {
         RequireServer();
-        var http = CreateClient(new WebApplicationFactoryClientOptions
-        {
-            BaseAddress = new Uri("https://localhost"),
-            AllowAutoRedirect = false,
-            HandleCookies = true,
-        });
-
+        var cookies = new CookieContainer();
+        var host = _environment == Environments.Production ? ProductionHost : "localhost";
+        var http = CreateDefaultClient(new Uri($"https://{host}"), new CookieContainerHandler(cookies));
         var number = Interlocked.Increment(ref _lastAddress);
-        http.DefaultRequestHeaders.Add(ClientAddressStartupFilter.HeaderName, $"10.{(number >> 16) & 255}.{(number >> 8) & 255}.{number & 255}");
-        return new ApiClient(http);
+        var address = $"10.{(number >> 16) & 255}.{(number >> 8) & 255}.{number & 255}";
+        http.DefaultRequestHeaders.Add(ClientAddressStartupFilter.HeaderName, address);
+        return new ApiClient(http, cookies, address);
+    }
+
+    /// <summary>
+    /// Creates a connection to the live hub of a browser (its cookies and address) over long polling, as the client
+    /// falls back to without WebSockets; the test server has none.
+    /// </summary>
+    /// <param name="browser">The browser.</param>
+    /// <param name="prefix">The organization's address prefix (<c>/o/CODE</c>) or nothing.</param>
+    /// <returns>The connection (not started).</returns>
+    public HubConnection LiveConnection(ApiClient browser, string prefix = "")
+    {
+        ArgumentNullException.ThrowIfNull(browser);
+        return new HubConnectionBuilder()
+            .WithUrl(new Uri($"https://localhost{prefix}{LiveHub.Route}"), options =>
+            {
+                options.Transports = HttpTransportType.LongPolling;
+                options.HttpMessageHandlerFactory = _ => new CookieContainerHandler(browser.Cookies) { InnerHandler = Server.CreateHandler() };
+                options.Headers[ClientAddressStartupFilter.HeaderName] = browser.Address;
+            })
+            .Build();
+    }
+
+    /// <summary>
+    /// Waits until every e-mail queued so far has gone out (into the mailbox), instead of pausing and hoping: a marker
+    /// e-mail queued now leaves the queue after every earlier one, and once it is in the mailbox nothing older is due in
+    /// the outbox table any more.
+    /// </summary>
+    /// <returns>A task.</returns>
+    public async Task MailSettledAsync()
+    {
+        var marker = $"settled-{Guid.NewGuid():N}@odc.local";
+        Services.GetRequiredService<IEmailOutbox>().Enqueue(new EmailMessage(marker, "ODC", "Marker", "<p>Marker</p>", "Marker"));
+        await Mailbox.WaitForAsync(marker);
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (await InScopeAsync(static s => s.GetRequiredService<MasterDbContext>().OutboxEmails.AnyAsync(static e => e.FailedAt == null, TestContext.Current.CancellationToken)))
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The e-mail queue did not drain within 15 seconds.");
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
     }
 
     /// <summary>
@@ -161,6 +252,13 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         await File.WriteAllTextAsync(Path.Combine(_folder, "jwt.pem"), key.ExportPkcs8PrivateKeyPem(), TestContext.Current.CancellationToken);
         await File.WriteAllTextAsync(Path.Combine(_folder, "test-ca.pem"), Authority.Root.ExportCertificatePem(), TestContext.Current.CancellationToken);
+        if (_environment == Environments.Production)
+        {
+            using var rsa = RSA.Create(3072);
+            var request = new CertificateRequest("CN=ODC Data Protection (tests)", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
+            await File.WriteAllBytesAsync(Path.Combine(_folder, "data-protection.pfx"), certificate.Export(X509ContentType.Pfx, _certificatePassword), TestContext.Current.CancellationToken);
+        }
 
         // Starting the server runs the migrations and the seeding, as the real start does.
         _ = Server;
@@ -244,16 +342,27 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
 
         // Development: Data Protection keys may stay unencrypted off Windows (CI); the settings below replace what
         // appsettings.Development.json and the user secrets would bring.
-        builder.UseEnvironment(Environments.Development);
+        builder.UseEnvironment(_environment);
         foreach (var (key, value) in Settings())
         {
             builder.UseSetting(key, value);
+        }
+
+        if (_environment == Environments.Production)
+        {
+            foreach (var (key, value) in ProductionSettings())
+            {
+                builder.UseSetting(key, value);
+            }
         }
 
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(Clock);
             services.AddSingleton<IStartupFilter, ClientAddressStartupFilter>();
+
+            // The relay's own connection rules (public addresses only) are bypassed: its requests reach the fake servers.
+            services.AddHttpClient(EuSignProxyEndpoint.HttpClientName).ConfigurePrimaryHttpMessageHandler(CaServers.Handler);
         });
     }
 
@@ -268,7 +377,9 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
             return configured;
         }
 
-        var installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PostgreSQL");
+        var installed = OperatingSystem.IsWindows()
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PostgreSQL")
+            : "/usr/lib/postgresql";
         return Directory.Exists(installed)
             ? Directory.EnumerateDirectories(installed)
                 .Select(static d => Path.Combine(d, "bin"))
@@ -302,10 +413,27 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
         ["Signing:AdditionalTrustAnchors:0"] = Path.Combine(_folder, "test-ca.pem"),
         ["Signing:CheckRevocation"] = "false",
         ["Signing:Iit:Required"] = "true",
+        ["Signing:AllowedHosts:100"] = CaServers.Host,
         ["Logs:FilePath"] = Path.Combine(_folder, "logs", "odc-.log"),
         ["Spa:Root"] = Path.Combine(_folder, "spa"),
         ["Serilog:MinimumLevel:Default"] = "Warning",
         ["Organizations:BackupRoot"] = Path.Combine(_folder, "backups"),
         ["Organizations:PostgresTools"] = PostgresTools ?? string.Empty,
+    };
+
+    /// <summary>
+    /// What a production start requires instead of the development settings (SettingsValidation): no demo data, the first
+    /// administrator at a real domain, the public https address of the site, its host allowed, the Data Protection
+    /// certificate.
+    /// </summary>
+    /// <returns>The settings.</returns>
+    private Dictionary<string, string?> ProductionSettings() => new(StringComparer.Ordinal)
+    {
+        ["Seed:DemoData"] = "false",
+        ["Seed:AdminEmail"] = "admin@example.com",
+        ["Email:SiteUrl"] = $"https://{ProductionHost}",
+        ["AllowedHosts"] = ProductionHost,
+        ["DataProtection:CertificatePath"] = Path.Combine(_folder, "data-protection.pfx"),
+        ["DataProtection:CertificatePassword"] = _certificatePassword,
     };
 }

@@ -1,0 +1,169 @@
+import type { KeyOwner, SignFile, SignFormat, SignLevel, SignPackaging, SignResult, VerifyResult } from "@/shared/signing/client";
+
+/**
+ * A call the page made to the signing worker.
+ */
+export type SigningCall =
+    | { readonly command: "init" }
+    | {
+          readonly command: "readKey";
+          readonly fileName: string;
+          readonly password: string;
+          readonly provider: number;
+          readonly certificates: number;
+      }
+    | {
+          readonly command: "sign";
+          readonly format: SignFormat;
+          readonly packaging: SignPackaging;
+          readonly level: SignLevel;
+          readonly files: readonly { readonly name: string; readonly text: string }[];
+          readonly previous: { readonly text: string; readonly signatures: number } | null;
+      }
+    | { readonly command: "verify" }
+    | { readonly command: "reset" }
+    | { readonly command: "dispose" };
+
+/**
+ * The owner of the test key.
+ * @returns The owner.
+ */
+export function makeKeyOwner(): KeyOwner {
+    return {
+        fullName: "Шевченко Тарас Григорович",
+        commonName: "Шевченко Тарас Григорович",
+        organization: "КОД",
+        title: "Інженер",
+        drfo: "1234567890",
+        edrpou: null,
+        issuer: "Тестовий надавач",
+        serial: "0A1B2C",
+        validFrom: "2026-01-01T00:00:00Z",
+        validTo: "2027-01-01T00:00:00Z",
+    };
+}
+
+/**
+ * What the fake worker answers and what it was asked; {@link resetSigning} before each test.
+ */
+export const signing = {
+    /** The provider names the library reports. */
+    providers: ["Тестовий надавач"] as readonly string[],
+    /** A failure of loading the library, or null. */
+    initFailure: null as Error | null,
+    /** A failure of reading the key, or null. */
+    readKeyFailure: null as Error | null,
+    /** A failure of signing, or null. */
+    signFailure: null as Error | null,
+    /** The signature the worker makes. */
+    signature: new Uint8Array([0x30, 0x82, 0x01]),
+    /** The calls of every client, in order. */
+    calls: [] as SigningCall[],
+};
+
+/**
+ * Restores the default answers and forgets the calls.
+ */
+export function resetSigning(): void {
+    signing.providers = ["Тестовий надавач"];
+    signing.initFailure = null;
+    signing.readKeyFailure = null;
+    signing.signFailure = null;
+    signing.signature = new Uint8Array([0x30, 0x82, 0x01]);
+    signing.calls = [];
+}
+
+/**
+ * The commands the page sent, in order.
+ * @returns The command names.
+ */
+export function signingCommands(): string[] {
+    return signing.calls.map((call) => call.command);
+}
+
+/** Decodes a buffer as text. */
+const text = (data: ArrayBuffer) => new TextDecoder().decode(data);
+
+/**
+ * Stands in for `SigningClient` (the Web Worker with the IIT library, which a test cannot load): the same methods,
+ * answering from {@link signing}. Use it with
+ * `vi.mock("@/shared/signing/client", async (original) => ({ ...(await original()), SigningClient: (await import("@/test/signing")).FakeSigningClient }))`.
+ */
+export class FakeSigningClient {
+    /**
+     * Loads the library.
+     * @returns The providers.
+     */
+    init(): Promise<{ providers: string[] }> {
+        signing.calls.push({ command: "init" });
+        return signing.initFailure ? Promise.reject(signing.initFailure) : Promise.resolve({ providers: [...signing.providers] });
+    }
+
+    /**
+     * Reads a key.
+     * @param fileName The key file name.
+     * @param _key The key container.
+     * @param password The password.
+     * @param provider The provider index.
+     * @param certificates The certificate files.
+     * @returns The owner.
+     */
+    readKey(fileName: string, _key: ArrayBuffer, password: string, provider: number, certificates: ArrayBuffer[]): Promise<KeyOwner> {
+        signing.calls.push({ command: "readKey", fileName, password, provider, certificates: certificates.length });
+        return signing.readKeyFailure ? Promise.reject(signing.readKeyFailure) : Promise.resolve(makeKeyOwner());
+    }
+
+    /**
+     * Signs.
+     * @param format The format.
+     * @param packaging The packaging.
+     * @param level The level.
+     * @param files The files.
+     * @param previous The signed version to add to.
+     * @returns The signature.
+     */
+    sign(
+        format: SignFormat,
+        packaging: SignPackaging,
+        level: SignLevel,
+        files: readonly SignFile[],
+        previous: { readonly data: ArrayBuffer; readonly signatures: number } | null,
+    ): Promise<SignResult> {
+        signing.calls.push({
+            command: "sign",
+            format,
+            packaging,
+            level,
+            files: files.map((file) => ({ name: file.name, text: text(file.data) })),
+            previous: previous ? { text: text(previous.data), signatures: previous.signatures } : null,
+        });
+        return signing.signFailure
+            ? Promise.reject(signing.signFailure)
+            : Promise.resolve({ signature: signing.signature, signedAt: "2026-12-01T10:00:00Z" });
+    }
+
+    /**
+     * Verifies (not used by the wizard).
+     * @returns No signatures.
+     */
+    verify(): Promise<VerifyResult> {
+        signing.calls.push({ command: "verify" });
+        return Promise.reject(new Error("Not scripted."));
+    }
+
+    /**
+     * Releases the key.
+     * @returns Resolves at once.
+     */
+    resetKey(): Promise<void> {
+        signing.calls.push({ command: "reset" });
+        return Promise.resolve();
+    }
+
+    /**
+     * Ends the worker.
+     */
+    dispose(): void {
+        signing.calls.push({ command: "dispose" });
+    }
+}

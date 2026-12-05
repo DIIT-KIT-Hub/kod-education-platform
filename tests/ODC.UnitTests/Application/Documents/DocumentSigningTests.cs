@@ -66,7 +66,9 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         (await World.As(World.SignerA).SendAsync(new SigningTurn.BeginCommand(id))).Ok();
 
         Assert.True((await World.As(World.SignerA2).SendAsync(new SigningTurn.EndCommand(id))).IsSuccess);
-        Assert.True((await World.As(World.SignerA2).SendAsync(new SigningTurn.EndCommand(Guid.NewGuid()))).IsSuccess);
+
+        // A document that is not there (or not one's own to sign) is not found, as when opening it.
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerA2).SendAsync(new SigningTurn.EndCommand(Guid.NewGuid()))).Failure());
         Assert.Equal(ErrorType.Conflict, (await World.As(World.SignerA2).SendAsync(new SigningTurn.BeginCommand(id))).Failure());
     }
 

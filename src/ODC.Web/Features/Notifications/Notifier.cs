@@ -56,18 +56,22 @@ internal sealed partial class Notifier(
                     .Where(n => users.Contains(n.UserId) && n.EntityId == draft.EntityId && n.Kind == draft.Kind && n.ReadAt == null)
                     .ToListAsync(cancellationToken)
                 : [];
+
+            // The actor may work elsewhere (a request to the support from another organization reaches a handler in their
+            // home organization): a notification there names no actor rather than one this database does not know.
+            var actor = draft.ActorId is { } actorId && await db.Members.AnyAsync(m => m.Id == actorId, cancellationToken) ? draft.ActorId : null;
             var moment = timeProvider.GetUtcNow();
             var changed = new List<Guid>();
             foreach (var user in users)
             {
                 if (collected.Find(n => n.UserId == user) is { } existing)
                 {
-                    existing.Repeat(draft.ActorId, draft.Subject, draft.Preview, moment);
+                    existing.Repeat(actor, draft.Subject, draft.Preview, moment);
                     changed.Add(existing.Id);
                     continue;
                 }
 
-                var notification = new Notification(user, draft.Kind, draft.ActorId, draft.EntityId, draft.Subject, draft.Preview, draft.Code, draft.Link, moment);
+                var notification = new Notification(user, draft.Kind, actor, draft.EntityId, draft.Subject, draft.Preview, draft.Code, draft.Link, moment);
                 db.Notifications.Add(notification);
                 changed.Add(notification.Id);
             }
