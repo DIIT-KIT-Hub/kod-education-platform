@@ -8,4 +8,5 @@ namespace ODC.Web.Modules.Communication.Contracts;
 /// <param name="TicketId">The request.</param>
 /// <param name="ActorId">Who assigned it.</param>
 /// <param name="AssigneeId">The handler.</param>
-public sealed record TicketAssigned(Guid TicketId, Guid ActorId, Guid AssigneeId) : IDomainEvent;
+[IntegrationEvent("communication.ticket-assigned")]
+public sealed record TicketAssigned(Guid TicketId, Guid ActorId, Guid AssigneeId) : IIntegrationEvent;

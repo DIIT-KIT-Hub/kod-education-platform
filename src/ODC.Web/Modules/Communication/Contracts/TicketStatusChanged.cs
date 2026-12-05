@@ -8,4 +8,5 @@ namespace ODC.Web.Modules.Communication.Contracts;
 /// <param name="TicketId">The request.</param>
 /// <param name="ActorId">Who changed it.</param>
 /// <param name="Status">The new state.</param>
-public sealed record TicketStatusChanged(Guid TicketId, Guid ActorId, TicketStatus Status) : IDomainEvent;
+[IntegrationEvent("communication.ticket-status-changed")]
+public sealed record TicketStatusChanged(Guid TicketId, Guid ActorId, TicketStatus Status) : IIntegrationEvent;

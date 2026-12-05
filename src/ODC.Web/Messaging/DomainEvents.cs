@@ -24,6 +24,17 @@ public sealed class DomainEvents : IDomainEventSource
         _raised.Add(domainEvent);
     }
 
+    /// <summary>
+    /// Takes the raised integration events only (the outbox writes them in the next save); the other events wait.
+    /// </summary>
+    /// <returns>The integration events, oldest first.</returns>
+    public IReadOnlyList<IIntegrationEvent> TakeIntegrationEvents()
+    {
+        var integration = _raised.OfType<IIntegrationEvent>().ToList();
+        _raised.RemoveAll(static e => e is IIntegrationEvent);
+        return integration;
+    }
+
     /// <inheritdoc />
     public IReadOnlyList<IDomainEvent> TakeDomainEvents()
     {

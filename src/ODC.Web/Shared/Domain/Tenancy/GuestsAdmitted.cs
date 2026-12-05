@@ -8,4 +8,5 @@ namespace ODC.Web.Shared.Domain.Tenancy;
 /// </summary>
 /// <param name="OrganizationId">The organization.</param>
 /// <param name="UserIds">The people.</param>
-public sealed record GuestsAdmitted(Guid OrganizationId, IReadOnlyList<Guid> UserIds) : IDomainEvent;
+[IntegrationEvent("organizations.guests-admitted")]
+public sealed record GuestsAdmitted(Guid OrganizationId, IReadOnlyList<Guid> UserIds) : IIntegrationEvent;

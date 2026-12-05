@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using ODC.Web.Infrastructure.Email;
 using ODC.Web.Infrastructure.Files;
 using ODC.Web.Infrastructure.Identity.Tokens;
+using ODC.Web.Infrastructure.Outbox;
 using ODC.Web.Modules.Communication.Chats.Domain;
 using ODC.Web.Modules.Communication.News.Domain;
 using ODC.Web.Modules.Communication.Tickets.Domain;
@@ -55,7 +56,9 @@ public static class DataPlacement
         typeof(Participation),
         typeof(GeneralArticle),
         typeof(PlatformSecret),
-        typeof(OutboxEmail));
+        typeof(OutboxEmail),
+        typeof(OutboxMessage),
+        typeof(InboxMessage));
 
     /// <summary>
     /// Gets the entities of an organization's database.
@@ -80,7 +83,9 @@ public static class DataPlacement
         typeof(ChatReaction),
         typeof(HiddenChatMessage),
         typeof(Notification),
-        typeof(AuditEntry));
+        typeof(AuditEntry),
+        typeof(OutboxMessage),
+        typeof(InboxMessage));
 
     /// <summary>
     /// Whether a configuration class configures only entities of a database (a class may configure several entities).

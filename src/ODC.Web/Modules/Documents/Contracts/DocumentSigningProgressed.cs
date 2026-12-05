@@ -7,4 +7,6 @@ namespace ODC.Web.Modules.Documents.Contracts;
 /// The state tells what happened (in signing: whose turn it is; signed; rejected).
 /// </summary>
 /// <param name="DocumentId">The document.</param>
-public sealed record DocumentSigningProgressed(Guid DocumentId) : IDomainEvent;
+/// <param name="ActorId">Who moved it on (the author who sent it, the signer who signed or declined).</param>
+[IntegrationEvent("documents.signing-progressed")]
+public sealed record DocumentSigningProgressed(Guid DocumentId, Guid ActorId) : IIntegrationEvent;

@@ -215,6 +215,31 @@ Communication; платформа питає через порт).
   організації не блокує інших; `GuestsAdmitted` після «падіння» все ж записує участь.
 - `DatabaseInitializer` і `OrganizationDatabaseAdmin`: нові таблиці в правах `_app` (перевірка тестом прав ролей).
 
+Як зроблено (2026-12-05):
+- **Ядро:** `IIntegrationEvent : IDomainEvent` і `[IntegrationEvent("module.event")]`; `Entity.TakeIntegrationEvents`,
+  `DomainEvents.TakeIntegrationEvents`. Інтеграційні: `DocumentSigningProgressed` (тепер з `ActorId`: реакція більше не
+  питає `ICurrentUser`), `ChatMessagesPosted`, `NewsCommentPosted`, чотири події звернень, `LeftOrganization`,
+  `GuestsAdmitted`. `ItemSeen` лишився в процесі.
+- **`Infrastructure/Outbox`:** `OutboxMessage` / `InboxMessage` (таблиці `outbox_messages`, `inbox_messages` в обох
+  базах, міграція `Outbox` для кожного контексту; `DataPlacement` — в обох, як `AuditEntry`), `IntegrationEvents`
+  (реєстр імен, JSON з enum-назвами), `OutboxInterceptor` (у тому ж збереженні: події сутностей і, для бази організації
+  або master без організації, події `DomainEvents`), `OutboxLedger` + `OutboxDelivery` (доставка запитом одразу, inbox,
+  збій обробника — його незбережені зміни відкидаються, повідомлення повторюється; збій самої доставки чи запису не валить
+  запит), `OutboxDispatcher` (кожні 5 с master і кожна готова організація у своєму scope, `pg_try_advisory_lock` на базу
+  для кількох серверів, паузи 5 с / 30 с / 2 хв / 10 хв / 1 год, мертве після 10 спроб, чистка 7 / 30 днів),
+  `OutboxStatus` → `/health/ready` degraded при мертвих повідомленнях.
+- `DomainEventsDecorator` пише пізні інтеграційні події й доставляє outbox, решту — як раніше; `InProcessOutbox` для
+  контейнерів без бази (тести слайсів).
+- Права ролей: нові таблиці отримують права `_app` через default privileges власника — перевіряє інтеграційний тест,
+  бо диспетчер працює під роллю `_app`.
+- **Тести:** `OutboxTests` (PostgreSQL, 11: запис зі зміною й доставка один раз, провал до збереження, подія після
+  останнього збереження, повтор лише збійного обробника, провал після збереження → доставка після `Grace`, мертве після
+  10, невідома подія, чистка, блокування іншим сервером, імена й JSON усіх подій, реакції без `ICurrentUser`) і
+  інтеграційний `OutboxDeliveryTests` (повідомлення, залишені в outbox двох організацій, доставляє запущений диспетчер
+  у scope кожної; `GuestsAdmitted` таки записує участь). Не покрито окремим тестом: організація, чия база впала, не
+  блокує раунд інших (`try/catch` у `RunOnceAsync`) — лишається для плану тестів.
+- 710 юніт- і 63 інтеграційні тести зелені; OpenAPI без змін; обидві моделі відповідають міграціям.
+
 ### Етап 4 — окремі збірки
 - `src/ODC.SharedKernel` (ядро без посилань: `Entity`, `Result`/`Error`, `Guard`, `IDomainEvent`,
   `IIntegrationEvent`, маркери запитів, `Texts`), `src/ODC.Platform`, `src/Modules/ODC.Modules.<Name>` і

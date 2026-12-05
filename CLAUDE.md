@@ -129,7 +129,14 @@ tests/ODC.IntegrationTests  The real host over HTTP (WebApplicationFactory) on a
   effects in other features go through **domain events** (e.g. notifications react to `DocumentSigningProgressed`,
   `TicketSubmitted`, `ChatMessagesPosted`, `NewsCommentPosted`, `ItemSeen`), delivered after the request succeeded.
 - Pragmatic DDD: aggregates with invariants and domain events; no repositories (slices use `MasterDbContext` and
-  `OrganizationDbContext`), no separate bounded-context projects, no outbox.
+  `OrganizationDbContext`), no separate bounded-context projects. Events other modules react to are integration
+  events (`IIntegrationEvent` + a stable `[IntegrationEvent("module.event")]` name): the **transactional outbox**
+  (`Infrastructure/Outbox`) writes them into `outbox_messages` of the database being saved, in the same save, the
+  request delivers them right after it succeeded, and `OutboxDispatcher` (every 5 s, every ready organization in its
+  own scope, an advisory lock per database) delivers what is left after a minute, with growing pauses, dead after 10
+  failures (the health check turns degraded). `inbox_messages` remembers which handler had which message, so a retry
+  runs only the others. Their handlers get only what the event carries (no current user) and must bear a second
+  delivery.
 
 ### Databases (master + organizations)
 
@@ -210,7 +217,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - **Double audit**: what a platform administrator does in an organization they do not work in
   (`OrganizationAccess.Platform`; where they work they are a member) is audited there and, after its save, in the
   platform's trail with `[CODE]` in front of the details (`PendingAuditInterceptor`).
-- No outbox for the master's pointers (participations, the news index): they are written so that a lost write only
+- The master's pointers (participations, written by `GuestsAdmitted` through the outbox; the news index) are written so that a lost write only
   hides something until the start (or the next change) repairs it, never shows what should not be seen. A start whose
   first organization's database is down still starts: the administrator, demo data and the news index are seeded by
   the next start (`DatabaseInitializer.AttemptAsync`); the news index keeps the entries of an organization it could

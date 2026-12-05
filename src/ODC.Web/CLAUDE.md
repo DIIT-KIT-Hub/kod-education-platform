@@ -102,8 +102,13 @@ public static class RenameChat                                   // Features/Cha
   on its way leaves its events to the outer one, which may still fail (`DomainEventDispatcher.Depth`). The delivery runs
   after the save, so it uses the application's stopping token with a 30 s limit, not the request's (a client that went
   away still gets its notifications sent). A failing reaction is logged and never fails the request. Reactions may
-  raise further events (a few rounds at most). Events are in-process and not stored: no outbox — a crash between the
-  save and the reaction loses a notification, which is acceptable here.
+  raise further events (a few rounds at most). Events another module reacts to are **integration events**
+  (`IIntegrationEvent`, `[IntegrationEvent("module.event")]`): `OutboxInterceptor` writes them into the
+  `outbox_messages` of the database being saved in the same save (those raised after the last save are written by the
+  decorator), `OutboxDelivery` delivers the request's messages at once with an inbox row per handler, and
+  `OutboxDispatcher` delivers what is still due after `OutboxMessage.Grace` (a crash, a failed handler) in the scope of
+  the database's organization. So their handlers never use `ICurrentUser` (`OutboxTests` checks it) and the event
+  carries the actor. `ItemSeen` stays in-process (a lost read mark costs nothing).
 - Current events: `DocumentSigningProgressed`, `TicketSubmitted`/`TicketCommented`/`TicketStatusChanged`/
   `TicketAssigned`, `ChatMessagesPosted`, `NewsCommentPosted`, `ItemSeen`, `LeftOrganization`, `GuestsAdmitted`
   (reaction `Infrastructure/Tenancy/GuestAdmission`: the participations of people of other organizations, written only

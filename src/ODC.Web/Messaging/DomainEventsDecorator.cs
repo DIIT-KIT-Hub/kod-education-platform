@@ -5,7 +5,10 @@ namespace ODC.Web.Messaging;
 /// <summary>
 /// The innermost step of the pipeline: after the handler succeeded (its changes are saved), takes the domain events
 /// raised meanwhile and delivers them; events raised by the reactions are delivered too. A failed result or an
-/// exception drops the events, so nobody hears about a change that did not happen.
+/// exception drops the events, so nobody hears about a change that did not happen. Integration events
+/// (<see cref="IIntegrationEvent"/>) go through the outbox: the saves wrote them already (those raised after the last
+/// save are written now), and the outbox delivers the request's messages at once; what fails there the outbox
+/// dispatcher delivers later.
 /// </summary>
 /// <remarks>
 /// Only the outermost request of a scope delivers: a request a handler sends on its way (a nested one) leaves its events
@@ -18,11 +21,13 @@ namespace ODC.Web.Messaging;
 /// <param name="inner">The handler.</param>
 /// <param name="sources">Where the events wait (the database context and <see cref="DomainEvents"/>).</param>
 /// <param name="dispatcher">Delivers the events and counts the requests under way in the scope.</param>
+/// <param name="outbox">Writes and delivers the integration events.</param>
 /// <param name="lifetime">The application's lifetime (none in tests without a host).</param>
 internal sealed class DomainEventsDecorator<TRequest, TResponse>(
     IRequestHandler<TRequest, TResponse> inner,
     IEnumerable<IDomainEventSource> sources,
     DomainEventDispatcher dispatcher,
+    IIntegrationEventOutbox outbox,
     IHostApplicationLifetime? lifetime = null)
     : IRequestHandler<TRequest, TResponse>
     where TRequest : IRequest<TResponse>
@@ -73,12 +78,15 @@ internal sealed class DomainEventsDecorator<TRequest, TResponse>(
         for (var round = 0; round < MaxRounds; round++)
         {
             var events = Take();
-            if (events.Count == 0)
+            await outbox.WriteAsync([.. events.OfType<IIntegrationEvent>()], delivery.Token);
+            var delivered = await outbox.DeliverAsync(delivery.Token);
+            var local = events.Where(static e => e is not IIntegrationEvent).ToList();
+            if (local.Count == 0 && !delivered)
             {
                 break;
             }
 
-            await dispatcher.PublishAsync(events, delivery.Token);
+            await dispatcher.PublishAsync(local, delivery.Token);
         }
 
         return response;

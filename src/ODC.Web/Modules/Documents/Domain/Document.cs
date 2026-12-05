@@ -303,7 +303,7 @@ public sealed class Document : AuditableEntity
             CompletedAt = moment;
         }
 
-        Raise(new DocumentSigningProgressed(Id));
+        Raise(new DocumentSigningProgressed(Id, AuthorId));
     }
 
     /// <summary>
@@ -463,7 +463,7 @@ public sealed class Document : AuditableEntity
             CompletedAt = moment;
         }
 
-        Raise(new DocumentSigningProgressed(Id));
+        Raise(new DocumentSigningProgressed(Id, userId));
         return signature;
     }
 
@@ -484,7 +484,7 @@ public sealed class Document : AuditableEntity
         UpdatedAt = moment;
         Status = DocumentStatus.Rejected;
         CompletedAt = moment;
-        Raise(new DocumentSigningProgressed(Id));
+        Raise(new DocumentSigningProgressed(Id, userId));
     }
 
     /// <summary>

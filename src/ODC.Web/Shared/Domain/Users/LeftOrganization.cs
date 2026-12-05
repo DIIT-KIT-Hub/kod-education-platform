@@ -7,4 +7,5 @@ namespace ODC.Web.Shared.Domain.Users;
 /// ended). What they took part in as a member (group chats) lets them go.
 /// </summary>
 /// <param name="UserId">The person.</param>
-public sealed record LeftOrganization(Guid UserId) : IDomainEvent;
+[IntegrationEvent("people.left-organization")]
+public sealed record LeftOrganization(Guid UserId) : IIntegrationEvent;

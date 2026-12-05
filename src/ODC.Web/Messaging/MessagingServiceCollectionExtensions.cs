@@ -1,4 +1,5 @@
 using System.Reflection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ODC.Web.Messaging;
 
@@ -32,6 +33,7 @@ public static class MessagingServiceCollectionExtensions
             services.AddScoped<DomainEvents>();
             services.AddScoped<IDomainEventSource>(static provider => provider.GetRequiredService<DomainEvents>());
             services.AddScoped<DomainEventDispatcher>();
+            services.TryAddScoped<IIntegrationEventOutbox, InProcessOutbox>();
 
             foreach (var (handler, contract) in FindEventHandlers(assembly))
             {

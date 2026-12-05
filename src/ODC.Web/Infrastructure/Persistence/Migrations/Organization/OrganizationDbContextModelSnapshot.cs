@@ -17,7 +17,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205074721_RowVersions";
+    public override string LastMigrationId => "20261205161317_Outbox";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -30,6 +30,85 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
         modelBuilder.HasSequence("document_number_seq");
+
+        modelBuilder.Entity("ODC.Web.Infrastructure.Outbox.InboxMessage", b =>
+            {
+                b.Property<Guid>("MessageId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("message_id");
+
+                b.Property<string>("Handler")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("handler");
+
+                b.Property<DateTimeOffset>("ProcessedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("processed_at");
+
+                b.HasKey("MessageId", "Handler")
+                    .HasName("pk_inbox_messages");
+
+                b.HasIndex("ProcessedAt")
+                    .HasDatabaseName("ix_inbox_messages_processed_at");
+
+                b.ToTable("inbox_messages");
+            });
+
+        modelBuilder.Entity("ODC.Web.Infrastructure.Outbox.OutboxMessage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempts");
+
+                b.Property<DateTimeOffset?>("DeadAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("dead_at");
+
+                b.Property<string>("Error")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("error");
+
+                b.Property<DateTimeOffset>("NextAttemptAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_attempt_at");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_at");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("payload");
+
+                b.Property<DateTimeOffset?>("ProcessedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("processed_at");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("type");
+
+                b.HasKey("Id")
+                    .HasName("pk_outbox_messages");
+
+                b.HasIndex("NextAttemptAt")
+                    .HasDatabaseName("ix_outbox_messages_next_attempt_at")
+                    .HasFilter("processed_at IS NULL AND dead_at IS NULL");
+
+                b.HasIndex("ProcessedAt")
+                    .HasDatabaseName("ix_outbox_messages_processed_at");
+
+                b.ToTable("outbox_messages");
+            });
 
         modelBuilder.Entity("ODC.Web.Modules.Communication.Chats.Domain.Chat", b =>
             {
@@ -332,6 +411,245 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_chat_hidden_messages_user_id_chat_id");
 
                 b.ToTable("chat_hidden_messages");
+            });
+
+        modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsArticle", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<bool>("AllowComments")
+                    .HasColumnType("boolean")
+                    .HasColumnName("allow_comments");
+
+                b.Property<Guid>("AuthorId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("author_id");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasMaxLength(200000)
+                    .HasColumnType("character varying(200000)")
+                    .HasColumnName("body");
+
+                b.Property<string>("BodyFormat")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("body_format");
+
+                b.Property<string>("Category")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("category");
+
+                b.Property<string>("CoverImageUrl")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("cover_image_url");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<bool>("IsPinned")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_pinned");
+
+                b.Property<Guid?>("OrganizationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("organization_id");
+
+                b.Property<DateTimeOffset?>("PublishedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("published_at");
+
+                b.Property<string>("Slug")
+                    .IsRequired()
+                    .HasMaxLength(160)
+                    .HasColumnType("character varying(160)")
+                    .HasColumnName("slug");
+
+                b.Property<string>("Summary")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("citext")
+                    .HasColumnName("summary");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("citext")
+                    .HasColumnName("title");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_news_articles");
+
+                b.HasIndex("AuthorId")
+                    .HasDatabaseName("ix_news_articles_author_id");
+
+                b.HasIndex("OrganizationId")
+                    .HasDatabaseName("ix_news_articles_organization_id");
+
+                b.HasIndex("Slug")
+                    .IsUnique()
+                    .HasDatabaseName("ix_news_articles_slug");
+
+                b.HasIndex("IsPinned", "PublishedAt")
+                    .HasDatabaseName("ix_news_articles_is_pinned_published_at");
+
+                b.ToTable("news_articles");
+            });
+
+        modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsComment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("ArticleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("article_id");
+
+                b.Property<Guid>("AuthorId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("author_id");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("body");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<int>("Depth")
+                    .HasColumnType("integer")
+                    .HasColumnName("depth");
+
+                b.Property<DateTimeOffset?>("EditedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("edited_at");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_deleted");
+
+                b.Property<Guid?>("ParentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("parent_id");
+
+                b.Property<Guid>("RootId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("root_id");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_news_comments");
+
+                b.HasIndex("AuthorId")
+                    .HasDatabaseName("ix_news_comments_author_id");
+
+                b.HasIndex("ParentId")
+                    .HasDatabaseName("ix_news_comments_parent_id");
+
+                b.HasIndex("ArticleId", "RootId")
+                    .HasDatabaseName("ix_news_comments_article_id_root_id");
+
+                b.HasIndex("ArticleId", "ParentId", "CreatedAt")
+                    .HasDatabaseName("ix_news_comments_article_id_parent_id_created_at");
+
+                b.ToTable("news_comments");
+            });
+
+        modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsReaction", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("ArticleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("article_id");
+
+                b.Property<Guid?>("CommentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("comment_id");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("kind");
+
+                b.Property<DateTimeOffset>("ReactedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("reacted_at");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_news_reactions");
+
+                b.HasIndex("ArticleId")
+                    .HasDatabaseName("ix_news_reactions_article_id");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_news_reactions_user_id");
+
+                b.HasIndex("ArticleId", "UserId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_news_reactions_article_reader")
+                    .HasFilter("comment_id IS NULL");
+
+                b.HasIndex("CommentId", "UserId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_news_reactions_comment_reader")
+                    .HasFilter("comment_id IS NOT NULL");
+
+                b.ToTable("news_reactions");
+            });
+
+        modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsView", b =>
+            {
+                b.Property<Guid>("ArticleId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("article_id");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<DateTimeOffset>("ViewedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("viewed_at");
+
+                b.HasKey("ArticleId", "UserId")
+                    .HasName("pk_news_views");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_news_views_user_id");
+
+                b.ToTable("news_views");
             });
 
         modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.AnnulledSignature", b =>
@@ -820,245 +1138,6 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("document_signers");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsArticle", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<bool>("AllowComments")
-                    .HasColumnType("boolean")
-                    .HasColumnName("allow_comments");
-
-                b.Property<Guid>("AuthorId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("author_id");
-
-                b.Property<string>("Body")
-                    .IsRequired()
-                    .HasMaxLength(200000)
-                    .HasColumnType("character varying(200000)")
-                    .HasColumnName("body");
-
-                b.Property<string>("BodyFormat")
-                    .IsRequired()
-                    .HasMaxLength(16)
-                    .HasColumnType("character varying(16)")
-                    .HasColumnName("body_format");
-
-                b.Property<string>("Category")
-                    .IsRequired()
-                    .HasMaxLength(32)
-                    .HasColumnType("character varying(32)")
-                    .HasColumnName("category");
-
-                b.Property<string>("CoverImageUrl")
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)")
-                    .HasColumnName("cover_image_url");
-
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("created_at");
-
-                b.Property<bool>("IsPinned")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_pinned");
-
-                b.Property<Guid?>("OrganizationId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("organization_id");
-
-                b.Property<DateTimeOffset?>("PublishedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("published_at");
-
-                b.Property<string>("Slug")
-                    .IsRequired()
-                    .HasMaxLength(160)
-                    .HasColumnType("character varying(160)")
-                    .HasColumnName("slug");
-
-                b.Property<string>("Summary")
-                    .IsRequired()
-                    .HasMaxLength(500)
-                    .HasColumnType("citext")
-                    .HasColumnName("summary");
-
-                b.Property<string>("Title")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("citext")
-                    .HasColumnName("title");
-
-                b.Property<DateTimeOffset?>("UpdatedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("updated_at");
-
-                b.Property<uint>("Version")
-                    .IsConcurrencyToken()
-                    .ValueGeneratedOnAddOrUpdate()
-                    .HasColumnType("xid")
-                    .HasColumnName("xmin");
-
-                b.HasKey("Id")
-                    .HasName("pk_news_articles");
-
-                b.HasIndex("AuthorId")
-                    .HasDatabaseName("ix_news_articles_author_id");
-
-                b.HasIndex("OrganizationId")
-                    .HasDatabaseName("ix_news_articles_organization_id");
-
-                b.HasIndex("Slug")
-                    .IsUnique()
-                    .HasDatabaseName("ix_news_articles_slug");
-
-                b.HasIndex("IsPinned", "PublishedAt")
-                    .HasDatabaseName("ix_news_articles_is_pinned_published_at");
-
-                b.ToTable("news_articles");
-            });
-
-        modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsComment", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<Guid>("ArticleId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("article_id");
-
-                b.Property<Guid>("AuthorId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("author_id");
-
-                b.Property<string>("Body")
-                    .IsRequired()
-                    .HasMaxLength(2000)
-                    .HasColumnType("character varying(2000)")
-                    .HasColumnName("body");
-
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("created_at");
-
-                b.Property<int>("Depth")
-                    .HasColumnType("integer")
-                    .HasColumnName("depth");
-
-                b.Property<DateTimeOffset?>("EditedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("edited_at");
-
-                b.Property<bool>("IsDeleted")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_deleted");
-
-                b.Property<Guid?>("ParentId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("parent_id");
-
-                b.Property<Guid>("RootId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("root_id");
-
-                b.Property<DateTimeOffset?>("UpdatedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("updated_at");
-
-                b.HasKey("Id")
-                    .HasName("pk_news_comments");
-
-                b.HasIndex("AuthorId")
-                    .HasDatabaseName("ix_news_comments_author_id");
-
-                b.HasIndex("ParentId")
-                    .HasDatabaseName("ix_news_comments_parent_id");
-
-                b.HasIndex("ArticleId", "RootId")
-                    .HasDatabaseName("ix_news_comments_article_id_root_id");
-
-                b.HasIndex("ArticleId", "ParentId", "CreatedAt")
-                    .HasDatabaseName("ix_news_comments_article_id_parent_id_created_at");
-
-                b.ToTable("news_comments");
-            });
-
-        modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsReaction", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<Guid>("ArticleId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("article_id");
-
-                b.Property<Guid?>("CommentId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("comment_id");
-
-                b.Property<string>("Kind")
-                    .IsRequired()
-                    .HasMaxLength(16)
-                    .HasColumnType("character varying(16)")
-                    .HasColumnName("kind");
-
-                b.Property<DateTimeOffset>("ReactedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("reacted_at");
-
-                b.Property<Guid>("UserId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("user_id");
-
-                b.HasKey("Id")
-                    .HasName("pk_news_reactions");
-
-                b.HasIndex("ArticleId")
-                    .HasDatabaseName("ix_news_reactions_article_id");
-
-                b.HasIndex("UserId")
-                    .HasDatabaseName("ix_news_reactions_user_id");
-
-                b.HasIndex("ArticleId", "UserId")
-                    .IsUnique()
-                    .HasDatabaseName("ix_news_reactions_article_reader")
-                    .HasFilter("comment_id IS NULL");
-
-                b.HasIndex("CommentId", "UserId")
-                    .IsUnique()
-                    .HasDatabaseName("ix_news_reactions_comment_reader")
-                    .HasFilter("comment_id IS NOT NULL");
-
-                b.ToTable("news_reactions");
-            });
-
-        modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsView", b =>
-            {
-                b.Property<Guid>("ArticleId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("article_id");
-
-                b.Property<Guid>("UserId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("user_id");
-
-                b.Property<DateTimeOffset>("ViewedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("viewed_at");
-
-                b.HasKey("ArticleId", "UserId")
-                    .HasName("pk_news_views");
-
-                b.HasIndex("UserId")
-                    .HasDatabaseName("ix_news_views_user_id");
-
-                b.ToTable("news_views");
-            });
-
         modelBuilder.Entity("ODC.Web.Modules.Notifications.Domain.Notification", b =>
             {
                 b.Property<Guid>("Id")
@@ -1499,84 +1578,6 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_chat_hidden_messages_members_user_id");
             });
 
-        modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.AnnulledSignature", b =>
-            {
-                b.HasOne("ODC.Web.Modules.Documents.Domain.Document", null)
-                    .WithMany("AnnulledSignatures")
-                    .HasForeignKey("DocumentId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("fk_annulled_signatures_documents_document_id");
-
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", "User")
-                    .WithMany()
-                    .HasForeignKey("UserId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
-                    .HasConstraintName("fk_annulled_signatures_members_user_id");
-
-                b.Navigation("User");
-            });
-
-        modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.Document", b =>
-            {
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", "Author")
-                    .WithMany()
-                    .HasForeignKey("AuthorId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
-                    .HasConstraintName("fk_documents_members_author_id");
-
-                b.HasOne("ODC.Web.Shared.Domain.Organization.OrganizationUnit", "OrganizationUnit")
-                    .WithMany()
-                    .HasForeignKey("OrganizationUnitId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
-                    .HasConstraintName("fk_documents_organization_units_organization_unit_id");
-
-                b.Navigation("Author");
-
-                b.Navigation("OrganizationUnit");
-            });
-
-        modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.DocumentSignature", b =>
-            {
-                b.HasOne("ODC.Web.Modules.Documents.Domain.Document", null)
-                    .WithMany("Signatures")
-                    .HasForeignKey("DocumentId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("fk_document_signatures_documents_document_id");
-
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", "User")
-                    .WithMany()
-                    .HasForeignKey("UserId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
-                    .HasConstraintName("fk_document_signatures_members_user_id");
-
-                b.Navigation("User");
-            });
-
-        modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.DocumentSigner", b =>
-            {
-                b.HasOne("ODC.Web.Modules.Documents.Domain.Document", null)
-                    .WithMany("Signers")
-                    .HasForeignKey("DocumentId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("fk_document_signers_documents_document_id");
-
-                b.HasOne("ODC.Web.Shared.Domain.Users.Member", "User")
-                    .WithMany()
-                    .HasForeignKey("UserId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
-                    .HasConstraintName("fk_document_signers_members_user_id");
-
-                b.Navigation("User");
-            });
-
         modelBuilder.Entity("ODC.Web.Modules.Communication.News.Domain.NewsArticle", b =>
             {
                 b.HasOne("ODC.Web.Shared.Domain.Users.Member", "Author")
@@ -1660,6 +1661,84 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_news_views_members_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.AnnulledSignature", b =>
+            {
+                b.HasOne("ODC.Web.Modules.Documents.Domain.Document", null)
+                    .WithMany("AnnulledSignatures")
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_annulled_signatures_documents_document_id");
+
+                b.HasOne("ODC.Web.Shared.Domain.Users.Member", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_annulled_signatures_members_user_id");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.Document", b =>
+            {
+                b.HasOne("ODC.Web.Shared.Domain.Users.Member", "Author")
+                    .WithMany()
+                    .HasForeignKey("AuthorId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_documents_members_author_id");
+
+                b.HasOne("ODC.Web.Shared.Domain.Organization.OrganizationUnit", "OrganizationUnit")
+                    .WithMany()
+                    .HasForeignKey("OrganizationUnitId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_documents_organization_units_organization_unit_id");
+
+                b.Navigation("Author");
+
+                b.Navigation("OrganizationUnit");
+            });
+
+        modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.DocumentSignature", b =>
+            {
+                b.HasOne("ODC.Web.Modules.Documents.Domain.Document", null)
+                    .WithMany("Signatures")
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_signatures_documents_document_id");
+
+                b.HasOne("ODC.Web.Shared.Domain.Users.Member", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_signatures_members_user_id");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("ODC.Web.Modules.Documents.Domain.DocumentSigner", b =>
+            {
+                b.HasOne("ODC.Web.Modules.Documents.Domain.Document", null)
+                    .WithMany("Signers")
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_signers_documents_document_id");
+
+                b.HasOne("ODC.Web.Shared.Domain.Users.Member", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_signers_members_user_id");
+
+                b.Navigation("User");
             });
 
         modelBuilder.Entity("ODC.Web.Modules.Notifications.Domain.Notification", b =>

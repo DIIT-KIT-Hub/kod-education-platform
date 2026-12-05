@@ -31,6 +31,23 @@ public abstract class Entity
     }
 
     /// <summary>
+    /// Takes the raised integration events only (the outbox writes them in the save of the entity); the other events
+    /// wait for <see cref="TakeDomainEvents"/>.
+    /// </summary>
+    /// <returns>The integration events, oldest first.</returns>
+    public IReadOnlyList<IIntegrationEvent> TakeIntegrationEvents()
+    {
+        if (_raised is not { Count: > 0 } events)
+        {
+            return [];
+        }
+
+        var integration = events.OfType<IIntegrationEvent>().ToList();
+        events.RemoveAll(static e => e is IIntegrationEvent);
+        return integration;
+    }
+
+    /// <summary>
     /// Raises an event, delivered after the request that changed the entity succeeded.
     /// </summary>
     /// <param name="domainEvent">The event.</param>

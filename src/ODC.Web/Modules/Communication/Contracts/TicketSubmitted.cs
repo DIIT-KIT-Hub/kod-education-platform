@@ -8,4 +8,5 @@ namespace ODC.Web.Modules.Communication.Contracts;
 /// <param name="TicketId">The request.</param>
 /// <param name="AuthorId">The author.</param>
 /// <param name="Description">The description (its first message).</param>
-public sealed record TicketSubmitted(Guid TicketId, Guid AuthorId, string Description) : IDomainEvent;
+[IntegrationEvent("communication.ticket-submitted")]
+public sealed record TicketSubmitted(Guid TicketId, Guid AuthorId, string Description) : IIntegrationEvent;

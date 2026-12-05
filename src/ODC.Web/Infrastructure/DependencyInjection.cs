@@ -9,6 +9,7 @@ using ODC.Web.Infrastructure.Files;
 using ODC.Web.Infrastructure.Identity;
 using ODC.Web.Infrastructure.Identity.Tokens;
 using ODC.Web.Infrastructure.Media;
+using ODC.Web.Infrastructure.Outbox;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Infrastructure.Persistence.Seeding;
 using ODC.Web.Infrastructure.Tenancy;
@@ -80,6 +81,12 @@ public static class DependencyInjection
             services.AddSingleton<AuditableEntityInterceptor>();
             services.AddScoped<PendingAudit>();
             services.AddScoped<PendingAuditInterceptor>();
+            services.AddScoped<OutboxLedger>();
+            services.AddScoped<OutboxInterceptor>();
+            services.AddScoped<OutboxDelivery>();
+            services.AddScoped<IIntegrationEventOutbox>(static provider => provider.GetRequiredService<OutboxDelivery>());
+            services.AddSingleton<OutboxStatus>();
+            services.AddHostedService<OutboxDispatcher>();
             services.AddScoped(static provider =>
             {
                 var copies = provider.GetRequiredService<MemberCopies>();
@@ -93,6 +100,7 @@ public static class DependencyInjection
                 .AddInterceptors(
                     provider.GetRequiredService<AuditableEntityInterceptor>(),
                     provider.GetRequiredService<PendingAuditInterceptor>(),
+                    provider.GetRequiredService<OutboxInterceptor>(),
                     provider.GetRequiredService<MemberSync>()));
 
             // The database of the request's organization: none chosen, none opened (NoOrganizationException → 409). The EF
@@ -104,7 +112,8 @@ public static class DependencyInjection
                 .UseSnakeCaseNamingConvention()
                 .AddInterceptors(
                     provider.GetRequiredService<AuditableEntityInterceptor>(),
-                    provider.GetRequiredService<PendingAuditInterceptor>()));
+                    provider.GetRequiredService<PendingAuditInterceptor>(),
+                    provider.GetRequiredService<OutboxInterceptor>()));
             services.AddScoped<IDomainEventSource>(static provider => provider.GetRequiredService<MasterDbContext>());
             services.AddScoped<IDomainEventSource>(static provider => new OrganizationEvents(provider));
 

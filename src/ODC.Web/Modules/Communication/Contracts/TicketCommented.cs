@@ -8,4 +8,5 @@ namespace ODC.Web.Modules.Communication.Contracts;
 /// <param name="TicketId">The request.</param>
 /// <param name="AuthorId">The writer.</param>
 /// <param name="Preview">The text, or <see langword="null"/> for a message with files only.</param>
-public sealed record TicketCommented(Guid TicketId, Guid AuthorId, string? Preview) : IDomainEvent;
+[IntegrationEvent("communication.ticket-commented")]
+public sealed record TicketCommented(Guid TicketId, Guid AuthorId, string? Preview) : IIntegrationEvent;
