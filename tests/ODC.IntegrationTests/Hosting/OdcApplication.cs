@@ -217,12 +217,10 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
         var marker = $"settled-{Guid.NewGuid():N}@odc.local";
         Services.GetRequiredService<IEmailOutbox>().Enqueue(new EmailMessage(marker, "ODC", "Marker", "<p>Marker</p>", "Marker"));
         await Mailbox.WaitForAsync(marker);
-        var deadline = DateTime.UtcNow.AddSeconds(15);
-        while (await InScopeAsync(static s => s.GetRequiredService<MasterDbContext>().OutboxEmails.AnyAsync(static e => e.FailedAt == null, TestContext.Current.CancellationToken)))
-        {
-            Assert.True(DateTime.UtcNow < deadline, "The e-mail queue did not drain within 15 seconds.");
-            await Task.Delay(50, TestContext.Current.CancellationToken);
-        }
+        await Eventually.UntilAsync(
+            async () => !await InScopeAsync(static s => s.GetRequiredService<MasterDbContext>().OutboxEmails.AnyAsync(static e => e.FailedAt == null, TestContext.Current.CancellationToken)),
+            TimeSpan.FromSeconds(15),
+            "The e-mail queue drained");
     }
 
     /// <summary>

@@ -269,7 +269,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - **Migrator**: every start (`DatabaseInitializer.PrepareOrganizationsAsync`, `Organizations:MigrationParallelism` at
   once; several servers take turns through a PostgreSQL advisory lock held for the whole start) repairs the roles and
   privileges (`RepairAsync`: a missing database is never created again empty — only `CreateAsync` of a new
-  organization creates one), migrates as the owner (`Organizations:MigrationTimeoutSeconds` per command, 600) and records
+  organization creates one), migrates as the owner (`Organizations:MigrationTimeoutSeconds` per command, 600; the
+  administration account's commands — creating, dropping, renaming databases — get the same limit) and records
   `SchemaVersion`; one failure is logged, `OrganizationSchema.Failed` marks it and that organization answers 503
   `organization_unavailable` while the others work. `/health/live` and `/health/ready` (`DatabaseHealthCheck`:
   the master database, degraded while an active organization is unavailable) answer anonymously with the status word.

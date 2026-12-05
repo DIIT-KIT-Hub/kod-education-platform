@@ -576,14 +576,19 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     }
 
     /// <summary>
-    /// Opens a connection with the administration account.
+    /// Opens a connection with the administration account. Its commands get the migrations' limit: creating, dropping
+    /// and renaming a database waits for a checkpoint of the server and can outlast the usual 30 seconds, and a command
+    /// given up halfway would leave a restore or a deletion unfinished.
     /// </summary>
     /// <param name="database">The database (null: the administration connection's own).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The open connection.</returns>
     private async Task<NpgsqlConnection> OpenAsync(string? database, CancellationToken cancellationToken)
     {
-        var connection = new NpgsqlConnection(databases.AdministrationConnectionString(database));
+        var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(databases.AdministrationConnectionString(database))
+        {
+            CommandTimeout = (int)databases.MigrationTimeout.TotalSeconds,
+        }.ConnectionString);
         await connection.OpenAsync(cancellationToken);
         return connection;
     }

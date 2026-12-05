@@ -60,6 +60,8 @@ The folders follow the server (`docs/ARCHITECTURE.md`): a test lives with what i
   `RecordingAudit.Register` (`Entries`, `Actions()`). `Written` holds what the fake spreadsheet wrote last.
 - `As(user)` resolves the user's permissions with `Task.Run` around a synchronous wait: xUnit's synchronization
   context deadlocks a plain `.GetResult()` on EF Core async calls.
+- `Eventually.UntilAsync(condition, timeout, "what is awaited")` / `GetAsync(probe, …)` wait for background work (a
+  hosted service, a queue) with growing pauses and fail with the description; never a bare `Task.Delay`.
 - Fire-and-forget senders (`LiveChatEvents`, …) complete synchronously with fake clients that return completed tasks,
   so a test can assert right after the call.
 

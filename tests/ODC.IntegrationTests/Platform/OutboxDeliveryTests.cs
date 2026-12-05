@@ -46,12 +46,10 @@ public sealed class OutboxDeliveryTests(OdcApplication app)
         var admitted = await WriteAsync(scopes, org, new GuestsAdmitted(org.Id, [guest]), before);
         var left = await WriteAsync(scopes, fund, new LeftOrganization(Guid.NewGuid()), before);
 
-        var deadline = DateTime.UtcNow.AddSeconds(30);
-        while (!(await ProcessedAsync(scopes, org, admitted) && await ProcessedAsync(scopes, fund, left)))
-        {
-            Assert.True(DateTime.UtcNow < deadline, "The dispatcher did not deliver the messages within 30 seconds.");
-            await Task.Delay(TimeSpan.FromMilliseconds(250), Token);
-        }
+        await Eventually.UntilAsync(
+            async () => await ProcessedAsync(scopes, org, admitted) && await ProcessedAsync(scopes, fund, left),
+            TimeSpan.FromSeconds(30),
+            "The dispatcher delivered the messages of both organizations");
 
         Assert.True(await app.InScopeAsync(services => services.GetRequiredService<MasterDbContext>().Participations.AnyAsync(p => p.UserId == guest && p.OrganizationId == org.Id, Token)));
 

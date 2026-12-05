@@ -192,11 +192,7 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
             .BuildServiceProvider();
         using var sender = new SmtpEmailSender(outbox, services.GetRequiredService<IServiceScopeFactory>(), Options.Create(options), _folder.Environment, TimeProvider.System, log);
         await sender.StartAsync(Token);
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (log.Sent < count && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(20, Token);
-        }
+        await Eventually.UntilAsync(() => log.Sent >= count, TimeSpan.FromSeconds(10), $"{count} e-mails sent");
 
         await sender.StopAsync(Token);
         var folder = Path.Combine(_folder.Path, "mail");

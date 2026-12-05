@@ -93,6 +93,8 @@ chat partner from the fund work in the first organization as guests (`/o/ORG/…
 - Same as the unit tests: `uk-UA` (`TestCulture`), `TestContext.Current.CancellationToken`, StyleCop, XML docs on
   classes and helpers.
 - Dispose every `ApiClient` (`using var`).
+- Never pause and hope: wait for what happens in the background with `Eventually.UntilAsync(condition, timeout,
+  "what is awaited")` or `Eventually.GetAsync(probe, …)` (`Hosting/Eventually.cs`; the unit tests have the same one).
 - Prefer the API over the database. When a test must look into the database, use `app.InScopeAsync(...)`.
 - A new demo account a test changes for good (locks, blocks, resets) is reserved like `Demo.LockedOut`; better, create a
   fresh account with `UserAdministration.CreateUserAsync`.

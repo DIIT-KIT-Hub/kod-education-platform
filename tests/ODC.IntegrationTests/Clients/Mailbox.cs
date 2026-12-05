@@ -31,37 +31,7 @@ public sealed partial class Mailbox(string folder)
     /// </summary>
     /// <param name="address">The recipient.</param>
     /// <returns>The e-mail.</returns>
-    public async Task<MimeMessage> WaitForAsync(string address)
-    {
-        var deadline = DateTime.UtcNow + Timeout;
-        while (true)
-        {
-            if (Directory.Exists(folder))
-            {
-                foreach (var path in Directory.EnumerateFiles(folder, "*.eml").Order(StringComparer.Ordinal))
-                {
-                    if (_taken.ContainsKey(path))
-                    {
-                        continue;
-                    }
-
-                    if (await TryLoadAsync(path) is { } message
-                        && message.To.Mailboxes.Any(m => string.Equals(m.Address, address, StringComparison.OrdinalIgnoreCase))
-                        && _taken.TryAdd(path, true))
-                    {
-                        return message;
-                    }
-                }
-            }
-
-            if (DateTime.UtcNow > deadline)
-            {
-                Assert.Fail($"No e-mail to {address} within {Timeout.TotalSeconds} s.");
-            }
-
-            await Task.Delay(100, TestContext.Current.CancellationToken);
-        }
-    }
+    public Task<MimeMessage> WaitForAsync(string address) => Eventually.GetAsync(() => TakeAsync(address), Timeout, $"An e-mail to {address}");
 
     /// <summary>
     /// Whether an e-mail to an address is waiting in the folder (not handed out yet).
@@ -110,4 +80,30 @@ public sealed partial class Mailbox(string folder)
     /// <returns>The expression.</returns>
     [GeneratedRegex(@"(?<!\d)\d{6}(?!\d)")]
     private static partial Regex SixDigits();
+
+    /// <summary>
+    /// Takes the oldest e-mail to an address that was not handed out yet.
+    /// </summary>
+    /// <param name="address">The recipient.</param>
+    /// <returns>The e-mail, or null when there is none yet.</returns>
+    private async Task<MimeMessage?> TakeAsync(string address)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return null;
+        }
+
+        foreach (var path in Directory.EnumerateFiles(folder, "*.eml").Order(StringComparer.Ordinal))
+        {
+            if (!_taken.ContainsKey(path)
+                && await TryLoadAsync(path) is { } message
+                && message.To.Mailboxes.Any(m => string.Equals(m.Address, address, StringComparison.OrdinalIgnoreCase))
+                && _taken.TryAdd(path, true))
+            {
+                return message;
+            }
+        }
+
+        return null;
+    }
 }

@@ -37,7 +37,8 @@ public sealed class OrganizationOptions
 
     /// <summary>
     /// Gets or sets how long one command of a migration may run, in seconds (a migration that rewrites a large table
-    /// takes longer than the usual 30 seconds; the master database's migrations use the same limit).
+    /// takes longer than the usual 30 seconds; the master database's migrations and the commands of the administration
+    /// account — creating, dropping and renaming databases — use the same limit).
     /// </summary>
     [Range(30, 86400)]
     public int MigrationTimeoutSeconds { get; set; } = 600;
