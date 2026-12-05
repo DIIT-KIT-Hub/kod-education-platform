@@ -1,0 +1,314 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using ODC.Platform.Infrastructure.Email;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Shared.Domain.Tenancy;
+using ODC.Platform.Shared.Domain.Users;
+
+namespace ODC.UnitTests.Platform;
+
+/// <summary>
+/// What keeps working when a part does not: e-mails tried again with growing pauses, member copies remembered for a
+/// repair, only real profile changes copied at once (a sign-in later), a registry read that raced a change done again,
+/// and work across organizations that leaves out an organization which is behind or fails, except for decisions that
+/// need every organization.
+/// </summary>
+/// <param name="database">The test databases of the class: the master database of the tests that use one (the
+/// organizations' databases of the work across organizations stay in memory, one per organization: only that work runs
+/// there).</param>
+public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<PostgresDatabase>
+{
+    /// <summary>
+    /// A fixed moment.
+    /// </summary>
+    private static readonly DateTimeOffset Now = new(2026, 12, 4, 10, 0, 0, TimeSpan.Zero);
+
+    /// <summary>
+    /// Gets the cancellation token of the test.
+    /// </summary>
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public void A_failed_e_mail_is_tried_again_later_and_given_up_after_its_attempts()
+    {
+        var email = new OutboxEmail([1, 2, 3], Now);
+        Assert.Equal(Now, email.NextAttemptAt);
+
+        email.Failed(Now, "SocketException");
+        Assert.Equal(Now.AddMinutes(1), email.NextAttemptAt);
+        email.Failed(Now, "SocketException");
+        Assert.Equal(Now.AddMinutes(2), email.NextAttemptAt);
+        Assert.Null(email.FailedAt);
+
+        for (var attempt = 3; attempt < OutboxEmail.MaxAttempts; attempt++)
+        {
+            email.Failed(Now, "SmtpCommandException 451");
+            Assert.True(email.NextAttemptAt > Now);
+        }
+
+        email.Failed(Now, "SmtpCommandException 451");
+        Assert.Equal(Now, email.FailedAt);
+        Assert.Equal(OutboxEmail.MaxAttempts, email.Attempts);
+        Assert.Equal("SmtpCommandException 451", email.LastError);
+    }
+
+    [Fact]
+    public void Member_copies_due_are_merged_per_organization_and_taken_once()
+    {
+        var repairs = new MemberRepairs();
+        var organization = Guid.NewGuid();
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+
+        repairs.Add(organization, [first]);
+        repairs.Add(organization, [first, second]);
+        repairs.Add(MemberRepairs.Everywhere, [second]);
+
+        var taken = repairs.Take().OrderBy(static t => t.OrganizationId == MemberRepairs.Everywhere).ToList();
+        Assert.Equal(2, taken.Count);
+        Assert.Equal(organization, taken[0].OrganizationId);
+        Assert.Equal(new[] { first, second }.Order(), taken[0].UserIds.Order());
+        Assert.Equal([second], taken[1].UserIds);
+        Assert.Empty(repairs.Take());
+        Assert.False(repairs.Any);
+    }
+
+    [Fact]
+    public async Task Only_real_profile_changes_are_copied_at_once_and_a_sign_in_later()
+    {
+        database.Reset();
+        var copied = new List<MemberProfile>();
+        var later = new List<MemberProfile>();
+        await using var master = new MasterDbContext(new DbContextOptionsBuilder<MasterDbContext>(database.MasterOptions)
+            .AddInterceptors(new MemberSync(
+                (profiles, _) =>
+                {
+                    copied.AddRange(profiles);
+                    return Task.CompletedTask;
+                },
+                later.AddRange))
+            .Options);
+        var user = new User("petrenko@odc.test", "Петренко", "Іван", null);
+        master.Users.Add(user);
+        await master.SaveChangesAsync(Token);
+        Assert.Single(copied);
+
+        // A failed sign-in or a new security stamp is not the profile.
+        user.AccessFailedCount = 3;
+        user.SecurityStamp = Guid.NewGuid().ToString();
+        await master.SaveChangesAsync(Token);
+        Assert.Single(copied);
+        Assert.Empty(later);
+
+        // Signing in never waits for the organizations' databases.
+        user.RecordSignIn(Now);
+        await master.SaveChangesAsync(Token);
+        Assert.Single(copied);
+        Assert.Equal(Now, Assert.Single(later).LastSignInAt);
+
+        user.UpdatePersonalData("Петренко-Коваль", "Іван", null, null);
+        await master.SaveChangesAsync(Token);
+        Assert.Equal(2, copied.Count);
+        Assert.Equal("Петренко-Коваль", copied[^1].LastName);
+
+        // A blocked account, saved the way the identity store does it: attached again (which accepts the pending
+        // changes) and updated (which marks every property).
+        user.SetActive(false);
+        MemberSync.RememberBefore(master, user);
+        master.Attach(user);
+        master.Update(user);
+        await master.SaveChangesAsync(Token);
+        Assert.Equal(3, copied.Count);
+        Assert.False(copied[^1].IsActive);
+
+        // A failed attempt saved the same way is still not the profile.
+        user.AccessFailedCount = 4;
+        MemberSync.RememberBefore(master, user);
+        master.Attach(user);
+        master.Update(user);
+        await master.SaveChangesAsync(Token);
+        Assert.Equal(3, copied.Count);
+        Assert.Single(later);
+    }
+
+    [Fact]
+    public async Task A_registry_read_that_raced_a_change_is_not_kept()
+    {
+        database.Reset();
+        OrganizationRegistry? registry = null;
+        var raced = false;
+        var interceptor = new OnMaterialized(() =>
+        {
+            // A change saved and announced while the first read is still under way.
+            if (!raced)
+            {
+                raced = true;
+                using var other = new MasterDbContext(database.MasterOptions);
+                other.Organizations.Add(Ready("LATE"));
+                other.SaveChanges();
+                registry!.Invalidate();
+            }
+        });
+        await using var services = new ServiceCollection()
+            .AddDbContext<MasterDbContext>(o => database.UseMaster(o).AddInterceptors(interceptor))
+            .BuildServiceProvider();
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+            master.Organizations.Add(Ready("FIRST"));
+            await master.SaveChangesAsync(Token);
+        }
+
+        using (registry = new OrganizationRegistry(services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System))
+        {
+            var all = await registry.AllAsync(Token);
+
+            Assert.True(raced);
+            Assert.Equal("FIRST,LATE", string.Join(",", all.Select(static o => o.Code).Order()));
+            Assert.Same(all, await registry.AllAsync(Token));
+        }
+    }
+
+    [Fact]
+    public async Task Work_across_organizations_leaves_out_one_that_is_behind_or_fails_but_a_decision_needs_every_one()
+    {
+        var behind = Ready("BEHIND");
+        behind.Migrated("20200101000000_Old", Now);
+        await using var world = await WorldAsync(Ready("GOOD"), Ready("FAILS"), behind);
+        await using var scope = world.CreateAsyncScope();
+        var across = scope.ServiceProvider.GetRequiredService<IAcrossOrganizations>();
+
+        var gathered = await across.EveryAsync(static db => db.Members.CountAsync(Token), Token);
+
+        Assert.Equal("GOOD", Assert.Single(gathered).Organization.Code);
+        await Assert.ThrowsAsync<OrganizationUnavailableException>(() => across.EveryCompleteAsync(static db => db.Members.CountAsync(Token), Token));
+    }
+
+    [Fact]
+    public async Task Memberships_follow_the_positions_of_the_organization_at_start()
+    {
+        var organization = Ready("ORG");
+        await using var world = await WorldAsync(organization);
+        await using var scope = world.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var (stays, gone, missing) = (new User("stays@odc.test", "А", "А", null), new User("gone@odc.test", "Б", "Б", null), new User("missing@odc.test", "В", "В", null));
+        master.Users.AddRange(stays, gone, missing);
+        master.Memberships.AddRange(new Membership(stays.Id, organization.Id, Now), new Membership(gone.Id, organization.Id, Now));
+        await master.SaveChangesAsync(Token);
+        var memberships = scope.ServiceProvider.GetRequiredService<Memberships>();
+
+        var (added, removed) = await memberships.ReconcileAsync(organization.Id, [stays.Id, missing.Id], Token);
+
+        Assert.Equal((1, 1), (added, removed));
+        Assert.Equal(
+            new[] { stays.Id, missing.Id }.Order(),
+            (await master.Memberships.AsNoTracking().Where(m => m.OrganizationId == organization.Id).Select(static m => m.UserId).ToListAsync(Token)).Order());
+        Assert.Equal((0, 0), await memberships.ReconcileAsync(organization.Id, [stays.Id, missing.Id], Token));
+    }
+
+    [Fact]
+    public async Task A_participation_is_recorded_once()
+    {
+        var organization = Ready("ORG");
+        await using var world = await WorldAsync(organization);
+        await using var scope = world.CreateAsyncScope();
+        var memberships = scope.ServiceProvider.GetRequiredService<Memberships>();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var account = new User("guest@odc.test", "Гість", "Г", null);
+        master.Users.Add(account);
+        await master.SaveChangesAsync(Token);
+        var guest = account.Id;
+
+        await memberships.ParticipateAsync(organization.Id, [guest, guest], Token);
+        await memberships.ParticipateAsync(organization.Id, [guest], Token);
+
+        Assert.Equal([organization.Id], await memberships.ParticipationsOfAsync(guest, Token));
+    }
+
+    [Fact]
+    public async Task Work_in_an_organization_that_is_not_ready_does_not_run()
+    {
+        var suspended = Ready("SUSPENDED");
+        suspended.Suspend();
+        await using var world = await WorldAsync(suspended);
+        var scopes = world.GetRequiredService<OrganizationScopes>();
+        var ran = false;
+
+        var (done, _) = await scopes.TryRunAsync(
+            suspended,
+            _ =>
+            {
+                ran = true;
+                return Task.FromResult(0);
+            },
+            Token);
+
+        Assert.False(done);
+        Assert.False(ran);
+    }
+
+    /// <summary>
+    /// An active organization with the latest schema.
+    /// </summary>
+    /// <param name="code">The code.</param>
+    /// <returns>The organization.</returns>
+    private static Organization Ready(string code)
+    {
+        var organization = new Organization(Guid.NewGuid(), code, code, "odc_tests_" + code.ToLowerInvariant());
+        organization.Migrated(OrganizationDatabaseAdmin.LatestMigration(), Now);
+        return organization;
+    }
+
+    /// <summary>
+    /// The services of work across organizations with the given registry: the master on PostgreSQL (emptied first), the
+    /// organizations' databases in memory (one per organization; "FAILS" is down).
+    /// </summary>
+    /// <param name="organizations">The registry.</param>
+    /// <returns>The services.</returns>
+    private async Task<ServiceProvider> WorldAsync(params Organization[] organizations)
+    {
+        database.Reset();
+        var services = new ServiceCollection()
+            .AddLogging()
+            .AddMemoryCache()
+            .AddDbContext<MasterDbContext>(o => database.UseMaster(o))
+            .AddScoped(static provider => provider.GetRequiredService<OrganizationContext>().Require().Code == "FAILS"
+                ? throw new InvalidOperationException("The database of the organization is down.")
+                : new OrganizationDbContext(new DbContextOptionsBuilder<OrganizationDbContext>()
+                    .UseInMemoryDatabase(provider.GetRequiredService<OrganizationContext>().Require().Code)
+                    .Options))
+            .AddScoped<OrganizationContext>()
+            .AddSingleton(TimeProvider.System)
+            .AddSingleton<OrganizationSchema>()
+            .AddSingleton<OrganizationRegistry>()
+            .AddSingleton<OrganizationScopes>()
+            .AddSingleton<AccessCache>()
+            .AddScoped<Memberships>()
+            .AddScoped<Workplaces>()
+            .AddScoped<IAcrossOrganizations, AcrossOrganizations>()
+            .BuildServiceProvider();
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+            db.Organizations.AddRange(organizations);
+            await db.SaveChangesAsync(Token);
+        }
+
+        return services;
+    }
+
+    /// <summary>
+    /// Calls back whenever an entity is materialized (a read under way).
+    /// </summary>
+    /// <param name="materialized">The callback.</param>
+    private sealed class OnMaterialized(Action materialized) : IMaterializationInterceptor
+    {
+        /// <inheritdoc />
+        public object InitializedInstance(MaterializationInterceptionData materializationData, object entity)
+        {
+            materialized();
+            return entity;
+        }
+    }
+}

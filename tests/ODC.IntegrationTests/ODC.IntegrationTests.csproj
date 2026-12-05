@@ -21,6 +21,8 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="ODC.IntegrationTests.Clients" />
+    <Using Include="ODC.IntegrationTests.Hosting" />
   </ItemGroup>
 
 </Project>

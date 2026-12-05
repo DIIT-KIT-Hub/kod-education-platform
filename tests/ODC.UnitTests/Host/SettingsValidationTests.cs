@@ -1,0 +1,147 @@
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+using ODC.Platform.Infrastructure.Identity;
+using ODC.Platform.Infrastructure.Persistence.Seeding;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Security;
+using ODC.Platform.Shared.Email;
+using ODC.Web.Hosting;
+
+namespace ODC.UnitTests.Host;
+
+/// <summary>
+/// The settings a server refuses to start with (outside Development), the rate limits from the configuration and the
+/// role passwords sent as SCRAM verifiers.
+/// </summary>
+public sealed class SettingsValidationTests
+{
+    [Theory]
+    [InlineData("Production", "https://odc.example.gov.ua", true)]
+    [InlineData("Production", "https://localhost:7180", false)]
+    [InlineData("Production", "https://127.0.0.1", false)]
+    [InlineData("Production", "http://odc.example.gov.ua", false)]
+    [InlineData("Production", "", false)]
+    [InlineData("Production", "odc.example.gov.ua", false)]
+    [InlineData("Staging", "https://localhost", false)]
+    [InlineData("Development", "https://localhost:7180", true)]
+    [InlineData("Development", "", false)]
+    public void The_site_address_must_be_public_outside_development(string environment, string site, bool valid)
+    {
+        var result = new SettingsValidation.EmailSettings(Host(environment)).Validate(null, new EmailOptions { SiteUrl = site });
+
+        Assert.Equal(valid, result.Succeeded);
+    }
+
+    [Theory]
+    [InlineData("Production", "admin@odc.example.gov.ua", false, true)]
+    [InlineData("Production", "admin@odc.local", false, false)]
+    [InlineData("Production", "admin@odc.example.gov.ua", true, false)]
+    [InlineData("Production", "", false, false)]
+    [InlineData("Production", "Admin <admin@example.org>", false, false)]
+    [InlineData("Development", "admin@odc.local", true, true)]
+    [InlineData("Development", "not an address", false, false)]
+    public void The_first_administrator_needs_a_real_address_and_demo_data_stays_in_development(string environment, string email, bool demoData, bool valid)
+    {
+        var result = new SettingsValidation.SeedSettings(Host(environment)).Validate(null, new SeedOptions { AdminEmail = email, DemoData = demoData });
+
+        Assert.Equal(valid, result.Succeeded);
+    }
+
+    [Fact]
+    public void Session_lifetimes_must_make_sense()
+    {
+        var validator = new SettingsValidation.SessionSettings();
+
+        Assert.True(validator.Validate(null, new SessionLifetimeOptions()).Succeeded);
+        Assert.False(validator.Validate(null, new SessionLifetimeOptions { IdleTimeout = TimeSpan.Zero }).Succeeded);
+        Assert.False(validator.Validate(null, new SessionLifetimeOptions { IdleTimeout = TimeSpan.FromHours(2), AbsoluteLifetime = TimeSpan.FromHours(1) }).Succeeded);
+    }
+
+    [Fact]
+    public async Task Wrong_settings_stop_the_start_before_anything_runs()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Email:SiteUrl"] = "https://localhost:7180",
+                ["Seed:AdminEmail"] = "admin@odc.local",
+                ["Authentication:Session:IdleTimeout"] = "not a time",
+            })
+            .Build();
+        var services = new ServiceCollection()
+            .AddSingleton<IHostEnvironment>(Host("Production"))
+            .Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName))
+            .Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName))
+            .Configure<SessionLifetimeOptions>(configuration.GetSection(SessionLifetimeOptions.SectionName))
+            .AddSettingsValidation();
+        await using var provider = services.BuildServiceProvider();
+
+        var failure = await Record.ExceptionAsync(() => provider.ValidateSettingsAsync(TestContext.Current.CancellationToken));
+
+        Assert.NotNull(failure);
+    }
+
+    [Fact]
+    public async Task The_rate_limits_come_from_the_configuration_and_keep_their_ranges()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["RateLimits:Api"] = "1000", ["RateLimits:Account"] = "0" })
+            .Build();
+        var services = new ServiceCollection();
+        services.AddOptions<RateLimitOptions>().Bind(configuration.GetSection(RateLimitOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
+        await using var provider = services.BuildServiceProvider();
+
+        var failure = Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IOptions<RateLimitOptions>>().Value);
+
+        Assert.Contains(failure.Failures, static message => message.Contains(nameof(RateLimitOptions.Account), StringComparison.Ordinal));
+        Assert.Equal(300, new RateLimitOptions().Api);
+    }
+
+    [Fact]
+    public void A_role_password_is_sent_as_its_scram_verifier()
+    {
+        var salt = Enumerable.Range(1, 16).Select(static b => (byte)b).ToArray();
+
+        var verifier = ScramVerifier.Of("секретний пароль ролі", salt);
+
+        var parts = verifier.Split('$');
+        Assert.Equal("SCRAM-SHA-256", parts[0]);
+        Assert.Equal($"{ScramVerifier.Iterations}:{Convert.ToBase64String(salt)}", parts[1]);
+        var keys = parts[2].Split(':');
+        var salted = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes("секретний пароль ролі"), salt, ScramVerifier.Iterations, HashAlgorithmName.SHA256, 32);
+        Assert.Equal(Convert.ToBase64String(SHA256.HashData(HMACSHA256.HashData(salted, "Client Key"u8))), keys[0]);
+        Assert.Equal(Convert.ToBase64String(HMACSHA256.HashData(salted, "Server Key"u8)), keys[1]);
+        Assert.DoesNotContain("секретний", verifier, StringComparison.Ordinal);
+        Assert.NotEqual(ScramVerifier.Of("секретний пароль ролі"), ScramVerifier.Of("секретний пароль ролі"));
+    }
+
+    /// <summary>
+    /// A host environment of a name.
+    /// </summary>
+    /// <param name="name">The environment name.</param>
+    /// <returns>The environment.</returns>
+    private static TestEnvironment Host(string name) => new() { EnvironmentName = name };
+
+    /// <summary>
+    /// A host environment of a name.
+    /// </summary>
+    private sealed class TestEnvironment : IHostEnvironment
+    {
+        /// <inheritdoc />
+        public string EnvironmentName { get; set; } = "Production";
+
+        /// <inheritdoc />
+        public string ApplicationName { get; set; } = "ODC.Web";
+
+        /// <inheritdoc />
+        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
+
+        /// <inheritdoc />
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+    }
+}

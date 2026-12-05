@@ -28,7 +28,7 @@ platform and six modules, each an assembly of its own, in one process. There are
 # from bin/Debug, which locks the Debug output. Warnings are errors (StyleCop + .NET analyzers).
 dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true 2>&1 | grep -E "error|warn" | sort -u
 
-# Tests (xUnit v3 on Microsoft Testing Platform; ~705 tests, ~3 minutes; the document tests need PostgreSQL, see tests/ODC.UnitTests/CLAUDE.md)
+# Tests (xUnit v3 on Microsoft Testing Platform; ~700 tests, ~1.5 minutes; every database test runs on PostgreSQL, see tests/ODC.UnitTests/CLAUDE.md)
 dotnet test tests/ODC.UnitTests -c Lead --no-build
 
 # Integration tests: the whole app in memory on a throwaway PostgreSQL database, through HTTP (~63 tests, ~4 minutes)
@@ -127,7 +127,7 @@ src/Modules/ODC.Modules.<Module>.Contracts   What other modules may use: fact in
 src/ODC.Web             The host: Program, Hosting (DI, pipeline, SPA hosting, logging), Realtime (SignalR hub),
                         Composition (ApplicationModules), the migrations of both databases.
 src/ODC.Client          React SPA at / (see "React client").
-tests/ODC.UnitTests     Domain rules, slices through the real pipeline (EF InMemory), domain events, architecture
+tests/ODC.UnitTests     Domain rules, slices through the real pipeline (PostgreSQL), domain events, architecture
                         rules (project references, module boundaries, endpoint security), JWT, activation,
                         localization, API contracts.
 tests/ODC.IntegrationTests  The real host over HTTP (WebApplicationFactory) on a throwaway PostgreSQL database: sign-in
@@ -636,8 +636,8 @@ Client-only gotchas (CSS modules, CSP and Vite, Vitest cache, the manual) are in
 
 
 - **EF Core:** filter before projecting into a record (`Where` on a projected record's property cannot be translated).
-  Calling .NET methods (e.g. `Texts.T`, `StoredText.Display`) is fine only in the final projection. The InMemory test
-  provider does not catch untranslatable queries — check new queries against PostgreSQL in the browser.
+  Calling .NET methods (e.g. `Texts.T`, `StoredText.Display`) is fine only in the final projection. The unit and
+  integration tests run every query on PostgreSQL, so a query that cannot be translated fails its test.
 - PAdES has no signing-time attribute; verification shows the signature time-stamp, else the PDF `/M` time.
 - Cumulative signing could only be checked structurally here: producing real signatures needs a qualified key, so test
   append flows with the user (CAdES detached/enveloped, PAdES, ASiC-S/E, sequential and parallel routes).

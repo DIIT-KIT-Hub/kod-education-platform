@@ -1,0 +1,298 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.Extensions.Configuration;
+using Npgsql;
+using ODC.Platform.Infrastructure.Persistence;
+
+[assembly: AssemblyFixture(typeof(PostgresServer))]
+
+namespace ODC.UnitTests.Support;
+
+/// <summary>
+/// The PostgreSQL server of the tests and its pool of test databases. A slot is a pair — <c>odc_tests_&lt;n&gt;</c>
+/// (master) and <c>odc_tests_&lt;n&gt;_org</c> (organizations) — lent to one test class at a time
+/// (<see cref="PostgresDatabase"/>), so classes run in parallel on as many slots as run at once. Slots stay on the
+/// server between runs: creating and dropping databases is slow and serialized by the server, so a slot is built again
+/// only when the models changed (the hash of their creation scripts is the comment of the master database, written once
+/// both are complete). A run holds a session advisory lock per slot it uses, so two runs on one server never share a
+/// slot. The server comes from <c>ODC_TEST_DATABASE</c> (a connection string; CI) or from the developer's user secrets
+/// of ODC.Web (<c>ConnectionStrings:Database</c>); only the database names are replaced, so the developer's data is
+/// never touched.
+/// </summary>
+public sealed class PostgresServer : IAsyncDisposable
+{
+    /// <summary>
+    /// The user-secrets id of ODC.Web.
+    /// </summary>
+    private const string WebSecretsId = "odc-web-3b8f9c52-6a41-4e0b-9d7e-2f5c1a7e8d10";
+
+    /// <summary>
+    /// The first key of the advisory locks of the slots (the second one is the slot's number).
+    /// </summary>
+    private const int LockSpace = 0x0D_C7E5;
+
+    /// <summary>
+    /// The slots this run holds that no class uses.
+    /// </summary>
+    private static readonly ConcurrentBag<Lease> Free = [];
+
+    /// <summary>
+    /// Every slot this run holds (their locks are released at its end).
+    /// </summary>
+    private static readonly ConcurrentQueue<Lease> Held = [];
+
+    /// <summary>
+    /// The hash of the creation scripts of both models, computed once.
+    /// </summary>
+    private static readonly Lazy<string> ModelHash = new(ComputeModelHash);
+
+    /// <summary>
+    /// Gets the configured connection string of the server, or null when none is configured.
+    /// </summary>
+    public static string? Configured { get; } = Environment.GetEnvironmentVariable("ODC_TEST_DATABASE") is { Length: > 0 } variable
+        ? variable
+        : new ConfigurationBuilder().AddUserSecrets(WebSecretsId).Build().GetConnectionString("Database") is { Length: > 0 } secret ? secret : null;
+
+    /// <summary>
+    /// Lends a slot: a free one of this run, else the first slot no run holds (built when missing or outdated).
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The slot, or null when no server is configured.</returns>
+    public static async Task<Lease?> RentAsync(CancellationToken cancellationToken)
+    {
+        if (Configured is null)
+        {
+            return null;
+        }
+
+        if (Free.TryTake(out var free))
+        {
+            return free;
+        }
+
+        var lease = await Lease.TakeAsync(Configured, cancellationToken);
+        Held.Enqueue(lease);
+        return lease;
+    }
+
+    /// <summary>
+    /// Takes a slot back for the next class.
+    /// </summary>
+    /// <param name="lease">The slot.</param>
+    public static void Return(Lease lease) => Free.Add(lease);
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        while (Held.TryDequeue(out var lease))
+        {
+            await lease.DisposeAsync();
+        }
+    }
+
+    /// <summary>
+    /// Hashes the creation scripts of both models: a slot built from other models is built again.
+    /// </summary>
+    /// <returns>The hash in hexadecimal.</returns>
+    private static string ComputeModelHash()
+    {
+        var connection = new NpgsqlConnectionStringBuilder(Configured) { Database = "odc_tests" }.ConnectionString;
+        using var master = new MasterDbContext(new DbContextOptionsBuilder<MasterDbContext>().UseNpgsql(connection).UseSnakeCaseNamingConvention().Options);
+        using var organization = new OrganizationDbContext(new DbContextOptionsBuilder<OrganizationDbContext>().UseNpgsql(connection).UseSnakeCaseNamingConvention().Options);
+        var scripts = master.Database.GenerateCreateScript() + organization.Database.GenerateCreateScript();
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(scripts)));
+    }
+
+    /// <summary>
+    /// A slot of the pool held by this run: the master database, the organizations' database and the session that holds
+    /// the slot's advisory lock.
+    /// </summary>
+    public sealed class Lease : IAsyncDisposable
+    {
+        /// <summary>
+        /// The session that holds the slot's lock (on the server's <c>postgres</c> database, outside every pool).
+        /// </summary>
+        private readonly NpgsqlConnection _lock;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="Lease"/> class.
+        /// </summary>
+        /// <param name="configured">The connection string of the server.</param>
+        /// <param name="name">The name of the master database.</param>
+        /// <param name="lockSession">The session that holds the slot's lock.</param>
+        private Lease(string configured, string name, NpgsqlConnection lockSession)
+        {
+            _lock = lockSession;
+            MasterConnectionString = new NpgsqlConnectionStringBuilder(configured) { Database = name, Options = "-c synchronous_commit=off" }.ConnectionString;
+            OrganizationConnectionString = new NpgsqlConnectionStringBuilder(configured) { Database = name + "_org", Options = "-c synchronous_commit=off" }.ConnectionString;
+            MasterOptions = new DbContextOptionsBuilder<MasterDbContext>().UseNpgsql(MasterConnectionString).UseSnakeCaseNamingConvention().Options;
+            OrganizationOptions = new DbContextOptionsBuilder<OrganizationDbContext>().UseNpgsql(OrganizationConnectionString).UseSnakeCaseNamingConvention().Options;
+            using var master = new MasterDbContext(MasterOptions);
+            MasterReset = DeleteAll(DependantsFirst(master.Model));
+            using var organization = new OrganizationDbContext(OrganizationOptions);
+            OrganizationReset = DeleteAll(DependantsFirst(organization.Model));
+        }
+
+        /// <summary>
+        /// Gets the connection string of the master database.
+        /// </summary>
+        public string MasterConnectionString { get; }
+
+        /// <summary>
+        /// Gets the connection string of the organizations' database.
+        /// </summary>
+        public string OrganizationConnectionString { get; }
+
+        /// <summary>
+        /// Gets the options of a context on the master database.
+        /// </summary>
+        public DbContextOptions<MasterDbContext> MasterOptions { get; }
+
+        /// <summary>
+        /// Gets the options of a context on the organizations' database.
+        /// </summary>
+        public DbContextOptions<OrganizationDbContext> OrganizationOptions { get; }
+
+        /// <summary>
+        /// Gets the statement that empties every table of the master database (dependants first).
+        /// </summary>
+        public string MasterReset { get; }
+
+        /// <summary>
+        /// Gets the statement that empties every table of the organizations' database (dependants first).
+        /// </summary>
+        public string OrganizationReset { get; }
+
+        /// <summary>
+        /// Takes the first slot no session holds (the slots of this run are held by sessions of their own) and makes it
+        /// ready.
+        /// </summary>
+        /// <param name="configured">The connection string of the server.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>The slot.</returns>
+        public static async Task<Lease> TakeAsync(string configured, CancellationToken cancellationToken)
+        {
+            // Outside the pool: closing the session must end it, which releases the lock.
+            var session = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(configured) { Database = "postgres", Pooling = false }.ConnectionString);
+            await session.OpenAsync(cancellationToken);
+            try
+            {
+                for (var slot = 0; ; slot++)
+                {
+                    await using var command = new NpgsqlCommand("SELECT pg_try_advisory_lock(@space, @slot)", session);
+                    command.Parameters.AddWithValue("space", LockSpace);
+                    command.Parameters.AddWithValue("slot", slot);
+                    if (await command.ExecuteScalarAsync(cancellationToken) is true)
+                    {
+                        var lease = new Lease(configured, $"odc_tests_{slot}", session);
+                        await lease.PrepareAsync(cancellationToken);
+                        return lease;
+                    }
+                }
+            }
+            catch
+            {
+                await session.DisposeAsync();
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Releases the slot's lock (the databases stay for the next run).
+        /// </summary>
+        /// <returns>A task that completes when the session is closed.</returns>
+        public ValueTask DisposeAsync() => _lock.DisposeAsync();
+
+        /// <summary>
+        /// Builds the statement that deletes every row of the tables, in their order. Deleting the few rows of a test is
+        /// much faster than TRUNCATE (which rewrites every table); the names come from the models, never from input.
+        /// </summary>
+        /// <param name="tables">The names.</param>
+        /// <returns>The statement.</returns>
+        private static string DeleteAll(List<string> tables) => string.Concat(tables.Select(static t => $"DELETE FROM \"{t}\";"));
+
+        /// <summary>
+        /// Orders the tables so that every table comes before the tables it references (rows can be deleted in this
+        /// order).
+        /// </summary>
+        /// <param name="model">The model.</param>
+        /// <returns>The table names.</returns>
+        private static List<string> DependantsFirst(IModel model)
+        {
+            var types = model.GetEntityTypes().Where(static t => t.GetTableName() is not null && !t.IsOwned()).ToList();
+            var references = types
+                .GroupBy(static t => t.GetTableName()!, StringComparer.Ordinal)
+                .ToDictionary(
+                    static g => g.Key,
+                    g => g.SelectMany(static t => t.GetForeignKeys()).Select(static k => k.PrincipalEntityType.GetTableName()).OfType<string>().Where(name => name != g.Key).ToHashSet(),
+                    StringComparer.Ordinal);
+            var ordered = new List<string>();
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+
+            void Visit(string table)
+            {
+                if (!visited.Add(table))
+                {
+                    return;
+                }
+
+                foreach (var dependant in references.Where(r => r.Value.Contains(table)).Select(static r => r.Key))
+                {
+                    Visit(dependant);
+                }
+
+                ordered.Add(table);
+            }
+
+            foreach (var table in references.Keys)
+            {
+                Visit(table);
+            }
+
+            return ordered;
+        }
+
+        /// <summary>
+        /// Builds the slot's databases again when they are missing, incomplete or of other models.
+        /// </summary>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>A task that completes when the slot is ready.</returns>
+        private async Task PrepareAsync(CancellationToken cancellationToken)
+        {
+            var master = new NpgsqlConnectionStringBuilder(MasterConnectionString).Database!;
+            var organization = new NpgsqlConnectionStringBuilder(OrganizationConnectionString).Database!;
+            await using (var read = new NpgsqlCommand("SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = @name", _lock))
+            {
+                read.Parameters.AddWithValue("name", master);
+                if (await read.ExecuteScalarAsync(cancellationToken) is string hash && hash == ModelHash.Value)
+                {
+                    return;
+                }
+            }
+
+            // The names come from the slot number and the hash is hexadecimal: nothing from input. Dropping is slow on
+            // some systems, hence the long timeout.
+            foreach (var name in new[] { master, organization })
+            {
+                await using var drop = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)", _lock) { CommandTimeout = 300 };
+                await drop.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            await using (var context = new MasterDbContext(MasterOptions))
+            {
+                await context.Database.EnsureCreatedAsync(cancellationToken);
+            }
+
+            await using (var context = new OrganizationDbContext(OrganizationOptions))
+            {
+                await context.Database.EnsureCreatedAsync(cancellationToken);
+            }
+
+            await using var mark = new NpgsqlCommand($"COMMENT ON DATABASE \"{master}\" IS '{ModelHash.Value}'", _lock);
+            await mark.ExecuteNonQueryAsync(cancellationToken);
+        }
+    }
+}

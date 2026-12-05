@@ -243,18 +243,13 @@ public static partial class GetOrganization
         }
 
         /// <summary>
-        /// The size of a database (PostgreSQL only).
+        /// The size of a database.
         /// </summary>
         /// <param name="name">The database.</param>
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>Its size in bytes, or <see langword="null"/> when it cannot be read.</returns>
         private async Task<long?> DatabaseSizeAsync(string name, CancellationToken cancellationToken)
         {
-            if (!db.Database.IsRelational())
-            {
-                return null;
-            }
-
             try
             {
                 var sizes = await db.Database

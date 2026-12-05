@@ -9,7 +9,7 @@ the antiforgery header, the password, the authenticator, the photo. xUnit v3 on 
 dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true
 dotnet test tests/ODC.IntegrationTests -c Lead --no-build
 # One class (the full name):
-dotnet test tests/ODC.IntegrationTests -c Lead --no-build -- --filter-class ODC.IntegrationTests.Documents.DocumentTests
+dotnet test tests/ODC.IntegrationTests -c Lead --no-build -- --filter-class ODC.IntegrationTests.Modules.Documents.DocumentTests
 ```
 
 As with the unit tests, a failed build keeps the old DLL and `--no-build` runs the old tests: check the build output.
@@ -24,7 +24,7 @@ As with the unit tests, a failed build keeps the old DLL and `--no-build` runs t
   `CREATEROLE`. `pg_dump` / `pg_restore` come from `ODC_TEST_PG_TOOLS` or the newest PostgreSQL installation
   (`Program Files/PostgreSQL/*/bin`, `/usr/lib/postgresql/*/bin`); without them the backup test skips.
 - Addresses: a plain `/api/v1/…` works in the person's default organization (their earliest one: `ORG` for the
-  administrator); another organization's data is at `/o/{code}/api/v1/…` (`People.In(code, path)`). A person of another
+  administrator); another organization's data is at `/o/{code}/api/v1/…` (`UserAdministration.In(code, path)`). A person of another
   organization signs and chats there as a guest.
 - Everything else lives in a temporary folder: its own P-256 JWT key (never `App_Data/keys`, shared with the running
   app), storage, logs, the trust list cache, an empty client (`Spa:Root`) and the e-mail pickup folder.
@@ -58,10 +58,12 @@ As with the unit tests, a failed build keeps the old DLL and `--no-build` runs t
 - `Demo`: the demo accounts (`DatabaseInitializer.DemoStaff`) — first organization `ORG` (director, deputy, engineer,
   clerk, HR, heads of IT and finance, press), second organization `FUND` (head, HR, project coordinator).
   `Demo.LockedOut` collects wrong passwords in the sign-in tests (its client is slowed down): no other test may use it.
-- `People`: `CreateUserAsync(admin, email, unitCode, roleCode, organization)` (the administrator's form in that
+- `UserAdministration`: `CreateUserAsync(admin, email, unitCode, roleCode, organization)` (the administrator's form in that
   organization; an invitation e-mail follows — take it with `Mailbox.WaitForAsync` before activating, or the activation
   reads the invitation instead of the code), `FindAsync(client, email, organization)` (the user list the client may see
   there) and `In(organization, path)`.
+- `DocumentRegistry.SubmitAsync(author, title, text, signerId)`: a text document in the author's first unit, submitted
+  to one signer.
 - `Mailbox`: the pickup folder. `WaitForAsync(address)` waits up to 15 s for the next e-mail to an address and hands
   each file out once; `WaitForCodeAsync` takes the six-digit code; `HasMailTo` checks that nothing was sent.
   `app.MailSettledAsync()` waits until everything queued so far has gone out (instead of a pause).
@@ -73,15 +75,15 @@ As with the unit tests, a failed build keeps the old DLL and `--no-build` runs t
 
 | Folder | What is tested |
 | --- | --- |
-| `Auth/` | sign-in (enrolment, codes, single use, same answer for wrong password and unknown address, lockout, the photo requirement, anonymous requests), activation (the first administrator, wrong codes, no enumeration), session (access token renewed by the refresh cookie, idle limit, sign-out, antiforgery), rate limits (`RateLimitTests`: sign-in attempts per address, the people picker per person) |
-| `Signing/` | the signing relay over `CaServers` (`SigningProxyTests`: a message there and back, GET lookups with the token, every refusal before anything leaves — no token, other media types, literals, internal and unlisted names, ports, schemes, credentials —, 502/504, anonymous 401) |
-| `Production/` | a start in Production (`ProductionTests`: HSTS for the public name, CSP, no `Server` header, no OpenAPI, another `Host` refused, no demo accounts, Data Protection keys encrypted) |
-| `Admin/` | invitation → activation → work; an HR specialist sees and manages only the people of their organization |
-| `Documents/` | registration with a file and a route, the signer's list, the file, hidden from another organization, rejection, a signer from another organization, refused file types; the server's signature check (`SignatureVerificationTests`: a forged certificate, another person's key, other bytes and an unverifiable XAdES are refused, a key of the test CA is kept as checked by the server) |
-| `Chats/` | a one-to-one chat across organizations and its privacy, idempotent resend |
-| `Tickets/` | a request answered by support, seen only by the author and support |
-| `Tenancy/` | every organization's structure in its own database, an unknown organization (404), a person of one organization in another (no administration, no documents of their own); across organizations: the start context, the home page and notifications of a signer from another organization, chats in both lists, people of other organizations in the pickers, the news of the whole cabinet everywhere, the double audit of a platform administrator; the outbox (`OutboxDeliveryTests`: messages left in two organizations'
-outboxes are delivered by the running dispatcher in each organization's scope, a guest's participation after all); the isolation matrix (`IsolationMatrixTests`: generated from the endpoints themselves — every `/api/v1` and `/media` route with an identifier and every method, with a sample body for each that takes one; a new route without a sample value or body fails the test, and only `/roles/{id}` and `/unit-types/{id}` (shared catalogs) are left out with the reason. An employee, an HR specialist and the director of the first organization try each with the fund's identifiers at their own and at the fund's addresses: only 404 or a policy 403 without a code counts, nothing is answered or changed; the lists, notifications, news and the audit log show nothing of the fund; a typing signal into the fund's chat reaches nobody; 40 alternating requests of two organizations never mix; an organization's address without a sign-in answers 401); the life of an organization (`OrganizationLifecycleTests`): own roles without privileges, the administration account a member of both, who may connect, an append-only audit trail for the application role, no takeover of roles that exist, no empty database for a lost one, the health endpoints, create → suspend → resume → new passwords → delete, an organization in detail (people with positions, administrators, a suspended one from the accounts, 403 for an organization's own administrator), encrypted files in its folder, restoring one organization from its backup while another keeps its data (only when suspended; a damaged backup changes nothing; no `.tmp`, `_rst` or `_old` left) |
+| `Modules/Identity/` | sign-in (enrolment, codes, single use, same answer for wrong password and unknown address, lockout, the photo requirement, anonymous requests), activation (the first administrator, wrong codes, no enumeration), session (access token renewed by the refresh cookie, idle limit, sign-out, antiforgery) |
+| `Modules/Documents/` (relay) | the signing relay over `CaServers` (`SigningProxyTests`: a message there and back, GET lookups with the token, every refusal before anything leaves — no token, other media types, literals, internal and unlisted names, ports, schemes, credentials —, 502/504, anonymous 401) |
+| `Platform/` (start) | a start in Production (`ProductionTests`: HSTS for the public name, CSP, no `Server` header, no OpenAPI, another `Host` refused, no demo accounts, Data Protection keys encrypted) |
+| `Modules/People/` | invitation → activation → work; an HR specialist sees and manages only the people of their organization |
+| `Modules/Documents/` | registration with a file and a route, the signer's list, the file, hidden from another organization, rejection, a signer from another organization, refused file types; the server's signature check (`SignatureVerificationTests`: a forged certificate, another person's key, other bytes and an unverifiable XAdES are refused, a key of the test CA is kept as checked by the server) |
+| `Modules/Communication/` | a one-to-one chat across organizations and its privacy, idempotent resend; a request answered by support, seen only by the author and support |
+| `Platform/` | rate limits (`RateLimitTests`: sign-in attempts per address, the people picker per person); every organization's structure in its own database, an unknown organization (404), a person of one organization in another (no administration, no documents of their own); across organizations: the start context, the home page and notifications of a signer from another organization, chats in both lists, people of other organizations in the pickers, the news of the whole cabinet everywhere, the double audit of a platform administrator; the outbox (`OutboxDeliveryTests`: messages left in two organizations'
+outboxes are delivered by the running dispatcher in each organization's scope, a guest's participation after all); the isolation matrix (`IsolationMatrixTests`: generated from the endpoints themselves — every `/api/v1` and `/media` route with an identifier and every method, with a sample body for each that takes one; a new route without a sample value or body fails the test, and only `/roles/{id}` and `/unit-types/{id}` (shared catalogs) are left out with the reason. An employee, an HR specialist and the director of the first organization try each with the fund's identifiers at their own and at the fund's addresses: only 404 or a policy 403 without a code counts, nothing is answered or changed; the lists, notifications, news and the audit log show nothing of the fund; a typing signal into the fund's chat reaches nobody; 40 alternating requests of two organizations never mix; an organization's address without a sign-in answers 401) |
+| `Modules/Organizations/` | the life of an organization (`OrganizationLifecycleTests`): own roles without privileges, the administration account a member of both, who may connect, an append-only audit trail for the application role, no takeover of roles that exist, no empty database for a lost one, the health endpoints, create → suspend → resume → new passwords → delete, an organization in detail (people with positions, administrators, a suspended one from the accounts, 403 for an organization's own administrator), encrypted files in its folder, restoring one organization from its backup while another keeps its data (only when suspended; a damaged backup changes nothing; no `.tmp`, `_rst` or `_old` left) |
 
 The cross-organization signer and chat tests pin what the database per organization must keep: the signer and the
 chat partner from the fund work in the first organization as guests (`/o/ORG/…`).
@@ -93,4 +95,4 @@ chat partner from the fund work in the first organization as guests (`/o/ORG/…
 - Dispose every `ApiClient` (`using var`).
 - Prefer the API over the database. When a test must look into the database, use `app.InScopeAsync(...)`.
 - A new demo account a test changes for good (locks, blocks, resets) is reserved like `Demo.LockedOut`; better, create a
-  fresh account with `People.CreateUserAsync`.
+  fresh account with `UserAdministration.CreateUserAsync`.

@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
-using ODC.IntegrationTests.Hosting;
 using ODC.Modules.Identity.Auth;
 using ODC.Modules.Identity.Auth.Activation;
 using ODC.Platform.Infrastructure.Identity;

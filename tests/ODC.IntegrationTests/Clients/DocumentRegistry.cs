@@ -1,0 +1,39 @@
+using System.Globalization;
+using ODC.Modules.Documents.Domain;
+using ODC.Platform.Endpoints;
+using ODC.SharedKernel.Models;
+
+namespace ODC.IntegrationTests.Clients;
+
+/// <summary>
+/// Documents registered through the API for the tests that need one.
+/// </summary>
+public static class DocumentRegistry
+{
+    /// <summary>
+    /// Registers a text document in the author's first unit and submits it to one signer.
+    /// </summary>
+    /// <param name="author">The author.</param>
+    /// <param name="title">The title.</param>
+    /// <param name="text">The file text.</param>
+    /// <param name="signerId">The signer.</param>
+    /// <returns>The document identifier.</returns>
+    public static async Task<Guid> SubmitAsync(ApiClient author, string title, string text, Guid signerId)
+    {
+        ArgumentNullException.ThrowIfNull(author);
+        var unit = (await author.GetAsync<List<UnitOption>>("/api/v1/documents/author-units"))[0];
+        using var response = await author.SendFormAsync(
+            HttpMethod.Post,
+            "/api/v1/documents",
+            [
+                ("Title", title),
+                ("Kind", nameof(DocumentKind.Memo)),
+                ("OrganizationUnitId", unit.Id.ToString()),
+                ("SigningMode", nameof(SigningMode.Parallel)),
+                ("SignerIds", signerId.ToString()),
+                ("Submit", bool.TrueString.ToLower(CultureInfo.InvariantCulture)),
+            ],
+            UploadedFile.Text("file", "document.txt", text));
+        return (await ApiClient.ReadAsync<CreatedId>(response)).Id;
+    }
+}

@@ -91,16 +91,12 @@ internal sealed partial class OutboxDispatcher(
     /// <returns>The counts of the database.</returns>
     internal async Task<RoundCounts> RoundAsync(IServiceProvider services, DbContext database, CancellationToken cancellationToken)
     {
-        var relational = database.Database.IsRelational();
-        if (relational)
+        await database.Database.OpenConnectionAsync(cancellationToken);
+        if (!await database.Database.SqlQuery<bool>($"SELECT pg_try_advisory_lock({LockKey}) AS \"Value\"").SingleAsync(cancellationToken))
         {
-            await database.Database.OpenConnectionAsync(cancellationToken);
-            if (!await database.Database.SqlQuery<bool>($"SELECT pg_try_advisory_lock({LockKey}) AS \"Value\"").SingleAsync(cancellationToken))
-            {
-                // Another server delivers this database's messages now.
-                await database.Database.CloseConnectionAsync();
-                return default;
-            }
+            // Another server delivers this database's messages now.
+            await database.Database.CloseConnectionAsync();
+            return default;
         }
 
         try
@@ -113,13 +109,10 @@ internal sealed partial class OutboxDispatcher(
                 .Take(BatchSize)
                 .ToListAsync(cancellationToken);
             var processed = await services.GetRequiredService<OutboxDelivery>().ProcessAsync(database, [.. due.Select(static m => (m, IntegrationEvents.Read(m)))], cancellationToken);
-            if (relational)
-            {
-                var processedBefore = now - KeepProcessed;
-                var deadBefore = now - KeepDead;
-                await database.Set<OutboxMessage>().Where(m => (m.ProcessedAt != null && m.ProcessedAt < processedBefore) || (m.DeadAt != null && m.DeadAt < deadBefore)).ExecuteDeleteAsync(cancellationToken);
-                await database.Set<InboxMessage>().Where(i => i.ProcessedAt < processedBefore).ExecuteDeleteAsync(cancellationToken);
-            }
+            var processedBefore = now - KeepProcessed;
+            var deadBefore = now - KeepDead;
+            await database.Set<OutboxMessage>().Where(m => (m.ProcessedAt != null && m.ProcessedAt < processedBefore) || (m.DeadAt != null && m.DeadAt < deadBefore)).ExecuteDeleteAsync(cancellationToken);
+            await database.Set<InboxMessage>().Where(i => i.ProcessedAt < processedBefore).ExecuteDeleteAsync(cancellationToken);
 
             var pending = await database.Set<OutboxMessage>().LongCountAsync(static m => m.ProcessedAt == null && m.DeadAt == null, cancellationToken);
             var dead = await database.Set<OutboxMessage>().LongCountAsync(static m => m.DeadAt != null, cancellationToken);
@@ -127,11 +120,8 @@ internal sealed partial class OutboxDispatcher(
         }
         finally
         {
-            if (relational)
-            {
-                await database.Database.ExecuteSqlAsync($"SELECT pg_advisory_unlock({LockKey})", CancellationToken.None);
-                await database.Database.CloseConnectionAsync();
-            }
+            await database.Database.ExecuteSqlAsync($"SELECT pg_advisory_unlock({LockKey})", CancellationToken.None);
+            await database.Database.CloseConnectionAsync();
         }
     }
 

@@ -1,0 +1,74 @@
+using ODC.Modules.Communication.Media;
+using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Files;
+using ODC.SharedKernel;
+
+namespace ODC.UnitTests.Modules.Communication;
+
+/// <summary>
+/// The images of the news editor: uploaded by news editors, processed before they are stored.
+/// </summary>
+public sealed class NewsImageTests : IClassFixture<PostgresDatabase>, IDisposable
+{
+    /// <summary>
+    /// The cabinet with organizations A (with subsidiary S) and B.
+    /// </summary>
+    private readonly TwoOrganizations _world;
+
+    /// <summary>
+    /// The recorded audit events.
+    /// </summary>
+    private readonly RecordingAudit _audit = new();
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="NewsImageTests"/> class on emptied PostgreSQL test databases.
+    /// </summary>
+    /// <param name="database">The test databases of the class.</param>
+    public NewsImageTests(PostgresDatabase database)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        database.Reset();
+        _world = new TwoOrganizations(database.MasterOptions, database.OrganizationOptions);
+    }
+
+    public void Dispose() => _world.Dispose();
+
+    [Fact]
+    public async Task A_news_editor_uploads_an_image_and_gets_its_addresses()
+    {
+        var media = (await As(_world.StewardA).SendAsync(new UploadNewsImage.Command(Image()))).Ok();
+
+        Assert.Equal($"/media/{media.Id:N}", media.Url);
+        Assert.Equal($"/media/{media.Id:N}/thumb", media.ThumbnailUrl);
+        Assert.Contains(media.Id, _world.Storage.Stored);
+        Assert.Contains(_world.Master.MediaFiles, m => m.Id == media.Id);
+    }
+
+    [Fact]
+    public async Task A_file_the_image_processor_cannot_read_is_not_stored()
+    {
+        var result = await As(_world.StewardA).SendAsync(new UploadNewsImage.Command(new FileUpload(new MemoryStream([0, 2, 3]), "photo.png", "image/png", 3)));
+
+        Assert.Equal(ErrorType.Validation, result.Failure());
+        Assert.Empty(_world.Storage.Stored);
+    }
+
+    [Fact]
+    public async Task Only_news_editors_upload_images()
+    {
+        Assert.Equal(ErrorType.Forbidden, (await As(_world.EmployeeA).SendAsync(new UploadNewsImage.Command(Image()))).Failure());
+    }
+
+    /// <summary>
+    /// A small PNG file.
+    /// </summary>
+    /// <returns>The upload.</returns>
+    private static FileUpload Image() => new(new MemoryStream([0x89, 0x50, 0x4E, 0x47, 1, 2, 3]), "photo.png", "image/png", 7);
+
+    /// <summary>
+    /// The services of a user with the recorded audit.
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <returns>The services.</returns>
+    private TwoOrganizations.Services As(User user) => _world.As(user, _audit.Register);
+}

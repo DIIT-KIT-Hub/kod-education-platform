@@ -8,7 +8,8 @@
 /src/Modules/ODC.Modules.Organizations.Contracts/       @ShpurykGleb
 /src/ODC.Platform/Infrastructure/Persistence/           @ShpurykGleb
 /src/ODC.Web/Infrastructure/Persistence/                @ShpurykGleb
-/tests/ODC.IntegrationTests/Tenancy/                    @ShpurykGleb
+/tests/ODC.IntegrationTests/Platform/                   @ShpurykGleb
+/tests/ODC.IntegrationTests/Modules/Organizations/      @ShpurykGleb
 /tests/ODC.UnitTests/Architecture/                      @ShpurykGleb
 
 # Identity: sign-in, 2FA, tokens, activation, permissions, security headers

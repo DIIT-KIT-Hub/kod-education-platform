@@ -138,7 +138,7 @@ public static class RenameChat                                   // ODC.Modules.
   (`-p:` is not passed through `dotnet ef`). Check `dotnet ef migrations has-pending-model-changes … --context <X>` for
   both after moving or renaming entities: the snapshot names entity types by their full CLR name.
 - EF Core: filter before projecting into a record; .NET calls (`Texts.T`, `StoredText.Display`) only in the final
-  projection. The InMemory test provider does not catch untranslatable queries — check them against PostgreSQL.
+  projection. The tests run every query on PostgreSQL: a query that cannot be translated fails its test.
 - Secrets at rest go through Data Protection (application `ODC`, purposes `ODC.*`); keys live in the database and are
   protected by a certificate (required in production; `DataProtection:PreviousCertificates` during a rotation) or,
   elsewhere, DPAPI. Identity changes go through `UserManager` (validators, security stamp); never write `PasswordHash`. Accounts are created without a password (`IIdentityService.CreateAsync`), resets remove it.

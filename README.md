@@ -71,7 +71,7 @@ src/
                         → features (auth, documents, news, structure, profile, admin, help…)
                         → app (маршрути, захист сторінок, оболонка).
 tests/
-├─ ODC.UnitTests        Доменні правила, сценарії через увесь конвеєр (EF Core InMemory і PostgreSQL), доменні події,
+├─ ODC.UnitTests        Доменні правила, сценарії через увесь конвеєр (на PostgreSQL), доменні події,
 │                       архітектурні правила (посилання проєктів, межі модулів, захист кінцевих точок), JWT, активація,
 │                       outbox, контракти API, переклади.
 └─ ODC.IntegrationTests Увесь застосунок через HTTP на тимчасовій базі PostgreSQL: вхід з автентифікатором, активація,
@@ -240,7 +240,7 @@ tests/
 
 Запит до іншої організації — з префіксом її коду: `/o/{code}/api/v1/…` (наприклад, `/o/fund/api/v1/documents`); без префікса — перша організація користувача. Ідентифікатор з іншої організації відповідає `404`.
 
-Таблицю нижче генерує тест `ApiReferenceTests` з кінцевих точок застосунку, тож вона не розходиться з кодом; після зміни API перепишіть її: `ODC_UPDATE_DOCS=1 dotnet test tests/ODC.UnitTests -c Lead --no-build -- --filter-class ODC.UnitTests.Web.ApiReferenceTests`. Позначка «без входу» — метод доступний і без входу.
+Таблицю нижче генерує тест `ApiReferenceTests` з кінцевих точок застосунку, тож вона не розходиться з кодом; після зміни API перепишіть її: `ODC_UPDATE_DOCS=1 dotnet test tests/ODC.UnitTests -c Lead --no-build -- --filter-class ODC.UnitTests.Architecture.ApiReferenceTests`. Позначка «без входу» — метод доступний і без входу.
 
 <!-- api-table:start -->
 
@@ -512,7 +512,7 @@ dotnet test tests/ODC.IntegrationTests -c Release --no-build   # ~63 тести,
 cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test
 ```
 
-- Тести документів, ротації токенів, активації, чатів і всі інтеграційні тести працюють на справжньому **PostgreSQL**. Сервер береться з `ODC_TEST_DATABASE` (рядок підключення) або з user-secrets `ODC.Web` (`ConnectionStrings:Database`); тести створюють власні бази (`odc_tests_*`, `odc_it_*`) і видаляють їх після себе, тож дані розробника не зачіпаються. Обліковому запису потрібні `CREATEDB` і `CREATEROLE` (інтеграційні тести створюють бази й ролі організацій), тесту резервної копії — `pg_dump` / `pg_restore` (`ODC_TEST_PG_TOOLS` або найновіша встановлена версія PostgreSQL).
+- Усі тести, що працюють з базою, юніт і інтеграційні, працюють на справжньому **PostgreSQL**. Сервер береться з `ODC_TEST_DATABASE` (рядок підключення) або з user-secrets `ODC.Web` (`ConnectionStrings:Database`); тести працюють лише у власних базах, тож дані розробника не зачіпаються: інтеграційні створюють `odc_it_*` і видаляють їх після себе, юніт-тести тримають між запусками пул баз `odc_tests_<n>` (`_org`) і перебудовують їх лише після зміни моделей (прибрати — видалити бази `odc_tests_*`). Обліковому запису потрібні `CREATEDB` і `CREATEROLE` (інтеграційні тести створюють бази й ролі організацій), тесту резервної копії — `pg_dump` / `pg_restore` (`ODC_TEST_PG_TOOLS` або найновіша встановлена версія PostgreSQL).
 - Без сервера ці тести локально пропускаються, а на сервері збірки (`CI=true`) — падають.
 - **CI** (`.github/workflows/ci.yml`; push у `develop`, pull request-и): збірка Release із заблокованими залежностями, перевірка, що моделі відповідають міграціям, модульні й інтеграційні тести на PostgreSQL 18 з мінімальним покриттям, вразливі пакети NuGet, перевірки й збірка клієнта з `pnpm audit`, CodeQL. Як робити зміни — `CONTRIBUTING.md`, безпека — `SECURITY.md` і `docs/threat-model.md`.
 

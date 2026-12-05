@@ -264,9 +264,7 @@ internal sealed partial class SmtpEmailSender(
         // One statement claims the due rows for a lease (no transaction held while the mail server answers): another
         // instance skips them, and a crash in the middle makes them due again only after the lease.
         var leased = now + Lease;
-        var due = await (master.Database.IsRelational()
-            ? master.OutboxEmails.FromSql($"UPDATE email_outbox SET next_attempt_at = {leased} WHERE id IN (SELECT id FROM email_outbox WHERE failed_at IS NULL AND next_attempt_at <= {now} ORDER BY created_at LIMIT {BatchSize} FOR UPDATE SKIP LOCKED) RETURNING *")
-            : master.OutboxEmails.Where(e => e.FailedAt == null && e.NextAttemptAt <= now).OrderBy(static e => e.CreatedAt).Take(BatchSize))
+        var due = await master.OutboxEmails.FromSql($"UPDATE email_outbox SET next_attempt_at = {leased} WHERE id IN (SELECT id FROM email_outbox WHERE failed_at IS NULL AND next_attempt_at <= {now} ORDER BY created_at LIMIT {BatchSize} FOR UPDATE SKIP LOCKED) RETURNING *")
             .ToListAsync(cancellationToken);
         if (due.Count == 0)
         {
@@ -407,11 +405,6 @@ internal sealed partial class SmtpEmailSender(
         _cleared = now;
         await using var scope = scopes.CreateAsyncScope();
         var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
-        if (!master.Database.IsRelational())
-        {
-            return;
-        }
-
         var before = now - FailedKept;
         await master.OutboxEmails.Where(e => e.FailedAt != null && e.FailedAt < before).ExecuteDeleteAsync(cancellationToken);
     }

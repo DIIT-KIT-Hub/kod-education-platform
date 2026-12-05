@@ -68,7 +68,7 @@
 | `Application/Documents/DocumentAccessTests` | хто бачить документ, розділи реєстру, фільтри, файли, підписанти, головна | лишити | PostgreSQL, змістовні перевірки | Modules/Documents |
 | `Application/Documents/DocumentLifecycleTests` | реєстрація, файли, маршрут, зміни, відправлення, архів, видалення | лишити | PostgreSQL, стан файлів і подій | Modules/Documents |
 | `Application/Documents/DocumentSigningTests` | черга, послідовний маршрут, накопичувальні підписи, формати, відмова, анулювання, сповіщення | лишити | PostgreSQL, ключові правила | Modules/Documents |
-| `Application/KyivTimeTests` | початок київського дня | лишити | один тест; додати перехід на літній/зимовий час | Platform |
+| `Application/KyivTimeTests` | початок київського дня | лишити | межі переходу на літній/зимовий час уже перевірено | Platform |
 | `Application/NewsDiscussionTests` | реакції, дерево, порядок, плейсхолдери, сторінки, права, вимкнене обговорення, зображення | перенести + виправити | InMemory (пагінація гілок); межа глибини (мутант M2 вижив) | Modules/Communication |
 | `Application/NotificationTests` | відповідь автору коментаря, згортання чату, читання й видалення лише отримувачем | перенести | InMemory | Modules/Notifications |
 | `Application/Profile/ProfileTests` | профіль, зміна імен/e-mail/телефону, коди відновлення, вихід з інших пристроїв, фото | перенести | InMemory | Modules/Identity |
@@ -105,7 +105,7 @@
 | `Web/ApiContractTests` | атрибути валідації на параметрах конструктора | лишити | — | Architecture |
 | `Web/ApiReferenceTests` | таблиця REST API у README збігається з кінцевими точками | лишити | — | Architecture |
 | `Web/EndpointHelpersTests` | Result → HTTP, antiforgery-фільтр, файли форм, схеми enum | лишити | — | Platform |
-| `Web/LocalizationTests` | англійський переклад кожного тексту, культура | лишити | — | Architecture |
+| `Web/LocalizationTests` | англійський переклад кожного тексту, культура | виправити | `Language_codes_are_normalized` дублює ширший тест мови зі `SharedRulesTests`: видалити | Architecture |
 | `Web/OpenApiSnapshotTests` | (тимчасовий запис OpenAPI для порівняння до/після переїзду) | видалити | без перевірок; не в git | — |
 | `Web/RealtimeTests` | SignalR: джерело з'єднання, сигнал набору, повідомлення чатів і сповіщень | лишити | — | Host |
 | `Web/Security/SecurityTests` | CSP і заголовки, `no-store`, фото обов'язкове, problem details, політики дозволів | лишити | — | Platform |

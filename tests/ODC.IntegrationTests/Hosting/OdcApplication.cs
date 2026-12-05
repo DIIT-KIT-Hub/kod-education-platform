@@ -12,7 +12,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
-using ODC.IntegrationTests.Clients;
 using ODC.Modules.Documents.Signing;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Shared.Email;
