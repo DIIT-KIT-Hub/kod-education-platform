@@ -1,3 +1,4 @@
+import { reportEndedSignIn } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
 
 /**
@@ -33,13 +34,25 @@ export function fileNameOf(header: string | null): string | null {
  */
 export async function downloadFile(url: string, fallbackName: string): Promise<string> {
     const response = await fetch(url, { credentials: "same-origin" });
+    reportEndedSignIn(response, new URL(url, window.location.href).pathname);
     if (!response.ok) {
         const body: unknown = await response.json().catch(() => undefined);
         await unwrap(Promise.resolve({ error: body, response }));
     }
 
     const name = fileNameOf(response.headers.get("Content-Disposition")) ?? fallbackName;
-    const href = URL.createObjectURL(await response.blob());
+    saveBlob(await response.blob(), name);
+    return name;
+}
+
+/**
+ * Hands content to the browser to save through a temporary link. The object address is made only now and let go
+ * soon after, so nothing holds the content once the download started.
+ * @param blob The content.
+ * @param name The file name.
+ */
+export function saveBlob(blob: Blob, name: string): void {
+    const href = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = href;
     link.download = name;
@@ -49,5 +62,4 @@ export async function downloadFile(url: string, fallbackName: string): Promise<s
     link.remove();
     // The browser reads the object address when the download starts; let it go a little later.
     setTimeout(() => URL.revokeObjectURL(href), 60_000);
-    return name;
 }

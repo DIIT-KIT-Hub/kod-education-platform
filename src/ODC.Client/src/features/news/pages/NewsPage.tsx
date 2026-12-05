@@ -19,7 +19,7 @@ import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonCards } from "@/shared/ui/Skeleton";
 import { OrganizationLink } from "@/shared/ui/OrganizationLink";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
-import { newsListQuery } from "../api";
+import { newsListQuery } from "@/features/news/api";
 import styles from "./news.module.css";
 
 /** The categories, in the order of the tabs. */

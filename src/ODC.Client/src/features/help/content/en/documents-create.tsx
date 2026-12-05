@@ -1,5 +1,5 @@
-import documentsNewImage from "../../images/en/documents-new.webp";
-import { Figure, Ref, Steps, Ui } from "../../components/Manual";
+import documentsNewImage from "@/features/help/images/en/documents-new.webp";
+import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-create" (English).

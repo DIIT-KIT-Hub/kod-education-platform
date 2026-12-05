@@ -1,4 +1,4 @@
-import { Ui } from "../../components/Manual";
+import { Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "chats-delete" (English).

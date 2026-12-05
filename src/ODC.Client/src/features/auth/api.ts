@@ -1,4 +1,5 @@
 import { api } from "@/shared/api/client";
+import { toFormData } from "@/shared/api/formData";
 import { unwrap } from "@/shared/api/problem";
 import type { ImageCrop } from "@/shared/ui/PhotoPicker";
 
@@ -38,14 +39,8 @@ export const activationApi = {
  * @returns The identifier of the stored photo.
  */
 export function uploadPhoto(file: File, crop: ImageCrop | null): Promise<string> {
-    const form = new FormData();
-    form.append("file", file);
-    if (crop) {
-        form.append("cropLeft", String(crop.left));
-        form.append("cropTop", String(crop.top));
-        form.append("cropWidth", String(crop.width));
-        form.append("cropHeight", String(crop.height));
-    }
-
-    return unwrap(api.PUT("/api/v1/profile/photo", { body: {}, bodySerializer: () => form }));
+    const square = crop
+        ? { cropLeft: String(crop.left), cropTop: String(crop.top), cropWidth: String(crop.width), cropHeight: String(crop.height) }
+        : {};
+    return unwrap(api.PUT("/api/v1/profile/photo", { body: { file, ...square }, bodySerializer: toFormData }));
 }

@@ -1,4 +1,4 @@
-import { Faq, Ref, Ui } from "../../components/Manual";
+import { Faq, Ref, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "faq-common" (English).

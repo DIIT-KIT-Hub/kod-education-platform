@@ -18,7 +18,7 @@
     place-items: center;
     width: 3rem;
     height: 3.5rem;
-    border: 1.5px solid var(--ds-color-border-strong);
+    border: 1.5px solid var(--ds-color-border-field);
     border-radius: var(--ds-radius-md);
     background: var(--ds-color-surface);
     font-family: var(--ds-font-mono);

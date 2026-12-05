@@ -239,6 +239,8 @@ export function PhotoPicker({ onChange, disabled }: PhotoPickerProps) {
                 // Hidden with visibility, not display: the frame must keep its size while the preview loads, or place()
                 // measures 0 and the photo is scaled to nothing (with an empty crop sent to the server).
                 <div className={styles.stage} data-ready={ready}>
+                    {/* The frame is moved with the pointer or the arrow keys (onKeyDown). */}
+                    {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- see above */}
                     <div
                         ref={frame}
                         className={styles.frame}

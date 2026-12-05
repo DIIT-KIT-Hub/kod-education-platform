@@ -9,7 +9,7 @@ import { BrandMark } from "@/shared/ui/Brand";
 import { Button } from "@/shared/ui/Button";
 import { Icon } from "@/shared/ui/Icon";
 import { ThemeToggle } from "@/shared/ui/ThemeToggle";
-import { helpPermissionsQuery } from "../api";
+import { helpPermissionsQuery } from "@/features/help/api";
 import styles from "./HelpLayout.module.css";
 import { HelpNav } from "./HelpNav";
 import { HelpSearch } from "./HelpSearch";

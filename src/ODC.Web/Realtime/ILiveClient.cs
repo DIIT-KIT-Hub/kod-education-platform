@@ -5,19 +5,12 @@ using ODC.Web.Shared.Models;
 namespace ODC.Web.Realtime;
 
 /// <summary>
-/// The messages <see cref="LiveHub"/> sends to the pages. News signals only tell that something changed (the page loads
-/// it through the REST API); chat messages carry the message itself, so it appears at once — it goes only to the
-/// members the server read from the database.
+/// The messages <see cref="LiveHub"/> sends to the pages: chat messages carry the message itself, so it appears at once
+/// — it goes only to the members the server read from the database —, notifications carry the unread count. The news
+/// discussion has no live updates: pages read it through the REST API.
 /// </summary>
 public interface ILiveClient
 {
-    /// <summary>
-    /// The reactions or comments of an article changed.
-    /// </summary>
-    /// <param name="articleId">The article.</param>
-    /// <returns>A task that completes when the message is sent.</returns>
-    Task NewsDiscussionChanged(Guid articleId);
-
     /// <summary>
     /// A new message in a chat of the user.
     /// </summary>

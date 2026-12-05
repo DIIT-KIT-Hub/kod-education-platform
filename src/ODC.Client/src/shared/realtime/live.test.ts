@@ -1,0 +1,302 @@
+import { renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/** The states of a hub connection the module reads. */
+const State = { Disconnected: "Disconnected", Connecting: "Connecting", Connected: "Connected" } as const;
+
+/**
+ * A hub connection driven by the test: `start` waits until the test lets it finish, and the test plays the server's
+ * reconnects and closes through the callbacks the module registered.
+ */
+class FakeHub {
+    state: string = State.Disconnected;
+    readonly handlers = new Map<string, Set<(...args: unknown[]) => void>>();
+    readonly invoked: { method: string; args: unknown[] }[] = [];
+    starts = 0;
+    stops = 0;
+    reconnected: () => void = () => undefined;
+    closed: () => void = () => undefined;
+    private release: (() => void) | null = null;
+    private failNext = false;
+
+    /**
+     * Starts the connection; resolves when the test calls `finishStart`.
+     * @returns The start.
+     */
+    start(): Promise<void> {
+        this.starts++;
+        this.state = State.Connecting;
+        if (this.failNext) {
+            this.failNext = false;
+            this.state = State.Disconnected;
+            return Promise.reject(new Error("refused"));
+        }
+
+        return new Promise((resolve) => {
+            this.release = () => {
+                this.state = State.Connected;
+                resolve();
+            };
+        });
+    }
+
+    /** Lets the pending start finish. */
+    finishStart(): void {
+        this.release?.();
+        this.release = null;
+    }
+
+    /** Makes the next start fail. */
+    refuseNextStart(): void {
+        this.failNext = true;
+    }
+
+    /**
+     * Stops the connection.
+     * @returns The stop.
+     */
+    stop(): Promise<void> {
+        this.stops++;
+        this.state = State.Disconnected;
+        return Promise.resolve();
+    }
+
+    /**
+     * Listens to a message.
+     * @param message The message.
+     * @param handler The handler.
+     */
+    on(message: string, handler: (...args: unknown[]) => void): void {
+        const set = this.handlers.get(message) ?? new Set();
+        set.add(handler);
+        this.handlers.set(message, set);
+    }
+
+    /**
+     * Stops listening.
+     * @param message The message.
+     * @param handler The handler.
+     */
+    off(message: string, handler: (...args: unknown[]) => void): void {
+        this.handlers.get(message)?.delete(handler);
+    }
+
+    /**
+     * Calls a hub method.
+     * @param method The method.
+     * @param args The arguments.
+     * @returns The answer.
+     */
+    invoke(method: string, ...args: unknown[]): Promise<boolean> {
+        this.invoked.push({ method, args });
+        return Promise.resolve(true);
+    }
+
+    /**
+     * Sends a hub method without an answer.
+     * @param method The method.
+     * @param args The arguments.
+     * @returns The send.
+     */
+    send(method: string, ...args: unknown[]): Promise<void> {
+        this.invoked.push({ method, args });
+        return Promise.resolve();
+    }
+
+    /**
+     * Delivers a server message to the listeners.
+     * @param message The message.
+     * @param args Its arguments.
+     */
+    emit(message: string, ...args: unknown[]): void {
+        this.handlers.get(message)?.forEach((handler) => handler(...args));
+    }
+
+    /** @param callback Called while reconnecting. */
+    onreconnecting(callback: () => void): void {
+        void callback;
+    }
+
+    /** @param callback Called after an automatic reconnect. */
+    onreconnected(callback: () => void): void {
+        this.reconnected = callback;
+    }
+
+    /** @param callback Called when the connection closed. */
+    onclose(callback: () => void): void {
+        this.closed = callback;
+    }
+}
+
+const hubs: FakeHub[] = [];
+
+vi.mock("@microsoft/signalr", () => ({
+    HubConnectionState: State,
+    LogLevel: { Warning: 3, Error: 4 },
+    HubConnectionBuilder: class {
+        /** @returns The builder. */
+        withUrl(): this {
+            return this;
+        }
+
+        /** @returns The builder. */
+        withAutomaticReconnect(): this {
+            return this;
+        }
+
+        /** @returns The builder. */
+        configureLogging(): this {
+            return this;
+        }
+
+        /** @returns A new fake connection. */
+        build(): FakeHub {
+            const hub = new FakeHub();
+            hubs.push(hub);
+            return hub;
+        }
+    },
+}));
+
+/**
+ * The connection the module built.
+ * @returns The connection.
+ */
+function firstHub(): FakeHub {
+    const hub = hubs[0];
+    if (!hub) {
+        throw new Error("The module built no connection.");
+    }
+
+    return hub;
+}
+
+/**
+ * The module afresh (its connection and groups are module state).
+ * @returns The module.
+ */
+async function freshLive(): Promise<typeof import("./live")> {
+    vi.resetModules();
+    return import("./live");
+}
+
+/**
+ * Lets pending promise callbacks run.
+ * @returns A task.
+ */
+async function settle(): Promise<void> {
+    for (let i = 0; i < 50; i++) {
+        await Promise.resolve();
+    }
+}
+
+beforeEach(() => {
+    hubs.length = 0;
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+});
+
+describe("the live connection", () => {
+    it("starts once for every listener, delivers messages and stops listening on unmount", async () => {
+        const live = await freshLive();
+        const first = vi.fn();
+        const second = vi.fn();
+        const one = renderHook(() => live.useLiveEvent("NotificationReceived", first));
+        const two = renderHook(() => live.useLiveEvent("NotificationReceived", second));
+
+        expect(hubs).toHaveLength(1);
+        const hub = firstHub();
+        hub.finishStart();
+        await settle();
+        expect(hub.starts).toBe(1);
+
+        hub.emit("NotificationReceived", { id: 1 }, 3);
+        expect(first).toHaveBeenCalledWith({ id: 1 }, 3);
+        expect(second).toHaveBeenCalledWith({ id: 1 }, 3);
+
+        one.unmount();
+        hub.emit("NotificationReceived", { id: 2 }, 4);
+        expect(first).toHaveBeenCalledTimes(1);
+        expect(second).toHaveBeenCalledTimes(2);
+        two.unmount();
+    });
+
+    it("tells the pages to catch up after a reconnect", async () => {
+        const live = await freshLive();
+        const caughtUp = vi.fn();
+        renderHook(() => live.useLiveEvent("ChatMessageAdded", () => undefined, caughtUp));
+        const hub = firstHub();
+        hub.finishStart();
+        await settle();
+        expect(caughtUp).not.toHaveBeenCalled();
+
+        hub.reconnected();
+        await settle();
+        expect(caughtUp).toHaveBeenCalledTimes(1);
+    });
+
+    it("starts again after the server closed the connection, also after a refused start, and catches up", async () => {
+        vi.useFakeTimers();
+        const live = await freshLive();
+        const caughtUp = vi.fn();
+        renderHook(() => live.useLiveEvent("ChatMessageAdded", () => undefined, caughtUp));
+        const hub = firstHub();
+        hub.finishStart();
+        await settle();
+
+        // The access token expired: the server closes; the first restart is refused, the next one (after a growing
+        // pause: the connection had just come up) is let through.
+        hub.state = State.Disconnected;
+        hub.refuseNextStart();
+        hub.closed();
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(hub.starts).toBe(3);
+        hub.finishStart();
+        await settle();
+        expect(caughtUp).toHaveBeenCalledTimes(1);
+    });
+
+    it("lets a page that starts listening during a restart wait for that start instead of starting another", async () => {
+        vi.useFakeTimers();
+        const live = await freshLive();
+        renderHook(() => live.useLiveEvent("ChatMessageAdded", () => undefined));
+        const hub = firstHub();
+        hub.finishStart();
+        await settle();
+
+        hub.state = State.Disconnected;
+        hub.closed();
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(hub.starts).toBe(2);
+
+        // The restart is still connecting when another page begins to listen: it shares that start.
+        const later = vi.fn();
+        renderHook(() => live.useLiveEvent("NotificationReceived", later));
+        await settle();
+        hub.finishStart();
+        await settle();
+        expect(hub.starts).toBe(2);
+        hub.emit("NotificationReceived", { id: 1 });
+        expect(later).toHaveBeenCalledWith({ id: 1 });
+    });
+
+    it("sends lossy signals only while connected and stops on sign-out", async () => {
+        const live = await freshLive();
+        renderHook(() => live.useLiveEvent("ChatTyping", () => undefined));
+        const hub = firstHub();
+        live.sendLive("Typing", "c1");
+        expect(hub.invoked).toEqual([]);
+
+        hub.finishStart();
+        await settle();
+        live.sendLive("Typing", "c1");
+        expect(hub.invoked).toEqual([{ method: "Typing", args: ["c1"] }]);
+
+        await live.disconnectLive();
+        expect(hub.stops).toBe(1);
+        live.sendLive("Typing", "c1");
+        expect(hub.invoked).toHaveLength(1);
+    });
+});

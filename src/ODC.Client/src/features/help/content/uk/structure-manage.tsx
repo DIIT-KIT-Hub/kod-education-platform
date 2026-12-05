@@ -1,5 +1,5 @@
-import adminUnitsImage from "../../images/uk/admin-units.webp";
-import { Figure, Ref, Steps, Ui } from "../../components/Manual";
+import adminUnitsImage from "@/features/help/images/uk/admin-units.webp";
+import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "structure-manage" (Ukrainian).

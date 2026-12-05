@@ -1,6 +1,6 @@
 import { Bell } from "lucide-react";
 import { Icon } from "@/shared/ui/Icon";
-import { Ref, Table } from "../../components/Manual";
+import { Ref, Table } from "@/features/help/components/Manual";
 
 /**
  * The manual page "notifications-kinds" (Ukrainian).

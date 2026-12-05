@@ -1,6 +1,6 @@
-import newsListImage from "../../images/en/news-list.webp";
-import newsArticleImage from "../../images/en/news-article.webp";
-import { Figure, Ui } from "../../components/Manual";
+import newsListImage from "@/features/help/images/en/news-list.webp";
+import newsArticleImage from "@/features/help/images/en/news-article.webp";
+import { Figure, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "news-read" (English).

@@ -31,9 +31,8 @@ public static class EditNewsComment
     /// <param name="db">The database context.</param>
     /// <param name="currentUser">The current user.</param>
     /// <param name="access">The discussion rights.</param>
-    /// <param name="events">Tells the open pages of the article.</param>
     /// <param name="timeProvider">The clock.</param>
-    internal sealed class Handler(OrganizationDbContext db, ICurrentUser currentUser, DiscussionAccess access, INewsDiscussionEvents events, TimeProvider timeProvider)
+    internal sealed class Handler(OrganizationDbContext db, ICurrentUser currentUser, DiscussionAccess access, TimeProvider timeProvider)
         : IRequestHandler<Command, Result>
     {
         /// <inheritdoc />
@@ -55,7 +54,6 @@ public static class EditNewsComment
             {
                 comment.Edit(request.Body, timeProvider.GetUtcNow());
                 await db.SaveChangesAsync(cancellationToken);
-                events.Publish(comment.ArticleId);
                 return Result.Success();
             });
         }

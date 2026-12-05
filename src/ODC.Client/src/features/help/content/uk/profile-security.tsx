@@ -1,5 +1,5 @@
-import profileSecurityImage from "../../images/uk/profile-security.webp";
-import { Figure, Ref, Steps, Ui } from "../../components/Manual";
+import profileSecurityImage from "@/features/help/images/uk/profile-security.webp";
+import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "profile-security" (Ukrainian).

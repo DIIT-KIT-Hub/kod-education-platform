@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { sendLive } from "@/shared/realtime/fakeLive";
 import { renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
-import { chatId, makeFile, makeMessage, makeMessagePage, me } from "../testing";
+import { chatId, makeFile, makeMessage, makeMessagePage, me } from "@/features/chats/testing";
 import { Composer } from "./Composer";
 
 vi.mock("@/shared/realtime/live", () => import("@/shared/realtime/fakeLive"));
@@ -52,8 +52,8 @@ describe("Composer", () => {
         await waitFor(() => expect(calls).toHaveLength(1));
         const form = calls[0]?.body as FormData;
         // A simulated click in happy-dom sometimes lands before the paragraph and leaves an empty one first.
-        expect(form.get("Body")).toMatch(/^(<p><\/p>)?<p>Привіт, колего<\/p>$/);
-        expect(form.get("ClientId")).toMatch(/^[0-9a-f-]{36}$/);
+        expect(form.get("body")).toMatch(/^(<p><\/p>)?<p>Привіт, колего<\/p>$/);
+        expect(form.get("clientId")).toMatch(/^[0-9a-f-]{36}$/);
         expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
         await waitFor(() => expect(editor()).toHaveTextContent(""));
     });
@@ -79,9 +79,9 @@ describe("Composer", () => {
         await waitFor(() => expect(calls).toHaveLength(1));
         const form = calls[0]?.body as FormData;
         // The empty body may be dropped by the test multipart parser; either way there is no text.
-        expect(form.get("Body") ?? "").toBe("");
+        expect(form.get("body") ?? "").toBe("");
         // An ASCII name: the test multipart parser reads non-ASCII file names as Latin-1.
-        expect((form.getAll("Files") as File[]).map((file) => file.name)).toEqual(["act.pdf"]);
+        expect((form.getAll("files") as File[]).map((file) => file.name)).toEqual(["act.pdf"]);
     });
 
     it("removes a picked file", async () => {

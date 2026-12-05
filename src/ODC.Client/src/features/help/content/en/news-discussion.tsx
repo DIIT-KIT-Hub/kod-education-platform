@@ -1,4 +1,4 @@
-import { Ui } from "../../components/Manual";
+import { Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "news-discussion" (English).
@@ -8,8 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                Reactions and comments are below the text of a post. New comments and reactions of other readers appear without reloading
-                the page.
+                Reactions and comments are below the text of a post. What other readers wrote while the page is open shows after{" "}
+                <Ui>Reload</Ui> above the comments or when you come back to the tab; your own comments and reactions appear at once.
             </p>
             <ul>
                 <li>
@@ -19,9 +19,10 @@ export function Content() {
                     reacted to the same way.
                 </li>
                 <li>
-                    <strong>Comment.</strong> Type in the “Write a comment…” field (up to 2,000 characters) and click <Ui>Send</Ui> (or
-                    press Ctrl+Enter). Comments are shown as threads, 10 per page; choose the order in <Ui>Comment order</Ui>: <Ui>Best</Ui>{" "}
-                    (more reactions and replies), <Ui>Newest</Ui> or <Ui>Oldest</Ui>.
+                    <strong>Comment.</strong> Type in the “Write a comment…” field under the discussion (up to 2,000 characters) and click{" "}
+                    <Ui>Send</Ui> (or press Ctrl+Enter). Comments are shown as threads, 10 per page, in the order they were written: a new
+                    one comes last and the page goes to it. Choose another order in <Ui>Comment order</Ui>: <Ui>Oldest</Ui> (the default),{" "}
+                    <Ui>Newest</Ui> or <Ui>Best</Ui> (more reactions and replies).
                 </li>
                 <li>
                     <strong>Reply.</strong> <Ui>Reply</Ui> under any comment opens a reply field — the reply goes under that very comment,

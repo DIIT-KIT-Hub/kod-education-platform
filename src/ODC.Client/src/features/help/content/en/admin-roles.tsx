@@ -1,8 +1,8 @@
 import { TriangleAlert } from "lucide-react";
 import { Alert } from "@/shared/ui/Alert";
-import { Code, Figure, Steps, Ui } from "../../components/Manual";
-import adminRolesImage from "../../images/en/admin-roles.webp";
-import adminRoleEditImage from "../../images/en/admin-role-edit.webp";
+import { Code, Figure, Steps, Ui } from "@/features/help/components/Manual";
+import adminRolesImage from "@/features/help/images/en/admin-roles.webp";
+import adminRoleEditImage from "@/features/help/images/en/admin-role-edit.webp";
 
 /**
  * The manual page "admin-roles" (English).

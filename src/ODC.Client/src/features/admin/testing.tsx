@@ -146,7 +146,7 @@ export function makeCatalog(): Schemas["PermissionDefinition"][] {
         { code: "documents.view", module: "Documents", title: "Перегляд документів", description: "Відкривати документи." },
         { code: "documents.create", module: "Documents", title: "Створення документів", description: "Реєструвати нові." },
         { code: "users.view", module: "Users", title: "Перегляд користувачів", description: "Бачити облікові записи." },
-        { code: "users.manage", module: "Users", title: null, description: null },
+        { code: "users.manage", module: "Users" },
     ];
 }
 

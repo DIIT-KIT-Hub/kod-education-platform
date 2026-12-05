@@ -1,5 +1,5 @@
-import loginImage from "../../images/uk/login.webp";
-import { Figure, Steps, Ui } from "../../components/Manual";
+import loginImage from "@/features/help/images/uk/login.webp";
+import { Figure, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "account-sign-in" (Ukrainian).

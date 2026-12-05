@@ -100,6 +100,8 @@ export function ReactionBar({ summary, canReact, onReact, compact }: ReactionBar
                         {!compact && summary.counts.length === 0 && <span>{t`Реакція`}</span>}
                     </button>
                     {open && (
+                        // The menu's reactions are buttons; the menu itself only closes on Escape.
+                        // eslint-disable-next-line jsx-a11y/interactive-supports-focus -- see above
                         <span
                             className={styles.menu}
                             role="menu"

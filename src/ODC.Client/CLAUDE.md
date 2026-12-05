@@ -10,8 +10,8 @@ pnpm dev                    # vite build --watch --mode development; reload the 
 pnpm typecheck && pnpm lint && pnpm test && pnpm build    # build = production, fails on a missing English text
 pnpm format                 # Prettier (4 spaces from .editorconfig); format only the files you changed
 pnpm i18n:extract           # after changing texts; then fill every English msgstr in src/locales/en/messages.po
-pnpm api:types              # regenerate src/shared/api/schema.d.ts from a running server (script points at 7180;
-                            # for another port run its command with that URL)
+pnpm api:types [url]        # regenerate src/shared/api/schema.d.ts from a running server's /openapi/v1.json
+                            # (scripts/api-types.mjs; 7180 by default; uploads are typed as Blob)
 ```
 
 A development build (`npx vite build --mode development`) does not fail on missing translations — useful while
@@ -38,7 +38,11 @@ Add libraries only for real infrastructure, never for trivial cases.
 bulletproof-react, enforced by `no-restricted-imports` in `eslint.config.js`: `src/shared` (api, i18n, lib, realtime,
 session, signing, styles, ui) ← `src/features/<feature>` (api, components, pages; a feature never imports another
 feature) ← `src/app` (router, guards, layout, query client). Cross-feature state (the auth context, permissions) lives
-in `shared/session`.
+in `shared/session`. Imports across folders use `@/` (`./x` only for a sibling): every override of the rule repeats
+`aliasAcrossFolders`, since an override replaces the rule's options. The lint also runs `jsx-a11y` (recommended;
+`no-autofocus` off) and type-aware rules (floating and misused promises, `await` of a non-promise, needless casts); a
+deliberate exception (a backdrop click that Escape already covers, a grid whose days take the focus) is an
+`eslint-disable-next-line` with the reason on the line above.
 
 `features/auth`: `LoginPage`, `TwoFactorPage`, `RecoveryPage`, `SetupAuthenticatorPage` (re-enrolment after an
 authenticator reset), `ActivationPage` (the activation wizard), `PhotoPage`, `ChangePasswordPage` (voluntary, from
@@ -84,9 +88,11 @@ there is none, `GET login/pending` (password already set → the authenticator s
   (`@keyframes settle`) are fine. Global selectors on `<html>` state: `:global([data-sidebar="collapsed"]) .x`.
   Inverse surfaces set `data-inverse`, buttons read it for the ink colours.
 - **Data**: `shared/api/client.ts` (`api`, typed by `schema.d.ts`) adds `X-CSRF-TOKEN` to state-changing requests and
-  reports 401s; `unwrap()` turns a failed call into `ApiError(status, code, detail, path)` (`detail` is already
-  translated, empty without a problem body); `describeError(error, fallback)` for messages. The JWTs stay in HttpOnly
-  cookies — scripts never see them.
+  reports 401s (`reportEndedSignIn`, also used by `downloadFile`); multipart bodies are typed by the schema and sent
+  with `bodySerializer: toFormData` (`shared/api/formData.ts`: lists once per item, files with their names, empty values
+  left out; the server binds the names regardless of case), never `body: {} as never`; `unwrap()` turns a failed
+  call into `ApiError(status, code, detail, path)` (`detail` is already translated, empty without a problem body);
+  `describeError(error, fallback)` for messages. The JWTs stay in HttpOnly cookies — scripts never see them.
 - **Failed loads are toasts, never blocks on the page.** The query cache (`createQueryCache` in
   `shared/api/loadErrors.ts`, used by the app and by `createTestQueryClient`) shows every query that still fails after
   its retries as an error toast: the server's message, else "could not reach the server" (network) or "could not load
@@ -101,13 +107,20 @@ there is none, `GET login/pending` (password already set → the authenticator s
   answer with `file(name)` (`test/server.ts`) and record saved files with `captureDownloads()` (`test/downloads.ts`).
 - **Session**: `authContextQuery` (`GET /api/v1/auth/context`: language, antiforgery token, user with permissions) is
   loaded by the root route. The antiforgery token is bound to the identity, so **after every sign-in, sign-out,
-  password, photo or language change call `reloadAuthContext(queryClient)`**. Guards in `app/guards.ts`
+  password, photo or language change call `reloadAuthContext(queryClient)`**. Before signing in and after signing out
+  (the menu, the photo step, a 401 that ended the sign-in in `main.tsx`, handled once for a burst of them) call
+  `forgetSignedOut(queryClient)`: every query but the auth context and the remembered last page go, so the next person
+  in the tab never sees the previous one's data (chat threads never go stale on their own). The `returnUrl` of a guard
+  is the route without the organization's prefix (`returnPathOf`), which the router adds back. Guards in `app/guards.ts`
   (`requireReadyUser`: signed in with a photo; `requireUser`, `requireAnonymous`, `requireActivation`;
   `requirePermission(a, b, …)` lets a route through with any of the permissions, `adminPermissions` for `/admin`).
   Return addresses go through `safeReturnUrl`.
 - **Forms**: react-hook-form + `zodResolver`; build the zod schema inside the component with `t` so its messages are
   translated; `<Field>` gives the control its id / `aria-describedby` / `aria-invalid` through a render prop.
-- **Pages** set the document title with `<DocumentTitle>` or `<PageHeader>` (React hoists `<title>`).
+- **Pages** set the document title with `<DocumentTitle>` or `<PageHeader>` (React hoists `<title>`). A new page (another
+  pathname) takes the focus to `#main` unless the page focused a field itself (`AppShell`); a dialog names itself by
+  its title and description (`aria-labelledby`/`aria-describedby` in `Dialog`) and closes on a backdrop click only when
+  the press also started there.
 - Global UI services are module stores read with `useSyncExternalStore`: `toast(text, { tone })` (`success` by
   default, `error`, `warning`, `info`; a top-layer popover, so it shows above modal dialogs), `await confirm({...})`,
   `await confirmWithOption({..., option})` (a check box such as "also delete for…"; null when cancelled).
@@ -169,13 +182,17 @@ there is none, `GET login/pending` (password already set → the authenticator s
     - Update both languages when a feature changes. `contents.test.ts` checks unique ids, chapter order, that every
       `<Ref>` points to a topic and the `h2`-only structure; `help.test.tsx` covers the layout, navigation and search.
 - Texts: Lingui with Ukrainian source texts — ``t`Зберегти` `` / `<Trans>` from `@lingui/react/macro`, ``msg`…` `` for
-  module-level descriptors, `msg({ message, context })` for the same word with different meanings. Dates in Kyiv time
+  module-level descriptors, `msg({ message, context })` for the same word with different meanings. A number followed by
+  a noun goes through `<Plural value one few many other>` (Ukrainian has all four forms, English one/other); a
+  "label: {n}" text needs none. Dates in Kyiv time
   through `shared/i18n/format.ts`, enum names through `shared/i18n/display.ts`.
 - TypeScript: JSDoc on every exported and inner function, component and props member; function components, named
   exports, `@/` imports across folders.
 
 ## Design system
 
+- Contrast: `--ds-color-text-subtle` keeps at least 4.5:1 on the background and surfaces, `--ds-color-border-field`
+  (text fields, code boxes) at least 3:1 — check a new token in both themes.
 - Monochrome Diia-like style, Manrope (fonts in `shared/styles/fonts`), Lucide icons (`lucide-react` through `<Icon>`).
 - Buttons and button-like controls have the "ink" hover: a `::before` fill of the theme's contrast colour fades in
   (opacity, `--ds-hover-duration`/`--ds-hover-ease`; compose `ink` from `shared/styles/ink.module.css`). Hover shadows

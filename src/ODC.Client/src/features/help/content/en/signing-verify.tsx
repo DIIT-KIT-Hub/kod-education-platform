@@ -1,5 +1,5 @@
-import signingVerifyImage from "../../images/en/signing-verify.webp";
-import { Code, Figure, Steps, Ui } from "../../components/Manual";
+import signingVerifyImage from "@/features/help/images/en/signing-verify.webp";
+import { Code, Figure, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "signing-verify" (English).

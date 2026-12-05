@@ -1,6 +1,6 @@
-import adminOrganizationImage from "../../images/uk/admin-organization.webp";
-import adminOrganizationsImage from "../../images/uk/admin-organizations.webp";
-import { Access, Figure, Ref, Steps, Ui, Warning } from "../../components/Manual";
+import adminOrganizationImage from "@/features/help/images/uk/admin-organization.webp";
+import adminOrganizationsImage from "@/features/help/images/uk/admin-organizations.webp";
+import { Access, Figure, Ref, Steps, Ui, Warning } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-organizations" (Ukrainian).

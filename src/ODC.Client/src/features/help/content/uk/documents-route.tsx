@@ -1,4 +1,4 @@
-import { Steps, Ui } from "../../components/Manual";
+import { Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-route" (Ukrainian).

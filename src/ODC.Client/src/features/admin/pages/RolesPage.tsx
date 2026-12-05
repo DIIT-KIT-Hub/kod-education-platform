@@ -9,8 +9,8 @@ import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
-import { roleListQuery } from "../api";
-import { useListParams } from "../components/useListParams";
+import { roleListQuery } from "@/features/admin/api";
+import { useListParams } from "@/features/admin/components/useListParams";
 import styles from "./admin.module.css";
 
 /**

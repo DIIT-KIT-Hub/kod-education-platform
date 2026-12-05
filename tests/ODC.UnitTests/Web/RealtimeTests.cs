@@ -7,7 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using ODC.Web.Features.Chats;
 using ODC.Web.Features.Chats.Domain;
-using ODC.Web.Features.News.Discussion;
 using ODC.Web.Features.Notifications;
 using ODC.Web.Features.Notifications.Domain;
 using ODC.Web.Infrastructure.Identity;
@@ -67,32 +66,6 @@ public sealed class RealtimeTests
         await Hub(context).OnConnectedAsync();
 
         Assert.True(context.Aborted);
-    }
-
-    [Fact]
-    public async Task A_reader_of_the_article_joins_its_discussion_group_and_leaves_it()
-    {
-        var article = Guid.NewGuid();
-        var hub = Hub(Caller(Permissions.News.View), canRead: true);
-
-        Assert.True(await hub.JoinNewsDiscussion(article));
-        await hub.LeaveNewsDiscussion(article);
-
-        Assert.Equal([$"+ conn-1 news:{article:N}", $"- conn-1 news:{article:N}"], _groups);
-    }
-
-    [Fact]
-    public async Task A_user_who_cannot_read_the_article_is_not_added()
-    {
-        Assert.False(await Hub(Caller(Permissions.News.View), canRead: false).JoinNewsDiscussion(Guid.NewGuid()));
-        Assert.Empty(_groups);
-    }
-
-    [Fact]
-    public async Task A_user_without_news_access_is_not_added_even_if_the_article_is_readable()
-    {
-        Assert.False(await Hub(Caller(Permissions.Chats.Use), canRead: true).JoinNewsDiscussion(Guid.NewGuid()));
-        Assert.Empty(_groups);
     }
 
     [Fact]
@@ -186,23 +159,12 @@ public sealed class RealtimeTests
     }
 
     [Fact]
-    public void A_discussion_change_goes_to_the_article_group()
-    {
-        var article = Guid.NewGuid();
-
-        new LiveNewsDiscussionEvents(Context(), NullLogger<LiveNewsDiscussionEvents>.Instance).Publish(article);
-
-        Assert.Equal([$"group news:{article:N}: NewsDiscussionChanged({article})"], _sent);
-    }
-
-    [Fact]
     public void A_failing_connection_never_fails_the_request_that_made_the_change()
     {
         var hub = Context(fail: true);
 
         new LiveChatEvents(hub, NullLogger<LiveChatEvents>.Instance).MessageAdded([Guid.NewGuid()], Message(Guid.NewGuid()));
         new LiveNotificationEvents(hub, NullLogger<LiveNotificationEvents>.Instance).Changed(Guid.NewGuid(), 1);
-        new LiveNewsDiscussionEvents(hub, NullLogger<LiveNewsDiscussionEvents>.Instance).Publish(Guid.NewGuid());
 
         Assert.Empty(_sent);
     }
@@ -239,12 +201,10 @@ public sealed class RealtimeTests
     /// The hub for a connection.
     /// </summary>
     /// <param name="context">The connection.</param>
-    /// <param name="canRead">Whether the user may read the discussion asked about.</param>
     /// <param name="members">The members of the chat asked about (null: the user is not a member).</param>
     /// <returns>The hub.</returns>
-    private LiveHub Hub(FakeCallerContext context, bool canRead = false, IReadOnlyList<Guid>? members = null)
+    private LiveHub Hub(FakeCallerContext context, IReadOnlyList<Guid>? members = null)
         => new(new ServiceCollection()
-            .AddSingleton<IRequestHandler<CanReadNewsDiscussion.Query, bool>>(new Answer<CanReadNewsDiscussion.Query, bool>(canRead))
             .AddSingleton<IRequestHandler<GetChatMemberIds.Query, IReadOnlyList<Guid>?>>(new Answer<GetChatMemberIds.Query, IReadOnlyList<Guid>?>(members))
             .BuildServiceProvider())
         {
@@ -428,9 +388,6 @@ public sealed class RealtimeTests
     /// <param name="fail">Whether every call fails.</param>
     private sealed class RecordingClient(List<string> log, string target, bool fail) : ILiveClient
     {
-        /// <inheritdoc />
-        public Task NewsDiscussionChanged(Guid articleId) => Record($"NewsDiscussionChanged({articleId})");
-
         /// <inheritdoc />
         public Task ChatMessageAdded(ChatMessageDto message) => Record($"ChatMessageAdded({message.Id})");
 

@@ -1,5 +1,5 @@
-import documentsRejectImage from "../../images/en/documents-reject.webp";
-import { Figure, Steps, Ui } from "../../components/Manual";
+import documentsRejectImage from "@/features/help/images/en/documents-reject.webp";
+import { Figure, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-reject" (English).

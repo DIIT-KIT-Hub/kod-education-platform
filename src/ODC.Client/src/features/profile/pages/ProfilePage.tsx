@@ -27,8 +27,8 @@ import { Segmented } from "@/shared/ui/Segmented";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { profileApi, profileKeys, profileQuery } from "../api";
-import { ProfileTabs } from "../components/ProfileTabs";
+import { profileApi, profileKeys, profileQuery } from "@/features/profile/api";
+import { ProfileTabs } from "@/features/profile/components/ProfileTabs";
 import styles from "./profile.module.css";
 
 /**

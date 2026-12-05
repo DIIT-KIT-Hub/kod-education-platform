@@ -59,6 +59,23 @@ public sealed class NewsDiscussionTests : IDisposable
     }
 
     [Fact]
+    public async Task Threads_of_equal_weight_read_in_the_order_they_were_written()
+    {
+        var article = _world.News("Новина", _world.A);
+        var reader = _world.As(_world.EmployeeB);
+        for (var i = 1; i <= 3; i++)
+        {
+            (await reader.SendAsync(new CommentOnNews.Command(article.Id, null, $"Гілка {i}"))).Ok();
+        }
+
+        var best = (await reader.SendAsync(new GetNewsDiscussion.Query(article.Id, 1, 10, CommentSort.Best))).Ok();
+        var oldest = (await reader.SendAsync(new GetNewsDiscussion.Query(article.Id, 1, 10, CommentSort.Oldest))).Ok();
+
+        Assert.Equal(["Гілка 1", "Гілка 2", "Гілка 3"], best.Comments.Select(static c => c.Body));
+        Assert.Equal(["Гілка 1", "Гілка 2", "Гілка 3"], oldest.Comments.Select(static c => c.Body));
+    }
+
+    [Fact]
     public async Task A_deleted_comment_keeps_its_branch_and_goes_away_with_the_last_reply()
     {
         var article = _world.News("Новина", _world.A);

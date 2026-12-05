@@ -128,9 +128,13 @@ describe("SearchInput", () => {
         render(<SearchInput value="" onSearch={onSearch} placeholder="Пошук" />);
 
         fireEvent.change(screen.getByRole("searchbox", { name: "Пошук" }), { target: { value: "  наказ " } });
-        act(() => vi.advanceTimersByTime(300));
+        act(() => {
+            vi.advanceTimersByTime(300);
+        });
         expect(onSearch).not.toHaveBeenCalled();
-        act(() => vi.advanceTimersByTime(100));
+        act(() => {
+            vi.advanceTimersByTime(100);
+        });
 
         expect(onSearch).toHaveBeenCalledExactlyOnceWith("наказ");
     });
@@ -151,12 +155,16 @@ describe("SearchInput", () => {
         const onSearch = vi.fn();
         const { rerender } = render(<SearchInput value="акт" onSearch={onSearch} placeholder="Пошук" />);
 
-        act(() => vi.advanceTimersByTime(1000));
+        act(() => {
+            vi.advanceTimersByTime(1000);
+        });
         expect(onSearch).not.toHaveBeenCalled();
         rerender(<SearchInput value="наказ" onSearch={onSearch} placeholder="Пошук" />);
 
         expect(screen.getByRole("searchbox", { name: "Пошук" })).toHaveValue("наказ");
-        act(() => vi.advanceTimersByTime(1000));
+        act(() => {
+            vi.advanceTimersByTime(1000);
+        });
         expect(onSearch).not.toHaveBeenCalled();
     });
 });

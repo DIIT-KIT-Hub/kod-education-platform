@@ -1,5 +1,5 @@
-import adminUnitTypesImage from "../../images/en/admin-unit-types.webp";
-import { Figure, Ui } from "../../components/Manual";
+import adminUnitTypesImage from "@/features/help/images/en/admin-unit-types.webp";
+import { Figure, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "structure-types" (English).

@@ -1,4 +1,4 @@
-import { Table, Ui } from "../../components/Manual";
+import { Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "news-formatting" (English).

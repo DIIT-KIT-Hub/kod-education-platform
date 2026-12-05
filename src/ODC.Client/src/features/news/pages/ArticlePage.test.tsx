@@ -1,13 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
-import { emitLive } from "@/shared/realtime/fakeLive";
+import { describe, expect, it } from "vitest";
 import { makeUserRef, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { mockApi, problem, type RecordedRequest } from "@/test/server";
-import { makeArticle, makeComment, makeDiscussion } from "../testing";
+import { makeArticle, makeComment, makeDiscussion } from "@/features/news/testing";
 import { ArticlePage } from "./ArticlePage";
-
-vi.mock("@/shared/realtime/live", () => import("@/shared/realtime/fakeLive"));
 
 /** The article id of the fixtures. */
 const articleId = makeArticle().id;
@@ -89,7 +86,7 @@ describe("Discussion", () => {
         const { user, calls } = renderArticle();
 
         expect(await screen.findByText("Коментарів ще немає. Будьте першими!")).toBeInTheDocument();
-        expect(lastQuery(calls)).toEqual({ page: "1", pageSize: "10", sort: "Best" });
+        expect(lastQuery(calls)).toEqual({ page: "1", pageSize: "10", sort: "Oldest" });
         const box = screen.getByRole("textbox", { name: "Новий коментар" });
         await user.type(box, "  Чудова новина  ");
         await user.click(screen.getByRole("button", { name: "Надіслати" }));
@@ -210,14 +207,15 @@ describe("Discussion", () => {
         expect(screen.queryByRole("textbox", { name: "Новий коментар" })).not.toBeInTheDocument();
     });
 
-    it("reloads the discussion when someone else changes it", async () => {
-        const { calls } = renderArticle();
+    it("shows what others wrote meanwhile when the reader refreshes the discussion", async () => {
+        const { user } = renderArticle();
         await screen.findByText("Коментарів ще немає. Будьте першими!");
-        const before = calls.length;
+        const later = makeComment({ body: "Написав інший читач" });
+        mockApi("get", "/api/v1/news/{articleId}/discussion", makeDiscussion({ comments: [later] }));
 
-        emitLive("NewsDiscussionChanged", articleId);
+        await user.click(screen.getByRole("button", { name: "Оновити" }));
 
-        await waitFor(() => expect(calls.length).toBeGreaterThan(before));
+        expect(await screen.findByText("Написав інший читач")).toBeInTheDocument();
     });
 
     it("shows the server's message when the comments cannot be loaded", async () => {

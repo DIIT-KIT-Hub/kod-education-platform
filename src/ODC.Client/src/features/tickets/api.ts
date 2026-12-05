@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
+import { toFormData } from "@/shared/api/formData";
 import { unwrap } from "@/shared/api/problem";
 import type { TicketCategory, TicketPriority, TicketStatus } from "@/shared/api/schema";
 
@@ -115,15 +116,19 @@ export const ticketApi = {
      * @param ticket The request.
      * @returns The new request.
      */
-    submit: (ticket: NewTicket) => {
-        const form = new FormData();
-        form.append("Category", ticket.category);
-        form.append("Priority", ticket.priority);
-        form.append("Subject", ticket.subject);
-        form.append("Description", ticket.description);
-        ticket.files.forEach((file) => form.append("Files", file, file.name));
-        return unwrap(api.POST("/api/v1/tickets", { body: {} as never, bodySerializer: () => form }));
-    },
+    submit: (ticket: NewTicket) =>
+        unwrap(
+            api.POST("/api/v1/tickets", {
+                body: {
+                    category: ticket.category,
+                    priority: ticket.priority,
+                    subject: ticket.subject,
+                    description: ticket.description,
+                    files: [...ticket.files],
+                },
+                bodySerializer: toFormData,
+            }),
+        ),
 
     /**
      * Writes a message in a request.
@@ -132,14 +137,14 @@ export const ticketApi = {
      * @param files The attached files.
      * @returns Resolves when saved.
      */
-    comment: (id: string, body: string, files: readonly File[]) => {
-        const form = new FormData();
-        form.append("Body", body);
-        files.forEach((file) => form.append("Files", file, file.name));
-        return unwrap(
-            api.POST("/api/v1/tickets/{id}/messages", { params: { path: { id } }, body: {} as never, bodySerializer: () => form }),
-        );
-    },
+    comment: (id: string, body: string, files: readonly File[]) =>
+        unwrap(
+            api.POST("/api/v1/tickets/{id}/messages", {
+                params: { path: { id } },
+                body: { body, files: [...files] },
+                bodySerializer: toFormData,
+            }),
+        ),
 
     /**
      * Changes the state of a request.

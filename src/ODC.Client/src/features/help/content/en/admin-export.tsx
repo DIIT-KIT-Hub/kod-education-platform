@@ -1,4 +1,4 @@
-import { Code, Ui } from "../../components/Manual";
+import { Code, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-export" (English).

@@ -28,6 +28,17 @@ export function rememberPage(page: LastPage): void {
 }
 
 /**
+ * Forgets the last page (the sign-in ended: the next person in this tab starts from the home page).
+ */
+export function forgetLastPage(): void {
+    try {
+        sessionStorage.removeItem(storageKey);
+    } catch {
+        // Storage may be disabled: there is nothing to forget then.
+    }
+}
+
+/**
  * The last page of the cabinet the user saw in this tab.
  * @returns The page; the home page when none is known.
  */

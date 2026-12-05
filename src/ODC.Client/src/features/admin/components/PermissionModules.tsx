@@ -4,7 +4,7 @@ import type { AppModule, PermissionDefinition } from "@/shared/api/schema";
 import { moduleNames } from "@/shared/i18n/display";
 import { moduleIcons } from "@/shared/lib/moduleIcons";
 import { Icon } from "@/shared/ui/Icon";
-import styles from "../pages/admin.module.css";
+import styles from "@/features/admin/pages/admin.module.css";
 
 /**
  * Props of {@link PermissionModules}.

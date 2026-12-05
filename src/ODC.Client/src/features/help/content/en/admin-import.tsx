@@ -1,5 +1,5 @@
-import adminImportImage from "../../images/en/admin-import.webp";
-import { Figure, Ref, Steps, Table, Ui } from "../../components/Manual";
+import adminImportImage from "@/features/help/images/en/admin-import.webp";
+import { Figure, Ref, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-import" (English).

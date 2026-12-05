@@ -49,11 +49,11 @@ describe("NewTicketPage", () => {
         expect(await screen.findByText("Звернення надіслано")).toBeInTheDocument();
         expect(await navigatedTo()).toBe("/requests/ticket-7");
         const form = calls[0]?.body as FormData;
-        expect(form.get("Category")).toBe("Access");
-        expect(form.get("Priority")).toBe("High");
-        expect(form.get("Subject")).toBe("Немає доступу до реєстру");
-        expect(form.get("Description")).toBe("Після входу розділ «Документи» порожній.");
-        expect((form.getAll("Files") as File[]).map((file) => file.name)).toEqual(["screen.png"]);
+        expect(form.get("category")).toBe("Access");
+        expect(form.get("priority")).toBe("High");
+        expect(form.get("subject")).toBe("Немає доступу до реєстру");
+        expect(form.get("description")).toBe("Після входу розділ «Документи» порожній.");
+        expect((form.getAll("files") as File[]).map((file) => file.name)).toEqual(["screen.png"]);
         expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
     });
 

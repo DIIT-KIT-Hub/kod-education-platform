@@ -54,8 +54,8 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { Textarea } from "@/shared/ui/Textarea";
 import { Timeline, TimelineItem, type TimelineState } from "@/shared/ui/Timeline";
 import { toast } from "@/shared/ui/Toast";
-import { documentKeys, documentQuery, documentsApi } from "../api";
-import { DocumentStatusBadge } from "../components/DocumentStatusBadge";
+import { documentKeys, documentQuery, documentsApi } from "@/features/documents/api";
+import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
 import styles from "./documents.module.css";
 
 /**

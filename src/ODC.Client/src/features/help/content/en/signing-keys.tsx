@@ -1,6 +1,6 @@
 import { Info } from "lucide-react";
 import { Alert } from "@/shared/ui/Alert";
-import { Code, Table, Ui } from "../../components/Manual";
+import { Code, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "signing-keys" (English).

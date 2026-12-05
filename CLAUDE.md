@@ -413,13 +413,18 @@ e-mail is configured.
   loads one page of threads with their whole branches in two queries and builds the tree in memory (`ReplyTo` names the
   author answered, `ReplyCount` counts the branch). A deleted comment stays a placeholder while replies remain and goes
   away with the last one; nobody can answer it. The client draws branches with fold lines, shows 5 replies then "more",
-  opens branches deeper than 6 on their own, pages threads (`?comments=`) and sorts them (Best / Newest / Oldest).
+  opens branches deeper than 6 on their own, pages threads (`?comments=`) and sorts them (Oldest — the default: the
+  order they were written —, Newest, Best; equal weight in Best keeps the writing order). It is plain REST with no live
+  updates: «Оновити» above the threads and a return to the tab (`refetchOnWindowFocus`) read it again, an own comment or
+  reaction shows at once, and a new thread takes the reader to the last page and scrolls to it. The form is under the
+  threads.
 - **Real time: SignalR** (`Realtime/LiveHub` at `/api/v1/live`, `[Authorize]`, own-origin connections only,
   `CloseOnAuthenticationExpiration`: a connection closes when its access token expires and the client reconnects with a
   fresh one, so a revoked sign-in stops receiving within minutes). One connection per client (`shared/realtime/live.ts`:
-  `useLiveEvent` for user-addressed messages, `useLiveGroup` for groups; it reconnects forever and backs off when
-  connections drop right after connecting). Every change goes through REST (antiforgery, validation); the only client →
-  hub call is `Typing`. News: `INewsDiscussionEvents` → the article group gets a signal, the page reloads through REST.
+  `useLiveEvent` for user-addressed messages, no groups; every caller waits for the same start, and it reconnects
+  forever and backs off when connections drop right after connecting). Every change goes through REST (antiforgery,
+  validation); the only client → hub call is `Typing`. SignalR is for chats and notifications only: the news
+  discussion has none (above).
   Chats: `IChatEvents` → `LiveChatEvents` → `Clients.Users(members)` (`SubjectUserIdProvider` maps connections to the
   token subject) with the full `ChatMessageDto`; the members are read from the database for every change, never from
   SignalR groups. Hub JSON uses the API conventions (enums as names). With several servers add a SignalR backplane

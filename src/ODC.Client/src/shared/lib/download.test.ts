@@ -1,5 +1,6 @@
 import { HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
+import { onUnauthorized } from "@/shared/api/client";
 import { ApiError } from "@/shared/api/problem";
 import { captureDownloads } from "@/test/downloads";
 import { file, mockApi, problem } from "@/test/server";
@@ -67,5 +68,17 @@ describe("downloadFile", () => {
         mockApi("get", "/api/v1/user-exports", 502);
 
         await expect(downloadFile("/api/v1/user-exports", "users.csv")).rejects.toMatchObject({ status: 502, detail: "" });
+    });
+
+    it("reports a sign-in that ended, like every call of the API client", async () => {
+        captureDownloads();
+        mockApi("get", "/api/v1/user-exports", 401);
+        let ended = 0;
+        const stop = onUnauthorized(() => ended++);
+
+        await expect(downloadFile("/api/v1/user-exports", "users.csv")).rejects.toMatchObject({ status: 401 });
+        stop();
+
+        expect(ended).toBe(1);
     });
 });

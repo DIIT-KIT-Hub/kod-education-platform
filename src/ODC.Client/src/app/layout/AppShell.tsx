@@ -44,12 +44,29 @@ export function AppShell() {
     const drawer = useRef<HTMLDivElement>(null);
     const [tip, setTip] = useState<RailTip | null>(null);
     const location = useLocation();
+    const main = useRef<HTMLElement>(null);
+    const shownPath = useRef(location.pathname);
 
     // The manual has its own layout; its "back to the cabinet" button returns to the page the user left (with the
     // filters of a list, which live in the history state).
     useEffect(() => {
         rememberPage({ path: location.pathname + location.search + location.hash, state: location.state });
     }, [location]);
+
+    // A new page takes the focus to its content (WCAG 2.4.3), so a keyboard or screen reader user goes on from the
+    // page's start instead of the menu link they used; a field the page focused itself keeps it. A change of the view
+    // of a list (search, filters, paging: the history state) is no new page.
+    useEffect(() => {
+        if (shownPath.current === location.pathname) {
+            return;
+        }
+
+        shownPath.current = location.pathname;
+        const content = main.current;
+        if (content && !content.contains(document.activeElement)) {
+            content.focus({ preventScroll: true });
+        }
+    }, [location.pathname]);
 
     /**
      * Shows the name of a menu entry next to its icon while the sidebar is a rail. The tooltip is fixed to the viewport,
@@ -163,7 +180,7 @@ export function AppShell() {
                 {/* Inside the shell: next to the sidebar it reads the sidebar's current width. */}
                 <NotificationPanel />
 
-                <main id="main" className={styles.main} tabIndex={-1}>
+                <main id="main" ref={main} className={styles.main} tabIndex={-1}>
                     <div className={styles.page}>
                         <OrganizationSwitcher />
                         <Outlet />

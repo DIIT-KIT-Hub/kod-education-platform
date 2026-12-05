@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { makePage } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem, type RecordedRequest } from "@/test/server";
-import { makeArticle, makeNewsItem } from "../testing";
+import { makeArticle, makeNewsItem } from "@/features/news/testing";
 import { NewsEditorPage } from "./NewsEditorPage";
 import { NewsManagePage } from "./NewsManagePage";
 

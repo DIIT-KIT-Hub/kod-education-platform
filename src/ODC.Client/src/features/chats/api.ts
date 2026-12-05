@@ -1,5 +1,6 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
+import { toFormData } from "@/shared/api/formData";
 import { unwrap } from "@/shared/api/problem";
 import type { ChatDetails, ChatMessageDto, ChatSummary, ReactionKind } from "@/shared/api/schema";
 
@@ -25,6 +26,12 @@ export interface ChatThread {
  * The number of messages loaded at a time.
  */
 const pageSize = 50;
+
+/**
+ * Live messages that arrived while the first page of their conversation was loading (the page may have been read
+ * before they were written), by chat; the load merges them.
+ */
+const arrivedWhileLoading = new Map<string, ChatMessageDto[]>();
 
 /**
  * The keys of the chat queries.
@@ -67,11 +74,11 @@ export function chatQuery(chatId: string) {
 export function threadQuery(chatId: string) {
     return queryOptions({
         queryKey: chatKeys.thread(chatId),
-        queryFn: async ({ signal }): Promise<ChatThread> => {
+        queryFn: async ({ signal, client }): Promise<ChatThread> => {
             const page = await unwrap(
                 api.GET("/api/v1/chats/{id}/messages", { signal, params: { path: { id: chatId }, query: { limit: pageSize } } }),
             );
-            return { messages: page.messages, hasOlder: page.hasMore };
+            return withoutLoss(client, chatId, { messages: page.messages, hasOlder: page.hasMore });
         },
         // Live messages keep it current; a reconnect catches up.
         staleTime: Infinity,
@@ -91,6 +98,34 @@ export function peopleQuery(term: string) {
         enabled: term.trim().length >= 2,
         staleTime: 30_000,
     });
+}
+
+/**
+ * Keeps what a fresh page of a conversation does not hold yet: the messages being sent from this page and the live
+ * messages newer than the page (from the thread already loaded or from those that arrived while it loaded), so loading
+ * the conversation again never drops them.
+ * @param queryClient The query client.
+ * @param chatId The chat.
+ * @param fresh The page just loaded.
+ * @returns The thread to keep.
+ */
+function withoutLoss(queryClient: QueryClient, chatId: string, fresh: ChatThread): ChatThread {
+    const newest = fresh.messages.at(-1)?.sequence ?? 0;
+    const current = queryClient.getQueryData<ChatThread>(chatKeys.thread(chatId))?.messages ?? [];
+    const early = arrivedWhileLoading.get(chatId) ?? [];
+    arrivedWhileLoading.delete(chatId);
+    const kept = [...current, ...early].filter((m: ChatMessage) => m.pending || m.sequence > newest);
+    if (kept.length === 0) {
+        return fresh;
+    }
+
+    const merged = mergeMessages(fresh, kept);
+    if (gapAfter(merged) !== null) {
+        // Messages are missing between the page and a live one: fetched once the thread is in the cache.
+        setTimeout(() => void catchUp(queryClient, chatId).catch(() => undefined), 0);
+    }
+
+    return merged;
 }
 
 /**
@@ -197,6 +232,11 @@ export function receiveMessage(queryClient: QueryClient, message: ChatMessageDto
     const key = chatKeys.thread(message.chatId);
     const thread = queryClient.getQueryData<ChatThread>(key);
     if (!thread) {
+        // The conversation is loading: its page may have been read before this message was written.
+        if (queryClient.getQueryState(key)?.fetchStatus === "fetching") {
+            arrivedWhileLoading.set(message.chatId, [...(arrivedWhileLoading.get(message.chatId) ?? []), message].slice(-pageSize));
+        }
+
         return;
     }
 
@@ -371,12 +411,12 @@ export const chatApi = {
      * @returns The saved message.
      */
     send: (chatId: string, clientId: string, body: string, files: readonly File[]) => {
-        const form = new FormData();
-        form.append("ClientId", clientId);
-        form.append("Body", body);
-        files.forEach((file) => form.append("Files", file, file.name));
         return unwrap(
-            api.POST("/api/v1/chats/{id}/messages", { params: { path: { id: chatId } }, body: {} as never, bodySerializer: () => form }),
+            api.POST("/api/v1/chats/{id}/messages", {
+                params: { path: { id: chatId } },
+                body: { clientId, body, files: [...files] },
+                bodySerializer: toFormData,
+            }),
         );
     },
 

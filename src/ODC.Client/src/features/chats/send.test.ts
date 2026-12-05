@@ -59,7 +59,7 @@ describe("sendDraft", () => {
             [2, false],
         ]);
         expect(queryClient.getQueryData<ChatSummary[]>(chatKeys.list)?.[0]).toMatchObject({ lastSequence: 2, unreadCount: 0 });
-        expect((calls[0]?.body as FormData).get("ClientId")).toBe("client-1");
+        expect((calls[0]?.body as FormData).get("clientId")).toBe("client-1");
         expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
     });
 
@@ -93,7 +93,7 @@ describe("sendDraft", () => {
         fail = false;
         await sendDraft(queryClient, chatId, meRef, draft());
 
-        expect(calls.map((c) => (c.body as FormData).get("ClientId"))).toEqual(["client-1", "client-1"]);
+        expect(calls.map((c) => (c.body as FormData).get("clientId"))).toEqual(["client-1", "client-1"]);
         expect(threadOf(queryClient)?.messages.map((m) => m.sequence)).toEqual([1, 2]);
     });
 

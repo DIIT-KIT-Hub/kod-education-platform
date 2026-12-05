@@ -16,8 +16,8 @@ import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
-import { documentListQuery, type DocumentFilters } from "../api";
-import { DocumentStatusBadge } from "../components/DocumentStatusBadge";
+import { documentListQuery, type DocumentFilters } from "@/features/documents/api";
+import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
 import styles from "./documents.module.css";
 
 /** The sections of the registry. */

@@ -469,6 +469,37 @@ describe("chat queries", () => {
         expect(messages[0]?.query.get("limit")).toBe("50");
     });
 
+    it("keeps a live message that arrived while the first page was loading", async () => {
+        const queryClient = createTestQueryClient();
+        let answer: (response: Response) => void = () => undefined;
+        const calls = mockApi("get", "/api/v1/chats/{id}/messages", () => new Promise<Response>((resolve) => (answer = resolve)));
+
+        const loading = queryClient.fetchQuery(threadQuery(chatId));
+        await expect.poll(() => calls).toHaveLength(1);
+        receiveMessage(queryClient, makeMessage(3));
+        receiveMessage(queryClient, makeMessage(2));
+        answer(json(makeMessagePage([makeMessage(1), makeMessage(2)])));
+
+        expect(numbers(await loading)).toEqual([1, 2, 3]);
+    });
+
+    it("keeps messages being sent and live ones newer than the page when the conversation loads again", async () => {
+        const queryClient = createTestQueryClient();
+        queryClient.setQueryData<ChatThread>(chatKeys.thread(chatId), {
+            messages: [makeMessage(1), makeMessage(2), makeMessage(4), pendingMessage("a")],
+            hasOlder: false,
+        });
+        const calls = mockApi("get", "/api/v1/chats/{id}/messages", (request) =>
+            json(request.query.get("after") ? makeMessagePage([makeMessage(3)]) : makeMessagePage([makeMessage(1), makeMessage(2)])),
+        );
+
+        await queryClient.fetchQuery({ ...threadQuery(chatId), staleTime: 0 });
+
+        // Message 4 came live, 3 is missing between the page and it: fetched right after.
+        await expect.poll(() => numbers(threadOf(queryClient))).toEqual([1, 2, 3, 4, "a"]);
+        expect(calls.at(-1)?.query.get("after")).toBe("2");
+    });
+
     it("searches people only from two characters", async () => {
         const queryClient = createTestQueryClient();
         const calls = mockApi("get", "/api/v1/chats/people", []);
@@ -540,9 +571,9 @@ describe("chatApi", () => {
         await chatApi.send(chatId, "client-1", "<p>Привіт</p>", [file]);
 
         const form = calls[0]?.body as FormData;
-        expect(form.get("ClientId")).toBe("client-1");
-        expect(form.get("Body")).toBe("<p>Привіт</p>");
-        expect((form.getAll("Files")[0] as File).name).toBe("report.pdf");
+        expect(form.get("clientId")).toBe("client-1");
+        expect(form.get("body")).toBe("<p>Привіт</p>");
+        expect((form.getAll("files")[0] as File).name).toBe("report.pdf");
         expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
     });
 

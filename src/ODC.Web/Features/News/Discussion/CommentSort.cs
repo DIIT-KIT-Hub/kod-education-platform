@@ -6,7 +6,7 @@ namespace ODC.Web.Features.News.Discussion;
 public enum CommentSort
 {
     /// <summary>
-    /// The threads with the most reactions and replies first, then the newest.
+    /// The threads with the most reactions and replies first, then in the order they were written.
     /// </summary>
     Best,
 

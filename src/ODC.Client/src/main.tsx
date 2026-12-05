@@ -8,19 +8,34 @@ import { queryClient } from "@/app/queryClient";
 import { onUnauthorized } from "@/shared/api/client";
 import { activateLocale, i18n } from "@/shared/i18n/i18n";
 import { disconnectLive } from "@/shared/realtime/live";
-import { reloadAuthContext } from "@/shared/session/session";
+import { forgetSignedOut, reloadAuthContext } from "@/shared/session/session";
 
 // The source language first, so even a failed start shows translated texts; the start context then switches to the
 // user's language before the first page renders.
 await activateLocale("uk");
 
-// The sign-in ended while the application was open (signed out elsewhere, blocked, expired): back to the sign-in page.
+/**
+ * Whether an ended sign-in is being handled (the parallel requests of a page all answer 401 at once).
+ */
+let signingOut = false;
+
+// The sign-in ended while the application was open (signed out elsewhere, blocked, expired): the data of that person
+// leaves the cache — the next one in this tab must not see it — and the page goes back to the sign-in. The router's
+// location is the route without the organization's prefix, which the router adds again.
 onUnauthorized(() => {
+    if (signingOut) {
+        return;
+    }
+
+    signingOut = true;
     void disconnectLive();
-    void reloadAuthContext(queryClient).then(() => {
-        const { pathname, search } = router.state.location;
-        void router.navigate(`/account/login?returnUrl=${encodeURIComponent(pathname + search)}`, { replace: true });
-    });
+    const { pathname, search } = router.state.location;
+    forgetSignedOut(queryClient);
+    void reloadAuthContext(queryClient)
+        .then(() => router.navigate(`/account/login?returnUrl=${encodeURIComponent(pathname + search)}`, { replace: true }))
+        .finally(() => {
+            signingOut = false;
+        });
 });
 
 const container = document.getElementById("root");

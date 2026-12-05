@@ -1,4 +1,4 @@
-import { Code, Table } from "../../components/Manual";
+import { Code, Table } from "@/features/help/components/Manual";
 
 /**
  * The manual page "signing-formats" (English).

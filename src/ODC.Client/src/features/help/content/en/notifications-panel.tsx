@@ -1,8 +1,8 @@
 import { Bell, CheckCheck, Trash2 } from "lucide-react";
 import { Icon } from "@/shared/ui/Icon";
-import { Figure, Ui } from "../../components/Manual";
-import notificationsPanelImage from "../../images/en/notifications-panel.webp";
-import notificationsPageImage from "../../images/en/notifications-page.webp";
+import { Figure, Ui } from "@/features/help/components/Manual";
+import notificationsPanelImage from "@/features/help/images/en/notifications-panel.webp";
+import notificationsPageImage from "@/features/help/images/en/notifications-page.webp";
 
 /**
  * The manual page "notifications-panel" (English).

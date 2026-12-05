@@ -1,5 +1,5 @@
-import chatsImage from "../../images/en/chats.webp";
-import { Figure, Steps, Ui } from "../../components/Manual";
+import chatsImage from "@/features/help/images/en/chats.webp";
+import { Figure, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "chats-start" (English).

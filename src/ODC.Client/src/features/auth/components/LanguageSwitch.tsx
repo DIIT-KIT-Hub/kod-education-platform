@@ -7,7 +7,7 @@ import { localeNames, locales } from "@/shared/i18n/i18n";
 import { reloadAuthContext } from "@/shared/session/session";
 import { Button } from "@/shared/ui/Button";
 import { toast } from "@/shared/ui/Toast";
-import { authApi } from "../api";
+import { authApi } from "@/features/auth/api";
 
 /**
  * Switches the interface language: saved in the profile of a signed-in user and remembered in this browser. The new

@@ -293,6 +293,8 @@ export function Select({ options, value, onChange, onBlur, ref, placeholder, com
             <div ref={panel} id={listId} className={styles.panel} popover="manual" role="listbox" hidden={!open}>
                 {open &&
                     options.map((option, index) => (
+                        // The keyboard moves through the options from the button (aria-activedescendant).
+                        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus -- see above
                         <div
                             key={option.value}
                             id={`${listId}-${index}`}

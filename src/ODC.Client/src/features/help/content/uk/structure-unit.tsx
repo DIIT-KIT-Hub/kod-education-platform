@@ -1,6 +1,6 @@
 import { Badge } from "@/shared/ui/Badge";
-import { Figure, Ui } from "../../components/Manual";
-import structureUnitImage from "../../images/uk/structure-unit.webp";
+import { Figure, Ui } from "@/features/help/components/Manual";
+import structureUnitImage from "@/features/help/images/uk/structure-unit.webp";
 
 /**
  * The manual page "structure-unit" (Ukrainian).

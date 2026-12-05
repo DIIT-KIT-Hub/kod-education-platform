@@ -1,4 +1,4 @@
-import { Ref, Steps, Table, Ui } from "../../components/Manual";
+import { Ref, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-author" (Ukrainian).

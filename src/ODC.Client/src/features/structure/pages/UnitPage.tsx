@@ -18,7 +18,7 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonPage, SkeletonTable } from "@/shared/ui/Skeleton";
-import { unitQuery, unitStaffQuery } from "../api";
+import { unitQuery, unitStaffQuery } from "@/features/structure/api";
 import styles from "./structure.module.css";
 
 /**

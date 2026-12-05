@@ -3,7 +3,19 @@ import { describe, expect, it, vi } from "vitest";
 import { noteTyping } from "@/features/chats/typing";
 import { renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
-import { chatId, maria, makeDetails, makeMember, makeMessage, makeMessagePage, makeSummary, me, meRef, olena, petro } from "../testing";
+import {
+    chatId,
+    maria,
+    makeDetails,
+    makeMember,
+    makeMessage,
+    makeMessagePage,
+    makeSummary,
+    me,
+    meRef,
+    olena,
+    petro,
+} from "@/features/chats/testing";
 import { ChatsPage } from "./ChatsPage";
 
 vi.mock("@/shared/realtime/live", () => import("@/shared/realtime/fakeLive"));

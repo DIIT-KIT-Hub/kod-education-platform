@@ -3,6 +3,7 @@ import { api, setAntiforgeryToken } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
 import type { AuthContextResponse, CurrentUserResponse } from "@/shared/api/schema";
 import { activateLocale, toLocale } from "@/shared/i18n/i18n";
+import { forgetLastPage } from "@/shared/lib/lastPage";
 
 /**
  * The signed-in user as the application sees it.
@@ -34,6 +35,17 @@ export const authContextQuery = queryOptions({
 export async function reloadAuthContext(queryClient: QueryClient): Promise<AuthContextResponse> {
     await queryClient.invalidateQueries({ queryKey: authContextQuery.queryKey, refetchType: "none" });
     return queryClient.fetchQuery(authContextQuery);
+}
+
+/**
+ * Forgets what was loaded for the identity whose sign-in ended (or before another one signs in): every query but the
+ * auth context, the steps of a sign-in too, and the remembered last page, so the next person who signs in in this tab
+ * never sees the previous one's data (chats, for one, are cached without going stale).
+ * @param queryClient The query client.
+ */
+export function forgetSignedOut(queryClient: QueryClient): void {
+    queryClient.removeQueries({ predicate: (query) => !(query.queryKey[0] === "auth" && query.queryKey[1] === "context") });
+    forgetLastPage();
 }
 
 /**

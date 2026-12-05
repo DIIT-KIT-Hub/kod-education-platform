@@ -40,24 +40,6 @@ export function useLiveEvent(message: string, handler: (...args: never[]) => voi
 }
 
 /**
- * Listens to a hub message of a group (the handler is also called without arguments after a reconnect).
- * @param _group The group key.
- * @param _join Joins the group.
- * @param _leave Leaves the group.
- * @param message The hub message.
- * @param handler The handler.
- */
-export function useLiveGroup(
-    _group: string,
-    _join: unknown,
-    _leave: unknown,
-    message: string,
-    handler: (...args: unknown[]) => void,
-): void {
-    useLiveEvent(message, handler, handler);
-}
-
-/**
  * The recorded hub calls ("Typing").
  */
 export const sendLive = vi.fn();

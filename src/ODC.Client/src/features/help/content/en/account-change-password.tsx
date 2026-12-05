@@ -1,4 +1,4 @@
-import { Ref, Steps, Ui } from "../../components/Manual";
+import { Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "account-change-password" (English).

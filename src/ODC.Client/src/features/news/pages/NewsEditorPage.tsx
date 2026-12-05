@@ -23,8 +23,8 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { Textarea } from "@/shared/ui/Textarea";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { articleForEditQuery, newsApi, newsKeys, newsOrganizationsQuery } from "../api";
-import { RichTextEditor } from "../components/RichTextEditor";
+import { articleForEditQuery, newsApi, newsKeys, newsOrganizationsQuery } from "@/features/news/api";
+import { RichTextEditor } from "@/features/news/components/RichTextEditor";
 import styles from "./news.module.css";
 
 /** The categories, in the order of the list. */

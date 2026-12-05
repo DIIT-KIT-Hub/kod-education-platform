@@ -2,9 +2,9 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { Smartphone } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import layout from "@/shared/styles/layout.module.css";
-import { AuthHeader } from "../components/AuthHeader";
-import { AuthenticatorCodeForm } from "../components/AuthenticatorEnrollment";
-import { flowUrl, useRememberMe, useReturnUrl } from "../flow";
+import { AuthHeader } from "@/features/auth/components/AuthHeader";
+import { AuthenticatorCodeForm } from "@/features/auth/components/AuthenticatorEnrollment";
+import { flowUrl, useRememberMe, useReturnUrl } from "@/features/auth/flow";
 import styles from "./auth.module.css";
 
 /**

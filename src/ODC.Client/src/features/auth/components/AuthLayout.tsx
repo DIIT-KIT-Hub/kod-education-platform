@@ -2,8 +2,8 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { Outlet } from "react-router";
 import { BrandMark } from "@/shared/ui/Brand";
 import { ThemeToggle } from "@/shared/ui/ThemeToggle";
-import hero1200 from "../assets/hero-1200.avif";
-import hero800 from "../assets/hero-800.avif";
+import hero1200 from "@/features/auth/assets/hero-1200.avif";
+import hero800 from "@/features/auth/assets/hero-800.avif";
 import styles from "./AuthLayout.module.css";
 import { LanguageSwitch } from "./LanguageSwitch";
 

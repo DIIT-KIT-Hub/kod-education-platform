@@ -19,9 +19,9 @@ import { Pagination } from "@/shared/ui/Pagination";
 import { Progress } from "@/shared/ui/Progress";
 import { StatCard } from "@/shared/ui/StatCard";
 import { toast } from "@/shared/ui/Toast";
-import { adminApi, importRolesQuery } from "../api";
-import { DownloadButton, type DownloadMessages } from "../components/DownloadButton";
-import { UserExportButtons } from "../components/UserExportButtons";
+import { adminApi, importRolesQuery } from "@/features/admin/api";
+import { DownloadButton, type DownloadMessages } from "@/features/admin/components/DownloadButton";
+import { UserExportButtons } from "@/features/admin/components/UserExportButtons";
 import styles from "./admin.module.css";
 
 /** The largest import file (matches FileRules.MaxImportSize). */
@@ -187,7 +187,11 @@ export function UsersImportPage() {
                                 {t`Вивантажує всіх користувачів у форматі, сумісному з імпортом (без паролів).`}
                             </p>
                             <div className={layout.cluster}>
-                                <UserExportButtons href={(format) => apiUrl(`/api/v1/user-exports?format=${format}`)} size="sm" primaryFirst />
+                                <UserExportButtons
+                                    href={(format) => apiUrl(`/api/v1/user-exports?format=${format}`)}
+                                    size="sm"
+                                    primaryFirst
+                                />
                             </div>
                         </Card>
                     )}

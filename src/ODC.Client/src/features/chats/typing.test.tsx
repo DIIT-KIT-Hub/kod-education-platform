@@ -56,15 +56,21 @@ describe("typing", () => {
         render(<Typing chatId="a" />);
 
         act(() => noteTyping("a", maria));
-        act(() => vi.advanceTimersByTime(3000));
+        act(() => {
+            vi.advanceTimersByTime(3000);
+        });
         act(() => noteTyping("a", petro));
         expect(screen.getByTestId("a")).toHaveTextContent(`${maria.fullName}, ${petro.fullName}`);
 
-        act(() => vi.advanceTimersByTime(2000));
+        act(() => {
+            vi.advanceTimersByTime(2000);
+        });
         expect(screen.getByTestId("a")).toHaveTextContent(petro.fullName);
         expect(screen.getByTestId("a")).not.toHaveTextContent(maria.fullName);
 
-        act(() => vi.advanceTimersByTime(3000));
+        act(() => {
+            vi.advanceTimersByTime(3000);
+        });
         expect(screen.getByTestId("a")).toHaveTextContent("nobody");
     });
 

@@ -1,4 +1,4 @@
-import { Steps, Table, Ui } from "../../components/Manual";
+import { Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-edit" (English).

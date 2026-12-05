@@ -1,5 +1,5 @@
-import newsManageImage from "../../images/uk/news-manage.webp";
-import { Figure, Ui } from "../../components/Manual";
+import newsManageImage from "@/features/help/images/uk/news-manage.webp";
+import { Figure, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "news-list" (Ukrainian).

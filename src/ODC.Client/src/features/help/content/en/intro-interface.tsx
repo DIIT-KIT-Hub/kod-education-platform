@@ -1,8 +1,8 @@
 import { Bell, ChevronDown, ChevronLeft, Link2, Menu, Moon, Sun } from "lucide-react";
 import { Icon } from "@/shared/ui/Icon";
-import { Figure, Ref, Ui } from "../../components/Manual";
-import homeImage from "../../images/en/home.webp";
-import sidebarImage from "../../images/en/sidebar.webp";
+import { Figure, Ref, Ui } from "@/features/help/components/Manual";
+import homeImage from "@/features/help/images/en/home.webp";
+import sidebarImage from "@/features/help/images/en/sidebar.webp";
 
 /**
  * The manual page "intro-interface" (English).

@@ -7,7 +7,7 @@ import { moduleNames } from "@/shared/i18n/display";
 import { moduleIcons } from "@/shared/lib/moduleIcons";
 import { Icon } from "@/shared/ui/Icon";
 import { SkeletonTable, SkeletonText } from "@/shared/ui/Skeleton";
-import { helpPermissionsQuery, systemRolesQuery } from "../api";
+import { helpPermissionsQuery, systemRolesQuery } from "@/features/help/api";
 import { Muted, Table } from "./Manual";
 import { useManual } from "./manualContext";
 

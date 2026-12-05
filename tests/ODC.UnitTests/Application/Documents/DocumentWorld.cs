@@ -261,7 +261,6 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton<IFileStorage>(Files);
         services.AddSingleton<IChatEvents>(World.ChatEvents);
         services.AddSingleton<INotificationEvents>(World.NotificationEvents);
-        services.AddSingleton<INewsDiscussionEvents, SilentDiscussionEvents>();
         services.AddSingleton<IEmailOutbox>(World.Emails);
         services.AddSingleton<IAuditLogger>(Audit);
         services.AddSingleton<IMarkdownRenderer, PlainMarkdown>();

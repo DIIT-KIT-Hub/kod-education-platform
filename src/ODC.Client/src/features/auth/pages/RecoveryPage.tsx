@@ -11,9 +11,9 @@ import { Button } from "@/shared/ui/Button";
 import { Field } from "@/shared/ui/Field";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { authApi } from "../api";
-import { AuthHeader } from "../components/AuthHeader";
-import { completeSignIn, useReturnUrl } from "../flow";
+import { authApi } from "@/features/auth/api";
+import { AuthHeader } from "@/features/auth/components/AuthHeader";
+import { completeSignIn, useReturnUrl } from "@/features/auth/flow";
 import styles from "./auth.module.css";
 
 /**

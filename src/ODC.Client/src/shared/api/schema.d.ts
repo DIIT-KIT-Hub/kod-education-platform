@@ -2186,7 +2186,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
-    }
+    };
     "/api/v1/documents/{id}/annulled-signatures/{signatureId}/file": {
         parameters: {
             query?: never;
@@ -2222,7 +2222,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
-    }
+    };
     "/api/v1/documents/{id}/annulled-signatures/{signatureId}/document": {
         parameters: {
             query?: never;
@@ -4727,6 +4727,42 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description The one-time code from the activation e-mail. */
+        ActivationCodeRequest: {
+            /** @description The code (six digits; spaces and dashes are ignored). */
+            code: string;
+        };
+        /**
+         * @description Where an activation stands.
+         * @enum {unknown}
+         */
+        ActivationStage: "Code" | "Password" | "Expired";
+        /** @description The first step of activating an account: the e-mail the code is sent to. */
+        ActivationStartRequest: {
+            /** @description The e-mail address (login). */
+            email: string;
+        };
+        /** @description The activation this browser follows. */
+        ActivationStatusResponse: {
+            /** @description The stage: enter the code, choose the password, or request a new code. */
+            stage: components["schemas"]["ActivationStage"];
+            /** @description The e-mail typed at the first step. */
+            email: string;
+            /**
+             * Format: int32
+             * @description Seconds until another code can be requested (0 — now).
+             */
+            resendAfterSeconds: number;
+        };
+        /** @description The account whose activation code was entered correctly. */
+        ActivationVerifiedResponse: {
+            /** @description The first name, for the greeting. */
+            firstName: string;
+            /** @description Whether an authenticator is enrolled (then its code is asked for instead of enrolling one). */
+            hasAuthenticator: boolean;
+            /** @description Whether a profile photo is set (then the photo step is skipped). */
+            hasPhoto: boolean;
+        };
         /** @description A signature that no longer counts because the document changed after it was made. */
         AnnulledSignatureItem: {
             /**
@@ -4769,42 +4805,6 @@ export interface components {
          * @enum {unknown}
          */
         AnnulmentReason: "FileReplaced" | "RouteChanged";
-        /** @description The one-time code from the activation e-mail. */
-        ActivationCodeRequest: {
-            /** @description The code (six digits; spaces and dashes are ignored). */
-            code: string;
-        };
-        /**
-         * @description Where an activation stands.
-         * @enum {unknown}
-         */
-        ActivationStage: "Code" | "Password" | "Expired";
-        /** @description The first step of activating an account: the e-mail the code is sent to. */
-        ActivationStartRequest: {
-            /** @description The e-mail address (login). */
-            email: string;
-        };
-        /** @description The activation this browser follows. */
-        ActivationStatusResponse: {
-            /** @description The stage: enter the code, choose the password, or request a new code. */
-            stage: components["schemas"]["ActivationStage"];
-            /** @description The e-mail typed at the first step. */
-            email: string;
-            /**
-             * Format: int32
-             * @description Seconds until another code can be requested (0 — now).
-             */
-            resendAfterSeconds: number;
-        };
-        /** @description The account whose activation code was entered correctly. */
-        ActivationVerifiedResponse: {
-            /** @description The first name, for the greeting. */
-            firstName: string;
-            /** @description Whether an authenticator is enrolled (then its code is asked for instead of enrolling one). */
-            hasAuthenticator: boolean;
-            /** @description Whether a profile photo is set (then the photo step is skipped). */
-            hasPhoto: boolean;
-        };
         /**
          * @description Functional module of the cabinet. A module is visible to a user when the user has at least one of its permissions.
          * @enum {unknown}
@@ -5528,8 +5528,10 @@ export interface components {
             /** @description The target state. */
             status: components["schemas"]["DocumentStatus"];
         };
-        /** @description What the file signing tool reports after signing files in the browser: names and parameters only, never the content
-         *     and never the certificate (the server cannot check what the browser says about it, so the journal does not record it). */
+        /**
+         * @description What the file signing tool reports after signing files in the browser: names and parameters only, never the content
+         *     and never the certificate (the server cannot check what the browser says about it, so the journal does not record it).
+         */
         FileSigningRecord: {
             /** @description The names of the signed files. */
             fileNames: string[];
@@ -5549,7 +5551,7 @@ export interface components {
             messageIds: string[];
         };
         /** Format: binary */
-        IFormFile: string;
+        IFormFile: Blob;
         IFormFileCollection: components["schemas"]["IFormFile"][];
         /** @description A validation problem of an imported row. */
         ImportRowError: {
@@ -6523,9 +6525,9 @@ export interface components {
             /** @description The module the permission belongs to. */
             module: components["schemas"]["AppModule"];
             /** @description Gets the short user-facing title in the current interface language. */
-            title?: null | string;
+            title?: string;
             /** @description Gets the user-facing explanation of what the permission allows, in the current interface language. */
-            description?: null | string;
+            description?: string;
         };
         /** @description The square of a photo chosen in the cropper, as fractions of the image (invariant culture). */
         PhotoCropForm: {
@@ -6559,7 +6561,7 @@ export interface components {
             /** @description Whether this is the main position. */
             isPrimary: boolean;
             /** @description Gets the position title, falling back to the role name. */
-            displayTitle?: null | string;
+            displayTitle?: string;
         };
         /** @description A position to assign to a user. */
         PositionInput: {
@@ -6842,15 +6844,15 @@ export interface components {
             body?: null | string;
         };
         /**
-         * @description Advanced electronic signature format (DSTU ETSI EN 319 122/132/142, ETSI EN 319 162).
-         * @enum {unknown}
-         */
-        SignatureFormat: "CAdES" | "XAdES" | "PAdES" | "AsicS" | "AsicE";
-        /**
          * @description Who checked a signature cryptographically when it was received.
          * @enum {unknown}
          */
         SignatureCheck: "Server" | "Library";
+        /**
+         * @description Advanced electronic signature format (DSTU ETSI EN 319 122/132/142, ETSI EN 319 162).
+         * @enum {unknown}
+         */
+        SignatureFormat: "CAdES" | "XAdES" | "PAdES" | "AsicS" | "AsicE";
         /**
          * @description Whether the signature contains the signed data.
          * @enum {unknown}
@@ -6957,9 +6959,9 @@ export interface components {
             /** @description Whether the role is a leadership position. */
             isLeadership: boolean;
             /** @description Gets the user-facing role name in the current interface language. */
-            name?: null | string;
+            name?: string;
             /** @description Gets the user-facing role description in the current interface language. */
-            description?: null | string;
+            description?: string;
         };
         /** @description Body of `PUT /api/v1/tickets/{id}/assignee`. */
         TicketAssigneeRequest: {

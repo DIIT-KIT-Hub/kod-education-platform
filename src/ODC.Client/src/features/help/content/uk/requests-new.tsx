@@ -1,5 +1,5 @@
-import requestsNewImage from "../../images/uk/requests-new.webp";
-import { Figure, Steps, Ui } from "../../components/Manual";
+import requestsNewImage from "@/features/help/images/uk/requests-new.webp";
+import { Figure, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "requests-new" (Ukrainian).

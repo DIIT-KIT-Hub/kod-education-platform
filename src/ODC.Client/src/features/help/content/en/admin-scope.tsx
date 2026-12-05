@@ -1,4 +1,4 @@
-import { Ref, Table } from "../../components/Manual";
+import { Ref, Table } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-scope" (English).
@@ -96,9 +96,8 @@ export function Content() {
             </p>
             <p>
                 The account of a person who also works in another organization is changed as a whole (e-mail, name, blocking, password,
-                authenticator) only by the administrator of all organizations; an organization's administrator changes only that
-                person's positions in their own. Cabinet-wide permissions (such as handling requests) are granted only by those who manage
-                roles.
+                authenticator) only by the administrator of all organizations; an organization's administrator changes only that person's
+                positions in their own. Cabinet-wide permissions (such as handling requests) are granted only by those who manage roles.
             </p>
         </>
     );

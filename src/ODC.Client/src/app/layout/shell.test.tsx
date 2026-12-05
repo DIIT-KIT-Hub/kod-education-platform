@@ -124,13 +124,29 @@ describe("AppShell", () => {
 
         expect(await screen.findByRole("link", { name: "Перейти до змісту" })).toBeInTheDocument();
     });
+
+    it("takes the focus to the content of a new page, not of a new view of the same page", async () => {
+        const { user, router } = renderShell("/", [Permissions.newsView]);
+        const main = document.getElementById("main");
+
+        const menu = await screen.findByRole("complementary", { name: "Головне меню" });
+        await user.click(within(menu).getByRole("link", { name: /Новини/ }));
+        await waitFor(() => expect(main).toHaveFocus());
+
+        const field = document.createElement("input");
+        main?.append(field);
+        field.focus();
+        await router.navigate("/news", { state: { view: "page=2" } });
+        expect(field).toHaveFocus();
+    });
 });
 
 describe("UserMenu", () => {
     it("links to the profile and signs out after confirmation", async () => {
         const logout = mockApi("post", "/api/v1/auth/logout", 204);
         mockApi("get", "/api/v1/auth/context", makeAuthContext(null));
-        const { user } = renderPage(<UserMenu />, { path: "/" });
+        const { user, queryClient } = renderPage(<UserMenu />, { path: "/" });
+        queryClient.setQueryData(["chats", "list"], []);
 
         expect(screen.getByRole("link", { name: /Мій профіль/ })).toHaveAttribute("href", "/profile");
         await user.click(screen.getByRole("button", { name: "Вийти" }));
@@ -139,6 +155,8 @@ describe("UserMenu", () => {
 
         expect(await navigatedTo()).toBe("/account/login");
         expect(logout[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
+        // Nothing of the signed-out person stays for the next one in this tab.
+        expect(queryClient.getQueryData(["chats", "list"])).toBeUndefined();
     });
 
     it("stays signed in when the question is cancelled", async () => {

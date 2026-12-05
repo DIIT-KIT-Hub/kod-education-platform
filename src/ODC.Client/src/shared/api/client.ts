@@ -42,6 +42,17 @@ export function onUnauthorized(listener: () => void): () => void {
 }
 
 /**
+ * Tells the listeners when an answer ended the sign-in (also for requests made outside this client: downloads).
+ * @param response The answer.
+ * @param path The path of the request.
+ */
+export function reportEndedSignIn(response: Response, path: string): void {
+    if (endsSignIn(response.status, path)) {
+        unauthorizedListeners.forEach((listener) => listener());
+    }
+}
+
+/**
  * Adds the antiforgery header to state-changing requests and reports ended sign-ins.
  */
 const security: Middleware = {
@@ -53,10 +64,7 @@ const security: Middleware = {
         return request;
     },
     onResponse({ request, response }) {
-        if (endsSignIn(response.status, new URL(request.url).pathname)) {
-            unauthorizedListeners.forEach((listener) => listener());
-        }
-
+        reportEndedSignIn(response, new URL(request.url).pathname);
         return response;
     },
 };

@@ -1,6 +1,23 @@
 import { data, redirect, type LoaderFunctionArgs } from "react-router";
+import { organizationBase } from "@/shared/api/organization";
 import { authContextQuery, hasPermission } from "@/shared/session/session";
 import { queryClient } from "./queryClient";
+
+/**
+ * The page to come back to after signing in: the route without the organization's prefix (`/o/{code}`), which the
+ * router puts back when it navigates there (else the address would double: `/o/fund/o/fund/…`).
+ * @param url The requested address.
+ * @param base The organization's prefix of the page (empty for the default organization).
+ * @returns The path with the query string.
+ */
+export function returnPathOf(url: string, base: string): string {
+    const address = new URL(url);
+    const path =
+        base && (address.pathname === base || address.pathname.startsWith(`${base}/`))
+            ? address.pathname.slice(base.length) || "/"
+            : address.pathname;
+    return path + address.search;
+}
 
 /**
  * The address of the requested page, for `returnUrl`.
@@ -8,8 +25,7 @@ import { queryClient } from "./queryClient";
  * @returns The path with the query string.
  */
 function requestedPath(request: Request): string {
-    const url = new URL(request.url);
-    return url.pathname + url.search;
+    return returnPathOf(request.url, organizationBase);
 }
 
 /**

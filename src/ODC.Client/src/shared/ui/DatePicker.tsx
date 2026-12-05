@@ -418,6 +418,8 @@ function Calendar({ anchor, selected, start, outOfRange, onPick, onClose }: Cale
     );
 
     return (
+        // The calendar's dialog closes on Escape (its keyboard is the point of the handler).
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- see above
         <div
             ref={panel}
             className={styles.calendar}
@@ -441,6 +443,8 @@ function Calendar({ anchor, selected, start, outOfRange, onPick, onClose }: Cale
                 {nav(ChevronRight, t`Наступний місяць`, 1)}
                 {nav(ChevronsRight, t`Наступний рік`, 12)}
             </div>
+            {/* The days are buttons that take the focus in turn (a roving tabindex); the grid only moves it. */}
+            {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus -- see above */}
             <div key={turn} className={styles.grid} role="grid" data-direction={direction ?? undefined} onKeyDown={keyDown}>
                 {days.slice(0, 7).map((date) => (
                     <div key={`w${date.getDay()}`} className={styles.weekday} role="columnheader">

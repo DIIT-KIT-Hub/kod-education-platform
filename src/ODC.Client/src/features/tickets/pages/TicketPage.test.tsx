@@ -134,7 +134,7 @@ describe("TicketPage", () => {
         await page.user.click(screen.getByRole("button", { name: "Надіслати" }));
 
         await waitFor(() => expect(calls).toHaveLength(1));
-        expect((calls[0]?.body as FormData).get("Body")).toBe("Перевіряємо");
+        expect((calls[0]?.body as FormData).get("body")).toBe("Перевіряємо");
         expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
         await waitFor(() => expect(box).toHaveValue(""));
     });

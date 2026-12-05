@@ -1,4 +1,4 @@
-import { Table } from "../../components/Manual";
+import { Table } from "@/features/help/components/Manual";
 
 /**
  * The manual page "home-indicators" (English).

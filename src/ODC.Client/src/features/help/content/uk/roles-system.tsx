@@ -1,5 +1,5 @@
-import { Ui } from "../../components/Manual";
-import { AdministratorRoleName, SystemRoleReference } from "../../components/RoleReference";
+import { Ui } from "@/features/help/components/Manual";
+import { AdministratorRoleName, SystemRoleReference } from "@/features/help/components/RoleReference";
 
 /**
  * The manual page "roles-system" (Ukrainian).

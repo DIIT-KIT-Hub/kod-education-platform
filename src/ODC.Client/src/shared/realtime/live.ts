@@ -57,6 +57,12 @@ const retryPolicy: IRetryPolicy = {
 let connection: HubConnection | null = null;
 
 /**
+ * The start of the connection on its way: every caller waits for the same one (a join sent while it connects would
+ * fail).
+ */
+let starting: Promise<void> | null = null;
+
+/**
  * The number of components that listen; the connection stays up while there are any.
  */
 let listenerCount = 0;
@@ -72,23 +78,39 @@ let restartTimer: ReturnType<typeof setTimeout> | undefined;
 let failedStarts = 0;
 
 /**
- * The groups the pages listen to, with the number of listeners; joined again after a reconnect.
- */
-const groups = new Map<string, { readonly join: (hub: HubConnection) => Promise<unknown>; count: number }>();
-
-/**
  * Called after the connection came back: the pages load their data again (messages may have been missed meanwhile).
  */
 const reconnectListeners = new Set<() => void>();
 
 /**
- * Joins the groups again and tells the pages to catch up.
- * @param hub The connection that came back.
+ * Tells the pages to catch up after the connection came back.
  */
-function resume(hub: HubConnection): void {
+function resume(): void {
     upSince = Date.now();
-    groups.forEach((group) => void group.join(hub).catch(() => undefined));
     reconnectListeners.forEach((listener) => listener());
+}
+
+/**
+ * Starts a connection, or waits for its start already on its way: every caller (a page that begins to listen, a restart
+ * after the server closed it) shares one start, so nobody gets a connection that is still connecting.
+ * @param hub The connection.
+ * @returns Resolves when it is up.
+ */
+function startOnce(hub: HubConnection): Promise<void> {
+    if (!starting) {
+        const start = hub.start().then(() => {
+            upSince = Date.now();
+        });
+        starting = start;
+        const done = () => {
+            if (starting === start) {
+                starting = null;
+            }
+        };
+        start.then(done, done);
+    }
+
+    return starting;
 }
 
 /**
@@ -104,10 +126,10 @@ function scheduleRestart(): void {
             return;
         }
 
-        hub.start()
+        startOnce(hub)
             .then(() => {
                 failedStarts = 0;
-                resume(hub);
+                resume();
             })
             .catch(() => {
                 failedStarts++;
@@ -128,7 +150,7 @@ async function connect(): Promise<HubConnection> {
             .configureLogging(import.meta.env.DEV ? LogLevel.Warning : LogLevel.Error)
             .build();
         hub.onreconnecting(noteDrop);
-        hub.onreconnected(() => resume(hub));
+        hub.onreconnected(() => resume());
         hub.onclose(() => {
             noteDrop();
             if (connection === hub && listenerCount > 0) {
@@ -138,12 +160,12 @@ async function connect(): Promise<HubConnection> {
         connection = hub;
     }
 
-    if (connection.state === HubConnectionState.Disconnected) {
-        await connection.start();
-        upSince = Date.now();
+    const hub = connection;
+    if (starting || hub.state === HubConnectionState.Disconnected) {
+        await startOnce(hub);
     }
 
-    return connection;
+    return hub;
 }
 
 /**
@@ -183,66 +205,6 @@ export function useLiveEvent(message: string, handler: (...args: never[]) => voi
 }
 
 /**
- * Listens to a hub message while a component is shown, inside a group the component joins and leaves.
- * @param group A unique key of the group (e.g. `news:<id>`).
- * @param join Joins the group on the server (a hub method).
- * @param leave Leaves the group on the server.
- * @param message The hub message to listen to.
- * @param handler Called with the message arguments; also called (without arguments) after a reconnect.
- */
-export function useLiveGroup(
-    group: string,
-    join: (hub: HubConnection) => Promise<unknown>,
-    leave: (hub: HubConnection) => Promise<unknown>,
-    message: string,
-    handler: (...args: unknown[]) => void,
-): void {
-    const onMessage = useEffectEvent((...args: unknown[]) => handler(...args));
-    const onJoin = useEffectEvent((hub: HubConnection) => join(hub));
-    const onLeave = useEffectEvent((hub: HubConnection) => leave(hub));
-
-    useEffect(() => {
-        let active = true;
-        const listener = (...args: unknown[]) => onMessage(...args);
-        const reconnected = () => onMessage();
-        const entry = groups.get(group) ?? { join: (hub: HubConnection) => onJoin(hub), count: 0 };
-        entry.count++;
-        groups.set(group, entry);
-        listenerCount++;
-        reconnectListeners.add(reconnected);
-
-        void connect()
-            .then(async (hub) => {
-                if (!active) {
-                    return;
-                }
-
-                hub.on(message, listener);
-                if (entry.count === 1) {
-                    await onJoin(hub);
-                }
-            })
-            .catch(() => {
-                scheduleRestart();
-            });
-
-        return () => {
-            active = false;
-            listenerCount--;
-            reconnectListeners.delete(reconnected);
-            connection?.off(message, listener);
-            entry.count--;
-            if (entry.count === 0) {
-                groups.delete(group);
-                if (connection?.state === HubConnectionState.Connected) {
-                    void onLeave(connection).catch(() => undefined);
-                }
-            }
-        };
-    }, [group, message]);
-}
-
-/**
  * Calls a hub method when the connection is up (signals that may be lost, like "typing").
  * @param method The hub method.
  * @param args The arguments.
@@ -260,7 +222,7 @@ export function sendLive(method: string, ...args: unknown[]): void {
 export async function disconnectLive(): Promise<void> {
     const hub = connection;
     connection = null;
+    starting = null;
     clearTimeout(restartTimer);
-    groups.clear();
     await hub?.stop();
 }

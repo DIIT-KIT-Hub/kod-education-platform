@@ -18,7 +18,7 @@
     "test:coverage": "vitest run --coverage",
     "i18n:extract": "lingui extract --clean",
     "i18n:compile": "lingui compile --strict --typescript",
-    "api:types": "node --use-system-ca ./node_modules/openapi-typescript/bin/cli.js https://localhost:7180/openapi/v1.json --output src/shared/api/schema.d.ts --root-types --root-types-no-schema-prefix"
+    "api:types": "node --use-system-ca scripts/api-types.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "7.0.3",
@@ -59,6 +59,7 @@
     "@vitest/coverage-v8": "5.1.0",
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "10.14.0",
+    "eslint-plugin-jsx-a11y": "6.10.2",
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.14.0",
     "happy-dom": "21.0.4",

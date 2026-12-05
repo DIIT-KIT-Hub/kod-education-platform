@@ -13,8 +13,8 @@ import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { hasPermission, Permissions, useAuthContext, useCurrentUser } from "@/shared/session/session";
-import { auditQuery } from "../api";
-import { useListParams } from "../components/useListParams";
+import { auditQuery } from "@/features/admin/api";
+import { useListParams } from "@/features/admin/components/useListParams";
 import styles from "./admin.module.css";
 
 /**

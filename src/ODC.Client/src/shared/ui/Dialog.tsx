@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { X } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Button } from "./Button";
 import styles from "./Dialog.module.css";
 
@@ -34,6 +34,9 @@ export interface DialogProps {
 export function Dialog({ open, onClose, title, children, actions, wide, description, locked }: DialogProps) {
     const { t } = useLingui();
     const ref = useRef<HTMLDialogElement>(null);
+    const pressedOnBackdrop = useRef(false);
+    const titleId = useId();
+    const descriptionId = useId();
 
     /**
      * Closes the dialog unless it is locked.
@@ -58,6 +61,8 @@ export function Dialog({ open, onClose, title, children, actions, wide, descript
     }, [open]);
 
     return (
+        // The backdrop click closes like Escape, which the native dialog handles from the keyboard.
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- see above
         <dialog
             ref={ref}
             className={[styles.dialog, wide && styles.wide].filter(Boolean).join(" ")}
@@ -65,9 +70,17 @@ export function Dialog({ open, onClose, title, children, actions, wide, descript
                 event.preventDefault();
                 close();
             }}
+            aria-labelledby={titleId}
+            aria-describedby={description ? descriptionId : undefined}
+            onPointerDown={(event) => {
+                pressedOnBackdrop.current = event.target === event.currentTarget;
+            }}
             onClick={(event) => {
-                // A click on the dialog element itself (not its content) is a click on the backdrop.
-                if (event.target === event.currentTarget) {
+                // A click on the dialog element itself (not its content) is a click on the backdrop — when it also started
+                // there: selecting text in a field and letting go outside the panel keeps the form open.
+                const backdrop = pressedOnBackdrop.current && event.target === event.currentTarget;
+                pressedOnBackdrop.current = false;
+                if (backdrop) {
                     close();
                 }
             }}
@@ -75,8 +88,14 @@ export function Dialog({ open, onClose, title, children, actions, wide, descript
             <div className={styles.inner}>
                 <header className={styles.header}>
                     <div className={styles.heading}>
-                        <h2 className={styles.title}>{title}</h2>
-                        {description && <p className={styles.description}>{description}</p>}
+                        <h2 id={titleId} className={styles.title}>
+                            {title}
+                        </h2>
+                        {description && (
+                            <p id={descriptionId} className={styles.description}>
+                                {description}
+                            </p>
+                        )}
                     </div>
                     <Button variant="ghost" size="sm" iconOnly icon={X} disabled={locked} onClick={close}>
                         {t`Закрити`}

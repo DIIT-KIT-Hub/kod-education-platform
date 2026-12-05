@@ -1,5 +1,5 @@
-import documentsListImage from "../../images/uk/documents-list.webp";
-import { Figure, Ref, Ui } from "../../components/Manual";
+import documentsListImage from "@/features/help/images/uk/documents-list.webp";
+import { Figure, Ref, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-list" (Ukrainian).

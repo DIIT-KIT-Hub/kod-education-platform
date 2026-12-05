@@ -1,6 +1,6 @@
 import { Trash2 } from "lucide-react";
 import { Icon } from "@/shared/ui/Icon";
-import { Table } from "../../components/Manual";
+import { Table } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-archive" (English).

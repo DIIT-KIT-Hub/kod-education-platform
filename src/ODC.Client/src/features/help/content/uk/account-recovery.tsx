@@ -1,4 +1,4 @@
-import { Code, Ref, Steps, Ui } from "../../components/Manual";
+import { Code, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "account-recovery" (Ukrainian).

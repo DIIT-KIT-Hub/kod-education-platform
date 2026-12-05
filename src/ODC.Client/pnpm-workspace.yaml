@@ -11,3 +11,12 @@ minimumReleaseAge: 4320
 # folder; the tests use msw/node, so it stays off.
 allowBuilds:
   msw: false
+
+# Transitive versions with published advisories, raised to their fixed releases until the packages that bring them in
+# move on (pnpm audit): minimatch and cross-spawn under ESLint (development only), ws under happy-dom (tests) and
+# @microsoft/signalr (used only outside browsers, which bring their own WebSocket).
+overrides:
+  minimatch@>=7.0.0 <11.0.8: ^11.0.8
+  cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
+  ws@>=8.0.0 <8.23.0: ^8.23.0
+  ws@>=7.0.0 <7.5.14: ^7.5.14

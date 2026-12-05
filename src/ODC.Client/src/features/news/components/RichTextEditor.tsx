@@ -41,7 +41,7 @@ import { Button } from "@/shared/ui/Button";
 import { Icon } from "@/shared/ui/Icon";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { uploadImage } from "../api";
+import { uploadImage } from "@/features/news/api";
 import prose from "./Prose.module.css";
 import styles from "./RichTextEditor.module.css";
 
@@ -189,8 +189,7 @@ export function RichTextEditor({ initialHtml, onChange, onUploadingChange, label
                 "aria-multiline": "true",
             },
             handlePaste: (_view, event) => insertFiles(Array.from(event.clipboardData?.files ?? []), "image"),
-            handleDrop: (_view, event, _slice, moved) =>
-                !moved && insertFiles(Array.from((event as DragEvent).dataTransfer?.files ?? []), "image"),
+            handleDrop: (_view, event, _slice, moved) => !moved && insertFiles(Array.from(event.dataTransfer?.files ?? []), "image"),
         },
         onUpdate: ({ editor: current }) => onChange(current.isEmpty ? "" : current.getHTML()),
     });
@@ -217,7 +216,7 @@ export function RichTextEditor({ initialHtml, onChange, onUploadingChange, label
             table: current.isActive("table"),
             canUndo: current.can().undo(),
             canRedo: current.can().redo(),
-            characters: current.storage.characterCount.characters() as number,
+            characters: current.storage.characterCount.characters(),
         }),
     });
 

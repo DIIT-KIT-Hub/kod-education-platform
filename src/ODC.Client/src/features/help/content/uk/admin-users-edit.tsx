@@ -1,5 +1,5 @@
-import adminUserEditImage from "../../images/uk/admin-user-edit.webp";
-import { Figure, Ref, Steps, Ui } from "../../components/Manual";
+import adminUserEditImage from "@/features/help/images/uk/admin-user-edit.webp";
+import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-users-edit" (Ukrainian).

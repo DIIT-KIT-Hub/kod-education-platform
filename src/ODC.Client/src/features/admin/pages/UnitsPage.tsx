@@ -13,8 +13,8 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
-import { unitListQuery, unitOptionsQuery, unitTypesQuery } from "../api";
-import { useListParams } from "../components/useListParams";
+import { unitListQuery, unitOptionsQuery, unitTypesQuery } from "@/features/admin/api";
+import { useListParams } from "@/features/admin/components/useListParams";
 import styles from "./admin.module.css";
 
 /**

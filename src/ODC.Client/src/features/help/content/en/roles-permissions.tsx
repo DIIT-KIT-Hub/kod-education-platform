@@ -1,7 +1,7 @@
 import { CircleCheck } from "lucide-react";
 import { Icon } from "@/shared/ui/Icon";
-import { Ref } from "../../components/Manual";
-import { PermissionReference } from "../../components/RoleReference";
+import { Ref } from "@/features/help/components/Manual";
+import { PermissionReference } from "@/features/help/components/RoleReference";
 
 /**
  * The manual page "roles-permissions" (English).

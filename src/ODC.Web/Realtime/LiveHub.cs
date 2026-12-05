@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using ODC.Web.Features.Chats;
-using ODC.Web.Features.News.Discussion;
 using ODC.Web.Messaging;
 using ODC.Web.Security;
 using ODC.Web.Shared.Domain.Access;
@@ -11,9 +10,10 @@ namespace ODC.Web.Realtime;
 
 /// <summary>
 /// The one real-time connection of the client application (SignalR). Chat messages go to the connections of the
-/// members (users, not groups: the members are read from the database for every message); a news page joins the group
-/// of its article's discussion. Every change itself goes through the REST API (antiforgery, validation); the hub only
-/// lets a signed-in user listen to what they may read and tell the members of a chat that they are typing. A connection
+/// members (users, not groups: the members are read from the database for every message). Every change itself goes
+/// through the REST API (antiforgery, validation); the hub only pushes chat events and notifications to a signed-in user
+/// and lets them tell the members of a chat that they are typing. The news discussion has no live updates: pages read
+/// it on demand. A connection
 /// closes when its access token expires and the client reconnects with a fresh one, so a revoked sign-in stops
 /// receiving within minutes.
 /// </summary>
@@ -38,13 +38,6 @@ public sealed class LiveHub(IServiceProvider services) : Hub<ILiveClient>
     private const long TypingInterval = 2000;
 
     /// <summary>
-    /// Gets the group of the pages that show an article's discussion.
-    /// </summary>
-    /// <param name="articleId">The article.</param>
-    /// <returns>The group name.</returns>
-    public static string NewsGroup(Guid articleId) => $"news:{articleId:N}";
-
-    /// <summary>
     /// Accepts connections from the application's own pages only (the cookies of a signed-in user must not let another
     /// site listen).
     /// </summary>
@@ -60,30 +53,6 @@ public sealed class LiveHub(IServiceProvider services) : Hub<ILiveClient>
 
         return base.OnConnectedAsync();
     }
-
-    /// <summary>
-    /// Starts sending the changes of an article's discussion to this page.
-    /// </summary>
-    /// <param name="articleId">The article.</param>
-    /// <returns><see langword="true"/> when joined; <see langword="false"/> when the article is not readable.</returns>
-    public async Task<bool> JoinNewsDiscussion(Guid articleId)
-    {
-        if (Context.User?.HasPermission(Permissions.News.View) != true || !await services.GetRequiredService<IRequestHandler<CanReadNewsDiscussion.Query, bool>>().HandleAsync(new CanReadNewsDiscussion.Query(articleId), Context.ConnectionAborted))
-        {
-            return false;
-        }
-
-        await Groups.AddToGroupAsync(Context.ConnectionId, NewsGroup(articleId), Context.ConnectionAborted);
-        return true;
-    }
-
-    /// <summary>
-    /// Stops sending the changes of an article's discussion to this page.
-    /// </summary>
-    /// <param name="articleId">The article.</param>
-    /// <returns>A task that completes when left.</returns>
-    public Task LeaveNewsDiscussion(Guid articleId)
-        => Groups.RemoveFromGroupAsync(Context.ConnectionId, NewsGroup(articleId), Context.ConnectionAborted);
 
     /// <summary>
     /// Tells the other members of a chat that the user is typing (at most once in two seconds per page).

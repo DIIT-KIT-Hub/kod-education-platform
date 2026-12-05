@@ -15,7 +15,7 @@ import {
     makeUnitOptions,
     makeUserDetails,
     userWith,
-} from "../testing";
+} from "@/features/admin/testing";
 import { UserEditorPage } from "./UserEditorPage";
 
 clearToastsAfterEach();

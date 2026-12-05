@@ -1,5 +1,5 @@
-import documentsCardImage from "../../images/en/documents-card.webp";
-import { Figure, Ui } from "../../components/Manual";
+import documentsCardImage from "@/features/help/images/en/documents-card.webp";
+import { Figure, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-card" (English).

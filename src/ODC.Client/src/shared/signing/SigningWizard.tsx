@@ -3,12 +3,14 @@ import { apiUrl } from "@/shared/api/organization";
 import { BadgeCheck, Download, FileText, RefreshCw, Signature } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { api } from "@/shared/api/client";
+import { toFormData } from "@/shared/api/formData";
 import { ApiError, describeError, unwrap } from "@/shared/api/problem";
 import type { SigningSession } from "@/shared/api/schema";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
+import { saveBlob } from "@/shared/lib/download";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
-import { Button, ButtonLink } from "@/shared/ui/Button";
+import { Button } from "@/shared/ui/Button";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { Field } from "@/shared/ui/Field";
 import { FileDrop } from "@/shared/ui/FileDrop";
@@ -639,21 +641,18 @@ async function uploadSignature(
     signed: SignResult,
     meta: { format: SignFormat; packaging: SignPackaging; level: SignLevel; fileName: string; baseSignatureId: string | null },
 ): Promise<void> {
-    const form = new FormData();
-    form.append("Format", meta.format);
-    form.append("Packaging", meta.packaging);
-    form.append("Level", meta.level);
-    form.append("KeyMedia", "File");
-    form.append("Signature", new Blob([signed.signature], { type: "application/octet-stream" }), meta.fileName);
-    if (meta.baseSignatureId) {
-        form.append("BaseSignatureId", meta.baseSignatureId);
-    }
-
     await unwrap(
         api.POST("/api/v1/documents/{id}/signatures", {
             params: { path: { id: documentId } },
-            body: {} as never,
-            bodySerializer: () => form,
+            body: {
+                format: meta.format,
+                packaging: meta.packaging,
+                level: meta.level,
+                keyMedia: "File",
+                signature: new File([signed.signature], meta.fileName, { type: "application/octet-stream" }),
+                baseSignatureId: meta.baseSignatureId,
+            },
+            bodySerializer: toFormData,
         }),
     );
 }
@@ -696,21 +695,17 @@ export interface DownloadButtonProps {
 }
 
 /**
- * Offers bytes made in the browser as a file download (the object URL lives ten minutes).
+ * Offers bytes made in the browser as a file download; the object address is made on the click and let go soon after,
+ * so a closed window holds no copy of the signature.
  * @param props The props.
- * @returns The link.
+ * @returns The button.
  */
 export function DownloadButton({ bytes, fileName }: DownloadButtonProps) {
     const { t } = useLingui();
-    const [url] = useState(() => URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" })));
-    useEffect(() => {
-        const timer = setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
-        return () => clearTimeout(timer);
-    }, [url]);
 
     return (
-        <ButtonLink href={url} download={fileName} icon={Download}>
+        <Button icon={Download} onClick={() => saveBlob(new Blob([bytes], { type: "application/octet-stream" }), fileName)}>
             {t`Завантажити ${fileName}`}
-        </ButtonLink>
+        </Button>
     );
 }

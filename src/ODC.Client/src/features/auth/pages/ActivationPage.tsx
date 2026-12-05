@@ -18,10 +18,10 @@ import { SkeletonText } from "@/shared/ui/Skeleton";
 import { StepProgress } from "@/shared/ui/StepProgress";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { activationApi, authApi } from "../api";
-import { AuthenticatorCodeForm, LinkAuthenticator, RecoveryCodes } from "../components/AuthenticatorEnrollment";
-import { AuthHeader } from "../components/AuthHeader";
-import { PhotoForm } from "../components/PhotoForm";
+import { activationApi, authApi } from "@/features/auth/api";
+import { AuthenticatorCodeForm, LinkAuthenticator, RecoveryCodes } from "@/features/auth/components/AuthenticatorEnrollment";
+import { AuthHeader } from "@/features/auth/components/AuthHeader";
+import { PhotoForm } from "@/features/auth/components/PhotoForm";
 import styles from "./auth.module.css";
 
 /**

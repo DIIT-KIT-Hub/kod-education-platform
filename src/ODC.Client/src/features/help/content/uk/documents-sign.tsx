@@ -1,5 +1,5 @@
-import documentsSignImage from "../../images/uk/documents-sign.webp";
-import { Code, Figure, Ref, Steps, Ui } from "../../components/Manual";
+import documentsSignImage from "@/features/help/images/uk/documents-sign.webp";
+import { Code, Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-sign" (Ukrainian).

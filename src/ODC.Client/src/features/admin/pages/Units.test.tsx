@@ -14,7 +14,7 @@ import {
     makeUnitOptions,
     makeUnitTypes,
     userWith,
-} from "../testing";
+} from "@/features/admin/testing";
 import { UnitEditorPage } from "./UnitEditorPage";
 import { UnitsPage } from "./UnitsPage";
 

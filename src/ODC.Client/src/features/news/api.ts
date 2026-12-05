@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
+import { toFormData } from "@/shared/api/formData";
 import { unwrap } from "@/shared/api/problem";
 import type { CommentSort, MediaDto, NewsCategory, ReactionKind } from "@/shared/api/schema";
 import { shrinkImage } from "@/shared/lib/image";
@@ -107,7 +108,9 @@ export function discussionQuery(articleId: string, page: number, sort: CommentSo
                 }),
             ),
         placeholderData: (previous) => previous,
+        // No live updates: a reader returning to the tab sees what others wrote meanwhile.
         staleTime: 0,
+        refetchOnWindowFocus: true,
     });
 }
 
@@ -130,14 +133,10 @@ export interface ArticleForm {
  * The changes of articles and their discussion.
  */
 export const newsApi = {
-    create: async (form: ArticleForm): Promise<string> =>
-        ((await unwrap(api.POST("/api/v1/news", { body: form }))) as unknown as { id: string }).id,
+    create: async (form: ArticleForm): Promise<string> => (await unwrap(api.POST("/api/v1/news", { body: form }))).id,
     update: (id: string, form: ArticleForm) => unwrap(api.PUT("/api/v1/news/{id}", { params: { path: { id } }, body: form })),
-    cover: (id: string, file: File) => {
-        const data = new FormData();
-        data.append("file", file);
-        return unwrap(api.PUT("/api/v1/news/{id}/cover", { params: { path: { id } }, body: {} as never, bodySerializer: () => data }));
-    },
+    cover: (id: string, file: File) =>
+        unwrap(api.PUT("/api/v1/news/{id}/cover", { params: { path: { id } }, body: { file }, bodySerializer: toFormData })),
     remove: (id: string) => unwrap(api.DELETE("/api/v1/news/{id}", { params: { path: { id } } })),
     react: (articleId: string, commentId: string | null, kind: ReactionKind) =>
         commentId
@@ -161,7 +160,6 @@ export const newsApi = {
  * @returns The stored image.
  */
 export async function uploadImage(file: File): Promise<MediaDto> {
-    const data = new FormData();
-    data.append("file", await shrinkImage(file, 2400));
-    return unwrap(api.POST("/api/v1/media", { body: {} as never, bodySerializer: () => data }));
+    const shrunk = await shrinkImage(file, 2400);
+    return unwrap(api.POST("/api/v1/media", { body: { file: shrunk }, bodySerializer: toFormData }));
 }

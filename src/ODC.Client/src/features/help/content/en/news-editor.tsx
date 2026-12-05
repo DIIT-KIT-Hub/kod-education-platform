@@ -1,5 +1,5 @@
-import newsEditorImage from "../../images/en/news-editor.webp";
-import { Figure, Ref, Steps, Ui } from "../../components/Manual";
+import newsEditorImage from "@/features/help/images/en/news-editor.webp";
+import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "news-editor" (English).

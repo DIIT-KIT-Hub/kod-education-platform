@@ -1,5 +1,5 @@
-import signingFilesImage from "../../images/uk/signing-files.webp";
-import { Figure, Ref, Steps, Ui } from "../../components/Manual";
+import signingFilesImage from "@/features/help/images/uk/signing-files.webp";
+import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "signing-wizard" (Ukrainian).

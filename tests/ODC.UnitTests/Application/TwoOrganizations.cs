@@ -254,7 +254,6 @@ internal sealed class TwoOrganizations : IDisposable
         services.AddSingleton<IFileStorage>(Files);
         services.AddSingleton<IChatEvents>(ChatEvents);
         services.AddSingleton<INotificationEvents>(NotificationEvents);
-        services.AddSingleton<INewsDiscussionEvents, SilentDiscussionEvents>();
         services.AddSingleton<IEmailOutbox>(Emails);
         services.AddSingleton<IIdentityService>(new FakeIdentity(Master));
         services.AddSingleton<IUserSpreadsheet>(new FakeSpreadsheet(this));

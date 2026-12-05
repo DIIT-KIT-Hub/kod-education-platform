@@ -10,6 +10,7 @@ using ODC.Web.Shared.Domain.Reactions;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
 using ODC.Web.Shared.Models;
+using ODC.Web.Shared.Paging;
 
 namespace ODC.Web.Features.News.Discussion;
 
@@ -57,22 +58,23 @@ public static class GetNewsDiscussion
                 .Where(c => c.ArticleId == articleId && c.ParentId == null)
                 .Where(c => !c.IsDeleted || db.NewsComments.Any(r => r.RootId == c.Id && r.Id != c.Id && !r.IsDeleted));
             var threadCount = await threads.CountAsync(cancellationToken);
-            var ordered = request.Sort switch
+            var ordered = (request.Sort switch
             {
                 CommentSort.Oldest => threads.OrderBy(static c => c.CreatedAt),
                 CommentSort.Newest => threads.OrderByDescending(static c => c.CreatedAt),
                 _ => threads
                     .OrderByDescending(c => db.NewsReactions.Count(r => r.CommentId == c.Id)
                         + db.NewsComments.Count(r => r.RootId == c.Id && r.Id != c.Id && !r.IsDeleted))
-                    .ThenByDescending(static c => c.CreatedAt),
-            };
+                    .ThenBy(static c => c.CreatedAt),
+            }).ThenById();
             var roots = await Rows(ordered.Skip((page - 1) * pageSize).Take(pageSize)).ToListAsync(cancellationToken);
 
             // Every branch of the page in one query: the replies know the top-level comment of their thread.
             var rootIds = roots.ConvertAll(static c => c.Id);
             var replies = await Rows(db.NewsComments
                     .Where(c => c.ArticleId == articleId && c.ParentId != null && rootIds.Contains(c.RootId))
-                    .OrderBy(static c => c.CreatedAt))
+                    .OrderBy(static c => c.CreatedAt)
+                    .ThenById())
                 .ToListAsync(cancellationToken);
 
             var commentIds = rootIds.Concat(replies.Select(static r => r.Id)).ToList();
@@ -171,7 +173,7 @@ public static class GetNewsDiscussion
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <param name="page">The 1-based page of threads.</param>
         /// <param name="pageSize">The threads per page.</param>
-        /// <param name="sort">The order of the threads.</param>
+        /// <param name="sort">The order of the threads (as they were written unless the reader chose another).</param>
         /// <returns>The discussion.</returns>
         private static async Task<Results<Ok<NewsDiscussion>, ProblemHttpResult>> HandleAsync(
             Guid articleId,
@@ -179,7 +181,7 @@ public static class GetNewsDiscussion
             CancellationToken cancellationToken,
             int page = 1,
             int pageSize = DiscussionAccess.PageSize,
-            CommentSort sort = CommentSort.Best)
+            CommentSort sort = CommentSort.Oldest)
             => (await handler.HandleAsync(new Query(articleId, page, pageSize, sort), cancellationToken)).ToOk();
     }
 

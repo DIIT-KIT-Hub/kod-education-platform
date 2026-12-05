@@ -1,5 +1,5 @@
-import profileImage from "../../images/uk/profile.webp";
-import { Figure, Ui } from "../../components/Manual";
+import profileImage from "@/features/help/images/uk/profile.webp";
+import { Figure, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "profile-overview" (Ukrainian).

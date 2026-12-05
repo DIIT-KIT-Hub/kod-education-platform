@@ -5,8 +5,8 @@ import layout from "@/shared/styles/layout.module.css";
 import { Card } from "@/shared/ui/Card";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
-import { SigningInfo } from "../components/SigningInfo";
-import { VerifyPanel } from "../components/VerifyPanel";
+import { SigningInfo } from "@/features/signing/components/SigningInfo";
+import { VerifyPanel } from "@/features/signing/components/VerifyPanel";
 
 /**
  * The tabs of the signing tools.

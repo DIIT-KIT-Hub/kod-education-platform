@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { authContextQuery, Permissions } from "@/shared/session/session";
 import { makeAuthContext, makeUser, type Schemas } from "@/test/factories";
-import { requireActivation, requireAnonymous, requirePermission, requireReadyUser, requireUser } from "./guards";
+import { requireActivation, requireAnonymous, requirePermission, requireReadyUser, requireUser, returnPathOf } from "./guards";
 import { queryClient } from "./queryClient";
 
 /**
@@ -137,5 +137,17 @@ describe("requirePermission", () => {
         signedIn(null);
 
         expect(await refusalOf(requirePermission(Permissions.usersView))).toBe(403);
+    });
+});
+
+describe("returnPathOf", () => {
+    it("leaves out the organization's prefix, which the router puts back", () => {
+        expect(returnPathOf("https://x/o/fund/documents/1?tab=2", "/o/fund")).toBe("/documents/1?tab=2");
+        expect(returnPathOf("https://x/o/fund", "/o/fund")).toBe("/");
+    });
+
+    it("keeps an address outside the prefix and every address of the default organization", () => {
+        expect(returnPathOf("https://x/o/fundx/documents", "/o/fund")).toBe("/o/fundx/documents");
+        expect(returnPathOf("https://x/documents?scope=AwaitingMe", "")).toBe("/documents?scope=AwaitingMe");
     });
 });

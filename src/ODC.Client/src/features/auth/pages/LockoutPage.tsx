@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { ArrowLeft, Timer } from "lucide-react";
 import { ButtonLink } from "@/shared/ui/Button";
-import { AuthHeader } from "../components/AuthHeader";
+import { AuthHeader } from "@/features/auth/components/AuthHeader";
 
 /**
  * Shown after too many failed sign-in attempts.

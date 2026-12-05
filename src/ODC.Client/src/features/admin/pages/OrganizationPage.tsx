@@ -1,4 +1,4 @@
-import { useLingui } from "@lingui/react/macro";
+import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import {
     ArrowUpRight,
@@ -34,11 +34,11 @@ import { PersonName } from "@/shared/ui/PersonName";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { StatCard } from "@/shared/ui/StatCard";
-import { organizationQuery } from "../api";
-import { useListParams } from "../components/useListParams";
+import { organizationQuery } from "@/features/admin/api";
+import { useListParams } from "@/features/admin/components/useListParams";
 import styles from "./OrganizationPage.module.css";
-import { OrganizationActionButtons, useOrganizationActions } from "../components/OrganizationActions";
-import { OrganizationStateBadge } from "../components/OrganizationStateBadge";
+import { OrganizationActionButtons, useOrganizationActions } from "@/features/admin/components/OrganizationActions";
+import { OrganizationStateBadge } from "@/features/admin/components/OrganizationStateBadge";
 
 /** The order of document states in the summary. */
 const documentStates: readonly DocumentStatus[] = ["Draft", "InSigning", "Signed", "Rejected", "Archived"];
@@ -469,7 +469,13 @@ function StorageCard({ organization }: PartProps) {
                 />
                 <DescriptionList
                     items={[
-                        [t`Файли`, `${formatFileSize(storage.fileSize)} · ${t`${formatNumber(storage.fileCount)} шт.`}`],
+                        [
+                            t`Файли`,
+                            <>
+                                {formatFileSize(storage.fileSize)} ·{" "}
+                                <Plural value={storage.fileCount} one="# файл" few="# файли" many="# файлів" other="# файлу" />
+                            </>,
+                        ],
                         [t`Шифрування файлів`, t`AES-256-GCM, власний ключ організації`],
                         [t`Базу оновлено`, formatDateTime(storage.migratedAt)],
                     ]}

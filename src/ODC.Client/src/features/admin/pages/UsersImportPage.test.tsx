@@ -5,7 +5,7 @@ import type { Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { captureDownloads } from "@/test/downloads";
 import { file, mockApi, problem } from "@/test/server";
-import { clearToastsAfterEach, findToast, makeRoleOptions, userWith } from "../testing";
+import { clearToastsAfterEach, findToast, makeRoleOptions, userWith } from "@/features/admin/testing";
 import { UsersImportPage } from "./UsersImportPage";
 
 clearToastsAfterEach();

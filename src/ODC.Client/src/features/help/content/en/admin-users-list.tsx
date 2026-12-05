@@ -1,5 +1,5 @@
-import adminUsersImage from "../../images/en/admin-users.webp";
-import { Figure, Ui } from "../../components/Manual";
+import adminUsersImage from "@/features/help/images/en/admin-users.webp";
+import { Figure, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-users-list" (English).

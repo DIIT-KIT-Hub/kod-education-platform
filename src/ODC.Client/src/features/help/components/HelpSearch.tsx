@@ -4,9 +4,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type 
 import { useNavigate } from "react-router";
 import { Icon } from "@/shared/ui/Icon";
 import { SkeletonText } from "@/shared/ui/Skeleton";
-import { loadPages } from "../content/pages";
-import { helpEntries, topicPath } from "../contents";
-import { headingId, searchManual, type SearchDocument, type SearchHit } from "../search";
+import { loadPages } from "@/features/help/content/pages";
+import { helpEntries, topicPath } from "@/features/help/contents";
+import { headingId, searchManual, type SearchDocument, type SearchHit } from "@/features/help/search";
 import styles from "./HelpSearch.module.css";
 
 /**
@@ -171,6 +171,8 @@ export function HelpSearch({ open, onClose }: HelpSearchProps) {
     }
 
     return (
+        // The backdrop click closes like Escape, which the native dialog handles from the keyboard.
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- see above
         <dialog
             ref={dialog}
             className={styles.dialog}
@@ -225,6 +227,8 @@ export function HelpSearch({ open, onClose }: HelpSearchProps) {
                     {hits.length > 0 && (
                         <ul id="help-search-results" role="listbox" className={styles.list} aria-label={t`Результати пошуку`}>
                             {hits.map((hit, position) => (
+                                // The keyboard moves through the hits from the search field (aria-activedescendant).
+                                // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- see above
                                 <li
                                     key={hit.id}
                                     id={`help-hit-${hit.id}`}

@@ -1,4 +1,4 @@
-import { Ref } from "../../components/Manual";
+import { Ref } from "@/features/help/components/Manual";
 
 /**
  * The manual page "chats-privacy" (English).

@@ -1,13 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CornerDownRight, MessageSquare, Minus, Pencil, Plus, Reply, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, CornerDownRight, MessageSquare, Minus, Pencil, Plus, Reply, RotateCw, Send, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { describeError } from "@/shared/api/problem";
 import type { CommentSort, NewsCommentDto, NewsDiscussion, ReactionKind } from "@/shared/api/schema";
 import { formatAgo, formatDateTime } from "@/shared/i18n/format";
 import { useViewParams } from "@/shared/lib/viewParams";
-import { useLiveGroup } from "@/shared/realtime/live";
 import { useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Avatar } from "@/shared/ui/Avatar";
@@ -18,7 +17,7 @@ import { Select } from "@/shared/ui/Select";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { Textarea } from "@/shared/ui/Textarea";
 import { toast } from "@/shared/ui/Toast";
-import { discussionQuery, newsApi, newsKeys } from "../api";
+import { discussionQuery, newsApi, newsKeys } from "@/features/news/api";
 import styles from "./Discussion.module.css";
 import { ReactionBar } from "./ReactionBar";
 
@@ -32,7 +31,7 @@ const maxVisibleDepth = 6;
 const bodyMaxLength = 2000;
 
 /** The orders of the threads. */
-const sorts: readonly CommentSort[] = ["Best", "Newest", "Oldest"];
+const sorts: readonly CommentSort[] = ["Oldest", "Newest", "Best"];
 
 /**
  * What the discussion does with comments, shared by every comment of the tree.
@@ -53,7 +52,8 @@ interface DiscussionActions {
 /**
  * The reactions and the comments of an article, like a forum thread: replies go under the very comment they answer,
  * branches are drawn with lines that fold them, long branches show the first replies and deep ones continue on their
- * own. Threads come in pages; open pages update live over the application's SignalR connection.
+ * own. Threads come in pages. Other readers' comments are not pushed: the discussion is read when the page opens, after
+ * the reader's own change, when the tab comes back to the foreground, and with «Оновити».
  * @param props The article.
  * @returns The discussion.
  */
@@ -62,12 +62,16 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
     const queryClient = useQueryClient();
     const [params, setParams] = useViewParams();
     const page = Math.max(1, Number(params.get("comments")) || 1);
-    const sort = sorts.find((item) => item === params.get("sort")) ?? "Best";
+    // The discussion reads in the order it happened: a new comment comes after the last one, as in a thread.
+    const sort = sorts.find((item) => item === params.get("sort")) ?? "Oldest";
     const discussion = useQuery(discussionQuery(articleId, page, sort));
     const [replyTo, setReplyTo] = useState<string | null>(null);
     const [editing, setEditing] = useState<string | null>(null);
     const [focused, setFocused] = useState<NewsCommentDto | null>(null);
     const section = useRef<HTMLElement>(null);
+    const thread = useRef<HTMLOListElement>(null);
+    // After the reader's own comment: show the end of the thread, where it is.
+    const showEnd = useRef(false);
 
     const reload = () => queryClient.invalidateQueries({ queryKey: newsKeys.discussion(articleId) });
     const { hash } = useLocation();
@@ -80,14 +84,13 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
         }
     }, [loaded, hash]);
 
-    // Comments and reactions of other readers appear at once.
-    useLiveGroup(
-        `news:${articleId}`,
-        (hub) => hub.invoke("JoinNewsDiscussion", articleId),
-        (hub) => hub.invoke("LeaveNewsDiscussion", articleId),
-        "NewsDiscussionChanged",
-        () => void reload(),
-    );
+    // The page with the reader's new comment is there: bring its last thread into view.
+    useEffect(() => {
+        if (showEnd.current && discussion.data) {
+            showEnd.current = false;
+            thread.current?.lastElementChild?.scrollIntoView({ block: "center", behavior: "smooth" });
+        }
+    }, [discussion.data]);
 
     /**
      * Runs a change and loads the discussion again.
@@ -136,6 +139,17 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
                 setReplyTo(null);
             }
 
+            // A new thread: the last page in the order of writing (the first one for the newest first).
+            if (done && !parentId && sort !== "Best") {
+                const last = sort === "Oldest" ? Math.max(1, Math.ceil((data.threadCount + 1) / data.pageSize)) : 1;
+                showEnd.current = sort === "Oldest";
+                if (last !== page) {
+                    const next = new URLSearchParams(params);
+                    next.set("comments", String(last));
+                    setParams(next, { replace: true, preventScrollReset: true });
+                }
+            }
+
             return done;
         },
         edit: async (commentId, body) => {
@@ -171,38 +185,30 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
                 <h2 id="discussion-title" className={styles.title}>
                     {t`Коментарі`} <span className={styles.count}>{commentCount}</span>
                 </h2>
-                {data.threadCount > 1 && (
-                    <Select
-                        compact
-                        aria-label={t`Порядок коментарів`}
-                        value={sort}
-                        onChange={(value) => {
-                            const next = new URLSearchParams(params);
-                            next.set("sort", value);
-                            next.delete("comments");
-                            setParams(next, { replace: true, preventScrollReset: true });
-                        }}
-                        options={[
-                            { value: "Best", label: t`Найкращі` },
-                            { value: "Newest", label: t`Нові` },
-                            { value: "Oldest", label: t`Старі` },
-                        ]}
-                    />
-                )}
+                <div className={styles.headerActions}>
+                    <Button variant="ghost" size="sm" icon={RotateCw} busy={discussion.isFetching} onClick={() => void reload()}>
+                        {t`Оновити`}
+                    </Button>
+                    {data.threadCount > 1 && (
+                        <Select
+                            compact
+                            aria-label={t`Порядок коментарів`}
+                            value={sort}
+                            onChange={(value) => {
+                                const next = new URLSearchParams(params);
+                                next.set("sort", value);
+                                next.delete("comments");
+                                setParams(next, { replace: true, preventScrollReset: true });
+                            }}
+                            options={[
+                                { value: "Oldest", label: t`Старі` },
+                                { value: "Newest", label: t`Нові` },
+                                { value: "Best", label: t`Найкращі` },
+                            ]}
+                        />
+                    )}
+                </div>
             </header>
-
-            {data.canComment ? (
-                <CommentForm
-                    placeholder={t`Напишіть коментар…`}
-                    label={t`Новий коментар`}
-                    submitText={t`Надіслати`}
-                    onSubmit={(body) => actions.comment(null, body)}
-                />
-            ) : (
-                <p className={[layout.muted, layout.textSm].join(" ")}>
-                    {data.canReact ? t`Коментарі до цієї новини вимкнено.` : t`Реакції та коментарі з'являться після публікації.`}
-                </p>
-            )}
 
             {branch ? (
                 <>
@@ -218,7 +224,7 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
                     {data.comments.length === 0 && data.canComment && (
                         <p className={[layout.muted, layout.textSm].join(" ")}>{t`Коментарів ще немає. Будьте першими!`}</p>
                     )}
-                    <ol className={styles.thread}>
+                    <ol ref={thread} className={styles.thread}>
                         {data.comments.map((comment) => (
                             <CommentNode key={comment.id} comment={comment} actions={actions} depthOffset={0} />
                         ))}
@@ -233,6 +239,18 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
                         />
                     )}
                 </>
+            )}
+            {data.canComment ? (
+                <CommentForm
+                    placeholder={t`Напишіть коментар…`}
+                    label={t`Новий коментар`}
+                    submitText={t`Надіслати`}
+                    onSubmit={(body) => actions.comment(null, body)}
+                />
+            ) : (
+                <p className={[layout.muted, layout.textSm].join(" ")}>
+                    {data.canReact ? t`Коментарі до цієї новини вимкнено.` : t`Реакції та коментарі з'являться після публікації.`}
+                </p>
             )}
         </section>
     );

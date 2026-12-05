@@ -4,10 +4,10 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { ButtonLink } from "@/shared/ui/Button";
 import { SkeletonText } from "@/shared/ui/Skeleton";
-import { authApi } from "../api";
-import { AuthHeader } from "../components/AuthHeader";
-import { LinkAuthenticator, RecoveryCodes } from "../components/AuthenticatorEnrollment";
-import { useRememberMe, useReturnUrl } from "../flow";
+import { authApi } from "@/features/auth/api";
+import { AuthHeader } from "@/features/auth/components/AuthHeader";
+import { LinkAuthenticator, RecoveryCodes } from "@/features/auth/components/AuthenticatorEnrollment";
+import { useRememberMe, useReturnUrl } from "@/features/auth/flow";
 
 /**
  * The sign-in of an account without an authenticator (an administrator reset it): the authenticator app is linked

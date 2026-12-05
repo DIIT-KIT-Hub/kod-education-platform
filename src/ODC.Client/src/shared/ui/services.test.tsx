@@ -24,8 +24,12 @@ describe("toast", () => {
     it("shows a message with its tone and closes it with the button", async () => {
         const { user } = renderPage(<p>page</p>);
 
-        act(() => toast("Збережено"));
-        act(() => toast("Помилка збереження", { tone: "error" }));
+        act(() => {
+            toast("Збережено");
+        });
+        act(() => {
+            toast("Помилка збереження", { tone: "error" });
+        });
 
         const saved = await screen.findByText("Збережено");
         expect(saved.closest("[data-tone]")).toHaveAttribute("data-tone", "success");
@@ -39,13 +43,21 @@ describe("toast", () => {
         vi.useFakeTimers();
         renderPage(<p>page</p>);
 
-        act(() => toast("Збережено"));
-        act(() => toast("Помилка", { tone: "error" }));
-        act(() => vi.advanceTimersByTime(6000));
+        act(() => {
+            toast("Збережено");
+        });
+        act(() => {
+            toast("Помилка", { tone: "error" });
+        });
+        act(() => {
+            vi.advanceTimersByTime(6000);
+        });
 
         expect(screen.queryByText("Збережено")).not.toBeInTheDocument();
         expect(screen.getByText("Помилка")).toBeInTheDocument();
-        act(() => vi.advanceTimersByTime(3000));
+        act(() => {
+            vi.advanceTimersByTime(3000);
+        });
         expect(screen.queryByText("Помилка")).not.toBeInTheDocument();
     });
 
@@ -53,14 +65,24 @@ describe("toast", () => {
         vi.useFakeTimers();
         renderPage(<p>page</p>);
 
-        act(() => toast("Немає з'єднання", { tone: "error" }));
-        act(() => toast("Немає з'єднання", { tone: "error" }));
-        act(() => toast("Немає з'єднання", { tone: "warning" }));
+        act(() => {
+            toast("Немає з'єднання", { tone: "error" });
+        });
+        act(() => {
+            toast("Немає з'єднання", { tone: "error" });
+        });
+        act(() => {
+            toast("Немає з'єднання", { tone: "warning" });
+        });
         expect(screen.getAllByText("Немає з'єднання")).toHaveLength(2);
 
-        act(() => vi.advanceTimersByTime(8000));
+        act(() => {
+            vi.advanceTimersByTime(8000);
+        });
         expect(screen.queryByText("Немає з'єднання")).not.toBeInTheDocument();
-        act(() => toast("Немає з'єднання", { tone: "error" }));
+        act(() => {
+            toast("Немає з'єднання", { tone: "error" });
+        });
         expect(screen.getAllByText("Немає з'єднання")).toHaveLength(1);
     });
 });

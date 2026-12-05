@@ -50,7 +50,9 @@ export function ArticleBody({ html }: ArticleBodyProps) {
 
     return (
         <>
-            {/* The server sanitizes the HTML (IRichTextSanitizer allow-list); this is the only place it is inserted. */}
+            {/* The server sanitizes the HTML (IRichTextSanitizer allow-list); this is the only place it is inserted. A click on a photo */}
+            {/* opens it larger; the text and the photo itself are already there for the keyboard and a screen reader. */}
+            {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- see above */}
             <div ref={body} className={prose.prose} onClick={open} dangerouslySetInnerHTML={{ __html: html }} />
             {index !== null && <Lightbox images={images} index={index} onIndex={setIndex} onClose={() => setIndex(null)} />}
         </>
@@ -92,6 +94,8 @@ function Lightbox({ images, index, onIndex, onClose }: LightboxProps) {
     const show = (position: number) => onIndex((position + images.length) % images.length);
 
     return (
+        // The arrows and Escape work from the keyboard; the backdrop click closes like Escape.
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- see above
         <dialog
             ref={dialog}
             className={styles.lightbox}

@@ -1,5 +1,5 @@
-import requestsAdminImage from "../../images/uk/requests-admin.webp";
-import { Figure, Ref, Ui } from "../../components/Manual";
+import requestsAdminImage from "@/features/help/images/uk/requests-admin.webp";
+import { Figure, Ref, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-requests" (Ukrainian).

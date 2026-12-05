@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
+import { toFormData } from "@/shared/api/formData";
 import { unwrap } from "@/shared/api/problem";
 import type { SaveRoleCommand, SaveUnitCommand, SaveUnitTypeCommand, SaveUserCommand, UserStatusFilter } from "@/shared/api/schema";
 
@@ -326,9 +327,6 @@ export const adminApi = {
         unwrap(api.POST("/api/v1/organizations/{id}/rotate-passwords", { params: { path: { id } } })),
     deleteOrganization: (id: string, confirmation: string) =>
         unwrap(api.DELETE("/api/v1/organizations/{id}", { params: { path: { id }, query: { confirmation } } })),
-    importUsers: (file: File, dryRun: boolean) => {
-        const form = new FormData();
-        form.append("file", file);
-        return unwrap(api.POST("/api/v1/user-imports", { params: { query: { dryRun } }, body: {} as never, bodySerializer: () => form }));
-    },
+    importUsers: (file: File, dryRun: boolean) =>
+        unwrap(api.POST("/api/v1/user-imports", { params: { query: { dryRun } }, body: { file }, bodySerializer: toFormData })),
 };

@@ -1,6 +1,6 @@
 import { Info } from "lucide-react";
 import { Alert } from "@/shared/ui/Alert";
-import { Code, Ref, Table } from "../../components/Manual";
+import { Code, Ref, Table } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-lifecycle" (Ukrainian).

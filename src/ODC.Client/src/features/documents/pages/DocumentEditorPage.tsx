@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useLingui } from "@lingui/react/macro";
+import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
     ArrowLeft,
@@ -22,7 +22,7 @@ import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
-import type { DocumentEditModel, DocumentKind, SigningMode, UnitOption, UserLookupItem } from "@/shared/api/schema";
+import type { DocumentEditModel, DocumentKind, UnitOption, UserLookupItem } from "@/shared/api/schema";
 import { documentKindNames, signingModeNames } from "@/shared/i18n/display";
 import { formatFileSize } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
@@ -45,7 +45,7 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { Textarea } from "@/shared/ui/Textarea";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { authorUnitsQuery, documentEditQuery, documentKeys, documentsApi, signerSearchQuery } from "../api";
+import { authorUnitsQuery, documentEditQuery, documentKeys, documentsApi, signerSearchQuery } from "@/features/documents/api";
 import styles from "./documents.module.css";
 
 /** The largest document file (matches FileRules.MaxDocumentSize). */
@@ -146,7 +146,7 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
             description: existing?.description ?? "",
             kind: existing?.kind ?? "Memo",
             unitId: existing?.unit.id ?? (units.length === 1 ? (units[0]?.id ?? "") : ""),
-            mode: (existing?.signingMode ?? "Sequential") as SigningMode,
+            mode: existing?.signingMode ?? "Sequential",
         },
     });
 
@@ -305,9 +305,17 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
                         />
                         {toRemove > 0 && (
                             <Alert tone="danger" icon={TriangleAlert} title={t`Частину підписів буде анульовано`}>
-                                {file
-                                    ? t`Підписи накладено на попередній файл. Після збереження всі ${toRemove} підписи буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.`
-                                    : t`Підписи тих, кого Ви прибрали з маршруту (${toRemove}), буде анульовано після збереження (вони лишаться в картці).`}
+                                {file ? (
+                                    <Plural
+                                        value={toRemove}
+                                        one="Підписи накладено на попередній файл. Після збереження # підпис буде анульовано (він лишиться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл."
+                                        few="Підписи накладено на попередній файл. Після збереження всі # підписи буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл."
+                                        many="Підписи накладено на попередній файл. Після збереження всі # підписів буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл."
+                                        other="Підписи накладено на попередній файл. Після збереження всі # підпису буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл."
+                                    />
+                                ) : (
+                                    t`Підписи тих, кого Ви прибрали з маршруту (${toRemove}), буде анульовано після збереження (вони лишаться в картці).`
+                                )}
                             </Alert>
                         )}
                     </Card>

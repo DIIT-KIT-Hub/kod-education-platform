@@ -1,7 +1,7 @@
 import { Menu } from "lucide-react";
 import { Icon } from "@/shared/ui/Icon";
-import { Figure, Ref, Ui } from "../../components/Manual";
-import structureImage from "../../images/en/structure.webp";
+import { Figure, Ref, Ui } from "@/features/help/components/Manual";
+import structureImage from "@/features/help/images/en/structure.webp";
 
 /**
  * The manual page "structure-view" (English).

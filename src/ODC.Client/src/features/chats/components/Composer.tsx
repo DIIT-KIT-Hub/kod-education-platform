@@ -155,7 +155,7 @@ export function Composer({ chatId, editing }: ComposerProps) {
                 return false;
             },
             handlePaste: (_view, event) => addFiles(Array.from(event.clipboardData?.files ?? [])),
-            handleDrop: (_view, event, _slice, moved) => !moved && addFiles(Array.from((event as DragEvent).dataTransfer?.files ?? [])),
+            handleDrop: (_view, event, _slice, moved) => !moved && addFiles(Array.from(event.dataTransfer?.files ?? [])),
         },
         onUpdate: ({ editor: current }) => {
             const now = Date.now();

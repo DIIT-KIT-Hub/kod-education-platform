@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Permissions } from "@/shared/session/session";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
-import { answerConfirm, clearToastsAfterEach, findToast, ids, makeUnitType, makeUnitTypes, userWith } from "../testing";
+import { answerConfirm, clearToastsAfterEach, findToast, ids, makeUnitType, makeUnitTypes, userWith } from "@/features/admin/testing";
 import { UnitTypeEditorPage } from "./UnitTypeEditorPage";
 import { UnitTypesPage } from "./UnitTypesPage";
 

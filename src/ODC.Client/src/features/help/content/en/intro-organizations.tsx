@@ -1,5 +1,5 @@
-import organizationBarImage from "../../images/en/organization-bar.webp";
-import { Figure, Note, Ref, Steps, Table, Ui } from "../../components/Manual";
+import organizationBarImage from "@/features/help/images/en/organization-bar.webp";
+import { Figure, Note, Ref, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "intro-organizations" (English).

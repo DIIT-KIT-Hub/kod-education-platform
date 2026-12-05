@@ -4,7 +4,7 @@ import { useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Badge } from "@/shared/ui/Badge";
 import { Icon } from "@/shared/ui/Icon";
-import { topicPath } from "../contents";
+import { topicPath } from "@/features/help/contents";
 import styles from "./Manual.module.css";
 import { useManual } from "./manualContext";
 
@@ -245,6 +245,8 @@ export function Figure({ src, alt, caption }: FigureProps) {
                 </span>
             </button>
             {caption && <figcaption className={styles.figureCaption}>{caption}</figcaption>}
+            {/* A click closes the enlarged picture like Escape, which the native dialog handles from the keyboard. */}
+            {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- see above */}
             <dialog
                 ref={viewer}
                 className={styles.viewer}

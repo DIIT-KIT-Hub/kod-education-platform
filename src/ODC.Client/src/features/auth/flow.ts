@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { safeReturnUrl } from "@/shared/lib/navigation";
-import { reloadAuthContext } from "@/shared/session/session";
+import { forgetSignedOut, reloadAuthContext } from "@/shared/session/session";
 
 /**
  * The page the user wanted before signing in (`returnUrl` in the query string), checked to be a path of this
@@ -44,9 +44,11 @@ export function flowUrl(path: string, returnUrl: string, rememberMe: boolean): s
 }
 
 /**
- * Finishes a sign-in: loads the new context (user, language, antiforgery token of the signed-in identity).
+ * Finishes a sign-in: forgets whatever an earlier identity of this tab left in the cache, then loads the new context
+ * (user, language, antiforgery token of the signed-in identity).
  * @param queryClient The query client.
  */
 export async function completeSignIn(queryClient: QueryClient): Promise<void> {
+    forgetSignedOut(queryClient);
     await reloadAuthContext(queryClient);
 }

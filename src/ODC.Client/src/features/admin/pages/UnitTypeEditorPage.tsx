@@ -24,7 +24,7 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { Textarea } from "@/shared/ui/Textarea";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { adminApi, adminKeys, unitTypeQuery } from "../api";
+import { adminApi, adminKeys, unitTypeQuery } from "@/features/admin/api";
 import styles from "./admin.module.css";
 
 /**

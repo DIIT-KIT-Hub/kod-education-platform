@@ -1,5 +1,5 @@
-import adminImage from "../../images/uk/admin.webp";
-import { Figure, Ref, Table, Ui } from "../../components/Manual";
+import adminImage from "@/features/help/images/uk/admin.webp";
+import { Figure, Ref, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-overview" (Ukrainian).

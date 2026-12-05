@@ -1,7 +1,7 @@
 import { Info } from "lucide-react";
 import { Alert } from "@/shared/ui/Alert";
-import { Figure, Ref, Steps, Ui } from "../../components/Manual";
-import activationImage from "../../images/en/activation.webp";
+import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
+import activationImage from "@/features/help/images/en/activation.webp";
 
 /**
  * The manual page "account-activation" (English).

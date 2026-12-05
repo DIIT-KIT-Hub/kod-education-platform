@@ -2,12 +2,13 @@ import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Camera, LogOut } from "lucide-react";
 import { useNavigate } from "react-router";
-import { reloadAuthContext, useCurrentUser } from "@/shared/session/session";
+import { disconnectLive } from "@/shared/realtime/live";
+import { forgetSignedOut, reloadAuthContext, useCurrentUser } from "@/shared/session/session";
 import { Button, ButtonLink } from "@/shared/ui/Button";
-import { authApi } from "../api";
-import { AuthHeader } from "../components/AuthHeader";
-import { PhotoForm } from "../components/PhotoForm";
-import { useReturnUrl } from "../flow";
+import { authApi } from "@/features/auth/api";
+import { AuthHeader } from "@/features/auth/components/AuthHeader";
+import { PhotoForm } from "@/features/auth/components/PhotoForm";
+import { useReturnUrl } from "@/features/auth/flow";
 
 /**
  * The profile photo: required before the cabinet can be used, and replaceable later.
@@ -25,6 +26,8 @@ export function PhotoPage() {
      */
     async function signOut(): Promise<void> {
         await authApi.logout();
+        await disconnectLive();
+        forgetSignedOut(queryClient);
         await reloadAuthContext(queryClient);
         await navigate("/account/login", { replace: true });
     }

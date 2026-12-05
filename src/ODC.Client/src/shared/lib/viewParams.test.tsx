@@ -133,7 +133,7 @@ describe("useViewParams", () => {
     it("changes the view with an object and adds a history entry", async () => {
         const router = renderProbe("/documents", { view: "page=2", keep: true });
 
-        await act(() => probe()[1]({ scope: "Signed" }));
+        act(() => probe()[1]({ scope: "Signed" }));
 
         expect(shown()).toBe("scope=Signed");
         expect(router.state.location.pathname).toBe("/documents");
@@ -144,7 +144,7 @@ describe("useViewParams", () => {
     it("changes the view with a function of the current parameters", async () => {
         renderProbe("/documents", { view: "scope=Signed&page=4" });
 
-        await act(() =>
+        act(() =>
             probe()[1]((current) => {
                 current.delete("page");
                 current.set("search", "наказ");
@@ -161,7 +161,7 @@ describe("useViewParams", () => {
         renderProbe("/documents", { view: "page=4" });
         const before = probe()[0];
 
-        await act(() =>
+        act(() =>
             probe()[1]((current) => {
                 current.set("page", "5");
                 return current;
@@ -174,7 +174,7 @@ describe("useViewParams", () => {
     it("replaces the history entry when asked", async () => {
         const router = renderProbe("/documents");
 
-        await act(() => probe()[1](new URLSearchParams("page=2"), { replace: true, preventScrollReset: true }));
+        act(() => probe()[1](new URLSearchParams("page=2"), { replace: true, preventScrollReset: true }));
 
         expect(shown()).toBe("page=2");
         expect(router.state.historyAction).toBe("REPLACE");
@@ -191,7 +191,7 @@ describe("useViewParams", () => {
     it("restores the previous view on Back", async () => {
         const router = renderProbe("/documents", { view: "page=1" });
 
-        await act(() => probe()[1]({ page: "2" }));
+        act(() => probe()[1]({ page: "2" }));
         expect(shown()).toBe("page=2");
 
         await act(() => router.navigate(-1));

@@ -1,4 +1,4 @@
-import { Code, Ref, Ui } from "../../components/Manual";
+import { Code, Ref, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-files" (English).

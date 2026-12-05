@@ -1,5 +1,5 @@
-import adminUserNewImage from "../../images/uk/admin-user-new.webp";
-import { Figure, Ref, Steps, Ui } from "../../components/Manual";
+import adminUserNewImage from "@/features/help/images/uk/admin-user-new.webp";
+import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-users-create" (Ukrainian).

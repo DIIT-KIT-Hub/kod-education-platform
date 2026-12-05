@@ -35,6 +35,11 @@ msgstr "(secondary position)"
 msgid "[видалено]"
 msgstr "[deleted]"
 
+#. placeholder {0}: storage.fileCount
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "{0, plural, one {# файл} few {# файли} many {# файлів} other {# файлу}}"
+msgstr "{0, plural, one {# file} other {# files}}"
+
 #. placeholder {0}: quoted[0]
 #. placeholder {1}: quoted[1]
 #: src/features/help/components/Manual.tsx
@@ -55,11 +60,6 @@ msgstr "{0} are typing…"
 #: src/features/chats/display.ts
 msgid "{0} та ще {rest}"
 msgstr "{0} and {rest} more"
-
-#. placeholder {0}: formatNumber(storage.fileCount)
-#: src/features/admin/pages/OrganizationPage.tsx
-msgid "{0} шт."
-msgstr "{0} files"
 
 #. placeholder {0}: quoted[0]
 #. placeholder {1}: quoted[1]
@@ -111,6 +111,10 @@ msgstr "{name} created the chat"
 #: src/features/chats/display.ts
 msgid "{name} створює чат «{details}»"
 msgstr "{name} created the chat “{details}”"
+
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "{toRemove, plural, one {Підписи накладено на попередній файл. Після збереження # підпис буде анульовано (він лишиться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.} few {Підписи накладено на попередній файл. Після збереження всі # підписи буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.} many {Підписи накладено на попередній файл. Після збереження всі # підписів буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.} other {Підписи накладено на попередній файл. Після збереження всі # підпису буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.}}"
+msgstr "{toRemove, plural, one {The signatures were applied to the previous file. After saving, # signature will be annulled (it stays on the card with the signed version), and the signers will sign the new file.} other {The signatures were applied to the previous file. After saving, all # signatures will be annulled (they stay on the card with the signed version), and the signers will sign the new file.}}"
 
 #: src/shared/signing/formats.ts
 msgid "*.p7s · будь-який файл"
@@ -3589,6 +3593,7 @@ msgid "окремо від даних (зовнішній)"
 msgstr "separate from the data (detached)"
 
 #: src/app/pages/RouteError.tsx
+#: src/features/news/components/Discussion.tsx
 msgid "Оновити"
 msgstr "Reload"
 
@@ -4224,10 +4229,6 @@ msgstr "Signatures"
 #: src/features/signing/components/VerifyPanel.tsx
 msgid "Підписи дійсні"
 msgstr "Signatures are valid"
-
-#: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Підписи накладено на попередній файл. Після збереження всі {toRemove} підписи буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл."
-msgstr "The signatures were applied to the previous file. After saving, all {toRemove} signatures will be annulled (they stay on the card with the signed version), and the signers will sign the new file."
 
 #: src/features/signing/components/VerifyPanel.tsx
 msgid "Підписи стосуються попередньої версії PDF: те, що додано в кінець файлу пізніше, ніхто не підписував."

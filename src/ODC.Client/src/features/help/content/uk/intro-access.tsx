@@ -1,6 +1,6 @@
 import { CircleCheck, Lock, Users } from "lucide-react";
 import { Badge } from "@/shared/ui/Badge";
-import { Ref, Ui } from "../../components/Manual";
+import { Ref, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "intro-access" (Ukrainian).

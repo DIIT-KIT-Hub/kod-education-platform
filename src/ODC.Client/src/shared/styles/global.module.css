@@ -174,9 +174,12 @@
     --ds-color-surface-3: var(--ds-gray-100);
     --ds-color-text: var(--ds-black);
     --ds-color-text-muted: var(--ds-gray-600);
-    --ds-color-text-subtle: var(--ds-gray-500);
+    /* At least 4.5:1 on the background, the surfaces and surface-3 (WCAG 1.4.3). */
+    --ds-color-text-subtle: #6b6b6b;
     --ds-color-border: var(--ds-gray-200);
     --ds-color-border-strong: var(--ds-gray-300);
+    /* The border of a field: at least 3:1 on the surfaces (WCAG 1.4.11). */
+    --ds-color-border-field: #868686;
     --ds-color-primary: var(--ds-black);
     --ds-color-primary-hover: var(--ds-gray-800);
     --ds-color-on-primary: var(--ds-white);
@@ -208,9 +211,10 @@
     --ds-color-surface-3: var(--ds-gray-800);
     --ds-color-text: var(--ds-white);
     --ds-color-text-muted: var(--ds-gray-400);
-    --ds-color-text-subtle: var(--ds-gray-500);
+    --ds-color-text-subtle: #8c8c8c;
     --ds-color-border: var(--ds-gray-800);
     --ds-color-border-strong: var(--ds-gray-700);
+    --ds-color-border-field: #6e6e6e;
     --ds-color-primary: var(--ds-white);
     --ds-color-primary-hover: var(--ds-gray-200);
     --ds-color-on-primary: var(--ds-black);

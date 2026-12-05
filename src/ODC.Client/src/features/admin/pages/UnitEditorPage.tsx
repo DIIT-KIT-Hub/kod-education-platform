@@ -20,7 +20,7 @@ import { Select } from "@/shared/ui/Select";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { adminApi, adminKeys, unitOptionsQuery, unitQuery, unitTypesQuery } from "../api";
+import { adminApi, adminKeys, unitOptionsQuery, unitQuery, unitTypesQuery } from "@/features/admin/api";
 import styles from "./admin.module.css";
 
 /**

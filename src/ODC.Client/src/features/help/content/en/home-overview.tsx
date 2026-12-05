@@ -1,5 +1,5 @@
-import homeImage from "../../images/en/home.webp";
-import { Figure, Ui } from "../../components/Manual";
+import homeImage from "@/features/help/images/en/home.webp";
+import { Figure, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "home-overview" (English).

@@ -12,6 +12,13 @@
     gap: var(--ds-space-3);
 }
 
+.headerActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-2);
+}
+
 .title {
     display: flex;
     align-items: baseline;

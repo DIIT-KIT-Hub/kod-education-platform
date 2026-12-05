@@ -1,6 +1,6 @@
-import requestsListImage from "../../images/en/requests-list.webp";
-import requestsCardImage from "../../images/en/requests-card.webp";
-import { Figure, Ref, Ui } from "../../components/Manual";
+import requestsListImage from "@/features/help/images/en/requests-list.webp";
+import requestsCardImage from "@/features/help/images/en/requests-card.webp";
+import { Figure, Ref, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "requests-follow" (English).

@@ -21,7 +21,7 @@ their code now lives in the folders below and their old guides are in the git hi
 | `Infrastructure/` | Implementations: `Persistence` (`MasterDbContext`, `OrganizationDbContext`, `DataPlacement`, `MemberSync`, shared configurations, one migration per database, seeding), `Identity` (sign-in manager, claims, JWT + refresh tokens in `Tokens/`, authentication handlers in `Authentication/`), `Email` (outbox → SMTP / pickup folder), `Files`, `Media` (libvips → AVIF, cleanup), `Signatures`, `Text`, `Auditing`; `AddInfrastructure()` |
 | `Security/` | `SecurityHeadersMiddleware` (strict CSP), `AccountSetupMiddleware` (photo required), permission policies (`RequirePermissionAttribute`), `CurrentUser` |
 | `Hosting/` | `WebServiceCollectionExtensions` (JSON, OpenAPI, validation, rate limits, auth, SignalR), `WebApplicationExtensions` (pipeline order and mapping), `SpaHostingExtensions`, `ApiExceptionHandler`, logging |
-| `Realtime/` | `LiveHub` at `/api/v1/live` and the event senders (chats, news discussion, notifications) |
+| `Realtime/` | `LiveHub` at `/api/v1/live` and the event senders (chats, notifications; the news discussion is plain REST) |
 | `wwwroot/lib/eusign` | the vendored IIT signing library only (16 MB, do not edit) |
 
 ## A slice

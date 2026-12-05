@@ -33,8 +33,7 @@ public static class CommentOnNews
     /// <param name="db">The database context.</param>
     /// <param name="currentUser">The current user.</param>
     /// <param name="access">The discussion rights.</param>
-    /// <param name="events">Tells the open pages of the article.</param>
-    internal sealed class Handler(OrganizationDbContext db, ICurrentUser currentUser, DiscussionAccess access, INewsDiscussionEvents events)
+    internal sealed class Handler(OrganizationDbContext db, ICurrentUser currentUser, DiscussionAccess access)
         : IRequestHandler<Command, Result<Guid>>
     {
         /// <inheritdoc />
@@ -69,7 +68,6 @@ public static class CommentOnNews
                 var comment = new NewsComment(articleId, me, parent, request.Body);
                 db.NewsComments.Add(comment);
                 await db.SaveChangesAsync(cancellationToken);
-                events.Publish(articleId);
                 return comment.Id;
             });
         }

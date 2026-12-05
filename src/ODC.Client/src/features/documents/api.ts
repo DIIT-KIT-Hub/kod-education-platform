@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
+import { toFormData } from "@/shared/api/formData";
 import { unwrap } from "@/shared/api/problem";
 import type { DocumentKind, DocumentScope, DocumentStatus, SigningMode } from "@/shared/api/schema";
 
@@ -122,27 +123,20 @@ export interface DocumentForm {
 }
 
 /**
- * Builds the multipart body of a document.
- * @param form The fields.
- * @returns The form data.
+ * The multipart fields of a document (without its file).
+ * @param form The form.
+ * @returns The fields.
  */
-function toFormData(form: DocumentForm): FormData {
-    const data = new FormData();
-    data.append("Title", form.title);
-    if (form.description) {
-        data.append("Description", form.description);
-    }
-
-    data.append("Kind", form.kind);
-    data.append("OrganizationUnitId", form.unitId);
-    data.append("SigningMode", form.mode);
-    form.signerIds.forEach((id) => data.append("SignerIds", id));
-    data.append("Submit", String(form.submit));
-    if (form.file) {
-        data.append("File", form.file);
-    }
-
-    return data;
+function documentFields(form: DocumentForm) {
+    return {
+        title: form.title,
+        description: form.description || null,
+        kind: form.kind,
+        organizationUnitId: form.unitId,
+        signingMode: form.mode,
+        signerIds: [...form.signerIds],
+        submit: form.submit,
+    };
 }
 
 /**
@@ -150,15 +144,22 @@ function toFormData(form: DocumentForm): FormData {
  */
 export const documentsApi = {
     create: async (form: DocumentForm): Promise<string> => {
-        const created = (await unwrap(
-            api.POST("/api/v1/documents", { body: {} as never, bodySerializer: () => toFormData(form) }),
-        )) as unknown as {
-            id: string;
-        };
+        if (!form.file) {
+            throw new Error("A new document needs its file.");
+        }
+
+        const body = { ...documentFields(form), file: form.file };
+        const created = await unwrap(api.POST("/api/v1/documents", { body, bodySerializer: toFormData }));
         return created.id;
     },
     update: (id: string, form: DocumentForm) =>
-        unwrap(api.PUT("/api/v1/documents/{id}", { params: { path: { id } }, body: {} as never, bodySerializer: () => toFormData(form) })),
+        unwrap(
+            api.PUT("/api/v1/documents/{id}", {
+                params: { path: { id } },
+                body: { ...documentFields(form), file: form.file ?? undefined },
+                bodySerializer: toFormData,
+            }),
+        ),
     setStatus: (id: string, status: "InSigning" | "Draft" | "Archived") =>
         unwrap(api.PUT("/api/v1/documents/{id}/status", { params: { path: { id } }, body: { status } })),
     remove: (id: string) => unwrap(api.DELETE("/api/v1/documents/{id}", { params: { path: { id } } })),

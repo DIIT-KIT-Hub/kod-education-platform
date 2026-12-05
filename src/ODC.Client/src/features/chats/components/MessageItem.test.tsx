@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@/features/chats/api";
 import { renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
-import { chatId, maria, makeMessage, makeMessagePage, me, meRef } from "../testing";
+import { chatId, maria, makeMessage, makeMessagePage, me, meRef } from "@/features/chats/testing";
 import { MessageItem } from "./MessageItem";
 
 vi.mock("@/shared/realtime/live", () => import("@/shared/realtime/fakeLive"));
@@ -178,7 +178,7 @@ describe("MessageItem", () => {
         expect(screen.getByText("Не надіслано")).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: /Надіслати ще раз/ }));
 
-        await waitFor(() => expect((calls[0]?.body as FormData).get("ClientId")).toBe("c-1"));
+        await waitFor(() => expect((calls[0]?.body as FormData).get("clientId")).toBe("c-1"));
     });
 
     it("drops a failed message on request", async () => {

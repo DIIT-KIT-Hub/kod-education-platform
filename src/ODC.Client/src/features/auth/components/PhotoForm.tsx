@@ -7,8 +7,8 @@ import { reloadAuthContext } from "@/shared/session/session";
 import { Button } from "@/shared/ui/Button";
 import { PhotoPicker, type PhotoSelection } from "@/shared/ui/PhotoPicker";
 import { toast } from "@/shared/ui/Toast";
-import { uploadPhoto } from "../api";
-import styles from "../pages/auth.module.css";
+import { uploadPhoto } from "@/features/auth/api";
+import styles from "@/features/auth/pages/auth.module.css";
 
 /**
  * Props of {@link PhotoForm}.

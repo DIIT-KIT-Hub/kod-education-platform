@@ -1,6 +1,6 @@
 import { LogOut, Menu } from "lucide-react";
 import { Icon } from "@/shared/ui/Icon";
-import { Ref, Ui } from "../../components/Manual";
+import { Ref, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "account-sessions" (English).

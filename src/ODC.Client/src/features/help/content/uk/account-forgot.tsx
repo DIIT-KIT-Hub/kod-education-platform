@@ -1,4 +1,4 @@
-import { Ref, Ui } from "../../components/Manual";
+import { Ref, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "account-forgot" (Ukrainian).
