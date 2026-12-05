@@ -1,8 +1,7 @@
-using ODC.Web.Modules.Communication.News.Domain;
 using ODC.Web.Shared.Media;
 using ODC.Web.Shared.Models;
 
-namespace ODC.Web.Modules.Communication.News;
+namespace ODC.Web.Modules.Communication.Contracts;
 
 /// <summary>
 /// A news card in the feed.

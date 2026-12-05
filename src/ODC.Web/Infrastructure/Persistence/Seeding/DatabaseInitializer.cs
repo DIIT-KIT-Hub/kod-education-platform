@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using ODC.Web.Infrastructure.Files;
 using ODC.Web.Infrastructure.Tenancy;
+using ODC.Web.Modules.Communication.Contracts;
 using ODC.Web.Modules.Communication.News;
 using ODC.Web.Modules.Communication.News.Domain;
 using ODC.Web.Shared.Domain.Access;

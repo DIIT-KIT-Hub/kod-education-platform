@@ -1,5 +1,5 @@
 using ODC.Web.Messaging;
-using ODC.Web.Shared.Kernel;
+using ODC.Web.Modules.Notifications.Contracts;
 
 namespace ODC.Web.Modules.Notifications.Reactions;
 

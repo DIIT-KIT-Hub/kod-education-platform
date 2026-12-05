@@ -1,4 +1,4 @@
-using ODC.Web.Modules.Communication.News;
+using ODC.Web.Modules.Communication.Contracts;
 
 namespace ODC.Web.Modules.Documents.Home;
 

@@ -8,6 +8,7 @@ using ODC.Web.Infrastructure.Text;
 using ODC.Web.Messaging;
 using ODC.Web.Modules;
 using ODC.Web.Modules.Communication.Chats;
+using ODC.Web.Modules.Communication.Contracts;
 using ODC.Web.Modules.Communication.News.Domain;
 using ODC.Web.Modules.Notifications;
 using ODC.Web.Modules.People.Users;

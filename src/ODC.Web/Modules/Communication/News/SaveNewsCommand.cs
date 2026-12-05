@@ -1,4 +1,4 @@
-using ODC.Web.Modules.Communication.News.Domain;
+using ODC.Web.Modules.Communication.Contracts;
 using ODC.Web.Shared.Files;
 
 namespace ODC.Web.Modules.Communication.News;

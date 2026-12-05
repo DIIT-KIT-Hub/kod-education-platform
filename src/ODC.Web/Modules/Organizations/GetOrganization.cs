@@ -6,6 +6,7 @@ using ODC.Web.Infrastructure.Files;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Messaging;
+using ODC.Web.Modules.Organizations.Contracts;
 using ODC.Web.Security;
 using ODC.Web.Shared.Access;
 using ODC.Web.Shared.Domain.Access;
@@ -149,16 +150,23 @@ public static partial class GetOrganization
                 .ToListAsync(cancellationToken);
             var held = await positions.PrimaryAsync(rows.Select(static r => r.Id).Concat(administrators.Select(static a => a.Id)).Distinct(), cancellationToken);
 
-            var byStatus = await organization.Documents.AsNoTracking()
-                .GroupBy(static d => d.Status)
-                .Select(static g => new { g.Key, Count = g.Count() })
-                .ToListAsync(cancellationToken);
+            // The modules count what they keep here (documents, news, chats).
+            var counts = new Dictionary<string, ContentCount>(StringComparer.Ordinal);
+            foreach (var source in services.GetServices<IOrganizationContent>())
+            {
+                foreach (var count in await source.CountAsync(cancellationToken))
+                {
+                    counts[count.Kind] = count;
+                }
+            }
+
+            var documents = counts.GetValueOrDefault(ContentKinds.Documents);
             var content = new OrganizationContent(
                 await organization.OrganizationUnits.CountAsync(cancellationToken),
-                byStatus.Sum(static s => s.Count),
-                byStatus.ToDictionary(static s => s.Key.ToString(), static s => s.Count),
-                await organization.NewsArticles.CountAsync(cancellationToken),
-                await organization.Chats.CountAsync(cancellationToken),
+                documents?.Count ?? 0,
+                documents?.ByState?.ToDictionary(StringComparer.Ordinal) ?? [],
+                counts.GetValueOrDefault(ContentKinds.News)?.Count ?? 0,
+                counts.GetValueOrDefault(ContentKinds.Chats)?.Count ?? 0,
                 await staff.CountAsync(m => m.LastSignInAt >= since, cancellationToken),
                 await staff.CountAsync(static m => m.AwaitsActivation, cancellationToken),
                 await staff.CountAsync(static m => !m.IsActive, cancellationToken),

@@ -16,7 +16,6 @@ using ODC.Web.Modules.Communication.Contracts;
 using ODC.Web.Modules.Communication.Media;
 using ODC.Web.Modules.Communication.News;
 using ODC.Web.Modules.Communication.News.Discussion;
-using ODC.Web.Modules.Communication.News.Domain;
 using ODC.Web.Modules.Communication.Tickets;
 using ODC.Web.Modules.Communication.Tickets.Domain;
 using ODC.Web.Modules.Documents;

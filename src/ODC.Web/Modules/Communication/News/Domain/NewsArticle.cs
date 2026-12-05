@@ -1,3 +1,4 @@
+using ODC.Web.Modules.Communication.Contracts;
 using ODC.Web.Shared.Domain.Organization;
 using ODC.Web.Shared.Domain.Users;
 using ODC.Web.Shared.Kernel;

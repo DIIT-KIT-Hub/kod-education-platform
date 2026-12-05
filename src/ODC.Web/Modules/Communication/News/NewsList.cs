@@ -4,8 +4,8 @@ using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Messaging;
+using ODC.Web.Modules.Communication.Contracts;
 using ODC.Web.Modules.Communication.News.Domain;
-using ODC.Web.Security;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Identity;
 using ODC.Web.Shared.Kernel;
@@ -15,28 +15,10 @@ using ODC.Web.Shared.Paging;
 namespace ODC.Web.Modules.Communication.News;
 
 /// <summary>
-/// The news feed: everyone reads the published news of every organization; the management view (drafts included) lists
-/// only the articles the user manages.
+/// The slice of <see cref="ListNews"/> (Communication's contract): filters, sorts and pages the news feed.
 /// </summary>
-public static class ListNews
+internal static class NewsList
 {
-    /// <summary>
-    /// Paging and filter parameters of the news list.
-    /// </summary>
-    [RequirePermission(Permissions.News.View)]
-    public sealed record Query : PageRequest, IQuery<Result<PagedResult<NewsListItem>>>
-    {
-        /// <summary>
-        /// Gets the category filter.
-        /// </summary>
-        public NewsCategory? Category { get; init; }
-
-        /// <summary>
-        /// Gets a value indicating whether drafts are included (news managers: the articles they manage).
-        /// </summary>
-        public bool? IncludeDrafts { get; init; }
-    }
-
     /// <summary>
     /// Filters, sorts and pages the articles with their counters.
     /// </summary>
@@ -45,10 +27,10 @@ public static class ListNews
     /// <param name="desk">The shared news rules.</param>
     /// <param name="general">Reads the news of the whole cabinet held by other organizations.</param>
     /// <param name="organization">The organization of the request (a guest sees only its news of the whole cabinet).</param>
-    internal sealed class Handler(OrganizationDbContext db, ICurrentUser currentUser, NewsDesk desk, GeneralNews general, OrganizationContext organization) : IRequestHandler<Query, Result<PagedResult<NewsListItem>>>
+    internal sealed class Handler(OrganizationDbContext db, ICurrentUser currentUser, NewsDesk desk, GeneralNews general, OrganizationContext organization) : IRequestHandler<ListNews.Query, Result<PagedResult<NewsListItem>>>
     {
         /// <inheritdoc />
-        public async Task<Result<PagedResult<NewsListItem>>> HandleAsync(Query request, CancellationToken cancellationToken)
+        public async Task<Result<PagedResult<NewsListItem>>> HandleAsync(ListNews.Query request, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(request);
             var drafts = request.IncludeDrafts == true && currentUser.Has(Permissions.News.Manage);
@@ -99,7 +81,7 @@ public static class ListNews
         /// <param name="request">The filters.</param>
         /// <param name="drafts">Whether drafts are listed too.</param>
         /// <returns>The filtered articles.</returns>
-        private static IQueryable<NewsArticle> Filter(IQueryable<NewsArticle> articles, Query request, bool drafts)
+        private static IQueryable<NewsArticle> Filter(IQueryable<NewsArticle> articles, ListNews.Query request, bool drafts)
         {
             if (!drafts)
             {
@@ -126,7 +108,7 @@ public static class ListNews
         /// <param name="articles">The articles.</param>
         /// <param name="request">The sorting.</param>
         /// <returns>The ordered articles.</returns>
-        private static IQueryable<NewsArticle> Order(IQueryable<NewsArticle> articles, Query request) => (request.SortBy switch
+        private static IQueryable<NewsArticle> Order(IQueryable<NewsArticle> articles, ListNews.Query request) => (request.SortBy switch
         {
             "title" => articles.OrderByDirection(static a => a.Title, request.IsDescending),
             "updated" => articles.OrderByDirection(static a => a.UpdatedAt ?? a.CreatedAt, request.IsDescending),
@@ -139,7 +121,7 @@ public static class ListNews
         /// <param name="items">The items.</param>
         /// <param name="request">The sorting.</param>
         /// <returns>The ordered items.</returns>
-        private static IQueryable<NewsListItem> Order(IQueryable<NewsListItem> items, Query request) => (request.SortBy switch
+        private static IQueryable<NewsListItem> Order(IQueryable<NewsListItem> items, ListNews.Query request) => (request.SortBy switch
         {
             "title" => items.OrderByDirection(static a => a.Title, request.IsDescending),
             "updated" => items.OrderByDirection(static a => a.UpdatedAt, request.IsDescending),
@@ -188,8 +170,8 @@ public static class ListNews
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>The page.</returns>
         private static async Task<Results<Ok<PagedResult<NewsListItem>>, ProblemHttpResult>> HandleAsync(
-            [AsParameters] Query query,
-            IRequestHandler<Query, Result<PagedResult<NewsListItem>>> handler,
+            [AsParameters] ListNews.Query query,
+            IRequestHandler<ListNews.Query, Result<PagedResult<NewsListItem>>> handler,
             CancellationToken cancellationToken)
             => (await handler.HandleAsync(query, cancellationToken)).ToOk();
     }

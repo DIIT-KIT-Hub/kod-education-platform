@@ -1,7 +1,9 @@
 using ODC.Web.Modules.Communication.Chats;
+using ODC.Web.Modules.Communication.Contracts;
 using ODC.Web.Modules.Communication.News;
 using ODC.Web.Modules.Communication.News.Discussion;
 using ODC.Web.Modules.Communication.Tickets;
+using ODC.Web.Modules.Organizations.Contracts;
 using ODC.Web.Shared.Media;
 
 namespace ODC.Web.Modules.Communication;
@@ -23,5 +25,9 @@ public sealed class CommunicationModule : IModule
         services.AddScoped<GeneralNews>();
         services.AddScoped<ChatRoom>();
         services.AddScoped<TicketDesk>();
+        services.AddScoped<CommunicationFacts>();
+        services.AddScoped<ICommunicationFacts>(static provider => provider.GetRequiredService<CommunicationFacts>());
+        services.AddScoped<IOrganizationContent>(static provider => provider.GetRequiredService<CommunicationFacts>());
+        services.AddScoped<ITicketFacts, TicketFactsReader>();
     }
 }

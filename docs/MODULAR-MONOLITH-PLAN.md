@@ -185,6 +185,28 @@ Communication; платформа питає через порт).
   `activation_challenges` — Identity/платформа автентифікації). Борги — у списку з причиною.
 - Наприкінці етапу список боргів порожній.
 
+Як зроблено (2026-12-05):
+- **`DataOwnershipTests`** знаходить кожне читання набору (ім'я, яке файл дає контексту, + назва набору) і власника
+  набору за простором імен сутності. Перший прогін показав 10 чужих читань у модулях (Notifications — чати, новини,
+  документи, звернення; `GetOrganization` — документи, новини, чати) і 3 у платформі.
+- **Контракти:**
+  - `Organizations.Contracts.IOrganizationContent` (+ `ContentCount`, `ContentKinds`) — реалізують `DocumentFacts`
+    і `CommunicationFacts`; картка організації питає всі реалізації в scope організації;
+  - `Documents.Contracts.IDocumentFacts.SigningAsync` (`DocumentSigningFacts`, `DocumentSigningStage`);
+  - `Communication.Contracts.ICommunicationFacts` (`ChatMessageAsync`, `NewsReplyAsync`) і `ITicketFacts`
+    (`TicketFactsReader` на master: номер, тема, `CounterpartsOf`);
+  - `Communication.Contracts.ListNews` (запит) з `NewsListItem` і `NewsCategory` — головна сторінка шле його, як
+    раніше; обробник і кінцева точка — `News/NewsList`.
+- **`ItemSeen`** переїхав з ядра в `Notifications.Contracts` і лишився доменною подією в процесі (як у LMS:
+  `INotificationMarks` нічого б не додав — подія й так доставляється після успішного запиту, а збій реакції не валить
+  запит).
+- `ModuleArchitectureTests.Debts` і `DataOwnershipTests.ForeignReads` порожні. `PlatformReads` (етап 4):
+  `OrganizationProvisioning` → `GeneralArticles`, `RefreshTokenCleanupService` → `ActivationChallenges`,
+  `DatabaseInitializer` → `NewsArticles`.
+- Реакції на зниклий документ, чат, відповідь чи звернення тепер просто нічого не роблять (раніше `FirstAsync` кидав
+  виняток, який конвеєр лише записував у журнал).
+- 699 юніт- і 62 інтеграційні тести зелені; OpenAPI і модель EF без змін.
+
 ### Етап 3 — outbox
 - Таблиці й міграція `Outbox` (master і org), `IIntegrationEvent`, реєстр типів, `OutboxInterceptor`,
   `OutboxDispatcher`, inbox; переведення подій розділу 5.

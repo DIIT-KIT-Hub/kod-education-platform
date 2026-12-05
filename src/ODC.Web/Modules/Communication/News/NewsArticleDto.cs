@@ -1,3 +1,4 @@
+using ODC.Web.Modules.Communication.Contracts;
 using ODC.Web.Modules.Communication.News.Domain;
 using ODC.Web.Shared.Models;
 

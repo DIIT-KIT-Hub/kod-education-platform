@@ -1,4 +1,4 @@
-namespace ODC.Web.Modules.Communication.News.Domain;
+namespace ODC.Web.Modules.Communication.Contracts;
 
 /// <summary>
 /// Category of a news article.

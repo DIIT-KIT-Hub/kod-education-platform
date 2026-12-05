@@ -23,9 +23,6 @@ public sealed partial class ModuleArchitectureTests
     /// </summary>
     private static readonly Dictionary<(string Module, string Uses), string> Debts = new()
     {
-        [("Documents", "Communication.News")] = "the home page shows the latest news through the news list query (contract ILatestNews)",
-        [("Notifications", "Documents.Domain")] = "the reaction reads the document, its status and signers for the notification (contract IDocumentFacts)",
-        [("Notifications", "Communication.Tickets.Domain")] = "the reactions read the request and its counterparts (contract ITicketFacts)",
     };
 
     /// <summary>
