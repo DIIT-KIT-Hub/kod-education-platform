@@ -122,7 +122,7 @@ public static class UpdateUser
                 }
 
                 member.SetPositions(positions);
-                audit.Add(AuditActions.UserUpdated, nameof(User), entity.Id.ToString(), $"Змінено {entity.Email}");
+                audit.Add(AuditActions.UserUpdated, nameof(User), entity.Id.ToString(), $"Змінено {entity.Email}", AuditTrail.Organization);
                 var updated = await identity.UpdateAsync(entity);
                 if (updated.IsSuccess)
                 {

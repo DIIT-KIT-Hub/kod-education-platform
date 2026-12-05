@@ -74,6 +74,11 @@ public static class ListAuditEntries
 
             var descending = request.SortBy != "occurred" || request.IsDescending;
             var size = request.CurrentPageSize;
+            if (request.TooFarForMerge() is { } tooFar)
+            {
+                return tooFar;
+            }
+
             var needed = request.CurrentPage * size;
             var trail = string.IsNullOrWhiteSpace(request.Trail) ? null : request.Trail.Trim();
             if (!currentUser.Has(Permissions.Administration.AllOrganizations))
@@ -103,12 +108,12 @@ public static class ListAuditEntries
             var total = await platform.CountAsync(cancellationToken);
 
             // Each trail gives at most the entries up to the end of the page; the merge takes the page from them.
-            var candidates = (await platform.OrderByDirection(static e => e.OccurredAt, descending).Take(needed).ToListAsync(cancellationToken))
+            var candidates = (await platform.OrderByDirection(static e => e.OccurredAt, descending).ThenById().Take(needed).ToListAsync(cancellationToken))
                 .ConvertAll(static e => (Entry: e, Code: (string?)null));
             async Task<(int Count, List<AuditEntry> Top)> ReadAsync(OrganizationDbContext organization)
             {
                 var entries = Filter(organization.AuditEntries.AsNoTracking(), request);
-                return (await entries.CountAsync(cancellationToken), await entries.OrderByDirection(static e => e.OccurredAt, descending).Take(needed).ToListAsync(cancellationToken));
+                return (await entries.CountAsync(cancellationToken), await entries.OrderByDirection(static e => e.OccurredAt, descending).ThenById().Take(needed).ToListAsync(cancellationToken));
             }
 
             List<Gathered<(int Count, List<AuditEntry> Top)>> organizations = [];

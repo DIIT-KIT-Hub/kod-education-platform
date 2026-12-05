@@ -183,6 +183,27 @@ public sealed class RoleAndAuditTests : IDisposable
     }
 
     [Fact]
+    public async Task Entries_of_the_same_moment_show_once_each_across_pages_and_a_far_page_is_refused()
+    {
+        var moment = new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero);
+        for (var i = 0; i < 5; i++)
+        {
+            Audit(moment, AuditActions.SignIn, $"Особа {i}", "Вхід", "10.0.0.1");
+        }
+
+        var auditor = _world.As(_world.Admin);
+        List<string?> seen = [];
+        for (var page = 1; page <= 5; page++)
+        {
+            seen.AddRange((await auditor.SendAsync(new ListAuditEntries.Query { Page = page, PageSize = 1 })).Ok().Items.Select(static e => e.UserName));
+        }
+
+        Assert.Equal(5, seen.Distinct().Count());
+        var far = await auditor.SendAsync(new ListAuditEntries.Query { Page = 51, PageSize = 100 });
+        Assert.Equal("page_too_far", far.Error?.Code);
+    }
+
+    [Fact]
     public async Task Only_a_holder_of_audit_view_reads_the_log()
     {
         Assert.Equal(ErrorType.Forbidden, (await _world.As(_world.HrA).SendAsync(new ListAuditEntries.Query())).Failure());

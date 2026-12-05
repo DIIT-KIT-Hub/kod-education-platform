@@ -16,6 +16,9 @@ internal sealed class TicketConfiguration :
     public void Configure(EntityTypeBuilder<Ticket> builder)
     {
         builder.ToTable("tickets");
+
+        // PostgreSQL "xmin": two handlers changing one request at once cannot both win (409 concurrency).
+        builder.Property<uint>("Version").IsRowVersion();
         builder.Property(static t => t.Subject).HasMaxLength(Ticket.SubjectMaxLength).HasColumnType("citext");
 
         // The number people quote ("request No. 42") comes from an identity column.

@@ -70,6 +70,8 @@ public static class PostChatMessage
             var body = sanitizer.SanitizeMessage(message.Body ?? string.Empty);
             var text = sanitizer.ToText(body);
             var stored = new List<string>();
+            List<Guid> saving = [];
+            var committed = false;
             try
             {
                 var attachments = await room.StoreAsync(message.Files, stored, cancellationToken);
@@ -92,9 +94,11 @@ public static class PostChatMessage
                     var added = new ChatMessage(chatId, chat.NextSequence(timeProvider.GetUtcNow()), me, message.ClientId, body, text, attachments.Value);
                     db.ChatMessages.Add(added);
                     member.MarkRead(added.Sequence);
+                    saving = [added.Id];
                     try
                     {
                         await db.SaveChangesAsync(cancellationToken);
+                        committed = true;
                     }
                     catch (DbUpdateConcurrencyException) when (attempt < ChatRoom.SendAttempts)
                     {
@@ -123,14 +127,15 @@ public static class PostChatMessage
                     return dto;
                 }
             }
-            catch (DomainException exception)
+            catch (DomainException exception) when (!committed)
             {
-                await room.DeleteFilesAsync(stored, cancellationToken);
+                await room.DiscardFilesAsync(saving, stored);
                 return Error.Validation(exception.Message);
             }
-            catch
+            catch when (!committed)
             {
-                await room.DeleteFilesAsync(stored, cancellationToken);
+                // Only files of messages that were not saved go; after the commit the messages keep them.
+                await room.DiscardFilesAsync(saving, stored);
                 throw;
             }
         }

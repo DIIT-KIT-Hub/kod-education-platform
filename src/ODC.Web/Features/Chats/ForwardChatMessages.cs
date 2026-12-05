@@ -81,6 +81,8 @@ public static class ForwardChatMessages
             }
 
             var stored = new List<string>();
+            List<Guid> saving = [];
+            var committed = false;
             try
             {
                 var copies = new List<List<ChatRoom.ChatAttachmentCopy>>();
@@ -119,9 +121,11 @@ public static class ForwardChatMessages
                     }
 
                     member.MarkRead(added[^1].Sequence);
+                    saving = added.ConvertAll(static m => m.Id);
                     try
                     {
                         await db.SaveChangesAsync(cancellationToken);
+                        committed = true;
                     }
                     catch (DbUpdateConcurrencyException) when (attempt < ChatRoom.SendAttempts)
                     {
@@ -142,14 +146,15 @@ public static class ForwardChatMessages
                     return dtos;
                 }
             }
-            catch (DomainException exception)
+            catch (DomainException exception) when (!committed)
             {
-                await room.DeleteFilesAsync(stored, cancellationToken);
+                await room.DiscardFilesAsync(saving, stored);
                 return Error.Validation(exception.Message);
             }
-            catch
+            catch when (!committed)
             {
-                await room.DeleteFilesAsync(stored, cancellationToken);
+                // Only files of messages that were not saved go; after the commit the messages keep them.
+                await room.DiscardFilesAsync(saving, stored);
                 throw;
             }
         }

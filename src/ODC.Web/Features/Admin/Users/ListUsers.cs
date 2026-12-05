@@ -48,14 +48,14 @@ public static class ListUsers
             var units = UserDirectory.ScopeUnits(scope);
             var now = timeProvider.GetUtcNow();
             var users = await directory.FilterAsync(UserDirectory.InScope(organization.Members.AsNoTracking(), scope), request, cancellationToken);
-            users = request.SortBy switch
+            users = (request.SortBy switch
             {
                 "email" => users.OrderByDirection(static u => u.Email, request.IsDescending),
                 "lastSignIn" => users.OrderByDirection(static u => u.LastSignInAt, request.IsDescending),
                 _ => request.IsDescending
                     ? users.OrderByDescending(static u => u.LastName).ThenByDescending(static u => u.FirstName)
                     : users.OrderBy(static u => u.LastName).ThenBy(static u => u.FirstName),
-            };
+            }).ThenById();
 
             var page = await users
                 .Select(u => new UserRow(

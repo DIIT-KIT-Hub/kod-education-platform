@@ -13,4 +13,12 @@ public interface IPermissionResolver
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The effective permission codes.</returns>
     Task<IReadOnlySet<string>> GetEffectivePermissionsAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns the effective permissions of several people at once (two queries, whatever their number).
+    /// </summary>
+    /// <param name="userIds">The user identifiers.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The effective permission codes of every one of them (an empty set for a person without positions).</returns>
+    Task<IReadOnlyDictionary<Guid, IReadOnlySet<string>>> GetEffectivePermissionsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
 }

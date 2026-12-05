@@ -8,7 +8,8 @@ namespace ODC.Web.Infrastructure.Auditing;
 /// <summary>
 /// Writes the audit trail. <see cref="Add"/> keeps the entry until the request saves its changes: the database that
 /// saves next takes it (<see cref="PendingAuditInterceptor"/>), so an organization's action is audited in the
-/// organization's database together with the change, and an account or catalog change in the master database.
+/// organization's database together with the change, and an account or catalog change in the master database. A request
+/// that saves both names the trail (<see cref="AuditTrail"/>): its entry waits for the save of that database.
 /// <see cref="WriteAsync"/> (sign-in events) writes to the master database at once.
 /// </summary>
 /// <param name="master">The master database.</param>
@@ -18,16 +19,18 @@ namespace ODC.Web.Infrastructure.Auditing;
 internal sealed class AuditLogger(MasterDbContext master, PendingAudit pending, ICurrentUser currentUser, TimeProvider timeProvider) : IAuditLogger
 {
     /// <inheritdoc />
-    public void Add(string action, string? entityType = null, string? entityId = null, string? details = null)
-        => pending.Add(new AuditEntry(
-            timeProvider.GetUtcNow(),
-            action,
-            currentUser.Id,
-            currentUser.DisplayName,
-            entityType,
-            entityId,
-            details,
-            currentUser.IpAddress));
+    public void Add(string action, string? entityType = null, string? entityId = null, string? details = null, AuditTrail trail = AuditTrail.Either)
+        => pending.Add(
+            new AuditEntry(
+                timeProvider.GetUtcNow(),
+                action,
+                currentUser.Id,
+                currentUser.DisplayName,
+                entityType,
+                entityId,
+                details,
+                currentUser.IpAddress),
+            trail);
 
     /// <inheritdoc />
     public async Task WriteAsync(string action, Guid? userId, string? userName, string? details, CancellationToken cancellationToken)

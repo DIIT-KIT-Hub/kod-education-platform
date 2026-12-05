@@ -280,7 +280,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - A slice that changes both databases saves them one after another (no transaction spans both): the master first when
   an account is created (the member must exist), the organization first otherwise. `IAuditLogger.Add` keeps the entry
   until the next save of either database (`PendingAudit`), so an organization's action is audited in its database and
-  an account change in the master one; the audit log merges both trails.
+  an account change in the master one; a slice that saves both names the trail (`AuditTrail.Organization`: editing or
+  importing people, whose accounts are saved first; `AuditTrail.Platform`: creating an organization) and the entry
+  waits for that database. The audit log merges both trails.
 - No foreign key crosses the databases (e.g. `media_files.news_article_id`): the code keeps those references.
 
 ### Hosting

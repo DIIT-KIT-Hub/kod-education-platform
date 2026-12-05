@@ -300,6 +300,15 @@ internal sealed class UserDirectory(
         => (await AccountsElsewhereAsync([id], scope, cancellationToken)).Count == 0;
 
     /// <summary>
+    /// The permissions several accounts hold in this organization (one read for all of them).
+    /// </summary>
+    /// <param name="ids">The accounts.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The permissions of each account.</returns>
+    public Task<IReadOnlyDictionary<Guid, IReadOnlySet<string>>> PermissionsHereAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+        => permissions.GetEffectivePermissionsAsync(ids, cancellationToken);
+
+    /// <summary>
     /// The account's permissions here and in every organization it works in: nobody manages a person who holds more
     /// anywhere (an administrator of another organization or of the platform) than the administrator holds here.
     /// </summary>

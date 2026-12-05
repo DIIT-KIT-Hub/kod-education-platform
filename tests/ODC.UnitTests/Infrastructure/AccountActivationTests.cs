@@ -311,7 +311,7 @@ public sealed partial class AccountActivationTests : IAsyncDisposable
     private sealed class SilentAudit : IAuditLogger
     {
         /// <inheritdoc />
-        public void Add(string action, string? entityType = null, string? entityId = null, string? details = null)
+        public void Add(string action, string? entityType = null, string? entityId = null, string? details = null, AuditTrail trail = AuditTrail.Either)
         {
         }
 

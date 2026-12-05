@@ -478,7 +478,7 @@ internal sealed class DocumentWorld : IDisposable
         public IReadOnlyList<string> Actions() => [.. Entries.Select(static e => e.Action)];
 
         /// <inheritdoc />
-        public void Add(string action, string? entityType = null, string? entityId = null, string? details = null)
+        public void Add(string action, string? entityType = null, string? entityId = null, string? details = null, AuditTrail trail = AuditTrail.Either)
             => Entries.Add((action, entityType, entityId, details));
 
         /// <inheritdoc />

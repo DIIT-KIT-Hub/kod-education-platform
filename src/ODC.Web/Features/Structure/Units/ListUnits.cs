@@ -76,12 +76,12 @@ public static class ListUnits
                 units = units.Where(u => u.Name.Contains(term) || u.Code.Contains(term));
             }
 
-            units = request.SortBy switch
+            units = (request.SortBy switch
             {
                 "code" => units.OrderByDirection(static u => u.Code, request.IsDescending),
                 "type" => units.OrderByDirection(RankOf(types.Values.OrderBy(static t => StoredText.Display(t.Name), StringComparer.CurrentCulture).Select(static t => t.Id).ToList()), request.IsDescending),
                 _ => units.OrderByDirection(static u => u.Name, request.IsDescending),
-            };
+            }).ThenById();
 
             var page = await units
                 .Select(u => new

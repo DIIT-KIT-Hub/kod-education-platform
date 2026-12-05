@@ -80,6 +80,7 @@ public static class CreateDocument
 
             var blob = await fileStorage.SaveAsync(command.File.Content, "documents", FileRules.MaxDocumentSize, cancellationToken);
             var saved = false;
+            Guid? documentId = null;
             try
             {
                 var result = await DomainErrors.GuardAsync<Guid>(async () =>
@@ -94,6 +95,7 @@ public static class CreateDocument
                     }
 
                     await desk.AdmitSignersAsync(signerIds, cancellationToken);
+                    documentId = document.Id;
                     db.Documents.Add(document);
                     audit.Add(AuditActions.DocumentCreated, nameof(Document), document.Id.ToString(), $"{number} «{document.Title}»");
                     await db.SaveChangesAsync(cancellationToken);
@@ -106,10 +108,33 @@ public static class CreateDocument
             }
             finally
             {
-                if (!saved)
+                // A failure after the commit (an interceptor of the save) leaves a document that needs its file.
+                if (!saved && !await SavedAsync(documentId))
                 {
                     await fileStorage.DeleteAsync(blob.StorageKey, CancellationToken.None);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Whether the document was saved after all (an unanswered check counts as saved: the file stays).
+        /// </summary>
+        /// <param name="id">The document (null: it was not being saved yet).</param>
+        /// <returns>The result.</returns>
+        private async Task<bool> SavedAsync(Guid? id)
+        {
+            if (id is null)
+            {
+                return false;
+            }
+
+            try
+            {
+                return await db.Documents.AsNoTracking().AnyAsync(d => d.Id == id, CancellationToken.None);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                return true;
             }
         }
     }

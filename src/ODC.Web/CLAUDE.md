@@ -56,12 +56,18 @@ public static class RenameChat                                   // Features/Cha
 - Contracts: records; validation attributes on the primary constructor parameters (`[Required] string Email`), never
   `[property: …]`. Built-in minimal API validation (`AddValidation`) answers 400 problem details. Optional query values
   are nullable (a non-nullable value type in `[AsParameters]` becomes required) — `PageRequest` normalizes them in
-  `CurrentPage`/`CurrentPageSize`. Every public property of an `[AsParameters]`/`[FromForm]` type is bound and shows
-  up in the OpenAPI document, so computed values are methods (`PhotoCropForm.ToCrop()`). Files are separate
+  `CurrentPage`/`CurrentPageSize` (page at most `MaxPage`). Every paged order ends with the identifier
+  (`.ThenById()` on an EF query, `ThenBy(x => x.Id)` in memory), so equal keys never repeat or skip a row between
+  pages. A list merged from several databases (audit, news, notifications) reads every row up to the end of the page in
+  each, so a page past `PageRequest.MaxMergedRows` is refused (`TooFarForMerge`, 400 `page_too_far`). Every public
+  property of an `[AsParameters]`/`[FromForm]` type is bound and shows up in the OpenAPI document, so computed values
+  are methods (`PhotoCropForm.ToCrop()`). Files are separate
   `IFormFile`/`IFormFileCollection?` parameters; `RequestSizeLimitAttribute` goes through `WithMetadata`.
 - Results: return `Result`/`Result<T>` from handlers (never throw for expected failures) and turn them into HTTP with
   `ToOk`/`ToCreated`/`ToNoContent`/`ToProblem`. Problem details carry `code` (= error code); the client switches on it,
-  keep codes stable. `ErrorType.TooManyRequests` → 429, `Unavailable` → 503. A `DomainException` becomes a validation
+  keep codes stable; `ApiExceptionHandler` gives every unexpected exception a code too (`validation`, `bad_request`,
+  `forbidden`, `concurrency` and `duplicate` 409 for a row version or a unique key another request wrote first,
+  `internal_error`). `ErrorType.TooManyRequests` → 429, `Unavailable` → 503. A `DomainException` becomes a validation
   error through `DomainErrors.GuardAsync`.
 - Security is on by default: the `/api/v1` group requires a signed-in user and the `X-CSRF-TOKEN` header for every
   state-changing method (`RequireAntiforgeryToken`); anonymous endpoints opt out with `AllowAnonymous()` and must be on
@@ -92,7 +98,10 @@ public static class RenameChat                                   // Features/Cha
   through the scoped `DomainEvents` (`domainEvents.Raise(new ItemSeen(me, id))` for "the user saw it", or a batch of
   chat messages). `DomainEventsDecorator` takes them from the tracked entities and `DomainEvents` **after the handler
   returned a successful result** (its changes are saved) and runs every `IDomainEventHandler<T>` in the same scope;
-  a failed result or an exception drops them. A failing reaction is logged and never fails the request. Reactions may
+  a failed result or an exception drops them. Only the outermost request of a scope delivers: a request a handler sends
+  on its way leaves its events to the outer one, which may still fail (`DomainEventDispatcher.Depth`). The delivery runs
+  after the save, so it uses the application's stopping token with a 30 s limit, not the request's (a client that went
+  away still gets its notifications sent). A failing reaction is logged and never fails the request. Reactions may
   raise further events (a few rounds at most). Events are in-process and not stored: no outbox — a crash between the
   save and the reaction loses a notification, which is acceptable here.
 - Current events: `DocumentSigningProgressed`, `TicketSubmitted`/`TicketCommented`/`TicketStatusChanged`/
@@ -121,8 +130,13 @@ public static class RenameChat                                   // Features/Cha
 - Side effects after the save: domain events (notifications, mail), `IEmailOutbox.Enqueue` (queued, stored encrypted in
   the master table `email_outbox` and sent in the background with retries; check `outbox.IsEnabled`), `IAuditLogger`.
   A concurrent write of the same unique key is a race, not a failure: `DatabaseErrors.IsUniqueViolation` / `IsRace`,
-  read again and retry (`Memberships`). E-mails: `EmailLayout.InLanguage(recipient.Language, …)` so
-  texts follow the recipient; never secrets or codes in the subject; addresses are never logged.
+  read again and retry (`Memberships`); otherwise `DomainErrors.GuardAsync` answers 409 `duplicate`. Aggregates that
+  several people change carry an `xmin` row version (`Document`, `Chat`, `Ticket`, `NewsArticle`,
+  `OrganizationUnit`, `Organization`): a lost update answers 409 `concurrency`, and a slice that can redo its change
+  on the newest state retries (`CommentOnTicket`). Files stored for rows are deleted after a failure only when the rows
+  were not saved (`ChatRoom.DiscardFilesAsync`, `CreateDocument`): a failure after the commit keeps them. E-mails:
+  `EmailLayout.InLanguage(recipient.Language, …)` so texts follow the recipient; never secrets or codes in the subject;
+  addresses are never logged.
 
 ## Other rules
 

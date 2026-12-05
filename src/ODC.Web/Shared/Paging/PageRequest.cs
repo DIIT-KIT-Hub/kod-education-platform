@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using ODC.Web.Shared.Kernel;
+using ODC.Web.Shared.Localization;
 
 namespace ODC.Web.Shared.Paging;
 
@@ -21,9 +23,21 @@ public record PageRequest
     public const int MaxPageSize = 100;
 
     /// <summary>
+    /// The highest page number accepted from clients (a larger one is the last page anyway; this keeps the offset
+    /// arithmetic far from an overflow).
+    /// </summary>
+    public const int MaxPage = 1_000_000;
+
+    /// <summary>
+    /// How deep a list merged from several databases may be paged (page × size): each database reads every row up to the
+    /// end of the page, so a far page is refused (400 <c>page_too_far</c>) instead of reading thousands of rows from each.
+    /// </summary>
+    public const int MaxMergedRows = 5_000;
+
+    /// <summary>
     /// Gets the 1-based page number.
     /// </summary>
-    public int? Page { get; init => field = value is null ? null : Math.Max(1, value.Value); }
+    public int? Page { get; init => field = value is null ? null : Math.Clamp(value.Value, 1, MaxPage); }
 
     /// <summary>
     /// Gets the page size (clamped to 1..<see cref="MaxPageSize"/>).
@@ -62,4 +76,13 @@ public record PageRequest
     /// </summary>
     [BindNever]
     public bool IsDescending => Descending ?? false;
+
+    /// <summary>
+    /// The refusal of a page too deep for a list merged from several databases, if this one is (<see cref="MaxMergedRows"/>).
+    /// </summary>
+    /// <returns>The error, or null when the page may be read.</returns>
+    public Error? TooFarForMerge()
+        => (long)CurrentPage * CurrentPageSize > MaxMergedRows
+            ? Error.Validation(Texts.T("Сторінка надто далеко: звузьте список пошуком або фільтрами."), "page_too_far")
+            : null;
 }

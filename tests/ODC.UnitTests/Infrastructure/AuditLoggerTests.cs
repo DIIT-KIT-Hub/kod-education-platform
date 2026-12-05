@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ODC.Web.Infrastructure.Auditing;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Infrastructure.Tenancy;
+using ODC.Web.Shared.Auditing;
 using ODC.Web.Shared.Identity;
 
 namespace ODC.UnitTests.Infrastructure;
@@ -91,6 +92,21 @@ public sealed class AuditLoggerTests : IDisposable
 
         Assert.Equal("document.created", Assert.Single(await _organization.AuditEntries.ToListAsync(Token)).Action);
         Assert.Empty(await _db.AuditEntries.ToListAsync(Token));
+    }
+
+    [Fact]
+    public async Task An_entry_of_a_named_trail_waits_for_the_save_of_its_database()
+    {
+        var logger = new AuditLogger(_db, _pending, new Actor(Guid.NewGuid(), "Петренко Іван", "203.0.113.7"), new Clock());
+
+        // The account is saved in the master database first, yet the change is the organization's (and the other way round).
+        logger.Add("user.updated", "User", "7", "Змінено", AuditTrail.Organization);
+        logger.Add("organization.created", "Organization", "8", "Створено", AuditTrail.Platform);
+        await _db.SaveChangesAsync(Token);
+        await _organization.SaveChangesAsync(Token);
+
+        Assert.Equal("organization.created", Assert.Single(await _db.AuditEntries.ToListAsync(Token)).Action);
+        Assert.Equal("user.updated", Assert.Single(await _organization.AuditEntries.ToListAsync(Token)).Action);
     }
 
     [Fact]

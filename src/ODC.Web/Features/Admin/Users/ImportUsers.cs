@@ -154,6 +154,10 @@ public static class ImportUsers
             var existingUnits = await directory.PositionUnitsAsync([.. existing.Values.Select(static u => u.Id)], cancellationToken);
             var elsewhere = await directory.AccountsElsewhereAsync([.. existing.Values.Select(static u => u.Id)], scope, cancellationToken);
 
+            // An account that works elsewhere is refused below unless the importer administers every organization (and so
+            // holds every permission): the permissions here are what the check needs, read in one go for all rows.
+            var permissionsOf = await directory.PermissionsHereAsync([.. existing.Values.Select(static u => u.Id)], cancellationToken);
+
             foreach (var plan in plans)
             {
                 if (!existing.TryGetValue(plan.Email, out var user))
@@ -185,8 +189,7 @@ public static class ImportUsers
                 }
 
                 // The same hierarchy rule as for manual editing: only accounts whose permissions the importer also has.
-                var target = await directory.PermissionsEverywhereAsync(user.Id, cancellationToken);
-                if (target.Any(p => !currentUser.Has(p)))
+                if (permissionsOf[user.Id].Any(p => !currentUser.Has(p)))
                 {
                     errors.Add(new ImportRowError(plan.Row, plan.Email, Texts.T("Цей обліковий запис має більше прав, ніж Ви, тому імпорт не може його змінювати.")));
                 }
@@ -202,9 +205,28 @@ public static class ImportUsers
             try
             {
                 var assigned = new List<(User User, IReadOnlyList<PositionInput> Positions)>();
+                var attempt = 0;
                 var invited = await db.InTransactionAsync<List<User>>(
                     async ct =>
                     {
+                        // A retry of the execution strategy starts again from the database: the accounts of the failed
+                        // attempt were rolled back, so they are forgotten and the existing ones read again.
+                        if (attempt++ > 0)
+                        {
+                            db.DiscardChanges();
+                            var reloaded = await db.Users
+                                .Where(u => emails.Contains(u.NormalizedEmail!))
+                                .ToDictionaryAsync(static u => u.Email!, StringComparer.OrdinalIgnoreCase, ct);
+
+                            // An account created meanwhile was not checked above: the import is refused, not guessed.
+                            if (reloaded.Count != existing.Count || reloaded.Keys.Any(email => !existing.ContainsKey(email)))
+                            {
+                                throw new DomainException(Texts.T("Облікові записи щойно змінилися: імпортуйте файл ще раз."));
+                            }
+
+                            existing = reloaded;
+                        }
+
                         assigned.Clear();
                         var issued = new List<User>();
                         foreach (var plan in plans)
@@ -248,13 +270,15 @@ public static class ImportUsers
                             }
                         }
 
-                        audit.Add(AuditActions.UsersImported, details: $"Імпорт «{file.FileName}»: створено {toCreate}, оновлено {toUpdate}");
                         await db.SaveChangesAsync(ct);
                         return issued;
                     },
                     cancellationToken);
 
-                // Positions live in the organization's database: they are written once the accounts are committed.
+                // Positions live in the organization's database: they are written once the accounts are committed, with the
+                // audit entry. Should this fail, the accounts stay without their positions here; importing the same file
+                // again completes them (it updates the accounts that exist).
+                audit.Add(AuditActions.UsersImported, null, null, $"Імпорт «{file.FileName}»: створено {toCreate}, оновлено {toUpdate}", AuditTrail.Organization);
                 foreach (var (user, positions) in assigned)
                 {
                     (await directory.MemberOfAsync(user, cancellationToken)).SetPositions(positions.Select(static p => (p.UnitId, p.RoleId, p.Title, p.IsPrimary)));

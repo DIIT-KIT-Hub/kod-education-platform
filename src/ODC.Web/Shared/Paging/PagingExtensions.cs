@@ -47,4 +47,16 @@ public static class PagingExtensions
         public IOrderedQueryable<T> OrderByDirection<TKey>(System.Linq.Expressions.Expression<Func<T, TKey>> keySelector, bool descending)
             => descending ? query.OrderByDescending(keySelector) : query.OrderBy(keySelector);
     }
+
+    /// <param name="ordered">The ordered query of entities.</param>
+    /// <typeparam name="T">The entity type (with a <c>Guid Id</c>).</typeparam>
+    extension<T>(IOrderedQueryable<T> ordered)
+    {
+        /// <summary>
+        /// Breaks ties of the sort keys by the identifier: rows with equal keys keep one order from page to page, so no
+        /// row shows on two pages and none on neither. Every paged list ends its order with it.
+        /// </summary>
+        /// <returns>The ordered query.</returns>
+        public IOrderedQueryable<T> ThenById() => ordered.ThenBy(static e => EF.Property<Guid>(e!, "Id"));
+    }
 }

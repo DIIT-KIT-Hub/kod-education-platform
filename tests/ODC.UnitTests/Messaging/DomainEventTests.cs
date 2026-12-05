@@ -89,6 +89,31 @@ public sealed class DomainEventTests : IDisposable
         Assert.Equal("chained", Log.Entries[^1]);
     }
 
+    [Fact]
+    public async Task A_nested_request_leaves_its_events_to_the_outer_one()
+    {
+        var outer = _scope.ServiceProvider.GetRequiredService<IRequestHandler<Outer, Result>>();
+
+        Assert.False((await outer.HandleAsync(new Outer(Fail: true), TestContext.Current.CancellationToken)).IsSuccess);
+        Assert.Equal(["handled", "outer"], Log.Entries);
+
+        Log.Entries.Clear();
+        Assert.True((await outer.HandleAsync(new Outer(Fail: false), TestContext.Current.CancellationToken)).IsSuccess);
+        Assert.Equal(["handled", "outer", "entity:a", "handler:b", "reaction:b"], Log.Entries);
+    }
+
+    [Fact]
+    public async Task The_reactions_run_even_when_the_request_was_cancelled_after_its_save()
+    {
+        using var aborted = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var handler = _scope.ServiceProvider.GetRequiredService<IRequestHandler<Abort, Result>>();
+
+        var result = await handler.HandleAsync(new Abort(aborted), aborted.Token);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["handler:b", "reaction:b"], Log.Entries);
+    }
+
     /// <summary>
     /// Sends a request through the pipeline.
     /// </summary>
@@ -104,6 +129,18 @@ public sealed class DomainEventTests : IDisposable
     /// <param name="ReactionFails">Whether the first reaction throws.</param>
     /// <param name="Chain">Whether a reaction raises a further event.</param>
     internal sealed record Act(bool Fail, bool Throw, bool ReactionFails = false, bool Chain = false) : ICommand<Result>;
+
+    /// <summary>
+    /// A command whose handler sends <see cref="Act"/> on its way (a nested request).
+    /// </summary>
+    /// <param name="Fail">Whether the outer handler fails after the nested request succeeded.</param>
+    internal sealed record Outer(bool Fail) : ICommand<Result>;
+
+    /// <summary>
+    /// A command whose client goes away right after the change (the request's token is cancelled).
+    /// </summary>
+    /// <param name="Source">The source of the request's token.</param>
+    internal sealed record Abort(CancellationTokenSource Source) : ICommand<Result>;
 
     /// <summary>
     /// An event raised by an entity.
@@ -188,6 +225,37 @@ public sealed class DomainEventTests : IDisposable
     }
 
     /// <summary>
+    /// Handles <see cref="Outer"/>: sends <see cref="Act"/> through the pipeline, then succeeds or fails.
+    /// </summary>
+    /// <param name="act">The nested request.</param>
+    /// <param name="journal">The journal.</param>
+    internal sealed class OuterHandler(IRequestHandler<Act, Result> act, Journal journal) : IRequestHandler<Outer, Result>
+    {
+        /// <inheritdoc />
+        public async Task<Result> HandleAsync(Outer request, CancellationToken cancellationToken)
+        {
+            await act.HandleAsync(new Act(Fail: false, Throw: false), cancellationToken);
+            journal.Entries.Add("outer");
+            return request.Fail ? Result.Failure(Error.Validation("Ні.")) : Result.Success();
+        }
+    }
+
+    /// <summary>
+    /// Handles <see cref="Abort"/>: raises an event, then the client goes away.
+    /// </summary>
+    /// <param name="domainEvents">The events of the handler.</param>
+    internal sealed class AbortHandler(DomainEvents domainEvents) : IRequestHandler<Abort, Result>
+    {
+        /// <inheritdoc />
+        public async Task<Result> HandleAsync(Abort request, CancellationToken cancellationToken)
+        {
+            domainEvents.Raise(new HandlerNoticed("b", ReactionFails: false, Chain: false));
+            await request.Source.CancelAsync();
+            return Result.Success();
+        }
+    }
+
+    /// <summary>
     /// Records the events.
     /// </summary>
     /// <param name="journal">The journal.</param>
@@ -207,6 +275,7 @@ public sealed class DomainEventTests : IDisposable
         /// <inheritdoc />
         public Task HandleAsync(HandlerNoticed domainEvent, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (domainEvent.ReactionFails)
             {
                 throw new InvalidOperationException("The reaction broke.");

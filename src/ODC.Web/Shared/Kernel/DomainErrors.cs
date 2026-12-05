@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Web.Shared.Localization;
+using ODC.Web.Infrastructure.Persistence;
 
 namespace ODC.Web.Shared.Kernel;
 
@@ -8,6 +8,14 @@ namespace ODC.Web.Shared.Kernel;
 /// </summary>
 public static class DomainErrors
 {
+    /// <summary>
+    /// Whether a save failed because another request already wrote the same unique key: answered 409
+    /// <c>duplicate</c> (<see cref="Error.Duplicate"/>) instead of an internal error.
+    /// </summary>
+    /// <param name="exception">The failure.</param>
+    /// <returns><see langword="true"/> for a unique violation.</returns>
+    public static bool IsDuplicate(DbUpdateException exception) => DatabaseErrors.IsUniqueViolation(exception);
+
     /// <summary>
     /// Runs a mutation and maps expected exceptions to failed results.
     /// </summary>
@@ -28,7 +36,11 @@ public static class DomainErrors
         }
         catch (DbUpdateConcurrencyException)
         {
-            return Error.Conflict(Texts.T("Дані щойно змінив інший користувач. Оновіть сторінку та спробуйте ще раз."));
+            return Error.Concurrency();
+        }
+        catch (DbUpdateException exception) when (IsDuplicate(exception))
+        {
+            return Error.Duplicate();
         }
     }
 
@@ -51,7 +63,11 @@ public static class DomainErrors
         }
         catch (DbUpdateConcurrencyException)
         {
-            return Error.Conflict(Texts.T("Дані щойно змінив інший користувач. Оновіть сторінку та спробуйте ще раз."));
+            return Error.Concurrency();
+        }
+        catch (DbUpdateException exception) when (IsDuplicate(exception))
+        {
+            return Error.Duplicate();
         }
     }
 }

@@ -3,13 +3,15 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Infrastructure.Tenancy;
+using ODC.Web.Shared.Auditing;
 using ODC.Web.Shared.Domain.Audit;
 
 namespace ODC.Web.Infrastructure.Auditing;
 
 /// <summary>
-/// Saves the waiting audit entries (<see cref="PendingAudit"/>) with the changes of whichever database saves next, in
-/// the same transaction (scoped: one per request). What a platform administrator does in an organization they do not
+/// Saves the waiting audit entries (<see cref="PendingAudit"/>) with the changes of the database that saves next, in the
+/// same transaction (scoped: one per request): an entry of <see cref="AuditTrail.Either"/> goes with whichever saves
+/// first, one of a named trail waits for its database. What a platform administrator does in an organization they do not
 /// work in (<see cref="OrganizationAccess.Platform"/>) is audited twice: in that organization, and after its save in the
 /// platform's trail of the master database with the organization's code in front of the details, so the platform sees
 /// every use of its powers even if the organization's trail is lost.
@@ -79,7 +81,12 @@ internal sealed class PendingAuditInterceptor(PendingAudit pending, Organization
             return;
         }
 
-        var entries = pending.TakeAll();
+        var entries = pending.TakeFor(context is OrganizationDbContext ? AuditTrail.Organization : AuditTrail.Platform);
+        if (entries.Count == 0)
+        {
+            return;
+        }
+
         context.Set<AuditEntry>().AddRange(entries);
         if (context is OrganizationDbContext && organization is { Access: OrganizationAccess.Platform, Current: { } here })
         {

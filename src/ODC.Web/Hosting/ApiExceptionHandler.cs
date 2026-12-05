@@ -12,8 +12,9 @@ namespace ODC.Web.Hosting;
 /// <summary>
 /// Converts unhandled exceptions of <c>/api</c> requests into RFC 9457 problem details without leaking internals.
 /// Other requests fall through to the HTML error page. Text PostgreSQL cannot store (U+0000 that got past
-/// <see cref="NulCharacters"/>) answers 400 <c>invalid_characters</c> instead of 500, and a change another request made
-/// first (an optimistic concurrency token) 409 <c>concurrency</c>.
+/// <see cref="NulCharacters"/>) answers 400 <c>invalid_characters</c> instead of 500, a change another request made first
+/// (an optimistic concurrency token) 409 <c>concurrency</c> and a row another request wrote first (a unique key) 409
+/// <c>duplicate</c>. Every answer carries a <c>code</c>.
 /// </summary>
 /// <param name="problemDetails">The problem details service.</param>
 /// <param name="logger">The logger.</param>
@@ -30,16 +31,19 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
         }
 
         var invalidText = IsInvalidText(exception);
-        var (status, detail) = exception switch
+
+        // Every answer names a machine code the client can rely on, as the answers of the slices do.
+        var (status, detail, code) = exception switch
         {
-            _ when invalidText => (StatusCodes.Status400BadRequest, NulCharacters.Refusal().Message),
-            DomainException domain => (StatusCodes.Status400BadRequest, domain.Message),
-            BadHttpRequestException bad => (bad.StatusCode, Texts.T("Некоректний запит.")),
-            UnauthorizedAccessException => (StatusCodes.Status403Forbidden, Texts.T("Недостатньо прав для виконання дії.")),
-            NoOrganizationException => (StatusCodes.Status409Conflict, Texts.T("Оберіть організацію: Ви не працюєте в жодній.")),
-            DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, Texts.T("Дані щойно змінив інший користувач. Оновіть сторінку та спробуйте ще раз.")),
-            OrganizationUnavailableException => (StatusCodes.Status503ServiceUnavailable, Texts.T("Одна з організацій зараз недоступна, тож зміну не перевірено в усіх. Спробуйте пізніше.")),
-            _ => (StatusCodes.Status500InternalServerError, Texts.T("Сталася внутрішня помилка. Спробуйте пізніше.")),
+            _ when invalidText => (StatusCodes.Status400BadRequest, NulCharacters.Refusal().Message, NulCharacters.ErrorCode),
+            DomainException domain => (StatusCodes.Status400BadRequest, domain.Message, "validation"),
+            BadHttpRequestException bad => (bad.StatusCode, Texts.T("Некоректний запит."), "bad_request"),
+            UnauthorizedAccessException => (StatusCodes.Status403Forbidden, Texts.T("Недостатньо прав для виконання дії."), "forbidden"),
+            NoOrganizationException => (StatusCodes.Status409Conflict, Texts.T("Оберіть організацію: Ви не працюєте в жодній."), "no_organization"),
+            DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, Error.Concurrency().Message, Error.Concurrency().Code),
+            DbUpdateException update when DomainErrors.IsDuplicate(update) => (StatusCodes.Status409Conflict, Error.Duplicate().Message, Error.Duplicate().Code),
+            OrganizationUnavailableException => (StatusCodes.Status503ServiceUnavailable, Texts.T("Одна з організацій зараз недоступна, тож зміну не перевірено в усіх. Спробуйте пізніше."), "organization_unavailable"),
+            _ => (StatusCodes.Status500InternalServerError, Texts.T("Сталася внутрішня помилка. Спробуйте пізніше."), "internal_error"),
         };
 
         if (status >= StatusCodes.Status500InternalServerError && exception is not OrganizationUnavailableException)
@@ -48,22 +52,7 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
         }
 
         var problem = new ProblemDetails { Status = status, Detail = detail };
-        if (exception is NoOrganizationException)
-        {
-            problem.Extensions["code"] = "no_organization";
-        }
-        else if (exception is OrganizationUnavailableException)
-        {
-            problem.Extensions["code"] = "organization_unavailable";
-        }
-        else if (exception is DbUpdateConcurrencyException)
-        {
-            problem.Extensions["code"] = "concurrency";
-        }
-        else if (invalidText)
-        {
-            problem.Extensions["code"] = NulCharacters.ErrorCode;
-        }
+        problem.Extensions["code"] = code;
 
         httpContext.Response.StatusCode = status;
         return await problemDetails.TryWriteAsync(new ProblemDetailsContext

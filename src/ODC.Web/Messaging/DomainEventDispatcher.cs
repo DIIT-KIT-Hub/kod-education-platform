@@ -23,6 +23,12 @@ internal sealed partial class DomainEventDispatcher(IServiceProvider provider, I
     private static readonly ConcurrentDictionary<Type, Func<DomainEventDispatcher, IDomainEvent, CancellationToken, Task>> Deliveries = new();
 
     /// <summary>
+    /// Gets or sets how many requests of the scope are under way (more than one: a handler sent another request), so only
+    /// the outermost one delivers the events (<see cref="DomainEventsDecorator{TRequest, TResponse}"/>).
+    /// </summary>
+    public int Depth { get; set; }
+
+    /// <summary>
     /// Delivers events.
     /// </summary>
     /// <param name="events">The events, oldest first.</param>

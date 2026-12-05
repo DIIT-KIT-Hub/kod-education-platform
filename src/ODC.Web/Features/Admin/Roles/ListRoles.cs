@@ -41,12 +41,12 @@ public static class ListRoles
                 roles = roles.Where(r => r.Name.Contains(term) || r.Code.Contains(term));
             }
 
-            roles = request.SortBy switch
+            roles = (request.SortBy switch
             {
                 "code" => roles.OrderByDirection(static r => r.Code, request.IsDescending),
                 "name" => roles.OrderByDirection(static r => r.Name, request.IsDescending),
                 _ => roles.OrderByDescending(static r => r.IsSystem).ThenBy(static r => r.CreatedAt),
-            };
+            }).ThenById();
 
             var page = await roles
                 .Select(r => new RoleListItem(

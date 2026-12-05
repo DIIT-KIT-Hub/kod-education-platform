@@ -36,8 +36,21 @@ public sealed record Error(string Code, string Message, ErrorType Type)
     /// Creates a conflict error.
     /// </summary>
     /// <param name="message">The user-facing message.</param>
+    /// <param name="code">The machine-readable code.</param>
     /// <returns>The error.</returns>
-    public static Error Conflict(string message) => new("conflict", message, ErrorType.Conflict);
+    public static Error Conflict(string message, string code = "conflict") => new(code, message, ErrorType.Conflict);
+
+    /// <summary>
+    /// The error of a change another request made first (an optimistic concurrency token): 409 <c>concurrency</c>.
+    /// </summary>
+    /// <returns>The error.</returns>
+    public static Error Concurrency() => Conflict(Texts.T("Дані щойно змінив інший користувач. Оновіть сторінку та спробуйте ще раз."), "concurrency");
+
+    /// <summary>
+    /// The error of a row another request wrote first (a unique key): 409 <c>duplicate</c>.
+    /// </summary>
+    /// <returns>The error.</returns>
+    public static Error Duplicate() => Conflict(Texts.T("Такий запис щойно додав інший запит. Оновіть сторінку та перевірте."), "duplicate");
 
     /// <summary>
     /// Creates an unauthorized error.

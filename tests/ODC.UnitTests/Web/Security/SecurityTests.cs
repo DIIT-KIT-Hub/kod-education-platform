@@ -126,12 +126,13 @@ public sealed class SecurityTests
     }
 
     [Theory]
-    [InlineData("domain", 400)]
-    [InlineData("bad-request", 413)]
-    [InlineData("forbidden", 403)]
-    [InlineData("concurrency", 409)]
-    [InlineData("other", 500)]
-    public async Task Exceptions_of_the_api_become_problem_details_without_internals(string kind, int status)
+    [InlineData("domain", 400, "validation")]
+    [InlineData("bad-request", 413, "bad_request")]
+    [InlineData("forbidden", 403, "forbidden")]
+    [InlineData("concurrency", 409, "concurrency")]
+    [InlineData("duplicate", 409, "duplicate")]
+    [InlineData("other", 500, "internal_error")]
+    public async Task Exceptions_of_the_api_become_problem_details_without_internals(string kind, int status, string code)
     {
         Exception exception = kind switch
         {
@@ -139,6 +140,7 @@ public sealed class SecurityTests
             "bad-request" => new BadHttpRequestException("too large", StatusCodes.Status413PayloadTooLarge),
             "forbidden" => new UnauthorizedAccessException("needs roles.manage"),
             "concurrency" => new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException("row secret changed"),
+            "duplicate" => new Microsoft.EntityFrameworkCore.DbUpdateException("save failed", new Npgsql.PostgresException("duplicate key secret", "ERROR", "ERROR", Npgsql.PostgresErrorCodes.UniqueViolation)),
             _ => new InvalidOperationException("Connection string password=secret"),
         };
         var context = Context("/api/v1/roles", services: ProblemServices());
@@ -151,6 +153,7 @@ public sealed class SecurityTests
         var body = await Body(context);
         Assert.DoesNotContain("secret", body, StringComparison.Ordinal);
         Assert.DoesNotContain("roles.manage", body, StringComparison.Ordinal);
+        Assert.Equal(code, JsonElement.Parse(body).GetProperty("code").GetString());
         if (kind == "domain")
         {
             Assert.Contains("Назва обов'язкова.", JsonElement.Parse(body).GetProperty("detail").GetString(), StringComparison.Ordinal);

@@ -44,6 +44,12 @@ public static class ListNotifications
                 return PagedResult<NotificationDto>.Empty(request);
             }
 
+            // Each organization reads every row up to the end of the page, so nothing is read past a far page.
+            if (request.TooFarForMerge() is not null)
+            {
+                return PagedResult<NotificationDto>.Empty(request);
+            }
+
             var unreadOnly = request.UnreadOnly == true;
             var upTo = request.CurrentPage * request.CurrentPageSize;
             var parts = await across.GatherAsync(

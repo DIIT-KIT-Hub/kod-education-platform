@@ -18,6 +18,9 @@ internal sealed class NewsConfiguration :
     public void Configure(EntityTypeBuilder<NewsArticle> builder)
     {
         builder.ToTable("news_articles");
+
+        // PostgreSQL "xmin": two editors saving one article at once cannot both win (409 concurrency).
+        builder.Property<uint>("Version").IsRowVersion();
         builder.Property(static a => a.Slug).HasMaxLength(NewsArticle.SlugMaxLength);
         builder.Property(static a => a.Title).HasMaxLength(NewsArticle.TitleMaxLength).HasColumnType("citext");
         builder.Property(static a => a.Summary).HasMaxLength(NewsArticle.SummaryMaxLength).HasColumnType("citext");

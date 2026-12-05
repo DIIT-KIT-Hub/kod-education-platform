@@ -14,6 +14,9 @@ internal sealed class OrganizationUnitConfiguration : IEntityTypeConfiguration<O
     public void Configure(EntityTypeBuilder<OrganizationUnit> builder)
     {
         builder.ToTable("organization_units");
+
+        // PostgreSQL "xmin": two administrators changing one unit at once cannot both win (409 concurrency).
+        builder.Property<uint>("Version").IsRowVersion();
         builder.Property(static u => u.Code).HasMaxLength(OrganizationUnit.CodeMaxLength).HasColumnType("citext");
         builder.Property(static u => u.Name).HasMaxLength(OrganizationUnit.NameMaxLength).HasColumnType("citext");
         builder.Property(static u => u.ShortName).HasMaxLength(OrganizationUnit.ShortNameMaxLength);

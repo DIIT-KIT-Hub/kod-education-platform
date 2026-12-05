@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Messaging;
@@ -36,6 +37,11 @@ public static class CommentOnTicket
     internal sealed class Handler(MasterDbContext db, ICurrentUser currentUser, TicketDesk desk, TimeProvider timeProvider)
         : IRequestHandler<Command, Result>
     {
+        /// <summary>
+        /// How many times a message is tried on a request that another request changed meanwhile.
+        /// </summary>
+        private const int CommentAttempts = 3;
+
         /// <inheritdoc />
         public async Task<Result> HandleAsync(Command request, CancellationToken cancellationToken)
         {
@@ -66,10 +72,28 @@ public static class CommentOnTicket
                     return attachments.Error;
                 }
 
-                var entries = ticket.Comment(me, await desk.NameOfAsync(me, cancellationToken), desk.IsHandler, request.Body, attachments.Value, timeProvider.GetUtcNow());
-                db.TicketMessages.AddRange(entries);
-                await db.SaveChangesAsync(cancellationToken);
-                return Result.Success();
+                var name = await desk.NameOfAsync(me, cancellationToken);
+                for (var attempt = 1; ; attempt++)
+                {
+                    db.TicketMessages.AddRange(ticket.Comment(me, name, desk.IsHandler, request.Body, attachments.Value, timeProvider.GetUtcNow()));
+                    try
+                    {
+                        await db.SaveChangesAsync(cancellationToken);
+                        return Result.Success();
+                    }
+                    catch (DbUpdateConcurrencyException) when (attempt < CommentAttempts)
+                    {
+                        // The other side answered or a handler changed the request meanwhile (its row version): the
+                        // message goes on top of the newest state, with the automatic changes worked out again.
+                        db.DiscardChanges();
+                        ticket = await desk.VisibleAsync(request.Id, me, cancellationToken);
+                        if (ticket is not { IsOpen: true })
+                        {
+                            await desk.DeleteAsync(stored, CancellationToken.None);
+                            return ticket is null ? TicketDesk.NotFound() : Error.Validation(Texts.T("Звернення закрито: відповісти на нього не можна."));
+                        }
+                    }
+                }
             }
             catch (DomainException exception)
             {

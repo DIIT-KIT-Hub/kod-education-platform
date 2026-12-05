@@ -482,6 +482,32 @@ internal sealed class ChatRoom(
     public Task DeleteFilesAsync(IEnumerable<string> keys, CancellationToken cancellationToken) => attachmentStore.DeleteAsync(keys, cancellationToken);
 
     /// <summary>
+    /// Deletes the files stored for messages after a failure, but only when the messages were not saved: a failure after
+    /// the commit (an interceptor, loading the answer, a cancelled request) leaves messages that need their files. When
+    /// the check itself fails the files stay — a stray file is unreachable, a message without its file is broken.
+    /// </summary>
+    /// <param name="messageIds">The messages the files belong to (none: nothing was being saved yet).</param>
+    /// <param name="keys">The storage keys.</param>
+    /// <returns>A task that completes when the files are dealt with.</returns>
+    public async Task DiscardFilesAsync(IReadOnlyCollection<Guid> messageIds, IEnumerable<string> keys)
+    {
+        ArgumentNullException.ThrowIfNull(messageIds);
+        try
+        {
+            if (messageIds.Count > 0 && await db.ChatMessages.AsNoTracking().AnyAsync(m => messageIds.Contains(m.Id), CancellationToken.None))
+            {
+                return;
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return;
+        }
+
+        await DeleteFilesAsync(keys, CancellationToken.None);
+    }
+
+    /// <summary>
     /// The copied files of an attachment of a forwarded message.
     /// </summary>
     /// <param name="Original">The attachment of the original message.</param>

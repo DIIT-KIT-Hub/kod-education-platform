@@ -19,7 +19,7 @@ the client passes `typecheck`, `lint`, `test` and `build` when it changed.
 | 6 | Configuration, headers, operability | H8, M8, M22, M31, L4, L15, L25, L30, L44, L45, I2, I3, I6, Z1, Z2, Z3, P1 | ✅ |
 | 7 | Resilience across organizations | H5, M13, M18, M19, L22, L23, L28 | ✅ |
 | 8 | Organization databases: roles, restore, lifecycle | H6, H7, M14, M15, M16, M17, M20 | ✅ |
-| 9 | Correctness: commits, events, concurrency, paging | M9, M10, M11, M12, M21, L18, L21, L24, L27 | |
+| 9 | Correctness: commits, events, concurrency, paging | M9, M10, M11, M12, M21, L18, L21, L24, L27 | ✅ |
 | 10 | React client | M23, M24, L34, L35, L36, L37, L38, L39, L40, I10 | |
 | 11 | Tests and CI | H9, M27, M28, M29, L26, L42, I11 | |
 | 12 | Documents and repository hygiene | L43, L47, L48, I5, I7, I8, I12 | |

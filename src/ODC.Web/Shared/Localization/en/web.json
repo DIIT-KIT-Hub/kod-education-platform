@@ -95,5 +95,8 @@
   "Паролі змінюють лише в активної чи призупиненої організації.": "Passwords are changed only for an active or suspended organization.",
   "Паролі цієї організації вже змінюють.": "The passwords of this organization are being changed already.",
   "Резервну копію відновлюють лише в призупинену організацію.": "A backup is restored only into a suspended organization.",
-  "На сервері вже є база даних або ролі «{0}». Нова організація не займає їх: оберіть інший код або приберіть їх.": "The server already has a database or roles “{0}”. A new organization does not take them over: choose another code or remove them."
+  "На сервері вже є база даних або ролі «{0}». Нова організація не займає їх: оберіть інший код або приберіть їх.": "The server already has a database or roles “{0}”. A new organization does not take them over: choose another code or remove them.",
+  "Такий запис щойно додав інший запит. Оновіть сторінку та перевірте.": "Another request has just added such a record. Refresh the page and check.",
+  "Сторінка надто далеко: звузьте список пошуком або фільтрами.": "The page is too far: narrow the list with the search or filters.",
+  "Облікові записи щойно змінилися: імпортуйте файл ще раз.": "The accounts have just changed: import the file again."
 }

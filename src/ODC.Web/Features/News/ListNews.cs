@@ -68,6 +68,11 @@ public static class ListNews
             }
 
             // The news of the whole cabinet written in other organizations join the page (each gives at most the page's end).
+            if (request.TooFarForMerge() is { } tooFar)
+            {
+                return tooFar;
+            }
+
             var upTo = request.CurrentPage * request.CurrentPageSize;
             var total = await articles.CountAsync(cancellationToken);
             var candidates = await Project(Order(articles, request), db).Take(upTo).ToListAsync(cancellationToken);
@@ -121,12 +126,12 @@ public static class ListNews
         /// <param name="articles">The articles.</param>
         /// <param name="request">The sorting.</param>
         /// <returns>The ordered articles.</returns>
-        private static IQueryable<NewsArticle> Order(IQueryable<NewsArticle> articles, Query request) => request.SortBy switch
+        private static IQueryable<NewsArticle> Order(IQueryable<NewsArticle> articles, Query request) => (request.SortBy switch
         {
             "title" => articles.OrderByDirection(static a => a.Title, request.IsDescending),
             "updated" => articles.OrderByDirection(static a => a.UpdatedAt ?? a.CreatedAt, request.IsDescending),
             _ => articles.OrderByDescending(static a => a.IsPinned).ThenByDescending(static a => a.PublishedAt ?? a.CreatedAt),
-        };
+        }).ThenById();
 
         /// <summary>
         /// Orders list items as the list asks (the merge of several organizations).
@@ -134,12 +139,12 @@ public static class ListNews
         /// <param name="items">The items.</param>
         /// <param name="request">The sorting.</param>
         /// <returns>The ordered items.</returns>
-        private static IQueryable<NewsListItem> Order(IQueryable<NewsListItem> items, Query request) => request.SortBy switch
+        private static IQueryable<NewsListItem> Order(IQueryable<NewsListItem> items, Query request) => (request.SortBy switch
         {
             "title" => items.OrderByDirection(static a => a.Title, request.IsDescending),
             "updated" => items.OrderByDirection(static a => a.UpdatedAt, request.IsDescending),
             _ => items.OrderByDescending(static a => a.IsPinned).ThenByDescending(static a => a.PublishedAt ?? a.UpdatedAt),
-        };
+        }).ThenBy(static a => a.Id);
 
         /// <summary>
         /// Projects articles into list items.

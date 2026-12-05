@@ -56,6 +56,7 @@ public static class ListUnitStaff
                 .OrderByDescending(p => leaders.Contains(p.RoleId))
                 .ThenBy(static p => p.Member!.LastName)
                 .ThenBy(static p => p.Member!.FirstName)
+                .ThenBy(static p => p.Id)
                 .Select(static p => new
                 {
                     p.UserId,

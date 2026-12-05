@@ -94,7 +94,7 @@ internal sealed class TicketDesk(MasterDbContext db, IAcrossOrganizations across
         }
 
         // Enums are stored as names: the urgency and the state are ordered by their meaning, not alphabetically.
-        return query.SortBy switch
+        return (query.SortBy switch
         {
             "number" => tickets.OrderByDirection(static t => t.Number, query.IsDescending),
             "created" => tickets.OrderByDirection(static t => t.CreatedAt, query.IsDescending),
@@ -107,7 +107,7 @@ internal sealed class TicketDesk(MasterDbContext db, IAcrossOrganizations across
                     query.IsDescending)
                 .ThenByDescending(static t => t.LastActivityAt),
             _ => tickets.OrderByDirection(static t => t.LastActivityAt, query.SortBy != "updated" || query.IsDescending),
-        };
+        }).ThenById();
     }
 
     /// <summary>

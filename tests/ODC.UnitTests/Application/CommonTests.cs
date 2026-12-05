@@ -64,6 +64,25 @@ public sealed class CommonTests
         Assert.Equal(1, request.Page);
         Assert.Equal(PageRequest.MaxPageSize, request.PageSize);
         Assert.Null(request.Search);
+        Assert.Equal(PageRequest.MaxPage, new PageRequest { Page = int.MaxValue }.Page);
+    }
+
+    [Fact]
+    public void Only_a_far_page_of_a_merged_list_is_refused()
+    {
+        Assert.Null(new PageRequest { Page = 50, PageSize = 100 }.TooFarForMerge());
+        Assert.Equal("page_too_far", new PageRequest { Page = 51, PageSize = 100 }.TooFarForMerge()?.Code);
+    }
+
+    [Fact]
+    public void Equal_sort_keys_are_ordered_by_the_identifier()
+    {
+        using var world = new TwoOrganizations();
+
+        var ordered = world.Master.Roles.OrderBy(static r => r.IsSystem).ThenById().Select(static r => r.Id).ToList();
+
+        Assert.True(ordered.Count > 2);
+        Assert.Equal(world.Master.Roles.AsEnumerable().OrderBy(static r => r.IsSystem).ThenBy(static r => r.Id).Select(static r => r.Id), ordered);
     }
 
     [Fact]

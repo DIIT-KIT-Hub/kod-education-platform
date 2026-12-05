@@ -64,14 +64,14 @@ public static class ListDocuments
                 documents = documents.Where(d => d.Title.Contains(term) || d.RegistrationNumber.Contains(term));
             }
 
-            documents = request.SortBy switch
+            documents = (request.SortBy switch
             {
                 "number" => documents.OrderByDirection(static d => d.RegistrationNumber, request.IsDescending),
                 "title" => documents.OrderByDirection(static d => d.Title, request.IsDescending),
                 "status" => documents.OrderByDirection(static d => d.Status, request.IsDescending),
                 "created" => documents.OrderByDirection(static d => d.CreatedAt, request.IsDescending),
                 _ => documents.OrderByDescending(static d => d.CreatedAt),
-            };
+            }).ThenById();
 
             return await documents
                 .Select(d => new DocumentListItem(
