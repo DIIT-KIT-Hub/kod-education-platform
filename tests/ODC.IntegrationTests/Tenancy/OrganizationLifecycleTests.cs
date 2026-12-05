@@ -12,6 +12,7 @@ using ODC.Web.Infrastructure.Tenancy;
 using ODC.Web.Shared.Domain.Access;
 using ODC.Web.Shared.Domain.Audit;
 using ODC.Web.Shared.Domain.Tenancy;
+using ODC.Web.Shared.Kernel;
 using ODC.Web.Shared.Paging;
 
 namespace ODC.IntegrationTests.Tenancy;
@@ -46,6 +47,10 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
                 "SELECT bool_or(rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls OR rolreplication) FROM pg_roles WHERE rolname IN (@a, @b)",
                 OrganizationDatabases.AppRole(fund.DatabaseName),
                 OrganizationDatabases.OwnerRole(fund.DatabaseName)));
+
+            // The administration account is a member of both roles: it ends the application role's connections and drops
+            // the database without being a superuser.
+            Assert.True(await ScalarAsync<bool>(connection, "SELECT pg_has_role(current_user, @a, 'USAGE') AND pg_has_role(current_user, @b, 'USAGE')", OrganizationDatabases.AppRole(fund.DatabaseName), OrganizationDatabases.OwnerRole(fund.DatabaseName)));
         }
 
         // The first organization's role, its password and all, opens nothing of the fund.
@@ -63,6 +68,67 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         await using var create = new NpgsqlCommand("CREATE TABLE intruder (x int)", own);
         var denied = await Assert.ThrowsAsync<PostgresException>(() => create.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, denied.SqlState);
+
+        // Its audit trail is append-only for the application role.
+        Assert.True(await ScalarAsync<bool>(own, "SELECT has_table_privilege(current_user, 'audit_entries', 'INSERT') AND has_table_privilege(current_user, 'audit_entries', 'SELECT')"));
+        await using var erase = new NpgsqlCommand("DELETE FROM audit_entries", own);
+        var kept = await Assert.ThrowsAsync<PostgresException>(() => erase.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, kept.SqlState);
+        await using var rewrite = new NpgsqlCommand("UPDATE audit_entries SET details = 'x'", own);
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => rewrite.ExecuteNonQueryAsync(TestContext.Current.CancellationToken))).SqlState);
+    }
+
+    [Fact]
+    public async Task A_new_organization_does_not_take_over_roles_that_exist_and_a_lost_database_is_not_created_again()
+    {
+        app.RequireServer();
+        using var admin = await app.Accounts.AdminAsync();
+        var databases = app.Services.GetRequiredService<OrganizationDatabases>();
+        var code = $"X{Guid.NewGuid():N}"[..8].ToUpperInvariant();
+        var owner = OrganizationDatabases.OwnerRole(databases.NameFor(code));
+        await using var connection = new NpgsqlConnection(app.AdministrationConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using (var squat = new NpgsqlCommand($"CREATE ROLE \"{owner}\" NOLOGIN", connection))
+        {
+            await squat.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        try
+        {
+            var types = await admin.GetAsync<JsonElement>("/api/v1/unit-types");
+            var type = (types.ValueKind == JsonValueKind.Array ? types : types.GetProperty("items")).EnumerateArray().First(static t => t.GetProperty("isOrganization").GetBoolean());
+            using var refused = await admin.PostAsync(
+                "/api/v1/organization-units",
+                new { code, name = $"Тестова організація {code}", shortName = (string?)null, typeId = type.GetProperty("id").GetGuid(), parentId = (Guid?)null, sortOrder = 90 });
+            Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+            Assert.DoesNotContain(await admin.GetAsync<List<OrganizationListItem>>("/api/v1/organizations"), o => o.Code == code);
+            Assert.Equal(1L, await ScalarAsync<long>(connection, "SELECT count(*) FROM pg_roles WHERE rolname = @a", owner));
+        }
+        finally
+        {
+            await using var drop = new NpgsqlCommand($"DROP ROLE IF EXISTS \"{owner}\"", connection);
+            await drop.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        // The repair at a start never creates a missing database again (an empty one would hide the lost data).
+        var lost = new Organization(Guid.CreateVersion7(), code, "Без бази", databases.NameFor(code));
+        var missing = await Assert.ThrowsAsync<InvalidOperationException>(() => app.Services.GetRequiredService<OrganizationDatabaseAdmin>().RepairAsync(lost, TestContext.Current.CancellationToken));
+        Assert.Contains("missing", missing.Message, StringComparison.Ordinal);
+        Assert.Equal(0L, await ScalarAsync<long>(connection, "SELECT count(*) FROM pg_database WHERE datname = @a", lost.DatabaseName));
+    }
+
+    [Fact]
+    public async Task The_health_endpoints_answer_without_a_sign_in()
+    {
+        app.RequireServer();
+        using var anonymous = app.CreateApiClient();
+        using var live = await anonymous.GetAsync("/health/live");
+        Assert.Equal(HttpStatusCode.OK, live.StatusCode);
+        Assert.Equal("Healthy", await live.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        using var ready = await anonymous.GetAsync("/health/ready");
+        Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
+        var state = await ready.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.True(state is "Healthy" or "Degraded", state);
     }
 
     [Fact]
@@ -223,9 +289,36 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         var fundRoot = (await registry.FindByCodeAsync("FUND", TestContext.Current.CancellationToken))!.Id;
         await AddUnitAsync(admin, "FUND", fundRoot, fundAfter);
 
+        // A whole backup only: written under a temporary name, renamed at the end, the key in the manifest.
+        Assert.False(Directory.Exists(folder + OrganizationBackups.TemporarySuffix));
+        var written = JsonSerializer.Deserialize<BackupManifest>(await File.ReadAllTextAsync(Path.Combine(folder, OrganizationBackups.ManifestFile), TestContext.Current.CancellationToken), JsonSerializerOptions.Web)!;
+        Assert.Equal(organization.FileKey, written.FileKey);
+
+        // Only a suspended organization is restored.
+        await Assert.ThrowsAsync<DomainException>(() => backups.RestoreAsync(organization, folder, TestContext.Current.CancellationToken));
+        await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/suspend", null));
+        registry.Invalidate();
+        organization = (await registry.FindAsync(id, TestContext.Current.CancellationToken))!;
+
+        // A damaged backup changes nothing.
+        var damaged = folder + "-damaged";
+        CopyFolder(folder, damaged);
+        await using (var dump = new FileStream(Path.Combine(damaged, OrganizationBackups.DumpFile), FileMode.Open))
+        {
+            dump.SetLength(dump.Length - 10);
+        }
+
+        await Assert.ThrowsAnyAsync<Exception>(() => backups.RestoreAsync(organization, damaged, TestContext.Current.CancellationToken));
+
         var manifest = await backups.RestoreAsync(organization, folder, TestContext.Current.CancellationToken);
         Assert.Equal(id, manifest.OrganizationId);
+        await using (var connection = new NpgsqlConnection(app.AdministrationConnectionString))
+        {
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(0L, await ScalarAsync<long>(connection, "SELECT count(*) FROM pg_database WHERE datname IN (@a, @b)", organization.DatabaseName + OrganizationDatabaseAdmin.RestoreSuffix, organization.DatabaseName + OrganizationDatabaseAdmin.PreviousSuffix));
+        }
 
+        await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/resume", null));
         var restored = (await admin.GetAsync<JsonElement>($"/o/{code}/api/v1/organization-units")).GetRawText();
         Assert.Contains(before, restored, StringComparison.Ordinal);
         Assert.DoesNotContain(after, restored, StringComparison.Ordinal);
@@ -266,6 +359,20 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
             $"/o/{organization}/api/v1/organization-units",
             new { code, name = $"Відділ {code}", shortName = (string?)null, typeId = division.GetProperty("id").GetGuid(), parentId, sortOrder = 5, isActive = true });
         await ApiClient.ExpectAsync(created, HttpStatusCode.Created);
+    }
+
+    /// <summary>
+    /// Copies a folder (one level of files).
+    /// </summary>
+    /// <param name="source">The folder.</param>
+    /// <param name="target">The copy.</param>
+    private static void CopyFolder(string source, string target)
+    {
+        Directory.CreateDirectory(target);
+        foreach (var file in Directory.EnumerateFiles(source))
+        {
+            File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
+        }
     }
 
     /// <summary>

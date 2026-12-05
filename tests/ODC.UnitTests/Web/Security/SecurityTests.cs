@@ -129,6 +129,7 @@ public sealed class SecurityTests
     [InlineData("domain", 400)]
     [InlineData("bad-request", 413)]
     [InlineData("forbidden", 403)]
+    [InlineData("concurrency", 409)]
     [InlineData("other", 500)]
     public async Task Exceptions_of_the_api_become_problem_details_without_internals(string kind, int status)
     {
@@ -137,6 +138,7 @@ public sealed class SecurityTests
             "domain" => new DomainException("Назва обов'язкова."),
             "bad-request" => new BadHttpRequestException("too large", StatusCodes.Status413PayloadTooLarge),
             "forbidden" => new UnauthorizedAccessException("needs roles.manage"),
+            "concurrency" => new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException("row secret changed"),
             _ => new InvalidOperationException("Connection string password=secret"),
         };
         var context = Context("/api/v1/roles", services: ProblemServices());

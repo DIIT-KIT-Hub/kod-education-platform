@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using ODC.Web.Infrastructure.Files;
 using ODC.Web.Infrastructure.Persistence;
 using ODC.Web.Shared.Domain.Media;
@@ -28,6 +29,7 @@ namespace ODC.Web.Infrastructure.Tenancy;
 /// <param name="keys">The keys of the files.</param>
 /// <param name="registry">The registry of organizations.</param>
 /// <param name="scopes">Runs work in an organization.</param>
+/// <param name="memberships">Brings the memberships in line with the positions (after a resumption).</param>
 /// <param name="cache">The access cache.</param>
 /// <param name="identity">Ends sessions.</param>
 /// <param name="storage">The storage settings.</param>
@@ -42,6 +44,7 @@ internal sealed class OrganizationProvisioning(
     FileKeys keys,
     OrganizationRegistry registry,
     OrganizationScopes scopes,
+    Memberships memberships,
     AccessCache cache,
     IIdentityService identity,
     IOptions<StorageOptions> storage,
@@ -60,6 +63,15 @@ internal sealed class OrganizationProvisioning(
         }
 
         var organization = new Organization(Guid.CreateVersion7(), normalized, name, databaseName, shortName);
+
+        // A database or roles of that name that the registry does not know are someone else's (or a deleted
+        // organization's that a restore may still need): a new organization never takes them over, and its failure
+        // would drop them.
+        if (await admin.ExistsAsync(organization, cancellationToken))
+        {
+            return Error.Conflict(Texts.T("На сервері вже є база даних або ролі «{0}». Нова організація не займає їх: оберіть інший код або приберіть їх.", databaseName));
+        }
+
         organization.BeginCreation(
             databases.SeparateRoles ? secrets.ProtectPassword(organization.Id, NewPassword()) : null,
             databases.SeparateRoles ? secrets.ProtectPassword(organization.Id, NewPassword()) : null,
@@ -194,6 +206,21 @@ internal sealed class OrganizationProvisioning(
         registry.Invalidate();
         cache.Changed();
 
+        // A restored database has new identifiers of the extension types (citext): this process reads them again (other
+        // servers of the cabinet restart).
+        await using (var connection = new NpgsqlConnection(databases.ConnectionStringOf(organization)))
+        {
+            await connection.OpenAsync(cancellationToken);
+            await connection.ReloadTypesAsync(cancellationToken);
+        }
+
+        // A restored backup may hold other positions than the memberships say.
+        var positioned = await scopes.RunAsync(organization, services => services.GetRequiredService<OrganizationDbContext>().StaffPositions
+            .Select(static p => p.UserId)
+            .Distinct()
+            .ToListAsync(cancellationToken));
+        await memberships.ReconcileAsync(id, positioned, cancellationToken);
+
         // Profiles changed while it was suspended were not copied there.
         var people = await master.Memberships.Where(m => m.OrganizationId == id).Select(static m => m.UserId)
             .Union(master.Participations.Where(p => p.OrganizationId == id).Select(static p => p.UserId))
@@ -272,12 +299,63 @@ internal sealed class OrganizationProvisioning(
             return Error.Validation(Texts.T("База цієї організації працює з обліковим записом майстер-бази."));
         }
 
+        if (organization.PendingOwnerPassword is not null)
+        {
+            return Error.Conflict(Texts.T("Паролі цієї організації вже змінюють."));
+        }
+
+        // Two phases: the new passwords are stored first, then the roles get them, then they become the current ones. An
+        // interruption in between is settled by the next start (SettlePasswordChangeAsync), never leaving the registry
+        // without the passwords the roles have.
         string owner = NewPassword(), app = NewPassword();
-        await admin.ChangePasswordsAsync(organization, owner, app, cancellationToken);
-        organization.ChangePasswords(secrets.ProtectPassword(organization.Id, owner), secrets.ProtectPassword(organization.Id, app));
+        organization.BeginPasswordChange(secrets.ProtectPassword(organization.Id, owner), secrets.ProtectPassword(organization.Id, app));
         await master.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await admin.ChangePasswordsAsync(organization, owner, app, cancellationToken);
+        }
+        catch
+        {
+            // The roles may hold the old or (one of them) the new password: the stored ones stay current and the next
+            // start sets them again where they no longer sign in.
+            organization.AbandonPasswordChange();
+            await master.SaveChangesAsync(CancellationToken.None);
+            throw;
+        }
+
+        organization.CompletePasswordChange();
+        await master.SaveChangesAsync(CancellationToken.None);
         registry.Invalidate();
         return organization;
+    }
+
+    /// <summary>
+    /// Settles a rotation of the passwords an interruption left (the start, before the roles are repaired): the new
+    /// passwords become current when the roles sign in with them, else they are forgotten and the repair sets the current
+    /// ones again.
+    /// </summary>
+    /// <param name="organization">The organization (tracked by this scope's master context).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether a rotation was settled.</returns>
+    public async Task<bool> SettlePasswordChangeAsync(Organization organization, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        if (organization.PendingOwnerPassword is not { } owner || organization.PendingAppPassword is not { } app)
+        {
+            return false;
+        }
+
+        if (await admin.SignInWithAsync(organization, secrets.UnprotectPassword(organization.Id, owner), secrets.UnprotectPassword(organization.Id, app), cancellationToken))
+        {
+            organization.CompletePasswordChange();
+        }
+        else
+        {
+            organization.AbandonPasswordChange();
+        }
+
+        await master.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     /// <summary>

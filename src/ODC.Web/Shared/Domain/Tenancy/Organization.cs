@@ -108,6 +108,17 @@ public sealed class Organization : IAuditable
     public string? AppPassword { get; private set; }
 
     /// <summary>
+    /// Gets the new password of the owner role while a rotation is under way, encrypted: stored before the roles get it,
+    /// so an interrupted rotation is settled at the next start by trying which passwords sign in.
+    /// </summary>
+    public string? PendingOwnerPassword { get; private set; }
+
+    /// <summary>
+    /// Gets the new password of the application role while a rotation is under way, encrypted.
+    /// </summary>
+    public string? PendingAppPassword { get; private set; }
+
+    /// <summary>
     /// Gets the key of the organization's files (AES-256), encrypted.
     /// </summary>
     public string? FileKey { get; private set; }
@@ -157,17 +168,47 @@ public sealed class Organization : IAuditable
     }
 
     /// <summary>
-    /// Replaces the passwords of the roles (rotation).
+    /// Records the new passwords of a rotation before the roles get them (the first phase).
     /// </summary>
-    /// <param name="ownerPassword">The encrypted password of the owner role.</param>
-    /// <param name="appPassword">The encrypted password of the application role.</param>
-    public void ChangePasswords(string ownerPassword, string appPassword)
+    /// <param name="ownerPassword">The encrypted new password of the owner role.</param>
+    /// <param name="appPassword">The encrypted new password of the application role.</param>
+    public void BeginPasswordChange(string ownerPassword, string appPassword)
     {
         ArgumentException.ThrowIfNullOrEmpty(ownerPassword);
         ArgumentException.ThrowIfNullOrEmpty(appPassword);
-        OwnerPassword = ownerPassword;
-        AppPassword = appPassword;
+        if (PendingOwnerPassword is not null)
+        {
+            throw new DomainException(Texts.T("Паролі цієї організації вже змінюють."));
+        }
+
+        if (State is not (OrganizationState.Active or OrganizationState.Suspended))
+        {
+            throw new DomainException(Texts.T("Паролі змінюють лише в активної чи призупиненої організації."));
+        }
+
+        PendingOwnerPassword = ownerPassword;
+        PendingAppPassword = appPassword;
     }
+
+    /// <summary>
+    /// Makes the new passwords the current ones once the roles have them (the second phase).
+    /// </summary>
+    public void CompletePasswordChange()
+    {
+        if (PendingOwnerPassword is null || PendingAppPassword is null)
+        {
+            throw new InvalidOperationException("No password change is under way.");
+        }
+
+        OwnerPassword = PendingOwnerPassword;
+        AppPassword = PendingAppPassword;
+        PendingOwnerPassword = PendingAppPassword = null;
+    }
+
+    /// <summary>
+    /// Forgets the new passwords of a rotation the roles never got (the current ones stay).
+    /// </summary>
+    public void AbandonPasswordChange() => PendingOwnerPassword = PendingAppPassword = null;
 
     /// <summary>
     /// Records that the database was brought to a migration.
@@ -195,6 +236,17 @@ public sealed class Organization : IAuditable
     }
 
     /// <summary>
+    /// Checks that a backup may be restored into the organization: only a suspended one (nobody works in it).
+    /// </summary>
+    public void EnsureRestorable()
+    {
+        if (State != OrganizationState.Suspended)
+        {
+            throw new DomainException(Texts.T("Резервну копію відновлюють лише в призупинену організацію."));
+        }
+    }
+
+    /// <summary>
     /// Suspends the organization: no requests, the data stays.
     /// </summary>
     public void Suspend()
@@ -208,11 +260,12 @@ public sealed class Organization : IAuditable
     }
 
     /// <summary>
-    /// Starts the deletion (only of a suspended organization).
+    /// Starts the deletion: only of a suspended organization or of one whose creation failed (an active one is
+    /// suspended first; one that is being deleted already is not deleted twice).
     /// </summary>
     public void BeginDeletion()
     {
-        if (State is not (OrganizationState.Suspended or OrganizationState.Deleting or OrganizationState.Creating))
+        if (State is not (OrganizationState.Suspended or OrganizationState.Creating))
         {
             throw new DomainException(Texts.T("Спершу призупиніть організацію."));
         }

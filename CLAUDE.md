@@ -203,17 +203,25 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   not read.
 - **Creating an organization** = creating a top-level unit (`CreateUnit` → `IOrganizationProvisioning`,
   `OrganizationProvisioning`): the registry row (`Creating`, new secrets), the roles, the database, the migrations as
-  the owner, the root unit, then `Active`; a failure removes it all. Renaming the root unit renames the organization; a
+  the owner, the root unit, then `Active`; a failure removes it all, so a database or roles of that name that already
+  exist on the server are refused (409) before anything is created. Renaming the root unit renames the organization; a
   unit never moves between organizations. The platform administrator suspends, resumes, deletes (a suspended one, the
   code typed again) and rotates the passwords on `/admin/organizations` (`Features/Admin/Organizations`, audited in the
   platform's trail). `/admin/organizations/{code}` (`GetOrganization`, addressed by the code) shows one in detail: the registry, the size of its
   database (`pg_database_size`) and files (`StorageUsage`), and, for an active one with the latest schema, what its
   database holds (read in a scope of that organization: counts, people with positions, the holders of `users.manage`,
   its audit trail merged with the platform's entries about it); a suspended one shows its people from their accounts. A
-  start finishes an interrupted creation or deletion.
-- **PostgreSQL roles** (`OrganizationDatabaseAdmin`, with the master's account: `CREATEDB` + `CREATEROLE`):
-  `<database>_owner` owns the database and runs the migrations and backups, `<database>_app` serves the requests (data
-  only through default privileges, no DDL); `CONNECT` is revoked from `PUBLIC`. Passwords (256 bits) live in the
+  start finishes an interrupted creation or deletion. `Organization` has an `xmin` row version (a concurrent change
+  answers 409 `concurrency`); only a suspended organization (or a failed creation) is deleted; a rotation of the
+  passwords has two phases (`PendingOwnerPassword`/`PendingAppPassword` stored, the roles changed, then made current;
+  the start settles an interrupted one by trying which passwords sign in: `SettlePasswordChangeAsync`).
+- **PostgreSQL roles** (`OrganizationDatabaseAdmin`, with the administration account: `ConnectionStrings:Administration`,
+  else the master's; `CREATEDB` + `CREATEROLE`, never a superuser): `<database>_owner` owns the database and runs the
+  migrations and backups, `<database>_app` serves the requests (data only through default privileges, no DDL; the
+  audit trail only `SELECT`/`INSERT`, revoked after every migration); `CONNECT` is revoked from `PUBLIC`. Roles get
+  only `LOGIN`/`NOLOGIN`, `CONNECTION LIMIT` and `PASSWORD` (`RoleStatement`: what a non-superuser may set); an
+  existing role with `SUPERUSER`, `CREATEDB`, `CREATEROLE`, `REPLICATION` or `BYPASSRLS` is refused. The
+  administration account is made a member of both roles (to create, drop and end their connections). Passwords (256 bits) live in the
   registry encrypted with Data Protection, a purpose per organization (`OrganizationSecrets`);
   `OrganizationDatabases.ConnectionStringOf` builds the app role's connection once per organization and password (a
   pool of `Organizations:MaxPoolSize`, 10; the app role's `CONNECTION LIMIT` is two more, applied at every start),
@@ -226,11 +234,19 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   is the unit of work's, so a storage key of another organization opens nothing. The SHA-256 of a document is of the
   content (the browser checks it before signing).
 - **Migrator**: every start (`DatabaseInitializer.PrepareOrganizationsAsync`, `Organizations:MigrationParallelism` at
-  once) repairs the roles and privileges, migrates as the owner and records `SchemaVersion`; one failure is logged and
-  that organization answers 503 `organization_unavailable` (`OrganizationSchema`) while the others work.
+  once; several servers take turns through a PostgreSQL advisory lock held for the whole start) repairs the roles and
+  privileges (`RepairAsync`: a missing database is never created again empty — only `CreateAsync` of a new
+  organization creates one), migrates as the owner (`Organizations:MigrationTimeoutSeconds` per command, 600) and records
+  `SchemaVersion`; one failure is logged, `OrganizationSchema.Failed` marks it and that organization answers 503
+  `organization_unavailable` while the others work. `/health/live` and `/health/ready` (`DatabaseHealthCheck`:
+  the master database, degraded while an active organization is unavailable) answer anonymously with the status word.
 - **Backups** (`OrganizationBackups`): `pg_dump` as the owner encrypted with the organization's key, its files (already
-  encrypted) and a manifest; a restore replaces one organization only (and reloads the Npgsql types: the extension
-  types get new identifiers — another running process must restart).
+  encrypted) and a manifest with the key as the registry keeps it (Data Protection), written into `<folder>.tmp` and
+  renamed when whole; `backup --all` goes on after a failure and exits 1. A restore (`OperatorCommands` and
+  `RestoreAsync`) only into a suspended organization: the whole backup is read first (`VerifyAsync`: every encrypted
+  chunk, every zip entry, safe names), restored into `<database>_rst` and migrated, the files into a sibling folder; only
+  then do both replace the old ones (`ReplaceDatabaseAsync`: renamed aside, then dropped). Resuming reloads the Npgsql
+  types (the extension types get new identifiers — other servers restart) and reconciles the memberships.
 - **The server's own work** in an organization: `OrganizationScopes.RunAsync(organization, work)` (a scope with the
   organization entered); seeding, `MemberCopies` and `AccountPermissions` use it. SignalR runs hub calls in scopes of
   their own: `OrganizationHubFilter` enters the organization of the connection's request, so hubs resolve handlers

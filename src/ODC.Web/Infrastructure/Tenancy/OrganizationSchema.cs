@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using ODC.Web.Shared.Domain.Tenancy;
 
 namespace ODC.Web.Infrastructure.Tenancy;
@@ -5,10 +6,16 @@ namespace ODC.Web.Infrastructure.Tenancy;
 /// <summary>
 /// The schema every organization's database must have to answer requests: the latest migration of
 /// <see cref="Persistence.OrganizationDbContext"/>. An organization whose migration failed answers 503 until a start
-/// (or <c>migrate</c>) brings it up to date.
+/// (or <c>migrate</c>) brings it up to date, and so does one whose preparation at this start failed otherwise (a missing
+/// database, a refused role) although the registry names the latest schema.
 /// </summary>
 public sealed class OrganizationSchema
 {
+    /// <summary>
+    /// The organizations whose preparation failed at this start.
+    /// </summary>
+    private readonly ConcurrentDictionary<Guid, bool> _failed = new();
+
     /// <summary>
     /// The latest migration, read once.
     /// </summary>
@@ -20,6 +27,18 @@ public sealed class OrganizationSchema
     public string Latest => _latest.Value;
 
     /// <summary>
+    /// Records that an organization's database could not be prepared: it answers 503 until it is prepared again.
+    /// </summary>
+    /// <param name="id">The organization.</param>
+    public void Failed(Guid id) => _failed[id] = true;
+
+    /// <summary>
+    /// Records that an organization's database was prepared.
+    /// </summary>
+    /// <param name="id">The organization.</param>
+    public void Prepared(Guid id) => _failed.TryRemove(id, out _);
+
+    /// <summary>
     /// Whether an organization's database has the latest schema.
     /// </summary>
     /// <param name="organization">The organization.</param>
@@ -27,7 +46,7 @@ public sealed class OrganizationSchema
     public bool IsCurrent(Organization organization)
     {
         ArgumentNullException.ThrowIfNull(organization);
-        return string.Equals(organization.SchemaVersion, Latest, StringComparison.Ordinal);
+        return string.Equals(organization.SchemaVersion, Latest, StringComparison.Ordinal) && !_failed.ContainsKey(organization.Id);
     }
 
     /// <summary>

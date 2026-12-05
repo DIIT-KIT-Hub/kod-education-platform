@@ -15,10 +15,12 @@ namespace ODC.Web.Infrastructure.Tenancy;
 /// (<see cref="OrganizationOptions.MaxPoolSize"/>); the connection strings are built once per organization and password,
 /// so a request decrypts nothing.
 /// </summary>
-/// <param name="masterConnectionString">The connection string of the master database (its account creates databases and roles).</param>
+/// <param name="masterConnectionString">The connection string of the master database.</param>
 /// <param name="secrets">Decrypts the passwords of the roles.</param>
 /// <param name="options">The settings.</param>
-public sealed class OrganizationDatabases(string masterConnectionString, OrganizationSecrets secrets, IOptions<OrganizationOptions> options)
+/// <param name="administrationConnectionString">The connection string of the account that creates and drops databases and
+/// roles (<c>ConnectionStrings:Administration</c>; null: the master's account does it).</param>
+public sealed class OrganizationDatabases(string masterConnectionString, OrganizationSecrets secrets, IOptions<OrganizationOptions> options, string? administrationConnectionString = null)
 {
     /// <summary>
     /// The connection strings of the application roles, by organization and its encrypted password (a rotated password
@@ -35,6 +37,17 @@ public sealed class OrganizationDatabases(string masterConnectionString, Organiz
     /// Gets a value indicating whether databases get roles of their own.
     /// </summary>
     public bool SeparateRoles => options.Value.SeparateRoles;
+
+    /// <summary>
+    /// Gets how long one command of a migration may run.
+    /// </summary>
+    public TimeSpan MigrationTimeout => TimeSpan.FromSeconds(options.Value.MigrationTimeoutSeconds);
+
+    /// <summary>
+    /// Gets a value indicating whether databases and roles are administered with an account of their own (not the
+    /// master's).
+    /// </summary>
+    public bool SeparateAdministration => !string.IsNullOrWhiteSpace(administrationConnectionString);
 
     /// <summary>
     /// Gets the name of the master database.
@@ -104,12 +117,23 @@ public sealed class OrganizationDatabases(string masterConnectionString, Organiz
     }
 
     /// <summary>
-    /// Gets a connection string with the master's account (which creates and drops databases and roles).
+    /// Gets a connection string with the account that creates and drops databases and roles
+    /// (<c>ConnectionStrings:Administration</c>, else the master's).
     /// </summary>
-    /// <param name="database">The database to connect to (null: the master database).</param>
+    /// <param name="database">The database to connect to (null: the one the administration connection names, else the
+    /// master database).</param>
     /// <returns>The connection string.</returns>
     public string AdministrationConnectionString(string? database = null)
-        => new NpgsqlConnectionStringBuilder(masterConnectionString) { Database = database ?? MasterDatabase, Pooling = false }.ConnectionString;
+    {
+        if (SeparateAdministration)
+        {
+            var own = new NpgsqlConnectionStringBuilder(administrationConnectionString) { Pooling = false };
+            own.Database = database ?? own.Database ?? MasterDatabase;
+            return own.ConnectionString;
+        }
+
+        return new NpgsqlConnectionStringBuilder(masterConnectionString) { Database = database ?? MasterDatabase, Pooling = false }.ConnectionString;
+    }
 
     /// <summary>
     /// Chooses the database name of a new organization: the master's name, <c>_org_</c> and the code in lower case

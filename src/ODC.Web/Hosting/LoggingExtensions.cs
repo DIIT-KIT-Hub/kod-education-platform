@@ -122,11 +122,12 @@ internal static class LoggingExtensions
     }
 
     /// <summary>
-    /// Determines whether a request is for a static asset or an image rather than a page or the API.
+    /// Determines whether a request is for a static asset, an image or a health probe rather than a page or the API.
     /// </summary>
     /// <param name="path">The request path.</param>
-    /// <returns><see langword="true"/> for static files and images.</returns>
+    /// <returns><see langword="true"/> for static files, images and health probes.</returns>
     private static bool IsInfrastructure(PathString path)
         => path.StartsWithSegments("/media", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase)
             || Path.HasExtension(path.Value);
 }

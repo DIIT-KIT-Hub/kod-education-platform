@@ -13,7 +13,9 @@ namespace ODC.Web.Infrastructure.Tenancy;
 /// Backs up and restores one organization: its database (<c>pg_dump</c> in the custom format, encrypted with the
 /// organization's key: <c>database.dump.odc</c>) and its files (already encrypted: <c>files.zip</c>), with a manifest, in
 /// a folder of its own. Restoring one organization touches no other. The key stays in the registry of the master
-/// database, so a backup opens only with the master database (backed up separately) and its Data Protection keys.
+/// database and goes into the manifest as the registry keeps it (encrypted with Data Protection), so a backup opens only
+/// with this installation's Data Protection keys (backed up with the master database) — also after the organization was
+/// deleted.
 /// </summary>
 /// <param name="databases">Where the databases are.</param>
 /// <param name="admin">Creates and drops databases.</param>
@@ -47,6 +49,21 @@ public sealed class OrganizationBackups(
     public const string ManifestFile = "manifest.json";
 
     /// <summary>
+    /// The suffix of a backup folder being written.
+    /// </summary>
+    public const string TemporarySuffix = ".tmp";
+
+    /// <summary>
+    /// The suffix of the files folder a backup is restored into before it replaces the organization's one.
+    /// </summary>
+    private const string RestoreSuffix = ".restore";
+
+    /// <summary>
+    /// The suffix of the replaced files folder while the restored one takes its place.
+    /// </summary>
+    private const string PreviousSuffix = ".previous";
+
+    /// <summary>
     /// The JSON settings of the manifest.
     /// </summary>
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
@@ -58,7 +75,40 @@ public sealed class OrganizationBackups(
     private static readonly string[] InheritedVariables = ["PATH", "SystemRoot", "TEMP", "TMP", "LANG", "LD_LIBRARY_PATH"];
 
     /// <summary>
-    /// Backs up an organization into a new folder.
+    /// Reads the whole backup before anything is changed: every chunk of the dump is decrypted and authenticated (a wrong
+    /// key, a damaged or cut file stops here) and every entry of the files is read through (its checksum) with a safe
+    /// name.
+    /// </summary>
+    /// <param name="folder">The backup folder.</param>
+    /// <param name="key">The organization's key.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public static async Task VerifyAsync(string folder, byte[] key, CancellationToken cancellationToken)
+    {
+        await using (var dump = EncryptedFile.Read(File.OpenRead(Path.Combine(folder, DumpFile)), key))
+        {
+            await dump.CopyToAsync(Stream.Null, cancellationToken);
+        }
+
+        await using var zip = File.OpenRead(Path.Combine(folder, FilesFile));
+        using var archive = new ZipArchive(zip, ZipArchiveMode.Read);
+        foreach (var entry in archive.Entries)
+        {
+            var name = entry.FullName.Replace('\\', '/');
+            if (name.Length == 0 || name.StartsWith('/') || Path.IsPathRooted(name) || name.Split('/').Any(static part => part is ".." or "."))
+            {
+                throw new InvalidOperationException($"The backup holds a file with an unsafe name: {entry.FullName}.");
+            }
+
+            await using var content = await entry.OpenAsync(cancellationToken);
+            await content.CopyToAsync(Stream.Null, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Backs up an organization into a new folder. Everything is written into <c>&lt;folder&gt;.tmp</c> first and the
+    /// folder gets its name only when the backup is complete, so a folder without the suffix is always a whole backup
+    /// (a <c>.tmp</c> one is an interrupted backup and may be deleted).
     /// </summary>
     /// <param name="organization">The organization.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -70,11 +120,22 @@ public sealed class OrganizationBackups(
         var folder = Path.Combine(
             Path.GetFullPath(Path.Combine(environment.ContentRootPath, options.Value.BackupRoot)),
             string.Create(CultureInfo.InvariantCulture, $"{organization.Code.ToLowerInvariant()}-{now:yyyyMMdd-HHmmss}"));
-        CreatePrivateFolder(folder);
+        if (Directory.Exists(folder))
+        {
+            throw new InvalidOperationException($"The backup folder {folder} exists already.");
+        }
+
+        var temporary = folder + TemporarySuffix;
+        if (Directory.Exists(temporary))
+        {
+            Directory.Delete(temporary, recursive: true);
+        }
+
+        CreatePrivateFolder(temporary);
         try
         {
             var key = keys.Of(organization);
-            await using (var target = new FileStream(Path.Combine(folder, DumpFile), FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
+            await using (var target = new FileStream(Path.Combine(temporary, DumpFile), FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
             {
                 using var dump = Start("pg_dump", organization, ["--format=custom", "--no-owner", "--no-privileges"], redirectInput: false);
                 var errors = dump.StandardError.ReadToEndAsync(cancellationToken);
@@ -87,43 +148,60 @@ public sealed class OrganizationBackups(
                 {
                     throw new InvalidOperationException($"pg_dump of {organization.Code} failed: {(await errors).Trim()}");
                 }
+
+                await target.FlushAsync(cancellationToken);
+                target.Flush(flushToDisk: true);
             }
 
-            var files = StorageOptions.OrganizationFolder(StorageOptions.RootOf(storage.Value, environment), organization.Id);
-            await using (var zip = new FileStream(Path.Combine(folder, FilesFile), FileMode.CreateNew))
+            var files = FilesFolder(organization);
+            await using (var zip = new FileStream(Path.Combine(temporary, FilesFile), FileMode.CreateNew))
             {
-                using var archive = new ZipArchive(zip, ZipArchiveMode.Create);
-                if (Directory.Exists(files))
+                using (var archive = new ZipArchive(zip, ZipArchiveMode.Create, leaveOpen: true))
                 {
-                    foreach (var file in Directory.EnumerateFiles(files, "*", SearchOption.AllDirectories))
+                    if (Directory.Exists(files))
                     {
-                        // The files are encrypted already: stored, not compressed.
-                        await archive.CreateEntryFromFileAsync(file, Path.GetRelativePath(files, file).Replace('\\', '/'), CompressionLevel.NoCompression, cancellationToken);
+                        foreach (var file in Directory.EnumerateFiles(files, "*", SearchOption.AllDirectories))
+                        {
+                            // The files are encrypted already: stored, not compressed. A file written meanwhile under a
+                            // temporary name is not part of the organization yet.
+                            if (!file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
+                            {
+                                await archive.CreateEntryFromFileAsync(file, Path.GetRelativePath(files, file).Replace('\\', '/'), CompressionLevel.NoCompression, cancellationToken);
+                            }
+                        }
                     }
                 }
+
+                zip.Flush(flushToDisk: true);
             }
 
-            var manifest = new BackupManifest(1, organization.Id, organization.Code, organization.Name, organization.DatabaseName, organization.SchemaVersion, now);
-            await File.WriteAllTextAsync(Path.Combine(folder, ManifestFile), JsonSerializer.Serialize(manifest, JsonOptions), cancellationToken);
+            var manifest = new BackupManifest(2, organization.Id, organization.Code, organization.Name, organization.DatabaseName, organization.SchemaVersion, now, organization.FileKey);
+            await File.WriteAllTextAsync(Path.Combine(temporary, ManifestFile), JsonSerializer.Serialize(manifest, JsonOptions), cancellationToken);
+            Directory.Move(temporary, folder);
             return folder;
         }
         catch
         {
-            Directory.Delete(folder, recursive: true);
+            Directory.Delete(temporary, recursive: true);
             throw;
         }
     }
 
     /// <summary>
-    /// Replaces an organization's database and files with a backup of the same organization.
+    /// Replaces a suspended organization's database and files with a backup of the same organization. Nothing of the
+    /// organization changes until the whole backup was read and checked (every encrypted chunk of the dump, every entry of
+    /// the files) and restored beside it: the dump goes into a database of its own (<c>&lt;database&gt;_rst</c>) that is
+    /// migrated to the current schema, the files into a folder of their own; only then do both take the place of the old
+    /// ones. A failure before that leaves the organization as it was.
     /// </summary>
-    /// <param name="organization">The organization (its key must be the one the backup was made with).</param>
+    /// <param name="organization">The organization (suspended; its key must be the one the backup was made with).</param>
     /// <param name="folder">The backup folder.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The backup's manifest.</returns>
     public async Task<BackupManifest> RestoreAsync(Organization organization, string folder, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
+        organization.EnsureRestorable();
         var manifest = JsonSerializer.Deserialize<BackupManifest>(await File.ReadAllTextAsync(Path.Combine(folder, ManifestFile), cancellationToken), JsonOptions)
             ?? throw new InvalidOperationException("The backup has no manifest.");
         if (manifest.OrganizationId != organization.Id)
@@ -132,50 +210,67 @@ public sealed class OrganizationBackups(
         }
 
         var key = keys.Of(organization);
+        await VerifyAsync(folder, key, cancellationToken);
 
-        // Read the first chunk before anything is dropped: a wrong key or a damaged backup stops here.
-        await using (var check = EncryptedFile.Read(File.OpenRead(Path.Combine(folder, DumpFile)), key))
+        var files = FilesFolder(organization);
+        var staged = files + RestoreSuffix;
+        var database = await admin.CreateRestoreDatabaseAsync(organization, cancellationToken);
+        try
         {
-            var probe = new byte[1];
-            _ = await check.ReadAsync(probe, cancellationToken);
-        }
-
-        await admin.DropDatabaseAsync(organization, cancellationToken);
-        await admin.CreateAsync(organization, cancellationToken);
-        await using (var source = EncryptedFile.Read(File.OpenRead(Path.Combine(folder, DumpFile)), key))
-        {
-            using var restore = Start("pg_restore", organization, ["--no-owner", "--no-privileges", "--exit-on-error", "--dbname=" + organization.DatabaseName], redirectInput: true);
-            var errors = restore.StandardError.ReadToEndAsync(cancellationToken);
-            await StopOnFailureAsync(restore, async () =>
+            await using (var source = EncryptedFile.Read(File.OpenRead(Path.Combine(folder, DumpFile)), key))
             {
-                await source.CopyToAsync(restore.StandardInput.BaseStream, cancellationToken);
-                restore.StandardInput.Close();
-                await restore.WaitForExitAsync(cancellationToken);
-            });
-            if (restore.ExitCode != 0)
-            {
-                throw new InvalidOperationException($"pg_restore of {organization.Code} failed: {(await errors).Trim()}");
+                using var restore = Start("pg_restore", organization, ["--no-owner", "--no-privileges", "--exit-on-error", "--dbname=" + database], redirectInput: true);
+                var errors = restore.StandardError.ReadToEndAsync(cancellationToken);
+                await StopOnFailureAsync(restore, async () =>
+                {
+                    await source.CopyToAsync(restore.StandardInput.BaseStream, cancellationToken);
+                    restore.StandardInput.Close();
+                    await restore.WaitForExitAsync(cancellationToken);
+                });
+                if (restore.ExitCode != 0)
+                {
+                    throw new InvalidOperationException($"pg_restore of {organization.Code} failed: {(await errors).Trim()}");
+                }
             }
+
+            // A backup of an older schema is brought up to date before it is put in place (the registry names the latest).
+            await admin.MigrateAsync(organization, database, cancellationToken);
+
+            if (Directory.Exists(staged))
+            {
+                Directory.Delete(staged, recursive: true);
+            }
+
+            CreatePrivateFolder(staged);
+            await ZipFile.ExtractToDirectoryAsync(Path.Combine(folder, FilesFile), staged, cancellationToken);
+        }
+        catch
+        {
+            await admin.DropRestoreDatabaseAsync(organization, database, CancellationToken.None);
+            if (Directory.Exists(staged))
+            {
+                Directory.Delete(staged, recursive: true);
+            }
+
+            throw;
         }
 
-        var files = StorageOptions.OrganizationFolder(StorageOptions.RootOf(storage.Value, environment), organization.Id);
+        await admin.ReplaceDatabaseAsync(organization, database, cancellationToken);
+        var previous = files + PreviousSuffix;
+        if (Directory.Exists(previous))
+        {
+            Directory.Delete(previous, recursive: true);
+        }
+
         if (Directory.Exists(files))
         {
-            Directory.Delete(files, recursive: true);
+            Directory.Move(files, previous);
         }
 
-        CreatePrivateFolder(files);
-        await ZipFile.ExtractToDirectoryAsync(Path.Combine(folder, FilesFile), files, cancellationToken);
-
-        // A backup of an older schema is brought up to date at once (the registry already names the latest one).
-        await admin.MigrateAsync(organization, cancellationToken);
-
-        // The restore created the extension types (citext) anew: this process forgets their old identifiers. Another
-        // running process keeps them until it restarts.
-        await using (var connection = new NpgsqlConnection(databases.ConnectionStringOf(organization)))
+        Directory.Move(staged, files);
+        if (Directory.Exists(previous))
         {
-            await connection.OpenAsync(cancellationToken);
-            await connection.ReloadTypesAsync(cancellationToken);
+            Directory.Delete(previous, recursive: true);
         }
 
         return manifest;
@@ -275,4 +370,12 @@ public sealed class OrganizationBackups(
         };
         return Process.Start(start) ?? throw new InvalidOperationException($"{tool} did not start.");
     }
+
+    /// <summary>
+    /// The folder of the organization's files.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <returns>The folder.</returns>
+    private string FilesFolder(Organization organization)
+        => StorageOptions.OrganizationFolder(StorageOptions.RootOf(storage.Value, environment), organization.Id);
 }

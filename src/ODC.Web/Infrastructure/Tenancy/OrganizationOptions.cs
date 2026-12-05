@@ -14,9 +14,10 @@ public sealed class OrganizationOptions
 
     /// <summary>
     /// Gets or sets a value indicating whether every organization's database gets PostgreSQL roles of its own (an owner
-    /// for the migrations and an application role without DDL, both with random passwords). The account of the master
-    /// connection then needs <c>CREATEDB</c> and <c>CREATEROLE</c>. Off: every database is used with the master's
-    /// credentials (a server where roles cannot be created).
+    /// for the migrations and an application role without DDL, both with random passwords). The administration account
+    /// (<c>ConnectionStrings:Administration</c>, else the master's) then needs <c>CREATEDB</c> and <c>CREATEROLE</c>, never
+    /// <c>SUPERUSER</c>. Off: every database is used with the master's credentials (a server where roles cannot be
+    /// created).
     /// </summary>
     public bool SeparateRoles { get; set; } = true;
 
@@ -33,6 +34,13 @@ public sealed class OrganizationOptions
     /// </summary>
     [Range(1, 200)]
     public int MaxPoolSize { get; set; } = 10;
+
+    /// <summary>
+    /// Gets or sets how long one command of a migration may run, in seconds (a migration that rewrites a large table
+    /// takes longer than the usual 30 seconds; the master database's migrations use the same limit).
+    /// </summary>
+    [Range(30, 86400)]
+    public int MigrationTimeoutSeconds { get; set; } = 600;
 
     /// <summary>
     /// Gets or sets the folder of <c>pg_dump</c> and <c>pg_restore</c> (empty: the system path).

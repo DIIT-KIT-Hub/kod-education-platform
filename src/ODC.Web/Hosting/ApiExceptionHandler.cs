@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using ODC.Web.Endpoints;
 using ODC.Web.Infrastructure.Tenancy;
@@ -11,7 +12,8 @@ namespace ODC.Web.Hosting;
 /// <summary>
 /// Converts unhandled exceptions of <c>/api</c> requests into RFC 9457 problem details without leaking internals.
 /// Other requests fall through to the HTML error page. Text PostgreSQL cannot store (U+0000 that got past
-/// <see cref="NulCharacters"/>) answers 400 <c>invalid_characters</c> instead of 500.
+/// <see cref="NulCharacters"/>) answers 400 <c>invalid_characters</c> instead of 500, and a change another request made
+/// first (an optimistic concurrency token) 409 <c>concurrency</c>.
 /// </summary>
 /// <param name="problemDetails">The problem details service.</param>
 /// <param name="logger">The logger.</param>
@@ -35,6 +37,7 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
             BadHttpRequestException bad => (bad.StatusCode, Texts.T("Некоректний запит.")),
             UnauthorizedAccessException => (StatusCodes.Status403Forbidden, Texts.T("Недостатньо прав для виконання дії.")),
             NoOrganizationException => (StatusCodes.Status409Conflict, Texts.T("Оберіть організацію: Ви не працюєте в жодній.")),
+            DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, Texts.T("Дані щойно змінив інший користувач. Оновіть сторінку та спробуйте ще раз.")),
             OrganizationUnavailableException => (StatusCodes.Status503ServiceUnavailable, Texts.T("Одна з організацій зараз недоступна, тож зміну не перевірено в усіх. Спробуйте пізніше.")),
             _ => (StatusCodes.Status500InternalServerError, Texts.T("Сталася внутрішня помилка. Спробуйте пізніше.")),
         };
@@ -52,6 +55,10 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
         else if (exception is OrganizationUnavailableException)
         {
             problem.Extensions["code"] = "organization_unavailable";
+        }
+        else if (exception is DbUpdateConcurrencyException)
+        {
+            problem.Extensions["code"] = "concurrency";
         }
         else if (invalidText)
         {

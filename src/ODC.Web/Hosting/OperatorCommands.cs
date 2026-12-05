@@ -60,35 +60,74 @@ internal static class OperatorCommands
                 return 0;
 
             case "backup" when command.Length == 2:
-                foreach (var organization in await ChooseAsync(services, command[1], cancellationToken))
+                return await EachAsync(await ChooseAsync(services, command[1], cancellationToken), async organization =>
                 {
                     var folder = await services.GetRequiredService<OrganizationBackups>().BackupAsync(organization, cancellationToken);
                     Console.WriteLine($"{organization.Code}: {folder}");
-                }
-
-                return 0;
+                });
 
             case "restore" when command.Length == 3:
                 {
                     var organization = (await ChooseAsync(services, command[1], cancellationToken)).Single();
+                    if (organization.State != OrganizationState.Suspended)
+                    {
+                        await Console.Error.WriteLineAsync($"{organization.Code}: suspend the organization first (Administration → Organizations); a backup is restored only into a suspended one.");
+                        return 1;
+                    }
+
                     var manifest = await services.GetRequiredService<OrganizationBackups>().RestoreAsync(organization, command[2], cancellationToken);
-                    Console.WriteLine($"{organization.Code}: restored the backup of {manifest.CreatedAt:u}. Restart the running application (it keeps the old database's type identifiers); an older backup was migrated to the current schema.");
+                    Console.WriteLine($"{organization.Code}: restored the backup of {manifest.CreatedAt:u} (an older one was migrated to the current schema). Resume the organization in the administration; other servers of the cabinet must restart (they keep the old database's type identifiers).");
                     return 0;
                 }
 
             case "rotate-passwords" when command.Length == 2:
-                foreach (var organization in await ChooseAsync(services, command[1], cancellationToken))
+                return await EachAsync(await ChooseAsync(services, command[1], cancellationToken), async organization =>
                 {
-                    var rotated = await services.GetRequiredService<OrganizationProvisioning>().RotatePasswordsAsync(organization.Id, cancellationToken);
-                    Console.WriteLine($"{organization.Code}: {(rotated.IsSuccess ? "new passwords" : rotated.Error.Message)}");
-                }
+                    await using var own = services.CreateAsyncScope();
+                    var rotated = await own.ServiceProvider.GetRequiredService<OrganizationProvisioning>().RotatePasswordsAsync(organization.Id, cancellationToken);
+                    if (!rotated.IsSuccess)
+                    {
+                        throw new InvalidOperationException(rotated.Error.Message);
+                    }
 
-                return 0;
+                    Console.WriteLine($"{organization.Code}: new passwords");
+                });
 
             default:
                 Console.Error.WriteLine("Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all");
                 return 2;
         }
+    }
+
+    /// <summary>
+    /// Does the work for each organization, going on after a failure (one organization's database that is down does not
+    /// stop the backups of the others) and reporting every failure.
+    /// </summary>
+    /// <param name="organizations">The organizations.</param>
+    /// <param name="work">The work.</param>
+    /// <returns>The exit code: 0 when every organization succeeded, else 1.</returns>
+    private static async Task<int> EachAsync(List<Organization> organizations, Func<Organization, Task> work)
+    {
+        var failed = 0;
+        foreach (var organization in organizations)
+        {
+            try
+            {
+                await work(organization);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                failed++;
+                await Console.Error.WriteLineAsync($"{organization.Code}: FAILED: {exception.Message}");
+            }
+        }
+
+        if (failed > 0)
+        {
+            await Console.Error.WriteLineAsync($"{failed} of {organizations.Count} organizations failed.");
+        }
+
+        return failed == 0 ? 0 : 1;
     }
 
     /// <summary>

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using ODC.Web.Features.News;
 using ODC.Web.Features.News.Domain;
 using ODC.Web.Infrastructure.Files;
@@ -25,6 +26,7 @@ namespace ODC.Web.Infrastructure.Persistence.Seeding;
 /// <param name="provisioning">Creates organizations.</param>
 /// <param name="registry">The registry of organizations.</param>
 /// <param name="scopes">Runs work in an organization.</param>
+/// <param name="schema">Marks the organizations whose preparation failed.</param>
 /// <param name="memberships">The memberships of accounts.</param>
 /// <param name="userManager">The user manager.</param>
 /// <param name="options">The seed options.</param>
@@ -38,6 +40,7 @@ public sealed partial class DatabaseInitializer(
     IOrganizationProvisioning provisioning,
     OrganizationRegistry registry,
     OrganizationScopes scopes,
+    OrganizationSchema schema,
     Memberships memberships,
     UserManager<User> userManager,
     IOptions<SeedOptions> options,
@@ -46,6 +49,11 @@ public sealed partial class DatabaseInitializer(
     TimeProvider timeProvider,
     ILogger<DatabaseInitializer> logger)
 {
+    /// <summary>
+    /// The key of the advisory lock that lets one start at a time prepare the databases ("ODC start").
+    /// </summary>
+    private const long StartLockKey = 0x4F44_4353_5441_5254;
+
     /// <summary>
     /// The default unit types created for an empty catalog: code, name, organization flag, icon, description.
     /// </summary>
@@ -113,7 +121,19 @@ public sealed partial class DatabaseInitializer(
     /// <returns>A task that completes when the database is ready.</returns>
     public async Task InitializeAsync(CancellationToken cancellationToken)
     {
+        // Several servers starting at once take turns: the start creates roles, migrates and seeds, none of which may
+        // run twice at the same time. The lock is the session's and ends with the connection.
+        await using var startLock = await OpenLockConnectionAsync(cancellationToken);
+        await using (var command = new NpgsqlCommand("SELECT pg_advisory_lock(@key)", startLock))
+        {
+            command.Parameters.AddWithValue("key", StartLockKey);
+            command.CommandTimeout = 0;
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        db.Database.SetCommandTimeout(TimeSpan.FromSeconds(organizationOptions.Value.MigrationTimeoutSeconds));
         await db.Database.MigrateAsync(cancellationToken);
+        db.Database.SetCommandTimeout(null);
 
         var roles = await SeedRolesAsync(cancellationToken);
         var types = await SeedUnitTypesAsync(cancellationToken);
@@ -362,6 +382,31 @@ public sealed partial class DatabaseInitializer(
     }
 
     /// <summary>
+    /// Opens the connection that holds the start's lock: to the master database, or to the server's maintenance database
+    /// (<c>postgres</c>) at the very first start, before the migration creates the master one.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The open connection (unpooled: closing it releases the lock).</returns>
+    private async Task<NpgsqlConnection> OpenLockConnectionAsync(CancellationToken cancellationToken)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(db.Database.GetConnectionString()) { Pooling = false };
+        var connection = new NpgsqlConnection(builder.ConnectionString);
+        try
+        {
+            await connection.OpenAsync(cancellationToken);
+            return connection;
+        }
+        catch (PostgresException missing) when (missing.SqlState == PostgresErrorCodes.InvalidCatalogName)
+        {
+            await connection.DisposeAsync();
+            builder.Database = "postgres";
+            var maintenance = new NpgsqlConnection(builder.ConnectionString);
+            await maintenance.OpenAsync(cancellationToken);
+            return maintenance;
+        }
+    }
+
+    /// <summary>
     /// The migrator of the organizations' databases: brings each to the latest migration as its owner (a few at a time),
     /// finishes an interrupted creation or deletion, repairs the roles and privileges, a missing root unit and the copies
     /// of the members' accounts, and records the schema version in the registry. A failure in one organization is logged
@@ -383,6 +428,7 @@ public sealed partial class DatabaseInitializer(
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
+                schema.Failed(item.Id);
                 LogPrepareFailed(logger, item.Code, exception);
             }
         });
@@ -415,8 +461,11 @@ public sealed partial class DatabaseInitializer(
                 await lifecycle.CompleteCreationAsync(organization, typeId, order, cancellationToken);
                 break;
             default:
-                // Roles, the database and the privileges: whatever is missing (a suspended database stays locked).
-                await admin.CreateAsync(organization, cancellationToken);
+                // A rotation of the passwords that was interrupted, then the roles and the privileges (a suspended
+                // database stays locked). A missing database is not created again empty: the organization stays
+                // unavailable until it is restored.
+                await lifecycle.SettlePasswordChangeAsync(organization, cancellationToken);
+                await admin.RepairAsync(organization, cancellationToken);
                 if (organization.State == OrganizationState.Suspended)
                 {
                     await admin.LockAsync(organization, cancellationToken);
@@ -437,6 +486,7 @@ public sealed partial class DatabaseInitializer(
         }
 
         await master.SaveChangesAsync(cancellationToken);
+        schema.Prepared(id);
         if (!organization.IsActive)
         {
             return;

@@ -48,6 +48,9 @@ internal static class WebServiceCollectionExtensions
             services.ConfigureHttpJsonOptions(static options => ConfigureJson(options.SerializerOptions));
             services.AddProblemDetails();
 
+            // /health/live (the process answers) and /health/ready (the master database, organizations unavailable).
+            services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("databases", tags: [DatabaseHealthCheck.ReadyTag]);
+
             // Minimal API validation (.NET 10, source generated): the data annotations of request records answer 400.
             services.AddValidation();
             services.AddExceptionHandler<ApiExceptionHandler>();

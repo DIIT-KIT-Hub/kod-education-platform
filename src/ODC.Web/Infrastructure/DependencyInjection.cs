@@ -55,7 +55,11 @@ public static class DependencyInjection
             services.AddMemoryCache();
             services.Configure<OrganizationOptions>(configuration.GetSection(OrganizationOptions.SectionName));
             services.AddSingleton<OrganizationSecrets>();
-            services.AddSingleton(provider => new OrganizationDatabases(connectionString, provider.GetRequiredService<OrganizationSecrets>(), provider.GetRequiredService<IOptions<OrganizationOptions>>()));
+
+            // The account that creates databases and roles (CREATEDB, CREATEROLE) may be other than the master's, so the
+            // application's own account needs neither.
+            var administration = configuration.GetConnectionString("Administration") is { Length: > 0 } own ? own : null;
+            services.AddSingleton(provider => new OrganizationDatabases(connectionString, provider.GetRequiredService<OrganizationSecrets>(), provider.GetRequiredService<IOptions<OrganizationOptions>>(), administration));
             services.AddSingleton<OrganizationDatabaseAdmin>();
             services.AddSingleton<FileKeys>();
             services.AddSingleton<OrganizationSchema>();

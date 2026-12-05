@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using ODC.Web.Endpoints;
 using ODC.Web.Features.Media;
 using ODC.Web.Features.Signing;
@@ -75,6 +76,10 @@ internal static class WebApplicationExtensions
             app.MapEuSignProxy();
             app.MapTrustList();
             app.MapMediaEndpoints();
+
+            // For load balancers and supervisors: the status word only (Healthy, Degraded, Unhealthy), no details.
+            app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = static _ => false }).AllowAnonymous();
+            app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = static check => check.Tags.Contains(DatabaseHealthCheck.ReadyTag) }).AllowAnonymous();
             app.MapSpaFallback();
 
             if (app.Environment.IsDevelopment())
