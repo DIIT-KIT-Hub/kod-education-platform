@@ -117,9 +117,11 @@ public sealed class UnitType : AuditableEntity
             throw new DomainException(Texts.T("Невідома іконка «{0}».", iconName));
         }
 
-        Code = Guard.Code(code, CodeMaxLength);
-        Name = Guard.Text(name, NameMaxLength, "Назва");
-        Description = Guard.OptionalText(description, DescriptionMaxLength, "Опис");
+        // Every value is checked before any is changed: a refused update leaves the type as it was.
+        var newCode = Guard.Code(code, CodeMaxLength);
+        var newName = Guard.Text(name, NameMaxLength, "Назва");
+        var newDescription = Guard.OptionalText(description, DescriptionMaxLength, "Опис");
+        (Code, Name, Description) = (newCode, newName, newDescription);
         Icon = iconName;
         IsOrganization = isOrganization;
         SortOrder = sortOrder;

@@ -148,9 +148,11 @@ public sealed class NewsArticle : AuditableEntity
     /// <param name="allowComments">Whether readers may comment.</param>
     public void Update(string title, string summary, string html, NewsCategory category, bool isPinned, bool allowComments)
     {
-        Title = Guard.Text(title, TitleMaxLength, "Заголовок");
-        Summary = Guard.Text(summary, SummaryMaxLength, "Анонс");
-        Body = Guard.Text(html, BodyMaxLength, "Текст");
+        // Every value is checked before any is changed: a refused update leaves the article as it was.
+        var newTitle = Guard.Text(title, TitleMaxLength, "Заголовок");
+        var newSummary = Guard.Text(summary, SummaryMaxLength, "Анонс");
+        var newBody = Guard.Text(html, BodyMaxLength, "Текст");
+        (Title, Summary, Body) = (newTitle, newSummary, newBody);
         BodyFormat = NewsBodyFormat.Html;
         Category = category;
         IsPinned = isPinned;

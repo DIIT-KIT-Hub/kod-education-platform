@@ -118,9 +118,11 @@ public sealed class OrganizationUnit : AuditableEntity
     /// <param name="sortOrder">The display order among siblings.</param>
     public void Update(string code, string name, string? shortName, Guid typeId, int sortOrder)
     {
-        Code = Guard.Code(code, CodeMaxLength);
-        Name = Guard.Text(name, NameMaxLength, "Назва");
-        ShortName = Guard.OptionalText(shortName, ShortNameMaxLength, "Скорочена назва");
+        // Every value is checked before any is changed: a refused update leaves the unit as it was.
+        var newCode = Guard.Code(code, CodeMaxLength);
+        var newName = Guard.Text(name, NameMaxLength, "Назва");
+        var newShortName = Guard.OptionalText(shortName, ShortNameMaxLength, "Скорочена назва");
+        (Code, Name, ShortName) = (newCode, newName, newShortName);
         TypeId = typeId;
         SortOrder = sortOrder;
     }

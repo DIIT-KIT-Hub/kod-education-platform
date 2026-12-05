@@ -137,9 +137,11 @@ public sealed class Organization : IAuditable
     /// <param name="shortName">The abbreviation.</param>
     public void Rename(string code, string name, string? shortName)
     {
-        Code = Guard.Code(code, OrganizationUnit.CodeMaxLength);
-        Name = Guard.Text(name, OrganizationUnit.NameMaxLength, "Назва");
-        ShortName = Guard.OptionalText(shortName, OrganizationUnit.ShortNameMaxLength, "Скорочена назва");
+        // Every value is checked before any is changed: a refused rename leaves the organization as it was.
+        var newCode = Guard.Code(code, OrganizationUnit.CodeMaxLength);
+        var newName = Guard.Text(name, OrganizationUnit.NameMaxLength, "Назва");
+        var newShortName = Guard.OptionalText(shortName, OrganizationUnit.ShortNameMaxLength, "Скорочена назва");
+        (Code, Name, ShortName) = (newCode, newName, newShortName);
     }
 
     /// <summary>

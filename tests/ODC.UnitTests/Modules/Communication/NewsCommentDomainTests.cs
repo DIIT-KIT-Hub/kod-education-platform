@@ -51,4 +51,21 @@ public sealed class NewsCommentDomainTests
 
         Assert.Throws<DomainException>(() => new NewsComment(Article, Author, other, "Відповідь"));
     }
+
+    [Fact]
+    public void An_edit_changes_the_text_and_marks_the_time_but_not_of_a_deleted_comment()
+    {
+        var comment = new NewsComment(Article, Author, null, "Було");
+        var moment = new DateTimeOffset(2026, 10, 25, 10, 0, 0, TimeSpan.Zero);
+
+        comment.Edit("  Стало  ", moment);
+        Assert.Equal(("Стало", (DateTimeOffset?)moment), (comment.Body, comment.EditedAt));
+        Assert.Throws<DomainException>(() => comment.Edit(" ", moment));
+        Assert.Throws<DomainException>(() => comment.Edit(new string('а', NewsComment.BodyMaxLength + 1), moment));
+
+        comment.Delete();
+        Assert.Equal((true, string.Empty), (comment.IsDeleted, comment.Body));
+        Assert.Equal("Коментар видалено.", Assert.Throws<DomainException>(() => comment.Edit("Знову", moment)).Message);
+        Assert.Equal("Коментар видалено.", Assert.Throws<DomainException>(() => new NewsComment(Article, Author, comment, "Відповідь")).Message);
+    }
 }

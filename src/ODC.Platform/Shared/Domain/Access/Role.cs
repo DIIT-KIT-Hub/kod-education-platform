@@ -123,8 +123,10 @@ public sealed class Role : IdentityRole<Guid>, IAuditable
     /// <param name="isLeadership">Whether the role is a leadership position.</param>
     public void Update(string name, string? description, bool isLeadership)
     {
+        // Every value is checked before any is changed: a refused update leaves the role as it was.
+        var newDescription = Guard.OptionalText(description, DescriptionMaxLength, "Опис");
         Rename(name);
-        Description = Guard.OptionalText(description, DescriptionMaxLength, "Опис");
+        Description = newDescription;
         IsLeadership = isLeadership;
         ConcurrencyStamp = Guid.NewGuid().ToString();
     }
