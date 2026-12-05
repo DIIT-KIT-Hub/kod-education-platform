@@ -63,27 +63,47 @@ public sealed class SettingsValidationTests
     }
 
     [Fact]
-    public async Task Wrong_settings_stop_the_start_before_anything_runs()
+    public async Task Wrong_settings_stop_the_start_before_anything_runs_and_each_is_named()
     {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Email:SiteUrl"] = "https://localhost:7180",
-                ["Seed:AdminEmail"] = "admin@odc.local",
-                ["Authentication:Session:IdleTimeout"] = "not a time",
-            })
-            .Build();
-        var services = new ServiceCollection()
-            .AddSingleton<IHostEnvironment>(Host("Production"))
-            .Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName))
-            .Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName))
-            .Configure<SessionLifetimeOptions>(configuration.GetSection(SessionLifetimeOptions.SectionName))
-            .AddSettingsValidation();
-        await using var provider = services.BuildServiceProvider();
+        await using var provider = Validating(new()
+        {
+            ["Email:SiteUrl"] = "https://localhost:7180",
+            ["Seed:AdminEmail"] = "admin@odc.local",
+        });
 
-        var failure = await Record.ExceptionAsync(() => provider.ValidateSettingsAsync(TestContext.Current.CancellationToken));
+        var failure = await Assert.ThrowsAsync<AggregateException>(() => provider.ValidateSettingsAsync(TestContext.Current.CancellationToken));
 
-        Assert.NotNull(failure);
+        var messages = failure.InnerExceptions.Select(static e => Assert.IsType<OptionsValidationException>(e).Message).ToList();
+        Assert.Equal(2, messages.Count);
+        Assert.Contains(messages, static m => m.Contains("Email:SiteUrl names the local machine", StringComparison.Ordinal));
+        Assert.Contains(messages, static m => m.Contains("Seed:AdminEmail is a .local address", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_setting_that_cannot_be_read_stops_the_start_and_is_named()
+    {
+        await using var provider = Validating(new()
+        {
+            ["Email:SiteUrl"] = "https://odc.example.com",
+            ["Seed:AdminEmail"] = "admin@example.com",
+            ["Authentication:Session:IdleTimeout"] = "not a time",
+        });
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => provider.ValidateSettingsAsync(TestContext.Current.CancellationToken));
+
+        Assert.Contains("Authentication:Session:IdleTimeout", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Right_settings_pass()
+    {
+        await using var provider = Validating(new()
+        {
+            ["Email:SiteUrl"] = "https://odc.example.com",
+            ["Seed:AdminEmail"] = "admin@example.com",
+        });
+
+        await provider.ValidateSettingsAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -118,6 +138,23 @@ public sealed class SettingsValidationTests
         Assert.Equal(Convert.ToBase64String(HMACSHA256.HashData(salted, "Server Key"u8)), keys[1]);
         Assert.DoesNotContain("секретний", verifier, StringComparison.Ordinal);
         Assert.NotEqual(ScramVerifier.Of("секретний пароль ролі"), ScramVerifier.Of("секретний пароль ролі"));
+    }
+
+    /// <summary>
+    /// The services of the checked settings in Production, bound from the given values.
+    /// </summary>
+    /// <param name="values">The configuration.</param>
+    /// <returns>The services.</returns>
+    private static ServiceProvider Validating(Dictionary<string, string?> values)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+        return new ServiceCollection()
+            .AddSingleton<IHostEnvironment>(Host("Production"))
+            .Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName))
+            .Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName))
+            .Configure<SessionLifetimeOptions>(configuration.GetSection(SessionLifetimeOptions.SectionName))
+            .AddSettingsValidation()
+            .BuildServiceProvider();
     }
 
     /// <summary>

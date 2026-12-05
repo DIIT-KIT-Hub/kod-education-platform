@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { I18nProvider } from "@lingui/react";
 import { KeyRound, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
@@ -15,6 +15,14 @@ function renderWithI18n(element: ReactNode) {
     return render(<I18nProvider i18n={i18n}>{element}</I18nProvider>);
 }
 
+/**
+ * The decorative icons of the header: hidden from assistive technology, so only the markup shows them.
+ * @returns The icons.
+ */
+function decorativeIcons() {
+    return screen.getByRole("banner").querySelectorAll("svg[aria-hidden='true']");
+}
+
 describe("AuthHeader", () => {
     it("shows the heading and uses it as the document title", () => {
         renderWithI18n(<AuthHeader title="Вхід до кабінету" />);
@@ -28,29 +36,32 @@ describe("AuthHeader", () => {
         renderWithI18n(<AuthHeader title="Код з автентифікатора" pageTitle="Підтвердження входу" text="Введіть код." />);
 
         expect(document.title).toBe("Підтвердження входу · КОД");
-        expect(screen.getByText("Введіть код.")).toBeInTheDocument();
+        expect(within(screen.getByRole("banner")).getByRole("paragraph")).toHaveTextContent("Введіть код.");
     });
 
-    it("renders nothing extra without an icon, a badge or a text", () => {
-        const { container } = renderWithI18n(<AuthHeader title="Заголовок" />);
+    it("shows only the heading without an icon, a badge or a text", () => {
+        renderWithI18n(<AuthHeader title="Заголовок" />);
 
-        expect(container.querySelector("svg")).toBeNull();
-        expect(container.querySelector("p")).toBeNull();
-        // The title is hoisted into the document head: only the heading stays.
-        expect(container.querySelector("header")?.children).toHaveLength(1);
+        const header = screen.getByRole("banner");
+        expect(header).toHaveTextContent(/^Заголовок$/);
+        expect(within(header).queryByRole("paragraph")).not.toBeInTheDocument();
+        expect(within(header).queryByRole("img")).not.toBeInTheDocument();
+        expect(decorativeIcons()).toHaveLength(0);
     });
 
-    it("shows the icon and the badge", () => {
-        const { container } = renderWithI18n(<AuthHeader title="Заголовок" icon={KeyRound} badge="Крок 2" />);
+    it("shows the badge above the heading and a decorative icon", () => {
+        renderWithI18n(<AuthHeader title="Заголовок" icon={KeyRound} badge="Крок 2" />);
 
-        expect(container.querySelectorAll("svg")).toHaveLength(1);
-        expect(screen.getByText("Крок 2")).toBeInTheDocument();
+        expect(screen.getByRole("banner")).toHaveTextContent(/^Крок 2Заголовок$/);
+        expect(screen.getByRole("heading", { name: "Заголовок" })).toBeInTheDocument();
+        expect(decorativeIcons()).toHaveLength(1);
     });
 
     it("shows the icon of a finished step in place of the icon", () => {
-        const { container } = renderWithI18n(<AuthHeader title="Заголовок" icon={KeyRound} doneIcon={ShieldCheck} />);
+        renderWithI18n(<AuthHeader title="Заголовок" icon={KeyRound} doneIcon={ShieldCheck} />);
 
-        expect(container.querySelectorAll("svg")).toHaveLength(1);
-        expect(container.querySelector("svg")?.getAttribute("class")).toContain("shield");
+        const icons = decorativeIcons();
+        expect(icons).toHaveLength(1);
+        expect(icons[0]?.getAttribute("class")).toContain("shield");
     });
 });

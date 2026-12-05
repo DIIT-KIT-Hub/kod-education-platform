@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FileText } from "lucide-react";
 import { useState } from "react";
@@ -56,44 +56,45 @@ describe("Select", () => {
         expect(combobox).toHaveAttribute("aria-expanded", "false");
     });
 
-    it("moves with the arrows past disabled options and chooses with Enter", () => {
+    it("moves with the arrows past disabled options and chooses with Enter", async () => {
         const onChange = vi.fn();
+        const user = userEvent.setup();
         render(<Harness onChange={onChange} />);
         const combobox = screen.getByRole("combobox", { name: "Статус" });
 
-        fireEvent.keyDown(combobox, { key: "ArrowDown" });
-        fireEvent.keyDown(combobox, { key: "ArrowDown" });
-        fireEvent.keyDown(combobox, { key: "ArrowDown" });
+        await user.tab();
+        expect(combobox).toHaveFocus();
+        await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
         expect(combobox.getAttribute("aria-activedescendant")).toBe(screen.getByRole("option", { name: "Підписано" }).id);
-        fireEvent.keyDown(combobox, { key: "Enter" });
+        await user.keyboard("{Enter}");
 
         expect(onChange).toHaveBeenLastCalledWith("signed");
     });
 
-    it("jumps to the first and last options and closes with Escape without choosing", () => {
+    it("jumps to the first and last options and closes with Escape without choosing", async () => {
         const onChange = vi.fn();
+        const user = userEvent.setup();
         render(<Harness onChange={onChange} />);
         const combobox = screen.getByRole("combobox", { name: "Статус" });
 
-        fireEvent.keyDown(combobox, { key: "Enter" });
-        fireEvent.keyDown(combobox, { key: "End" });
+        await user.tab();
+        await user.keyboard("{Enter}{End}");
         expect(combobox.getAttribute("aria-activedescendant")).toBe(screen.getByRole("option", { name: "Архів" }).id);
-        fireEvent.keyDown(combobox, { key: "Home" });
+        await user.keyboard("{Home}");
         expect(combobox.getAttribute("aria-activedescendant")).toBe(screen.getByRole("option", { name: "Усі" }).id);
-        fireEvent.keyDown(combobox, { key: "Escape" });
+        await user.keyboard("{Escape}");
 
         expect(combobox).toHaveAttribute("aria-expanded", "false");
         expect(onChange).not.toHaveBeenCalled();
     });
 
-    it("finds an option by its first letters", () => {
+    it("finds an option by its first letters", async () => {
         const onChange = vi.fn();
+        const user = userEvent.setup();
         render(<Harness onChange={onChange} />);
-        const combobox = screen.getByRole("combobox", { name: "Статус" });
 
-        fireEvent.keyDown(combobox, { key: "ArrowDown" });
-        fireEvent.keyDown(combobox, { key: "а" });
-        fireEvent.keyDown(combobox, { key: "Enter" });
+        await user.tab();
+        await user.keyboard("{ArrowDown}а{Enter}");
 
         expect(onChange).toHaveBeenLastCalledWith("archived");
     });
@@ -122,32 +123,31 @@ describe("Select", () => {
 });
 
 describe("SearchInput", () => {
-    it("searches a moment after typing stops, with the text trimmed", () => {
-        vi.useFakeTimers();
+    it("searches a moment after typing stops, with the text trimmed", async () => {
+        // The fake clock also follows the real one: the testing library waits on a timer between the keystrokes.
+        vi.useFakeTimers({ shouldAdvanceTime: true });
         const onSearch = vi.fn();
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
         render(<SearchInput value="" onSearch={onSearch} placeholder="Пошук" />);
 
-        fireEvent.change(screen.getByRole("searchbox", { name: "Пошук" }), { target: { value: "  наказ " } });
-        act(() => {
-            vi.advanceTimersByTime(300);
-        });
+        await user.type(screen.getByRole("searchbox", { name: "Пошук" }), "  наказ ");
         expect(onSearch).not.toHaveBeenCalled();
         act(() => {
-            vi.advanceTimersByTime(100);
+            vi.advanceTimersByTime(400);
         });
 
+        // Once for the whole text, not once per keystroke.
         expect(onSearch).toHaveBeenCalledExactlyOnceWith("наказ");
     });
 
-    it("searches at once on Enter", () => {
+    it("searches at once on Enter", async () => {
         const onSearch = vi.fn();
+        const user = userEvent.setup();
         render(<SearchInput value="" onSearch={onSearch} placeholder="Пошук" />);
-        const input = screen.getByRole("searchbox", { name: "Пошук" });
 
-        fireEvent.change(input, { target: { value: "акт" } });
-        fireEvent.keyDown(input, { key: "Enter" });
+        await user.type(screen.getByRole("searchbox", { name: "Пошук" }), "акт{Enter}");
 
-        expect(onSearch).toHaveBeenCalledWith("акт");
+        expect(onSearch).toHaveBeenCalledExactlyOnceWith("акт");
     });
 
     it("does not search again for the value it already shows and follows a new value from outside", () => {

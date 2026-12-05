@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { initials } from "./Avatar";
@@ -15,17 +16,20 @@ function Harness({ onComplete }: { readonly onComplete: (value: string) => void 
 }
 
 describe("OtpInput", () => {
-    it("keeps digits only, draws them into the cells and reports a full code once", () => {
+    it("keeps digits only, draws them into the cells and reports a full code once", async () => {
         const onComplete = vi.fn();
+        const user = userEvent.setup();
         const { container } = render(<Harness onComplete={onComplete} />);
         const input = screen.getByRole("textbox");
 
-        fireEvent.change(input, { target: { value: "12 3-4" } });
+        // A code pasted from a message, with its separators.
+        await user.click(input);
+        await user.paste("12 3-4");
         expect(input).toHaveProperty("value", "1234");
         expect(container.querySelectorAll("[data-filled]")).toHaveLength(4);
         expect(onComplete).not.toHaveBeenCalled();
 
-        fireEvent.change(input, { target: { value: "1234567" } });
+        await user.type(input, "567");
         expect(input).toHaveProperty("value", "123456");
         expect(onComplete).toHaveBeenCalledExactlyOnceWith("123456");
     });

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Upload } from "lucide-react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -185,19 +186,21 @@ describe("PasswordInput", () => {
 });
 
 describe("FileDrop", () => {
-    it("hands over the picked files and lets the same file be picked again", () => {
+    it("hands over the picked files and lets the same file be picked again", async () => {
         const onFiles = vi.fn();
+        const user = userEvent.setup();
         render(<FileDrop icon={Upload} title="Оберіть файл" accept=".pdf" onFiles={onFiles} />);
-        const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-        const file = new File(["x"], "a.pdf");
+        const input = screen.getByLabelText<HTMLInputElement>("Оберіть файл");
+        const file = new File(["x"], "a.pdf", { type: "application/pdf" });
 
-        fireEvent.change(input, { target: { files: [file] } });
+        await user.upload(input, file);
 
         expect(onFiles).toHaveBeenCalledWith([file]);
         expect(input.value).toBe("");
         expect(input).toHaveAttribute("accept", ".pdf");
     });
 
+    // user-event has no drag and drop: the drag events are fired by hand.
     it("marks the zone while a file is dragged over it", () => {
         render(<FileDrop icon={Upload} title="Оберіть файл" onFiles={vi.fn()} />);
         const zone = screen.getByText("Оберіть файл").closest("label") as HTMLElement;

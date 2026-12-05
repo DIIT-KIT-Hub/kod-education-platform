@@ -1,4 +1,5 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { renderPage } from "@/test/render";
 import { ArticleBody } from "./ArticleBody";
@@ -51,6 +52,21 @@ function viewer(): HTMLElement {
  */
 function shownImage(): HTMLImageElement {
     return viewer().querySelector("img") as HTMLImageElement;
+}
+
+/**
+ * Swipes over the shown image with a finger.
+ * @param user The user.
+ * @param from Where the finger touches (client X).
+ * @param to Where it leaves (client X).
+ */
+async function swipe(user: UserEvent, from: number, to: number) {
+    const target = shownImage();
+    await user.pointer([
+        { keys: "[TouchA>]", target, coords: { clientX: from } },
+        { pointerName: "TouchA", target, coords: { clientX: to } },
+        { keys: "[/TouchA]", target, coords: { clientX: to } },
+    ]);
 }
 
 describe("ArticleBody", () => {
@@ -123,12 +139,14 @@ describe("ArticleBody", () => {
         const { user } = renderBody();
         await user.click(screen.getByAltText("Перше фото"));
 
-        fireEvent.keyDown(viewer(), { key: "ArrowRight" });
+        // A browser's showModal focuses the first control of the dialog; the test stand-in does not.
+        within(viewer()).getByRole("button", { name: "Закрити" }).focus();
+
+        await user.keyboard("{ArrowRight}");
         expect(shownImage()).toHaveProperty("src", "https://localhost/media/b");
-        fireEvent.keyDown(viewer(), { key: "ArrowLeft" });
-        fireEvent.keyDown(viewer(), { key: "ArrowLeft" });
+        await user.keyboard("{ArrowLeft}{ArrowLeft}");
         expect(shownImage()).toHaveProperty("src", "https://localhost/media/d");
-        fireEvent.keyDown(viewer(), { key: "Enter" });
+        await user.keyboard("{Shift}");
         expect(shownImage()).toHaveProperty("src", "https://localhost/media/d");
     });
 
@@ -136,16 +154,13 @@ describe("ArticleBody", () => {
         const { user } = renderBody();
         await user.click(screen.getByAltText("Перше фото"));
 
-        fireEvent.pointerDown(shownImage(), { clientX: 300 });
-        fireEvent.pointerUp(shownImage(), { clientX: 200 });
+        await swipe(user, 300, 200);
         expect(shownImage()).toHaveProperty("src", "https://localhost/media/b");
 
-        fireEvent.pointerDown(shownImage(), { clientX: 200 });
-        fireEvent.pointerUp(shownImage(), { clientX: 300 });
+        await swipe(user, 200, 300);
         expect(shownImage()).toHaveProperty("src", "https://localhost/media/a");
 
-        fireEvent.pointerDown(shownImage(), { clientX: 200 });
-        fireEvent.pointerUp(shownImage(), { clientX: 230 });
+        await swipe(user, 200, 230);
         expect(shownImage()).toHaveProperty("src", "https://localhost/media/a");
     });
 

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
-import { file, json, mockApi, problem } from "@/test/server";
+import { file, json, mockApi, problem, server } from "@/test/server";
 import { resetSigning, signing, signingCommands, type SigningCall } from "@/test/signing";
 import { sha256 } from "./formats";
 import { SigningWizard, type SigningTarget } from "./SigningWizard";
@@ -113,14 +113,41 @@ function signCall(): Extract<SigningCall, { command: "sign" }> {
 }
 
 describe("SigningWizard", () => {
-    beforeEach(() => resetSigning());
+    // Whether the wizard holds a turn to sign: its last answered turn request took one, and no stored signature ended it.
+    let holdsTurn = false;
 
-    // A wizard that still holds the turn gives it up when it unmounts (a keepalive DELETE): answer that request before the
-    // handlers are reset (this hook runs before the one of the setup file).
+    /**
+     * Follows the answered requests of the wizard that take or end its turn.
+     * @param event The answered request.
+     * @param event.request The request.
+     * @param event.response The answer.
+     */
+    function followTurn({ request, response }: { request: Request; response: Response }): void {
+        const path = new URL(request.url).pathname;
+        if (path.endsWith("/signing-session")) {
+            holdsTurn = request.method === "POST" && response.ok;
+        } else if (path.endsWith("/signatures") && request.method === "POST" && response.ok) {
+            holdsTurn = false;
+        }
+    }
+
+    beforeEach(() => {
+        resetSigning();
+        holdsTurn = false;
+        server.events.on("response:mocked", followTurn);
+    });
+
+    // A wizard that still holds the turn gives it up when it unmounts (a keepalive DELETE): answer that request and wait
+    // for it before the handlers are reset (this hook runs before the one of the setup file).
     afterEach(async () => {
-        mockApi("delete", "/api/v1/documents/{id}/signing-session", 204);
+        const releases = mockApi("delete", "/api/v1/documents/{id}/signing-session", 204);
+        const held = holdsTurn;
         cleanup();
-        await new Promise((resolve) => setTimeout(resolve, 50));
+        if (held) {
+            await waitFor(() => expect(releases).toHaveLength(1));
+        }
+
+        server.events.removeListener("response:mocked", followTurn);
     });
 
     describe("a document", () => {

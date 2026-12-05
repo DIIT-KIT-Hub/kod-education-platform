@@ -529,9 +529,9 @@
 | Мутація | Результат |
 | --- | --- |
 | M1 `Ticket.Comment`: відповідь автора більше не відкриває вирішене звернення | спіймано: `TicketTests.An_answer_of_the_author_opens_a_resolved_request_again_for_its_handler` |
-| M2 `NewsComment`: межа глибини `>=` → `>` (на рівень глибше дозволено) | **вижила** |
+| M2 `NewsComment`: межа глибини `>=` → `>` (на рівень глибше дозволено) | **вижила** → вбита в B4 (`NewsCommentDomainTests`) |
 | M3 `RefreshTokenStore`: повтором вважаються лише покоління, старші за попереднє | спіймано: `RefreshTokenRotationTests.A_rotated_token_coming_back_later_revokes_the_whole_family` |
-| M4 `Chat.RemoveMember`: власником стає найновіший учасник, а не найдовший | **вижила** |
+| M4 `Chat.RemoveMember`: власником стає найновіший учасник, а не найдовший | **вижила** → вбита в B4 (`ChatDomainTests`) |
 | M5 `AccountActivationService`: на один код за годину більше за ліміт | спіймано: `AccountActivationTests.An_address_can_request_only_a_few_codes_per_hour` |
 | M6 `Chat.RemoveMember`: будь-який учасник вилучає інших | спіймано: `ChatTests.Anyone_leaves_a_group_but_only_its_owner_removes_others` |
 
