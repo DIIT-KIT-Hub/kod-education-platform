@@ -54,6 +54,17 @@ public sealed class NewsImageTests : IClassFixture<PostgresDatabase>, IDisposabl
     }
 
     [Fact]
+    public async Task An_image_the_server_cannot_process_in_time_is_busy_or_too_complex_and_not_stored()
+    {
+        var busy = await As(_world.StewardA).SendAsync(new UploadNewsImage.Command(new FileUpload(new MemoryStream([0xBB, 2, 3]), "photo.png", "image/png", 3)));
+        var slow = await As(_world.StewardA).SendAsync(new UploadNewsImage.Command(new FileUpload(new MemoryStream([0xCC, 2, 3]), "photo.png", "image/png", 3)));
+
+        Assert.Equal(("image_busy", ErrorType.Unavailable), (busy.Error?.Code, busy.Failure()));
+        Assert.Equal(("image_too_complex", ErrorType.Validation), (slow.Error?.Code, slow.Failure()));
+        Assert.Empty(_world.Storage.Stored);
+    }
+
+    [Fact]
     public async Task Only_news_editors_upload_images()
     {
         Assert.Equal(ErrorType.Forbidden, (await As(_world.EmployeeA).SendAsync(new UploadNewsImage.Command(Image()))).Failure());

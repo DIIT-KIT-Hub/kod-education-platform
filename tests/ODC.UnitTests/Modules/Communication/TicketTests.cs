@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Contracts;
 using ODC.Modules.Communication.Tickets;
 using ODC.Modules.Communication.Tickets.Domain;
@@ -244,6 +245,41 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.Equal(ErrorType.NotFound, (await _world.As(_world.EmployeeB).SendAsync(new CommentOnTicket.Command(id, "Я теж", []))).Failure());
         Assert.Equal(ErrorType.NotFound, (await _world.As(_world.HelpDeskB).SendAsync(new CommentOnTicket.Command(Guid.NewGuid(), "Відповідь", []))).Failure());
         Assert.Equal(TicketStatus.New, _world.Master.Tickets.Single(t => t.Id == id).Status);
+    }
+
+    [Fact]
+    public async Task Handlers_filter_search_and_sort_the_requests()
+    {
+        var bug = await SubmitAsync();
+        var colleague = _world.As(_world.EmployeeB);
+        var access = (await colleague.SendAsync(new SubmitTicket.Command(TicketCategory.Access, TicketPriority.Critical, "Немає доступу до звітів", "Опис", []))).Ok();
+        var question = (await colleague.SendAsync(new SubmitTicket.Command(TicketCategory.Question, TicketPriority.Low, "Як додати підписанта", "Опис", []))).Ok();
+        var handler = _world.As(_world.HelpDeskB);
+        Assert.True((await handler.SendAsync(new CommentOnTicket.Command(access, "Беру в роботу", []))).IsSuccess);
+        Assert.True((await handler.SendAsync(new ChangeTicketStatus.Command(question, TicketStatus.Resolved))).IsSuccess);
+
+        async Task<Guid[]> ListAsync(ListTickets.AllQuery query) => [.. (await handler.SendAsync(query)).Ok().Items.Select(static t => t.Id)];
+
+        // The filters: the state, the category, the open ones, the ones the handler took.
+        Assert.Equal([access], await ListAsync(new() { Status = TicketStatus.InProgress }));
+        Assert.Equal([question], await ListAsync(new() { Category = TicketCategory.Question }));
+        Assert.Equal([access], await ListAsync(new() { AssignedToMe = true }));
+        Assert.Equal(new[] { bug, access }.Order(), (await ListAsync(new() { OpenOnly = true })).Order());
+
+        // The search: a number with or without its sign, the subject, the author's name or address.
+        var number = _world.Master.Tickets.AsNoTracking().Single(t => t.Id == access).Number;
+        Assert.Equal([access], await ListAsync(new() { Search = $"№{number}" }));
+        Assert.Equal([access], await ListAsync(new() { Search = $"{number}" }));
+        Assert.Equal([bug], await ListAsync(new() { Search = "документ" }));
+        Assert.Equal(new[] { access, question }.Order(), (await ListAsync(new() { Search = "employee.b" })).Order());
+
+        // The orders: by number, priority, state and creation either way; the latest activity first by default.
+        Assert.Equal([bug, access, question], await ListAsync(new() { SortBy = "number" }));
+        Assert.Equal([question, access, bug], await ListAsync(new() { SortBy = "number", Descending = true }));
+        Assert.Equal([question, bug, access], await ListAsync(new() { SortBy = "priority" }));
+        Assert.Equal([bug, access, question], await ListAsync(new() { SortBy = "status" }));
+        Assert.Equal([question, access, bug], await ListAsync(new() { SortBy = "created", Descending = true }));
+        Assert.Equal((await ListAsync(new() { SortBy = "updated" })).Reverse(), await ListAsync(new()));
     }
 
     /// <summary>

@@ -660,12 +660,18 @@ internal sealed class TwoOrganizations : IDisposable
     }
 
     /// <summary>
-    /// An image processor that accepts any non-empty file as a 100×100 image.
+    /// An image processor that accepts any non-empty file as a 100×100 image, except a file starting with 0 (not an
+    /// image), 0xBB (the queue is full) or 0xCC (too complex to finish in time).
     /// </summary>
     private sealed class FakeImageProcessor : IImageProcessor
     {
         /// <inheritdoc />
-        public Task<ProcessedImage?> ProcessAsync(ReadOnlyMemory<byte> source, MediaPurpose purpose, ImageCrop? crop, CancellationToken cancellationToken)
-            => Task.FromResult(source.Length == 0 || source.Span[0] == 0 ? null : new ProcessedImage([1, 2, 3], [1], 100, 100));
+        public Task<ProcessedImage?> ProcessAsync(ReadOnlyMemory<byte> source, MediaPurpose purpose, ImageCrop? crop, CancellationToken cancellationToken) => (source.Length > 0 ? source.Span[0] : 0) switch
+        {
+            0 => Task.FromResult<ProcessedImage?>(null),
+            0xBB => throw new ImageProcessingException("The image queue is full.") { Busy = true },
+            0xCC => throw new ImageProcessingException("The image took longer than its deadline.", new OperationCanceledException()),
+            _ => Task.FromResult<ProcessedImage?>(new ProcessedImage([1, 2, 3], [1], 100, 100)),
+        };
     }
 }

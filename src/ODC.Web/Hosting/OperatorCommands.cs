@@ -42,59 +42,82 @@ internal static class OperatorCommands
     /// <summary>
     /// Runs a command.
     /// </summary>
-    /// <param name="app">The application (built, not started).</param>
+    /// <param name="root">The services of the application (built, not started).</param>
     /// <param name="command">The command and its arguments.</param>
-    /// <returns>The exit code.</returns>
-    public static async Task<int> RunAsync(WebApplication app, string[] command)
+    /// <param name="output">Where the results go (the console).</param>
+    /// <param name="error">Where the failures go (the console's error stream).</param>
+    /// <param name="cancellationToken">The cancellation token (the application stopping).</param>
+    /// <returns>The exit code: 0 done, 1 failed (an unknown code, an organization that is not suspended, a failure of one
+    /// of them), 2 wrong arguments.</returns>
+    public static async Task<int> RunAsync(IServiceProvider root, string[] command, TextWriter output, TextWriter error, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(command);
-        var cancellationToken = app.Lifetime.ApplicationStopping;
-        await using var scope = app.Services.CreateAsyncScope();
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentNullException.ThrowIfNull(error);
+        await using var scope = root.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        switch (command[0].ToLowerInvariant())
+        switch (command.Length > 0 ? command[0].ToLowerInvariant() : string.Empty)
         {
-            case "migrate":
+            case "migrate" when command.Length == 1:
                 await services.GetRequiredService<DatabaseInitializer>().InitializeAsync(cancellationToken);
-                Console.WriteLine("The databases are up to date.");
+                await output.WriteLineAsync("The databases are up to date.".AsMemory(), cancellationToken);
                 return 0;
 
             case "backup" when command.Length == 2:
-                return await EachAsync(await ChooseAsync(services, command[1], cancellationToken), async organization =>
                 {
-                    var folder = await services.GetRequiredService<OrganizationBackups>().BackupAsync(organization, cancellationToken);
-                    Console.WriteLine($"{organization.Code}: {folder}");
-                });
+                    if (await ChooseAsync(services, command[1], cancellationToken) is not { } organizations)
+                    {
+                        return await UnknownAsync(error, command[1]);
+                    }
 
-            case "restore" when command.Length == 3:
+                    return await EachAsync(organizations, error, async organization =>
+                    {
+                        var folder = await services.GetRequiredService<OrganizationBackups>().BackupAsync(organization, cancellationToken);
+                        await output.WriteLineAsync($"{organization.Code}: {folder}");
+                    });
+                }
+
+            case "restore" when command.Length == 3 && command[1] != "--all":
                 {
-                    var organization = (await ChooseAsync(services, command[1], cancellationToken)).Single();
+                    if (await ChooseAsync(services, command[1], cancellationToken) is not [var organization])
+                    {
+                        return await UnknownAsync(error, command[1]);
+                    }
+
                     if (organization.State != OrganizationState.Suspended)
                     {
-                        await Console.Error.WriteLineAsync($"{organization.Code}: suspend the organization first (Administration → Organizations); a backup is restored only into a suspended one.");
+                        await error.WriteLineAsync($"{organization.Code}: suspend the organization first (Administration → Organizations); a backup is restored only into a suspended one.".AsMemory(), cancellationToken);
                         return 1;
                     }
 
                     var manifest = await services.GetRequiredService<OrganizationBackups>().RestoreAsync(organization, command[2], cancellationToken);
-                    Console.WriteLine($"{organization.Code}: restored the backup of {manifest.CreatedAt:u} (an older one was migrated to the current schema). Resume the organization in the administration; other servers of the cabinet must restart (they keep the old database's type identifiers).");
+                    await output.WriteLineAsync($"{organization.Code}: restored the backup of {manifest.CreatedAt:u} (an older one was migrated to the current schema). Resume the organization in the administration; other servers of the cabinet must restart (they keep the old database's type identifiers).".AsMemory(), cancellationToken);
                     return 0;
                 }
 
             case "rotate-passwords" when command.Length == 2:
-                return await EachAsync(await ChooseAsync(services, command[1], cancellationToken), async organization =>
                 {
-                    await using var own = services.CreateAsyncScope();
-                    var rotated = await own.ServiceProvider.GetRequiredService<OrganizationProvisioning>().RotatePasswordsAsync(organization.Id, cancellationToken);
-                    if (!rotated.IsSuccess)
+                    if (await ChooseAsync(services, command[1], cancellationToken) is not { } organizations)
                     {
-                        throw new InvalidOperationException(rotated.Error.Message);
+                        return await UnknownAsync(error, command[1]);
                     }
 
-                    Console.WriteLine($"{organization.Code}: new passwords");
-                });
+                    return await EachAsync(organizations, error, async organization =>
+                    {
+                        await using var own = services.CreateAsyncScope();
+                        var rotated = await own.ServiceProvider.GetRequiredService<OrganizationProvisioning>().RotatePasswordsAsync(organization.Id, cancellationToken);
+                        if (!rotated.IsSuccess)
+                        {
+                            throw new InvalidOperationException(rotated.Error.Message);
+                        }
+
+                        await output.WriteLineAsync($"{organization.Code}: new passwords");
+                    });
+                }
 
             default:
-                Console.Error.WriteLine("Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all");
+                await error.WriteLineAsync("Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all".AsMemory(), cancellationToken);
                 return 2;
         }
     }
@@ -104,9 +127,10 @@ internal static class OperatorCommands
     /// stop the backups of the others) and reporting every failure.
     /// </summary>
     /// <param name="organizations">The organizations.</param>
+    /// <param name="error">Where the failures go.</param>
     /// <param name="work">The work.</param>
     /// <returns>The exit code: 0 when every organization succeeded, else 1.</returns>
-    private static async Task<int> EachAsync(List<Organization> organizations, Func<Organization, Task> work)
+    private static async Task<int> EachAsync(List<Organization> organizations, TextWriter error, Func<Organization, Task> work)
     {
         var failed = 0;
         foreach (var organization in organizations)
@@ -118,13 +142,13 @@ internal static class OperatorCommands
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 failed++;
-                await Console.Error.WriteLineAsync($"{organization.Code}: FAILED: {exception.Message}");
+                await error.WriteLineAsync($"{organization.Code}: FAILED: {exception.Message}");
             }
         }
 
         if (failed > 0)
         {
-            await Console.Error.WriteLineAsync($"{failed} of {organizations.Count} organizations failed.");
+            await error.WriteLineAsync($"{failed} of {organizations.Count} organizations failed.");
         }
 
         return failed == 0 ? 0 : 1;
@@ -136,8 +160,8 @@ internal static class OperatorCommands
     /// <param name="services">The services.</param>
     /// <param name="choice">A code or <c>--all</c>.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The organizations.</returns>
-    private static async Task<List<Organization>> ChooseAsync(IServiceProvider services, string choice, CancellationToken cancellationToken)
+    /// <returns>The organizations (null: no organization has the code).</returns>
+    private static async Task<List<Organization>?> ChooseAsync(IServiceProvider services, string choice, CancellationToken cancellationToken)
     {
         var registry = services.GetRequiredService<OrganizationRegistry>();
         var all = (await registry.AllAsync(cancellationToken)).Where(static o => o.State is OrganizationState.Active or OrganizationState.Suspended).ToList();
@@ -146,8 +170,18 @@ internal static class OperatorCommands
             return all;
         }
 
-        var chosen = all.FirstOrDefault(o => string.Equals(o.Code, choice, StringComparison.OrdinalIgnoreCase))
-            ?? throw new InvalidOperationException($"No organization with the code {choice}.");
-        return [chosen];
+        return all.FirstOrDefault(o => string.Equals(o.Code, choice, StringComparison.OrdinalIgnoreCase)) is { } chosen ? [chosen] : null;
+    }
+
+    /// <summary>
+    /// Reports a code no organization has.
+    /// </summary>
+    /// <param name="error">Where the failures go.</param>
+    /// <param name="code">The code.</param>
+    /// <returns>The exit code 1.</returns>
+    private static async Task<int> UnknownAsync(TextWriter error, string code)
+    {
+        await error.WriteLineAsync($"No organization with the code {code} (one that is active or suspended).");
+        return 1;
     }
 }

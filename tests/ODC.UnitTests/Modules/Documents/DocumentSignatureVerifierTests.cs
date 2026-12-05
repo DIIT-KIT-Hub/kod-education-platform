@@ -1,3 +1,4 @@
+using System.Formats.Asn1;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
@@ -21,9 +22,19 @@ namespace ODC.UnitTests.Modules.Documents;
 public sealed class DocumentSignatureVerifierTests : IDisposable
 {
     /// <summary>
+    /// The XML name of SHA-256.
+    /// </summary>
+    private const string Sha256 = "http://www.w3.org/2001/04/xmlenc#sha256";
+
+    /// <summary>
     /// The document every test signs.
     /// </summary>
     private static readonly byte[] Document = Encoding.UTF8.GetBytes("Наказ № 1 про організацію документообігу");
+
+    /// <summary>
+    /// Bytes that are no signature, no container and no digest of anything.
+    /// </summary>
+    private static readonly byte[] Garbage = [1, 2, 3];
 
     /// <summary>
     /// The moment of the checks.
@@ -197,6 +208,110 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Evidence(SignatureFormat.XAdES, Xades(Encoding.UTF8.GetBytes("Інше"), _signer)))));
     }
 
+    [Fact]
+    public void An_asic_e_signature_signs_a_manifest_whose_digest_of_the_document_is_checked()
+    {
+        var verified = Verifier().Verify(Evidence(SignatureFormat.AsicE, AsicE(Manifest("наказ.txt", Sha256, SHA256.HashData(Document)))));
+        Assert.True(verified.IsSuccess, verified.Error?.Message);
+        Assert.Equal(SignatureCheck.Server, verified.Value!.Check);
+
+        // A digest of other bytes, a manifest of another file.
+        Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, AsicE(Manifest("наказ.txt", Sha256, SHA256.HashData(Encoding.UTF8.GetBytes("Інше"))))))));
+        Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, AsicE(Manifest("інше.txt", Sha256, SHA256.HashData(Document)))))));
+    }
+
+    [Fact]
+    public void A_manifest_digest_the_server_cannot_compute_leaves_the_signature_checked_in_the_browser_only()
+    {
+        var container = AsicE(Manifest("наказ.txt", "http://www.w3.org/2001/04/xmldsig-more#gost34311", Garbage));
+
+        Assert.Equal(SignatureCheck.Library, Verifier().Verify(Evidence(SignatureFormat.AsicE, container)).Value!.Check);
+        Assert.Equal("signature_unverifiable", Code(Verifier(required: true).Verify(Evidence(SignatureFormat.AsicE, container))));
+    }
+
+    [Fact]
+    public void A_container_without_one_readable_signature_with_its_manifest_is_refused()
+    {
+        var manifest = Manifest("наказ.txt", Sha256, SHA256.HashData(Document));
+
+        // A manifest that is no XML, one without its signature, one of another signature only.
+        Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, AsicE(Encoding.UTF8.GetBytes("<не xml"))))));
+        Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, AsicE(Manifest("наказ.txt", Sha256, SHA256.HashData(Document), signature: null))))));
+        Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, AsicE(manifest, "META-INF/signature002.p7s")))));
+
+        // A signature file that is no CMS, no signature at all, two data files.
+        Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, Asic(("наказ.txt", Document), ("META-INF/signature001.p7s", Garbage))))));
+        Assert.Equal("signature_signers", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, Asic(("наказ.txt", Document), ("META-INF/ASiCManifest.xml", manifest))))));
+        Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, Asic(("наказ.txt", Document), ("додаток.txt", Document))))));
+    }
+
+    [Fact]
+    public void An_appended_asic_e_container_keeps_every_earlier_signature_and_manifest()
+    {
+        using var first = _authority.Issue(TestAuthority.Person("Франко", "Іван Якович"), Now.AddYears(-1), Now.AddYears(1));
+        var manifest1 = Manifest("наказ.txt", Sha256, SHA256.HashData(Document));
+        var manifest2 = Manifest("наказ.txt", Sha256, SHA256.HashData(Document), "META-INF/signature002.p7s");
+        (string, byte[])[] earlier = [("mimetype", Encoding.ASCII.GetBytes("application/vnd.etsi.asic-e+zip")), ("наказ.txt", Document), ("META-INF/ASiCManifest001.xml", manifest1), ("META-INF/signature001.p7s", Cades(manifest1, first))];
+        var previous = Asic(earlier);
+        var appended = Asic([.. earlier, ("META-INF/ASiCManifest002.xml", manifest2), ("META-INF/signature002.p7s", Cades(manifest2, _signer))]);
+
+        var verified = Verifier().Verify(Evidence(SignatureFormat.AsicE, appended, previous));
+        Assert.True(verified.IsSuccess, verified.Error?.Message);
+        Assert.Equal("Шевченко Тарас Григорович", verified.Value!.Certificate.SubjectFullName);
+
+        // The earlier manifest changed, the earlier signature replaced, a previous version that is no container.
+        var changed = Asic([.. earlier[..2], ("META-INF/ASiCManifest001.xml", manifest2), earlier[3], ("META-INF/ASiCManifest002.xml", manifest2), ("META-INF/signature002.p7s", Cades(manifest2, _signer))]);
+        Assert.Equal("signature_chain", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, changed, previous))));
+        var replaced = Asic([.. earlier[..3], ("META-INF/signature001.p7s", Cades(manifest1, _signer))]);
+        Assert.Equal("signature_chain", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, replaced, previous))));
+        Assert.Equal("signature_chain", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, appended, Garbage))));
+    }
+
+    [Fact]
+    public void An_xml_signature_gives_its_signing_time_and_needs_a_readable_certificate()
+    {
+        var kept = Verifier().Verify(Evidence(SignatureFormat.XAdES, Xades(Document, Convert.ToBase64String(_signer.RawData), Now.AddMinutes(-5))));
+        Assert.True(kept.IsSuccess, kept.Error?.Message);
+        Assert.Equal(Now.AddMinutes(-5).ToUnixTimeSeconds(), kept.Value!.SignedAt.ToUnixTimeSeconds());
+
+        // XAdES inside an ASiC container: the newest signature of its signatures file.
+        var container = Asic(("наказ.txt", Document), ("META-INF/signatures001.xml", Xades(Document, _signer)));
+        Assert.Equal(SignatureCheck.Library, Verifier().Verify(Evidence(SignatureFormat.AsicE, container)).Value!.Check);
+
+        Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.XAdES, Encoding.UTF8.GetBytes("<не xml")))));
+        Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.XAdES, Encoding.UTF8.GetBytes("<root/>")))));
+        Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.XAdES, Encoding.UTF8.GetBytes("<!DOCTYPE x [<!ENTITY e \"e\">]><x>&e;</x>")))));
+        Assert.Equal("signature_certificate", Code(Verifier().Verify(Evidence(SignatureFormat.XAdES, Xades(Document, (string?)null)))));
+        Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.XAdES, Xades(Document, "AAAA")))));
+    }
+
+    [Fact]
+    public void A_time_stamp_of_a_trusted_authority_is_the_signing_time()
+    {
+        using var service = TimeStamping(_authority);
+
+        var verified = Verifier().Verify(Evidence(SignatureFormat.CAdES, Stamp(Cades(Document, _signer), service, Now.AddMinutes(-30))));
+        Assert.True(verified.IsSuccess, verified.Error?.Message);
+        Assert.Equal(Now.AddMinutes(-30).ToUnixTimeSeconds(), verified.Value!.SignedAt.ToUnixTimeSeconds());
+
+        // A stamp from before the document could be signed refuses the signature.
+        Assert.Equal("signature_time", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Stamp(Cades(Document, _signer), service, Now.AddDays(-2))))));
+    }
+
+    [Fact]
+    public void A_time_stamp_of_an_unknown_authority_or_of_another_signature_is_left_out()
+    {
+        using var stranger = new TestAuthority("Чужий ЦСК");
+        using var foreign = TimeStamping(stranger);
+        using var service = TimeStamping(_authority);
+
+        var untrusted = Verifier().Verify(Evidence(SignatureFormat.CAdES, Stamp(Cades(Document, _signer), foreign, Now.AddMinutes(-30))));
+        var elsewhere = Verifier().Verify(Evidence(SignatureFormat.CAdES, Stamp(Cades(Document, _signer), service, Now.AddMinutes(-30), imprint: Garbage)));
+
+        Assert.Equal(Now.AddMinutes(-1).ToUnixTimeSeconds(), untrusted.Value!.SignedAt.ToUnixTimeSeconds());
+        Assert.Equal(Now.AddMinutes(-1).ToUnixTimeSeconds(), elsewhere.Value!.SignedAt.ToUnixTimeSeconds());
+    }
+
     [Theory]
     [InlineData("Шевченко Тарас Григорович", true)]
     [InlineData("  ШЕВЧЕНКО   тарас  григорович ", true)]
@@ -297,12 +412,106 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     /// <param name="data">The file.</param>
     /// <param name="certificate">The certificate.</param>
     /// <returns>The XML.</returns>
-    private static byte[] Xades(byte[] data, X509Certificate2 certificate) => Encoding.UTF8.GetBytes(
-        "<ds:Signature xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\"><ds:SignedInfo><ds:Reference URI=\"nakaz.txt\">"
-        + "<ds:DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/>"
+    private static byte[] Xades(byte[] data, X509Certificate2 certificate) => Xades(data, Convert.ToBase64String(certificate.RawData));
+
+    /// <summary>
+    /// Builds a detached XML signature of a file with any certificate text and an optional signing time.
+    /// </summary>
+    /// <param name="data">The file.</param>
+    /// <param name="certificate">The Base64 text of the certificate, or <see langword="null"/> for none.</param>
+    /// <param name="signingTime">The signing time of the qualifying properties, if any.</param>
+    /// <returns>The XML.</returns>
+    private static byte[] Xades(byte[] data, string? certificate, DateTimeOffset? signingTime = null) => Encoding.UTF8.GetBytes(
+        "<ds:Signature xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:xades=\"http://uri.etsi.org/01903/v1.3.2#\"><ds:SignedInfo><ds:Reference URI=\"nakaz.txt\">"
+        + $"<ds:DigestMethod Algorithm=\"{Sha256}\"/>"
         + $"<ds:DigestValue>{Convert.ToBase64String(SHA256.HashData(data))}</ds:DigestValue></ds:Reference></ds:SignedInfo>"
-        + $"<ds:SignatureValue>AA==</ds:SignatureValue><ds:KeyInfo><ds:X509Data><ds:X509Certificate>{Convert.ToBase64String(certificate.RawData)}</ds:X509Certificate>"
-        + "</ds:X509Data></ds:KeyInfo></ds:Signature>");
+        + "<ds:SignatureValue>AA==</ds:SignatureValue>"
+        + (certificate is null ? string.Empty : $"<ds:KeyInfo><ds:X509Data><ds:X509Certificate>{certificate}</ds:X509Certificate></ds:X509Data></ds:KeyInfo>")
+        + (signingTime is { } time ? $"<ds:Object><xades:QualifyingProperties><xades:SignedProperties><xades:SignedSignatureProperties><xades:SigningTime>{time.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}</xades:SigningTime></xades:SignedSignatureProperties></xades:SignedProperties></xades:QualifyingProperties></ds:Object>" : string.Empty)
+        + "</ds:Signature>");
+
+    /// <summary>
+    /// Builds an ASiC manifest of one data file.
+    /// </summary>
+    /// <param name="file">The data file it names.</param>
+    /// <param name="algorithm">The XML name of the digest algorithm.</param>
+    /// <param name="digest">The digest.</param>
+    /// <param name="signature">The signature it belongs to, or <see langword="null"/> for none.</param>
+    /// <returns>The XML.</returns>
+    private static byte[] Manifest(string file, string algorithm, byte[] digest, string? signature = "META-INF/signature001.p7s") => Encoding.UTF8.GetBytes(
+        "<asic:ASiCManifest xmlns:asic=\"http://uri.etsi.org/02918/v1.2.1#\" xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\">"
+        + (signature is null ? string.Empty : $"<asic:SigReference URI=\"{signature}\" MimeType=\"application/pkcs7-signature\"/>")
+        + $"<asic:DataObjectReference URI=\"{file}\"><ds:DigestMethod Algorithm=\"{algorithm}\"/><ds:DigestValue>{Convert.ToBase64String(digest)}</ds:DigestValue></asic:DataObjectReference>"
+        + "</asic:ASiCManifest>");
+
+    /// <summary>
+    /// A certificate of a time-stamping service of an authority (the extended key usage RFC 3161 asks for).
+    /// </summary>
+    /// <param name="authority">The authority.</param>
+    /// <returns>The certificate with its private key.</returns>
+    private static X509Certificate2 TimeStamping(TestAuthority authority) => authority.Issue(
+        new X500DistinguishedName("CN=Служба позначок часу"),
+        Now.AddYears(-1),
+        Now.AddYears(1),
+        usage: X509KeyUsageFlags.DigitalSignature,
+        qualified: false,
+        extensions: [new X509EnhancedKeyUsageExtension(new OidCollection { new Oid("1.3.6.1.5.5.7.3.8") }, critical: true)]);
+
+    /// <summary>
+    /// Adds an RFC 3161 signature time-stamp to the signer of a CAdES signature of the document.
+    /// </summary>
+    /// <param name="signature">The signature.</param>
+    /// <param name="service">The certificate of the time-stamping service with its key.</param>
+    /// <param name="at">The time of the stamp.</param>
+    /// <param name="imprint">The bytes the stamp covers (the signature value when null).</param>
+    /// <returns>The signature with the stamp.</returns>
+    private static byte[] Stamp(byte[] signature, X509Certificate2 service, DateTimeOffset at, byte[]? imprint = null)
+    {
+        var cms = new SignedCms(new ContentInfo(Document), detached: true);
+        cms.Decode(signature);
+        var signer = cms.SignerInfos[0];
+        var info = new Rfc3161TimestampTokenInfo(new Oid("1.2.3.4"), new Oid("2.16.840.1.101.3.4.2.1"), SHA256.HashData(imprint ?? signer.GetSignature()), Garbage, at);
+        var token = new SignedCms(new ContentInfo(new Oid("1.2.840.113549.1.9.16.1.4"), info.Encode()));
+        var stamper = new CmsSigner(service) { DigestAlgorithm = new Oid("2.16.840.1.101.3.4.2.1"), IncludeOption = X509IncludeOption.EndCertOnly };
+        stamper.SignedAttributes.Add(new AsnEncodedData("1.2.840.113549.1.9.16.2.47", SigningCertificate(service)));
+        token.ComputeSignature(stamper);
+        signer.AddUnsignedAttribute(new AsnEncodedData("1.2.840.113549.1.9.16.2.14", token.Encode()));
+        return cms.Encode();
+    }
+
+    /// <summary>
+    /// The ESS signing-certificate-v2 attribute naming a certificate by its SHA-256 (RFC 5035).
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <returns>The attribute's value.</returns>
+    private static byte[] SigningCertificate(X509Certificate2 certificate)
+    {
+        var writer = new AsnWriter(AsnEncodingRules.DER);
+        using (writer.PushSequence())
+        {
+            using (writer.PushSequence())
+            {
+                using (writer.PushSequence())
+                {
+                    writer.WriteOctetString(SHA256.HashData(certificate.RawData));
+                }
+            }
+        }
+
+        return writer.Encode();
+    }
+
+    /// <summary>
+    /// An ASiC-E container of the document whose manifest the signer signed.
+    /// </summary>
+    /// <param name="manifest">The manifest.</param>
+    /// <param name="signature">The name of the signature file.</param>
+    /// <returns>The container.</returns>
+    private byte[] AsicE(byte[] manifest, string signature = "META-INF/signature001.p7s") => Asic(
+        ("mimetype", Encoding.ASCII.GetBytes("application/vnd.etsi.asic-e+zip")),
+        ("наказ.txt", Document),
+        ("META-INF/ASiCManifest001.xml", manifest),
+        (signature, Cades(manifest, _signer)));
 
     /// <summary>
     /// The verifier with the test authority as the trust list and no library for the national algorithms.

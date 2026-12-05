@@ -1,4 +1,8 @@
+using System.Collections.Concurrent;
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -155,6 +159,45 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
         Assert.StartsWith(Path.Combine(_folder.Path, "mail"), file, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Each_message_is_sent_kept_for_a_later_attempt_or_dropped_by_the_answer_of_the_mail_server()
+    {
+        database.Reset();
+        await using var server = new FakeSmtpServer();
+        var options = Smtp(server.Port);
+        options.UserName = "cabinet";
+        options.Password = "secret";
+        var outbox = Outbox(options);
+        foreach (var to in new[] { "ok@example.com", "later@example.com", "never@example.com" })
+        {
+            outbox.Enqueue(Message(to));
+        }
+
+        var left = await RunUntilAsync(outbox, options, static rows => rows is [{ Attempts: > 0 }], "the e-mail refused for now left");
+
+        // Sent: gone; refused for now (4xx): kept with its error and a pause; refused for good (5xx): gone.
+        var later = Assert.Single(left);
+        Assert.Equal((1, "SmtpCommandException 450", (DateTimeOffset?)null), (later.Attempts, later.LastError, later.FailedAt));
+        Assert.True(later.NextAttemptAt > DateTimeOffset.UtcNow);
+        Assert.Equal(["ok@example.com"], server.Delivered);
+        Assert.Contains(server.Commands, static c => c.StartsWith("AUTH PLAIN", StringComparison.Ordinal));
+        Assert.Contains(server.Commands, static c => c == "QUIT");
+    }
+
+    [Fact]
+    public async Task A_mail_server_that_cannot_be_reached_keeps_every_message_for_a_later_attempt()
+    {
+        database.Reset();
+        var options = Smtp(ClosedPort());
+        var outbox = Outbox(options);
+        outbox.Enqueue(Message("a@example.com"));
+        outbox.Enqueue(Message("b@example.com"));
+
+        var left = await RunUntilAsync(outbox, options, static rows => rows.Count == 2 && rows.All(static r => r.Attempts > 0), "both e-mails deferred");
+
+        Assert.All(left, static r => Assert.Equal((1, "SocketException"), (r.Attempts, r.LastError)));
+    }
+
     /// <summary>
     /// A plain message.
     /// </summary>
@@ -174,6 +217,26 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     /// </summary>
     /// <returns>The settings.</returns>
     private static EmailOptions Pickup() => new() { PickupDirectory = "mail" };
+
+    /// <summary>
+    /// Settings that send through a plain SMTP server on this machine.
+    /// </summary>
+    /// <param name="port">The server's port.</param>
+    /// <returns>The settings.</returns>
+    private static EmailOptions Smtp(int port) => new() { Host = "127.0.0.1", Port = port, Security = EmailSecurity.None, FromAddress = "cabinet@example.com" };
+
+    /// <summary>
+    /// A port of this machine nothing listens on.
+    /// </summary>
+    /// <returns>The port.</returns>
+    private static int ClosedPort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
+    }
 
     /// <summary>
     /// Runs the sender until it reports the expected number of e-mails written (a file that merely exists may still be
@@ -199,6 +262,185 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
         var files = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.eml") : [];
         Assert.Equal(count, files.Length);
         return files;
+    }
+
+    /// <summary>
+    /// Runs the sender until the queued e-mails in the table satisfy a condition.
+    /// </summary>
+    /// <param name="outbox">The outbox with the queued messages.</param>
+    /// <param name="options">The settings.</param>
+    /// <param name="done">The condition on the rows of the table.</param>
+    /// <param name="what">What is awaited.</param>
+    /// <returns>The rows left in the table.</returns>
+    private async Task<List<OutboxEmail>> RunUntilAsync(EmailOutbox outbox, EmailOptions options, Func<List<OutboxEmail>, bool> done, string what)
+    {
+        await using var services = new ServiceCollection()
+            .AddDbContext<MasterDbContext>(o => database.UseMaster(o))
+            .BuildServiceProvider();
+        using var sender = new SmtpEmailSender(outbox, services.GetRequiredService<IServiceScopeFactory>(), Options.Create(options), _folder.Environment, TimeProvider.System, NullLogger<SmtpEmailSender>.Instance);
+        await sender.StartAsync(Token);
+        var rows = await Eventually.GetAsync(
+            async () =>
+            {
+                await using var scope = services.CreateAsyncScope();
+                var queued = await scope.ServiceProvider.GetRequiredService<MasterDbContext>().OutboxEmails.AsNoTracking().ToListAsync(Token);
+                return done(queued) ? queued : null;
+            },
+            TimeSpan.FromSeconds(15),
+            what);
+        await sender.StopAsync(Token);
+        return rows;
+    }
+
+    /// <summary>
+    /// A plain SMTP server on this machine that answers by the recipient: an address starting with <c>later</c> is
+    /// refused for now (450), one starting with <c>never</c> for good (550), the others are accepted. It accepts any
+    /// sign-in and remembers the commands and the recipients of the delivered messages.
+    /// </summary>
+    private sealed class FakeSmtpServer : IAsyncDisposable
+    {
+        /// <summary>
+        /// The listening socket.
+        /// </summary>
+        private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+
+        /// <summary>
+        /// Stops the server.
+        /// </summary>
+        private readonly CancellationTokenSource _stop = new();
+
+        /// <summary>
+        /// The commands received.
+        /// </summary>
+        private readonly ConcurrentQueue<string> _commands = new();
+
+        /// <summary>
+        /// The recipients of the delivered messages.
+        /// </summary>
+        private readonly ConcurrentQueue<string> _delivered = new();
+
+        /// <summary>
+        /// The loop accepting connections.
+        /// </summary>
+        private readonly Task _serving;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="FakeSmtpServer"/> class and starts listening.
+        /// </summary>
+        public FakeSmtpServer()
+        {
+            _listener.Start();
+            _serving = ServeAsync();
+        }
+
+        /// <summary>
+        /// Gets the port.
+        /// </summary>
+        public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
+
+        /// <summary>
+        /// Gets the commands received so far.
+        /// </summary>
+        public IReadOnlyList<string> Commands => [.. _commands];
+
+        /// <summary>
+        /// Gets the recipients of the messages delivered so far.
+        /// </summary>
+        public IReadOnlyList<string> Delivered => [.. _delivered];
+
+        /// <inheritdoc />
+        public async ValueTask DisposeAsync()
+        {
+            await _stop.CancelAsync();
+            _listener.Stop();
+            await _serving;
+            _listener.Dispose();
+            _stop.Dispose();
+        }
+
+        /// <summary>
+        /// Talks to one client after another until stopped.
+        /// </summary>
+        /// <returns>A task.</returns>
+        private async Task ServeAsync()
+        {
+            while (!_stop.IsCancellationRequested)
+            {
+                TcpClient client;
+                try
+                {
+                    client = await _listener.AcceptTcpClientAsync(_stop.Token);
+                }
+                catch (Exception exception) when (exception is OperationCanceledException or SocketException or ObjectDisposedException)
+                {
+                    return;
+                }
+
+                using (client)
+                {
+                    try
+                    {
+                        await TalkAsync(client.GetStream());
+                    }
+                    catch (Exception exception) when (exception is IOException or OperationCanceledException)
+                    {
+                        // The client went away.
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Answers the commands of one connection.
+        /// </summary>
+        /// <param name="stream">The connection.</param>
+        /// <returns>A task.</returns>
+        private async Task TalkAsync(NetworkStream stream)
+        {
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            await using var writer = new StreamWriter(stream, Encoding.ASCII) { AutoFlush = true, NewLine = "\r\n" };
+            await writer.WriteLineAsync("220 odc.test ESMTP");
+            var recipient = string.Empty;
+            while (await reader.ReadLineAsync(_stop.Token) is { } line)
+            {
+                _commands.Enqueue(line);
+                var verb = line.Split(' ')[0].ToUpperInvariant();
+                switch (verb)
+                {
+                    case "EHLO":
+                        await writer.WriteLineAsync("250-odc.test");
+                        await writer.WriteLineAsync("250 AUTH PLAIN");
+                        break;
+                    case "AUTH":
+                        await writer.WriteLineAsync("235 2.7.0 Accepted");
+                        break;
+                    case "RCPT":
+                        recipient = line[(line.IndexOf('<', StringComparison.Ordinal) + 1)..line.IndexOf('>', StringComparison.Ordinal)];
+                        await writer.WriteLineAsync(recipient.Split('@')[0] switch
+                        {
+                            "later" => "450 4.2.1 Try again later",
+                            "never" => "550 5.1.1 No such user",
+                            _ => "250 2.1.5 OK",
+                        });
+                        break;
+                    case "DATA":
+                        await writer.WriteLineAsync("354 End with a dot");
+                        while (await reader.ReadLineAsync(_stop.Token) is { } data && data != ".")
+                        {
+                        }
+
+                        _delivered.Enqueue(recipient);
+                        await writer.WriteLineAsync("250 2.0.0 Queued");
+                        break;
+                    case "QUIT":
+                        await writer.WriteLineAsync("221 2.0.0 Bye");
+                        return;
+                    default:
+                        await writer.WriteLineAsync("250 OK");
+                        break;
+                }
+            }
+        }
     }
 
     /// <summary>

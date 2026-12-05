@@ -272,6 +272,28 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
         Assert.Null(activation.ReadTicket(Guid.NewGuid().ToString("N")));
     }
 
+    [Fact]
+    public async Task Requests_older_than_a_day_are_swept_at_the_start_and_every_hour()
+    {
+        var now = _clock.GetUtcNow();
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+            db.Set<ActivationChallenge>().AddRange(
+                new ActivationChallenge(new string('a', 64), null, [1], now.AddHours(-25), now.AddHours(-25).AddMinutes(10)),
+                new ActivationChallenge(new string('b', 64), null, [2], now.AddHours(-23), now.AddHours(-23).AddMinutes(10)));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        using var cleanup = new ActivationCleanupService(_services.GetRequiredService<IServiceScopeFactory>(), _clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<ActivationCleanupService>.Instance);
+        await cleanup.StartAsync(TestContext.Current.CancellationToken);
+        await Eventually.UntilAsync(async () => await CountChallengesAsync() == 1, TimeSpan.FromSeconds(10), "the request of yesterday swept at the start");
+
+        _clock.Advance(TimeSpan.FromHours(1));
+        await Eventually.UntilAsync(async () => await CountChallengesAsync() == 0, TimeSpan.FromSeconds(10), "the other one swept an hour later");
+        await cleanup.StopAsync(TestContext.Current.CancellationToken);
+    }
+
     /// <summary>
     /// Finds the six-digit code in an e-mail.
     /// </summary>
@@ -285,6 +307,16 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
     /// <returns>The regular expression.</returns>
     [GeneratedRegex(@"(?<!\d)\d{6}(?!\d)")]
     private static partial Regex SixDigits();
+
+    /// <summary>
+    /// Counts the activation requests in the master database.
+    /// </summary>
+    /// <returns>The number of requests.</returns>
+    private async Task<int> CountChallengesAsync()
+    {
+        await using var scope = _services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<MasterDbContext>().Set<ActivationChallenge>().CountAsync(TestContext.Current.CancellationToken);
+    }
 
     /// <summary>
     /// Creates an account waiting for activation.

@@ -86,6 +86,7 @@ internal sealed class TestAuthority : IDisposable
     /// <param name="rsa">Whether the key is RSA (otherwise ECDSA P-256).</param>
     /// <param name="usage">The key usage, or <see langword="null"/> for none.</param>
     /// <param name="qualified">Whether it carries the qualified-certificate statements.</param>
+    /// <param name="extensions">Further extensions (the extended key usage of a time-stamping authority).</param>
     /// <returns>The certificate with its private key.</returns>
     public X509Certificate2 Issue(
         X500DistinguishedName subject,
@@ -93,7 +94,8 @@ internal sealed class TestAuthority : IDisposable
         DateTimeOffset to,
         bool rsa = false,
         X509KeyUsageFlags? usage = X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.NonRepudiation,
-        bool qualified = true)
+        bool qualified = true,
+        params X509Extension[] extensions)
     {
         using AsymmetricAlgorithm key = rsa ? RSA.Create(2048) : ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var request = key is RSA rsaKey
@@ -108,6 +110,11 @@ internal sealed class TestAuthority : IDisposable
         if (qualified)
         {
             request.CertificateExtensions.Add(new X509Extension("1.3.6.1.5.5.7.1.3", QcStatements, false));
+        }
+
+        foreach (var extension in extensions)
+        {
+            request.CertificateExtensions.Add(extension);
         }
 
         request.CertificateExtensions.Add(X509AuthorityKeyIdentifierExtension.CreateFromCertificate(Root, includeKeyIdentifier: true, includeIssuerAndSerial: false));

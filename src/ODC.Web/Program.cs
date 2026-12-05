@@ -33,7 +33,7 @@ try
     await app.Services.ValidateSettingsAsync();
     if (command is not null)
     {
-        return await OperatorCommands.RunAsync(app, command);
+        return await OperatorCommands.RunAsync(app.Services, command, Console.Out, Console.Error, app.Lifetime.ApplicationStopping);
     }
 
     await app.InitializeDatabaseAsync();

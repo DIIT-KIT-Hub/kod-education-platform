@@ -139,6 +139,31 @@ public sealed class SigningProxyTests(OdcApplication app)
         Assert.Empty(app.CaServers.To("/relay-anonymous/ocsp"));
     }
 
+    [Fact]
+    public async Task The_trust_list_is_served_to_signed_in_people_and_revalidated_by_its_version()
+    {
+        using var anonymous = app.CreateApiClient();
+        using var refused = await anonymous.GetAsync("/api/v1/eusign/providers");
+        Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+
+        using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        foreach (var (path, type) in new[] { ("/api/v1/eusign/providers", "application/json"), ("/api/v1/eusign/certificates", "application/x-pkcs7-certificates") })
+        {
+            using var first = await engineer.GetAsync(path);
+            Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+            Assert.Equal(type, first.Content.Headers.ContentType?.MediaType);
+            Assert.True(first.Headers.CacheControl is { Private: true, NoCache: true, NoStore: false }, first.Headers.CacheControl?.ToString());
+            Assert.NotEmpty(await first.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+            var version = first.Headers.ETag;
+            Assert.NotNull(version);
+
+            using var again = new HttpRequestMessage(HttpMethod.Get, path);
+            again.Headers.IfNoneMatch.Add(version);
+            using var unchanged = await engineer.Http.SendAsync(again, TestContext.Current.CancellationToken);
+            Assert.Equal(HttpStatusCode.NotModified, unchanged.StatusCode);
+        }
+    }
+
     /// <summary>
     /// The relay's address for a destination.
     /// </summary>
