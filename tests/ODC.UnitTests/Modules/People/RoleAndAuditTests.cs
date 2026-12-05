@@ -99,6 +99,38 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     }
 
     [Fact]
+    public async Task Taking_a_platform_wide_permission_away_ends_the_sessions_of_the_holders()
+    {
+        var identity = new ScriptedIdentity(_world.Master);
+        var admin = _world.As(_world.Admin, identity.Register);
+        var help = _world.HelpDesk;
+
+        // Changing the name or adding permissions keeps everyone signed in.
+        Assert.True((await admin.SendAsync(new UpdateRole.Command(help.Id, new SaveRoleCommand(help.Code, "Підтримка", null, [Permissions.Tickets.Manage, Permissions.Documents.View, Permissions.News.View], IsLeadership: false)))).IsSuccess);
+        Assert.Empty(identity.Calls);
+
+        // Taking an organization's permission away is applied at the next request; a platform-wide one ends the sessions.
+        Assert.True((await admin.SendAsync(new UpdateRole.Command(help.Id, new SaveRoleCommand(help.Code, "Підтримка", null, [Permissions.Tickets.Manage, Permissions.News.View], IsLeadership: false)))).IsSuccess);
+        Assert.Empty(identity.Calls);
+        Assert.True((await admin.SendAsync(new UpdateRole.Command(help.Id, new SaveRoleCommand(help.Code, "Підтримка", null, [Permissions.News.View], IsLeadership: false)))).IsSuccess);
+        Assert.Equal([$"InvalidateSessions {_world.HelpDeskB.Email}"], identity.Calls);
+    }
+
+    [Fact]
+    public async Task A_refused_change_of_a_role_leaves_it_as_it_was()
+    {
+        var admin = _world.As(_world.Admin);
+        var id = (await admin.SendAsync(new CreateRole.Command(Save("clerk", "Діловод", Permissions.Documents.View)))).Ok();
+
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateRole.Command(id, new SaveRoleCommand("clerk", "Діловод", null, ["documents.everything"], IsLeadership: true)))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateRole.Command(id, new SaveRoleCommand("clerk", " ", null, [], IsLeadership: true)))).Failure());
+
+        var role = (await _world.As(_world.Admin).SendAsync(new GetRole.Query(id))).Ok();
+        Assert.Equal(("Діловод", false), (role.Name, role.IsLeadership));
+        Assert.Equal([Permissions.Documents.View], role.Permissions);
+    }
+
+    [Fact]
     public async Task A_role_cannot_take_the_name_of_another_one_but_keeps_its_own()
     {
         var admin = _world.As(_world.Admin);

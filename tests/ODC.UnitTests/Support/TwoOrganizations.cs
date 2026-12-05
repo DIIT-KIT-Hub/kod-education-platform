@@ -190,6 +190,9 @@ internal sealed class TwoOrganizations : IDisposable
     /// <summary>Gets or sets the rows the fake spreadsheet returns.</summary>
     public IReadOnlyList<UserSheetRow> SheetRows { get; set; } = [];
 
+    /// <summary>Gets or sets what the fake spreadsheet throws instead of returning the rows (a damaged file).</summary>
+    public Exception? SheetError { get; set; }
+
     /// <summary>Gets or sets the rows last written by the fake spreadsheet, with the format.</summary>
     public (IReadOnlyList<UserSheetRow> Rows, SpreadsheetFormat Format)? Written { get; internal set; }
 
@@ -614,7 +617,7 @@ internal sealed class TwoOrganizations : IDisposable
     private sealed class FakeSpreadsheet(TwoOrganizations world) : IUserSpreadsheet
     {
         /// <inheritdoc />
-        public IReadOnlyList<UserSheetRow> Read(Stream content, SpreadsheetFormat format) => world.SheetRows;
+        public IReadOnlyList<UserSheetRow> Read(Stream content, SpreadsheetFormat format) => world.SheetError is { } error ? throw error : world.SheetRows;
 
         /// <inheritdoc />
         public byte[] Write(IEnumerable<UserSheetRow> rows, SpreadsheetFormat format)

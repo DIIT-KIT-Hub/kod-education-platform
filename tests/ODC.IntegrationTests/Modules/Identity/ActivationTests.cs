@@ -57,6 +57,29 @@ public sealed class ActivationTests(OdcApplication app)
         Assert.False(app.Mailbox.HasMailTo(Demo.Engineer));
     }
 
+    [Fact]
+    public async Task A_browser_reads_where_its_activation_stands_and_may_give_it_up()
+    {
+        const string email = "activation.status@odc.local";
+        await CreateAccountAsync(email);
+        using var client = app.CreateApiClient();
+        using var none = await client.GetAsync("/api/v1/auth/activation");
+        Assert.Equal("no_activation", await ApiClient.ProblemCodeAsync(none));
+
+        var started = await client.PostAsync<ActivationStatusResponse>("/api/v1/auth/activation", new ActivationStartRequest(email));
+        await app.Mailbox.WaitForCodeAsync(email);
+        var status = await client.GetAsync<ActivationStatusResponse>("/api/v1/auth/activation");
+
+        Assert.Equal((ActivationStage.Code, email), (started.Stage, started.Email));
+        Assert.Equal((ActivationStage.Code, email), (status.Stage, status.Email));
+        Assert.InRange(status.ResendAfterSeconds, 1, 60);
+        await ApiClient.ExpectAsync(await client.DeleteAsync("/api/v1/auth/activation"), HttpStatusCode.NoContent);
+        using var gone = await client.GetAsync("/api/v1/auth/activation");
+        Assert.Equal("no_activation", await ApiClient.ProblemCodeAsync(gone));
+        using var invalid = await client.PostAsync("/api/v1/auth/activation", new ActivationStartRequest("not an address"));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+    }
+
     /// <summary>
     /// Creates an account waiting for activation in the first organization (the administrator's form) and takes its
     /// invitation out of the mailbox.

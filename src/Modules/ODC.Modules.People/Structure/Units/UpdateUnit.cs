@@ -69,19 +69,10 @@ public static class UpdateUnit
                 return Error.Validation(Texts.T("Організація лишається на верхньому рівні, а підрозділ — у своїй організації: кожна організація має власну базу даних."));
             }
 
-            if (data.ParentId != unit.ParentId)
+            // A unit that moves (never to the top: see above) moves only within the scope.
+            if (data.ParentId is { } parentId && parentId != unit.ParentId && !scope.Contains(parentId))
             {
-                if (data.ParentId is not { } parentId)
-                {
-                    if (!scope.IsCabinetWide)
-                    {
-                        return Error.Forbidden(Texts.T(UnitTree.TopLevelMessage));
-                    }
-                }
-                else if (!scope.Contains(parentId))
-                {
-                    return Error.Forbidden(Texts.T(UnitTree.OutsideScopeMessage));
-                }
+                return Error.Forbidden(Texts.T(UnitTree.OutsideScopeMessage));
             }
 
             // Turning an organization into an ordinary unit merges it into the organization above and widens the scope

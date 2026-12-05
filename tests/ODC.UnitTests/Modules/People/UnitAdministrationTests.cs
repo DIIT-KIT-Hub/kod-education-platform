@@ -1,0 +1,101 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.People.Structure.Units;
+using ODC.SharedKernel;
+
+namespace ODC.UnitTests.Modules.People;
+
+/// <summary>
+/// The administration of units: the list with its filters and orders, and the rules of moving a unit.
+/// </summary>
+public sealed class UnitAdministrationTests : IClassFixture<PostgresDatabase>, IDisposable
+{
+    /// <summary>
+    /// The cabinet with organizations A (with subsidiary S) and B.
+    /// </summary>
+    private readonly TwoOrganizations _world;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UnitAdministrationTests"/> class on emptied PostgreSQL test databases.
+    /// </summary>
+    /// <param name="database">The test databases of the class.</param>
+    public UnitAdministrationTests(PostgresDatabase database)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        database.Reset();
+        _world = new TwoOrganizations(database.MasterOptions, database.OrganizationOptions);
+    }
+
+    public void Dispose() => _world.Dispose();
+
+    [Fact]
+    public async Task The_list_is_filtered_by_organization_type_and_text()
+    {
+        var admin = _world.As(_world.Admin);
+
+        var ofA = await ListAsync(admin, new ListUnits.Query { PageSize = 100, OrganizationId = _world.A.Id });
+        var divisions = await ListAsync(admin, new ListUnits.Query { PageSize = 100, TypeId = _world.DivisionType.Id });
+        var found = await ListAsync(admin, new ListUnits.Query { PageSize = 100, Search = "B-PROJ" });
+
+        Assert.Equal(new[] { _world.A.Id, _world.AHr.Id, _world.S.Id, _world.SDev.Id }.Order(), ofA.Select(static u => u.Id).Order());
+        Assert.Equal(new[] { _world.AHr.Id, _world.SDev.Id, _world.BProj.Id }.Order(), divisions.Select(static u => u.Id).Order());
+        var project = Assert.Single(found);
+        Assert.Equal((_world.BProj.Id, (string?)_world.B.Name, _world.DivisionType.Id), (project.Id, project.ParentName, project.Type.Id));
+        Assert.Equal(_world.Db.StaffPositions.Count(p => p.OrganizationUnitId == _world.BProj.Id), project.StaffCount);
+        Assert.Empty(await ListAsync(admin, new ListUnits.Query { PageSize = 100, Search = "S-DEV", OrganizationId = _world.B.Id }));
+    }
+
+    [Fact]
+    public async Task The_list_is_ordered_by_name_code_or_type_either_way()
+    {
+        var admin = _world.As(_world.Admin);
+
+        var byName = await ListAsync(admin, new ListUnits.Query { PageSize = 100 });
+        var byCodeDescending = await ListAsync(admin, new ListUnits.Query { PageSize = 100, SortBy = "code", Descending = true });
+        var byType = await ListAsync(admin, new ListUnits.Query { PageSize = 100, SortBy = "type" });
+        var byTypeDescending = await ListAsync(admin, new ListUnits.Query { PageSize = 100, SortBy = "type", Descending = true });
+
+        Assert.Equal(byName.Select(static u => u.Name).Order(StringComparer.Ordinal), byName.Select(static u => u.Name));
+        Assert.Equal((_world.SDev.Id, _world.A.Id), (byCodeDescending[0].Id, byCodeDescending[^1].Id));
+
+        // «Відділ» comes before «Організація»: the divisions first, and last the other way round.
+        Assert.Equal([.. Enumerable.Repeat(_world.DivisionType.Id, 3), .. Enumerable.Repeat(_world.OrganizationType.Id, 3)], byType.Select(static u => u.Type.Id));
+        Assert.Equal([.. Enumerable.Repeat(_world.OrganizationType.Id, 3), .. Enumerable.Repeat(_world.DivisionType.Id, 3)], byTypeDescending.Select(static u => u.Type.Id));
+    }
+
+    [Fact]
+    public async Task A_unit_moves_within_its_organization_but_never_to_the_top_or_under_itself()
+    {
+        var admin = _world.As(_world.Admin);
+
+        Assert.True((await admin.SendAsync(new UpdateUnit.Command(_world.AHr.Id, Unit("A-HR", _world.DivisionType.Id, _world.S.Id)))).IsSuccess);
+        Assert.Equal(_world.S.Id, _world.Db.OrganizationUnits.AsNoTracking().Single(u => u.Id == _world.AHr.Id).ParentId);
+
+        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new UpdateUnit.Command(Guid.NewGuid(), Unit("X", _world.DivisionType.Id, _world.A.Id)))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateUnit.Command(_world.AHr.Id, Unit("A-HR", _world.DivisionType.Id, null)))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateUnit.Command(_world.A.Id, Unit("A", _world.OrganizationType.Id, _world.B.Id)))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateUnit.Command(_world.S.Id, Unit("S", _world.OrganizationType.Id, _world.SDev.Id)))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateUnit.Command(_world.S.Id, Unit("S", _world.OrganizationType.Id, _world.S.Id)))).Failure());
+
+        var s = _world.Db.OrganizationUnits.AsNoTracking().Single(u => u.Id == _world.S.Id);
+        Assert.Equal((_world.A.Id, "S"), (s.ParentId, s.Code));
+    }
+
+    /// <summary>
+    /// Lists units and expects the request to succeed.
+    /// </summary>
+    /// <param name="services">The services of the user.</param>
+    /// <param name="query">The query.</param>
+    /// <returns>The items.</returns>
+    private static async Task<IReadOnlyList<UnitListItem>> ListAsync(TwoOrganizations.Services services, ListUnits.Query query)
+        => (await services.SendAsync(query)).Ok().Items;
+
+    /// <summary>
+    /// Builds the data of a unit.
+    /// </summary>
+    /// <param name="code">The code.</param>
+    /// <param name="typeId">The type.</param>
+    /// <param name="parentId">The parent.</param>
+    /// <returns>The data.</returns>
+    private static SaveUnitCommand Unit(string code, Guid typeId, Guid? parentId)
+        => new(code, $"Підрозділ {code}", null, typeId, parentId, 0, IsActive: true);
+}

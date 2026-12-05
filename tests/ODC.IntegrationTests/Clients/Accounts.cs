@@ -106,6 +106,20 @@ public sealed class Accounts(OdcApplication app)
     }
 
     /// <summary>
+    /// Enrolls an authenticator in the middle of a first sign-in (the "setup" step) and remembers its key.
+    /// </summary>
+    /// <param name="client">The client in the middle of signing in.</param>
+    /// <param name="email">The e-mail.</param>
+    /// <returns>The recovery codes the server handed out.</returns>
+    public async Task<IReadOnlyList<string>> EnrollAsync(ApiClient client, string email)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        var setup = await client.GetAsync<AuthenticatorSetupResponse>("/api/v1/auth/login/authenticator");
+        _authenticators[email] = new Authenticator(setup.SharedKey);
+        return (await client.PostAsync<RecoveryCodesResponse>("/api/v1/auth/login/authenticator", new CodeRequest(NextCode(email), RememberMe: false))).Codes;
+    }
+
+    /// <summary>
     /// Finishes a sign-in after the password: enrolls an authenticator ("setup") or enters its next code ("two-factor").
     /// </summary>
     /// <param name="client">The client in the middle of signing in.</param>
@@ -117,9 +131,7 @@ public sealed class Accounts(OdcApplication app)
         ArgumentNullException.ThrowIfNull(client);
         if (next == LoginResponse.Setup)
         {
-            var setup = await client.GetAsync<AuthenticatorSetupResponse>("/api/v1/auth/login/authenticator");
-            _authenticators[email] = new Authenticator(setup.SharedKey);
-            await client.PostAsync<RecoveryCodesResponse>("/api/v1/auth/login/authenticator", new CodeRequest(NextCode(email), RememberMe: false));
+            await EnrollAsync(client, email);
         }
         else
         {

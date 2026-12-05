@@ -1,0 +1,142 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.People.Users;
+using ODC.Platform.Shared.Files;
+using ODC.SharedKernel;
+
+namespace ODC.UnitTests.Modules.People;
+
+/// <summary>
+/// Importing people from a spreadsheet: the file, the rows it refuses with their reasons, and what applying it changes.
+/// </summary>
+public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposable
+{
+    /// <summary>
+    /// The cabinet with organizations A (with subsidiary S) and B; HrA imports the people of A.
+    /// </summary>
+    private readonly TwoOrganizations _world;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UserImportTests"/> class on emptied PostgreSQL test databases.
+    /// </summary>
+    /// <param name="database">The test databases of the class.</param>
+    public UserImportTests(PostgresDatabase database)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        database.Reset();
+        _world = new TwoOrganizations(database.MasterOptions, database.OrganizationOptions);
+    }
+
+    public void Dispose() => _world.Dispose();
+
+    [Fact]
+    public async Task A_file_too_large_of_another_type_damaged_or_empty_is_refused()
+    {
+        var hr = _world.As(_world.HrA);
+
+        var large = await hr.SendAsync(new ImportUsers.Command(new FileUpload(Stream.Null, "users.xlsx", "application/octet-stream", FileRules.MaxImportSize + 1), DryRun: true));
+        var text = await hr.SendAsync(new ImportUsers.Command(File("users.txt"), DryRun: true));
+        var empty = await hr.SendAsync(new ImportUsers.Command(File("users.csv"), DryRun: true));
+        _world.SheetError = new InvalidDataException("Файл пошкоджено.");
+        var damaged = await hr.SendAsync(new ImportUsers.Command(File("users.xlsx"), DryRun: true));
+
+        Assert.Equal("Файл імпорту не може бути більшим за 5 МБ.", large.Error?.Message);
+        Assert.Equal("Підтримуються файли .xlsx та .csv.", text.Error?.Message);
+        Assert.Equal("Файл не містить жодного рядка з даними.", empty.Error?.Message);
+        Assert.Equal("Файл пошкоджено.", damaged.Error?.Message);
+    }
+
+    [Fact]
+    public async Task Every_refused_row_is_named_with_its_reason_and_nothing_is_applied()
+    {
+        _world.SheetRows =
+        [
+            Row(2, "not an address", "A-HR"),
+            Row(3, "no.name@example.com", "A-HR") with { FirstName = " " },
+            Row(4, "unit@example.com", "NOWHERE"),
+            Row(5, "role@example.com", "A-HR") with { RoleCode = "nobody" },
+            Row(6, "steward@example.com", "A-HR") with { RoleCode = _world.Steward.Code },
+            Row(7, "no.position@example.com", null),
+            Row(8, _world.HrA.Email!, "A-HR") with { Status = "Заблокований" },
+            Row(9, _world.StewardA.Email!, "A-HR"),
+            Row(10, "fine@example.com", "A-HR"),
+        ];
+
+        var report = (await _world.As(_world.HrA).SendAsync(new ImportUsers.Command(File("users.xlsx"), DryRun: false))).Ok();
+
+        Assert.False(report.Applied);
+        Assert.Equal((9, 5, 2), (report.TotalRows, report.UsersToCreate, report.UsersToUpdate));
+        Assert.Equal(
+            [
+                (2, "Некоректна електронна пошта."),
+                (3, "Прізвище та ім'я є обов'язковими."),
+                (4, "Підрозділ із кодом «NOWHERE» не знайдено."),
+                (5, "Роль із кодом «nobody» не знайдено."),
+                (6, $"Ви не можете призначати роль «{_world.Steward.Name}»."),
+                (7, "Вкажіть код підрозділу й код ролі: обліковий запис без посад бачить лише адміністратор усіх організацій."),
+                (8, "Обліковий запис із цією поштою вже існує й має посади в організаціях, якими Ви не керуєте, тому імпорт не може його змінювати."),
+                (9, "Цей обліковий запис має більше прав, ніж Ви, тому імпорт не може його змінювати."),
+            ],
+            report.Errors.Select(static e => (e.Row, e.Message)));
+        Assert.DoesNotContain(_world.Master.Users, u => u.Email == "fine@example.com");
+
+        // Nobody blocks their own account, not even an administrator of every organization.
+        _world.SheetRows = [Row(2, _world.Admin.Email!, "A") with { RoleCode = _world.Administrator.Code, Status = "ні" }];
+        var own = (await _world.As(_world.Admin).SendAsync(new ImportUsers.Command(File("users.xlsx"), DryRun: false))).Ok();
+        var refused = Assert.Single(own.Errors);
+        Assert.Equal((2, "Ви не можете заблокувати власний обліковий запис."), (refused.Row, refused.Message));
+    }
+
+    [Fact]
+    public async Task Rows_of_one_address_make_one_account_with_every_position_and_a_blocked_one_loses_its_sessions()
+    {
+        var identity = new ScriptedIdentity(_world.Master);
+        _world.SheetRows =
+        [
+            Row(2, "Two.Places@example.com", "A-HR") with { PositionTitle = "Інспектор" },
+            Row(3, "two.places@example.com", "S-DEV"),
+            Row(4, _world.EmployeeA.Email!, "A-HR") with { Status = "blocked", PhoneNumber = "+380501112233" },
+        ];
+
+        var report = (await _world.As(_world.HrA, identity.Register).SendAsync(new ImportUsers.Command(File("users.csv"), DryRun: false))).Ok();
+
+        Assert.True(report.Applied);
+        Assert.Equal((1, 1), (report.UsersToCreate, report.UsersToUpdate));
+        var created = _world.Master.Users.AsNoTracking().Single(u => u.Email == "two.places@example.com");
+        Assert.True(created.IsActive);
+        Assert.Equal(
+            [(_world.AHr.Id, true, (string?)"Інспектор"), (_world.SDev.Id, false, null)],
+            _world.Db.StaffPositions.AsNoTracking().Where(p => p.UserId == created.Id).OrderByDescending(static p => p.IsPrimary).AsEnumerable().Select(static p => (p.OrganizationUnitId, p.IsPrimary, p.Title)).ToList());
+        var blocked = _world.Master.Users.AsNoTracking().Single(u => u.Id == _world.EmployeeA.Id);
+        Assert.Equal((false, "+380501112233"), (blocked.IsActive, blocked.PhoneNumber));
+        Assert.Contains($"InvalidateSessions {_world.EmployeeA.Email}", identity.Calls);
+    }
+
+    [Fact]
+    public async Task An_account_the_identity_store_refuses_stops_the_whole_import()
+    {
+        var identity = new ScriptedIdentity(_world.Master) { Outcome = Error.Validation("Пошта вже зайнята.") };
+        _world.SheetRows = [Row(2, "refused@example.com", "A-HR")];
+
+        var result = await _world.As(_world.HrA, identity.Register).SendAsync(new ImportUsers.Command(File("users.xlsx"), DryRun: false));
+
+        Assert.Equal("refused@example.com: Пошта вже зайнята.", result.Error?.Message);
+        Assert.DoesNotContain(_world.Master.Users, u => u.Email == "refused@example.com");
+    }
+
+    /// <summary>
+    /// Builds an import file; its rows come from the fake spreadsheet.
+    /// </summary>
+    /// <param name="name">The file name.</param>
+    /// <returns>The file.</returns>
+    private static FileUpload File(string name) => new(Stream.Null, name, "application/octet-stream", 1);
+
+    /// <summary>
+    /// Builds an import row of an employee.
+    /// </summary>
+    /// <param name="row">The row number.</param>
+    /// <param name="email">The e-mail.</param>
+    /// <param name="unitCode">The unit (null: no position).</param>
+    /// <returns>The row.</returns>
+    private UserSheetRow Row(int row, string email, string? unitCode)
+        => new(row, email, "Імпорт", "Тест", null, null, unitCode, unitCode is null ? null : _world.Employee.Code, null, null);
+}
