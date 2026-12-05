@@ -375,6 +375,15 @@ internal sealed class TwoOrganizations : IDisposable
         public ChatClient Chats => new(this);
 
         /// <summary>
+        /// Resolves a service of the container (a request scope of the user).
+        /// </summary>
+        /// <typeparam name="T">The service type.</typeparam>
+        /// <returns>The service.</returns>
+        public T Get<T>()
+            where T : notnull
+            => provider.GetRequiredService<T>();
+
+        /// <summary>
         /// Sends a request through its handler and the pipeline, as an endpoint would.
         /// </summary>
         /// <typeparam name="TResponse">The answer type.</typeparam>

@@ -51,8 +51,8 @@ As with the unit tests, a failed build keeps the old DLL and `--no-build` runs t
   the helpers below do it). `GetAsync<T>`/`PostAsync<T>` fail the test with the problem details on an unexpected status;
   `SendFormAsync` posts multipart forms (`UploadedFile`); `ProblemCodeAsync` reads `code`.
 - `app.Accounts`: `SignInAsync(email)` (demo password) signs in through `/auth/login`, enrolls the authenticator at the
-  first sign-in or enters its next code, and uploads a photo when the account has none. `AdminAsync()` activates
-  `admin@odc.local` by e-mail once per run, then signs in. `ActivateAsync(email, password, withPhoto)` is the activation
+  first sign-in (`EnrollAsync` returns the recovery codes) or enters its next code, and uploads a photo when the
+  account has none. `AdminAsync()` activates `admin@odc.local` by e-mail once per run, then signs in. `ActivateAsync(email, password, withPhoto)` is the activation
   page. Codes are single-use: `NextCode` moves the clock to the next 30-second step instead of reusing one;
   `LastCode` gives a used one (replay tests).
 - `Demo`: the demo accounts (`DatabaseInitializer.DemoStaff`) — first organization `ORG` (director, deputy, engineer,
@@ -75,7 +75,7 @@ As with the unit tests, a failed build keeps the old DLL and `--no-build` runs t
 
 | Folder | What is tested |
 | --- | --- |
-| `Modules/Identity/` | sign-in (enrolment, codes, single use, same answer for wrong password and unknown address, lockout, the photo requirement, anonymous requests), activation (the first administrator, wrong codes, no enumeration), session (access token renewed by the refresh cookie, idle limit, sign-out, antiforgery) |
+| `Modules/Identity/` | sign-in (enrolment, codes, single use, same answer for wrong password and unknown address, lockout, the photo requirement, anonymous requests), the account (`AccountTests`: a recovery code once, the pending sign-in, enrolment codes, the language of a visitor and of a user, a password change), activation (the first administrator, wrong codes, no enumeration, the status and giving it up), session (access token renewed by the refresh cookie, idle limit, sign-out, antiforgery) |
 | `Modules/Documents/` (relay) | the signing relay over `CaServers` (`SigningProxyTests`: a message there and back, GET lookups with the token, every refusal before anything leaves — no token, other media types, literals, internal and unlisted names, ports, schemes, credentials —, 502/504, anonymous 401) |
 | `Platform/` (start) | a start in Production (`ProductionTests`: HSTS for the public name, CSP, no `Server` header, no OpenAPI, another `Host` refused, no demo accounts, Data Protection keys encrypted) |
 | `Modules/People/` | invitation → activation → work; an HR specialist sees and manages only the people of their organization |
