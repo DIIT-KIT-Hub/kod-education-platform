@@ -45,8 +45,12 @@ internal static class WebServiceCollectionExtensions
             services.ConfigureHttpJsonOptions(static options => ConfigureJson(options.SerializerOptions));
             services.AddProblemDetails();
 
-            // /health/live (the process answers) and /health/ready (the master database, organizations unavailable).
-            services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("databases", tags: [DatabaseHealthCheck.ReadyTag]);
+            // /health/live (the process answers) and /health/ready (the master database, organizations unavailable, the
+            // server-side verification of signatures). The signing check keeps its answer, so it is one instance.
+            services.AddSingleton<SigningHealthCheck>();
+            services.AddHealthChecks()
+                .AddCheck<DatabaseHealthCheck>("databases", tags: [DatabaseHealthCheck.ReadyTag])
+                .AddCheck<SigningHealthCheck>("signing", tags: [DatabaseHealthCheck.ReadyTag]);
 
             // Minimal API validation (.NET 10, source generated): the data annotations of request records answer 400.
             services.AddValidation();

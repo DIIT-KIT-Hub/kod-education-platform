@@ -91,7 +91,7 @@ internal sealed partial class IitSignatureVerifier(
     public NationalSignatureState Describe()
     {
         var (configured, ready, detail) = State();
-        return new NationalSignatureState(ready, configured || options.Value.Iit.Required, detail);
+        return new NationalSignatureState(configured && ready, detail);
     }
 
     /// <inheritdoc />

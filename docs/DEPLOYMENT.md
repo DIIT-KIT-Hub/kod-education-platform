@@ -11,7 +11,8 @@
 - `Authentication:Jwt:SigningKeyPath` (+ `SigningKeyPassword`) — PEM-ключ ES256, спільний для всіх серверів.
 - `Email:*` і `Email:SiteUrl` — публічна адреса https (не `localhost`); `Seed:AdminEmail` — справжня пошта першого адміністратора (не `.local`); `Seed:DemoData` вимкнено.
 - `AllowedHosts` — ім'я кабінету; `ReverseProxy:KnownProxies` / `KnownNetworks` — адреси reverse proxy.
-- `Signing:Iit:*` — бібліотека ІІТ для перевірки національних алгоритмів (`Required=true` — типово).
+- `Signing:Iit:*` — бібліотека ІІТ для перевірки національних алгоритмів. Без неї підписи ДСТУ відхиляються, а
+  `/health/ready` показує `Degraded`.
 - Резервні копії за розкладом (`backup --all` + `pg_dump` майстер-бази), шифрування дисків ОС.
 
 **Секрети** — лише в змінних середовища (`ConnectionStrings__Database`, `Email__Password`, `DataProtection__CertificatePassword`, …) або у файлі `appsettings.Production.json` поза репозиторієм (він у `.gitignore`, як і `*.pfx`, `*.pem`, `*.key`, `*.eml`). Приклад `appsettings.Production.json` без секретів:

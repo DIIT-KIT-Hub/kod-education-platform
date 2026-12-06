@@ -10,7 +10,7 @@ namespace ODC.IntegrationTests.Modules.Documents;
 /// <summary>
 /// The server checks every signature it receives (review C1): the certificate and the time come from the signature, the
 /// certificate must chain to a qualified provider (here the test CA the host trusts), belong to the signer and sign the
-/// registered bytes. A signature it cannot verify is refused while <c>Signing:Iit:Required</c> is on.
+/// registered bytes. A signature it cannot verify is always refused.
 /// </summary>
 /// <param name="app">The application.</param>
 [Collection(IntegrationCollection.Name)]

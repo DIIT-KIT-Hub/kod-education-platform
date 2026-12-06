@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
 import { accounts, squarePng } from "./support/accounts";
 import { expect, signInPage, test } from "./support/fixtures";
+import { expectPlace, placeOf } from "./support/places";
 
 /**
  * Finds an article in the news list by its title (through the search box) and opens it.
@@ -100,7 +101,8 @@ test.describe("news", () => {
 
         await test.step("it shows in the list and opens by its address", async () => {
             await openFromList(page, title);
-            await expect(page).toHaveURL(/\/news\/[^/]+$/);
+            await expectPlace(page, /\/news\/[^/]+$/);
+            await expect(page).toHaveURL(/\/news$/);
             const body = page.locator("main");
             await expect(body.getByRole("heading", { name: `Розділ ${suffix}`, level: 2 })).toBeVisible();
             await expect(body.locator("strong", { hasText: "Жирний текст" })).toBeVisible();
@@ -109,7 +111,7 @@ test.describe("news", () => {
             await expect(image).toBeVisible();
             await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
         });
-        const address = page.url();
+        const address = await placeOf(page);
 
         const reader = await pageAs(accounts.headDev);
         const first = `Перший коментар ${suffix}`;

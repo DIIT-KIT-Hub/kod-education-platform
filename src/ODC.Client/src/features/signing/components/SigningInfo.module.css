@@ -1,16 +1,92 @@
-.point {
-    display: flex;
+/* The sections under the signing tool: a heading and a row of tiles each. */
+.info {
+    display: grid;
+    gap: var(--ds-space-8);
+    margin-top: var(--ds-space-8);
+}
+
+.section {
+    display: grid;
     gap: var(--ds-space-4);
-    align-items: flex-start;
-    padding: var(--ds-space-4) 0;
-    border-bottom: 1px solid var(--ds-color-border);
 }
 
-.point:last-child {
-    border-bottom: 0;
+.heading {
+    margin: 0;
+    font-size: var(--ds-fs-lg);
 }
 
-.point > svg {
-    flex: none;
-    margin-top: 0.15em;
+/* As many columns as fit, at least 15rem each: four in a row on a wide screen, one on a phone. */
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: var(--ds-space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.security {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+}
+
+.tile {
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    gap: var(--ds-space-3);
+    min-width: 0;
+    padding: var(--ds-space-5);
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-lg);
+    background: var(--ds-color-surface);
+    animation: var(--ds-anim-fade-up);
+    transition:
+        border-color var(--ds-hover-duration) var(--ds-hover-ease),
+        box-shadow var(--ds-hover-duration) var(--ds-hover-ease);
+}
+
+.tile:hover {
+    border-color: var(--ds-color-border-strong);
+    box-shadow: var(--ds-shadow-sm);
+}
+
+.tile:nth-child(2) {
+    animation-delay: 40ms;
+}
+
+.tile:nth-child(3) {
+    animation-delay: 80ms;
+}
+
+.tile:nth-child(4) {
+    animation-delay: 120ms;
+}
+
+/* The icon in a round badge of the contrast colour. */
+.badge {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    background: var(--ds-color-inverse);
+    color: var(--ds-color-on-inverse);
+}
+
+.tileTitle {
+    margin: 0;
+    font-size: var(--ds-fs-md);
+}
+
+.tileText {
+    margin: 0;
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+    line-height: var(--ds-lh-normal);
+    overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tile {
+        animation: none;
+    }
 }

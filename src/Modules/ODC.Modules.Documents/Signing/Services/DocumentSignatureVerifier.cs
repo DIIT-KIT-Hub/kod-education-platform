@@ -6,9 +6,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
-using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Documents.Domain;
-using ODC.Modules.Documents.Signing.Options;
 using ODC.Platform.Shared.Signatures;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
@@ -23,15 +21,12 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// an ECDSA or RSA key is verified here in full (the value, the certificate's usage and qualification, the chain to a
 /// CA of the trust list at the signing time, revocation); one of the national algorithms by the provider's library on
 /// the server (<see cref="INationalSignatures"/>). What the server cannot verify — XAdES, a national algorithm while the
-/// library is not installed, an ASiC-E manifest with a national digest — is refused while
-/// <c>Signing:Iit:Required</c> is on, else kept as checked in the signer's browser only
-/// (<see cref="SignatureCheck.Library"/>). The certificate always has to be a qualified signing certificate of the
-/// signer, in force at the signing time.
+/// library is not installed, an ASiC-E manifest with a national digest — is always refused, in every environment.
+/// The certificate always has to be a qualified signing certificate of the signer, in force at the signing time.
 /// </summary>
 /// <param name="trust">The trust list of qualified providers.</param>
 /// <param name="national">The server-side verifier of the national algorithms.</param>
-/// <param name="options">The signing options.</param>
-internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INationalSignatures national, IOptions<SigningOptions> options) : ISignatureVerifier
+internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INationalSignatures national) : ISignatureVerifier
 {
     /// <summary>
     /// The signing-time attribute.
@@ -805,6 +800,14 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     private static Error Refused(string code, string message) => new(code, message, ErrorType.Validation);
 
     /// <summary>
+    /// A signature the server could not verify itself: always refused (the server never keeps a signature only the
+    /// signer's browser checked).
+    /// </summary>
+    /// <returns>The refusal.</returns>
+    private static Error Unverified()
+        => new("signature_unverifiable", Texts.T("Сервер не може перевірити цей підпис (формат XAdES або бібліотеку перевірки національних алгоритмів не встановлено). Оберіть CAdES, PAdES чи ASiC або зверніться до адміністратора."), ErrorType.Unavailable);
+
+    /// <summary>
     /// Checks the signature found: the certificate (qualified, for signing, the signer's, in force at the signing time),
     /// then the signature itself here or by the library on the server.
     /// </summary>
@@ -848,7 +851,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
 
         if (found.Signature is not { } signature)
         {
-            return Unverified(described, signedAt);
+            return Unverified();
         }
 
         if (Sha2.TryGetValue(signature.DigestAlgorithm, out var hash))
@@ -873,7 +876,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
 
                 return trust.Check(certificate, found.Extra, signedAt) switch
                 {
-                    CertificateTrustResult.Trusted => signature.DataChecked ? new VerifiedSignature(described, signedAt, SignatureCheck.Server) : Unverified(described, signedAt),
+                    CertificateTrustResult.Trusted => signature.DataChecked ? new VerifiedSignature(described, signedAt, SignatureCheck.Server) : Unverified(),
                     CertificateTrustResult.Revoked => Revoked(),
                     CertificateTrustResult.RevocationUnknown => StatusUnknown(),
                     _ => Untrusted(),
@@ -887,26 +890,14 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
 
         return national.Verify(signature.Detached, signature.Data, certificate) switch
         {
-            NationalSignatureResult.Verified => signature.DataChecked ? new VerifiedSignature(described, signedAt, SignatureCheck.Server) : Unverified(described, signedAt),
+            NationalSignatureResult.Verified => signature.DataChecked ? new VerifiedSignature(described, signedAt, SignatureCheck.Server) : Unverified(),
             NationalSignatureResult.Invalid => Refused("signature_invalid", Texts.T("Підпис недійсний: він не відповідає документу або ключу сертифіката.")),
             NationalSignatureResult.Untrusted => Untrusted(),
             NationalSignatureResult.Revoked => Revoked(),
             NationalSignatureResult.RevocationUnknown => StatusUnknown(),
-            _ => Unverified(described, signedAt),
+            _ => Unverified(),
         };
     }
-
-    /// <summary>
-    /// A signature the server could not verify itself: refused while the settings require the server's verification,
-    /// else kept as checked in the signer's browser only.
-    /// </summary>
-    /// <param name="certificate">The signer's certificate.</param>
-    /// <param name="signedAt">The signing time.</param>
-    /// <returns>The signature, or the refusal.</returns>
-    private Result<VerifiedSignature> Unverified(SignerCertificate certificate, DateTimeOffset signedAt)
-        => options.Value.Iit.Required
-            ? new Error("signature_unverifiable", Texts.T("Сервер не може перевірити цей підпис (формат XAdES або бібліотеку перевірки національних алгоритмів не встановлено). Оберіть CAdES, PAdES чи ASiC або зверніться до адміністратора."), ErrorType.Unavailable)
-            : new VerifiedSignature(certificate, signedAt, SignatureCheck.Library);
 
     /// <summary>
     /// A signature found in a file.

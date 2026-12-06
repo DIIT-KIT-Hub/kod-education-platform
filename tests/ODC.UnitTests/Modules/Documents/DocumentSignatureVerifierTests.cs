@@ -4,9 +4,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
-using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Documents.Domain;
-using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Shared.Signatures;
 using ODC.SharedKernel.Results;
@@ -193,16 +191,11 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     }
 
     [Fact]
-    public void An_xml_signature_is_kept_as_checked_in_the_browser_only_unless_the_server_must_verify()
+    public void An_xml_signature_the_server_cannot_verify_is_always_refused()
     {
         var xml = Xades(Document, _signer);
 
-        var kept = Verifier().Verify(Evidence(SignatureFormat.XAdES, xml));
-        Assert.True(kept.IsSuccess, kept.Error?.Message);
-        Assert.Equal(SignatureCheck.Library, kept.Value!.Check);
-        Assert.Equal(_signer.SerialNumber, kept.Value!.Certificate.SerialNumber);
-
-        var refused = Verifier(required: true).Verify(Evidence(SignatureFormat.XAdES, xml));
+        var refused = Verifier().Verify(Evidence(SignatureFormat.XAdES, xml));
         Assert.Equal("signature_unverifiable", Code(refused));
         Assert.Equal(ErrorType.Unavailable, refused.Error!.Type);
         Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Evidence(SignatureFormat.XAdES, Xades(Encoding.UTF8.GetBytes("Інше"), _signer)))));
@@ -221,12 +214,11 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     }
 
     [Fact]
-    public void A_manifest_digest_the_server_cannot_compute_leaves_the_signature_checked_in_the_browser_only()
+    public void A_manifest_digest_the_server_cannot_compute_is_refused()
     {
         var container = AsicE(Manifest("наказ.txt", "http://www.w3.org/2001/04/xmldsig-more#gost34311", Garbage));
 
-        Assert.Equal(SignatureCheck.Library, Verifier().Verify(Evidence(SignatureFormat.AsicE, container)).Value!.Check);
-        Assert.Equal("signature_unverifiable", Code(Verifier(required: true).Verify(Evidence(SignatureFormat.AsicE, container))));
+        Assert.Equal("signature_unverifiable", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, container))));
     }
 
     [Fact]
@@ -268,15 +260,14 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     }
 
     [Fact]
-    public void An_xml_signature_gives_its_signing_time_and_needs_a_readable_certificate()
+    public void An_xml_signature_needs_a_readable_certificate_and_is_never_kept_unverified()
     {
-        var kept = Verifier().Verify(Evidence(SignatureFormat.XAdES, Xades(Document, Convert.ToBase64String(_signer.RawData), Now.AddMinutes(-5))));
-        Assert.True(kept.IsSuccess, kept.Error?.Message);
-        Assert.Equal(Now.AddMinutes(-5).ToUnixTimeSeconds(), kept.Value!.SignedAt.ToUnixTimeSeconds());
+        var readable = Verifier().Verify(Evidence(SignatureFormat.XAdES, Xades(Document, Convert.ToBase64String(_signer.RawData), Now.AddMinutes(-5))));
+        Assert.Equal("signature_unverifiable", Code(readable));
 
         // XAdES inside an ASiC container: the newest signature of its signatures file.
         var container = Asic(("наказ.txt", Document), ("META-INF/signatures001.xml", Xades(Document, _signer)));
-        Assert.Equal(SignatureCheck.Library, Verifier().Verify(Evidence(SignatureFormat.AsicE, container)).Value!.Check);
+        Assert.Equal("signature_unverifiable", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, container))));
 
         Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.XAdES, Encoding.UTF8.GetBytes("<не xml")))));
         Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.XAdES, Encoding.UTF8.GetBytes("<root/>")))));
@@ -516,10 +507,8 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     /// <summary>
     /// The verifier with the test authority as the trust list and no library for the national algorithms.
     /// </summary>
-    /// <param name="required">Whether the server must verify every signature itself.</param>
     /// <returns>The verifier.</returns>
-    private DocumentSignatureVerifier Verifier(bool required = false)
-        => new(_authority.Trust, new NoNationalLibrary(), Options.Create(new SigningOptions { Iit = new IitOptions { Required = required } }));
+    private DocumentSignatureVerifier Verifier() => new(_authority.Trust, new NoNationalLibrary());
 
     /// <summary>
     /// A server without the IIT library.

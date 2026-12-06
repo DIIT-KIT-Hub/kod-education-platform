@@ -39,3 +39,6 @@ Thumbs.db
 node_modules/
 coverage/
 !.github/coverage/
+
+# Settings the IIT signing library writes into its working folder
+osplm.ini

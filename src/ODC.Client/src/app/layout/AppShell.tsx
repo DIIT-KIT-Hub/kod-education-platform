@@ -20,19 +20,19 @@ import { OrganizationSwitcher } from "./OrganizationSwitcher";
 import { UserMenu } from "./UserMenu";
 
 /**
- * How long the sidebar's width animates (`--_sidebar-transition` in the module, plus a frame of slack).
+ * How long the sidebar moves (`--_sidebar-transition` in the module).
  */
-const sidebarMove = 360;
+const sidebarMove = 320;
 
 /**
- * The timer that ends the current move of the sidebar.
+ * The easing of the move (`--ds-ease-in-out`).
  */
-let moveEnd: ReturnType<typeof setTimeout> | undefined;
+const sidebarEase = "cubic-bezier(0.65, 0, 0.35, 1)";
 
 /**
- * Collapses or expands the desktop sidebar without laying the page out again on every frame: the page keeps one width
- * (the wider of before and after; the column clips what does not fit) while the column animates, and takes its own
- * width once, at the end. The menu's sections switch at once instead of sliding open or shut underneath.
+ * Collapses or expands the desktop sidebar with transforms only (FLIP): the panel slides (CSS, `translate`), the page
+ * takes its new width at once — one layout — and slides from where it was to where it is (Web Animations, on the
+ * compositor). The rail's layout switches while the panel is narrow: after a collapse, before an expansion.
  * @param page The page inside the main area (null on a first render: it simply switches).
  */
 function moveSidebar(page: HTMLElement | null): void {
@@ -42,22 +42,27 @@ function moveSidebar(page: HTMLElement | null): void {
         return;
     }
 
-    clearTimeout(moveEnd);
-    page.style.removeProperty("width");
-    const before = page.getBoundingClientRect().width;
-    // The width after the move: switched without transitions, measured, switched back, all before the next frame.
-    root.setAttribute("data-sidebar-instant", "");
-    toggleSidebar();
-    const after = page.getBoundingClientRect().width;
-    toggleSidebar();
-    void page.offsetWidth;
-    root.removeAttribute("data-sidebar-instant");
+    if (root.hasAttribute("data-sidebar-moving")) {
+        return;
+    }
 
-    page.style.width = `${Math.max(before, after)}px`;
-    root.setAttribute("data-sidebar-moving", "");
-    toggleSidebar();
-    moveEnd = setTimeout(() => {
-        page.style.removeProperty("width");
+    const collapsing = root.getAttribute("data-sidebar") !== "collapsed";
+    const before = page.getBoundingClientRect().left;
+    root.setAttribute("data-sidebar-moving", collapsing ? "collapse" : "expand");
+    if (!collapsing) {
+        toggleSidebar();
+    }
+
+    const after = page.getBoundingClientRect().left;
+    page.animate([{ transform: `translateX(${before - after}px)` }, { transform: "none" }], {
+        duration: sidebarMove,
+        easing: sidebarEase,
+    });
+    setTimeout(() => {
+        if (collapsing) {
+            toggleSidebar();
+        }
+
         root.removeAttribute("data-sidebar-moving");
     }, sidebarMove);
 }
@@ -141,34 +146,36 @@ export function AppShell() {
                     onBlur={() => setTip(null)}
                     onScroll={() => setTip(null)}
                 >
-                    <Link className={styles.brand} to="/">
-                        <BrandMark className={styles.brandMark} />
-                        <span className={styles.brandText}>
-                            <strong>{t`КОД`}</strong>
-                            <small>
-                                <ProductName />
-                            </small>
-                        </span>
-                    </Link>
-                    <nav className={styles.nav}>
-                        <NavLinks
-                            items={[navigation.home]}
-                            linkClassName={styles.navLink}
-                            activeClassName={styles.active}
-                            onHint={hint}
-                            onNavigate={() => setTip(null)}
-                        />
-                        <NotificationTrigger variant="menu" className={styles.navLink} countClassName={styles.count} onHint={hint} />
-                        <NavGroups
-                            groups={navigation.groups}
-                            counts={counts}
-                            rail={collapsed}
-                            onHint={hint}
-                            onNavigate={() => setTip(null)}
-                        />
-                    </nav>
-                    <div className={styles.sidebarFooter}>
-                        <UserMenu />
+                    <div className={styles.sidebarInner}>
+                        <Link className={styles.brand} to="/">
+                            <BrandMark className={styles.brandMark} />
+                            <span className={styles.brandText}>
+                                <strong>{t`КОД`}</strong>
+                                <small>
+                                    <ProductName />
+                                </small>
+                            </span>
+                        </Link>
+                        <nav className={styles.nav}>
+                            <NavLinks
+                                items={[navigation.home]}
+                                linkClassName={styles.navLink}
+                                activeClassName={styles.active}
+                                onHint={hint}
+                                onNavigate={() => setTip(null)}
+                            />
+                            <NotificationTrigger variant="menu" className={styles.navLink} countClassName={styles.count} onHint={hint} />
+                            <NavGroups
+                                groups={navigation.groups}
+                                counts={counts}
+                                rail={collapsed}
+                                onHint={hint}
+                                onNavigate={() => setTip(null)}
+                            />
+                        </nav>
+                        <div className={styles.sidebarFooter}>
+                            <UserMenu />
+                        </div>
                     </div>
                 </aside>
 

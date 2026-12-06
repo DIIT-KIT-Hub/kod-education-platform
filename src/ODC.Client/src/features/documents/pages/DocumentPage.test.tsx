@@ -292,7 +292,7 @@ describe("DocumentPage", () => {
         );
         expect(screen.getByText("PAdES · з даними (внутрішній) · 03.11.2026, 12:00")).toBeInTheDocument();
         expect(screen.getByText("Перевірено сервером: підпис, документ і кваліфікований сертифікат")).toBeInTheDocument();
-        expect(screen.getByText("Перевірено лише бібліотекою в браузері підписувача")).toBeInTheDocument();
+        expect(screen.getByText("Не перевірено сервером: прийнято без криптографічної перевірки")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Файл підпису" })).toHaveAttribute("href", "/api/v1/documents/doc-1/signatures/sig-1/file");
         expect(screen.getByRole("link", { name: "Підписаний PDF" })).toHaveAttribute(
             "href",

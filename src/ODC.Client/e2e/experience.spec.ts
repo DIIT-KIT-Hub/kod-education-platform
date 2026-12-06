@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { accounts, callApi } from "./support/accounts";
 import { expect, signInPage, test } from "./support/fixtures";
+import { expectPlace, placeOf } from "./support/places";
 
 /**
  * Checks that a page does not scroll sideways.
@@ -57,15 +58,16 @@ test.describe("experience", () => {
         await search.getByRole("combobox").fill("підписати документ");
         await expect(search.getByRole("option").first()).toBeVisible();
         await page.keyboard.press("Enter");
-        await expect(page).toHaveURL(/\/help\/.+/);
+        await expectPlace(page, /\/help\/.+/);
+        await expect(page).toHaveURL(/\/help$/);
         await expect(search).toBeHidden();
-        const topic = page.url();
+        const topic = await placeOf(page);
         await expect(page.locator("#help-content h1")).toBeVisible();
 
         await page.getByRole("link", { name: /Наступна сторінка/ }).click();
-        await expect(page).not.toHaveURL(topic);
+        await expect.poll(() => placeOf(page)).not.toBe(topic);
         await page.getByRole("link", { name: /Попередня сторінка/ }).click();
-        await expect(page).toHaveURL(topic);
+        await expectPlace(page, topic);
 
         await page.getByRole("button", { name: "Повернутися до кабінету" }).click();
         await expect(page).toHaveURL(/\/documents$/);

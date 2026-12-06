@@ -60,7 +60,7 @@ public sealed class IitSignatureVerifierTests : IDisposable
         Assert.True(ready, detail);
         Assert.True(configured);
         Assert.Contains("CA certificates in the store", detail, StringComparison.Ordinal);
-        Assert.Equal(new NationalSignatureState(true, true, detail), verifier.Describe());
+        Assert.Equal(new NationalSignatureState(true, detail), verifier.Describe());
 
         using var imitation = Imitation(ProviderHost());
         var refused = verifier.Verify(Sign(imitation), Document, imitation);
@@ -85,14 +85,14 @@ public sealed class IitSignatureVerifierTests : IDisposable
 
         // A certificate the library would be asked about, with the library turned off.
         Assert.Equal(NationalSignatureResult.Unavailable, verifier.Verify(Sign(listed), Document, listed));
-        Assert.Equal(new NationalSignatureState(false, true, "Signing:Iit:Enabled is off"), verifier.Describe());
+        Assert.Equal(new NationalSignatureState(false, "Signing:Iit:Enabled is off"), verifier.Describe());
         Assert.Equal((false, false, "Signing:Iit:Enabled is off"), verifier.State());
     }
 
     [Fact]
     public void Without_the_modules_of_the_library_nothing_starts()
     {
-        var (_, ready, detail) = Verifier(new IitOptions { LibraryPath = "missing", Required = false }).State();
+        var (_, ready, detail) = Verifier(new IitOptions { LibraryPath = "missing" }).State();
 
         Assert.False(ready);
         Assert.Contains($"{IitLibrary.FileName} is not in", detail, StringComparison.Ordinal);

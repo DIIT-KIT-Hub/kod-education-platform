@@ -163,7 +163,7 @@ public sealed class DocumentTests
         document.Submit(Now);
 
         var error = Assert.Throws<DomainException>(() => document.AddSignature(
-            First, SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-LT", KeyMediaType.File, SignatureFile(), Certificate(), Now, Now, null));
+            First, SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-LT", KeyMediaType.File, SignatureFile(), Certificate(), Now, Now, null, SignatureCheck.Server));
         Assert.Contains("PDF", error.Message, StringComparison.Ordinal);
     }
 
@@ -195,7 +195,7 @@ public sealed class DocumentTests
 
         // A signature made on the original instead of the signed version would drop the first signature.
         Assert.Throws<DomainException>(() => document.AddSignature(
-            Second, SignatureFormat.CAdES, SignaturePackaging.Detached, "B-LT", KeyMediaType.File, SignatureFile(), Certificate(), Now, Now.AddMinutes(1), null));
+            Second, SignatureFormat.CAdES, SignaturePackaging.Detached, "B-LT", KeyMediaType.File, SignatureFile(), Certificate(), Now, Now.AddMinutes(1), null, SignatureCheck.Server));
 
         var second = Sign(document, Second);
         Assert.Equal(first.Id, second.BaseSignatureId);
@@ -273,7 +273,7 @@ public sealed class DocumentTests
     }
 
     private static DocumentSignature Sign(Document document, Guid signer, SignatureFormat format = SignatureFormat.CAdES)
-        => document.AddSignature(signer, format, SignaturePackaging.Detached, "B-LT", KeyMediaType.File, SignatureFile(), Certificate(), Now, Now.AddSeconds(document.Signatures.Count), SignatureChain.IsCumulative(format) ? document.LatestSignature?.Id : null);
+        => document.AddSignature(signer, format, SignaturePackaging.Detached, "B-LT", KeyMediaType.File, SignatureFile(), Certificate(), Now, Now.AddSeconds(document.Signatures.Count), SignatureChain.IsCumulative(format) ? document.LatestSignature?.Id : null, SignatureCheck.Server);
 
     private static StoredFile DocumentFile() => new("order.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 1024, new string('a', 64), "documents/2026/10/" + new string('0', 32));
 

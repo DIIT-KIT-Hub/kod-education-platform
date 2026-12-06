@@ -9,7 +9,7 @@ public sealed class IitOptions
 {
     /// <summary>
     /// Gets or sets a value indicating whether signatures of the national algorithms are verified on the server; off —
-    /// they are kept and not counted.
+    /// they are refused (<c>signature_unverifiable</c>): the server never accepts a signature it did not verify.
     /// </summary>
     public bool Enabled { get; set; } = true;
 
@@ -25,10 +25,4 @@ public sealed class IitOptions
     /// trust list only; the server fills and clears them), relative to the content root or absolute.
     /// </summary>
     public string StorePath { get; set; } = "App_Data/iit";
-
-    /// <summary>
-    /// Gets or sets a value indicating whether the deployment must verify the national algorithms: the operator command
-    /// <c>check</c> fails while the library is off or does not start.
-    /// </summary>
-    public bool Required { get; set; } = true;
 }

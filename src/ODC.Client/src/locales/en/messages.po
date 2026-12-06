@@ -1674,6 +1674,10 @@ msgstr "Download"
 msgid "Завантажити {fileName}"
 msgstr "Download {fileName}"
 
+#: src/shared/signing/SigningWizard.tsx
+msgid "Завантажити підписаний файл"
+msgstr "Download the signed file"
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Завантажте файл, вкажіть реквізити та сформуйте маршрут підписання."
 msgstr "Upload a file, fill in the details and build the signing route."
@@ -2302,6 +2306,10 @@ msgid "Ключ і підпис"
 msgstr "Key and signature"
 
 #: src/features/signing/components/SigningInfo.tsx
+msgid "Ключ не покидає браузер"
+msgstr "The key never leaves the browser"
+
+#: src/features/signing/components/SigningInfo.tsx
 msgid "Ключі"
 msgstr "Keys"
 
@@ -2558,6 +2566,10 @@ msgstr "Only lowercase Latin letters, digits and “-”."
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Лише підрозділи організацій, структурою яких Ви керуєте."
 msgstr "Only units of organizations whose structure you manage."
+
+#: src/features/signing/components/SigningInfo.tsx
+msgid "Лише публічні запити"
+msgstr "Public requests only"
 
 #: src/shared/i18n/display.ts
 msgid "Любов"
@@ -3125,6 +3137,10 @@ msgstr "Not sent"
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Не налаштовано"
 msgstr "Not set up"
+
+#: src/shared/i18n/display.ts
+msgid "Не перевірено сервером: прийнято без криптографічної перевірки"
+msgstr "Not verified by the server: accepted without a cryptographic check"
 
 #: src/shared/i18n/display.ts
 msgid "Не подобається"
@@ -3880,6 +3896,10 @@ msgstr "The latest signed version contains a different document. Signing stopped
 msgid "Остання подія"
 msgstr "Latest event"
 
+#: src/features/signing/components/SigningInfo.tsx
+msgid "Офіційна бібліотека"
+msgstr "The official library"
+
 #: src/features/chats/components/MembersDialog.tsx
 #: src/shared/ui/DatePicker.tsx
 msgid "Очистити"
@@ -3986,10 +4006,6 @@ msgstr "The password has been reset. The user will get an e-mail with instructio
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Пароль, двофакторна автентифікація, резервні коди та входи на інших пристроях."
 msgstr "Password, two-factor authentication, recovery codes and sign-ins on other devices."
-
-#: src/shared/i18n/display.ts
-msgid "Перевірено лише бібліотекою в браузері підписувача"
-msgstr "Checked only by the library in the signer's browser"
 
 #: src/shared/i18n/display.ts
 msgid "Перевірено сервером: підпис, документ і кваліфікований сертифікат"

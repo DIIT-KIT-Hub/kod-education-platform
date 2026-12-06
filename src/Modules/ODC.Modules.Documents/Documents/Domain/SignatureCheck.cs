@@ -13,10 +13,9 @@ public enum SignatureCheck
     Server = 0,
 
     /// <summary>
-    /// Only the signing library of the trust service provider (IIT) in the signer's browser: a signature the server
-    /// could not verify (XAdES, a national algorithm while the server has no IIT library), accepted only where the
-    /// settings allow it (<c>Signing:Iit:Required</c> off). The server checked the certificate's data, usage,
-    /// qualification, owner and validity and that the file belongs to this document.
+    /// Not verified by the server: a signature an earlier version accepted with the check of the signer's browser
+    /// only (a development mode that no longer exists). No new signature gets it — the server refuses what it cannot
+    /// verify —, and the card shows it as not verified.
     /// </summary>
     Library = 1,
 }

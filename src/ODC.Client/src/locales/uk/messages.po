@@ -1674,6 +1674,10 @@ msgstr "Завантажити"
 msgid "Завантажити {fileName}"
 msgstr "Завантажити {fileName}"
 
+#: src/shared/signing/SigningWizard.tsx
+msgid "Завантажити підписаний файл"
+msgstr "Завантажити підписаний файл"
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Завантажте файл, вкажіть реквізити та сформуйте маршрут підписання."
 msgstr "Завантажте файл, вкажіть реквізити та сформуйте маршрут підписання."
@@ -2302,6 +2306,10 @@ msgid "Ключ і підпис"
 msgstr "Ключ і підпис"
 
 #: src/features/signing/components/SigningInfo.tsx
+msgid "Ключ не покидає браузер"
+msgstr "Ключ не покидає браузер"
+
+#: src/features/signing/components/SigningInfo.tsx
 msgid "Ключі"
 msgstr "Ключі"
 
@@ -2558,6 +2566,10 @@ msgstr "Лише малі латинські літери, цифри та «-»
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Лише підрозділи організацій, структурою яких Ви керуєте."
 msgstr "Лише підрозділи організацій, структурою яких Ви керуєте."
+
+#: src/features/signing/components/SigningInfo.tsx
+msgid "Лише публічні запити"
+msgstr "Лише публічні запити"
 
 #: src/shared/i18n/display.ts
 msgid "Любов"
@@ -3125,6 +3137,10 @@ msgstr "Не надіслано"
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Не налаштовано"
 msgstr "Не налаштовано"
+
+#: src/shared/i18n/display.ts
+msgid "Не перевірено сервером: прийнято без криптографічної перевірки"
+msgstr "Не перевірено сервером: прийнято без криптографічної перевірки"
 
 #: src/shared/i18n/display.ts
 msgid "Не подобається"
@@ -3880,6 +3896,10 @@ msgstr "Остання підписана версія містить інший
 msgid "Остання подія"
 msgstr "Остання подія"
 
+#: src/features/signing/components/SigningInfo.tsx
+msgid "Офіційна бібліотека"
+msgstr "Офіційна бібліотека"
+
 #: src/features/chats/components/MembersDialog.tsx
 #: src/shared/ui/DatePicker.tsx
 msgid "Очистити"
@@ -3986,10 +4006,6 @@ msgstr "Пароль скинуто. Користувач отримає лис�
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Пароль, двофакторна автентифікація, резервні коди та входи на інших пристроях."
 msgstr "Пароль, двофакторна автентифікація, резервні коди та входи на інших пристроях."
-
-#: src/shared/i18n/display.ts
-msgid "Перевірено лише бібліотекою в браузері підписувача"
-msgstr "Перевірено лише бібліотекою в браузері підписувача"
 
 #: src/shared/i18n/display.ts
 msgid "Перевірено сервером: підпис, документ і кваліфікований сертифікат"

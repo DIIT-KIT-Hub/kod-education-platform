@@ -1,7 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { BadgeCheck, Signature } from "lucide-react";
 import { SigningWizard } from "@/shared/signing/SigningWizard";
-import layout from "@/shared/styles/layout.module.css";
 import { Card } from "@/shared/ui/Card";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
@@ -40,12 +39,10 @@ export function SignFilesPage() {
                 subtitle={t`Накладіть кваліфікований електронний підпис на будь-який файл. Підпис створюється у Вашому браузері — файл і ключ нікуди не передаються.`}
             />
             <SigningTabs current="sign" />
-            <div className={layout.split}>
-                <Card>
-                    <SigningWizard target={{ kind: "files" }} active />
-                </Card>
-                <SigningInfo />
-            </div>
+            <Card>
+                <SigningWizard target={{ kind: "files" }} active />
+            </Card>
+            <SigningInfo />
         </>
     );
 }
@@ -63,12 +60,10 @@ export function VerifySignaturePage() {
                 subtitle={t`Перевірте підписаний файл: хто підписав, ким виданий сертифікат, час підпису та цілісність даних.`}
             />
             <SigningTabs current="verify" />
-            <div className={layout.split}>
-                <Card>
-                    <VerifyPanel />
-                </Card>
-                <SigningInfo />
-            </div>
+            <Card>
+                <VerifyPanel />
+            </Card>
+            <SigningInfo />
         </>
     );
 }

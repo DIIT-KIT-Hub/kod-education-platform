@@ -151,6 +151,12 @@ there is none, `GET login/pending` (password already set → the authenticator s
   the page; inline `Alert`s are for explanations and results that are content (an import report, a
   signature verification, a file the signing wizard refuses to sign: too large or another checksum). Import and export
   report their start and end with toasts. Field errors stay under their fields.
+- **The address bar shows only the section** (`app/router/sectionAddresses.ts`, installed before the router): an
+  entry the router writes for an address with a parameter gets the section as its URL (`/documents/42/edit` →
+  `/documents`, `/admin/users/42` → `/admin/users`) and the real location in `history.state.masked`, which React Router
+  reads back on a reload and on back / forward; the address a page was opened at (a link from an e-mail) is masked at
+  once, and a fragment link keeps the real location. Code that needs the real path reads the router's location, never
+  `window.location`; e2e specs use `placeOf` / `expectPlace` (`e2e/support/places.ts`).
 - List pages keep search, filters, sorting and paging in the history entry, not in the address bar: `useViewParams`
   (`shared/lib/viewParams.ts`, the `useSearchParams` API over `location.state.view`) survives reloads and back/forward
   and keeps the scroll position (typing a search or choosing a filter never jumps to the top; page links scroll up);

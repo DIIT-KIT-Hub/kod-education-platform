@@ -51,7 +51,7 @@
   "Оберіть фото.": "Choose a photo.",
   "Організацію не знайдено.": "Organization not found.",
   "Оберіть організацію: Ви не працюєте в жодній.": "Choose an organization: you do not work in any.",
-  "Організація з кодом «{0}» вже існує.": "An organization with the code \"{0}\" already exists.",
+  "Організація з кодом «{0}» вже існує.": "An organization with the code “{0}” already exists.",
   "Організація лишається на верхньому рівні, а підрозділ — у своїй організації: кожна організація має власну базу даних.": "An organization stays at the top level and a unit stays in its organization: every organization has a database of its own.",
   "База даних": "Database",
   "Журнал не знайдено.": "Trail not found.",

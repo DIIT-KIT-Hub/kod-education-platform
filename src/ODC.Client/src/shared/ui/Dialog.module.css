@@ -18,9 +18,12 @@
 .dialog[open] {
     animation: var(--ds-anim-scale-in);
 }
+/*
+ * The backdrop only darkens the page: a blur of the whole screen is repainted on every frame of the fade (and of any
+ * animation underneath), which dropped frames on machines without a strong GPU.
+ */
 .dialog::backdrop {
     background: var(--ds-color-overlay);
-    backdrop-filter: blur(4px);
     animation: var(--ds-anim-fade-in);
 }
 

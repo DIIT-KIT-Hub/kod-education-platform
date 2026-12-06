@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { accounts, callApi } from "./support/accounts";
 import { expect, signInPage, test } from "./support/fixtures";
+import { expectPlace, placeOf } from "./support/places";
 
 /**
  * A small valid PDF with one page (the server checks the first bytes against the extension).
@@ -107,7 +108,8 @@ async function createDocument(
     }
 
     await page.getByRole("button", { name: details.submit ? "Створити й надіслати на підпис" : "Зберегти чернетку" }).click();
-    await expect(page).toHaveURL(/\/documents\/[0-9a-f-]{36}$/);
+    await expectPlace(page, /\/documents\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(/\/documents$/);
     return names;
 }
 
@@ -128,7 +130,7 @@ test.describe.serial("documents", () => {
             submit: true,
             parallel: true,
         });
-        cardUrl = new URL(page.url()).pathname;
+        cardUrl = await placeOf(page);
 
         await expect(page.getByRole("heading", { name: title })).toBeVisible();
         await expect(page.getByText("На підписанні").first()).toBeVisible();
@@ -158,7 +160,7 @@ test.describe.serial("documents", () => {
         await expect(row).toBeVisible();
         await expect(row.getByText("Ваш підпис")).toBeVisible();
         await row.getByRole("link", { name: title }).click();
-        await expect(page).toHaveURL(new RegExp(`${cardUrl}$`));
+        await expectPlace(page, cardUrl);
         await expect(page.getByText("Документ очікує Вашого підпису")).toBeVisible();
 
         const [download] = await Promise.all([
@@ -225,7 +227,7 @@ test.describe.serial("documents", () => {
         await signInPage(page, accounts.clerk);
         const draft = `E2E Чернетка ${suffix}`;
         await createDocument(page, { title: draft, signers: [accounts.engineer], submit: false });
-        const draftUrl = new URL(page.url()).pathname;
+        const draftUrl = await placeOf(page);
         await expect(page.getByText("Чернетка").first()).toBeVisible();
 
         // Edit: another title and one more signer.
@@ -237,7 +239,7 @@ test.describe.serial("documents", () => {
         await page.getByPlaceholder("Прізвище, ім'я або e-mail").fill(accounts.deputy);
         await page.getByRole("button", { name: new RegExp(name) }).click();
         await page.getByRole("button", { name: "Зберегти зміни" }).click();
-        await expect(page).toHaveURL(new RegExp(`${draftUrl}$`));
+        await expectPlace(page, draftUrl);
         await expect(page.getByRole("heading", { name: renamed })).toBeVisible();
         await expect(page.getByText(name).first()).toBeVisible();
 

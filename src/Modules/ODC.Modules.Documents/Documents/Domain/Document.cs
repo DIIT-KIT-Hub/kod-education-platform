@@ -417,7 +417,7 @@ public sealed class Document : AuditableEntity
         DateTimeOffset signedAt,
         DateTimeOffset moment,
         Guid? baseSignatureId,
-        SignatureCheck check = SignatureCheck.Server)
+        SignatureCheck check)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(certificate);

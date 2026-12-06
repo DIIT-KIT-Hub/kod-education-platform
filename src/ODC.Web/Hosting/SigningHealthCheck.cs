@@ -1,0 +1,75 @@
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using ODC.Platform.Shared.Signatures;
+
+namespace ODC.Web.Hosting;
+
+/// <summary>
+/// The readiness of the server-side verification of signatures (<c>/health/ready</c>): degraded while the IIT library
+/// for the national algorithms does not start or has no CA certificates of the trust list — every signature of a
+/// national algorithm is refused then. The first check starts the library; the answer is kept for a minute so the
+/// probes never wait on the library's lock. Why it does not work is in the log.
+/// </summary>
+/// <param name="national">The verifier of the national algorithms.</param>
+/// <param name="timeProvider">The clock.</param>
+/// <param name="logger">The logger.</param>
+internal sealed partial class SigningHealthCheck(INationalSignatures national, TimeProvider timeProvider, ILogger<SigningHealthCheck> logger) : IHealthCheck
+{
+    /// <summary>
+    /// How long an answer is kept.
+    /// </summary>
+    private static readonly TimeSpan Keep = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// Guards the kept answer.
+    /// </summary>
+    private readonly Lock _gate = new();
+
+    /// <summary>
+    /// The kept answer and when it was taken.
+    /// </summary>
+    private (NationalSignatureState State, DateTimeOffset At)? _last;
+
+    /// <inheritdoc />
+    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
+    {
+        var state = await Task.Run(Describe, cancellationToken);
+        return state.Ready ? HealthCheckResult.Healthy() : HealthCheckResult.Degraded("The verification of national signatures does not work.");
+    }
+
+    /// <summary>
+    /// Logs that the verification of the national algorithms does not work.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="detail">Why.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The server cannot verify signatures of the national algorithms: {Detail}")]
+    private static partial void LogNotReady(ILogger logger, string detail);
+
+    /// <summary>
+    /// The state of the verifier, kept for a minute.
+    /// </summary>
+    /// <returns>The state.</returns>
+    private NationalSignatureState Describe()
+    {
+        var now = timeProvider.GetUtcNow();
+        lock (_gate)
+        {
+            if (_last is { } last && now - last.At < Keep)
+            {
+                return last.State;
+            }
+        }
+
+        var state = national.Describe();
+        if (!state.Ready)
+        {
+            LogNotReady(logger, state.Detail);
+        }
+
+        lock (_gate)
+        {
+            _last = (state, now);
+        }
+
+        return state;
+    }
+}

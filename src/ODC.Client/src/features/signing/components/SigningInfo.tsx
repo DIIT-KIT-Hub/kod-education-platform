@@ -1,56 +1,81 @@
 import { useLingui } from "@lingui/react/macro";
-import { Lock, Network, ShieldCheck, type LucideIcon } from "lucide-react";
-import layout from "@/shared/styles/layout.module.css";
+import { Building2, FileKey2, FileSignature, Layers, Lock, Network, ShieldCheck, type LucideIcon } from "lucide-react";
 import { Alert } from "@/shared/ui/Alert";
-import { Card } from "@/shared/ui/Card";
-import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { Icon } from "@/shared/ui/Icon";
-import { List } from "@/shared/ui/List";
 import styles from "./SigningInfo.module.css";
 
 /**
- * A line of the security card.
- * @param props The icon and the text.
- * @returns The line.
+ * Props of {@link Tile}.
  */
-function Point({ icon, children }: { readonly icon: LucideIcon; readonly children: string }) {
+interface TileProps {
+    /** The icon in the badge. */
+    readonly icon: LucideIcon;
+    /** The heading. */
+    readonly title: string;
+    /** The text. */
+    readonly children: string;
+}
+
+/**
+ * A tile: an icon badge, a heading and a short text.
+ * @param props The props.
+ * @returns The tile.
+ */
+function Tile({ icon, title, children }: TileProps) {
     return (
-        <li className={styles.point}>
-            <Icon icon={icon} />
-            <span>{children}</span>
+        <li className={styles.tile}>
+            <span className={styles.badge} aria-hidden="true">
+                <Icon icon={icon} />
+            </span>
+            <h3 className={styles.tileTitle}>{title}</h3>
+            <p className={styles.tileText}>{children}</p>
         </li>
     );
 }
 
 /**
- * What the signing tools support and how they keep the key safe.
- * @returns The cards.
+ * What the signing tools support and how they keep the key safe: two rows of tiles under the tool.
+ * @returns The sections.
  */
 export function SigningInfo() {
     const { t } = useLingui();
     return (
-        <div className={[layout.stack, layout.stagger].join(" ")}>
-            <Card title={t`Що підтримується`} variant="muted">
-                <DescriptionList
-                    items={[
-                        [t`Ключі`, t`Файлові: Key-6.dat, *.pfx / *.p12, *.pk8, *.jks (ПриватБанк), *.zs2 — усіх кваліфікованих надавачів`],
-                        [t`Формати`, t`CAdES (зовнішній і внутрішній), XAdES, PAdES (PDF), ASiC-S, ASiC-E`],
-                        [t`Рівні`, t`B-B (базовий), B-T (з позначкою часу), B-LT (з даними перевірки), B-LTA (архівний)`],
-                        [t`Надавачі`, t`«Дія», ДПС, ПриватБанк, monobank, Вчасно, DepositSign та інші з переліку ЦЗО`],
-                    ]}
-                />
-            </Card>
-            <Card title={t`Безпека`}>
-                <List>
-                    <Point
-                        icon={Lock}
-                    >{t`Ключ і пароль обробляються лише у Вашому браузері (Web Worker) і ніколи не надсилаються на сервер.`}</Point>
-                    <Point icon={ShieldCheck}>{t`Використовується офіційна бібліотека ІІТ «Користувач ЦСК» (EUSignCP-JS).`}</Point>
-                    <Point
-                        icon={Network}
-                    >{t`До серверів надавачів передаються лише публічні запити: перевірка статусу сертифіката та позначка часу.`}</Point>
-                </List>
-            </Card>
+        <div className={styles.info}>
+            <section className={styles.section} aria-labelledby="signing-support">
+                <h2 id="signing-support" className={styles.heading}>
+                    {t`Що підтримується`}
+                </h2>
+                <ul className={styles.tiles}>
+                    <Tile icon={FileKey2} title={t`Ключі`}>
+                        {t`Файлові: Key-6.dat, *.pfx / *.p12, *.pk8, *.jks (ПриватБанк), *.zs2 — усіх кваліфікованих надавачів`}
+                    </Tile>
+                    <Tile icon={FileSignature} title={t`Формати`}>
+                        {t`CAdES (зовнішній і внутрішній), XAdES, PAdES (PDF), ASiC-S, ASiC-E`}
+                    </Tile>
+                    <Tile icon={Layers} title={t`Рівні`}>
+                        {t`B-B (базовий), B-T (з позначкою часу), B-LT (з даними перевірки), B-LTA (архівний)`}
+                    </Tile>
+                    <Tile icon={Building2} title={t`Надавачі`}>
+                        {t`«Дія», ДПС, ПриватБанк, monobank, Вчасно, DepositSign та інші з переліку ЦЗО`}
+                    </Tile>
+                </ul>
+            </section>
+            <section className={styles.section} aria-labelledby="signing-security">
+                <h2 id="signing-security" className={styles.heading}>
+                    {t`Безпека`}
+                </h2>
+                <ul className={[styles.tiles, styles.security].join(" ")}>
+                    <Tile icon={Lock} title={t`Ключ не покидає браузер`}>
+                        {t`Ключ і пароль обробляються лише у Вашому браузері (Web Worker) і ніколи не надсилаються на сервер.`}
+                    </Tile>
+                    <Tile icon={ShieldCheck} title={t`Офіційна бібліотека`}>
+                        {t`Використовується офіційна бібліотека ІІТ «Користувач ЦСК» (EUSignCP-JS).`}
+                    </Tile>
+                    <Tile icon={Network} title={t`Лише публічні запити`}>
+                        {t`До серверів надавачів передаються лише публічні запити: перевірка статусу сертифіката та позначка часу.`}
+                    </Tile>
+                </ul>
+            </section>
             <Alert tone="outline" title={t`Апаратні та хмарні ключі`}>
                 {t`Поточна версія бібліотеки підтримує лише файлові ключі. Токени (Алмаз-1К, Кристал-1), хмарні ключі та «Дія.Підпис» потребують окремих компонентів надавачів — підключіть їх, коли вони знадобляться Вашій організації.`}
             </Alert>

@@ -606,8 +606,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   the bundle are anchors, plus `Signing:AdditionalTrustAnchors`; OCSP/CRL when `Signing:CheckRevocation`); the
   national algorithms (ДСТУ 4145, ГОСТ 34.311, ДСТУ 7564) by the IIT native library on the server
   (`IitSignatureVerifier`, `Signing:Iit:*`). What the server cannot verify (XAdES, a national algorithm without the
-  library) is refused with 503 `signature_unverifiable` while `Signing:Iit:Required` (production default), else
-  stored as `SignatureCheck.Library` (development); the card shows who checked each signature. Error codes:
+  library) is refused with 503 `signature_unverifiable` in every environment (there is no mode that keeps a
+  signature only the browser checked; `SignatureCheck.Library` marks only signatures an earlier version accepted, and
+  the card shows them as not verified); `/health/ready` is degraded while the IIT library does not work. Error codes:
   `signature_unreadable`, `signature_signers`, `signature_chain`, `signature_document_mismatch`, `signature_invalid`,
   `signature_time`, `certificate_usage`, `certificate_not_qualified`, `certificate_other_person`,
   `certificate_expired`, `certificate_untrusted`, `certificate_revoked`, `certificate_status_unknown`.

@@ -31,7 +31,7 @@ As with the unit tests, a failed build keeps the old DLL and `--no-build` runs t
 - Settings: environment Development (Data Protection keys may stay unencrypted off Windows), `Seed:DemoData=true` with a
   random `Seed:DemoPassword`, no breached-password check, no trust list download, no activation padding. Nothing calls
   the internet. `Authority` (`Clients/TestAuthority`) is a test CA the host trusts (`Signing:AdditionalTrustAnchors`,
-  no revocation check, `Signing:Iit:Required=true`): it issues qualified certificates for signing documents.
+  no revocation check): it issues qualified certificates for signing documents.
 - One host and one database for all tests (`[Collection(IntegrationCollection.Name)]`, classes run one after another).
   Tests create what they look at and never rely on totals or on a clean database.
 - `TestClock` replaces `TimeProvider`: real time plus an offset that `Advance` moves forward (token lifetimes, idle

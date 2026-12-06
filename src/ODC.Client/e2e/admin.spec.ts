@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { accounts, callApi } from "./support/accounts";
 import { choose, mailTo, search } from "./support/admin-helpers";
 import { expect, signInPage, test } from "./support/fixtures";
+import { expectPlace } from "./support/places";
 import { codeFromMail } from "./support/mail";
 
 /**
@@ -28,7 +29,9 @@ test.describe("administration", () => {
         const created = Date.now();
         await page.getByRole("button", { name: "Створити обліковий запис" }).click();
         await expect(page.getByText("Обліковий запис створено.")).toBeVisible();
-        await expect(page).toHaveURL(/\/admin\/users\/[0-9a-f-]{36}$/);
+        await expectPlace(page, /\/admin\/users\/[0-9a-f-]{36}$/);
+        // The address bar shows only the section, never the person's identifier.
+        await expect(page).toHaveURL(/\/admin\/users$/);
         await expect(page.getByText("Очікує активації")).toBeVisible();
 
         // The invitation lands in the mailbox.

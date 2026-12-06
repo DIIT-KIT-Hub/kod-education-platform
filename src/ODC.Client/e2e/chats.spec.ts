@@ -3,6 +3,7 @@ import { statSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 import { accounts, squarePng } from "./support/accounts";
 import { expect, signInPage, test } from "./support/fixtures";
+import { expectPlace, placeOf } from "./support/places";
 
 /**
  * The message list of the open conversation.
@@ -56,7 +57,7 @@ async function startChat(page: Page, searches: readonly string[], title?: string
     }
 
     await dialog.getByRole("button", { name: searches.length > 1 ? "Створити груповий чат" : "Почати чат" }).click();
-    await expect(page).toHaveURL(/\/chats\/[0-9a-f-]{36}$/);
+    await expectPlace(page, /\/chats\/[0-9a-f-]{36}$/);
 }
 
 /**
@@ -112,7 +113,7 @@ test.describe.serial("chats", () => {
         const other = await pageAs(accounts.hrFund);
         await page.goto("/chats");
         await startChat(page, [accounts.hrFund]);
-        await other.goto(`/o/ORG${new URL(page.url()).pathname}`);
+        await other.goto(`/o/ORG${await placeOf(page)}`);
         await expect(log(other)).toBeVisible();
 
         const caption = `Файли ${suffix}`;
@@ -148,7 +149,7 @@ test.describe.serial("chats", () => {
         const other = await pageAs(accounts.hrFund);
         await page.goto("/chats");
         await startChat(page, [accounts.hrFund]);
-        await other.goto(`/o/ORG${new URL(page.url()).pathname}`);
+        await other.goto(`/o/ORG${await placeOf(page)}`);
         await expect(log(other)).toBeVisible();
 
         const original = `Початковий текст ${suffix}`;

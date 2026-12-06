@@ -20,7 +20,8 @@ public interface INationalSignatures
     NationalSignatureResult Verify(byte[] signature, byte[] document, X509Certificate2 signer);
 
     /// <summary>
-    /// Tells whether the verifier works and whether the settings require it (the environment check).
+    /// Tells whether the verifier works (the readiness check: the signatures of the national algorithms are refused
+    /// while it does not).
     /// </summary>
     /// <returns>The state.</returns>
     NationalSignatureState Describe();

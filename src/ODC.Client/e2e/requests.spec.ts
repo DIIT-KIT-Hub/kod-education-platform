@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { accounts, callApi } from "./support/accounts";
 import { choose, search } from "./support/admin-helpers";
 import { expect, signInPage, test } from "./support/fixtures";
+import { expectPlace, placeOf } from "./support/places";
 
 /**
  * Requests to the support: an author submits one with a file, a handler answers and classifies it, the author sees the
@@ -29,8 +30,8 @@ test.describe("requests", () => {
             });
             await expect(page.getByText(`e2e-${suffix}.txt`)).toBeVisible();
             await page.getByRole("button", { name: "Надіслати звернення" }).click();
-            await expect(page).toHaveURL(/\/requests\/[0-9a-f-]{36}$/);
-            ticketId = /\/requests\/([0-9a-f-]{36})$/.exec(page.url())?.[1] ?? "";
+            await expectPlace(page, /\/requests\/[0-9a-f-]{36}$/);
+            ticketId = /\/requests\/([0-9a-f-]{36})$/.exec(await placeOf(page))?.[1] ?? "";
             await expect(page.getByRole("heading", { name: subject })).toBeVisible();
             await expect(page.getByText(description)).toBeVisible();
             await expect(page.getByText(`e2e-${suffix}.txt`)).toBeVisible();

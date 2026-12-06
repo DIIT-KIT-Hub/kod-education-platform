@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { apiUrl } from "@/shared/api/organization";
-import { BadgeCheck, Download, FileText, RefreshCw, Signature } from "lucide-react";
+import { BadgeCheck, Download, FileCheck2, FileText, RefreshCw, Signature } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { api } from "@/shared/api/client";
 import { toFormData } from "@/shared/api/formData";
@@ -438,8 +438,12 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
 
     if (filesResult) {
         return (
-            <SigningResult title={t`Файл підписано`} text={filesResult.summary}>
-                <DownloadButton bytes={filesResult.signed.signature} fileName={filesResult.fileName} />
+            <SigningResult title={t`Файл підписано`} text={filesResult.summary} fileName={filesResult.fileName}>
+                <DownloadButton
+                    bytes={filesResult.signed.signature}
+                    fileName={filesResult.fileName}
+                    label={t`Завантажити підписаний файл`}
+                />
                 <Button
                     variant="ghost"
                     icon={RefreshCw}
@@ -661,8 +665,13 @@ async function uploadSignature(
  * Props of {@link SigningResult}.
  */
 interface SigningResultProps {
+    /** The heading. */
     readonly title: string;
+    /** The line under it: the format, level and time. */
     readonly text: string;
+    /** The name of the signed file, when there is one to download. */
+    readonly fileName?: string;
+    /** The actions. */
     readonly children?: ReactNode;
 }
 
@@ -671,7 +680,7 @@ interface SigningResultProps {
  * @param props The props.
  * @returns The result.
  */
-export function SigningResult({ title, text, children }: SigningResultProps) {
+export function SigningResult({ title, text, fileName, children }: SigningResultProps) {
     return (
         <div className={styles.result} role="status">
             <span className={styles.resultIcon}>
@@ -679,6 +688,12 @@ export function SigningResult({ title, text, children }: SigningResultProps) {
             </span>
             <h3>{title}</h3>
             <p className={styles.resultText}>{text}</p>
+            {fileName && (
+                <p className={styles.resultFile}>
+                    <Icon icon={FileCheck2} />
+                    <span>{fileName}</span>
+                </p>
+            )}
             {children && <div className={styles.actions}>{children}</div>}
         </div>
     );
@@ -692,6 +707,8 @@ export interface DownloadButtonProps {
     readonly bytes: Uint8Array<ArrayBuffer>;
     /** The file name. */
     readonly fileName: string;
+    /** The button's text; by default "download" with the file name. */
+    readonly label?: string;
 }
 
 /**
@@ -700,12 +717,12 @@ export interface DownloadButtonProps {
  * @param props The props.
  * @returns The button.
  */
-export function DownloadButton({ bytes, fileName }: DownloadButtonProps) {
+export function DownloadButton({ bytes, fileName, label }: DownloadButtonProps) {
     const { t } = useLingui();
 
     return (
         <Button icon={Download} onClick={() => saveBlob(new Blob([bytes], { type: "application/octet-stream" }), fileName)}>
-            {t`Завантажити ${fileName}`}
+            {label ?? t`Завантажити ${fileName}`}
         </Button>
     );
 }

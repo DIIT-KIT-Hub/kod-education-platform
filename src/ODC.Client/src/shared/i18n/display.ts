@@ -143,7 +143,7 @@ export const annulmentReasonNames: Record<AnnulmentReason, MessageDescriptor> = 
  */
 export const signatureCheckNames: Record<SignatureCheck, MessageDescriptor> = {
     Server: msg`Перевірено сервером: підпис, документ і кваліфікований сертифікат`,
-    Library: msg`Перевірено лише бібліотекою в браузері підписувача`,
+    Library: msg`Не перевірено сервером: прийнято без криптографічної перевірки`,
 };
 
 /**
