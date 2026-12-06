@@ -507,14 +507,17 @@ dotnet ef migrations add <Name> --project src/ODC.Web --context OrganizationDbCo
 ```bash
 dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Release -p:SkipClientBuild=true
 dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Release -p:SkipClientBuild=true
-dotnet test tests/ODC.UnitTests -c Release --no-build          # ~705 тестів, ~3 хв
-dotnet test tests/ODC.IntegrationTests -c Release --no-build   # ~63 тести, ~4 хв
+dotnet test tests/ODC.UnitTests -c Release --no-build          # ~860 тестів, ~3 хв
+dotnet test tests/ODC.IntegrationTests -c Release --no-build   # ~74 тести, ~4 хв
 cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test
+cd src/ODC.Client && pnpm build && pnpm e2e:server   # окремий термінал: ізольований сервер на https://localhost:7181
+cd src/ODC.Client && pnpm e2e                        # Playwright: 30 сценаріїв у браузері, ~15 хв
 ```
 
 - Усі тести, що працюють з базою, юніт і інтеграційні, працюють на справжньому **PostgreSQL**. Сервер береться з `ODC_TEST_DATABASE` (рядок підключення) або з user-secrets `ODC.Web` (`ConnectionStrings:Database`); тести працюють лише у власних базах, тож дані розробника не зачіпаються: інтеграційні створюють `odc_it_*` і видаляють їх після себе, юніт-тести тримають між запусками пул баз `odc_tests_<n>` (`_org`) і перебудовують їх лише після зміни моделей (прибрати — видалити бази `odc_tests_*`). Обліковому запису потрібні `CREATEDB` і `CREATEROLE` (інтеграційні тести створюють бази й ролі організацій), тесту резервної копії — `pg_dump` / `pg_restore` (`ODC_TEST_PG_TOOLS` або найновіша встановлена версія PostgreSQL).
 - Без сервера ці тести локально пропускаються, а на сервері збірки (`CI=true`) — падають.
-- **CI** (`.github/workflows/ci.yml`; push у `develop`, pull request-и): збірка Release із заблокованими залежностями, перевірка, що моделі відповідають міграціям, модульні й інтеграційні тести на PostgreSQL 18 з мінімальним покриттям, вразливі пакети NuGet, перевірки й збірка клієнта з `pnpm audit`, CodeQL. Як робити зміни — `CONTRIBUTING.md`, безпека — `SECURITY.md` і `docs/threat-model.md`.
+- Наскрізні тести (`src/ODC.Client/e2e`) працюють із власною базою `<master>_e2e`, ключами, поштою й файлами в `e2e/.state`; `--fresh` починає з нуля (опис — `src/ODC.Client/CLAUDE.md`).
+- **CI** (`.github/workflows/ci.yml`; push у `develop`, pull request-и): збірка Release із заблокованими залежностями, перевірка, що моделі відповідають міграціям, модульні й інтеграційні тести на PostgreSQL 18 з мінімальним покриттям, вразливі пакети NuGet, перевірки й збірка клієнта з `pnpm audit` і мінімальним покриттям, наскрізні тести Playwright на зібраному клієнті й сервері, CodeQL. Як робити зміни — `CONTRIBUTING.md`, безпека — `SECURITY.md` і `docs/threat-model.md`.
 
 ### Налаштування (`appsettings.json`)
 

@@ -28,10 +28,10 @@ platform and six modules, each an assembly of its own, in one process. There are
 # from bin/Debug, which locks the Debug output. Warnings are errors (StyleCop + .NET analyzers).
 dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true 2>&1 | grep -E "error|warn" | sort -u
 
-# Tests (xUnit v3 on Microsoft Testing Platform; ~700 tests, ~1.5 minutes; every database test runs on PostgreSQL, see tests/ODC.UnitTests/CLAUDE.md)
+# Tests (xUnit v3 on Microsoft Testing Platform; ~860 tests, ~2.5 minutes; every database test runs on PostgreSQL, see tests/ODC.UnitTests/CLAUDE.md)
 dotnet test tests/ODC.UnitTests -c Lead --no-build
 
-# Integration tests: the whole app in memory on a throwaway PostgreSQL database, through HTTP (~63 tests, ~4 minutes)
+# Integration tests: the whole app in memory on a throwaway PostgreSQL database, through HTTP (~74 tests, ~4 minutes)
 dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true
 dotnet test tests/ODC.IntegrationTests -c Lead --no-build
 

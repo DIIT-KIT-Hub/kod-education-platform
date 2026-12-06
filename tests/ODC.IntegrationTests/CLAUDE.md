@@ -2,7 +2,7 @@
 
 The whole cabinet in memory (`WebApplicationFactory<Program>`: the real `Program`, migrations, seeding, middleware,
 endpoints, background services) on a throwaway PostgreSQL database, driven through HTTP like the React client: cookies,
-the antiforgery header, the password, the authenticator, the photo. xUnit v3 on Microsoft Testing Platform; ~63 tests,
+the antiforgery header, the password, the authenticator, the photo. xUnit v3 on Microsoft Testing Platform; ~74 tests,
 ~4 min (starting the host and hashing the demo passwords once, the isolation matrix, a second host in Production).
 
 ```bash
