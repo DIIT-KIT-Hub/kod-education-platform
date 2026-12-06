@@ -3,8 +3,8 @@
 Two kinds of projects (docs/ARCHITECTURE.md):
 
 - `ODC.Modules.<Module>` (6: Organizations, People, Identity, Communication, Documents, Notifications) — the
-  implementation of a module: `<Module>Module.cs` and its features (slices, `Domain/`, `Persistence/`, desks). The rules
-  of slices, entities and persistence are in `src/ODC.Web/CLAUDE.md`.
+  implementation of a module: `<Module>Module.cs` and its features (slices in `Commands/` and `Queries/`, `Dtos/`,
+  `Services/`, `Domain/`, `Persistence/`). The rules of slices, entities and persistence are in `src/ODC.Web/CLAUDE.md`.
 - `ODC.Modules.<Module>.Contracts` (one per module) — what other modules (and the host) may use of a module.
 
 Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communication.News.Discussion`,

@@ -157,6 +157,9 @@ there is none, `GET login/pending` (password already set → the authenticator s
 - Unit type icons are stored as Lucide names (`UnitType.Icons` on the server); the client maps them to components in
   `shared/lib/unitTypeIcons.ts` — add a new icon in both places. Module names: `moduleNames` in `shared/i18n/display.ts`;
   audit event names: `auditActionNames` (context `audit`).
+- The audit log's record of changes (`features/admin/components/AuditChanges`): a «Зміни (N)» button per entry opens a
+  dialog with a table per entity (field, before, after; changed fields first and marked); the server sends whole
+  entities, `null` for an empty value, `***` for a masked one. Entity states are `msg` descriptors with context `audit`.
 - After a language change, queries other than the auth context are invalidated: some data comes translated by the
   server (permission titles, role and unit type names).
 - **Signing** (`shared/signing`): `SigningClient` (typed worker client; worker messages are Ukrainian and translated

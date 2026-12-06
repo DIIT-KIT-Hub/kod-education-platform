@@ -44,7 +44,7 @@ internal sealed class RenameChatHandler(ChatRoom room)            // RenameChatH
 
 internal sealed class RenameChatEndpoint : IEndpoint              // RenameChatEndpoint.cs, found by MapApiEndpoints
 {
-    public void Map(IEndpointRouteBuilder api) => ChatRoom.MapChats(api).MapPut("{id:guid}/title", HandleAsync);
+    public void Map(IEndpointRouteBuilder api) => ChatService.MapChats(api).MapPut("{id:guid}/title", HandleAsync);
 
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         Guid id, ChatTitleRequest body, IRequestHandler<RenameChatCommand, Result> handler, CancellationToken ct)
