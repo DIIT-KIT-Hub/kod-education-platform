@@ -1,4 +1,3 @@
-using ODC.Modules.Communication.Chats;
 using ODC.Modules.Communication.Chats.Commands.AddChatMembers;
 using ODC.Modules.Communication.Chats.Commands.ClearChatHistory;
 using ODC.Modules.Communication.Chats.Commands.CreateGroupChat;
@@ -19,7 +18,7 @@ using ODC.Modules.Communication.Chats.Queries.GetChat;
 using ODC.Modules.Communication.Chats.Queries.GetChatMessages;
 using ODC.Modules.Communication.Chats.Queries.ListChats;
 using ODC.Modules.Communication.Chats.Queries.SearchChatPeople;
-using ODC.Modules.Communication.Contracts;
+using ODC.Modules.Communication.Contracts.Queries;
 using ODC.Platform.Shared.Domain.Reactions;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel;

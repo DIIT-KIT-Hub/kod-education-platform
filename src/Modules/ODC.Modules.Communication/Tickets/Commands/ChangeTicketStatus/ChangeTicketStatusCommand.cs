@@ -1,4 +1,4 @@
-using ODC.Modules.Communication.Contracts;
+using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Security;

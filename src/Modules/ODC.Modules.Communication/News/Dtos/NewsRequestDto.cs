@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using ODC.Modules.Communication.Contracts;
+using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.News.Domain;
 
 namespace ODC.Modules.Communication.News.Dtos;

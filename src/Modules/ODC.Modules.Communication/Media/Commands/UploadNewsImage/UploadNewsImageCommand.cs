@@ -1,4 +1,3 @@
-using ODC.Modules.Communication.Media.Dtos;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;

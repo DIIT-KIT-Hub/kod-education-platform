@@ -15,7 +15,6 @@ using ODC.Platform.Infrastructure.Identity.Authentication;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.Platform.Security;
-using ODC.Platform.Shared;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Localization;
 using ODC.Platform.Shared.Realtime;

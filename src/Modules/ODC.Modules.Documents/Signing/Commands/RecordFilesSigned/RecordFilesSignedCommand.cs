@@ -1,4 +1,4 @@
-using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;

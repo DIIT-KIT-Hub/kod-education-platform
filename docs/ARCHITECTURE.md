@@ -119,17 +119,29 @@ flowchart LR
 
 ## 6. Код усередині модуля: CQRS, імена, журнал, аудит
 
-Рішення — [ADR 0003](adr/0003-cqrs-layout-and-naming.md) і [ADR 0004](adr/0004-audit-change-record.md).
+Рішення — [ADR 0003](adr/0003-cqrs-layout-and-naming.md), [ADR 0004](adr/0004-audit-change-record.md) і
+[ADR 0005](adr/0005-folders-by-feature-and-kind.md).
 
 ```
-ODC.Modules.<Module>/<Feature>/
-  Commands/<UseCase>/<UseCase>Command.cs   record : ICommand<Result<…>> + [RequirePermission] / [NoPermission]
-                     <UseCase>Handler.cs   internal sealed class : IRequestHandler<…>
-                     <UseCase>Endpoint.cs  internal sealed class : IEndpoint (тіло запиту — …Dto)
-  Queries/<UseCase>/<UseCase>Query.cs, …Handler.cs, …Endpoint.cs
-  Dtos/<Name>Dto.cs                        усе, що читає чи віддає API або контракт
-  Services/<Feature>Service.cs             логіка, спільна для кількох обробників модуля
-  Domain/, Persistence/                    сутності й події, конфігурації EF Core
+ODC.Modules.<Module>/
+  <Module>Module.cs                        IModule: сервіси, дані, додаткові кінцеві точки
+  PublicApi/                               реалізації інтерфейсів контрактів (DocumentFacts, …)
+  <Feature>/                               і головна функція: Documents/Documents, Notifications/Notifications
+    Commands/<UseCase>/<UseCase>Command.cs record : ICommand<Result<…>> + [RequirePermission] / [NoPermission]
+                       <UseCase>Handler.cs internal sealed class : IRequestHandler<…>
+                       <UseCase>Endpoint.cs internal sealed class : IEndpoint
+                       <Name>Dto.cs        запит і відповідь, потрібні лише цьому сценарію
+    Queries/<UseCase>/…                    так само
+    Dtos/<Name>Dto.cs                      типи, спільні для кількох сценаріїв чи сервісу
+    Domain/                                сутності, значення, доменні події
+    Persistence/                           конфігурації EF Core, множини контекстів, засів
+    Services/                              логіка кількох обробників, інтерфейси, фонові служби
+    EventHandlers/                         реакції на події
+    Endpoints/                             кінцеві точки поза слайсами, групи маршрутів
+    Options/                               параметри
+    <SubFeature>/                          той самий устрій (News/Discussion, Auth/Activation)
+ODC.Modules.<Module>.Contracts/
+  Dtos/, Events/, Queries/, Services/      записи й переліки, інтеграційні події, запити, інтерфейси фактів
 ```
 
 - **Медіатор власний** (`ODC.Platform/Messaging`, як у LMS): обробник `IRequestHandler<TRequest, TResponse>`
@@ -168,6 +180,7 @@ ODC.Modules.<Module>/<Feature>/
 | `OutboxTests`, `OutboxDeliveryTests` | запис разом зі збереженням, доставка раз, повтор, мертве повідомлення, диспетчер у scope організації |
 | `IsolationMatrixTests`, `OrganizationLifecycleTests` | межі організацій (головна сітка безпеки, не змінювалася) |
 | `NamingConventionTests` | розкладка CQRS і імена: `…Command`/`…Query` у теці сценарію, `…Handler` поруч, `…Dto` для API, `Async` для задач |
+| `FolderLayoutTests` | простір імен = збірка + теки; корінь модуля — лише `<Module>Module.cs`, функції й `PublicApi`; у функції лише сценарії, теки одного виду й підфункції; контракти за видом; сутність у `Domain`, конфігурація в `Persistence`, реакція в `EventHandlers`, `IEndpoint` у сценарії, `…Options` в `Options`, `…Dto` у `Dtos` чи сценарії |
 | `RequestLoggingTests` | scope запиту, рівні за наслідком, код помилки, без тексту запиту |
 | `AuditChangesTests` | «до / після» для доданого, зміненого й видаленого, маскування секретів, обидві бази, тимчасові ключі |
 

@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
-using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.Modules.Communication.Tickets.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;

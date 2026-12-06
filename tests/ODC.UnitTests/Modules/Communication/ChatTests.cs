@@ -1,4 +1,4 @@
-using ODC.Modules.Communication.Chats;
+using ODC.Modules.Communication.Chats.Commands.PostChatMessage;
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Persistence;
 using ODC.Modules.People.Users.Commands.UpdateUser;

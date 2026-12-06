@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Modules.Communication.Contracts;
+using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Tickets.Commands.AssignTicket;
 using ODC.Modules.Communication.Tickets.Commands.ChangeTicketStatus;
 using ODC.Modules.Communication.Tickets.Commands.ClassifyTicket;
@@ -10,8 +10,8 @@ using ODC.Modules.Communication.Tickets.Persistence;
 using ODC.Modules.Communication.Tickets.Queries.DownloadTicketAttachment;
 using ODC.Modules.Communication.Tickets.Queries.GetTicket;
 using ODC.Modules.Communication.Tickets.Queries.ListTickets;
-using ODC.Modules.Notifications.Domain;
-using ODC.Modules.Notifications.Queries.CountUnreadNotifications;
+using ODC.Modules.Notifications.Notifications.Domain;
+using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel;
 

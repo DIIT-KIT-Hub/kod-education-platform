@@ -1,7 +1,8 @@
 using System.Net;
 using System.Text;
 using Microsoft.Extensions.Options;
-using ODC.Modules.Documents.Signing;
+using ODC.Modules.Documents.Signing.Options;
+using ODC.Modules.Documents.Signing.Services;
 
 namespace ODC.UnitTests.Modules.Documents;
 

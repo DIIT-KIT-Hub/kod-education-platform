@@ -1,5 +1,6 @@
 using System.Text;
-using ODC.Modules.People.Users;
+using ODC.Modules.People.Users.Dtos;
+using ODC.Modules.People.Users.Services;
 
 namespace ODC.UnitTests.Modules.People;
 

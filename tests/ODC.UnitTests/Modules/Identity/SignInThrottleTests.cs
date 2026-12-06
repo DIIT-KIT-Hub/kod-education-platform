@@ -1,5 +1,5 @@
-using ODC.Modules.Identity.Auth;
-using ODC.Platform.Shared;
+using ODC.Modules.Identity.Auth.Services;
+using ODC.Platform.Security;
 
 namespace ODC.UnitTests.Modules.Identity;
 

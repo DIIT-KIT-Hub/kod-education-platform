@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using ODC.Modules.Communication.Contracts;
+using ODC.Modules.Communication.Contracts.Dtos;
+using ODC.Modules.Communication.Contracts.Queries;
 using ODC.Modules.Communication.News.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;

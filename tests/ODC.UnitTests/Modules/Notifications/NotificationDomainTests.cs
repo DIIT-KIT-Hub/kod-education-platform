@@ -1,4 +1,4 @@
-using ODC.Modules.Notifications.Domain;
+using ODC.Modules.Notifications.Notifications.Domain;
 
 namespace ODC.UnitTests.Modules.Notifications;
 

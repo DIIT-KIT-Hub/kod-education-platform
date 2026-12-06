@@ -4,7 +4,8 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
-using ODC.Modules.Documents.Signing;
+using ODC.Modules.Documents.Signing.Options;
+using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Shared.Signatures;
 
 namespace ODC.UnitTests.Modules.Documents;

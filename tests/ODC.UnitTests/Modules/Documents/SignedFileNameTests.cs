@@ -1,4 +1,4 @@
-using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Documents.Domain;
 
 namespace ODC.UnitTests.Modules.Documents;
 

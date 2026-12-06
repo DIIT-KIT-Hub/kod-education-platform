@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using ODC.Modules.Identity.Auth.Dtos;
+using ODC.Modules.Identity.Auth.Queries.GetAuthContext;
 
 namespace ODC.IntegrationTests.Clients;
 

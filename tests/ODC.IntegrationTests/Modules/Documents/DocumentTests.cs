@@ -1,7 +1,9 @@
 using System.Net;
 using System.Text;
-using ODC.Modules.Documents.Domain;
-using ODC.Modules.Documents.Dtos;
+using ODC.Modules.Documents.Documents.Commands.RejectDocument;
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.SharedKernel.Models;
 using ODC.SharedKernel.Paging;
 

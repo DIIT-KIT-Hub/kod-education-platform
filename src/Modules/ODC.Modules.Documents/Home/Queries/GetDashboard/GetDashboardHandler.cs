@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Modules.Communication.Contracts;
-using ODC.Modules.Documents.Domain;
-using ODC.Modules.Documents.Dtos;
-using ODC.Modules.Documents.Home.Dtos;
-using ODC.Modules.Documents.Persistence;
-using ODC.Modules.Documents.Queries.ListDocuments;
+using ODC.Modules.Communication.Contracts.Dtos;
+using ODC.Modules.Communication.Contracts.Queries;
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.Platform.Messaging;

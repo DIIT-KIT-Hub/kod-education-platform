@@ -108,7 +108,9 @@ Write tool and run them with `node`. `/tmp` in Git Bash is not visible to Window
 The server is a **modular monolith** (docs/ARCHITECTURE.md, ADR 0001 and 0002): one process, six modules — business
 capabilities, each an assembly of its own with a contracts assembly —, the platform and the host. Inside every project
 the code is organized by feature (vertical slices with CQRS): a use case is a folder `Commands/<UseCase>/` or
-`Queries/<UseCase>/` with its request, handler and minimal API endpoint, a file each, and a feature folder holds its slices, contracts, entities and EF Core configurations. The client is sliced by
+`Queries/<UseCase>/` with its request, handler and minimal API endpoint, a file each (and the DTOs only it uses), and a
+feature folder holds nothing but slices, folders of one kind (`Dtos`, `Domain`, `Persistence`, `Services`,
+`EventHandlers`, `Endpoints`, `Options`) and sub-features (ADR 0005, `FolderLayoutTests`). The client is sliced by
 feature the same way. Details and rules: `src/ODC.Web/CLAUDE.md` and the guide of each project.
 
 ```
@@ -124,10 +126,11 @@ src/ODC.Platform        Messaging (our own mediator: IRequestHandler<,> injected
                         transactional outbox). Knows no module.
 src/Modules/ODC.Modules.<Module>   Organizations, People (structure, users, roles, audit log), Identity (sign-in,
                         activation, profile), Documents (documents, signatures, signing relay, trust list, home page),
-                        Communication (chats, news + discussion, requests, news images), Notifications. Slices, Domain/
-                        (entities and events), Persistence/ (configurations). References the platform and contracts.
-src/Modules/ODC.Modules.<Module>.Contracts   What other modules may use: fact interfaces, requests, records,
-                        integration events. References only the shared kernel.
+                        Communication (chats, news + discussion, requests, news images), Notifications. The root holds
+                        <Module>Module.cs, feature folders (the main one too: Documents/Documents) and PublicApi/ (the
+                        implementations of its contracts). References the platform and contracts.
+src/Modules/ODC.Modules.<Module>.Contracts   What other modules may use, by kind: Dtos/, Events/ (integration
+                        events), Queries/, Services/ (fact interfaces). References only the shared kernel.
 src/ODC.Web             The host: Program, Hosting (DI, pipeline, SPA hosting, logging), Realtime (SignalR hub),
                         Composition (ApplicationModules), the migrations of both databases.
 src/ODC.Client          React SPA at / (see "React client").
@@ -406,7 +409,7 @@ removes the password and changes the security stamp; the authenticator stays and
 Invitations / reset notices: `AccountEmails` (`Shared/Email`), sent by the user administration slices (`UserDirectory`) when
 e-mail is configured.
 
-- Flow (`AccountActivationService` in `ODC.Modules.Identity/Auth/Activation`, slices `StartActivation`, `VerifyActivationCode`,
+- Flow (`AccountActivationService` in `ODC.Modules.Identity/Auth/Activation/Services`, slices `StartActivation`, `VerifyActivationCode`,
   `SetActivationPassword` at `/api/v1/auth/activation`, client `features/auth/pages/ActivationPage.tsx` at `/account/activate`):
   `POST` e-mail → a 6-digit code by e-mail → `POST /code` → `POST /password` (Identity validators, `EmailConfirmed`)
   → `PasswordSignInAsync` opens the usual 2FA step (`login/authenticator` enrolment or `login/two-factor`) → photo.
@@ -514,7 +517,7 @@ e-mail is configured.
   requests: `TicketMail` (a reaction to the domain event `TicketSubmitted`) writes to every `tickets.manage` holder
   except the author.
 - **Notifications** (`Notification`, module Notifications, client `features/notifications`): other modules never call
-  them. They raise events and `ODC.Modules.Notifications/Reactions` turns them into notifications through the
+  them. They raise events and `ODC.Modules.Notifications/Notifications/EventHandlers` turns them into notifications through the
   internal `INotifier` (`NotifyAsync(draft, recipients)`: saves separately, skips the actor and inactive accounts, logs
   failures instead of throwing) after the request succeeded; `ItemSeen` (document/ticket opened, chat read to the end
   or gone) marks the user's notifications about it read. `Collect` folds chat

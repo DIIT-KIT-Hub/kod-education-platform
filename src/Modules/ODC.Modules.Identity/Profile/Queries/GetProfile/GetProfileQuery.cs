@@ -1,4 +1,3 @@
-using ODC.Modules.Identity.Profile.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Security;

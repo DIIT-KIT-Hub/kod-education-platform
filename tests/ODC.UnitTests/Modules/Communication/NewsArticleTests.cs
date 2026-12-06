@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Modules.Communication.Contracts;
+using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Media.Commands.UploadNewsImage;
-using ODC.Modules.Communication.News;
 using ODC.Modules.Communication.News.Commands.CreateNewsArticle;
 using ODC.Modules.Communication.News.Commands.DeleteNewsArticle;
 using ODC.Modules.Communication.News.Commands.UpdateNewsArticle;
 using ODC.Modules.Communication.News.Discussion.Commands.CommentOnNews;
+using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Communication.News.Persistence;
 using ODC.Modules.Communication.News.Queries.GetNewsArticle;
 using ODC.Platform.Shared.Domain.Audit;

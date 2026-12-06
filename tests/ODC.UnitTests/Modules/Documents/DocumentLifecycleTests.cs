@@ -1,11 +1,11 @@
-using ODC.Modules.Documents.Commands.ChangeDocumentStatus;
-using ODC.Modules.Documents.Commands.CreateDocument;
-using ODC.Modules.Documents.Commands.DeleteDocument;
-using ODC.Modules.Documents.Commands.UpdateDocument;
-using ODC.Modules.Documents.Domain;
-using ODC.Modules.Documents.Persistence;
-using ODC.Modules.Documents.Queries.GetDocumentForEdit;
-using ODC.Modules.Notifications.Domain;
+using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
+using ODC.Modules.Documents.Documents.Commands.CreateDocument;
+using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
+using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
+using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.SharedKernel;
 

@@ -1,11 +1,14 @@
 using System.Net;
 using System.Text.Json;
+using ODC.Modules.Communication.Chats.Commands.OpenDirectChat;
 using ODC.Modules.Communication.Chats.Dtos;
-using ODC.Modules.Communication.Contracts;
-using ODC.Modules.Communication.Media.Dtos;
-using ODC.Modules.Documents.Home.Dtos;
-using ODC.Modules.Notifications.Dtos;
-using ODC.Modules.People.Audit.Dtos;
+using ODC.Modules.Communication.Chats.Queries.ListChats;
+using ODC.Modules.Communication.Contracts.Dtos;
+using ODC.Modules.Communication.Media.Commands.UploadNewsImage;
+using ODC.Modules.Documents.Home.Queries.GetDashboard;
+using ODC.Modules.Notifications.Notifications.Dtos;
+using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
+using ODC.Modules.People.Audit.Queries.ListAuditEntries;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.SharedKernel.Models;
 using ODC.SharedKernel.Paging;
@@ -33,7 +36,7 @@ public sealed class CrossOrganizationTests(OdcApplication app)
 
         // The administrator works in the first organization (a member there) and uses the platform's powers in the fund.
         Assert.Equal(OrganizationAccess.Member, (await admin.RefreshContextAsync()).Organization?.Access);
-        var fund = await admin.GetAsync<ODC.Modules.Identity.Auth.Dtos.AuthContextResponseDto>("/o/FUND/api/v1/auth/context");
+        var fund = await admin.GetAsync<ODC.Modules.Identity.Auth.Queries.GetAuthContext.AuthContextResponseDto>("/o/FUND/api/v1/auth/context");
         Assert.Equal("FUND", fund.Organization?.Code);
         Assert.Equal(OrganizationAccess.Platform, fund.Organization?.Access);
         Assert.Contains(fund.Organizations, o => o.Code == "ORG" && o.Access == OrganizationAccess.Member);

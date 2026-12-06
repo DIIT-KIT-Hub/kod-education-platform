@@ -1,4 +1,4 @@
-using ODC.Modules.People.Users;
+using ODC.Modules.People.Users.Services;
 using ODC.Platform.Modules;
 
 namespace ODC.Modules.People;

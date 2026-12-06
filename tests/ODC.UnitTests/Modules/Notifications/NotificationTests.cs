@@ -1,12 +1,12 @@
-using ODC.Modules.Communication.Chats;
+using ODC.Modules.Communication.Chats.Commands.PostChatMessage;
 using ODC.Modules.Communication.News.Discussion.Commands.CommentOnNews;
-using ODC.Modules.Notifications.Commands.DeleteNotification;
-using ODC.Modules.Notifications.Commands.DeleteReadNotifications;
-using ODC.Modules.Notifications.Commands.MarkAllNotificationsRead;
-using ODC.Modules.Notifications.Commands.MarkNotificationRead;
-using ODC.Modules.Notifications.Domain;
-using ODC.Modules.Notifications.Queries.CountUnreadNotifications;
-using ODC.Modules.Notifications.Queries.ListNotifications;
+using ODC.Modules.Notifications.Notifications.Commands.DeleteNotification;
+using ODC.Modules.Notifications.Notifications.Commands.DeleteReadNotifications;
+using ODC.Modules.Notifications.Notifications.Commands.MarkAllNotificationsRead;
+using ODC.Modules.Notifications.Notifications.Commands.MarkNotificationRead;
+using ODC.Modules.Notifications.Notifications.Domain;
+using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
+using ODC.Modules.Notifications.Notifications.Queries.ListNotifications;
 using ODC.SharedKernel;
 
 namespace ODC.UnitTests.Modules.Notifications;

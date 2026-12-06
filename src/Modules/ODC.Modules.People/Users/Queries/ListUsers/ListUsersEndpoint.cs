@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using ODC.Modules.People.Contracts;
+using ODC.Modules.People.Contracts.Queries;
 using ODC.Modules.People.Roles.Dtos;
 using ODC.Modules.People.Roles.Queries.ListRoleOptions;
-using ODC.Modules.People.Users.Dtos;
+using ODC.Modules.People.Users.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;

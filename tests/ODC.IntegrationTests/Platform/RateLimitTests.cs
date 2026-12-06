@@ -1,7 +1,7 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using ODC.Modules.Identity.Auth.Dtos;
+using ODC.Modules.Identity.Auth.Commands.SignIn;
 using ODC.Platform.Security;
 
 namespace ODC.IntegrationTests.Platform;

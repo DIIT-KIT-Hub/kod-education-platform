@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using ODC.Modules.People.Users;
 using ODC.Modules.People.Users.Commands.ResetUserAuthenticator;
 using ODC.Modules.People.Users.Commands.RevokeUserSessions;
 using ODC.Modules.People.Users.Commands.SendUserInvitation;

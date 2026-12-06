@@ -1,4 +1,3 @@
-using ODC.Modules.Communication.Chats.Dtos;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Security;

@@ -1,4 +1,5 @@
 using System.Net;
+using ODC.Modules.Identity.Auth.Commands.SignIn;
 using ODC.Modules.Identity.Auth.Dtos;
 
 namespace ODC.IntegrationTests.Modules.Identity;

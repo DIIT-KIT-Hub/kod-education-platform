@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using ODC.Modules.Identity.Auth.Dtos;
+using ODC.Modules.Identity.Auth.Services;
 using ODC.Platform.Infrastructure.Identity;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;

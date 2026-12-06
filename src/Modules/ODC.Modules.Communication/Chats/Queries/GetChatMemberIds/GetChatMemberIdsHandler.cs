@@ -1,5 +1,5 @@
 using ODC.Modules.Communication.Chats.Services;
-using ODC.Modules.Communication.Contracts;
+using ODC.Modules.Communication.Contracts.Queries;
 using ODC.Platform.Messaging;
 
 namespace ODC.Modules.Communication.Chats.Queries.GetChatMemberIds;

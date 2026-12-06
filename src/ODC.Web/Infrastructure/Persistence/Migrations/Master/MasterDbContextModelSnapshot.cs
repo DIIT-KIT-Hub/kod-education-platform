@@ -353,7 +353,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ticket_messages");
             });
 
-        modelBuilder.Entity("ODC.Modules.Identity.Auth.Activation.ActivationChallenge", b =>
+        modelBuilder.Entity("ODC.Modules.Identity.Auth.Activation.Domain.ActivationChallenge", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -1278,7 +1278,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Author");
             });
 
-        modelBuilder.Entity("ODC.Modules.Identity.Auth.Activation.ActivationChallenge", b =>
+        modelBuilder.Entity("ODC.Modules.Identity.Auth.Activation.Domain.ActivationChallenge", b =>
             {
                 b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
                     .WithMany()

@@ -3,7 +3,7 @@ using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Persistence;
 using ODC.Modules.Communication.Chats.Services;
-using ODC.Modules.Communication.Contracts;
+using ODC.Modules.Communication.Contracts.Events;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;

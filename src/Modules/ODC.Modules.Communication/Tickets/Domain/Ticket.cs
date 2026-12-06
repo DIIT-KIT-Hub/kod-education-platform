@@ -1,4 +1,5 @@
-using ODC.Modules.Communication.Contracts;
+using ODC.Modules.Communication.Contracts.Dtos;
+using ODC.Modules.Communication.Contracts.Events;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Localization;

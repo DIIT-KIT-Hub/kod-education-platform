@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Modules.People.Users;
 using ODC.Modules.People.Users.Commands.ImportUsers;
+using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel;
 

@@ -1,4 +1,3 @@
-using ODC.Modules.People.Roles.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;

@@ -3,12 +3,34 @@
 Two kinds of projects (docs/ARCHITECTURE.md):
 
 - `ODC.Modules.<Module>` (6: Organizations, People, Identity, Communication, Documents, Notifications) — the
-  implementation of a module: `<Module>Module.cs` and its features (slices in `Commands/` and `Queries/`, `Dtos/`,
-  `Services/`, `Domain/`, `Persistence/`). The rules of slices, entities and persistence are in `src/ODC.Web/CLAUDE.md`.
+  implementation of a module: `<Module>Module.cs`, its feature folders and `PublicApi/` (below). The rules of slices,
+  entities and persistence are in `src/ODC.Web/CLAUDE.md`.
 - `ODC.Modules.<Module>.Contracts` (one per module) — what other modules (and the host) may use of a module.
 
-Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communication.News.Discussion`,
-`ODC.Modules.Documents.Contracts`).
+Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communication.News.Discussion.Services`,
+`ODC.Modules.Documents.Contracts.Events`).
+
+## Folders (ADR 0005, `FolderLayoutTests`)
+
+- The root of a module holds `<Module>Module.cs`, its feature folders and `PublicApi/` (the implementations of its
+  contracts' interfaces: `DocumentFacts`, `CommunicationFacts`, `TicketFactsReader`). The main feature has a folder of
+  its own like the others: `Documents/Documents`, `Notifications/Notifications`, `Organizations/Organizations`.
+- A feature folder holds only:
+  - `Commands/<UseCase>/` and `Queries/<UseCase>/`: a slice with the types only it uses (its request and response
+    DTOs, `SendChatMessage`);
+  - `Dtos/`: types several slices or a service share, enums of filters included;
+  - `Domain/`: entities, their values and domain events;
+  - `Persistence/`: EF Core configurations, `*Data` sets, the seed;
+  - `Services/`: logic its handlers share, interfaces, background services;
+  - `EventHandlers/`: `IDomainEventHandler<T>` reactions;
+  - `Endpoints/`: endpoints that are not slices and shared route groups (`AuthApi`, `ActivationApi`, `NotificationsApi`,
+    `MediaEndpoints`, the signing relay, the trust list);
+  - `Options/`: options classes;
+  - sub-features laid out the same way (`News/Discussion`, `Auth/Activation`, `Structure/Units`).
+
+  A loose file in a feature folder or a folder inside a folder of one kind fails the test.
+- A contracts project groups its types: `Dtos/` (with the contract's enums and constants), `Events/`, `Queries/`,
+  `Services/`.
 
 ## A module project
 

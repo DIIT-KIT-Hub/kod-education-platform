@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
-using ODC.Modules.Identity.Auth.Activation;
+using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Modules.Identity.Auth.Dtos;
+using ODC.Modules.Identity.Auth.Services;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;

@@ -1,7 +1,9 @@
 using System.Net;
-using ODC.Modules.Communication.Contracts;
+using ODC.Modules.Communication.Contracts.Dtos;
+using ODC.Modules.Communication.Tickets.Commands.SubmitTicket;
 using ODC.Modules.Communication.Tickets.Domain;
 using ODC.Modules.Communication.Tickets.Dtos;
+using ODC.Modules.Communication.Tickets.Queries.GetTicket;
 using ODC.SharedKernel.Paging;
 
 namespace ODC.IntegrationTests.Modules.Communication;

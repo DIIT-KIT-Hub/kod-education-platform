@@ -1,4 +1,3 @@
-using ODC.Modules.Communication.Media.Dtos;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Identity;

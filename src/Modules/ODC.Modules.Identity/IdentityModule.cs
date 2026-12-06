@@ -1,12 +1,14 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
-using ODC.Modules.Identity.Auth;
-using ODC.Modules.Identity.Auth.Activation;
-using ODC.Modules.Identity.Profile;
+using ODC.Modules.Identity.Auth.Activation.Domain;
+using ODC.Modules.Identity.Auth.Activation.Endpoints;
+using ODC.Modules.Identity.Auth.Activation.Options;
+using ODC.Modules.Identity.Auth.Activation.Services;
+using ODC.Modules.Identity.Auth.Services;
+using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
-using ODC.Platform.Shared;
 
 namespace ODC.Modules.Identity;
 

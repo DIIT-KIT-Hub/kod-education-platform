@@ -1,9 +1,8 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Modules.Communication.Contracts;
-using ODC.Modules.Communication.Tickets.Dtos;
+using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Tickets.Persistence;
 using ODC.Modules.Communication.Tickets.Services;
-using ODC.Modules.Notifications.Contracts;
+using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;

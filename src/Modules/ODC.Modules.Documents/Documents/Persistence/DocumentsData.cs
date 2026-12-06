@@ -1,0 +1,34 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Platform.Infrastructure.Persistence;
+
+namespace ODC.Modules.Documents.Documents.Persistence;
+
+/// <summary>
+/// The Documents module's sets of the database contexts (internal: no other module reads them).
+/// </summary>
+internal static class DocumentsData
+{
+    extension(OrganizationDbContext db)
+    {
+        /// <summary>
+        /// Gets the documents.
+        /// </summary>
+        public DbSet<Document> Documents => db.Set<Document>();
+
+        /// <summary>
+        /// Gets the signers of the documents' routes.
+        /// </summary>
+        public DbSet<DocumentSigner> DocumentSigners => db.Set<DocumentSigner>();
+
+        /// <summary>
+        /// Gets the signatures of the documents.
+        /// </summary>
+        public DbSet<DocumentSignature> DocumentSignatures => db.Set<DocumentSignature>();
+
+        /// <summary>
+        /// Gets the signatures that stopped counting.
+        /// </summary>
+        public DbSet<AnnulledSignature> AnnulledSignatures => db.Set<AnnulledSignature>();
+    }
+}

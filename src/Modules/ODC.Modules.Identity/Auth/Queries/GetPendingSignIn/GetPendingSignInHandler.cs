@@ -1,4 +1,5 @@
 using ODC.Modules.Identity.Auth.Dtos;
+using ODC.Modules.Identity.Auth.Services;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
 

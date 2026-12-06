@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using ODC.Modules.People.PermissionCatalog.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.SharedKernel.Access;

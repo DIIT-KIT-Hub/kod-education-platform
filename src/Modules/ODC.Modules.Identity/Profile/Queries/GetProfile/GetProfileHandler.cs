@@ -1,4 +1,4 @@
-using ODC.Modules.Identity.Profile.Dtos;
+using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Identity;

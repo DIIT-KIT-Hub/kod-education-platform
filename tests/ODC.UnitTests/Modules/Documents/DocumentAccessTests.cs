@@ -1,11 +1,11 @@
-using ODC.Modules.Documents;
-using ODC.Modules.Documents.Commands.CreateDocument;
-using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Documents.Commands.CreateDocument;
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.Documents.Queries.DownloadDocumentFiles;
+using ODC.Modules.Documents.Documents.Queries.GetDocument;
+using ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
+using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Home.Queries.GetDashboard;
-using ODC.Modules.Documents.Queries.DownloadDocumentFiles;
-using ODC.Modules.Documents.Queries.GetDocument;
-using ODC.Modules.Documents.Queries.GetDocumentForEdit;
-using ODC.Modules.Documents.Queries.ListDocuments;
 using ODC.SharedKernel;
 
 namespace ODC.UnitTests.Modules.Documents;

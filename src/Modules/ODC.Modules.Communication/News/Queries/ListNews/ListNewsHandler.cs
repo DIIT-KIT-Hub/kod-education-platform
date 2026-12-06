@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Modules.Communication.Contracts;
+using ODC.Modules.Communication.Contracts.Dtos;
+using ODC.Modules.Communication.Contracts.Queries;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Persistence;
 using ODC.Modules.Communication.News.Services;

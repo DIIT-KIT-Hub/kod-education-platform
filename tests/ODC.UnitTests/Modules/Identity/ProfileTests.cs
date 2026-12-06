@@ -2,7 +2,6 @@ using ODC.Modules.Identity.Profile.Commands.RegenerateRecoveryCodes;
 using ODC.Modules.Identity.Profile.Commands.SetProfilePhoto;
 using ODC.Modules.Identity.Profile.Commands.SignOutEverywhere;
 using ODC.Modules.Identity.Profile.Commands.UpdateProfile;
-using ODC.Modules.Identity.Profile.Dtos;
 using ODC.Modules.Identity.Profile.Queries.GetProfile;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;

@@ -1,5 +1,7 @@
 using System.Net;
+using ODC.Modules.Communication.Chats.Commands.OpenDirectChat;
 using ODC.Modules.Communication.Chats.Dtos;
+using ODC.Modules.Communication.Chats.Queries.GetChatMessages;
 
 namespace ODC.IntegrationTests.Modules.Communication;
 

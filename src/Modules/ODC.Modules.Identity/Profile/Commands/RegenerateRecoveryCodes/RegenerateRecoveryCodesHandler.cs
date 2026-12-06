@@ -1,3 +1,4 @@
+using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;

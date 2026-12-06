@@ -5,9 +5,9 @@ using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Microsoft.Extensions.Options;
-using ODC.Modules.Documents;
-using ODC.Modules.Documents.Domain;
-using ODC.Modules.Documents.Signing;
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Signing.Options;
+using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Shared.Signatures;
 using ODC.SharedKernel;
 

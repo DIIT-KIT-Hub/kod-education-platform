@@ -1,7 +1,10 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
-using ODC.Modules.Identity.Auth.Activation.Dtos;
+using ODC.Modules.Identity.Auth.Activation.Commands.SetActivationPassword;
+using ODC.Modules.Identity.Auth.Activation.Commands.StartActivation;
+using ODC.Modules.Identity.Auth.Activation.Commands.VerifyActivationCode;
+using ODC.Modules.Identity.Auth.Commands.SignIn;
 using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Platform.Infrastructure.Identity;
 

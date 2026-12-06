@@ -1,4 +1,4 @@
-using ODC.Modules.Communication.Contracts;
+using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Tickets.Domain;
 using ODC.SharedKernel.Models;
 

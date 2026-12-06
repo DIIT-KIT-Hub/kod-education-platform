@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
+using ODC.Modules.Identity.Auth.Activation.Endpoints;
+using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;

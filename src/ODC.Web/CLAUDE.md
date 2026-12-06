@@ -22,8 +22,9 @@ through their public `IModule` and the platform's public types.
 | `Infrastructure/Persistence/Migrations` | the migrations of both databases (`ModelRules.MigrationsAssembly` names this assembly) |
 | `wwwroot/lib/eusign`, `Native/iit` | the vendored IIT signing library (16 MB, do not edit); the vendor's IIT library for the server-side verification of the national algorithms (the build copies the target platform's to `iit/` next to the app) |
 | **`src/Modules/ODC.Modules.<Module>`** | A module (docs/ARCHITECTURE.md): `<Module>Module.cs` (`IModule`: its services, the implementations of its contracts, its entities in `Data`, its extra endpoints) and its features; its contracts are the project `…<Module>.Contracts`; it references the platform and the contracts it uses (`src/Modules/CLAUDE.md`) |
-| `<Feature>/` of a module | The slices of a feature in `Commands/<UseCase>/` and `Queries/<UseCase>/` (`Documents/Commands/CreateDocument/`, `Communication/Chats/Commands/PostChatMessage/`, …), `Dtos/` (every record the API or a contract answers, named `…Dto`: the OpenAPI schema names the client uses), `Services/` (the logic several of its handlers share: `DocumentService`, `TicketService`, `ChatService`, `NewsService`; older helpers such as `UserDirectory` keep their folder), `Domain/` (the feature's own entities and domain events) and `Persistence/` (their EF Core configurations) |
-| `ODC.Modules.Notifications/Reactions/` | Event handlers that turn the events of the other modules into notifications |
+| `<Feature>/` of a module | The slices of a feature in `Commands/<UseCase>/` and `Queries/<UseCase>/` (`Documents/Documents/Commands/CreateDocument/`, `Communication/Chats/Commands/PostChatMessage/`, …) with the DTOs only they use, `Dtos/` (records several slices share, named `…Dto`: the OpenAPI schema names the client uses), `Services/` (the logic several of its handlers share: `DocumentService`, `TicketService`, `ChatService`, `NewsService`, `UserDirectory`), `Domain/` (the feature's own entities and domain events), `Persistence/` (their EF Core configurations), `EventHandlers/`, `Endpoints/` (route groups and endpoints that are not slices), `Options/` and sub-features (`src/Modules/CLAUDE.md`, "Folders") |
+| `PublicApi/` of a module | The implementations of its contracts' interfaces (`DocumentFacts`, `CommunicationFacts`, `TicketFactsReader`) |
+| `ODC.Modules.Notifications/Notifications/EventHandlers/` | Event handlers that turn the events of the other modules into notifications |
 | **`src/ODC.SharedKernel`** | `Entity`, `AuditableEntity`, `Guard`, `DomainException`, `Result`/`Result<T>`/`Error`/`IOutcome`, `IDomainEvent`, `IIntegrationEvent`, the request markers, the permission catalog and attributes, `Texts`, `Languages`, models, paging, `MediaUrls` (`src/ODC.SharedKernel/CLAUDE.md`) |
 | **`src/ODC.Platform`** `Shared/Domain/` | The platform's entities, which the infrastructure and every module use: `Users` (`User : IdentityUser`, `Member` — the organization's copy with `StaffPosition`s), `Access` (`Role`, `SystemRoles`), `Organization` (`OrganizationUnit`, `UnitType`), `Tenancy`, `Media`, `Audit` (`AuditEntry`, `AuditActions`), `Reactions` (`ReactionKind`) |
 | `Shared/…` | Cross-module services and ports: `Access` (`IAccessScope`, `AdministrationScope`, `PermissionResolver`, `PermissionHolders`, `Catalog`, `PositionDirectory`), `Identity` (`ICurrentUser`, `IIdentityService`), `Email` (`EmailLayout`, `AccountEmails`, `IEmailOutbox`), `Files` (`FileRules`, `AttachmentStore`), `Media` (`MediaLibrary`), `Realtime` (`ILiveMessages`), `Kernel` (`DomainErrors`), `Text`, `Signatures`, `Localization` (`LanguageCultureProvider`, the translations `en/*.json`) |
@@ -31,7 +32,7 @@ through their public `IModule` and the platform's public types.
 | `Messaging/` | Our own mediator (no MediatR): `IRequestHandler<,>`, the decorators, domain event delivery, `AddMessaging(assemblies)` (the request markers are in the shared kernel) |
 | `Endpoints/` | `IEndpoint`, `ApiEndpoints.MapApiEndpoints` (the secure `/api/v1` group), `RequirePermission`, `RequireAntiforgeryToken`, `ResultHttpExtensions` (`ToOk`, `ToCreated`, `ToNoContent`, `ToFile`, `ToProblem`), `NonNullableEnumSchemaTransformer` |
 | `Infrastructure/` | Implementations: `Persistence` (`MasterDbContext`, `OrganizationDbContext` — the platform's sets only —, `DataPlacement`, `ModelRules`, `MemberSync`, the platform's configurations, `Seeding/DatabaseInitializer`), `Tenancy`, `Identity` (sign-in manager, claims, JWT + refresh tokens in `Tokens/`, authentication handlers in `Authentication/`), `Email` (outbox → SMTP / pickup folder), `Files`, `Media` (libvips → AVIF, cleanup), `Text`, `Auditing`, `Outbox`; `AddInfrastructure()` |
-| `Security/` | `SecurityHeadersMiddleware` (strict CSP), `AccountSetupMiddleware` (photo required), permission policies, `CurrentUser`, `RateLimitOptions` |
+| `Security/` | `SecurityHeadersMiddleware` (strict CSP), `AccountSetupMiddleware` (photo required), permission policies, `CurrentUser`, `RateLimitOptions`, `ClientAddress` |
 
 ## A slice
 
@@ -39,7 +40,7 @@ through their public `IModule` and the platform's public types.
 // ODC.Modules.Communication/Chats/Commands/RenameChat/ (namespace …Chats.Commands.RenameChat), a file per type:
 public sealed record RenameChatCommand(Guid ChatId, string? Title) : ICommand<Result>;   // RenameChatCommand.cs (public)
 
-internal sealed class RenameChatHandler(ChatRoom room)            // RenameChatHandler.cs: rules, EF Core, Result
+internal sealed class RenameChatHandler(ChatService chats)            // RenameChatHandler.cs: rules, EF Core, Result
     : IRequestHandler<RenameChatCommand, Result> { … }
 
 internal sealed class RenameChatEndpoint : IEndpoint              // RenameChatEndpoint.cs, found by MapApiEndpoints
@@ -47,7 +48,7 @@ internal sealed class RenameChatEndpoint : IEndpoint              // RenameChatE
     public void Map(IEndpointRouteBuilder api) => ChatService.MapChats(api).MapPut("{id:guid}/title", HandleAsync);
 
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
-        Guid id, ChatTitleRequest body, IRequestHandler<RenameChatCommand, Result> handler, CancellationToken ct)
+        Guid id, ChatTitleRequestDto body, IRequestHandler<RenameChatCommand, Result> handler, CancellationToken ct)
         => (await handler.HandleAsync(new RenameChatCommand(id, body.Title), ct)).ToNoContent();
 }
 ```
@@ -131,7 +132,7 @@ internal sealed class RenameChatEndpoint : IEndpoint              // RenameChatE
   use `ICurrentUser` (`OutboxTests` checks it), the event carries the actor, and a handler bears a second delivery.
   `ItemSeen` (`Notifications.Contracts`) stays in-process (a lost read mark costs nothing). docs/ARCHITECTURE.md,
   section 4, lists the events and their subscribers.
-- Reactions: `ODC.Modules.Notifications/Reactions/*` (notifications), `TicketMail` (e-mail to the handlers of
+- Reactions (`EventHandlers/` of their feature): `ODC.Modules.Notifications/Notifications/EventHandlers/*` (notifications), `TicketMail` (e-mail to the handlers of
   requests), `ChatOffboarding` (a person who left the organization leaves its group chats) and the platform's
   `GuestAdmission` (the participations of people of other organizations, written only after the change that admitted
   them was saved).

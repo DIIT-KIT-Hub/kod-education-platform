@@ -351,7 +351,7 @@ partial class _20261206094813_InitialCreate
                 b.ToTable("ticket_messages");
             });
 
-        modelBuilder.Entity("ODC.Modules.Identity.Auth.Activation.ActivationChallenge", b =>
+        modelBuilder.Entity("ODC.Modules.Identity.Auth.Activation.Domain.ActivationChallenge", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -1276,7 +1276,7 @@ partial class _20261206094813_InitialCreate
                 b.Navigation("Author");
             });
 
-        modelBuilder.Entity("ODC.Modules.Identity.Auth.Activation.ActivationChallenge", b =>
+        modelBuilder.Entity("ODC.Modules.Identity.Auth.Activation.Domain.ActivationChallenge", b =>
             {
                 b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
                     .WithMany()

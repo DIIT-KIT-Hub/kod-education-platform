@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
-using ODC.Modules.Communication.Contracts;
+using ODC.Modules.Communication.Contracts.Queries;
 using ODC.Platform.Messaging;
 using ODC.Platform.Security;
 using ODC.SharedKernel.Access;

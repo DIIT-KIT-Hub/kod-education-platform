@@ -571,7 +571,7 @@ partial class _20261206094820_InitialCreate
                 b.ToTable("news_views");
             });
 
-        modelBuilder.Entity("ODC.Modules.Documents.Domain.AnnulledSignature", b =>
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.AnnulledSignature", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -618,7 +618,7 @@ partial class _20261206094820_InitialCreate
                     .HasColumnType("uuid")
                     .HasColumnName("user_id");
 
-                b.ComplexProperty(typeof(Dictionary<string, object>), "Certificate", "ODC.Modules.Documents.Domain.AnnulledSignature.Certificate#SignerCertificate", b1 =>
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Certificate", "ODC.Modules.Documents.Documents.Domain.AnnulledSignature.Certificate#SignerCertificate", b1 =>
                     {
                         b1.IsRequired();
 
@@ -659,7 +659,7 @@ partial class _20261206094820_InitialCreate
                             .HasColumnName("cert_valid_to");
                     });
 
-                b.ComplexProperty(typeof(Dictionary<string, object>), "File", "ODC.Modules.Documents.Domain.AnnulledSignature.File#StoredFile", b1 =>
+                b.ComplexProperty(typeof(Dictionary<string, object>), "File", "ODC.Modules.Documents.Documents.Domain.AnnulledSignature.File#StoredFile", b1 =>
                     {
                         b1.IsRequired();
 
@@ -693,7 +693,7 @@ partial class _20261206094820_InitialCreate
                             .HasColumnName("file_storage_key");
                     });
 
-                b.ComplexProperty(typeof(Dictionary<string, object>), "SignedFile", "ODC.Modules.Documents.Domain.AnnulledSignature.SignedFile#StoredFile", b1 =>
+                b.ComplexProperty(typeof(Dictionary<string, object>), "SignedFile", "ODC.Modules.Documents.Documents.Domain.AnnulledSignature.SignedFile#StoredFile", b1 =>
                     {
                         b1.IsRequired();
 
@@ -739,7 +739,7 @@ partial class _20261206094820_InitialCreate
                 b.ToTable("annulled_signatures");
             });
 
-        modelBuilder.Entity("ODC.Modules.Documents.Domain.Document", b =>
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.Document", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -818,7 +818,7 @@ partial class _20261206094820_InitialCreate
                     .HasColumnType("xid")
                     .HasColumnName("xmin");
 
-                b.ComplexProperty(typeof(Dictionary<string, object>), "File", "ODC.Modules.Documents.Domain.Document.File#StoredFile", b1 =>
+                b.ComplexProperty(typeof(Dictionary<string, object>), "File", "ODC.Modules.Documents.Documents.Domain.Document.File#StoredFile", b1 =>
                     {
                         b1.IsRequired();
 
@@ -871,7 +871,7 @@ partial class _20261206094820_InitialCreate
                 b.ToTable("documents");
             });
 
-        modelBuilder.Entity("ODC.Modules.Documents.Domain.DocumentSignature", b =>
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.DocumentSignature", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -924,7 +924,7 @@ partial class _20261206094820_InitialCreate
                     .HasColumnType("uuid")
                     .HasColumnName("user_id");
 
-                b.ComplexProperty(typeof(Dictionary<string, object>), "Certificate", "ODC.Modules.Documents.Domain.DocumentSignature.Certificate#SignerCertificate", b1 =>
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Certificate", "ODC.Modules.Documents.Documents.Domain.DocumentSignature.Certificate#SignerCertificate", b1 =>
                     {
                         b1.IsRequired();
 
@@ -965,7 +965,7 @@ partial class _20261206094820_InitialCreate
                             .HasColumnName("cert_valid_to");
                     });
 
-                b.ComplexProperty(typeof(Dictionary<string, object>), "File", "ODC.Modules.Documents.Domain.DocumentSignature.File#StoredFile", b1 =>
+                b.ComplexProperty(typeof(Dictionary<string, object>), "File", "ODC.Modules.Documents.Documents.Domain.DocumentSignature.File#StoredFile", b1 =>
                     {
                         b1.IsRequired();
 
@@ -1011,7 +1011,7 @@ partial class _20261206094820_InitialCreate
                 b.ToTable("document_signatures");
             });
 
-        modelBuilder.Entity("ODC.Modules.Documents.Domain.DocumentSigner", b =>
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.DocumentSigner", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -1057,7 +1057,7 @@ partial class _20261206094820_InitialCreate
                 b.ToTable("document_signers");
             });
 
-        modelBuilder.Entity("ODC.Modules.Notifications.Domain.Notification", b =>
+        modelBuilder.Entity("ODC.Modules.Notifications.Notifications.Domain.Notification", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -1665,9 +1665,9 @@ partial class _20261206094820_InitialCreate
                     .HasConstraintName("fk_news_views_members_user_id");
             });
 
-        modelBuilder.Entity("ODC.Modules.Documents.Domain.AnnulledSignature", b =>
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.AnnulledSignature", b =>
             {
-                b.HasOne("ODC.Modules.Documents.Domain.Document", null)
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
                     .WithMany("AnnulledSignatures")
                     .HasForeignKey("DocumentId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1684,7 +1684,7 @@ partial class _20261206094820_InitialCreate
                 b.Navigation("User");
             });
 
-        modelBuilder.Entity("ODC.Modules.Documents.Domain.Document", b =>
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.Document", b =>
             {
                 b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "Author")
                     .WithMany()
@@ -1705,9 +1705,9 @@ partial class _20261206094820_InitialCreate
                 b.Navigation("OrganizationUnit");
             });
 
-        modelBuilder.Entity("ODC.Modules.Documents.Domain.DocumentSignature", b =>
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.DocumentSignature", b =>
             {
-                b.HasOne("ODC.Modules.Documents.Domain.Document", null)
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
                     .WithMany("Signatures")
                     .HasForeignKey("DocumentId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1724,9 +1724,9 @@ partial class _20261206094820_InitialCreate
                 b.Navigation("User");
             });
 
-        modelBuilder.Entity("ODC.Modules.Documents.Domain.DocumentSigner", b =>
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.DocumentSigner", b =>
             {
-                b.HasOne("ODC.Modules.Documents.Domain.Document", null)
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
                     .WithMany("Signers")
                     .HasForeignKey("DocumentId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -1743,7 +1743,7 @@ partial class _20261206094820_InitialCreate
                 b.Navigation("User");
             });
 
-        modelBuilder.Entity("ODC.Modules.Notifications.Domain.Notification", b =>
+        modelBuilder.Entity("ODC.Modules.Notifications.Notifications.Domain.Notification", b =>
             {
                 b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "Actor")
                     .WithMany()
@@ -1813,7 +1813,7 @@ partial class _20261206094820_InitialCreate
                 b.Navigation("Attachments");
             });
 
-        modelBuilder.Entity("ODC.Modules.Documents.Domain.Document", b =>
+        modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.Document", b =>
             {
                 b.Navigation("AnnulledSignatures");
 

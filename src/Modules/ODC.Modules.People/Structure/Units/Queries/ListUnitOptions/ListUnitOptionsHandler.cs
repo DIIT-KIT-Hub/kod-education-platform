@@ -1,5 +1,6 @@
-using ODC.Modules.People.Contracts;
+using ODC.Modules.People.Contracts.Queries;
 using ODC.Modules.People.Structure.Units.Dtos;
+using ODC.Modules.People.Structure.Units.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;

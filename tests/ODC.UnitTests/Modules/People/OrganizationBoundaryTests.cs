@@ -1,7 +1,6 @@
 using ODC.Modules.People.Audit.Queries.ListAuditEntries;
 using ODC.Modules.People.Structure.Units.Commands.UpdateUnit;
 using ODC.Modules.People.Structure.Units.Dtos;
-using ODC.Modules.People.Users;
 using ODC.Modules.People.Users.Commands.ImportUsers;
 using ODC.Modules.People.Users.Commands.ResetUserAuthenticator;
 using ODC.Modules.People.Users.Commands.ResetUserPassword;

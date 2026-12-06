@@ -1,4 +1,4 @@
-using ODC.Modules.Documents.Dtos;
+using ODC.Modules.Documents.Documents.Dtos;
 
 namespace ODC.Modules.Documents.Home.Queries.GetDashboard;
 

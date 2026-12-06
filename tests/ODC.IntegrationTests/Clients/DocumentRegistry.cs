@@ -1,5 +1,5 @@
 using System.Globalization;
-using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.Platform.Endpoints;
 using ODC.SharedKernel.Models;
 

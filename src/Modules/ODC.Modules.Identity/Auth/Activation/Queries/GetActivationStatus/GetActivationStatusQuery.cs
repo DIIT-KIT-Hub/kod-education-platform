@@ -1,3 +1,4 @@
+using ODC.Modules.Identity.Auth.Activation.Dtos;
 using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Security;
 

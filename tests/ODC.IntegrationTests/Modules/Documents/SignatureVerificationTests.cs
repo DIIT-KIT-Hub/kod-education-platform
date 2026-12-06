@@ -2,8 +2,8 @@ using System.Net;
 using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
-using ODC.Modules.Documents.Domain;
-using ODC.Modules.Documents.Dtos;
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Queries.GetDocument;
 
 namespace ODC.IntegrationTests.Modules.Documents;
 

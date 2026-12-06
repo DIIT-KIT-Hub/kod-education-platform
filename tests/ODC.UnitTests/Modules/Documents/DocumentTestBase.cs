@@ -1,9 +1,8 @@
 using System.Text;
-using ODC.Modules.Documents.Commands.AddSignature;
-using ODC.Modules.Documents.Commands.CreateDocument;
-using ODC.Modules.Documents.Domain;
-using ODC.Modules.Documents.Dtos;
-using ODC.Modules.Documents.Queries.GetDocument;
+using ODC.Modules.Documents.Documents.Commands.AddSignature;
+using ODC.Modules.Documents.Documents.Commands.CreateDocument;
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
 

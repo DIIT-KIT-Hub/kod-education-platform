@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using ODC.Modules.People.Contracts;
+using ODC.Modules.People.Contracts.Queries;
+using ODC.Modules.People.Structure.Units.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel.Access;

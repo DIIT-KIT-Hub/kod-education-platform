@@ -1,6 +1,8 @@
 using System.Net;
-using ODC.Modules.Identity.Auth.Activation;
+using ODC.Modules.Identity.Auth.Activation.Commands.StartActivation;
+using ODC.Modules.Identity.Auth.Activation.Commands.VerifyActivationCode;
 using ODC.Modules.Identity.Auth.Activation.Dtos;
+using ODC.Modules.People.Users.Commands.CreateUser;
 using ODC.Modules.People.Users.Dtos;
 
 namespace ODC.IntegrationTests.Modules.Identity;
