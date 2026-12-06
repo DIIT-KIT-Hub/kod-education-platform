@@ -1,3 +1,8 @@
 # Build output (served by ODC.Web from here in development, copied into ClientApp on publish).
 dist/
 *.tsbuildinfo
+
+# End-to-end tests: the state of a local run (keys, passwords, mail, storage) and the reports.
+e2e/.state/
+test-results/
+playwright-report/

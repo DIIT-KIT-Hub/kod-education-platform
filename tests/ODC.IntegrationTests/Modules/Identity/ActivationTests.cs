@@ -1,5 +1,6 @@
 using System.Net;
 using ODC.Modules.Identity.Auth.Activation;
+using ODC.Modules.People.Users;
 
 namespace ODC.IntegrationTests.Modules.Identity;
 
@@ -78,6 +79,24 @@ public sealed class ActivationTests(OdcApplication app)
         Assert.Equal("no_activation", await ApiClient.ProblemCodeAsync(gone));
         using var invalid = await client.PostAsync("/api/v1/auth/activation", new ActivationStartRequest("not an address"));
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+    }
+
+    [Fact]
+    public async Task An_account_without_a_position_finishes_its_activation_with_the_photo()
+    {
+        // A platform administrator may create an account with no position (it works nowhere yet): its owner still
+        // activates it to the end, although no organization's database is theirs.
+        const string email = "activation.nowhere@odc.local";
+        using (var admin = await app.Accounts.AdminAsync())
+        {
+            await admin.PostAsync<UserIdResponse>("/api/v1/users", new SaveUserCommand(email, "Без", "Посади", null, null, [], [], []));
+        }
+
+        await app.Mailbox.WaitForAsync(email);
+        using var client = await app.Accounts.ActivateAsync(email, "Nowhere-Password-2026");
+        await client.RefreshContextAsync();
+
+        Assert.NotNull(client.Context?.User?.PhotoId);
     }
 
     /// <summary>

@@ -3,12 +3,16 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router";
+import { z } from "zod";
 import { router } from "@/app/router";
 import { queryClient } from "@/app/queryClient";
 import { onUnauthorized } from "@/shared/api/client";
 import { activateLocale, i18n } from "@/shared/i18n/i18n";
 import { disconnectLive } from "@/shared/realtime/live";
 import { forgetSignedOut, reloadAuthContext } from "@/shared/session/session";
+
+// Zod probes `new Function` to compile faster parsers; the CSP forbids eval, so every form would report a violation.
+z.config({ jitless: true });
 
 // The source language first, so even a failed start shows translated texts; the start context then switches to the
 // user's language before the first page renders.

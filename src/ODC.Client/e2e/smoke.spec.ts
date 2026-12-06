@@ -1,0 +1,95 @@
+import { accounts } from "./support/accounts";
+import { expect, signInPage, test } from "./support/fixtures";
+
+/**
+ * Every page of the cabinet opens under the strict CSP without errors: the public pages for a visitor and every route
+ * for the platform administrator (who holds every permission).
+ */
+test.describe("smoke", () => {
+    test("the public pages open for a visitor", async ({ page, problems }) => {
+        void problems;
+        await page.goto("/");
+        await expect(page).toHaveURL(/\/account\/login/);
+        await expect(page.getByRole("heading", { name: "Вхід до кабінету" })).toBeVisible();
+
+        await page.getByRole("link", { name: "Активувати" }).click();
+        await expect(page).toHaveURL(/\/account\/activate/);
+        await expect(page.getByRole("heading", { name: "Активація облікового запису" })).toBeVisible();
+
+        const live = await page.request.get("/health/live");
+        expect(live.ok()).toBe(true);
+        const api = await page.request.get("/api/v1/documents");
+        expect(api.status()).toBe(401);
+    });
+
+    test("the security headers are sent", async ({ page, problems }) => {
+        void problems;
+        const response = await page.goto("/account/login");
+        const headers = response?.headers() ?? {};
+        expect(headers["content-security-policy"]).toContain("script-src 'self'");
+        expect(headers["x-content-type-options"]).toBe("nosniff");
+        expect(headers["server"]).toBeUndefined();
+    });
+
+    test("every route opens for the platform administrator", async ({ page, problems }) => {
+        void problems;
+        await signInPage(page, accounts.admin);
+        const routes = [
+            "/",
+            "/documents",
+            "/documents/new",
+            "/chats",
+            "/news",
+            "/news/manage",
+            "/news/manage/new",
+            "/signing",
+            "/signing/verify",
+            "/structure",
+            "/requests",
+            "/requests/new",
+            "/notifications",
+            "/profile",
+            "/profile/security",
+            "/admin/users",
+            "/admin/users/new",
+            "/admin/users/import",
+            "/admin/organizations",
+            "/admin/roles",
+            "/admin/roles/new",
+            "/admin/units",
+            "/admin/units/new",
+            "/admin/unit-types",
+            "/admin/unit-types/new",
+            "/admin/requests",
+            "/admin/audit",
+            "/help",
+        ];
+        for (const route of routes) {
+            await test.step(route, async () => {
+                await page.goto(route);
+                await expect(page.locator("h1").first()).toBeVisible();
+                await expect(page.locator("[aria-busy='true']:visible")).toHaveCount(0);
+            });
+        }
+
+        await page.goto("/no-such-page");
+        await expect(page.getByText("Сторінку не знайдено").first()).toBeVisible();
+        await expect(page).toHaveTitle(/Сторінку не знайдено/);
+    });
+
+    test("the organizations open at their own addresses", async ({ page, problems }) => {
+        void problems;
+        await signInPage(page, accounts.admin);
+        await page.goto("/admin/organizations");
+        const codes = await page.request
+            .get("/api/v1/auth/context")
+            .then(async (r) => ((await r.json()) as { organizations: { code: string }[] }).organizations.map((o) => o.code));
+        expect(codes.length).toBeGreaterThanOrEqual(2);
+        for (const code of codes) {
+            await page.goto(`/o/${code}/`);
+            await expect(page.locator("h1").first()).toBeVisible();
+            await page.goto(`/admin/organizations/${code}`);
+            await expect(page.locator("h1").first()).toBeVisible();
+        }
+    });
+});

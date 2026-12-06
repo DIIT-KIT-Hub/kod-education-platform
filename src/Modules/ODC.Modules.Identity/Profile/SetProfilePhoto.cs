@@ -11,6 +11,7 @@ using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
+using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Media;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Localization;
@@ -36,16 +37,19 @@ public static class SetProfilePhoto
     /// Stores the avatar (AVIF, 320 px square) and removes the previous one after the save.
     /// </summary>
     /// <param name="db">The database context.</param>
-    /// <param name="account">The current user's account.</param>
+    /// <param name="currentUser">The signed-in person.</param>
     /// <param name="media">The image library.</param>
     /// <param name="audit">The audit logger.</param>
-    internal sealed class Handler(MasterDbContext db, ProfileAccount account, MediaLibrary media, IAuditLogger audit) : IRequestHandler<Command, Result<Guid>>
+    internal sealed class Handler(MasterDbContext db, ICurrentUser currentUser, MediaLibrary media, IAuditLogger audit) : IRequestHandler<Command, Result<Guid>>
     {
         /// <inheritdoc />
         public async Task<Result<Guid>> HandleAsync(Command request, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(request);
-            var user = await account.LoadAsync(cancellationToken);
+
+            // The photo belongs to the account (master database only): a person without a position anywhere sets it too,
+            // so nothing here may need an organization's database.
+            var user = currentUser.Id is { } me ? await db.Users.FirstOrDefaultAsync(u => u.Id == me, cancellationToken) : null;
             if (user is null)
             {
                 return Error.Unauthorized();

@@ -20,7 +20,7 @@ const features = readdirSync(new URL("./src/features", import.meta.url), { withF
 const aliasAcrossFolders = { group: ["../*"], message: "Use the @/ alias across folders." };
 
 export default tseslint.config(
-    { ignores: ["dist", "coverage", "node_modules", "src/locales/**/*.ts", "src/shared/api/schema.d.ts"] },
+    { ignores: ["dist", "coverage", "test-results", "playwright-report", "e2e/.state", "node_modules", "src/locales/**/*.ts", "src/shared/api/schema.d.ts"] },
     js.configs.recommended,
     tseslint.configs.strict,
     reactHooks.configs.flat.recommended,
@@ -39,7 +39,7 @@ export default tseslint.config(
     {
         // Rules that need the types: a promise nobody awaits or catches, a promise where a callback returns nothing,
         // an await of a value that is no promise, a cast that changes nothing.
-        files: ["src/**/*.{ts,tsx}"],
+        files: ["src/**/*.{ts,tsx}", "e2e/**/*.ts"],
         languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
         rules: {
             "@typescript-eslint/no-floating-promises": "error",
@@ -49,7 +49,7 @@ export default tseslint.config(
         },
     },
     {
-        files: ["scripts/**"],
+        files: ["scripts/**", "e2e/**", "playwright.config.ts"],
         languageOptions: { globals: globals.node },
     },
     {
