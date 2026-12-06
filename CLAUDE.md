@@ -74,7 +74,8 @@ codes land in `.eml` files instead of real mailboxes (the user's secrets contain
 
 A master database (`ConnectionStrings:Database`, e.g. `odc`) and one database per organization on the same server
 (`<master>_org_<code>`, e.g. `odc_org_org`, `odc_org_fund`; see "Databases" below). The migrations of both contexts live in
-the host (`src/ODC.Web/Migrations`, one `InitialCreate` each, of 2026-12-06); the start migrates
+the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-06, and the
+migrations added since); the start migrates
 the master and every organization's database. A database created
 before 2026-12-06 cannot be migrated: drop the master and every `<master>_org*` database and the roles
 `<master>_org_*_owner` / `_app`, and let the start create them again (ask the user first — it is their data). Never run
@@ -154,7 +155,11 @@ tests/ODC.IntegrationTests  The real host over HTTP (WebApplicationFactory) on a
   own scope, an advisory lock per database) delivers what is left after a minute, with growing pauses, dead after 10
   failures (the health check turns degraded). `inbox_messages` remembers which handler had which message, so a retry
   runs only the others. Their handlers get only what the event carries (no current user) and must bear a second
-  delivery.
+  delivery: one that writes into another database keys what it writes by the message (`DeliveredMessage.Id`, scoped;
+  notifications keep it as `OriginId` and a second delivery notifies nobody twice). Reading a payload or creating a
+  handler happens per message, so a failure there is one failed attempt of that message (a handler that needs an
+  organization's database cannot be created in the master's round), and the master's round failing never keeps the
+  organizations' messages back.
 
 ### Databases (master + organizations)
 
@@ -526,8 +531,10 @@ e-mail is configured.
   except the author.
 - **Notifications** (`Notification`, module Notifications, client `features/notifications`): other modules never call
   them. They raise events and `ODC.Modules.Notifications/Notifications/EventHandlers` turns them into notifications through the
-  internal `INotifier` (`NotifyAsync(draft, recipients)`: saves separately, skips the actor and inactive accounts, logs
-  failures instead of throwing) after the request succeeded; `ItemSeen` (document/ticket opened, chat read to the end
+  internal `INotifier` (`NotifyAsync(draft, recipients)`: saves separately, skips the actor, inactive accounts and
+  whoever the same outbox message already notified, and throws on a failure so the outbox tries again; the
+  organization's database is resolved only when written, so a reaction in the master's scope notifies people in
+  their organizations) after the request succeeded; `ItemSeen` (document/ticket opened, chat read to the end
   or gone) marks the user's notifications about it read. `Collect` folds chat
   messages into one unread notification per chat (`Count`); `OnceSince` tells a signer once per submission. Titles are
   built on the client from `Kind` (`features/notifications/lib/display.ts`); `Code` carries a machine value (the new ticket

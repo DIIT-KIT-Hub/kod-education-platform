@@ -4,14 +4,16 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel.Domain;
+using ODC.SharedKernel.Events;
 
 namespace ODC.Platform.Infrastructure.Outbox;
 
 /// <summary>
 /// Writes the integration events raised before a save into the outbox of the database being saved, in the same save:
 /// those of the tracked entities and, for the organization's database (the master one when the request has no
-/// organization), those a slice raised through <see cref="DomainEvents"/>. The request delivers them once it succeeded
-/// (<see cref="OutboxLedger"/>).
+/// organization), those a slice raised through <see cref="DomainEvents"/>. Only a save that succeeded hands its messages to
+/// <see cref="OutboxLedger"/>, which the request delivers once it succeeded: the messages of a failed save stay in the
+/// context and count only if a later save (a retry of the slice) writes them.
 /// </summary>
 /// <param name="domainEvents">The events the request's slices raised.</param>
 /// <param name="ledger">The messages the request wrote.</param>
@@ -19,6 +21,11 @@ namespace ODC.Platform.Infrastructure.Outbox;
 /// <param name="time">The clock.</param>
 internal sealed class OutboxInterceptor(DomainEvents domainEvents, OutboxLedger ledger, OrganizationContext organization, TimeProvider time) : SaveChangesInterceptor
 {
+    /// <summary>
+    /// The messages added to a save that has not succeeded yet.
+    /// </summary>
+    private readonly List<(DbContext Database, OutboxMessage Message, IIntegrationEvent Event)> _pending = [];
+
     /// <inheritdoc />
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
@@ -33,6 +40,35 @@ internal sealed class OutboxInterceptor(DomainEvents domainEvents, OutboxLedger 
         ArgumentNullException.ThrowIfNull(eventData);
         Capture(eventData.Context);
         return base.SavingChangesAsync(eventData, result, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
+    {
+        ArgumentNullException.ThrowIfNull(eventData);
+        Commit(eventData.Context);
+        return base.SavedChanges(eventData, result);
+    }
+
+    /// <inheritdoc />
+    public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(eventData);
+        Commit(eventData.Context);
+        return base.SavedChangesAsync(eventData, result, cancellationToken);
+    }
+
+    /// <summary>
+    /// Hands the messages a successful save wrote to the ledger.
+    /// </summary>
+    /// <param name="context">The context that was saved.</param>
+    private void Commit(DbContext? context)
+    {
+        foreach (var written in _pending.Where(p => p.Database == context && p.Database.Entry(p.Message).State == EntityState.Unchanged).ToList())
+        {
+            ledger.Add(written.Database, written.Message, written.Event);
+            _pending.Remove(written);
+        }
     }
 
     /// <summary>
@@ -57,7 +93,7 @@ internal sealed class OutboxInterceptor(DomainEvents domainEvents, OutboxLedger 
         {
             var message = IntegrationEvents.ToMessage(integrationEvent, now);
             context.Add(message);
-            ledger.Add(context, message, integrationEvent);
+            _pending.Add((context, message, integrationEvent));
         }
     }
 }

@@ -28,4 +28,10 @@ public sealed record NotificationDraft(NotificationKind Kind, Guid? ActorId, Gui
     /// Gets the moment from which a recipient is told only once (a document to sign: once per sending for signing).
     /// </summary>
     public DateTimeOffset? OnceSince { get; init; }
+
+    /// <summary>
+    /// Gets the outbox message whose delivery notifies (taken from the delivery when not given; carried into the
+    /// recipients' other organizations).
+    /// </summary>
+    public Guid? OriginId { get; init; }
 }

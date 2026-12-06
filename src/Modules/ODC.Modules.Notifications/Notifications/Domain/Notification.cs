@@ -45,8 +45,10 @@ public sealed class Notification : Entity
     /// <param name="code">A machine value the client shows translated (the new state of a request).</param>
     /// <param name="link">The address of the page to open.</param>
     /// <param name="moment">The current moment.</param>
-    public Notification(Guid userId, NotificationKind kind, Guid? actorId, Guid entityId, string subject, string? preview, string? code, string link, DateTimeOffset moment)
+    /// <param name="originId">The outbox message whose delivery made it, if one did.</param>
+    public Notification(Guid userId, NotificationKind kind, Guid? actorId, Guid entityId, string subject, string? preview, string? code, string link, DateTimeOffset moment, Guid? originId = null)
     {
+        OriginId = originId;
         UserId = userId;
         Kind = kind;
         ActorId = actorId;
@@ -131,14 +133,22 @@ public sealed class Notification : Entity
     public DateTimeOffset? ReadAt { get; private set; }
 
     /// <summary>
+    /// Gets the outbox message whose delivery made it or added its last event (a second delivery of the same message
+    /// finds it and notifies nobody twice).
+    /// </summary>
+    public Guid? OriginId { get; private set; }
+
+    /// <summary>
     /// Adds another event to an unread notification (one more message of the same chat).
     /// </summary>
     /// <param name="actorId">Who did it.</param>
     /// <param name="subject">The title (a chat may have been renamed).</param>
     /// <param name="preview">The start of the new text.</param>
     /// <param name="moment">The current moment.</param>
-    public void Repeat(Guid? actorId, string subject, string? preview, DateTimeOffset moment)
+    /// <param name="originId">The outbox message whose delivery adds it, if one does.</param>
+    public void Repeat(Guid? actorId, string subject, string? preview, DateTimeOffset moment, Guid? originId = null)
     {
+        OriginId = originId;
         ActorId = actorId;
         Subject = Cut(subject, SubjectMaxLength) ?? string.Empty;
         Preview = Cut(preview, PreviewMaxLength);

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
+using ODC.SharedKernel.Events;
 
 namespace ODC.Platform.Infrastructure.Outbox;
 
@@ -10,8 +11,9 @@ namespace ODC.Platform.Infrastructure.Outbox;
 /// <see cref="Period"/> the due messages of the master database and of every ready organization's database, each in a
 /// scope of its own (an organization's in a scope with the organization entered). Several servers take turns per
 /// database through a PostgreSQL advisory lock. Removes processed messages and inbox rows after
-/// <see cref="KeepProcessed"/> and dead messages after <see cref="KeepDead"/>; <see cref="OutboxStatus"/> keeps the
-/// counts for the health check.
+/// <see cref="KeepProcessed"/> and dead messages after <see cref="KeepDead"/> (at most every <see cref="CleanupPeriod"/>
+/// per database); <see cref="OutboxStatus"/> keeps the counts for the health check. A quiet database costs four
+/// statements a round: the lock, the due messages, the counts and the unlock.
 /// </summary>
 /// <param name="scopeFactory">Creates the scopes of the rounds.</param>
 /// <param name="registry">The registry of organizations.</param>
@@ -55,6 +57,16 @@ internal sealed partial class OutboxDispatcher(
     private static readonly TimeSpan KeepDead = TimeSpan.FromDays(30);
 
     /// <summary>
+    /// How often old messages and inbox rows of one database are removed.
+    /// </summary>
+    private static readonly TimeSpan CleanupPeriod = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// When the old rows of each database were last removed (by database name).
+    /// </summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> _cleaned = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// Runs one round over the master database and every ready organization's database.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -62,9 +74,15 @@ internal sealed partial class OutboxDispatcher(
     public async Task<int> RunOnceAsync(CancellationToken cancellationToken)
     {
         RoundCounts total = default;
-        await using (var scope = scopeFactory.CreateAsyncScope())
+        try
         {
+            await using var scope = scopeFactory.CreateAsyncScope();
             total += await DispatchRoundAsync(scope.ServiceProvider, scope.ServiceProvider.GetRequiredService<MasterDbContext>(), cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // The master's round failing never keeps the organizations' messages back.
+            LogMasterFailed(logger, exception);
         }
 
         foreach (var organization in (await registry.GetAllAsync(cancellationToken)).Where(schema.IsReady))
@@ -109,15 +127,23 @@ internal sealed partial class OutboxDispatcher(
                 .ThenBy(static m => m.Id)
                 .Take(BatchSize)
                 .ToListAsync(cancellationToken);
-            var processed = await services.GetRequiredService<OutboxDelivery>().ProcessAsync(database, [.. due.Select(static m => (m, IntegrationEvents.Read(m)))], cancellationToken);
-            var processedBefore = now - KeepProcessed;
-            var deadBefore = now - KeepDead;
-            await database.Set<OutboxMessage>().Where(m => (m.ProcessedAt != null && m.ProcessedAt < processedBefore) || (m.DeadAt != null && m.DeadAt < deadBefore)).ExecuteDeleteAsync(cancellationToken);
-            await database.Set<InboxMessage>().Where(i => i.ProcessedAt < processedBefore).ExecuteDeleteAsync(cancellationToken);
+            var processed = due.Count == 0 ? 0 : await services.GetRequiredService<OutboxDelivery>().ProcessAsync(database, [.. due.Select(static m => (m, (IIntegrationEvent?)null))], cancellationToken);
+            var name = database.Database.GetDbConnection().Database;
+            if (!_cleaned.TryGetValue(name, out var cleaned) || now - cleaned >= CleanupPeriod)
+            {
+                var processedBefore = now - KeepProcessed;
+                var deadBefore = now - KeepDead;
+                await database.Set<OutboxMessage>().Where(m => (m.ProcessedAt != null && m.ProcessedAt < processedBefore) || (m.DeadAt != null && m.DeadAt < deadBefore)).ExecuteDeleteAsync(cancellationToken);
+                await database.Set<InboxMessage>().Where(i => i.ProcessedAt < processedBefore).ExecuteDeleteAsync(cancellationToken);
+                _cleaned[name] = now;
+            }
 
-            var pending = await database.Set<OutboxMessage>().LongCountAsync(static m => m.ProcessedAt == null && m.DeadAt == null, cancellationToken);
-            var dead = await database.Set<OutboxMessage>().LongCountAsync(static m => m.DeadAt != null, cancellationToken);
-            return new RoundCounts(processed, pending, dead);
+            // Both counts in one query (no row when the outbox is empty).
+            var counts = await database.Set<OutboxMessage>()
+                .GroupBy(static m => 1)
+                .Select(static g => new { Pending = g.LongCount(static m => m.ProcessedAt == null && m.DeadAt == null), Dead = g.LongCount(static m => m.DeadAt != null) })
+                .SingleOrDefaultAsync(cancellationToken);
+            return new RoundCounts(processed, counts?.Pending ?? 0, counts?.Dead ?? 0);
         }
         finally
         {
@@ -150,6 +176,14 @@ internal sealed partial class OutboxDispatcher(
     /// <param name="exception">The failure.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "Outbox round failed")]
     private static partial void LogFailed(ILogger logger, Exception exception);
+
+    /// <summary>
+    /// Logs a round of the master database that failed (the organizations' rounds went on).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The failure.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Outbox of the master database was left out of the round")]
+    private static partial void LogMasterFailed(ILogger logger, Exception exception);
 
     /// <summary>
     /// Logs an organization whose outbox was left out of a round.

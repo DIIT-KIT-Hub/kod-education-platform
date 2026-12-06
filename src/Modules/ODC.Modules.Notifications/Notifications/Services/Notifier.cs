@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.Notifications.Notifications.Persistence;
+using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
@@ -12,20 +13,28 @@ namespace ODC.Modules.Notifications.Notifications.Services;
 /// <summary>
 /// Default <see cref="INotifier"/>.
 /// </summary>
-/// <param name="db">The database context (its earlier changes are already saved by the caller).</param>
+/// <param name="services">The scope's services: the organization's database is taken only when something is written
+/// there (a reaction in the master database's scope notifies in the recipients' organizations and has none).</param>
 /// <param name="events">Delivers notifications to the open pages.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The logger.</param>
 /// <param name="organization">The organization the notifications are saved in (named in what the pages receive).</param>
 /// <param name="across">Reaches the other organizations of the recipients.</param>
+/// <param name="delivered">The outbox message being delivered: a second delivery notifies nobody twice.</param>
 internal sealed partial class Notifier(
-    OrganizationDbContext db,
+    IServiceProvider services,
     INotificationEvents events,
     TimeProvider timeProvider,
     ILogger<Notifier> logger,
     OrganizationContext organization,
-    IAcrossOrganizations across) : INotifier
+    IAcrossOrganizations across,
+    DeliveredMessage delivered) : INotifier
 {
+    /// <summary>
+    /// Gets the database of the scope's organization (its earlier changes are already saved by the caller).
+    /// </summary>
+    private OrganizationDbContext Db => services.GetRequiredService<OrganizationDbContext>();
+
     /// <inheritdoc />
     public async Task NotifyAsync(NotificationDraft draft, IReadOnlyCollection<Guid> recipients, CancellationToken cancellationToken)
     {
@@ -37,12 +46,20 @@ internal sealed partial class Notifier(
             return;
         }
 
+        var origin = draft.OriginId ?? delivered.Id;
         try
         {
-            var users = await db.Members.Where(u => wanted.Contains(u.Id) && u.IsActive).Select(static u => u.Id).ToListAsync(cancellationToken);
+            var users = await Db.Members.Where(u => wanted.Contains(u.Id) && u.IsActive).Select(static u => u.Id).ToListAsync(cancellationToken);
+            if (origin is { } message)
+            {
+                // A second delivery of the message (a retry, or the dispatcher after a delivery that lost its inbox row).
+                var had = await Db.Notifications.Where(n => n.OriginId == message && n.Kind == draft.Kind && users.Contains(n.UserId)).Select(static n => n.UserId).ToListAsync(cancellationToken);
+                users = [.. users.Except(had)];
+            }
+
             if (draft.OnceSince is { } since)
             {
-                var told = await db.Notifications
+                var told = await Db.Notifications
                     .Where(n => users.Contains(n.UserId) && n.EntityId == draft.EntityId && n.Kind == draft.Kind && n.CreatedAt >= since)
                     .Select(static n => n.UserId)
                     .ToListAsync(cancellationToken);
@@ -55,44 +72,47 @@ internal sealed partial class Notifier(
             }
 
             var collected = draft.Collect
-                ? await db.Notifications
+                ? await Db.Notifications
                     .Where(n => users.Contains(n.UserId) && n.EntityId == draft.EntityId && n.Kind == draft.Kind && n.ReadAt == null)
                     .ToListAsync(cancellationToken)
                 : [];
 
             // The actor may work elsewhere (a request to the support from another organization reaches a handler in their
             // home organization): a notification there names no actor rather than one this database does not know.
-            var actor = draft.ActorId is { } actorId && await db.Members.AnyAsync(m => m.Id == actorId, cancellationToken) ? draft.ActorId : null;
+            var actor = draft.ActorId is { } actorId && await Db.Members.AnyAsync(m => m.Id == actorId, cancellationToken) ? draft.ActorId : null;
             var moment = timeProvider.GetUtcNow();
             var changed = new List<Guid>();
             foreach (var user in users)
             {
                 if (collected.Find(n => n.UserId == user) is { } existing)
                 {
-                    existing.Repeat(actor, draft.Subject, draft.Preview, moment);
+                    existing.Repeat(actor, draft.Subject, draft.Preview, moment, origin);
                     changed.Add(existing.Id);
                     continue;
                 }
 
-                var notification = new Notification(user, draft.Kind, actor, draft.EntityId, draft.Subject, draft.Preview, draft.Code, draft.Link, moment);
-                db.Notifications.Add(notification);
+                var notification = new Notification(user, draft.Kind, actor, draft.EntityId, draft.Subject, draft.Preview, draft.Code, draft.Link, moment, origin);
+                Db.Notifications.Add(notification);
                 changed.Add(notification.Id);
             }
 
-            await db.SaveChangesAsync(cancellationToken);
+            await Db.SaveChangesAsync(cancellationToken);
             await PublishAsync(changed, cancellationToken);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
+        catch
         {
-            db.DiscardChanges();
-            LogNotifyFailed(logger, draft.Kind, draft.EntityId, exception);
+            // The outbox tries the message again: what was saved is found by its origin then.
+            Db.DiscardChanges();
+            throw;
         }
     }
 
     /// <inheritdoc />
     public async Task NotifyWhereTheyWorkAsync(NotificationDraft draft, IReadOnlyCollection<Guid> recipients, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(draft);
         ArgumentNullException.ThrowIfNull(recipients);
+        draft = draft with { OriginId = draft.OriginId ?? delivered.Id };
         var here = organization.Current;
         var groups = new Dictionary<Guid, (Organization Organization, List<Guid> People)>();
         foreach (var recipient in recipients.Distinct())
@@ -131,7 +151,7 @@ internal sealed partial class Notifier(
         {
             var moment = timeProvider.GetUtcNow();
             var here = organization.Current;
-            var changed = here is not null && await MarkReadInAsync(db, userId, entityId, moment, cancellationToken);
+            var changed = here is not null && await MarkReadInAsync(Db, userId, entityId, moment, cancellationToken);
             if (!changed && await across.GetHomeAsync(userId, cancellationToken) is { } home && home.Id != here?.Id)
             {
                 await across.RunInAsync(home, async services => changed = await MarkReadInAsync(services.GetRequiredService<OrganizationDbContext>(), userId, entityId, moment, cancellationToken));
@@ -146,20 +166,14 @@ internal sealed partial class Notifier(
         catch (Exception exception) when (exception is DbUpdateException or InvalidOperationException)
         {
             // Read twice at once (two pages): the other request marked them.
-            db.DiscardChanges();
+            if (organization.Current is not null)
+            {
+                Db.DiscardChanges();
+            }
+
             LogMarkReadFailed(logger, entityId, exception);
         }
     }
-
-    /// <summary>
-    /// Logs notifications that could not be saved.
-    /// </summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="kind">What they tell about.</param>
-    /// <param name="entityId">What they concern.</param>
-    /// <param name="exception">The failure.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Notifications {Kind} about {EntityId} were not saved")]
-    private static partial void LogNotifyFailed(ILogger logger, NotificationKind kind, Guid entityId, Exception exception);
 
     /// <summary>
     /// Logs notifications that could not be marked read.
@@ -201,7 +215,7 @@ internal sealed partial class Notifier(
     /// <returns>A task that completes when handed over.</returns>
     private async Task PublishAsync(List<Guid> ids, CancellationToken cancellationToken)
     {
-        var owners = await db.Notifications
+        var owners = await Db.Notifications
             .AsNoTracking()
             .Where(n => ids.Contains(n.Id))
             .Select(static n => new { n.Id, n.UserId })
@@ -214,7 +228,7 @@ internal sealed partial class Notifier(
         }
 
         var here = organization.Require();
-        var notifications = (await db.Notifications.AsNoTracking().Where(n => ids.Contains(n.Id)).Select(NotificationRows.Dto).ToListAsync(cancellationToken))
+        var notifications = (await Db.Notifications.AsNoTracking().Where(n => ids.Contains(n.Id)).Select(NotificationRows.Dto).ToListAsync(cancellationToken))
             .Select(n => NotificationRows.In(n, here));
         foreach (var notification in notifications)
         {

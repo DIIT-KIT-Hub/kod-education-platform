@@ -87,6 +87,9 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.Contains($"https://odc.test/requests/{id}", ukrainian.Html, StringComparison.Ordinal);
         Assert.Contains($"https://odc.test/requests/{id}", ukrainian.Text, StringComparison.Ordinal);
         Assert.Contains("Після натискання нічого не відбувається.", ukrainian.Text, StringComparison.Ordinal);
+
+        // The author with their position, read in their home organization (requests live in the master database).
+        Assert.Contains("Підрозділ A-HR", ukrainian.Text, StringComparison.Ordinal);
     }
 
     [Fact]

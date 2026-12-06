@@ -17,7 +17,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206163404_SignedFiles";
+    public override string LastMigrationId => "20261206174328_NotificationOrigin";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1291,6 +1291,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(500)")
                     .HasColumnName("link");
 
+                b.Property<Guid?>("OriginId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("origin_id");
+
                 b.Property<string>("Preview")
                     .HasMaxLength(300)
                     .HasColumnType("character varying(300)")
@@ -1315,6 +1319,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ActorId")
                     .HasDatabaseName("ix_notifications_actor_id");
+
+                b.HasIndex("OriginId")
+                    .HasDatabaseName("ix_notifications_origin_id")
+                    .HasFilter("origin_id IS NOT NULL");
 
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_notifications_user_id_unread")

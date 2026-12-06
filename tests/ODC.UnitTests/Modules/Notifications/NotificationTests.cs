@@ -5,8 +5,11 @@ using ODC.Modules.Notifications.Notifications.Commands.DeleteReadNotifications;
 using ODC.Modules.Notifications.Notifications.Commands.MarkAllNotificationsRead;
 using ODC.Modules.Notifications.Notifications.Commands.MarkNotificationRead;
 using ODC.Modules.Notifications.Notifications.Domain;
+using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
 using ODC.Modules.Notifications.Notifications.Queries.ListNotifications;
+using ODC.Modules.Notifications.Notifications.Services;
+using ODC.Platform.Infrastructure.Outbox;
 using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Modules.Notifications;
@@ -93,6 +96,30 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
 
         await b.SendAsync(new DeleteReadNotificationsCommand());
         Assert.Equal(0, (await b.SendAsync(new ListNotificationsQuery())).TotalCount);
+    }
+
+    [Fact]
+    public async Task A_second_delivery_of_one_message_notifies_nobody_twice_and_a_new_message_does()
+    {
+        var reader = _world.As(_world.EmployeeB);
+        var context = _world.As(_world.EmployeeA);
+        var notifier = context.Get<INotifier>();
+        var delivered = context.Get<DeliveredMessage>();
+        var chat = Guid.NewGuid();
+        var draft = new NotificationDraft(NotificationKind.ChatMessage, _world.EmployeeA.Id, chat, "Чат", "Привіт", "/chats") { Collect = true };
+
+        // The first delivery saved the notification but lost its inbox row: the message comes again.
+        delivered.Id = Guid.NewGuid();
+        await notifier.NotifyAsync(draft, [_world.EmployeeB.Id], TestContext.Current.CancellationToken);
+        await notifier.NotifyAsync(draft, [_world.EmployeeB.Id], TestContext.Current.CancellationToken);
+
+        var once = Assert.Single((await reader.SendAsync(new ListNotificationsQuery())).Items);
+        Assert.Equal(1, once.Count);
+
+        // The next message of the chat is collected into it.
+        delivered.Id = Guid.NewGuid();
+        await notifier.NotifyAsync(draft, [_world.EmployeeB.Id], TestContext.Current.CancellationToken);
+        Assert.Equal(2, Assert.Single((await reader.SendAsync(new ListNotificationsQuery())).Items).Count);
     }
 
     /// <summary>

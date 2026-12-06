@@ -60,6 +60,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         .AddScoped<OutboxLedger>()
         .AddScoped<OutboxInterceptor>()
         .AddScoped<OutboxDelivery>()
+        .AddScoped<DeliveredMessage>()
         .AddScoped<IIntegrationEventOutbox>(static provider => provider.GetRequiredService<OutboxDelivery>())
         .AddScoped(provider => new MasterDbContext(new DbContextOptionsBuilder<MasterDbContext>(database.MasterOptions).AddInterceptors(provider.GetRequiredService<OutboxInterceptor>()).Options))
         .AddScoped<IDomainEventSource>(static provider => provider.GetRequiredService<MasterDbContext>())
@@ -82,7 +83,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         Assert.Contains(person.ToString(), message.Payload, StringComparison.Ordinal);
         Assert.Equal(_time.GetUtcNow(), message.ProcessedAt);
         Assert.Equal(0, message.Attempts);
-        Assert.Equal(2, await InboxAsync(message.Id));
+        Assert.Equal(4, await InboxAsync(message.Id));
 
         // A later round finds nothing due: the message is processed.
         Assert.Equal(0, (await RoundAsync()).Processed);
@@ -95,6 +96,17 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         database.Reset();
 
         Assert.False((await SendAsync(new Leave(Guid.NewGuid(), Fail: true))).IsSuccess);
+
+        Assert.Empty(Log.Entries);
+        Assert.Empty(await MessagesAsync());
+    }
+
+    [Fact]
+    public async Task A_save_rolled_back_with_its_transaction_delivers_nothing()
+    {
+        database.Reset();
+
+        Assert.True((await SendAsync(new Leave(Guid.NewGuid(), RolledBack: true))).IsSuccess);
 
         Assert.Empty(Log.Entries);
         Assert.Empty(await MessagesAsync());
@@ -126,7 +138,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         Assert.Null(failed.ProcessedAt);
         Assert.Equal(1, failed.Attempts);
         Assert.Contains("The reaction broke.", failed.Error, StringComparison.Ordinal);
-        Assert.Equal(1, await InboxAsync(failed.Id));
+        Assert.Equal(3, await InboxAsync(failed.Id));
 
         // Not due yet (five seconds after the first failure).
         Assert.Equal(0, (await RoundAsync()).Processed);
@@ -140,7 +152,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         var processed = Assert.Single(await MessagesAsync());
         Assert.NotNull(processed.ProcessedAt);
         Assert.Null(processed.Error);
-        Assert.Equal(2, await InboxAsync(processed.Id));
+        Assert.Equal(4, await InboxAsync(processed.Id));
     }
 
     [Fact]
@@ -210,6 +222,65 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
     }
 
     [Fact]
+    public async Task A_reaction_that_cannot_be_created_fails_its_message_without_stopping_the_round()
+    {
+        database.Reset();
+        var person = Guid.NewGuid();
+        Log.Unbuildable = true;
+
+        // The request's own delivery cannot create the reactions (a dependency its scope cannot give): the change stays.
+        Assert.True((await SendAsync(new Leave(person))).IsSuccess);
+        var failed = Assert.Single(await MessagesAsync());
+        Assert.Equal(1, failed.Attempts);
+        Assert.Contains(nameof(NoOrganizationException), failed.Error, StringComparison.Ordinal);
+
+        // The dispatcher counts it as a failed attempt too, and delivers it once the reaction can be created.
+        _time.Advance(TimeSpan.FromSeconds(5));
+        Assert.Equal((0, 1L), ((await RoundAsync()).Processed, (await MessagesAsync()).LongCount(static m => m.ProcessedAt == null)));
+        Assert.Equal(2, Assert.Single(await MessagesAsync()).Attempts);
+
+        Log.Unbuildable = false;
+        _time.Advance(TimeSpan.FromSeconds(30));
+        Assert.Equal(1, (await RoundAsync()).Processed);
+        Assert.Equal([$"recorded {person}", $"flaky {person}"], Log.Entries);
+    }
+
+    [Fact]
+    public async Task A_payload_that_cannot_be_read_fails_its_message_and_the_others_are_delivered()
+    {
+        database.Reset();
+        var person = Guid.NewGuid();
+        await using (var setup = new MasterDbContext(database.MasterOptions))
+        {
+            setup.Add(new OutboxMessage("people.left-organization", "{\"userId\":\"nobody\"}", _time.GetUtcNow() - OutboxMessage.Grace - TimeSpan.FromSeconds(1)));
+            setup.Add(IntegrationEvents.ToMessage(new LeftOrganization(person), _time.GetUtcNow() - OutboxMessage.Grace));
+            await setup.SaveChangesAsync(Token);
+        }
+
+        var round = await RoundAsync();
+
+        Assert.Equal((1, 1L), (round.Processed, round.Pending));
+        var broken = Assert.Single(await MessagesAsync(), static m => m.ProcessedAt == null);
+        Assert.Equal(1, broken.Attempts);
+        Assert.Contains("JsonException", broken.Error, StringComparison.Ordinal);
+        Assert.Equal([$"recorded {person}", $"flaky {person}"], Log.Entries);
+    }
+
+    [Fact]
+    public async Task The_handlers_know_which_message_they_deliver_and_only_while_they_do()
+    {
+        database.Reset();
+        Log.WatchDelivery = true;
+
+        await SendAsync(new Leave(Guid.NewGuid()));
+
+        var message = Assert.Single(await MessagesAsync());
+        Assert.Equal([message.Id], Log.Delivered);
+        await using var scope = Provider.CreateAsyncScope();
+        Assert.Null(scope.ServiceProvider.GetRequiredService<DeliveredMessage>().Id);
+    }
+
+    [Fact]
     public async Task Processed_messages_and_their_inbox_rows_go_away_after_a_week()
     {
         database.Reset();
@@ -218,7 +289,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         _time.Advance(TimeSpan.FromDays(7) - TimeSpan.FromMinutes(1));
         await RoundAsync();
         var message = Assert.Single(await MessagesAsync());
-        Assert.Equal(2, await InboxAsync(message.Id));
+        Assert.Equal(4, await InboxAsync(message.Id));
 
         _time.Advance(TimeSpan.FromMinutes(2));
         await RoundAsync();
@@ -340,7 +411,8 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
     /// <param name="Fail">Whether the handler fails before saving.</param>
     /// <param name="FailAfterSave">Whether the handler fails after saving.</param>
     /// <param name="RaiseAfterSave">Whether the event is raised after the save.</param>
-    internal sealed record Leave(Guid UserId, bool Fail = false, bool FailAfterSave = false, bool RaiseAfterSave = false) : ICommand<Result>;
+    /// <param name="RolledBack">Whether the save happens in a transaction that is rolled back.</param>
+    internal sealed record Leave(Guid UserId, bool Fail = false, bool FailAfterSave = false, bool RaiseAfterSave = false, bool RolledBack = false) : ICommand<Result>;
 
     /// <summary>
     /// What the reactions did, and how often <see cref="Flaky"/> still fails.
@@ -353,9 +425,24 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         public List<string> Entries { get; } = [];
 
         /// <summary>
+        /// Gets the messages <see cref="Watcher"/> saw being delivered.
+        /// </summary>
+        public List<Guid> Delivered { get; } = [];
+
+        /// <summary>
         /// Gets or sets how many more times <see cref="Flaky"/> fails.
         /// </summary>
         public int FlakyFailures { get; set; }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether <see cref="Picky"/> cannot be created.
+        /// </summary>
+        public bool Unbuildable { get; set; }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether <see cref="Watcher"/> records the message being delivered.
+        /// </summary>
+        public bool WatchDelivery { get; set; }
     }
 
     /// <summary>
@@ -376,6 +463,14 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
             if (request.Fail)
             {
                 return Result.Failure(Error.Validation("Ні."));
+            }
+
+            if (request.RolledBack)
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
+                await transaction.RollbackAsync(cancellationToken);
+                return Result.Success();
             }
 
             await db.SaveChangesAsync(cancellationToken);
@@ -420,6 +515,48 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
             }
 
             journal.Entries.Add($"flaky {domainEvent.UserId}");
+            return Task.CompletedTask;
+        }
+    }
+
+    /// <summary>
+    /// A reaction that cannot be created while <see cref="Journal.Unbuildable"/> says so (like one that needs the database
+    /// of an organization in the master database's round).
+    /// </summary>
+    internal sealed class Picky : IDomainEventHandler<LeftOrganization>
+    {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="Picky"/> class.
+        /// </summary>
+        /// <param name="journal">The journal.</param>
+        public Picky(Journal journal)
+        {
+            ArgumentNullException.ThrowIfNull(journal);
+            if (journal.Unbuildable)
+            {
+                throw new NoOrganizationException();
+            }
+        }
+
+        /// <inheritdoc />
+        public Task HandleAsync(LeftOrganization domainEvent, CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// A reaction that records the message it is delivered with.
+    /// </summary>
+    /// <param name="journal">The journal.</param>
+    /// <param name="delivered">The message being delivered.</param>
+    internal sealed class Watcher(Journal journal, DeliveredMessage delivered) : IDomainEventHandler<LeftOrganization>
+    {
+        /// <inheritdoc />
+        public Task HandleAsync(LeftOrganization domainEvent, CancellationToken cancellationToken)
+        {
+            if (journal.WatchDelivery && delivered.Id is { } id)
+            {
+                journal.Delivered.Add(id);
+            }
+
             return Task.CompletedTask;
         }
     }

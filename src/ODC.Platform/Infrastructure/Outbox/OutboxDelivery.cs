@@ -17,9 +17,10 @@ namespace ODC.Platform.Infrastructure.Outbox;
 /// <param name="provider">The scope's services (the handlers, the database contexts).</param>
 /// <param name="ledger">The messages the request wrote.</param>
 /// <param name="organization">The scope's organization.</param>
+/// <param name="delivered">Names the message whose handlers run (their writes elsewhere are keyed by it).</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
-internal sealed partial class OutboxDelivery(IServiceProvider provider, OutboxLedger ledger, OrganizationContext organization, TimeProvider time, ILogger<OutboxDelivery> logger) : IIntegrationEventOutbox
+internal sealed partial class OutboxDelivery(IServiceProvider provider, OutboxLedger ledger, OrganizationContext organization, DeliveredMessage delivered, TimeProvider time, ILogger<OutboxDelivery> logger) : IIntegrationEventOutbox
 {
     /// <summary>
     /// The handler contract and its method by event type.
@@ -79,7 +80,15 @@ internal sealed partial class OutboxDelivery(IServiceProvider provider, OutboxLe
         {
             try
             {
-                await ProcessAsync(group.Key, [.. group.Select(static w => (w.Message, (IIntegrationEvent?)w.Event))], cancellationToken);
+                // A save inside a transaction that was rolled back afterwards wrote nothing: deliver only what is stored.
+                var ids = group.Select(static w => w.Message.Id).ToList();
+                var stored = (await group.Key.Set<OutboxMessage>().AsNoTracking().Where(m => ids.Contains(m.Id)).Select(static m => m.Id).ToListAsync(cancellationToken)).ToHashSet();
+                foreach (var (_, message, _) in group.Where(w => !stored.Contains(w.Message.Id)))
+                {
+                    group.Key.Entry(message).State = EntityState.Detached;
+                }
+
+                await ProcessAsync(group.Key, [.. group.Where(w => stored.Contains(w.Message.Id)).Select(static w => (w.Message, (IIntegrationEvent?)w.Event))], cancellationToken);
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
@@ -99,7 +108,8 @@ internal sealed partial class OutboxDelivery(IServiceProvider provider, OutboxLe
     /// Runs the handlers of messages of one database and saves their new state with the inbox rows.
     /// </summary>
     /// <param name="database">The database of the messages (tracking them).</param>
-    /// <param name="messages">The messages with their events (<see langword="null"/>: a name this version does not know).</param>
+    /// <param name="messages">The messages with their events (<see langword="null"/>: read from the payload here, where a
+    /// payload that cannot be read counts as a failed attempt like a failing handler).</param>
     /// <param name="cancellationToken">The cancellation token of the handlers.</param>
     /// <returns>The messages every handler had.</returns>
     public async Task<int> ProcessAsync(DbContext database, IReadOnlyList<(OutboxMessage Message, IIntegrationEvent? Event)> messages, CancellationToken cancellationToken)
@@ -116,11 +126,24 @@ internal sealed partial class OutboxDelivery(IServiceProvider provider, OutboxLe
             .Select(static i => (i.MessageId, i.Handler))
             .ToHashSet();
         var processed = 0;
-        foreach (var (message, integrationEvent) in messages)
+        foreach (var (message, known) in messages)
         {
-            var error = integrationEvent is null
-                ? $"Unknown integration event {message.Type}"
-                : await RunHandlersAsync(database, message, integrationEvent, done, cancellationToken);
+            string? error;
+            try
+            {
+                var integrationEvent = known ?? IntegrationEvents.Read(message);
+                error = integrationEvent is null
+                    ? $"Unknown integration event {message.Type}"
+                    : await RunHandlersAsync(database, message, integrationEvent, done, cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                // An unreadable payload or a handler that cannot be created (a dependency this scope cannot give): one
+                // failed attempt of this message, never a round that stops at it.
+                Forget(database);
+                error = $"{exception.GetType().Name}: {exception.Message}";
+            }
+
             var now = time.GetUtcNow();
             if (error is null)
             {
@@ -224,29 +247,55 @@ internal sealed partial class OutboxDelivery(IServiceProvider provider, OutboxLe
     {
         var (contract, handle) = ContractOf(integrationEvent.GetType());
         string? error = null;
-        foreach (var handler in provider.GetServices(contract).OfType<object>())
+        delivered.Id = message.Id;
+        try
         {
-            var name = handler.GetType().FullName ?? handler.GetType().Name;
-            name = name.Length > InboxMessage.MaxHandlerLength ? name[..InboxMessage.MaxHandlerLength] : name;
-            if (done.Contains((message.Id, name)))
+            foreach (var handler in provider.GetServices(contract).OfType<object>())
             {
-                continue;
+                var failure = await RunHandlerAsync(database, message, integrationEvent, handler, handle, done, cancellationToken);
+                error ??= failure;
             }
-
-            try
-            {
-                await (Task)handle.Invoke(handler, [integrationEvent, cancellationToken])!;
-                database.Add(new InboxMessage(message.Id, name, time.GetUtcNow()));
-                done.Add((message.Id, name));
-            }
-            catch (Exception exception) when (exception is not OutOfMemoryException)
-            {
-                var inner = exception is TargetInvocationException { InnerException: { } cause } ? cause : exception;
-                Forget(database);
-                error ??= $"{name}: {inner.GetType().Name}: {inner.Message}";
-            }
+        }
+        finally
+        {
+            delivered.Id = null;
         }
 
         return error;
+    }
+
+    /// <summary>
+    /// Runs one handler of a message unless it had it already.
+    /// </summary>
+    /// <param name="database">The database of the message (gets the inbox row).</param>
+    /// <param name="message">The message.</param>
+    /// <param name="integrationEvent">Its event.</param>
+    /// <param name="handler">The handler.</param>
+    /// <param name="handle">The handler's method.</param>
+    /// <param name="done">The handlers that had which message.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The error, or <see langword="null"/> when the handler had it.</returns>
+    private async Task<string?> RunHandlerAsync(DbContext database, OutboxMessage message, IIntegrationEvent integrationEvent, object handler, MethodInfo handle, HashSet<(Guid MessageId, string Handler)> done, CancellationToken cancellationToken)
+    {
+        var name = handler.GetType().FullName ?? handler.GetType().Name;
+        name = name.Length > InboxMessage.MaxHandlerLength ? name[..InboxMessage.MaxHandlerLength] : name;
+        if (done.Contains((message.Id, name)))
+        {
+            return null;
+        }
+
+        try
+        {
+            await (Task)handle.Invoke(handler, [integrationEvent, cancellationToken])!;
+            database.Add(new InboxMessage(message.Id, name, time.GetUtcNow()));
+            done.Add((message.Id, name));
+            return null;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            var inner = exception is TargetInvocationException { InnerException: { } cause } ? cause : exception;
+            Forget(database);
+            return $"{name}: {inner.GetType().Name}: {inner.Message}";
+        }
     }
 }

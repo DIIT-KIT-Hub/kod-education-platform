@@ -12,6 +12,7 @@ using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Modules.Notifications.Notifications.Services;
+using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
@@ -292,6 +293,7 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton<OrganizationRegistry>();
         services.AddSingleton<OrganizationSchema>();
         services.AddSingleton<OrganizationScopes>();
+        services.AddSingleton<DeliveredMessage>();
         services.AddSingleton(Options.Create(new EmailOptions { SiteUrl = "https://odc.test/" }));
         return new Session(services.BuildServiceProvider());
     }

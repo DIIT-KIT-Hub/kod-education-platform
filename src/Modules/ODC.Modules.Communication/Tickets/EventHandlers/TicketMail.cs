@@ -16,14 +16,14 @@ namespace ODC.Modules.Communication.Tickets.EventHandlers;
 
 /// <summary>
 /// E-mails about requests: everyone who handles requests learns about a new one by e-mail, in their own language (a
-/// reaction to <see cref="TicketSubmitted"/>, so submitting a request never waits for it).
+/// reaction to <see cref="TicketSubmitted"/>, so submitting a request never waits for it). Requests live in the master
+/// database, so the reaction needs no organization: the author's position is read in their home organization.
 /// </summary>
 /// <param name="db">The master database (requests, accounts).</param>
-/// <param name="across">Finds who handles requests (in every organization).</param>
-/// <param name="directory">The positions of people.</param>
+/// <param name="across">Finds who handles requests (in every organization) and the author's home organization.</param>
 /// <param name="outbox">Sends the e-mails in the background.</param>
 /// <param name="options">The e-mail settings (the address of the cabinet).</param>
-internal sealed class TicketMail(MasterDbContext db, IAcrossOrganizations across, PositionDirectory directory, IEmailOutbox outbox, IOptions<EmailOptions> options) : IDomainEventHandler<TicketSubmitted>
+internal sealed class TicketMail(MasterDbContext db, IAcrossOrganizations across, IEmailOutbox outbox, IOptions<EmailOptions> options) : IDomainEventHandler<TicketSubmitted>
 {
     /// <summary>
     /// The length of the beginning of the description quoted in the e-mail.
@@ -44,7 +44,10 @@ internal sealed class TicketMail(MasterDbContext db, IAcrossOrganizations across
             return;
         }
 
-        var ticket = await db.Tickets.FirstAsync(t => t.Id == domainEvent.TicketId, cancellationToken);
+        if (await db.Tickets.FirstOrDefaultAsync(t => t.Id == domainEvent.TicketId, cancellationToken) is not { } ticket)
+        {
+            return; // Nothing to tell about: a request that is gone.
+        }
 
         var handlers = await across.FindHoldersAsync(Permissions.Tickets.Manage, cancellationToken);
         var recipients = await db.Users
@@ -63,7 +66,7 @@ internal sealed class TicketMail(MasterDbContext db, IAcrossOrganizations across
                 Name = u.LastName + " " + u.FirstName + (u.MiddleName != null ? " " + u.MiddleName : string.Empty),
             })
             .FirstAsync(cancellationToken);
-        var position = (await directory.GetPrimaryAsync(ticket.AuthorId, cancellationToken))?.InUnit;
+        var position = await PositionOfAsync(ticket.AuthorId, cancellationToken);
         var url = $"{options.Value.SiteUrl.TrimEnd('/')}/requests/{ticket.Id}";
         var description = domainEvent.Description;
         var quote = description.Length > QuoteLength ? description[..QuoteLength].TrimEnd() + "…" : description;
@@ -115,4 +118,23 @@ internal sealed class TicketMail(MasterDbContext db, IAcrossOrganizations across
         TicketPriority.Critical => Texts.T("Критичний"),
         _ => Texts.T("Звичайний"),
     };
+
+    /// <summary>
+    /// The primary position of the author in their home organization (none for a person without one).
+    /// </summary>
+    /// <param name="authorId">The author.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The position with its unit, or null.</returns>
+    private async Task<string?> PositionOfAsync(Guid authorId, CancellationToken cancellationToken)
+    {
+        if (await across.GetHomeAsync(authorId, cancellationToken) is not { } home)
+        {
+            return null;
+        }
+
+        string? position = null;
+        await across.RunInAsync(home, async services =>
+            position = (await services.GetRequiredService<PositionDirectory>().GetPrimaryAsync(authorId, cancellationToken))?.InUnit);
+        return position;
+    }
 }
