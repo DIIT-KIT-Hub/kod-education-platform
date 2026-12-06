@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Communication.Chats.Dtos;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -14,7 +15,7 @@ internal sealed class GetChatMessagesEndpoint : IEndpoint
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder api)
     {
-        ChatRoom.MapChats(api).MapGet("{id:guid}/messages", HandleAsync);
+        ChatService.MapChats(api).MapGet("{id:guid}/messages", HandleAsync);
     }
 
     /// <summary>
@@ -33,6 +34,6 @@ internal sealed class GetChatMessagesEndpoint : IEndpoint
         CancellationToken cancellationToken,
         long? before = null,
         long? after = null,
-        int limit = ChatRoom.PageSize)
+        int limit = ChatService.PageSize)
         => (await handler.HandleAsync(new GetChatMessagesQuery(id, before, after, limit), cancellationToken)).ToOk();
 }

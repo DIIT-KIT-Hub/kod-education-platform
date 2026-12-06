@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Persistence;
+using ODC.Modules.Communication.News.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -27,7 +28,7 @@ namespace ODC.Modules.Communication.News.Commands.UpdateNewsArticle;
 internal sealed class UpdateNewsArticleHandler(
     OrganizationDbContext db,
     ICurrentUser currentUser,
-    NewsDesk desk,
+    NewsService desk,
     IRichTextSanitizer sanitizer,
     MediaLibrary media,
     IAuditLogger audit,
@@ -46,13 +47,13 @@ internal sealed class UpdateNewsArticleHandler(
         var article = await db.NewsArticles.FirstOrDefaultAsync(a => a.Id == request.Id, cancellationToken);
         if (article is null)
         {
-            return NewsDesk.NotFound();
+            return NewsService.NotFound();
         }
 
-        var scope = await desk.ManageScopeAsync(cancellationToken);
-        if (!NewsDesk.CanManage(article, scope))
+        var scope = await desk.GetManageScopeAsync(cancellationToken);
+        if (!NewsService.CanManage(article, scope))
         {
-            return Error.Forbidden(Texts.T(NewsDesk.OutsideScopeMessage));
+            return Error.Forbidden(Texts.T(NewsService.OutsideScopeMessage));
         }
 
         if (await desk.ValidateOrganizationAsync(command.OrganizationId, scope, cancellationToken) is { } organizationError)
@@ -66,11 +67,11 @@ internal sealed class UpdateNewsArticleHandler(
             return Error.Validation(Texts.T("Напишіть текст новини."));
         }
 
-        return await DomainErrors.GuardAsync(async () =>
+        return await DomainErrors.RunGuardedAsync(async () =>
         {
             article.Update(command.Title, command.Summary, html, command.Category, command.IsPinned, command.AllowComments);
             article.AssignTo(command.OrganizationId);
-            if (await desk.ApplyCoverAsync(article, command, me, cancellationToken) is { } coverError)
+            if (await desk.SetCoverAsync(article, command, me, cancellationToken) is { } coverError)
             {
                 return coverError;
             }
@@ -88,7 +89,7 @@ internal sealed class UpdateNewsArticleHandler(
             audit.Add(AuditActions.NewsChanged, nameof(NewsArticle), article.Id.ToString(), $"Змінено «{article.Title}»");
             await db.SaveChangesAsync(cancellationToken);
             await media.SaveChangesAsync(cancellationToken);
-            await desk.IndexAsync(article, deleted: false, cancellationToken);
+            await desk.UpdateIndexAsync(article, deleted: false, cancellationToken);
             return Result.Success();
         });
     }

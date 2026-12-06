@@ -63,14 +63,14 @@ internal sealed partial class OutboxDispatcher(
         RoundCounts total = default;
         await using (var scope = scopeFactory.CreateAsyncScope())
         {
-            total += await RoundAsync(scope.ServiceProvider, scope.ServiceProvider.GetRequiredService<MasterDbContext>(), cancellationToken);
+            total += await DispatchRoundAsync(scope.ServiceProvider, scope.ServiceProvider.GetRequiredService<MasterDbContext>(), cancellationToken);
         }
 
-        foreach (var organization in (await registry.AllAsync(cancellationToken)).Where(schema.IsReady))
+        foreach (var organization in (await registry.GetAllAsync(cancellationToken)).Where(schema.IsReady))
         {
             try
             {
-                await scopes.RunAsync(organization, async services => total += await RoundAsync(services, services.GetRequiredService<OrganizationDbContext>(), cancellationToken));
+                await scopes.RunAsync(organization, async services => total += await DispatchRoundAsync(services, services.GetRequiredService<OrganizationDbContext>(), cancellationToken));
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -89,7 +89,7 @@ internal sealed partial class OutboxDispatcher(
     /// <param name="database">The database.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The counts of the database.</returns>
-    internal async Task<RoundCounts> RoundAsync(IServiceProvider services, DbContext database, CancellationToken cancellationToken)
+    internal async Task<RoundCounts> DispatchRoundAsync(IServiceProvider services, DbContext database, CancellationToken cancellationToken)
     {
         await database.Database.OpenConnectionAsync(cancellationToken);
         if (!await database.Database.SqlQuery<bool>($"SELECT pg_try_advisory_lock({LockKey}) AS \"Value\"").SingleAsync(cancellationToken))

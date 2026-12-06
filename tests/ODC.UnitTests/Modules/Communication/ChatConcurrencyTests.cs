@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Modules.Communication.Chats;
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Persistence;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Shared.Domain.Users;
 
@@ -55,10 +55,10 @@ public sealed class ChatConcurrencyTests(PostgresDatabase database) : IClassFixt
         theirs.ChatMessages.Add(new ChatMessage(chat.Id, theirChat.NextSequence(DateTimeOffset.UtcNow), second, Guid.NewGuid(), "<p>Друге</p>", "Друге", []));
 
         // The second save fails on the chat's version or on the number its message took; either way the slices number
-        // the message again (ChatRoom.NumberTaken).
+        // the message again (ChatService.IsNumberTaken).
         await mine.SaveChangesAsync(Token);
         var lost = await Assert.ThrowsAnyAsync<DbUpdateException>(() => theirs.SaveChangesAsync(Token));
-        Assert.True(ChatRoom.NumberTaken(lost));
+        Assert.True(ChatService.IsNumberTaken(lost));
 
         await using var check = new OrganizationDbContext(database.OrganizationOptions);
         Assert.Equal([1L], await check.ChatMessages.Where(m => m.ChatId == chat.Id).Select(static m => m.Sequence).ToListAsync(Token));
@@ -67,7 +67,7 @@ public sealed class ChatConcurrencyTests(PostgresDatabase database) : IClassFixt
         // The name the retry looks for is the index's.
         var numbers = check.Model.FindEntityType(typeof(ChatMessage))!.GetIndexes()
             .Single(static i => i.Properties.Select(static p => p.Name).SequenceEqual([nameof(ChatMessage.ChatId), nameof(ChatMessage.Sequence)]));
-        Assert.Equal(ChatRoom.SequenceIndex, numbers.GetDatabaseName());
+        Assert.Equal(ChatService.SequenceIndex, numbers.GetDatabaseName());
     }
 
     [Fact]

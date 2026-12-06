@@ -1,4 +1,5 @@
 using ODC.Modules.Communication.Tickets.Persistence;
+using ODC.Modules.Communication.Tickets.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
@@ -13,7 +14,7 @@ namespace ODC.Modules.Communication.Tickets.Commands.ChangeTicketStatus;
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared request rules.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class ChangeTicketStatusHandler(MasterDbContext db, ICurrentUser currentUser, TicketDesk desk, TimeProvider timeProvider)
+internal sealed class ChangeTicketStatusHandler(MasterDbContext db, ICurrentUser currentUser, TicketService desk, TimeProvider timeProvider)
     : IRequestHandler<ChangeTicketStatusCommand, Result>
 {
     /// <inheritdoc />
@@ -22,13 +23,13 @@ internal sealed class ChangeTicketStatusHandler(MasterDbContext db, ICurrentUser
         ArgumentNullException.ThrowIfNull(request);
         if (currentUser.Id is not { } me)
         {
-            return TicketDesk.NotFound();
+            return TicketService.NotFound();
         }
 
-        var ticket = await desk.VisibleAsync(request.Id, me, cancellationToken);
+        var ticket = await desk.GetVisibleAsync(request.Id, me, cancellationToken);
         if (ticket is null)
         {
-            return TicketDesk.NotFound();
+            return TicketService.NotFound();
         }
 
         try

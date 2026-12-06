@@ -28,7 +28,7 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        context.Response.OnStarting(ApplyHeaders, context);
+        context.Response.OnStarting(ApplyHeadersAsync, context);
         return next(context);
     }
 
@@ -37,7 +37,7 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next)
     /// </summary>
     /// <param name="state">The HTTP context.</param>
     /// <returns>A completed task.</returns>
-    private static Task ApplyHeaders(object state)
+    private static Task ApplyHeadersAsync(object state)
     {
         var http = (HttpContext)state;
         var headers = http.Response.Headers;

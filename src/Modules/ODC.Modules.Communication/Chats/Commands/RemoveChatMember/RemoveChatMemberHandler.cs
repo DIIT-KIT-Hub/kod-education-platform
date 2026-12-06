@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Persistence;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -13,7 +14,7 @@ namespace ODC.Modules.Communication.Chats.Commands.RemoveChatMember;
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="room">The shared chat rules.</param>
-internal sealed class RemoveChatMemberHandler(OrganizationDbContext db, ChatRoom room) : IRequestHandler<RemoveChatMemberCommand, Result>
+internal sealed class RemoveChatMemberHandler(OrganizationDbContext db, ChatService room) : IRequestHandler<RemoveChatMemberCommand, Result>
 {
     /// <inheritdoc />
     public async Task<Result> HandleAsync(RemoveChatMemberCommand request, CancellationToken cancellationToken)
@@ -23,13 +24,13 @@ internal sealed class RemoveChatMemberHandler(OrganizationDbContext db, ChatRoom
         var userId = request.UserId;
         if (room.Me is not { } me)
         {
-            return ChatRoom.NotFound();
+            return ChatService.NotFound();
         }
 
-        var members = await room.MemberIdsAsync(chatId, cancellationToken);
+        var members = await room.GetMemberIdsAsync(chatId, cancellationToken);
         if (!members.Contains(me))
         {
-            return ChatRoom.NotFound();
+            return ChatService.NotFound();
         }
 
         if (members.Count == 1 && userId == me)
@@ -41,18 +42,18 @@ internal sealed class RemoveChatMemberHandler(OrganizationDbContext db, ChatRoom
                 return Error.Validation(Texts.T("Це можна зробити лише в груповому чаті."));
             }
 
-            await room.RemoveChatAsync(chat, [userId], cancellationToken);
+            await room.DeleteChatAsync(chat, [userId], cancellationToken);
             return Result.Success();
         }
 
-        var details = userId == me ? null : await room.NamesAsync([userId], cancellationToken);
-        Task<ChatRoom.ChatChange?> Remove(Chat chat, Guid actor)
+        var details = userId == me ? null : await room.GetNamesAsync([userId], cancellationToken);
+        Task<ChatService.ChatChange?> RemoveMemberAsync(Chat chat, Guid actor)
         {
             chat.RemoveMember(actor, userId);
-            return Task.FromResult<ChatRoom.ChatChange?>(new ChatRoom.ChatChange(userId == me ? ChatEvent.MemberLeft : ChatEvent.MemberRemoved, details, [userId]));
+            return Task.FromResult<ChatService.ChatChange?>(new ChatService.ChatChange(userId == me ? ChatEvent.MemberLeft : ChatEvent.MemberRemoved, details, [userId]));
         }
 
-        var result = await room.ChangeAsync(chatId, Remove, cancellationToken);
+        var result = await room.UpdateChatAsync(chatId, RemoveMemberAsync, cancellationToken);
         return result.IsSuccess ? Result.Success() : result.Error;
     }
 }

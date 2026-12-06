@@ -32,13 +32,13 @@ internal sealed class UpdateRoleHandler(MasterDbContext db, IAuditLogger audit, 
             return RoleRules.NotFound();
         }
 
-        if (await RoleRules.NameTakenAsync(db, data.Name, request.Id, cancellationToken))
+        if (await RoleRules.IsNameTakenAsync(db, data.Name, request.Id, cancellationToken))
         {
             return RoleRules.NameTaken(data.Name);
         }
 
         var before = role.Permissions.Select(static p => p.ClaimValue).OfType<string>().ToHashSet(StringComparer.Ordinal);
-        var saved = await DomainErrors.GuardAsync(async () =>
+        var saved = await DomainErrors.RunGuardedAsync(async () =>
         {
             role.Update(data.Name, data.Description, data.IsLeadership);
             role.SetPermissions(data.Permissions);
@@ -70,7 +70,7 @@ internal sealed class UpdateRoleHandler(MasterDbContext db, IAuditLogger audit, 
     /// <returns>A task.</returns>
     private async Task EndHolderSessionsAsync(Guid roleId, CancellationToken cancellationToken)
     {
-        var holders = (await across.EveryAsync(
+        var holders = (await across.ReadEveryAsync(
                 organization => organization.StaffPositions.AsNoTracking().Where(p => p.RoleId == roleId).Select(static p => p.UserId).Distinct().ToListAsync(cancellationToken),
                 cancellationToken))
             .SelectMany(static p => p.Value)

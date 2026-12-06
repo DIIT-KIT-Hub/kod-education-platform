@@ -19,7 +19,7 @@ public sealed class PositionDirectory(OrganizationDbContext db, Catalog catalog)
     /// <param name="userIds">The people.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The positions by person.</returns>
-    public async Task<Dictionary<Guid, HeldPosition>> PrimaryAsync(IEnumerable<Guid> userIds, CancellationToken cancellationToken)
+    public async Task<Dictionary<Guid, HeldPosition>> GetPrimaryAsync(IEnumerable<Guid> userIds, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(userIds);
         var ids = userIds.Distinct().ToList();
@@ -33,7 +33,7 @@ public sealed class PositionDirectory(OrganizationDbContext db, Catalog catalog)
             .Where(p => ids.Contains(p.UserId) && p.IsPrimary)
             .Select(static p => new { p.UserId, p.Title, p.RoleId, p.OrganizationUnitId, Unit = p.OrganizationUnit!.Name })
             .ToListAsync(cancellationToken);
-        var roles = await catalog.RolesAsync(cancellationToken);
+        var roles = await catalog.GetRolesAsync(cancellationToken);
         return positions
             .GroupBy(static p => p.UserId)
             .ToDictionary(
@@ -52,7 +52,7 @@ public sealed class PositionDirectory(OrganizationDbContext db, Catalog catalog)
     /// <param name="userId">The person.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The positions.</returns>
-    public async Task<List<HeldPosition>> AllAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<List<HeldPosition>> GetAllAsync(Guid userId, CancellationToken cancellationToken)
     {
         var positions = await db.StaffPositions
             .AsNoTracking()
@@ -61,7 +61,7 @@ public sealed class PositionDirectory(OrganizationDbContext db, Catalog catalog)
             .ThenBy(static p => p.Id)
             .Select(static p => new { p.UserId, p.Title, p.RoleId, p.OrganizationUnitId, Unit = p.OrganizationUnit!.Name, p.IsPrimary })
             .ToListAsync(cancellationToken);
-        var roles = await catalog.RolesAsync(cancellationToken);
+        var roles = await catalog.GetRolesAsync(cancellationToken);
         return
         [
             .. positions.Select(p =>
@@ -78,7 +78,7 @@ public sealed class PositionDirectory(OrganizationDbContext db, Catalog catalog)
     /// <param name="members">The people, already filtered, ordered and limited.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The items.</returns>
-    public async Task<List<UserLookupItemDto>> LookupAsync(IQueryable<Member> members, CancellationToken cancellationToken)
+    public async Task<List<UserLookupItemDto>> FindAsync(IQueryable<Member> members, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(members);
         var people = await members
@@ -91,7 +91,7 @@ public sealed class PositionDirectory(OrganizationDbContext db, Catalog catalog)
                 u.PhotoId,
             })
             .ToListAsync(cancellationToken);
-        var positions = await PrimaryAsync(people.Select(static p => p.Id), cancellationToken);
+        var positions = await GetPrimaryAsync(people.Select(static p => p.Id), cancellationToken);
         return [.. people.Select(p => new UserLookupItemDto(p.Id, p.Name, p.Email, positions.GetValueOrDefault(p.Id)?.InUnit, p.PhotoId))];
     }
 
@@ -101,6 +101,6 @@ public sealed class PositionDirectory(OrganizationDbContext db, Catalog catalog)
     /// <param name="userId">The person.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The position, or null.</returns>
-    public async Task<HeldPosition?> PrimaryAsync(Guid userId, CancellationToken cancellationToken)
-        => (await PrimaryAsync([userId], cancellationToken)).GetValueOrDefault(userId);
+    public async Task<HeldPosition?> GetPrimaryAsync(Guid userId, CancellationToken cancellationToken)
+        => (await GetPrimaryAsync([userId], cancellationToken)).GetValueOrDefault(userId);
 }

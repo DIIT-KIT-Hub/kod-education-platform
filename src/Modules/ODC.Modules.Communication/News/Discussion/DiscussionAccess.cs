@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.News.Persistence;
+using ODC.Modules.Communication.News.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Infrastructure.Tenancy;
@@ -58,7 +59,7 @@ internal sealed class DiscussionAccess(OrganizationDbContext db, ICurrentUser cu
     /// <param name="articleId">The article.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The permissions, or <see langword="null"/> when the article is not readable.</returns>
-    public async Task<Rights?> OfAsync(Guid articleId, CancellationToken cancellationToken)
+    public async Task<Rights?> GetRightsAsync(Guid articleId, CancellationToken cancellationToken)
     {
         if (!currentUser.Has(Permissions.News.View))
         {
@@ -72,7 +73,7 @@ internal sealed class DiscussionAccess(OrganizationDbContext db, ICurrentUser cu
         }
 
         var canManage = currentUser.Has(Permissions.News.Manage)
-            && NewsDesk.CanManage(article, await accessScope.GetAdministrationScopeAsync(Permissions.News.Manage, cancellationToken));
+            && NewsService.CanManage(article, await accessScope.GetAdministrationScopeAsync(Permissions.News.Manage, cancellationToken));
         if (!article.IsPublished && !canManage)
         {
             return null;
@@ -87,7 +88,7 @@ internal sealed class DiscussionAccess(OrganizationDbContext db, ICurrentUser cu
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    public async Task MakePresentAsync(CancellationToken cancellationToken)
+    public async Task EnsurePresentAsync(CancellationToken cancellationToken)
     {
         if (organization.Access is OrganizationAccess.Guest or OrganizationAccess.Platform && currentUser.Id is { } me)
         {

@@ -85,7 +85,7 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
         List<Gathered<(int Count, List<AuditEntry> Top)>> organizations = [];
         if (trail is null)
         {
-            organizations = await across.EveryAsync(ReadAsync, cancellationToken);
+            organizations = await across.ReadEveryAsync(ReadAsync, cancellationToken);
         }
         else if (chosen is { IsActive: true })
         {

@@ -1,12 +1,15 @@
 using ODC.Modules.Communication.Chats;
 using ODC.Modules.Communication.Chats.Domain;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Communication.Contracts;
 using ODC.Modules.Communication.Media;
 using ODC.Modules.Communication.News;
 using ODC.Modules.Communication.News.Discussion;
 using ODC.Modules.Communication.News.Domain;
+using ODC.Modules.Communication.News.Services;
 using ODC.Modules.Communication.Tickets;
 using ODC.Modules.Communication.Tickets.Domain;
+using ODC.Modules.Communication.Tickets.Services;
 using ODC.Modules.Organizations.Contracts;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.Platform.Modules;
@@ -39,15 +42,15 @@ public sealed class CommunicationModule : IModule
     /// <inheritdoc />
     public void AddServices(IServiceCollection services)
     {
-        services.AddScoped<NewsDesk>();
+        services.AddScoped<NewsService>();
         services.AddScoped<INewsImageAccess, NewsImageAccess>();
         services.AddScoped<DiscussionAccess>();
         services.AddScoped<GeneralNews>();
         services.AddScoped<IOrganizationRemoval, NewsRemoval>();
         services.AddScoped<IModuleSeed, NewsSeed>();
-        services.AddScoped<ChatRoom>();
+        services.AddScoped<ChatService>();
         services.AddSingleton<IChatEvents, LiveChatEvents>();
-        services.AddScoped<TicketDesk>();
+        services.AddScoped<TicketService>();
         services.AddScoped<CommunicationFacts>();
         services.AddScoped<ICommunicationFacts>(static provider => provider.GetRequiredService<CommunicationFacts>());
         services.AddScoped<IOrganizationContent>(static provider => provider.GetRequiredService<CommunicationFacts>());

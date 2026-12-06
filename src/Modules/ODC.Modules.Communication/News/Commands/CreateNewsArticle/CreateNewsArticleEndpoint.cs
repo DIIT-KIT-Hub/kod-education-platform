@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Communication.News.Dtos;
+using ODC.Modules.Communication.News.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -13,7 +14,7 @@ namespace ODC.Modules.Communication.News.Commands.CreateNewsArticle;
 internal sealed class CreateNewsArticleEndpoint : IEndpoint
 {
     /// <inheritdoc />
-    public void Map(IEndpointRouteBuilder api) => NewsDesk.MapNews(api).MapPost(string.Empty, HandleAsync).RequirePermission(Permissions.News.Manage);
+    public void Map(IEndpointRouteBuilder api) => NewsService.MapNews(api).MapPost(string.Empty, HandleAsync).RequirePermission(Permissions.News.Manage);
 
     /// <summary>
     /// Creates an article.

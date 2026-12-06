@@ -23,7 +23,7 @@ public static class DomainErrors
     /// <typeparam name="T">The result type.</typeparam>
     /// <param name="operation">The operation.</param>
     /// <returns>The operation result or a mapped error.</returns>
-    public static async Task<Result<T>> GuardAsync<T>(Func<Task<Result<T>>> operation)
+    public static async Task<Result<T>> RunGuardedAsync<T>(Func<Task<Result<T>>> operation)
     {
         ArgumentNullException.ThrowIfNull(operation);
 
@@ -50,7 +50,7 @@ public static class DomainErrors
     /// </summary>
     /// <param name="operation">The operation.</param>
     /// <returns>The operation result or a mapped error.</returns>
-    public static async Task<Result> GuardAsync(Func<Task<Result>> operation)
+    public static async Task<Result> RunGuardedAsync(Func<Task<Result>> operation)
     {
         ArgumentNullException.ThrowIfNull(operation);
 

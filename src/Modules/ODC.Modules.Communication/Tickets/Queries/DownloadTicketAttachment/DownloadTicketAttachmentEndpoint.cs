@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.Tickets.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -14,9 +15,9 @@ internal sealed class DownloadTicketAttachmentEndpoint : IEndpoint
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder api)
     {
-        var tickets = TicketDesk.MapTickets(api);
-        tickets.MapGet("{id:guid}/attachments/{attachmentId:guid}", AttachmentAsync).Produces(StatusCodes.Status200OK, contentType: "application/octet-stream");
-        tickets.MapGet("{id:guid}/attachments/{attachmentId:guid}/thumb", ThumbnailAsync).Produces(StatusCodes.Status200OK, contentType: "image/avif");
+        var tickets = TicketService.MapTickets(api);
+        tickets.MapGet("{id:guid}/attachments/{attachmentId:guid}", DownloadAttachmentAsync).Produces(StatusCodes.Status200OK, contentType: "application/octet-stream");
+        tickets.MapGet("{id:guid}/attachments/{attachmentId:guid}/thumb", DownloadThumbnailAsync).Produces(StatusCodes.Status200OK, contentType: "image/avif");
     }
 
     /// <summary>
@@ -28,7 +29,7 @@ internal sealed class DownloadTicketAttachmentEndpoint : IEndpoint
     /// <param name="response">The response (cache headers of photos).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The file stream.</returns>
-    private static Task<Results<FileStreamHttpResult, ProblemHttpResult>> AttachmentAsync(
+    private static Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadAttachmentAsync(
         Guid id,
         Guid attachmentId,
         IRequestHandler<DownloadTicketAttachmentQuery, Result<DownloadableFile>> handler,
@@ -45,7 +46,7 @@ internal sealed class DownloadTicketAttachmentEndpoint : IEndpoint
     /// <param name="response">The response (cache headers of photos).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The thumbnail.</returns>
-    private static Task<Results<FileStreamHttpResult, ProblemHttpResult>> ThumbnailAsync(
+    private static Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadThumbnailAsync(
         Guid id,
         Guid attachmentId,
         IRequestHandler<DownloadTicketAttachmentQuery, Result<DownloadableFile>> handler,

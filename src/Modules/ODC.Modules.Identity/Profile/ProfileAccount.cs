@@ -47,8 +47,8 @@ internal sealed class ProfileAccount(MasterDbContext db, ICurrentUser currentUse
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The positions.</returns>
-    public async Task<List<HeldPosition>> PositionsAsync(CancellationToken cancellationToken)
-        => currentUser.Id is { } me ? await directory.AllAsync(me, cancellationToken) : [];
+    public async Task<List<HeldPosition>> GetPositionsAsync(CancellationToken cancellationToken)
+        => currentUser.Id is { } me ? await directory.GetAllAsync(me, cancellationToken) : [];
 
     /// <summary>
     /// Loads the tracked current user without related data.

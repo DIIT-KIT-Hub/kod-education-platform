@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Domain;
 using ODC.Modules.Documents.Persistence;
+using ODC.Modules.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -21,7 +22,7 @@ namespace ODC.Modules.Documents.Commands.ChangeDocumentStatus;
 /// <param name="desk">The shared document rules.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class ChangeDocumentStatusHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentDesk desk, IAuditLogger audit, TimeProvider timeProvider)
+internal sealed class ChangeDocumentStatusHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, IAuditLogger audit, TimeProvider timeProvider)
     : IRequestHandler<ChangeDocumentStatusCommand, Result>
 {
     /// <inheritdoc />
@@ -31,8 +32,8 @@ internal sealed class ChangeDocumentStatusHandler(OrganizationDbContext db, ICur
         return request.Status switch
         {
             DocumentStatus.InSigning => await SubmitAsync(request.Id, cancellationToken),
-            DocumentStatus.Draft => await desk.MutateAsAuthorAsync(request.Id, static document => document.Withdraw(), AuditActions.DocumentWithdrawn, cancellationToken),
-            DocumentStatus.Archived => await ArchiveAsync(request.Id, cancellationToken),
+            DocumentStatus.Draft => await desk.UpdateAsAuthorAsync(request.Id, static document => document.Withdraw(), AuditActions.DocumentWithdrawn, cancellationToken),
+            DocumentStatus.Archived => await ArchiveDocumentAsync(request.Id, cancellationToken),
             _ => Result.Failure(Error.Validation(Texts.T("Недопустимий перехід стану."))),
         };
     }
@@ -44,7 +45,7 @@ internal sealed class ChangeDocumentStatusHandler(OrganizationDbContext db, ICur
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The result.</returns>
     private Task<Result> SubmitAsync(Guid id, CancellationToken cancellationToken)
-        => desk.MutateAsAuthorAsync(id, document => document.Submit(timeProvider.GetUtcNow()), AuditActions.DocumentSubmitted, cancellationToken);
+        => desk.UpdateAsAuthorAsync(id, document => document.Submit(timeProvider.GetUtcNow()), AuditActions.DocumentSubmitted, cancellationToken);
 
     /// <summary>
     /// Archives a signed or rejected document.
@@ -52,7 +53,7 @@ internal sealed class ChangeDocumentStatusHandler(OrganizationDbContext db, ICur
     /// <param name="id">The document.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The result.</returns>
-    private async Task<Result> ArchiveAsync(Guid id, CancellationToken cancellationToken)
+    private async Task<Result> ArchiveDocumentAsync(Guid id, CancellationToken cancellationToken)
     {
         if (currentUser.Id is not { } me)
         {
@@ -62,7 +63,7 @@ internal sealed class ChangeDocumentStatusHandler(OrganizationDbContext db, ICur
         var document = await db.Documents.FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
         if (document is null || !await desk.IsVisibleAsync(id, cancellationToken))
         {
-            return DocumentDesk.NotFound();
+            return DocumentService.NotFound();
         }
 
         if (document.AuthorId != me && !currentUser.Has(Permissions.Documents.Manage))
@@ -70,7 +71,7 @@ internal sealed class ChangeDocumentStatusHandler(OrganizationDbContext db, ICur
             return Error.Forbidden();
         }
 
-        return await DomainErrors.GuardAsync(async () =>
+        return await DomainErrors.RunGuardedAsync(async () =>
         {
             document.Archive();
             audit.Add(AuditActions.DocumentArchived, nameof(Document), document.Id.ToString(), document.RegistrationNumber);

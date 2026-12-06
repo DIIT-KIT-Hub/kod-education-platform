@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Communication.News.Dtos;
+using ODC.Modules.Communication.News.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -15,9 +16,9 @@ internal sealed class GetNewsArticleEndpoint : IEndpoint
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder api)
     {
-        var news = NewsDesk.MapNews(api);
-        news.MapGet("{slug}", BySlugAsync);
-        news.MapGet("{id:guid}", ForEditingAsync).RequirePermission(Permissions.News.Manage);
+        var news = NewsService.MapNews(api);
+        news.MapGet("{slug}", GetBySlugAsync);
+        news.MapGet("{id:guid}", GetForEditAsync).RequirePermission(Permissions.News.Manage);
     }
 
     /// <summary>
@@ -27,7 +28,7 @@ internal sealed class GetNewsArticleEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The article or the problem.</returns>
-    private static async Task<Results<Ok<NewsArticleDto>, ProblemHttpResult>> BySlugAsync(string slug, IRequestHandler<GetNewsArticleBySlugQuery, Result<NewsArticleDto>> handler, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<NewsArticleDto>, ProblemHttpResult>> GetBySlugAsync(string slug, IRequestHandler<GetNewsArticleBySlugQuery, Result<NewsArticleDto>> handler, CancellationToken cancellationToken)
         => (await handler.HandleAsync(new GetNewsArticleBySlugQuery(slug), cancellationToken)).ToOk();
 
     /// <summary>
@@ -37,6 +38,6 @@ internal sealed class GetNewsArticleEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The article or the problem.</returns>
-    private static async Task<Results<Ok<NewsArticleDto>, ProblemHttpResult>> ForEditingAsync(Guid id, IRequestHandler<GetNewsArticleForEditQuery, Result<NewsArticleDto>> handler, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<NewsArticleDto>, ProblemHttpResult>> GetForEditAsync(Guid id, IRequestHandler<GetNewsArticleForEditQuery, Result<NewsArticleDto>> handler, CancellationToken cancellationToken)
         => (await handler.HandleAsync(new GetNewsArticleForEditQuery(id), cancellationToken)).ToOk();
 }

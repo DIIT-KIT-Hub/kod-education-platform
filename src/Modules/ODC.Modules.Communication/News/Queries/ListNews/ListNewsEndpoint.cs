@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Communication.Contracts;
+using ODC.Modules.Communication.News.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -13,7 +14,7 @@ namespace ODC.Modules.Communication.News.Queries.ListNews;
 internal sealed class ListNewsEndpoint : IEndpoint
 {
     /// <inheritdoc />
-    public void Map(IEndpointRouteBuilder api) => NewsDesk.MapNews(api).MapGet(string.Empty, HandleAsync);
+    public void Map(IEndpointRouteBuilder api) => NewsService.MapNews(api).MapGet(string.Empty, HandleAsync);
 
     /// <summary>
     /// Lists published news (managers may include drafts).

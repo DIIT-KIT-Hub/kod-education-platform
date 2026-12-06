@@ -10,5 +10,5 @@ public interface IDocumentNumberGenerator
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The registration number.</returns>
-    Task<string> NextAsync(CancellationToken cancellationToken);
+    Task<string> GetNextAsync(CancellationToken cancellationToken);
 }

@@ -13,7 +13,7 @@ using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Models;
 
-namespace ODC.Modules.Documents;
+namespace ODC.Modules.Documents.Services;
 
 /// <summary>
 /// What the document slices share: who sees a document (<see cref="DocumentVisibility"/>), the units an author may file
@@ -26,7 +26,7 @@ namespace ODC.Modules.Documents;
 /// <param name="visibility">Which documents the user sees.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="participants">Admits signers from other organizations.</param>
-internal sealed class DocumentDesk(
+internal sealed class DocumentService(
     OrganizationDbContext db,
     Catalog catalog,
     ICurrentUser currentUser,
@@ -65,7 +65,7 @@ internal sealed class DocumentDesk(
     /// </summary>
     /// <param name="format">The format.</param>
     /// <returns>The MIME type.</returns>
-    public static string SignatureContentType(SignatureFormat format) => format switch
+    public static string GetSignatureContentType(SignatureFormat format) => format switch
     {
         SignatureFormat.XAdES => "application/xml",
         SignatureFormat.PAdES => "application/pdf",
@@ -87,7 +87,7 @@ internal sealed class DocumentDesk(
             return false;
         }
 
-        var visible = await visibility.VisibleAsync(db.Documents.AsNoTracking().Where(d => d.Id == id), cancellationToken);
+        var visible = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking().Where(d => d.Id == id), cancellationToken);
         return await visible.AnyAsync(cancellationToken);
     }
 
@@ -103,7 +103,7 @@ internal sealed class DocumentDesk(
         ArgumentNullException.ThrowIfNull(signerIds);
         var members = await db.Members.Where(u => signerIds.Contains(u.Id) && u.IsActive).Select(static u => u.Id).ToListAsync(cancellationToken);
         var rest = signerIds.Except(members).Where(id => id != currentUser.Id).ToList();
-        var eligible = rest.Count == 0 ? [] : await participants.EligibleAsync(rest, Permissions.Documents.Sign, cancellationToken);
+        var eligible = rest.Count == 0 ? [] : await participants.IsEligibleAsync(rest, Permissions.Documents.Sign, cancellationToken);
         return members.Count + eligible.Count == signerIds.Count ? null : Error.Validation(Texts.T("Серед підписантів є неактивні або неіснуючі користувачі."));
     }
 
@@ -125,7 +125,7 @@ internal sealed class DocumentDesk(
     /// <returns>The units.</returns>
     public async Task<IReadOnlyList<UnitOptionDto>> GetAuthorUnitsAsync(CancellationToken cancellationToken)
     {
-        var organizationTypes = await catalog.OrganizationTypeIdsAsync(cancellationToken);
+        var organizationTypes = await catalog.GetOrganizationTypeIdsAsync(cancellationToken);
         var units = await db.OrganizationUnits
             .AsNoTracking()
             .Where(static u => u.IsActive)
@@ -165,7 +165,7 @@ internal sealed class DocumentDesk(
     /// <param name="auditAction">The audit action code.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The result.</returns>
-    public async Task<Result> MutateAsAuthorAsync(Guid id, Action<Document> mutation, string auditAction, CancellationToken cancellationToken)
+    public async Task<Result> UpdateAsAuthorAsync(Guid id, Action<Document> mutation, string auditAction, CancellationToken cancellationToken)
     {
         if (currentUser.Id is not { } me)
         {
@@ -188,7 +188,7 @@ internal sealed class DocumentDesk(
             return Error.Forbidden(Texts.T("Цю дію може виконати лише автор документа."));
         }
 
-        return await DomainErrors.GuardAsync(async () =>
+        return await DomainErrors.RunGuardedAsync(async () =>
         {
             mutation(document);
             audit.Add(auditAction, nameof(Document), document.Id.ToString(), document.RegistrationNumber);

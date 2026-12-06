@@ -24,7 +24,7 @@ internal sealed class GetRoleHandler(MasterDbContext db, IAcrossOrganizations ac
             return RoleRules.NotFound();
         }
 
-        var users = (await across.EveryAsync(organization => organization.StaffPositions.Where(p => p.RoleId == request.Id).Select(static p => p.UserId).Distinct().ToListAsync(cancellationToken), cancellationToken))
+        var users = (await across.ReadEveryAsync(organization => organization.StaffPositions.Where(p => p.RoleId == request.Id).Select(static p => p.UserId).Distinct().ToListAsync(cancellationToken), cancellationToken))
             .SelectMany(static p => p.Value)
             .Distinct()
             .Count();

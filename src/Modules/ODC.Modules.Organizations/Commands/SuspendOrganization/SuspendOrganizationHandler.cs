@@ -28,7 +28,7 @@ internal sealed class SuspendOrganizationHandler(OrganizationRegistry registry, 
 
         // Written with the first save of the change (or dropped when it fails before one).
         audit.Add(AuditActions.OrganizationSuspended, nameof(Organization), organization.Id.ToString(), $"Призупинено організацію {OrganizationRules.Describe(organization)}");
-        var result = await DomainErrors.GuardAsync(() => lifecycle.SuspendAsync(request.Id, cancellationToken));
+        var result = await DomainErrors.RunGuardedAsync(() => lifecycle.SuspendAsync(request.Id, cancellationToken));
         return result.IsSuccess ? Result.Success() : result.Error;
     }
 }

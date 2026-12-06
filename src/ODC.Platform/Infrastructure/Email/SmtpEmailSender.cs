@@ -96,7 +96,7 @@ internal sealed partial class SmtpEmailSender(
             LogNotConfigured(logger);
         }
 
-        await Task.WhenAll(PersistAsync(stoppingToken), SendAsync(stoppingToken));
+        await Task.WhenAll(SaveQueuedAsync(stoppingToken), SendAsync(stoppingToken));
     }
 
     /// <summary>
@@ -171,7 +171,7 @@ internal sealed partial class SmtpEmailSender(
     /// </summary>
     /// <param name="stoppingToken">Stops the loop.</param>
     /// <returns>A task.</returns>
-    private async Task PersistAsync(CancellationToken stoppingToken)
+    private async Task SaveQueuedAsync(CancellationToken stoppingToken)
     {
         var reader = outbox.Reader;
         while (await reader.WaitToReadAsync(stoppingToken))

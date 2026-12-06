@@ -17,7 +17,7 @@ internal sealed class DocumentNotifications(IDocumentFacts facts, INotifier noti
     public async Task HandleAsync(DocumentSigningProgressed domainEvent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
-        if (await facts.SigningAsync(domainEvent.DocumentId, cancellationToken) is not { } document)
+        if (await facts.GetSigningAsync(domainEvent.DocumentId, cancellationToken) is not { } document)
         {
             return;
         }

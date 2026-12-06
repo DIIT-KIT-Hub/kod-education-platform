@@ -13,7 +13,7 @@ using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Models;
 
-namespace ODC.Modules.Communication.Tickets;
+namespace ODC.Modules.Communication.Tickets.Services;
 
 /// <summary>
 /// What the request slices share: who may see a request (its author or a handler), who hears about a change, the list
@@ -23,7 +23,7 @@ namespace ODC.Modules.Communication.Tickets;
 /// <param name="across">Finds who handles requests (in every organization).</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="attachmentStore">Checks and stores the files of messages.</param>
-internal sealed class TicketDesk(MasterDbContext db, IAcrossOrganizations across, ICurrentUser currentUser, AttachmentStore attachmentStore)
+internal sealed class TicketService(MasterDbContext db, IAcrossOrganizations across, ICurrentUser currentUser, AttachmentStore attachmentStore)
 {
     /// <summary>
     /// The storage folder of request files.
@@ -55,7 +55,7 @@ internal sealed class TicketDesk(MasterDbContext db, IAcrossOrganizations across
     /// <param name="attachmentId">The file.</param>
     /// <param name="thumbnail">Whether the thumbnail is meant.</param>
     /// <returns>The address.</returns>
-    public static string AttachmentUrl(Guid ticketId, Guid attachmentId, bool thumbnail)
+    public static string GetAttachmentUrl(Guid ticketId, Guid attachmentId, bool thumbnail)
         => $"/api/v1/tickets/{ticketId}/attachments/{attachmentId}{(thumbnail ? "/thumb" : string.Empty)}";
 
     /// <summary>
@@ -117,15 +117,15 @@ internal sealed class TicketDesk(MasterDbContext db, IAcrossOrganizations across
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The identifiers.</returns>
-    public Task<List<Guid>> HandlerIdsAsync(CancellationToken cancellationToken)
-        => across.HoldersAsync(Permissions.Tickets.Manage, cancellationToken);
+    public Task<List<Guid>> GetHandlerIdsAsync(CancellationToken cancellationToken)
+        => across.FindHoldersAsync(Permissions.Tickets.Manage, cancellationToken);
 
     /// <summary>
     /// Projects requests for a list.
     /// </summary>
     /// <param name="tickets">The ordered requests.</param>
     /// <returns>The query.</returns>
-    public IQueryable<TicketListItemDto> Project(IQueryable<Ticket> tickets) => tickets.Select(t => new TicketListItemDto(
+    public IQueryable<TicketListItemDto> MapToListItems(IQueryable<Ticket> tickets) => tickets.Select(t => new TicketListItemDto(
         t.Id,
         t.Number,
         t.Subject,
@@ -152,7 +152,7 @@ internal sealed class TicketDesk(MasterDbContext db, IAcrossOrganizations across
     /// <param name="me">The current user.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The tracked request, or <see langword="null"/>.</returns>
-    public async Task<Ticket?> VisibleAsync(Guid id, Guid me, CancellationToken cancellationToken)
+    public async Task<Ticket?> GetVisibleAsync(Guid id, Guid me, CancellationToken cancellationToken)
     {
         var handler = IsHandler;
         return await db.Tickets.FirstOrDefaultAsync(t => t.Id == id && (handler || t.AuthorId == me), cancellationToken);
@@ -164,7 +164,7 @@ internal sealed class TicketDesk(MasterDbContext db, IAcrossOrganizations across
     /// <param name="userId">The person.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The name.</returns>
-    public async Task<string> NameOfAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<string> GetNameAsync(Guid userId, CancellationToken cancellationToken)
         => await db.Users
             .Where(u => u.Id == userId)
             .Select(static u => u.LastName + " " + u.FirstName + (u.MiddleName != null ? " " + u.MiddleName : string.Empty))
@@ -177,7 +177,7 @@ internal sealed class TicketDesk(MasterDbContext db, IAcrossOrganizations across
     /// <param name="stored">Collects the keys of the stored files.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The attachments.</returns>
-    public async Task<Result<IReadOnlyCollection<TicketAttachment>>> StoreAsync(IReadOnlyList<FileUpload> uploads, List<string> stored, CancellationToken cancellationToken)
+    public async Task<Result<IReadOnlyCollection<TicketAttachment>>> SaveAttachmentsAsync(IReadOnlyList<FileUpload> uploads, List<string> stored, CancellationToken cancellationToken)
     {
         var result = await attachmentStore.StoreAsync(
             uploads,
@@ -201,7 +201,7 @@ internal sealed class TicketDesk(MasterDbContext db, IAcrossOrganizations across
     /// <param name="stored">The keys of the stored files.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task that completes when the files are gone.</returns>
-    public Task DeleteAsync(List<string> stored, CancellationToken cancellationToken) => attachmentStore.DeleteAsync(stored, cancellationToken);
+    public Task DeleteAttachmentsAsync(List<string> stored, CancellationToken cancellationToken) => attachmentStore.DeleteAsync(stored, cancellationToken);
 
     /// <summary>
     /// Loads the history of a request with its files.
@@ -210,7 +210,7 @@ internal sealed class TicketDesk(MasterDbContext db, IAcrossOrganizations across
     /// <param name="authorId">The author of the request.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The entries, oldest first.</returns>
-    public async Task<List<TicketMessageDto>> LoadMessagesAsync(Guid ticketId, Guid authorId, CancellationToken cancellationToken)
+    public async Task<List<TicketMessageDto>> GetMessagesAsync(Guid ticketId, Guid authorId, CancellationToken cancellationToken)
     {
         var rows = await db.TicketMessages
             .AsNoTracking()
@@ -251,8 +251,8 @@ internal sealed class TicketDesk(MasterDbContext db, IAcrossOrganizations across
                     a.ThumbnailKey is not null,
                     a.Width,
                     a.Height,
-                    AttachmentUrl(ticketId, a.Id, thumbnail: false),
-                    a.ThumbnailKey is null ? null : AttachmentUrl(ticketId, a.Id, thumbnail: true)))
+                    GetAttachmentUrl(ticketId, a.Id, thumbnail: false),
+                    a.ThumbnailKey is null ? null : GetAttachmentUrl(ticketId, a.Id, thumbnail: true)))
                 .ToList()));
     }
 }

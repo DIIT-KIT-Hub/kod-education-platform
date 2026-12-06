@@ -182,7 +182,7 @@ internal sealed partial class LocalFileStorage : IFileStorage
         if (PlatformCategories.Contains(match.Groups[1].Value))
         {
             folder = StorageOptions.PlatformFolder(_root);
-            key = await _keys.PlatformAsync(cancellationToken);
+            key = await _keys.GetPlatformKeyAsync(cancellationToken);
         }
         else
         {

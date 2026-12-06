@@ -27,7 +27,7 @@ internal sealed class DeleteNewsCommentHandler(OrganizationDbContext db, ICurren
         ArgumentNullException.ThrowIfNull(request);
         var commentId = request.CommentId;
         var comment = await db.NewsComments.FirstOrDefaultAsync(c => c.Id == commentId && c.ArticleId == request.ArticleId, cancellationToken);
-        var rights = comment is null || comment.IsDeleted ? null : await access.OfAsync(comment.ArticleId, cancellationToken);
+        var rights = comment is null || comment.IsDeleted ? null : await access.GetRightsAsync(comment.ArticleId, cancellationToken);
         if (comment is null || rights is null)
         {
             return DiscussionAccess.CommentNotFound();

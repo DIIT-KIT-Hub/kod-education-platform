@@ -19,11 +19,11 @@ public sealed class Workplaces(OrganizationRegistry registry, Memberships member
     /// lists that gather a person's own work pass <see langword="false"/>.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The organizations: memberships first (the default one first), then the rest by name.</returns>
-    public async Task<IReadOnlyList<Workplace>> OfAsync(Guid userId, bool platform, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Workplace>> GetWorkplacesAsync(Guid userId, bool platform, CancellationToken cancellationToken)
     {
-        var all = await registry.AllAsync(cancellationToken);
-        var mine = await memberships.OfAsync(userId, cancellationToken);
-        var guest = await memberships.ParticipationsOfAsync(userId, cancellationToken);
+        var all = await registry.GetAllAsync(cancellationToken);
+        var mine = await memberships.GetMembershipsAsync(userId, cancellationToken);
+        var guest = await memberships.GetParticipationsAsync(userId, cancellationToken);
 
         var result = new List<Workplace>();
         foreach (var id in mine)

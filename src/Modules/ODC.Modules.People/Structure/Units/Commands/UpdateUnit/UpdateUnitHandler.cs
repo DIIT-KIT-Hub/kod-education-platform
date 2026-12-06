@@ -60,8 +60,8 @@ internal sealed class UpdateUnitHandler(OrganizationDbContext db, Catalog catalo
         // Turning an organization into an ordinary unit merges it into the organization above and widens the scope
         // of its staff.
         if (!scope.IsCabinetWide
-            && (await catalog.UnitTypesAsync(cancellationToken)).GetValueOrDefault(unit.TypeId)?.IsOrganization == true
-            && (await catalog.UnitTypesAsync(cancellationToken)).GetValueOrDefault(data.TypeId)?.IsOrganization != true)
+            && (await catalog.GetUnitTypesAsync(cancellationToken)).GetValueOrDefault(unit.TypeId)?.IsOrganization == true
+            && (await catalog.GetUnitTypesAsync(cancellationToken)).GetValueOrDefault(data.TypeId)?.IsOrganization != true)
         {
             return Error.Forbidden(Texts.T("Перетворити організацію на звичайний підрозділ може лише адміністратор усіх організацій: це змінює межі організацій і права їхніх працівників."));
         }
@@ -78,7 +78,7 @@ internal sealed class UpdateUnitHandler(OrganizationDbContext db, Catalog catalo
         var descendants = OrganizationTree.WithDescendants(links.Select(static l => (l.Id, l.ParentId)), [id]);
         descendants.Remove(id);
 
-        return await DomainErrors.GuardAsync(async () =>
+        return await DomainErrors.RunGuardedAsync(async () =>
         {
             unit.Update(data.Code, data.Name, data.ShortName, data.TypeId, data.SortOrder);
             unit.MoveTo(data.ParentId, descendants);

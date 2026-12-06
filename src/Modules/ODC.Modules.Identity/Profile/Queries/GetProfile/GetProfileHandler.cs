@@ -26,7 +26,7 @@ internal sealed class GetProfileHandler(ProfileAccount account, IIdentityService
             return Error.Unauthorized();
         }
 
-        var positions = await account.PositionsAsync(cancellationToken);
+        var positions = await account.GetPositionsAsync(cancellationToken);
         var effective = await permissions.GetEffectivePermissionsAsync(user.Id, cancellationToken);
         var definitions = Permissions.All.Where(p => effective.Contains(p.Code)).ToList();
         return new ProfileDto(

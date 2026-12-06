@@ -16,7 +16,7 @@ internal sealed class EnrollAuthenticatorEndpoint : IEndpoint
     public void Map(IEndpointRouteBuilder api)
     {
         var auth = AuthApi.MapAuth(api);
-        auth.MapGet("login/authenticator", KeyAsync).AllowAnonymous();
+        auth.MapGet("login/authenticator", GetKeyAsync).AllowAnonymous();
         auth.MapPost("login/authenticator", HandleAsync).AllowAnonymous();
     }
 
@@ -26,7 +26,7 @@ internal sealed class EnrollAuthenticatorEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The key.</returns>
-    private static async Task<Results<Ok<AuthenticatorSetupResponseDto>, ProblemHttpResult>> KeyAsync(IRequestHandler<GetAuthenticatorKeyQuery, Result<AuthenticatorSetupResponseDto>> handler, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<AuthenticatorSetupResponseDto>, ProblemHttpResult>> GetKeyAsync(IRequestHandler<GetAuthenticatorKeyQuery, Result<AuthenticatorSetupResponseDto>> handler, CancellationToken cancellationToken)
         => (await handler.HandleAsync(new GetAuthenticatorKeyQuery(), cancellationToken)).ToOk();
 
     /// <summary>

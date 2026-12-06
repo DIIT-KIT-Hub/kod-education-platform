@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.Modules.Communication.Tickets.Persistence;
+using ODC.Modules.Communication.Tickets.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
@@ -15,7 +16,7 @@ namespace ODC.Modules.Communication.Tickets.Queries.ListTickets;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared request rules.</param>
-internal sealed class ListMyTicketsHandler(MasterDbContext db, ICurrentUser currentUser, TicketDesk desk) : IRequestHandler<ListMyTicketsQuery, PagedResult<TicketListItemDto>>
+internal sealed class ListMyTicketsHandler(MasterDbContext db, ICurrentUser currentUser, TicketService desk) : IRequestHandler<ListMyTicketsQuery, PagedResult<TicketListItemDto>>
 {
     /// <inheritdoc />
     public async Task<PagedResult<TicketListItemDto>> HandleAsync(ListMyTicketsQuery request, CancellationToken cancellationToken)
@@ -26,6 +27,6 @@ internal sealed class ListMyTicketsHandler(MasterDbContext db, ICurrentUser curr
             return PagedResult<TicketListItemDto>.Empty(request);
         }
 
-        return await desk.Project(TicketDesk.Filter(db.Tickets.AsNoTracking().Where(t => t.AuthorId == me), request, me)).ToPagedResultAsync(request, cancellationToken);
+        return await desk.MapToListItems(TicketService.Filter(db.Tickets.AsNoTracking().Where(t => t.AuthorId == me), request, me)).ToPagedResultAsync(request, cancellationToken);
     }
 }

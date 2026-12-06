@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.Platform.Messaging;
@@ -14,7 +15,7 @@ internal sealed class SearchChatPeopleEndpoint : IEndpoint
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder api)
     {
-        ChatRoom.MapChats(api).MapGet("people", HandleAsync).RequireRateLimiting(ExternalParticipants.SearchLimit);
+        ChatService.MapChats(api).MapGet("people", HandleAsync).RequireRateLimiting(ExternalParticipants.SearchLimit);
     }
 
     /// <summary>

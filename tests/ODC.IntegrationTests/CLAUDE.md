@@ -39,7 +39,7 @@ As with the unit tests, a failed build keeps the old DLL and `--no-build` runs t
 - `CaServers`: the servers of the certification authorities behind the signing relay (`ca.example.test`, allowed in
   `Signing:AllowedHosts`): the relay's HTTP client gets a fake handler that records every request (`To(path)`, `All()`)
   and answers with `Answer` (200 by default; throw for an unreachable server).
-- `OdcApplication.InProduction()`: another host in Production on databases of its own (no demo data, the public name
+- `OdcApplication.InProductionAsync()`: another host in Production on databases of its own (no demo data, the public name
   `odc.example.com` in `AllowedHosts` and `Email:SiteUrl`, a Data Protection certificate made for the run); dispose it.
 - `ClientAddressStartupFilter` gives every client its own remote address (header `X-Test-Client-Address`), so the
   per-address rate limits of the sign-in and activation endpoints count each client separately.

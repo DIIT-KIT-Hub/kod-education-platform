@@ -26,7 +26,7 @@ internal sealed class ReactToNewsHandler(OrganizationDbContext db, ICurrentUser 
     {
         ArgumentNullException.ThrowIfNull(request);
         var (articleId, commentId, kind) = (request.ArticleId, request.CommentId, request.Kind);
-        var rights = await access.OfAsync(articleId, cancellationToken);
+        var rights = await access.GetRightsAsync(articleId, cancellationToken);
         if (rights is null || currentUser.Id is not { } me)
         {
             return DiscussionAccess.ArticleNotFound();
@@ -42,7 +42,7 @@ internal sealed class ReactToNewsHandler(OrganizationDbContext db, ICurrentUser 
             return DiscussionAccess.CommentNotFound();
         }
 
-        await access.MakePresentAsync(cancellationToken);
+        await access.EnsurePresentAsync(cancellationToken);
         var existing = await db.NewsReactions.FirstOrDefaultAsync(r => r.ArticleId == articleId && r.CommentId == commentId && r.UserId == me, cancellationToken);
         if (existing is null)
         {

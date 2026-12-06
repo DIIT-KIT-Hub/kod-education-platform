@@ -52,7 +52,7 @@ public sealed class ExternalParticipants(
     /// <returns>The people admitted.</returns>
     public async Task<IReadOnlyList<Guid>> AdmitAsync(IReadOnlyCollection<Guid> userIds, string permission, CancellationToken cancellationToken)
     {
-        var admitted = await EligibleUsersAsync(userIds, permission, cancellationToken);
+        var admitted = await GetEligibleUsersAsync(userIds, permission, cancellationToken);
         await CopyAsync(admitted, cancellationToken);
         if (admitted.Count > 0)
         {
@@ -71,8 +71,8 @@ public sealed class ExternalParticipants(
     /// <param name="permission">The permission they need.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The people who could be admitted.</returns>
-    public async Task<IReadOnlyList<Guid>> EligibleAsync(IReadOnlyCollection<Guid> userIds, string permission, CancellationToken cancellationToken)
-        => [.. (await EligibleUsersAsync(userIds, permission, cancellationToken)).Select(static u => u.Id)];
+    public async Task<IReadOnlyList<Guid>> IsEligibleAsync(IReadOnlyCollection<Guid> userIds, string permission, CancellationToken cancellationToken)
+        => [.. (await GetEligibleUsersAsync(userIds, permission, cancellationToken)).Select(static u => u.Id)];
 
     /// <summary>
     /// Names the organizations of the guests among people found here (copies of people of other organizations have no
@@ -101,7 +101,7 @@ public sealed class ExternalParticipants(
         var result = new List<UserLookupItemDto>(people.Count);
         foreach (var person in people)
         {
-            result.Add(homes.TryGetValue(person.Id, out var organizations) ? person with { Position = await NamesAsync(organizations, cancellationToken) } : person);
+            result.Add(homes.TryGetValue(person.Id, out var organizations) ? person with { Position = await GetNamesAsync(organizations, cancellationToken) } : person);
         }
 
         return result;
@@ -142,9 +142,9 @@ public sealed class ExternalParticipants(
             })
             .FirstOrDefaultAsync(cancellationToken);
 
-        return found is null || !await HoldsAsync(found.Id, permission, cancellationToken)
+        return found is null || !await HoldsPermissionAsync(found.Id, permission, cancellationToken)
             ? []
-            : [new UserLookupItemDto(found.Id, found.Name, string.Empty, await NamesAsync(found.Organizations, cancellationToken), found.PhotoId)];
+            : [new UserLookupItemDto(found.Id, found.Name, string.Empty, await GetNamesAsync(found.Organizations, cancellationToken), found.PhotoId)];
     }
 
     /// <summary>
@@ -178,7 +178,7 @@ public sealed class ExternalParticipants(
     /// <param name="organizations">The organizations.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The names, comma-separated.</returns>
-    private async Task<string> NamesAsync(List<Guid> organizations, CancellationToken cancellationToken)
+    private async Task<string> GetNamesAsync(List<Guid> organizations, CancellationToken cancellationToken)
     {
         var names = new List<string>();
         foreach (var id in organizations)
@@ -199,8 +199,8 @@ public sealed class ExternalParticipants(
     /// <param name="permission">The permission.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>True when held.</returns>
-    private async Task<bool> HoldsAsync(Guid userId, string permission, CancellationToken cancellationToken)
-        => (await cache.GetAsync($"union:{userId}", () => permissions.UnionAsync(userId, cancellationToken))).Contains(permission);
+    private async Task<bool> HoldsPermissionAsync(Guid userId, string permission, CancellationToken cancellationToken)
+        => (await cache.GetAsync($"union:{userId}", () => permissions.GetUnionAsync(userId, cancellationToken))).Contains(permission);
 
     /// <summary>
     /// Finds the accounts among the given people of other organizations that may take part here.
@@ -209,7 +209,7 @@ public sealed class ExternalParticipants(
     /// <param name="permission">The permission they need.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The accounts.</returns>
-    private async Task<List<User>> EligibleUsersAsync(IReadOnlyCollection<Guid> userIds, string permission, CancellationToken cancellationToken)
+    private async Task<List<User>> GetEligibleUsersAsync(IReadOnlyCollection<Guid> userIds, string permission, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(userIds);
         var here = organization.Require().Id;
@@ -229,7 +229,7 @@ public sealed class ExternalParticipants(
 
         foreach (var user in await master.Users.AsNoTracking().Where(u => outside.Contains(u.Id) && u.IsActive).ToListAsync(cancellationToken))
         {
-            if (await HoldsAsync(user.Id, permission, cancellationToken))
+            if (await HoldsPermissionAsync(user.Id, permission, cancellationToken))
             {
                 eligible.Add(user);
             }

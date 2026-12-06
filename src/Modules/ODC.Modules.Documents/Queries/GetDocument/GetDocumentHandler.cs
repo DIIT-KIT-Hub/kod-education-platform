@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Domain;
 using ODC.Modules.Documents.Dtos;
 using ODC.Modules.Documents.Persistence;
+using ODC.Modules.Documents.Services;
 using ODC.Modules.Notifications.Contracts;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
@@ -21,7 +22,7 @@ namespace ODC.Modules.Documents.Queries.GetDocument;
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
 /// <param name="domainEvents">Raises what the user has seen (their notifications about it are done).</param>
-internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirectory directory, ICurrentUser currentUser, DocumentDesk desk, DomainEvents domainEvents) : IRequestHandler<GetDocumentQuery, Result<DocumentDetailsDto>>
+internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirectory directory, ICurrentUser currentUser, DocumentService desk, DomainEvents domainEvents) : IRequestHandler<GetDocumentQuery, Result<DocumentDetailsDto>>
 {
     /// <inheritdoc />
     public async Task<Result<DocumentDetailsDto>> HandleAsync(GetDocumentQuery request, CancellationToken cancellationToken)
@@ -35,7 +36,7 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
 
         if (!await desk.IsVisibleAsync(id, cancellationToken))
         {
-            return DocumentDesk.NotFound();
+            return DocumentService.NotFound();
         }
 
         var document = await db.Documents
@@ -49,7 +50,7 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
             .FirstAsync(d => d.Id == id, cancellationToken);
 
         var signerIds = document.Signers.Select(static s => s.UserId).ToList();
-        var positions = (await directory.PrimaryAsync(signerIds, cancellationToken)).ToDictionary(static p => p.Key, static p => p.Value.InUnit);
+        var positions = (await directory.GetPrimaryAsync(signerIds, cancellationToken)).ToDictionary(static p => p.Key, static p => p.Value.InUnit);
 
         // Opening the document answers the notifications about it.
         domainEvents.Raise(new ItemSeen(me, id));

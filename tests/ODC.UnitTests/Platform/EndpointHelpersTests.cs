@@ -137,7 +137,7 @@ public sealed class EndpointHelpersTests
         var second = new TrackingStream([4]);
         IFormFile[] files = [Form(first, "a.pdf", "application/pdf"), Form(second, "b.png", "image/png")];
 
-        var names = await FormFiles.WithUploadsAsync(files, static uploads => Task.FromResult(uploads.Select(static u => $"{u.FileName}:{u.ContentType}:{u.Length}:{u.Content.CanRead}").ToList()));
+        var names = await FormFiles.RunWithUploadsAsync(files, static uploads => Task.FromResult(uploads.Select(static u => $"{u.FileName}:{u.ContentType}:{u.Length}:{u.Content.CanRead}").ToList()));
 
         Assert.Equal(["a.pdf:application/pdf:3:True", "b.png:image/png:1:True"], names);
         Assert.True(first.Closed);
@@ -149,7 +149,7 @@ public sealed class EndpointHelpersTests
     {
         var stream = new TrackingStream([1]);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => FormFiles.WithUploadsAsync<int>([Form(stream, "a.pdf", "application/pdf")], static _ => throw new InvalidOperationException()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => FormFiles.RunWithUploadsAsync<int>([Form(stream, "a.pdf", "application/pdf")], static _ => throw new InvalidOperationException()));
 
         Assert.True(stream.Closed);
     }
@@ -157,7 +157,7 @@ public sealed class EndpointHelpersTests
     [Fact]
     public async Task No_form_files_give_an_empty_list()
     {
-        Assert.Equal(0, await FormFiles.WithUploadsAsync(null, static uploads => Task.FromResult(uploads.Count)));
+        Assert.Equal(0, await FormFiles.RunWithUploadsAsync(null, static uploads => Task.FromResult(uploads.Count)));
     }
 
     [Fact]

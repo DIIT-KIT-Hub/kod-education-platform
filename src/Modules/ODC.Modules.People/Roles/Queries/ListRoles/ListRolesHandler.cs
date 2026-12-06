@@ -47,7 +47,7 @@ internal sealed class ListRolesHandler(MasterDbContext db, IAcrossOrganizations 
                 0))
             .ToPagedResultAsync(request, cancellationToken);
         var ids = page.Items.Select(static r => r.Id).ToList();
-        var positions = await across.EveryAsync(
+        var positions = await across.ReadEveryAsync(
             organization => organization.StaffPositions.Where(p => ids.Contains(p.RoleId)).Select(static p => new { p.RoleId, p.UserId }).Distinct().ToListAsync(cancellationToken),
             cancellationToken);
         var holders = positions

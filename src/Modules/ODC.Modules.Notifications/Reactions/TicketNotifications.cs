@@ -23,45 +23,45 @@ internal sealed class TicketNotifications(ITicketFacts facts, IAcrossOrganizatio
     public async Task HandleAsync(TicketSubmitted domainEvent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
-        if (await facts.TicketAsync(domainEvent.TicketId, domainEvent.AuthorId, cancellationToken) is not { } ticket)
+        if (await facts.GetTicketAsync(domainEvent.TicketId, domainEvent.AuthorId, cancellationToken) is not { } ticket)
         {
             return;
         }
 
-        await notifier.NotifyWhereTheyWorkAsync(Draft(NotificationKind.TicketCreated, domainEvent.AuthorId, ticket, domainEvent.Description), await HandlersAsync(cancellationToken), cancellationToken);
+        await notifier.NotifyWhereTheyWorkAsync(Draft(NotificationKind.TicketCreated, domainEvent.AuthorId, ticket, domainEvent.Description), await GetHandlersAsync(cancellationToken), cancellationToken);
     }
 
     /// <inheritdoc />
     public async Task HandleAsync(TicketCommented domainEvent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
-        if (await facts.TicketAsync(domainEvent.TicketId, domainEvent.AuthorId, cancellationToken) is not { } ticket)
+        if (await facts.GetTicketAsync(domainEvent.TicketId, domainEvent.AuthorId, cancellationToken) is not { } ticket)
         {
             return;
         }
 
         var draft = Draft(NotificationKind.TicketReply, domainEvent.AuthorId, ticket, domainEvent.Preview);
-        await notifier.NotifyWhereTheyWorkAsync(draft, await CounterpartsAsync(ticket, cancellationToken), cancellationToken);
+        await notifier.NotifyWhereTheyWorkAsync(draft, await GetCounterpartsAsync(ticket, cancellationToken), cancellationToken);
     }
 
     /// <inheritdoc />
     public async Task HandleAsync(TicketStatusChanged domainEvent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
-        if (await facts.TicketAsync(domainEvent.TicketId, domainEvent.ActorId, cancellationToken) is not { } ticket)
+        if (await facts.GetTicketAsync(domainEvent.TicketId, domainEvent.ActorId, cancellationToken) is not { } ticket)
         {
             return;
         }
 
         var draft = Draft(NotificationKind.TicketStatusChanged, domainEvent.ActorId, ticket, null) with { Code = domainEvent.Status.ToString() };
-        await notifier.NotifyWhereTheyWorkAsync(draft, await CounterpartsAsync(ticket, cancellationToken), cancellationToken);
+        await notifier.NotifyWhereTheyWorkAsync(draft, await GetCounterpartsAsync(ticket, cancellationToken), cancellationToken);
     }
 
     /// <inheritdoc />
     public async Task HandleAsync(TicketAssigned domainEvent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
-        if (await facts.TicketAsync(domainEvent.TicketId, domainEvent.ActorId, cancellationToken) is not { } ticket)
+        if (await facts.GetTicketAsync(domainEvent.TicketId, domainEvent.ActorId, cancellationToken) is not { } ticket)
         {
             return;
         }
@@ -86,14 +86,14 @@ internal sealed class TicketNotifications(ITicketFacts facts, IAcrossOrganizatio
     /// <param name="ticket">The request, read for the one who acted.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The people.</returns>
-    private async Task<IReadOnlyCollection<Guid>> CounterpartsAsync(TicketFactsDto ticket, CancellationToken cancellationToken)
-        => ticket.Counterparts ?? await HandlersAsync(cancellationToken);
+    private async Task<IReadOnlyCollection<Guid>> GetCounterpartsAsync(TicketFactsDto ticket, CancellationToken cancellationToken)
+        => ticket.Counterparts ?? await GetHandlersAsync(cancellationToken);
 
     /// <summary>
     /// Lists everyone who handles requests.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The people.</returns>
-    private async Task<IReadOnlyCollection<Guid>> HandlersAsync(CancellationToken cancellationToken)
-        => await across.HoldersAsync(Permissions.Tickets.Manage, cancellationToken);
+    private async Task<IReadOnlyCollection<Guid>> GetHandlersAsync(CancellationToken cancellationToken)
+        => await across.FindHoldersAsync(Permissions.Tickets.Manage, cancellationToken);
 }

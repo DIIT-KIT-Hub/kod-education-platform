@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Communication.Tickets.Dtos;
+using ODC.Modules.Communication.Tickets.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -13,7 +14,7 @@ namespace ODC.Modules.Communication.Tickets.Commands.ClassifyTicket;
 internal sealed class ClassifyTicketEndpoint : IEndpoint
 {
     /// <inheritdoc />
-    public void Map(IEndpointRouteBuilder api) => TicketDesk.MapTickets(api).MapPut("{id:guid}/classification", HandleAsync).RequirePermission(Permissions.Tickets.Manage);
+    public void Map(IEndpointRouteBuilder api) => TicketService.MapTickets(api).MapPut("{id:guid}/classification", HandleAsync).RequirePermission(Permissions.Tickets.Manage);
 
     /// <summary>
     /// Changes the category and the priority of a request.

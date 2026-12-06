@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Documents.Dtos;
+using ODC.Modules.Documents.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -13,7 +14,7 @@ namespace ODC.Modules.Documents.Queries.ListDocuments;
 internal sealed class ListDocumentsEndpoint : IEndpoint
 {
     /// <inheritdoc />
-    public void Map(IEndpointRouteBuilder api) => DocumentDesk.MapDocuments(api).MapGet(string.Empty, HandleAsync);
+    public void Map(IEndpointRouteBuilder api) => DocumentService.MapDocuments(api).MapGet(string.Empty, HandleAsync);
 
     /// <summary>
     /// Lists documents visible to the current user.

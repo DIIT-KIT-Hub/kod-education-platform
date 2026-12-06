@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Documents.Dtos;
+using ODC.Modules.Documents.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -14,9 +15,9 @@ internal sealed class GetDocumentEndpoint : IEndpoint
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder api)
     {
-        var documents = DocumentDesk.MapDocuments(api);
+        var documents = DocumentService.MapDocuments(api);
         documents.MapGet("{id:guid}", HandleAsync);
-        documents.MapGet("{id:guid}/signatures", SignaturesAsync);
+        documents.MapGet("{id:guid}/signatures", ListSignaturesAsync);
     }
 
     /// <summary>
@@ -36,7 +37,7 @@ internal sealed class GetDocumentEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The signatures.</returns>
-    private static async Task<Results<Ok<IReadOnlyList<DocumentSignatureItemDto>>, ProblemHttpResult>> SignaturesAsync(
+    private static async Task<Results<Ok<IReadOnlyList<DocumentSignatureItemDto>>, ProblemHttpResult>> ListSignaturesAsync(
         Guid id,
         IRequestHandler<GetDocumentQuery, Result<DocumentDetailsDto>> handler,
         CancellationToken cancellationToken)

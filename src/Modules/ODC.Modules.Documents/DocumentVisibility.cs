@@ -19,7 +19,7 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The units, or <see langword="null"/> for every document.</returns>
-    public async Task<IReadOnlySet<Guid>?> UnitScopeAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlySet<Guid>?> GetUnitScopeAsync(CancellationToken cancellationToken)
     {
         if (currentUser.Has(Permissions.Documents.ViewAll))
         {
@@ -42,14 +42,14 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
     /// <param name="query">The query.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The restricted query.</returns>
-    public async Task<IQueryable<Document>> VisibleAsync(IQueryable<Document> query, CancellationToken cancellationToken)
+    public async Task<IQueryable<Document>> FilterVisibleAsync(IQueryable<Document> query, CancellationToken cancellationToken)
     {
         if (currentUser.Id is not { } userId)
         {
             return query.Where(static _ => false);
         }
 
-        var scope = await UnitScopeAsync(cancellationToken);
+        var scope = await GetUnitScopeAsync(cancellationToken);
         if (scope is null)
         {
             return query;

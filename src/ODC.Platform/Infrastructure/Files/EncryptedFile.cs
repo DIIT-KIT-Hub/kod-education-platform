@@ -248,7 +248,7 @@ internal static class EncryptedFile
                 if (_filled == ChunkSize)
                 {
                     // More content follows: the full chunk is not the last one.
-                    await SealAsync(last: false, cancellationToken);
+                    await WriteChunkAsync(last: false, cancellationToken);
                 }
 
                 var part = Math.Min(content.Length, ChunkSize - _filled);
@@ -267,7 +267,7 @@ internal static class EncryptedFile
         public async Task CompleteAsync(CancellationToken cancellationToken)
         {
             await StartAsync(cancellationToken);
-            await SealAsync(last: true, cancellationToken);
+            await WriteChunkAsync(last: true, cancellationToken);
             await _target.FlushAsync(cancellationToken);
         }
 
@@ -294,7 +294,7 @@ internal static class EncryptedFile
         /// <param name="last">Whether it is the last one.</param>
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>A task.</returns>
-        private async Task SealAsync(bool last, CancellationToken cancellationToken)
+        private async Task WriteChunkAsync(bool last, CancellationToken cancellationToken)
         {
             Span<byte> nonce = stackalloc byte[NonceSize];
             Nonce(nonce, _index, last);

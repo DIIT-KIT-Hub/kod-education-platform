@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Domain;
 using ODC.Modules.Documents.Persistence;
+using ODC.Modules.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -15,7 +16,7 @@ namespace ODC.Modules.Documents.Queries.DownloadDocumentFiles;
 /// <param name="db">The database context.</param>
 /// <param name="desk">The shared document rules.</param>
 /// <param name="fileStorage">The private file storage.</param>
-internal sealed class GetSignatureFileHandler(OrganizationDbContext db, DocumentDesk desk, IFileStorage fileStorage) : IRequestHandler<GetSignatureFileQuery, Result<DownloadableFile>>
+internal sealed class GetSignatureFileHandler(OrganizationDbContext db, DocumentService desk, IFileStorage fileStorage) : IRequestHandler<GetSignatureFileQuery, Result<DownloadableFile>>
 {
     /// <inheritdoc />
     public async Task<Result<DownloadableFile>> HandleAsync(GetSignatureFileQuery request, CancellationToken cancellationToken)
@@ -24,7 +25,7 @@ internal sealed class GetSignatureFileHandler(OrganizationDbContext db, Document
         var (id, signatureId) = (request.Id, request.SignatureId);
         if (!await desk.IsVisibleAsync(id, cancellationToken))
         {
-            return DocumentDesk.NotFound();
+            return DocumentService.NotFound();
         }
 
         var signature = await db.DocumentSignatures

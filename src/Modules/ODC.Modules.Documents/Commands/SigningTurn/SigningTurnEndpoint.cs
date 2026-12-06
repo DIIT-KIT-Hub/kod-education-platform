@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Documents.Dtos;
+using ODC.Modules.Documents.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -15,8 +16,8 @@ internal sealed class SigningTurnEndpoint : IEndpoint
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder api)
     {
-        var documents = DocumentDesk.MapDocuments(api);
-        documents.MapPost("{id:guid}/signing-session", BeginAsync).RequirePermission(Permissions.Documents.Sign);
+        var documents = DocumentService.MapDocuments(api);
+        documents.MapPost("{id:guid}/signing-session", BeginTurnAsync).RequirePermission(Permissions.Documents.Sign);
         documents.MapDelete("{id:guid}/signing-session", EndAsync).RequirePermission(Permissions.Documents.Sign);
     }
 
@@ -28,7 +29,7 @@ internal sealed class SigningTurnEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The signing session.</returns>
-    private static async Task<Results<Ok<SigningSessionDto>, ProblemHttpResult>> BeginAsync(Guid id, IRequestHandler<BeginSigningTurnCommand, Result<SigningSessionDto>> handler, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<SigningSessionDto>, ProblemHttpResult>> BeginTurnAsync(Guid id, IRequestHandler<BeginSigningTurnCommand, Result<SigningSessionDto>> handler, CancellationToken cancellationToken)
         => (await handler.HandleAsync(new BeginSigningTurnCommand(id), cancellationToken)).ToOk();
 
     /// <summary>

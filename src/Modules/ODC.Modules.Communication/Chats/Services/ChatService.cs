@@ -16,7 +16,7 @@ using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Models;
 
-namespace ODC.Modules.Communication.Chats;
+namespace ODC.Modules.Communication.Chats.Services;
 
 /// <summary>
 /// The rules the chat slices share: membership, numbering, loading messages for a reader, changes of a group chat,
@@ -32,7 +32,7 @@ namespace ODC.Modules.Communication.Chats;
 /// <param name="domainEvents">Raises what the user has seen (their notifications about it are done).</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="participants">Admits chat members from other organizations.</param>
-internal sealed class ChatRoom(
+internal sealed class ChatService(
     OrganizationDbContext db,
     Catalog catalog,
     OrganizationContext organization,
@@ -105,7 +105,7 @@ internal sealed class ChatRoom(
     /// <param name="attachmentId">The attachment.</param>
     /// <param name="thumbnail">Whether the thumbnail is meant.</param>
     /// <returns>The address.</returns>
-    public static string AttachmentUrl(string? organizationCode, Guid chatId, Guid attachmentId, bool thumbnail)
+    public static string GetAttachmentUrl(string? organizationCode, Guid chatId, Guid attachmentId, bool thumbnail)
         => $"{(organizationCode is null ? string.Empty : $"/o/{organizationCode}")}/api/v1/chats/{chatId}/attachments/{attachmentId}{(thumbnail ? "/thumb" : string.Empty)}";
 
     /// <summary>
@@ -121,7 +121,7 @@ internal sealed class ChatRoom(
     /// </summary>
     /// <param name="exception">The failure.</param>
     /// <returns><see langword="true"/> when the message should be numbered again.</returns>
-    public static bool NumberTaken(DbUpdateException exception)
+    public static bool IsNumberTaken(DbUpdateException exception)
         => exception is DbUpdateConcurrencyException || DatabaseErrors.IsUniqueViolation(exception, SequenceIndex);
 
     /// <summary>
@@ -129,7 +129,7 @@ internal sealed class ChatRoom(
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The query.</returns>
-    public Task<IQueryable<Member>> ChatUsersAsync(CancellationToken cancellationToken) => db.MembersWithAsync(catalog, Permissions.Chats.Use, cancellationToken);
+    public Task<IQueryable<Member>> GetChatUsersAsync(CancellationToken cancellationToken) => db.GetMembersWithAsync(catalog, Permissions.Chats.Use, cancellationToken);
 
     /// <summary>
     /// Checks that everyone may be added to a chat: people of the organization who may use chats, or people of other
@@ -146,13 +146,13 @@ internal sealed class ChatRoom(
             return Error.Validation(Texts.T("У груповому чаті може бути не більше {0} учасників.", Chat.MaxMembers));
         }
 
-        var allowed = await (await ChatUsersAsync(cancellationToken)).Where(u => ids.Contains(u.Id)).Select(static u => u.Id).ToListAsync(cancellationToken);
+        var allowed = await (await GetChatUsersAsync(cancellationToken)).Where(u => ids.Contains(u.Id)).Select(static u => u.Id).ToListAsync(cancellationToken);
 
         // Nobody admits themselves: a guest without the right to chat here gains none by naming themselves.
         var rest = ids.Except(allowed).ToList();
         if (rest.Count > 0)
         {
-            rest = [.. rest.Except(await participants.EligibleAsync([.. rest.Where(id => id != Me)], Permissions.Chats.Use, cancellationToken))];
+            rest = [.. rest.Except(await participants.IsEligibleAsync([.. rest.Where(id => id != Me)], Permissions.Chats.Use, cancellationToken))];
         }
 
         return rest.Count == 0
@@ -176,7 +176,7 @@ internal sealed class ChatRoom(
     /// <param name="chatId">The chat.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The member identifiers (empty when the chat does not exist).</returns>
-    public async Task<List<Guid>> MemberIdsAsync(Guid chatId, CancellationToken cancellationToken)
+    public async Task<List<Guid>> GetMemberIdsAsync(Guid chatId, CancellationToken cancellationToken)
         => await db.ChatMembers.Where(m => m.ChatId == chatId).Select(static m => m.UserId).ToListAsync(cancellationToken);
 
     /// <summary>
@@ -185,7 +185,7 @@ internal sealed class ChatRoom(
     /// <param name="userIds">The people.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The names, comma separated.</returns>
-    public async Task<string> NamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+    public async Task<string> GetNamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
     {
         var names = await db.Members
             .Where(u => userIds.Contains(u.Id))
@@ -202,7 +202,7 @@ internal sealed class ChatRoom(
     /// <param name="members">The members to tell.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task that completes when deleted.</returns>
-    public async Task RemoveChatAsync(Chat chat, IReadOnlyCollection<Guid> members, CancellationToken cancellationToken)
+    public async Task DeleteChatAsync(Chat chat, IReadOnlyCollection<Guid> members, CancellationToken cancellationToken)
     {
         var keys = await db.ChatAttachments
             .Where(a => a.ChatId == chat.Id)
@@ -228,9 +228,9 @@ internal sealed class ChatRoom(
     /// <param name="clientId">The client identifier.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The message, or <see langword="null"/>.</returns>
-    public async Task<ChatMessageDto?> FindSentAsync(Guid chatId, Guid authorId, Guid clientId, CancellationToken cancellationToken)
+    public async Task<ChatMessageDto?> FindSentMessageAsync(Guid chatId, Guid authorId, Guid clientId, CancellationToken cancellationToken)
     {
-        var sent = await LoadAsync(db.ChatMessages.Where(m => m.ChatId == chatId && m.AuthorId == authorId && m.ClientId == clientId), null, cancellationToken);
+        var sent = await GetMessagesAsync(db.ChatMessages.Where(m => m.ChatId == chatId && m.AuthorId == authorId && m.ClientId == clientId), null, cancellationToken);
         return sent.Count > 0 ? sent[0] : null;
     }
 
@@ -242,8 +242,8 @@ internal sealed class ChatRoom(
     /// <param name="change">Applies the change to the tracked chat and describes it; <see langword="null"/> when nothing changed.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The note, or nothing when nothing changed.</returns>
-    public Task<Result<ChatMessageDto?>> ChangeAsync(Guid chatId, Func<Chat, Guid, Task<ChatChange?>> change, CancellationToken cancellationToken)
-        => Me is { } me ? ChangeAsAsync(chatId, me, change, cancellationToken) : Task.FromResult<Result<ChatMessageDto?>>(NotFound());
+    public Task<Result<ChatMessageDto?>> UpdateChatAsync(Guid chatId, Func<Chat, Guid, Task<ChatChange?>> change, CancellationToken cancellationToken)
+        => Me is { } me ? UpdateChatAsAsync(chatId, me, change, cancellationToken) : Task.FromResult<Result<ChatMessageDto?>>(NotFound());
 
     /// <summary>
     /// Changes a group chat on behalf of one of its members (the current user, or a person the organization let go) and
@@ -254,7 +254,7 @@ internal sealed class ChatRoom(
     /// <param name="change">Applies the change to the tracked chat and describes it; <see langword="null"/> when nothing changed.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The note, or nothing when nothing changed.</returns>
-    public async Task<Result<ChatMessageDto?>> ChangeAsAsync(Guid chatId, Guid me, Func<Chat, Guid, Task<ChatChange?>> change, CancellationToken cancellationToken)
+    public async Task<Result<ChatMessageDto?>> UpdateChatAsAsync(Guid chatId, Guid me, Func<Chat, Guid, Task<ChatChange?>> change, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(change);
         for (var attempt = 1; ; attempt++)
@@ -287,14 +287,14 @@ internal sealed class ChatRoom(
             {
                 await db.SaveChangesAsync(cancellationToken);
             }
-            catch (DbUpdateException exception) when (attempt < SendAttempts && NumberTaken(exception))
+            catch (DbUpdateException exception) when (attempt < SendAttempts && IsNumberTaken(exception))
             {
                 db.DiscardChanges();
                 continue;
             }
 
             var members = chat.Members.Select(static m => m.UserId).ToList();
-            var dto = (await LoadAsync(db.ChatMessages.Where(m => m.Id == note.Id), null, cancellationToken))[0];
+            var dto = (await GetMessagesAsync(db.ChatMessages.Where(m => m.Id == note.Id), null, cancellationToken))[0];
             if (described.Removed.Count > 0)
             {
                 events.ChatRemoved(described.Removed, chat.Id);
@@ -314,9 +314,9 @@ internal sealed class ChatRoom(
     /// <param name="notOwn">The error when the message is someone else's.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The tracked message with its attachments.</returns>
-    public async Task<Result<ChatMessage>> OwnMessageAsync(Guid chatId, Guid messageId, string notOwn, CancellationToken cancellationToken)
+    public async Task<Result<ChatMessage>> GetOwnMessageAsync(Guid chatId, Guid messageId, string notOwn, CancellationToken cancellationToken)
     {
-        if (Me is not { } me || !(await MemberIdsAsync(chatId, cancellationToken)).Contains(me))
+        if (Me is not { } me || !(await GetMemberIdsAsync(chatId, cancellationToken)).Contains(me))
         {
             return NotFound();
         }
@@ -339,15 +339,15 @@ internal sealed class ChatRoom(
     /// <param name="messageId">The message.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The message as it is now.</returns>
-    public async Task<Result<ChatMessageDto>> PublishChangedAsync(Guid chatId, Guid messageId, CancellationToken cancellationToken)
+    public async Task<Result<ChatMessageDto>> PublishChangedMessageAsync(Guid chatId, Guid messageId, CancellationToken cancellationToken)
     {
-        var loaded = await LoadAsync(db.ChatMessages.Where(m => m.Id == messageId && m.ChatId == chatId), null, cancellationToken);
+        var loaded = await GetMessagesAsync(db.ChatMessages.Where(m => m.Id == messageId && m.ChatId == chatId), null, cancellationToken);
         if (loaded.Count == 0)
         {
             return Error.NotFound(Texts.T("Повідомлення не знайдено."));
         }
 
-        events.MessageChanged(await MemberIdsAsync(chatId, cancellationToken), loaded[0]);
+        events.MessageChanged(await GetMemberIdsAsync(chatId, cancellationToken), loaded[0]);
         return loaded[0];
     }
 
@@ -359,7 +359,7 @@ internal sealed class ChatRoom(
     /// messages pushed to all members.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The messages in the order of the query.</returns>
-    public async Task<List<ChatMessageDto>> LoadAsync(IQueryable<ChatMessage> messages, Guid? reader, CancellationToken cancellationToken)
+    public async Task<List<ChatMessageDto>> GetMessagesAsync(IQueryable<ChatMessage> messages, Guid? reader, CancellationToken cancellationToken)
     {
         var rows = await messages
             .AsNoTracking()
@@ -440,8 +440,8 @@ internal sealed class ChatRoom(
             a.Size,
             a.Width,
             a.Height,
-            AttachmentUrl(organization.Current?.Code, chatId, a.Id, thumbnail: false),
-            a.ThumbnailKey is null ? null : AttachmentUrl(organization.Current?.Code, chatId, a.Id, thumbnail: true));
+            GetAttachmentUrl(organization.Current?.Code, chatId, a.Id, thumbnail: false),
+            a.ThumbnailKey is null ? null : GetAttachmentUrl(organization.Current?.Code, chatId, a.Id, thumbnail: true));
     }
 
     /// <summary>
@@ -451,7 +451,7 @@ internal sealed class ChatRoom(
     /// <param name="stored">Collects the keys of the stored files (deleted again when sending fails).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The attachments.</returns>
-    public async Task<Result<IReadOnlyList<ChatAttachment>>> StoreAsync(IReadOnlyList<FileUpload> uploads, List<string> stored, CancellationToken cancellationToken)
+    public async Task<Result<IReadOnlyList<ChatAttachment>>> SaveAttachmentsAsync(IReadOnlyList<FileUpload> uploads, List<string> stored, CancellationToken cancellationToken)
     {
         var result = await attachmentStore.StoreAsync(
             uploads,
@@ -507,7 +507,7 @@ internal sealed class ChatRoom(
     /// <param name="messageIds">The messages the files belong to (none: nothing was being saved yet).</param>
     /// <param name="keys">The storage keys.</param>
     /// <returns>A task that completes when the files are dealt with.</returns>
-    public async Task DiscardFilesAsync(IReadOnlyCollection<Guid> messageIds, IEnumerable<string> keys)
+    public async Task DeleteMessageFilesAsync(IReadOnlyCollection<Guid> messageIds, IEnumerable<string> keys)
     {
         ArgumentNullException.ThrowIfNull(messageIds);
         try

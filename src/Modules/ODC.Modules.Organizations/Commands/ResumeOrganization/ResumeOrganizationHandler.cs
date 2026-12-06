@@ -28,7 +28,7 @@ internal sealed class ResumeOrganizationHandler(OrganizationRegistry registry, O
 
         // Written with the first save of the change (or dropped when it fails before one).
         audit.Add(AuditActions.OrganizationResumed, nameof(Organization), organization.Id.ToString(), $"Відновлено організацію {OrganizationRules.Describe(organization)}");
-        var result = await DomainErrors.GuardAsync(() => lifecycle.ResumeAsync(request.Id, cancellationToken));
+        var result = await DomainErrors.RunGuardedAsync(() => lifecycle.ResumeAsync(request.Id, cancellationToken));
         return result.IsSuccess ? Result.Success() : result.Error;
     }
 }

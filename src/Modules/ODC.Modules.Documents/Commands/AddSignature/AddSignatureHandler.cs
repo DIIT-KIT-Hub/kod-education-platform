@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Domain;
 using ODC.Modules.Documents.Persistence;
+using ODC.Modules.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -48,7 +49,7 @@ internal sealed class AddSignatureHandler(
 
         if (!currentUser.Has(Permissions.Documents.Sign))
         {
-            return DocumentDesk.CannotSign();
+            return DocumentService.CannotSign();
         }
 
         if (command.Signature.Length is <= 0 or > FileRules.MaxSignatureSize)
@@ -62,7 +63,7 @@ internal sealed class AddSignatureHandler(
             .FirstOrDefaultAsync(d => d.Id == command.DocumentId, cancellationToken);
         if (document is null || !document.IsAwaitingSignatureFrom(me))
         {
-            return document is null ? DocumentDesk.NotFound() : Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."));
+            return document is null ? DocumentService.NotFound() : Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."));
         }
 
         var signer = await db.Members.AsNoTracking()
@@ -71,7 +72,7 @@ internal sealed class AddSignatureHandler(
             .FirstOrDefaultAsync(cancellationToken);
         if (signer is null)
         {
-            return DocumentDesk.CannotSign();
+            return DocumentService.CannotSign();
         }
 
         // The new file must be the previous version plus exactly one signature (the chain rules themselves are
@@ -109,9 +110,9 @@ internal sealed class AddSignatureHandler(
         var (certificate, signedAt, check) = verified.Value;
         await using var content = new MemoryStream(signed, writable: false);
         var blob = await fileStorage.SaveAsync(content, "signatures", FileRules.MaxSignatureSize, cancellationToken);
-        var contentType = DocumentDesk.SignatureContentType(command.Format);
+        var contentType = DocumentService.GetSignatureContentType(command.Format);
 
-        var result = await DomainErrors.GuardAsync<Guid>(async () =>
+        var result = await DomainErrors.RunGuardedAsync<Guid>(async () =>
         {
             for (var attempt = 1; ; attempt++)
             {
@@ -123,7 +124,7 @@ internal sealed class AddSignatureHandler(
                     await db.SaveChangesAsync(cancellationToken);
                     return signature.Id;
                 }
-                catch (DbUpdateConcurrencyException) when (attempt < DocumentDesk.MaxSaveAttempts)
+                catch (DbUpdateConcurrencyException) when (attempt < DocumentService.MaxSaveAttempts)
                 {
                     // Another signer of a parallel route (or the author) saved the document first. An independent
                     // (XAdES) signature is still valid and is attached again; a cumulative one was made on a
@@ -135,7 +136,7 @@ internal sealed class AddSignatureHandler(
                         .FirstOrDefaultAsync(d => d.Id == command.DocumentId, cancellationToken);
                     if (document is null)
                     {
-                        return DocumentDesk.NotFound();
+                        return DocumentService.NotFound();
                     }
                 }
             }

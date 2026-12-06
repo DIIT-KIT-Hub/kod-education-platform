@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Persistence;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -12,7 +13,7 @@ namespace ODC.Modules.Communication.Chats.Queries.GetChatMessages;
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="room">The shared chat rules.</param>
-internal sealed class GetChatMessagesHandler(OrganizationDbContext db, ChatRoom room) : IRequestHandler<GetChatMessagesQuery, Result<ChatMessagePageDto>>
+internal sealed class GetChatMessagesHandler(OrganizationDbContext db, ChatService room) : IRequestHandler<GetChatMessagesQuery, Result<ChatMessagePageDto>>
 {
     /// <inheritdoc />
     public async Task<Result<ChatMessagePageDto>> HandleAsync(GetChatMessagesQuery request, CancellationToken cancellationToken)
@@ -24,7 +25,7 @@ internal sealed class GetChatMessagesHandler(OrganizationDbContext db, ChatRoom 
         var limit = request.Limit;
         if (room.Me is not { } me)
         {
-            return ChatRoom.NotFound();
+            return ChatService.NotFound();
         }
 
         var chat = await (
@@ -35,20 +36,20 @@ internal sealed class GetChatMessagesHandler(OrganizationDbContext db, ChatRoom 
             .FirstOrDefaultAsync(cancellationToken);
         if (chat is null)
         {
-            return ChatRoom.NotFound();
+            return ChatService.NotFound();
         }
 
-        limit = Math.Clamp(limit, 1, ChatRoom.MaxPageSize);
+        limit = Math.Clamp(limit, 1, ChatService.MaxPageSize);
         var messages = db.ChatMessages.Where(m => m.ChatId == chatId && m.Sequence > chat.ClearedSequence);
         List<ChatMessageDto> page;
         if (before is null && after is { } from)
         {
-            page = await room.LoadAsync(messages.Where(m => m.Sequence > from).OrderBy(static m => m.Sequence).Take(limit + 1), me, cancellationToken);
+            page = await room.GetMessagesAsync(messages.Where(m => m.Sequence > from).OrderBy(static m => m.Sequence).Take(limit + 1), me, cancellationToken);
         }
         else
         {
             var upTo = before ?? long.MaxValue;
-            page = await room.LoadAsync(messages.Where(m => m.Sequence < upTo).OrderByDescending(static m => m.Sequence).Take(limit + 1), me, cancellationToken);
+            page = await room.GetMessagesAsync(messages.Where(m => m.Sequence < upTo).OrderByDescending(static m => m.Sequence).Take(limit + 1), me, cancellationToken);
         }
 
         var hasMore = page.Count > limit;

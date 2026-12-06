@@ -62,7 +62,7 @@ internal sealed class ListUsersHandler(MasterDbContext db, OrganizationDbContext
             .Where(u => ids.Contains(u.Id))
             .Select(static u => new { u.Id, u.TwoFactorEnabled, u.LockoutEnd })
             .ToDictionaryAsync(static u => u.Id, cancellationToken);
-        var roles = await catalog.RolesAsync(cancellationToken);
+        var roles = await catalog.GetRolesAsync(cancellationToken);
         return new PagedResult<UserListItemDto>(
             [
                 .. page.Items.Select(u => new UserListItemDto(

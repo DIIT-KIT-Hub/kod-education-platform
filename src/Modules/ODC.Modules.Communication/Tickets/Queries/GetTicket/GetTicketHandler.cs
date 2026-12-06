@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Contracts;
 using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.Modules.Communication.Tickets.Persistence;
+using ODC.Modules.Communication.Tickets.Services;
 using ODC.Modules.Notifications.Contracts;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
@@ -20,7 +21,7 @@ namespace ODC.Modules.Communication.Tickets.Queries.GetTicket;
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared request rules.</param>
 /// <param name="domainEvents">Raises what the user has seen (their notifications about it are done).</param>
-internal sealed class GetTicketHandler(MasterDbContext db, PositionDirectory directory, ICurrentUser currentUser, TicketDesk desk, DomainEvents domainEvents) : IRequestHandler<GetTicketQuery, Result<TicketDetailsDto>>
+internal sealed class GetTicketHandler(MasterDbContext db, PositionDirectory directory, ICurrentUser currentUser, TicketService desk, DomainEvents domainEvents) : IRequestHandler<GetTicketQuery, Result<TicketDetailsDto>>
 {
     /// <inheritdoc />
     public async Task<Result<TicketDetailsDto>> HandleAsync(GetTicketQuery request, CancellationToken cancellationToken)
@@ -29,7 +30,7 @@ internal sealed class GetTicketHandler(MasterDbContext db, PositionDirectory dir
         var id = request.Id;
         if (currentUser.Id is not { } me)
         {
-            return TicketDesk.NotFound();
+            return TicketService.NotFound();
         }
 
         var handler = desk.IsHandler;
@@ -56,10 +57,10 @@ internal sealed class GetTicketHandler(MasterDbContext db, PositionDirectory dir
             .FirstOrDefaultAsync(cancellationToken);
         if (row is null)
         {
-            return TicketDesk.NotFound();
+            return TicketService.NotFound();
         }
 
-        var messages = await desk.LoadMessagesAsync(row.Id, row.AuthorId, cancellationToken);
+        var messages = await desk.GetMessagesAsync(row.Id, row.AuthorId, cancellationToken);
         domainEvents.Raise(new ItemSeen(me, id));
 
         var isMine = row.AuthorId == me;
@@ -72,7 +73,7 @@ internal sealed class GetTicketHandler(MasterDbContext db, PositionDirectory dir
             row.Priority,
             row.Status,
             row.Author,
-            handler ? (await directory.PrimaryAsync(row.AuthorId, cancellationToken))?.InUnit : null,
+            handler ? (await directory.GetPrimaryAsync(row.AuthorId, cancellationToken))?.InUnit : null,
             handler ? row.Email : null,
             row.Assignee,
             row.CreatedAt,

@@ -13,7 +13,7 @@ namespace ODC.Modules.Documents;
 internal sealed class DocumentNumberGenerator(OrganizationDbContext db, TimeProvider timeProvider) : IDocumentNumberGenerator
 {
     /// <inheritdoc />
-    public async Task<string> NextAsync(CancellationToken cancellationToken)
+    public async Task<string> GetNextAsync(CancellationToken cancellationToken)
     {
         var next = await db.Database
             .SqlQueryRaw<long>($"SELECT nextval('{DocumentConfiguration.NumberSequence}') AS \"Value\"")

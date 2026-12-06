@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Documents.Dtos;
+using ODC.Modules.Documents.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -12,7 +13,7 @@ namespace ODC.Modules.Documents.Commands.ChangeDocumentStatus;
 internal sealed class ChangeDocumentStatusEndpoint : IEndpoint
 {
     /// <inheritdoc />
-    public void Map(IEndpointRouteBuilder api) => DocumentDesk.MapDocuments(api).MapPut("{id:guid}/status", HandleAsync);
+    public void Map(IEndpointRouteBuilder api) => DocumentService.MapDocuments(api).MapPut("{id:guid}/status", HandleAsync);
 
     /// <summary>
     /// Changes the life-cycle state: submit for signing, withdraw to drafts or archive.

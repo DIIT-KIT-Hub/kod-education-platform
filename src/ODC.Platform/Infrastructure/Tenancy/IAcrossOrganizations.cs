@@ -15,7 +15,7 @@ public interface IAcrossOrganizations
     /// <param name="userId">The person.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The organizations.</returns>
-    Task<IReadOnlyList<Organization>> OfAsync(Guid userId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<Organization>> GetWorkplacesAsync(Guid userId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Runs a read in every organization of a person's own work.
@@ -25,7 +25,7 @@ public interface IAcrossOrganizations
     /// <param name="work">The read, given the organization's database.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The results with their organizations, the request's first.</returns>
-    Task<List<Gathered<T>>> GatherAsync<T>(Guid userId, Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken);
+    Task<List<Gathered<T>>> ReadEachAsync<T>(Guid userId, Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken);
 
     /// <summary>
     /// Runs work with the services of every organization of a person's own work (each in a scope with that organization
@@ -36,7 +36,7 @@ public interface IAcrossOrganizations
     /// <param name="work">The work, given the services of the organization's scope.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The results with their organizations, the request's first.</returns>
-    Task<List<Gathered<T>>> GatherInAsync<T>(Guid userId, Func<IServiceProvider, Task<T>> work, CancellationToken cancellationToken);
+    Task<List<Gathered<T>>> ReadInAsync<T>(Guid userId, Func<IServiceProvider, Task<T>> work, CancellationToken cancellationToken);
 
     /// <summary>
     /// Runs a change in every organization of a person's own work.
@@ -45,7 +45,7 @@ public interface IAcrossOrganizations
     /// <param name="work">The change, given the organization's database.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    Task EachAsync(Guid userId, Func<OrganizationDbContext, Task> work, CancellationToken cancellationToken);
+    Task RunInEachAsync(Guid userId, Func<OrganizationDbContext, Task> work, CancellationToken cancellationToken);
 
     /// <summary>
     /// The organization a person belongs to first: the default one (earliest membership), else the first they take
@@ -54,7 +54,7 @@ public interface IAcrossOrganizations
     /// <param name="userId">The person.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The organization, or null.</returns>
-    Task<Organization?> HomeOfAsync(Guid userId, CancellationToken cancellationToken);
+    Task<Organization?> GetHomeAsync(Guid userId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Runs work in another organization (a scope of its own with that organization entered).
@@ -71,7 +71,7 @@ public interface IAcrossOrganizations
     /// <param name="permission">The permission.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The people.</returns>
-    Task<List<Guid>> HoldersAsync(string permission, CancellationToken cancellationToken);
+    Task<List<Guid>> FindHoldersAsync(string permission, CancellationToken cancellationToken);
 
     /// <summary>
     /// Runs a read in every ready organization (the platform's figures: how many people hold a role, how many units
@@ -81,7 +81,7 @@ public interface IAcrossOrganizations
     /// <param name="work">The read, given the organization's database.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The results with their organizations.</returns>
-    Task<List<Gathered<T>>> EveryAsync<T>(Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken);
+    Task<List<Gathered<T>>> ReadEveryAsync<T>(Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken);
 
     /// <summary>
     /// Runs a read in every active organization for a decision that needs all of them (whether a role or a unit type is
@@ -92,5 +92,5 @@ public interface IAcrossOrganizations
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The results with their organizations.</returns>
     /// <exception cref="OrganizationUnavailableException">An active organization is not ready or failed.</exception>
-    Task<List<Gathered<T>>> EveryCompleteAsync<T>(Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken);
+    Task<List<Gathered<T>>> ReadEveryCompleteAsync<T>(Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken);
 }

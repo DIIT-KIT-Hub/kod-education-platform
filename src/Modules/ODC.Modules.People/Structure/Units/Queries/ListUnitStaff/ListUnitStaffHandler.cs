@@ -28,7 +28,7 @@ internal sealed class ListUnitStaffHandler(OrganizationDbContext db, Catalog cat
             return UnitTree.NotFound();
         }
 
-        var roles = await catalog.RolesAsync(cancellationToken);
+        var roles = await catalog.GetRolesAsync(cancellationToken);
         var leaders = roles.Values.Where(static r => r.IsLeadership).Select(static r => r.Id).ToList();
         var positions = db.StaffPositions.AsNoTracking().Where(p => p.OrganizationUnitId == request.UnitId && p.Member!.IsActive);
         if (request.Paging.Search is { } search)

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Communication.Chats.Dtos;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Reactions;
@@ -15,7 +16,7 @@ internal sealed class ReactToChatMessageEndpoint : IEndpoint
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder api)
     {
-        ChatRoom.MapChats(api).MapPost("{id:guid}/messages/{messageId:guid}/reactions/{kind}", HandleAsync);
+        ChatService.MapChats(api).MapPost("{id:guid}/messages/{messageId:guid}/reactions/{kind}", HandleAsync);
     }
 
     /// <summary>

@@ -46,7 +46,7 @@ internal sealed class TicketMail(MasterDbContext db, IAcrossOrganizations across
 
         var ticket = await db.Tickets.FirstAsync(t => t.Id == domainEvent.TicketId, cancellationToken);
 
-        var handlers = await across.HoldersAsync(Permissions.Tickets.Manage, cancellationToken);
+        var handlers = await across.FindHoldersAsync(Permissions.Tickets.Manage, cancellationToken);
         var recipients = await db.Users
             .Where(u => handlers.Contains(u.Id) && u.Id != ticket.AuthorId && u.Email != null)
             .Select(static u => new { Email = u.Email!, Name = u.LastName + " " + u.FirstName, u.Language })
@@ -63,7 +63,7 @@ internal sealed class TicketMail(MasterDbContext db, IAcrossOrganizations across
                 Name = u.LastName + " " + u.FirstName + (u.MiddleName != null ? " " + u.MiddleName : string.Empty),
             })
             .FirstAsync(cancellationToken);
-        var position = (await directory.PrimaryAsync(ticket.AuthorId, cancellationToken))?.InUnit;
+        var position = (await directory.GetPrimaryAsync(ticket.AuthorId, cancellationToken))?.InUnit;
         var url = $"{options.Value.SiteUrl.TrimEnd('/')}/requests/{ticket.Id}";
         var description = domainEvent.Description;
         var quote = description.Length > QuoteLength ? description[..QuoteLength].TrimEnd() + "…" : description;

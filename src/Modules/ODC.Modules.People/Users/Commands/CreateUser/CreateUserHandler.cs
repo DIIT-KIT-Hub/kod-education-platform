@@ -65,7 +65,7 @@ internal sealed class CreateUserHandler(
             return positionError;
         }
 
-        return await DomainErrors.GuardAsync<Guid>(async () =>
+        return await DomainErrors.RunGuardedAsync<Guid>(async () =>
         {
             var user = new User(email, command.LastName, command.FirstName, command.MiddleName);
             user.UpdatePersonalData(command.LastName, command.FirstName, command.MiddleName, command.PhoneNumber);
@@ -80,7 +80,7 @@ internal sealed class CreateUserHandler(
                 return created.Error;
             }
 
-            Apply(await directory.MemberOfAsync(user, cancellationToken), positions, adjustsPermissions ? command : null);
+            Apply(await directory.GetMemberAsync(user, cancellationToken), positions, adjustsPermissions ? command : null);
             await directory.SaveMembersAsync(cancellationToken);
 
             await audit.WriteAsync(AuditActions.UserCreated, currentUser.Id, currentUser.DisplayName, $"Створено {user.Email} ({user.FullName})", cancellationToken);

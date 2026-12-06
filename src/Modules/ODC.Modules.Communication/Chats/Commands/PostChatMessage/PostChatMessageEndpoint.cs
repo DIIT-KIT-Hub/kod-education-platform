@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using ODC.Modules.Communication.Chats.Dtos;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -16,7 +17,7 @@ internal sealed class PostChatMessageEndpoint : IEndpoint
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder api)
     {
-        ChatRoom.MapChats(api).MapPost("{id:guid}/messages", HandleAsync).WithMetadata(new RequestSizeLimitAttribute(FileRules.MaxChatMessageSize + (1024 * 1024)));
+        ChatService.MapChats(api).MapPost("{id:guid}/messages", HandleAsync).WithMetadata(new RequestSizeLimitAttribute(FileRules.MaxChatMessageSize + (1024 * 1024)));
     }
 
     /// <summary>
@@ -34,5 +35,5 @@ internal sealed class PostChatMessageEndpoint : IEndpoint
         IFormFileCollection? files,
         IRequestHandler<PostChatMessageCommand, Result<ChatMessageDto>> handler,
         CancellationToken cancellationToken)
-        => (await FormFiles.WithUploadsAsync(files, uploads => handler.HandleAsync(new PostChatMessageCommand(id, new SendChatMessage(form.ClientId, form.Body, uploads)), cancellationToken))).ToOk();
+        => (await FormFiles.RunWithUploadsAsync(files, uploads => handler.HandleAsync(new PostChatMessageCommand(id, new SendChatMessage(form.ClientId, form.Body, uploads)), cancellationToken))).ToOk();
 }

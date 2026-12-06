@@ -63,7 +63,7 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
 
             if (!schema.IsCurrent(chosen))
             {
-                await Unavailable(context);
+                await UnavailableAsync(context);
                 return;
             }
         }
@@ -82,10 +82,10 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
 
         var token = user.FindAll(AppClaimTypes.Permission).Select(static c => c.Value).ToHashSet(StringComparer.Ordinal);
         var platform = OrganizationPermissions.IsPlatformAdministrator(token);
-        var mine = await memberships.OfAsync(userId, cancellationToken);
+        var mine = await memberships.GetMembershipsAsync(userId, cancellationToken);
         if (chosen is null)
         {
-            var all = await registry.AllAsync(cancellationToken);
+            var all = await registry.GetAllAsync(cancellationToken);
             chosen = mine.Select(id => all.FirstOrDefault(o => o.Id == id)).FirstOrDefault(o => o is { IsActive: true } && schema.IsCurrent(o))
                 ?? (platform ? all.FirstOrDefault(o => o.IsActive && schema.IsCurrent(o)) : null);
         }
@@ -129,7 +129,7 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
 
         // A platform administrator holds every permission everywhere; where they also work they are a member (their
         // work there is the organization's own), elsewhere they use the platform's powers (audited twice).
-        var access = (await memberships.OfAsync(userId, cancellationToken)).Contains(chosen.Id)
+        var access = (await memberships.GetMembershipsAsync(userId, cancellationToken)).Contains(chosen.Id)
             ? OrganizationAccess.Member
             : platform ? OrganizationAccess.Platform : OrganizationAccess.Guest;
         services.GetRequiredService<OrganizationContext>().Enter(chosen, access);
@@ -142,7 +142,7 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
 
         // A guest takes part only where the organization let them in (a signer, a chat member, a comment under its news
         // of the whole cabinet); someone who merely lost their positions there keeps none of a participant's powers.
-        var participant = access != OrganizationAccess.Guest || (await memberships.ParticipationsOfAsync(userId, cancellationToken)).Contains(chosen.Id);
+        var participant = access != OrganizationAccess.Guest || (await memberships.GetParticipationsAsync(userId, cancellationToken)).Contains(chosen.Id);
         return OrganizationPermissions.Effective(platform ? OrganizationAccess.Platform : access, token, here, participant);
     }
 
@@ -177,7 +177,7 @@ public sealed class OrganizationMiddleware(RequestDelegate next)
     /// </summary>
     /// <param name="context">The HTTP context.</param>
     /// <returns>A task.</returns>
-    private static Task Unavailable(HttpContext context)
+    private static Task UnavailableAsync(HttpContext context)
         => Results.Problem(Texts.T("Організація тимчасово недоступна: її базу даних оновлюють."), statusCode: StatusCodes.Status503ServiceUnavailable, extensions: new Dictionary<string, object?> { ["code"] = "organization_unavailable" })
             .ExecuteAsync(context);
 }

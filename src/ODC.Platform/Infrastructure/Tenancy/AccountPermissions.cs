@@ -13,12 +13,12 @@ namespace ODC.Platform.Infrastructure.Tenancy;
 public sealed class AccountPermissions(IServiceScopeFactory scopes, OrganizationRegistry registry, OrganizationScopes organizations) : IAccountPermissions
 {
     /// <inheritdoc />
-    public async Task<IReadOnlySet<string>> UnionAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<IReadOnlySet<string>> GetUnionAsync(Guid userId, CancellationToken cancellationToken)
     {
         List<Guid> mine;
         await using (var scope = scopes.CreateAsyncScope())
         {
-            mine = await scope.ServiceProvider.GetRequiredService<Memberships>().OfAsync(userId, cancellationToken);
+            mine = await scope.ServiceProvider.GetRequiredService<Memberships>().GetMembershipsAsync(userId, cancellationToken);
         }
 
         var union = new HashSet<string>(StringComparer.Ordinal);

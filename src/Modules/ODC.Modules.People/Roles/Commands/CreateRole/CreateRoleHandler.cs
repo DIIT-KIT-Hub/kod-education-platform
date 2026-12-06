@@ -33,12 +33,12 @@ internal sealed class CreateRoleHandler(MasterDbContext db, IAuditLogger audit) 
             return Error.Conflict(Texts.T("Роль із кодом «{0}» вже існує.", code));
         }
 
-        if (await RoleRules.NameTakenAsync(db, data.Name, null, cancellationToken))
+        if (await RoleRules.IsNameTakenAsync(db, data.Name, null, cancellationToken))
         {
             return RoleRules.NameTaken(data.Name);
         }
 
-        return await DomainErrors.GuardAsync<Guid>(async () =>
+        return await DomainErrors.RunGuardedAsync<Guid>(async () =>
         {
             var role = new Role(code, data.Name, data.Description, isSystem: false);
             role.Update(data.Name, data.Description, data.IsLeadership);

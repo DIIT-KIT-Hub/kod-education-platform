@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Communication.News.Dtos;
+using ODC.Modules.Communication.News.Services;
 using ODC.Modules.People.Contracts;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
@@ -21,7 +22,7 @@ public static class ListNewsOrganizations
     internal sealed class Endpoint : IEndpoint
     {
         /// <inheritdoc />
-        public void Map(IEndpointRouteBuilder api) => NewsDesk.MapNews(api).MapGet("organizations", HandleAsync).RequirePermission(Permissions.News.Manage);
+        public void Map(IEndpointRouteBuilder api) => NewsService.MapNews(api).MapGet("organizations", HandleAsync).RequirePermission(Permissions.News.Manage);
 
         /// <summary>
         /// Gets the organizations the user publishes news for; <c>cabinetWide</c> tells whether news for the whole cabinet

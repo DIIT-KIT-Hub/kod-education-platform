@@ -20,7 +20,7 @@ public sealed class OrganizationIsolationTests(OdcApplication app)
     {
         var registry = app.Services.GetRequiredService<OrganizationRegistry>();
         var scopes = app.Services.GetRequiredService<OrganizationScopes>();
-        var organizations = await registry.AllAsync(TestContext.Current.CancellationToken);
+        var organizations = await registry.GetAllAsync(TestContext.Current.CancellationToken);
         var org = Assert.Single(organizations, o => o.Code == "ORG");
         var fund = Assert.Single(organizations, o => o.Code == "FUND");
         Assert.NotEqual(org.DatabaseName, fund.DatabaseName);

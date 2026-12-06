@@ -35,7 +35,7 @@ internal sealed class DeleteUnitTypeHandler(MasterDbContext db, IAcrossOrganizat
             return UnitTypeCatalog.NotFound();
         }
 
-        var used = (await across.EveryCompleteAsync(organization => organization.OrganizationUnits.CountAsync(u => u.TypeId == request.Id, cancellationToken), cancellationToken)).Sum(static c => c.Value);
+        var used = (await across.ReadEveryCompleteAsync(organization => organization.OrganizationUnits.CountAsync(u => u.TypeId == request.Id, cancellationToken), cancellationToken)).Sum(static c => c.Value);
         if (used > 0)
         {
             return Error.Conflict(Texts.T("Тип «{0}» мають підрозділи ({1}). Спершу змініть їхній тип.", Texts.T(type.Name), used));

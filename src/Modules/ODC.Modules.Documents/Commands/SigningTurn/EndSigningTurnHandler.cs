@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Persistence;
+using ODC.Modules.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
@@ -28,7 +29,7 @@ internal sealed class EndSigningTurnHandler(OrganizationDbContext db, ICurrentUs
         // Only a signer of the document holds a turn on it; for anyone else it is not there (as when opening it).
         if (document is null || !document.Signers.Any(s => s.UserId == me))
         {
-            return DocumentDesk.NotFound();
+            return DocumentService.NotFound();
         }
 
         if (document.SigningTurnUserId != me)

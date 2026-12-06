@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Persistence;
+using ODC.Modules.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -13,7 +14,7 @@ namespace ODC.Modules.Documents.Queries.DownloadDocumentFiles;
 /// <param name="db">The database context.</param>
 /// <param name="desk">The shared document rules.</param>
 /// <param name="fileStorage">The private file storage.</param>
-internal sealed class GetDocumentFileHandler(OrganizationDbContext db, DocumentDesk desk, IFileStorage fileStorage) : IRequestHandler<GetDocumentFileQuery, Result<DownloadableFile>>
+internal sealed class GetDocumentFileHandler(OrganizationDbContext db, DocumentService desk, IFileStorage fileStorage) : IRequestHandler<GetDocumentFileQuery, Result<DownloadableFile>>
 {
     /// <inheritdoc />
     public async Task<Result<DownloadableFile>> HandleAsync(GetDocumentFileQuery request, CancellationToken cancellationToken)
@@ -21,7 +22,7 @@ internal sealed class GetDocumentFileHandler(OrganizationDbContext db, DocumentD
         ArgumentNullException.ThrowIfNull(request);
         if (!await desk.IsVisibleAsync(request.Id, cancellationToken))
         {
-            return DocumentDesk.NotFound();
+            return DocumentService.NotFound();
         }
 
         var file = await db.Documents.AsNoTracking().Where(d => d.Id == request.Id).Select(static d => d.File).FirstAsync(cancellationToken);

@@ -21,10 +21,10 @@ public static class PermissionHolders
         /// <param name="permission">The permission code.</param>
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>The query of the members.</returns>
-        public async Task<IQueryable<Member>> MembersWithAsync(Catalog catalog, string permission, CancellationToken cancellationToken)
+        public async Task<IQueryable<Member>> GetMembersWithAsync(Catalog catalog, string permission, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(catalog);
-            var roles = await catalog.RolesAsync(cancellationToken);
+            var roles = await catalog.GetRolesAsync(cancellationToken);
             var administrators = roles.Values.Where(static r => r.IsAdministrator).Select(static r => r.Id).ToList();
             var granting = roles.Values.Where(r => r.Permissions.Contains(permission)).Select(static r => r.Id).ToList();
             return db.Members.Where(m => m.IsActive
@@ -41,7 +41,7 @@ public static class PermissionHolders
         /// <param name="permission">The permission code.</param>
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>The identifiers.</returns>
-        public async Task<List<Guid>> MemberIdsWithAsync(Catalog catalog, string permission, CancellationToken cancellationToken)
-            => await (await db.MembersWithAsync(catalog, permission, cancellationToken)).Select(static m => m.Id).ToListAsync(cancellationToken);
+        public async Task<List<Guid>> GetMemberIdsWithAsync(Catalog catalog, string permission, CancellationToken cancellationToken)
+            => await (await db.GetMembersWithAsync(catalog, permission, cancellationToken)).Select(static m => m.Id).ToListAsync(cancellationToken);
     }
 }

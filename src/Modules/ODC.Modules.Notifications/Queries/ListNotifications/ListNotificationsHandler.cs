@@ -33,7 +33,7 @@ internal sealed class ListNotificationsHandler(IAcrossOrganizations across, ICur
 
         var unreadOnly = request.UnreadOnly == true;
         var upTo = request.CurrentPage * request.CurrentPageSize;
-        var parts = await across.GatherAsync(
+        var parts = await across.ReadEachAsync(
             me,
             async db =>
             {

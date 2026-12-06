@@ -48,7 +48,7 @@ public sealed class FileKeys(IServiceScopeFactory scopes, OrganizationSecrets se
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The key.</returns>
-    public async Task<byte[]> PlatformAsync(CancellationToken cancellationToken)
+    public async Task<byte[]> GetPlatformKeyAsync(CancellationToken cancellationToken)
     {
         if (_platform is { } known)
         {

@@ -39,7 +39,7 @@ internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUse
             DocumentScope.Authored => documents.Where(d => d.AuthorId == me),
             DocumentScope.Involved => documents.Where(d => d.Signers.Any(s => s.UserId == me)),
             DocumentScope.SignedByMe => documents.Where(d => d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Signed)),
-            _ => await visibility.VisibleAsync(documents, cancellationToken),
+            _ => await visibility.FilterVisibleAsync(documents, cancellationToken),
         };
 
         if (request.Status is { } status)

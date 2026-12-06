@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Communication.Chats.Dtos;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -14,7 +15,7 @@ internal sealed class RenameChatEndpoint : IEndpoint
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder api)
     {
-        ChatRoom.MapChats(api).MapPut("{id:guid}/title", HandleAsync);
+        ChatService.MapChats(api).MapPut("{id:guid}/title", HandleAsync);
     }
 
     /// <summary>

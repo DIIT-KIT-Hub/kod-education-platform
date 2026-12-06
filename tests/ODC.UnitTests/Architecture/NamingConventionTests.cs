@@ -54,6 +54,27 @@ public sealed class NamingConventionTests : IAsyncDisposable
     }
 
     [Fact]
+    public void Every_method_that_returns_a_task_ends_with_async()
+    {
+        const BindingFlags declared = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        var offenders = ServerAssemblies.Types()
+            .Where(static type => !type.Name.Contains('<', StringComparison.Ordinal) && !IsHub(type))
+            .SelectMany(static type => type.GetMethods(declared).Select(method => (Type: type, Method: method)))
+            .Where(static item => !item.Method.IsSpecialName
+                && !item.Method.Name.Contains('<', StringComparison.Ordinal)
+                && item.Method.Name != "Main"
+                && item.Method.GetBaseDefinition().DeclaringType?.Assembly == item.Type.Assembly
+                && IsTask(item.Method.ReturnType)
+                && !item.Method.Name.EndsWith("Async", StringComparison.Ordinal))
+            .Select(static item => $"{item.Type.FullName}.{item.Method.Name}")
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.True(offenders.Count == 0, string.Join(Environment.NewLine, offenders));
+    }
+
+    [Fact]
     public void Every_type_the_api_reads_or_writes_ends_with_dto()
     {
         var seen = new HashSet<Type>();
@@ -89,6 +110,34 @@ public sealed class NamingConventionTests : IAsyncDisposable
             .Where(static type => type is { IsClass: true, IsAbstract: false } && !type.IsGenericTypeDefinition)
             .Select(static type => (Type: type, Kind: KindOf(type)!))
             .Where(static item => item.Kind is not null);
+
+    /// <summary>
+    /// Whether a type is a task (<see cref="Task"/>, <see cref="ValueTask"/> or one of their generic forms).
+    /// </summary>
+    /// <param name="type">The return type.</param>
+    /// <returns>True for a task.</returns>
+    private static bool IsTask(Type type) =>
+        type == typeof(Task)
+        || type == typeof(ValueTask)
+        || (type.IsGenericType && (type.GetGenericTypeDefinition() == typeof(Task<>) || type.GetGenericTypeDefinition() == typeof(ValueTask<>)));
+
+    /// <summary>
+    /// Whether a type is a SignalR hub: its methods are named by what the client calls.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns>True for a hub.</returns>
+    private static bool IsHub(Type type)
+    {
+        for (var current = type.BaseType; current is not null; current = current.BaseType)
+        {
+            if (current.FullName == "Microsoft.AspNetCore.SignalR.Hub")
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Whether a type is a module's contract (contracts are flat: no use case folders).

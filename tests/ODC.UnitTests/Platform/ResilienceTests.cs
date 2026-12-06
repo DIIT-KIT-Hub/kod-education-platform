@@ -162,11 +162,11 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
 
         using (registry = new OrganizationRegistry(services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System))
         {
-            var all = await registry.AllAsync(Token);
+            var all = await registry.GetAllAsync(Token);
 
             Assert.True(raced);
             Assert.Equal("FIRST,LATE", string.Join(",", all.Select(static o => o.Code).Order()));
-            Assert.Same(all, await registry.AllAsync(Token));
+            Assert.Same(all, await registry.GetAllAsync(Token));
         }
     }
 
@@ -179,10 +179,10 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
         await using var scope = world.CreateAsyncScope();
         var across = scope.ServiceProvider.GetRequiredService<IAcrossOrganizations>();
 
-        var gathered = await across.EveryAsync(static db => db.Members.CountAsync(Token), Token);
+        var gathered = await across.ReadEveryAsync(static db => db.Members.CountAsync(Token), Token);
 
         Assert.Equal("GOOD", Assert.Single(gathered).Organization.Code);
-        await Assert.ThrowsAsync<OrganizationUnavailableException>(() => across.EveryCompleteAsync(static db => db.Members.CountAsync(Token), Token));
+        await Assert.ThrowsAsync<OrganizationUnavailableException>(() => across.ReadEveryCompleteAsync(static db => db.Members.CountAsync(Token), Token));
     }
 
     [Fact]
@@ -223,7 +223,7 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
         await memberships.ParticipateAsync(organization.Id, [guest, guest], Token);
         await memberships.ParticipateAsync(organization.Id, [guest], Token);
 
-        Assert.Equal([organization.Id], await memberships.ParticipationsOfAsync(guest, Token));
+        Assert.Equal([organization.Id], await memberships.GetParticipationsAsync(guest, Token));
     }
 
     [Fact]

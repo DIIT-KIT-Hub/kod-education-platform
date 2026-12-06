@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Contracts;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Persistence;
+using ODC.Modules.Communication.News.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.Platform.Messaging;
@@ -22,7 +23,7 @@ namespace ODC.Modules.Communication.News.Queries.ListNews;
 /// <param name="desk">The shared news rules.</param>
 /// <param name="general">Reads the news of the whole cabinet held by other organizations.</param>
 /// <param name="organization">The organization of the request (a guest sees only its news of the whole cabinet).</param>
-internal sealed class ListNewsHandler(OrganizationDbContext db, ICurrentUser currentUser, NewsDesk desk, GeneralNews general, OrganizationContext organization) : IRequestHandler<ListNewsQuery, Result<PagedResult<NewsListItemDto>>>
+internal sealed class ListNewsHandler(OrganizationDbContext db, ICurrentUser currentUser, NewsService desk, GeneralNews general, OrganizationContext organization) : IRequestHandler<ListNewsQuery, Result<PagedResult<NewsListItemDto>>>
 {
     /// <inheritdoc />
     public async Task<Result<PagedResult<NewsListItemDto>>> HandleAsync(ListNewsQuery request, CancellationToken cancellationToken)
@@ -32,7 +33,7 @@ internal sealed class ListNewsHandler(OrganizationDbContext db, ICurrentUser cur
         var articles = Filter(db.NewsArticles.AsNoTracking(), request, drafts);
         if (drafts)
         {
-            articles = NewsDesk.Manageable(articles, await desk.ManageScopeAsync(cancellationToken));
+            articles = NewsService.FilterManageable(articles, await desk.GetManageScopeAsync(cancellationToken));
         }
         else if (organization.Access == OrganizationAccess.Guest)
         {
@@ -53,7 +54,7 @@ internal sealed class ListNewsHandler(OrganizationDbContext db, ICurrentUser cur
         var upTo = request.CurrentPage * request.CurrentPageSize;
         var total = await articles.CountAsync(cancellationToken);
         var candidates = await Project(Order(articles, request), db).Take(upTo).ToListAsync(cancellationToken);
-        foreach (var other in await general.FromOthersAsync(
+        foreach (var other in await general.ReadFromOthersAsync(
             async (otherDb, ids) =>
             {
                 var theirs = Filter(otherDb.NewsArticles.AsNoTracking().Where(a => ids.Contains(a.Id) && a.OrganizationId == null), request, drafts: false);

@@ -16,7 +16,7 @@ internal sealed class ChatNotifications(ICommunicationFacts facts, INotifier not
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
         var chatId = domainEvent.ChatId;
-        if (await facts.ChatMessageAsync(chatId, domainEvent.AuthorId, domainEvent.LastMessageId, cancellationToken) is not { } message)
+        if (await facts.GetChatMessageAsync(chatId, domainEvent.AuthorId, domainEvent.LastMessageId, cancellationToken) is not { } message)
         {
             return;
         }

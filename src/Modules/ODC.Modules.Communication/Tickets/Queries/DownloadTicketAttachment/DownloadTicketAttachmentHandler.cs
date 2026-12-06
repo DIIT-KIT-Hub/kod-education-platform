@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Tickets.Domain;
 using ODC.Modules.Communication.Tickets.Persistence;
+using ODC.Modules.Communication.Tickets.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -17,7 +18,7 @@ namespace ODC.Modules.Communication.Tickets.Queries.DownloadTicketAttachment;
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared request rules.</param>
 /// <param name="files">The private file storage.</param>
-internal sealed class DownloadTicketAttachmentHandler(MasterDbContext db, ICurrentUser currentUser, TicketDesk desk, IFileStorage files) : IRequestHandler<DownloadTicketAttachmentQuery, Result<DownloadableFile>>
+internal sealed class DownloadTicketAttachmentHandler(MasterDbContext db, ICurrentUser currentUser, TicketService desk, IFileStorage files) : IRequestHandler<DownloadTicketAttachmentQuery, Result<DownloadableFile>>
 {
     /// <summary>
     /// The caching policy of photos: an attachment never changes under its identifier.
@@ -30,7 +31,7 @@ internal sealed class DownloadTicketAttachmentHandler(MasterDbContext db, ICurre
         ArgumentNullException.ThrowIfNull(request);
         if (currentUser.Id is not { } me)
         {
-            return TicketDesk.NotFound();
+            return TicketService.NotFound();
         }
 
         var (id, attachmentId) = (request.TicketId, request.AttachmentId);

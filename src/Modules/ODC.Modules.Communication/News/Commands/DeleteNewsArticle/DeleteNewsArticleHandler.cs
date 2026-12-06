@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Persistence;
+using ODC.Modules.Communication.News.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -18,7 +19,7 @@ namespace ODC.Modules.Communication.News.Commands.DeleteNewsArticle;
 /// <param name="desk">The shared news rules.</param>
 /// <param name="media">The image library.</param>
 /// <param name="audit">The audit logger.</param>
-internal sealed class DeleteNewsArticleHandler(OrganizationDbContext db, NewsDesk desk, MediaLibrary media, IAuditLogger audit) : IRequestHandler<DeleteNewsArticleCommand, Result>
+internal sealed class DeleteNewsArticleHandler(OrganizationDbContext db, NewsService desk, MediaLibrary media, IAuditLogger audit) : IRequestHandler<DeleteNewsArticleCommand, Result>
 {
     /// <inheritdoc />
     public async Task<Result> HandleAsync(DeleteNewsArticleCommand request, CancellationToken cancellationToken)
@@ -27,12 +28,12 @@ internal sealed class DeleteNewsArticleHandler(OrganizationDbContext db, NewsDes
         var article = await db.NewsArticles.FirstOrDefaultAsync(a => a.Id == request.Id, cancellationToken);
         if (article is null)
         {
-            return NewsDesk.NotFound();
+            return NewsService.NotFound();
         }
 
-        if (!NewsDesk.CanManage(article, await desk.ManageScopeAsync(cancellationToken)))
+        if (!NewsService.CanManage(article, await desk.GetManageScopeAsync(cancellationToken)))
         {
-            return Error.Forbidden(Texts.T(NewsDesk.OutsideScopeMessage));
+            return Error.Forbidden(Texts.T(NewsService.OutsideScopeMessage));
         }
 
         foreach (var image in await media.Files.Where(m => m.NewsArticleId == request.Id).ToListAsync(cancellationToken))
@@ -44,7 +45,7 @@ internal sealed class DeleteNewsArticleHandler(OrganizationDbContext db, NewsDes
         audit.Add(AuditActions.NewsDeleted, nameof(NewsArticle), article.Id.ToString(), $"Видалено «{article.Title}»");
         await db.SaveChangesAsync(cancellationToken);
         await media.SaveChangesAsync(cancellationToken);
-        await desk.IndexAsync(article, deleted: true, cancellationToken);
+        await desk.UpdateIndexAsync(article, deleted: true, cancellationToken);
         return Result.Success();
     }
 }

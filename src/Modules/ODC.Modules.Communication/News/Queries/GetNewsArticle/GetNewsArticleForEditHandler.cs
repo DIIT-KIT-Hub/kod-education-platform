@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Communication.News.Persistence;
+using ODC.Modules.Communication.News.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -13,7 +14,7 @@ namespace ODC.Modules.Communication.News.Queries.GetNewsArticle;
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="desk">The shared news rules.</param>
-internal sealed class GetNewsArticleForEditHandler(OrganizationDbContext db, NewsDesk desk) : IRequestHandler<GetNewsArticleForEditQuery, Result<NewsArticleDto>>
+internal sealed class GetNewsArticleForEditHandler(OrganizationDbContext db, NewsService desk) : IRequestHandler<GetNewsArticleForEditQuery, Result<NewsArticleDto>>
 {
     /// <inheritdoc />
     public async Task<Result<NewsArticleDto>> HandleAsync(GetNewsArticleForEditQuery request, CancellationToken cancellationToken)
@@ -22,11 +23,11 @@ internal sealed class GetNewsArticleForEditHandler(OrganizationDbContext db, New
         var article = await db.NewsArticles.AsNoTracking().Include(static a => a.Author).Include(static a => a.Organization).FirstOrDefaultAsync(a => a.Id == request.Id, cancellationToken);
         if (article is null)
         {
-            return NewsDesk.NotFound();
+            return NewsService.NotFound();
         }
 
-        return NewsDesk.CanManage(article, await desk.ManageScopeAsync(cancellationToken))
-            ? desk.ToDto(article, canManage: true, await db.NewsViews.CountAsync(v => v.ArticleId == article.Id, cancellationToken))
-            : Error.Forbidden(Texts.T(NewsDesk.OutsideScopeMessage));
+        return NewsService.CanManage(article, await desk.GetManageScopeAsync(cancellationToken))
+            ? desk.MapToDto(article, canManage: true, await db.NewsViews.CountAsync(v => v.ArticleId == article.Id, cancellationToken))
+            : Error.Forbidden(Texts.T(NewsService.OutsideScopeMessage));
     }
 }

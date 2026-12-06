@@ -57,7 +57,7 @@ internal sealed class UpdateUserHandler(
 
         // Positions outside the managed organizations stay as they are; the command may only repeat them.
         var entity = user.Value;
-        var member = await directory.MemberOfAsync(entity, cancellationToken);
+        var member = await directory.GetMemberAsync(entity, cancellationToken);
         var foreign = member.Positions.Where(p => !scope.Contains(p.OrganizationUnitId)).ToList();
         if (command.Positions.Any(p => !scope.Contains(p.UnitId) && !foreign.Exists(f => f.OrganizationUnitId == p.UnitId && f.RoleId == p.RoleId)))
         {
@@ -70,7 +70,7 @@ internal sealed class UpdateUserHandler(
             return Error.Validation(Texts.T(UserDirectory.NoPositionsMessage));
         }
 
-        var wholeAccount = foreign.Count == 0 && await directory.WholeAccountHereAsync(id, scope, cancellationToken);
+        var wholeAccount = foreign.Count == 0 && await directory.CanChangeWholeAccountAsync(id, scope, cancellationToken);
         if (!wholeAccount && !directory.IsAccountUnchanged(entity, member, email, command))
         {
             return Error.Forbidden(Texts.T(UserDirectory.SharedAccountMessage));
@@ -81,7 +81,7 @@ internal sealed class UpdateUserHandler(
             return positionError;
         }
 
-        if (await directory.DropsLastPlatformAdministratorAsync(id, [.. foreign.Select(static p => p.RoleId), .. managed.Select(static p => p.RoleId)], cancellationToken))
+        if (await directory.IsLastPlatformAdministratorDroppedAsync(id, [.. foreign.Select(static p => p.RoleId), .. managed.Select(static p => p.RoleId)], cancellationToken))
         {
             return Error.Validation(Texts.T("Це останній адміністратор усіх організацій: спершу призначте іншого, а тоді змінюйте його посади."));
         }
@@ -92,7 +92,7 @@ internal sealed class UpdateUserHandler(
             .Concat(managed.Select(p => (p.UnitId, p.RoleId, p.Title, p.IsPrimary && !foreignPrimary)))
             .ToList();
 
-        return await DomainErrors.GuardAsync(async () =>
+        return await DomainErrors.RunGuardedAsync(async () =>
         {
             if (wholeAccount)
             {

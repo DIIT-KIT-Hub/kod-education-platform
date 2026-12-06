@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Persistence;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Communication.Contracts;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
@@ -20,7 +21,7 @@ namespace ODC.Modules.Communication.Chats.Commands.PostChatMessage;
 /// <param name="domainEvents">Raises the new messages (the notification of the members).</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="room">The shared chat rules.</param>
-internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichTextSanitizer sanitizer, IChatEvents events, DomainEvents domainEvents, TimeProvider timeProvider, ChatRoom room) : IRequestHandler<PostChatMessageCommand, Result<ChatMessageDto>>
+internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichTextSanitizer sanitizer, IChatEvents events, DomainEvents domainEvents, TimeProvider timeProvider, ChatService room) : IRequestHandler<PostChatMessageCommand, Result<ChatMessageDto>>
 {
     /// <inheritdoc />
     public async Task<Result<ChatMessageDto>> HandleAsync(PostChatMessageCommand request, CancellationToken cancellationToken)
@@ -31,7 +32,7 @@ internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichText
         ArgumentNullException.ThrowIfNull(message);
         if (room.Me is not { } me)
         {
-            return ChatRoom.NotFound();
+            return ChatService.NotFound();
         }
 
         if (message.ClientId == Guid.Empty)
@@ -39,14 +40,14 @@ internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichText
             return Error.Validation(Texts.T("Повідомлення не має ідентифікатора."));
         }
 
-        var members = await room.MemberIdsAsync(chatId, cancellationToken);
+        var members = await room.GetMemberIdsAsync(chatId, cancellationToken);
         if (!members.Contains(me))
         {
-            return ChatRoom.NotFound();
+            return ChatService.NotFound();
         }
 
         // A message resent after a lost answer is already there.
-        if (await room.FindSentAsync(chatId, me, message.ClientId, cancellationToken) is { } sent)
+        if (await room.FindSentMessageAsync(chatId, me, message.ClientId, cancellationToken) is { } sent)
         {
             return sent;
         }
@@ -58,7 +59,7 @@ internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichText
         var committed = false;
         try
         {
-            var attachments = await room.StoreAsync(message.Files, stored, cancellationToken);
+            var attachments = await room.SaveAttachmentsAsync(message.Files, stored, cancellationToken);
             if (!attachments.IsSuccess)
             {
                 await room.DeleteFilesAsync(stored, cancellationToken);
@@ -72,7 +73,7 @@ internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichText
                 if (member is null)
                 {
                     await room.DeleteFilesAsync(stored, cancellationToken);
-                    return ChatRoom.NotFound();
+                    return ChatService.NotFound();
                 }
 
                 var added = new ChatMessage(chatId, chat.NextSequence(timeProvider.GetUtcNow()), me, message.ClientId, body, text, attachments.Value);
@@ -84,7 +85,7 @@ internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichText
                     await db.SaveChangesAsync(cancellationToken);
                     committed = true;
                 }
-                catch (DbUpdateException exception) when (attempt < ChatRoom.SendAttempts && ChatRoom.NumberTaken(exception))
+                catch (DbUpdateException exception) when (attempt < ChatService.SendAttempts && ChatService.IsNumberTaken(exception))
                 {
                     // Another message took the number: number this one again.
                     db.DiscardChanges();
@@ -94,7 +95,7 @@ internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichText
                 {
                     // The same message sent twice at once: the other request saved it.
                     db.DiscardChanges();
-                    if (await room.FindSentAsync(chatId, me, message.ClientId, cancellationToken) is { } twin)
+                    if (await room.FindSentMessageAsync(chatId, me, message.ClientId, cancellationToken) is { } twin)
                     {
                         await room.DeleteFilesAsync(stored, cancellationToken);
                         return twin;
@@ -103,8 +104,8 @@ internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichText
                     throw;
                 }
 
-                var dto = (await room.LoadAsync(db.ChatMessages.Where(m => m.Id == added.Id), null, cancellationToken))[0];
-                var recipients = await room.MemberIdsAsync(chatId, cancellationToken);
+                var dto = (await room.GetMessagesAsync(db.ChatMessages.Where(m => m.Id == added.Id), null, cancellationToken))[0];
+                var recipients = await room.GetMemberIdsAsync(chatId, cancellationToken);
                 events.MessageAdded(recipients, dto);
 
                 domainEvents.Raise(new ChatMessagesPosted(chatId, me, added.Id));
@@ -113,13 +114,13 @@ internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichText
         }
         catch (DomainException exception) when (!committed)
         {
-            await room.DiscardFilesAsync(saving, stored);
+            await room.DeleteMessageFilesAsync(saving, stored);
             return Error.Validation(exception.Message);
         }
         catch when (!committed)
         {
             // Only files of messages that were not saved go; after the commit the messages keep them.
-            await room.DiscardFilesAsync(saving, stored);
+            await room.DeleteMessageFilesAsync(saving, stored);
             throw;
         }
     }

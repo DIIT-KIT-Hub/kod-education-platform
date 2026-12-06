@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Persistence;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -16,7 +17,7 @@ namespace ODC.Modules.Communication.Chats.Commands.HideChatMessage;
 /// <param name="events">Delivers changes to the members' pages.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="room">The shared chat rules.</param>
-internal sealed class HideChatMessageHandler(OrganizationDbContext db, IChatEvents events, TimeProvider timeProvider, ChatRoom room) : IRequestHandler<HideChatMessageCommand, Result<ChatMessageDto>>
+internal sealed class HideChatMessageHandler(OrganizationDbContext db, IChatEvents events, TimeProvider timeProvider, ChatService room) : IRequestHandler<HideChatMessageCommand, Result<ChatMessageDto>>
 {
     /// <inheritdoc />
     public async Task<Result<ChatMessageDto>> HandleAsync(HideChatMessageCommand request, CancellationToken cancellationToken)
@@ -24,9 +25,9 @@ internal sealed class HideChatMessageHandler(OrganizationDbContext db, IChatEven
         ArgumentNullException.ThrowIfNull(request);
         var chatId = request.ChatId;
         var messageId = request.MessageId;
-        if (room.Me is not { } me || !(await room.MemberIdsAsync(chatId, cancellationToken)).Contains(me))
+        if (room.Me is not { } me || !(await room.GetMemberIdsAsync(chatId, cancellationToken)).Contains(me))
         {
-            return ChatRoom.NotFound();
+            return ChatService.NotFound();
         }
 
         var kind = await db.ChatMessages
@@ -58,7 +59,7 @@ internal sealed class HideChatMessageHandler(OrganizationDbContext db, IChatEven
         }
 
         // The user's other pages replace the message with the placeholder too.
-        var placeholder = (await room.LoadAsync(db.ChatMessages.Where(m => m.Id == messageId), me, cancellationToken))[0];
+        var placeholder = (await room.GetMessagesAsync(db.ChatMessages.Where(m => m.Id == messageId), me, cancellationToken))[0];
         events.MessageChanged([me], placeholder);
         return placeholder;
     }

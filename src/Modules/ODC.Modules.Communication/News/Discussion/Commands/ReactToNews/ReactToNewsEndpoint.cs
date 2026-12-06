@@ -16,8 +16,8 @@ internal sealed class ReactToNewsEndpoint : IEndpoint
     public void Map(IEndpointRouteBuilder api)
     {
         var discussion = DiscussionAccess.MapDiscussion(api);
-        discussion.MapPost("reactions/{kind}", ArticleAsync);
-        discussion.MapPost("comments/{commentId:guid}/reactions/{kind}", CommentAsync);
+        discussion.MapPost("reactions/{kind}", ReactToArticleAsync);
+        discussion.MapPost("comments/{commentId:guid}/reactions/{kind}", ReactToCommentAsync);
     }
 
     /// <summary>
@@ -28,7 +28,7 @@ internal sealed class ReactToNewsEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The reactions to the article.</returns>
-    private static async Task<Results<Ok<ReactionSummaryDto>, ProblemHttpResult>> ArticleAsync(
+    private static async Task<Results<Ok<ReactionSummaryDto>, ProblemHttpResult>> ReactToArticleAsync(
         Guid articleId,
         ReactionKind kind,
         IRequestHandler<ReactToNewsCommand, Result<ReactionSummaryDto>> handler,
@@ -44,7 +44,7 @@ internal sealed class ReactToNewsEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The reactions to the comment.</returns>
-    private static async Task<Results<Ok<ReactionSummaryDto>, ProblemHttpResult>> CommentAsync(
+    private static async Task<Results<Ok<ReactionSummaryDto>, ProblemHttpResult>> ReactToCommentAsync(
         Guid articleId,
         Guid commentId,
         ReactionKind kind,

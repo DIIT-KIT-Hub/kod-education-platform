@@ -10,5 +10,5 @@ namespace ODC.UnitTests.Support;
 internal sealed class ResolvedPermissions(IPermissionResolver resolver) : IAccountPermissions
 {
     /// <inheritdoc />
-    public Task<IReadOnlySet<string>> UnionAsync(Guid userId, CancellationToken cancellationToken) => resolver.GetEffectivePermissionsAsync(userId, cancellationToken);
+    public Task<IReadOnlySet<string>> GetUnionAsync(Guid userId, CancellationToken cancellationToken) => resolver.GetEffectivePermissionsAsync(userId, cancellationToken);
 }

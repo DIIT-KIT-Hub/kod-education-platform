@@ -1,3 +1,4 @@
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
@@ -12,7 +13,7 @@ namespace ODC.Modules.Communication.Chats.Queries.SearchChatPeople;
 /// <param name="room">The shared chat rules.</param>
 /// <param name="directory">The positions of people.</param>
 /// <param name="external">Finds people of other organizations.</param>
-internal sealed class SearchChatPeopleHandler(ChatRoom room, PositionDirectory directory, ExternalParticipants external) : IRequestHandler<SearchChatPeopleQuery, IReadOnlyList<UserLookupItemDto>>
+internal sealed class SearchChatPeopleHandler(ChatService room, PositionDirectory directory, ExternalParticipants external) : IRequestHandler<SearchChatPeopleQuery, IReadOnlyList<UserLookupItemDto>>
 {
     /// <inheritdoc />
     public async Task<IReadOnlyList<UserLookupItemDto>> HandleAsync(SearchChatPeopleQuery request, CancellationToken cancellationToken)
@@ -26,13 +27,13 @@ internal sealed class SearchChatPeopleHandler(ChatRoom room, PositionDirectory d
         }
 
         // Every word must match a part of the name or the e-mail ("Іван Петренко" finds "Петренко Іван").
-        var people = (await room.ChatUsersAsync(cancellationToken)).Where(u => u.Id != me);
+        var people = (await room.GetChatUsersAsync(cancellationToken)).Where(u => u.Id != me);
         foreach (var word in words.Take(4))
         {
             people = people.Where(u => u.LastName.Contains(word) || u.FirstName.Contains(word) || (u.MiddleName != null && u.MiddleName.Contains(word)) || u.Email.Contains(word));
         }
 
-        var own = await external.DescribeGuestsAsync(await directory.LookupAsync(people.OrderBy(static u => u.LastName).ThenBy(static u => u.FirstName).Take(20), cancellationToken), cancellationToken);
+        var own = await external.DescribeGuestsAsync(await directory.FindAsync(people.OrderBy(static u => u.LastName).ThenBy(static u => u.FirstName).Take(20), cancellationToken), cancellationToken);
         if (own.Count < 20)
         {
             own.AddRange((await external.SearchAsync(term, Permissions.Chats.Use, me, cancellationToken)).Where(p => own.All(o => o.Id != p.Id)));

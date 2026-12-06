@@ -60,7 +60,7 @@ internal sealed partial class GetOrganizationHandler(
         var current = schema.IsCurrent(organization);
         var stored = new OrganizationStorageDto(
             organization.DatabaseName,
-            await DatabaseSizeAsync(organization.DatabaseName, cancellationToken),
+            await GetDatabaseSizeAsync(organization.DatabaseName, cancellationToken),
             organization.SchemaVersion,
             current,
             organization.MigratedAt,
@@ -82,9 +82,9 @@ internal sealed partial class GetOrganizationHandler(
             }
         }
 
-        var people = inside?.People ?? await PeopleFromAccountsAsync(memberIds, cancellationToken);
+        var people = inside?.People ?? await GetPeopleFromAccountsAsync(memberIds, cancellationToken);
         var events = (inside?.Events ?? [])
-            .Concat(await PlatformEventsAsync(organization, cancellationToken))
+            .Concat(await GetPlatformEventsAsync(organization, cancellationToken))
             .OrderByDescending(static e => e.OccurredAt)
             .Take(EventCount)
             .ToList();
@@ -126,14 +126,14 @@ internal sealed partial class GetOrganizationHandler(
             .Take(PeopleLimit)
             .Select(static m => new PersonRow(m.Id, m.LastName, m.FirstName, m.MiddleName, m.Email, m.PhotoId, m.IsActive, m.AwaitsActivation, m.LastSignInAt))
             .ToListAsync(cancellationToken);
-        var administrators = await (await organization.MembersWithAsync(catalog, Permissions.Users.Manage, cancellationToken))
+        var administrators = await (await organization.GetMembersWithAsync(catalog, Permissions.Users.Manage, cancellationToken))
             .AsNoTracking()
             .Where(static m => m.Positions.Any())
             .OrderBy(static m => m.LastName)
             .ThenBy(static m => m.FirstName)
             .Select(static m => new PersonRow(m.Id, m.LastName, m.FirstName, m.MiddleName, m.Email, m.PhotoId, m.IsActive, m.AwaitsActivation, m.LastSignInAt))
             .ToListAsync(cancellationToken);
-        var held = await positions.PrimaryAsync(rows.Select(static r => r.Id).Concat(administrators.Select(static a => a.Id)).Distinct(), cancellationToken);
+        var held = await positions.GetPrimaryAsync(rows.Select(static r => r.Id).Concat(administrators.Select(static a => a.Id)).Distinct(), cancellationToken);
 
         // The modules count what they keep here (documents, news, chats).
         var counts = new Dictionary<string, ContentCountDto>(StringComparer.Ordinal);
@@ -190,7 +190,7 @@ internal sealed partial class GetOrganizationHandler(
     /// <param name="organization">The organization.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The newest entries.</returns>
-    private async Task<List<OrganizationEventDto>> PlatformEventsAsync(Organization organization, CancellationToken cancellationToken)
+    private async Task<List<OrganizationEventDto>> GetPlatformEventsAsync(Organization organization, CancellationToken cancellationToken)
     {
         var id = organization.Id.ToString();
         var marker = $"[{organization.Code}]";
@@ -214,7 +214,7 @@ internal sealed partial class GetOrganizationHandler(
     /// <param name="userIds">Its members.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The people by name.</returns>
-    private async Task<List<OrganizationPersonDto>> PeopleFromAccountsAsync(List<Guid> userIds, CancellationToken cancellationToken)
+    private async Task<List<OrganizationPersonDto>> GetPeopleFromAccountsAsync(List<Guid> userIds, CancellationToken cancellationToken)
     {
         var rows = await db.Users.AsNoTracking()
             .Where(u => userIds.Contains(u.Id))
@@ -232,7 +232,7 @@ internal sealed partial class GetOrganizationHandler(
     /// <param name="name">The database.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Its size in bytes, or <see langword="null"/> when it cannot be read.</returns>
-    private async Task<long?> DatabaseSizeAsync(string name, CancellationToken cancellationToken)
+    private async Task<long?> GetDatabaseSizeAsync(string name, CancellationToken cancellationToken)
     {
         try
         {

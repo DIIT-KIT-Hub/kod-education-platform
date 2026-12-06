@@ -28,7 +28,7 @@ internal sealed class ListSignerOptionsHandler(OrganizationDbContext db, Positio
         }
 
         var lowered = term.Trim();
-        var own = await directory.LookupAsync(
+        var own = await directory.FindAsync(
             db.Members
                 .Where(u => u.IsActive && (u.LastName.Contains(lowered) || u.FirstName.Contains(lowered) || u.Email.Contains(lowered)))
                 .OrderBy(static u => u.LastName).ThenBy(static u => u.FirstName)

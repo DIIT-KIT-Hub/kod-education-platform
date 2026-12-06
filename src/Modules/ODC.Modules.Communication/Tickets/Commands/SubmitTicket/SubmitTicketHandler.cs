@@ -1,5 +1,6 @@
 using ODC.Modules.Communication.Tickets.Domain;
 using ODC.Modules.Communication.Tickets.Persistence;
+using ODC.Modules.Communication.Tickets.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
@@ -17,7 +18,7 @@ namespace ODC.Modules.Communication.Tickets.Commands.SubmitTicket;
 internal sealed class SubmitTicketHandler(
     MasterDbContext db,
     ICurrentUser currentUser,
-    TicketDesk desk,
+    TicketService desk,
     TimeProvider timeProvider) : IRequestHandler<SubmitTicketCommand, Result<Guid>>
 {
     /// <inheritdoc />
@@ -32,10 +33,10 @@ internal sealed class SubmitTicketHandler(
         var stored = new List<string>();
         try
         {
-            var attachments = await desk.StoreAsync(request.Files, stored, cancellationToken);
+            var attachments = await desk.SaveAttachmentsAsync(request.Files, stored, cancellationToken);
             if (!attachments.IsSuccess)
             {
-                await desk.DeleteAsync(stored, cancellationToken);
+                await desk.DeleteAttachmentsAsync(stored, cancellationToken);
                 return attachments.Error;
             }
 
@@ -47,12 +48,12 @@ internal sealed class SubmitTicketHandler(
         }
         catch (DomainException exception)
         {
-            await desk.DeleteAsync(stored, cancellationToken);
+            await desk.DeleteAttachmentsAsync(stored, cancellationToken);
             return Error.Validation(exception.Message);
         }
         catch
         {
-            await desk.DeleteAsync(stored, CancellationToken.None);
+            await desk.DeleteAttachmentsAsync(stored, CancellationToken.None);
             throw;
         }
     }

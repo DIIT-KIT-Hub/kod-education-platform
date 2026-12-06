@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Contracts;
 using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Services;
 using ODC.Modules.Documents.Signing;
 using ODC.Modules.Organizations.Contracts;
 using ODC.Platform.Modules;
@@ -40,7 +41,7 @@ public sealed class DocumentsModule : IModule
     /// <inheritdoc />
     public void AddServices(IServiceCollection services)
     {
-        services.AddScoped<DocumentDesk>();
+        services.AddScoped<DocumentService>();
         services.AddScoped<IDocumentNumberGenerator, DocumentNumberGenerator>();
 
         // The relay: per person (else per client), so a page cannot flood the authorities through the server.

@@ -46,7 +46,7 @@ internal sealed class AppUserClaimsPrincipalFactory(
             identity.AddClaim(new Claim(AppClaimTypes.Photo, photo.ToString("N")));
         }
 
-        var held = await permissions.UnionAsync(user.Id, httpContextAccessor.HttpContext?.RequestAborted ?? CancellationToken.None);
+        var held = await permissions.GetUnionAsync(user.Id, httpContextAccessor.HttpContext?.RequestAborted ?? CancellationToken.None);
         foreach (var permission in held.Order(StringComparer.Ordinal))
         {
             identity.AddClaim(new Claim(AppClaimTypes.Permission, permission));

@@ -1,5 +1,6 @@
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Persistence;
+using ODC.Modules.Communication.News.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -26,7 +27,7 @@ namespace ODC.Modules.Communication.News.Commands.CreateNewsArticle;
 internal sealed class CreateNewsArticleHandler(
     OrganizationDbContext db,
     ICurrentUser currentUser,
-    NewsDesk desk,
+    NewsService desk,
     IRichTextSanitizer sanitizer,
     MediaLibrary media,
     IAuditLogger audit,
@@ -42,7 +43,7 @@ internal sealed class CreateNewsArticleHandler(
             return Error.Forbidden();
         }
 
-        if (await desk.ValidateOrganizationAsync(command.OrganizationId, await desk.ManageScopeAsync(cancellationToken), cancellationToken) is { } organizationError)
+        if (await desk.ValidateOrganizationAsync(command.OrganizationId, await desk.GetManageScopeAsync(cancellationToken), cancellationToken) is { } organizationError)
         {
             return organizationError;
         }
@@ -53,14 +54,14 @@ internal sealed class CreateNewsArticleHandler(
             return Error.Validation(Texts.T("Напишіть текст новини."));
         }
 
-        return await DomainErrors.GuardAsync<Guid>(async () =>
+        return await DomainErrors.RunGuardedAsync<Guid>(async () =>
         {
-            var slug = await desk.UniqueSlugAsync(command.Title, cancellationToken);
+            var slug = await desk.CreateUniqueSlugAsync(command.Title, cancellationToken);
             var article = new NewsArticle(slug, command.Title, command.Summary, html, NewsBodyFormat.Html, command.Category, me);
             article.Update(command.Title, command.Summary, html, command.Category, command.IsPinned, command.AllowComments);
             article.AssignTo(command.OrganizationId);
 
-            if (await desk.ApplyCoverAsync(article, command, me, cancellationToken) is { } coverError)
+            if (await desk.SetCoverAsync(article, command, me, cancellationToken) is { } coverError)
             {
                 return coverError;
             }
@@ -75,7 +76,7 @@ internal sealed class CreateNewsArticleHandler(
             audit.Add(AuditActions.NewsChanged, nameof(NewsArticle), article.Id.ToString(), $"Створено «{article.Title}»");
             await db.SaveChangesAsync(cancellationToken);
             await media.SaveChangesAsync(cancellationToken);
-            await desk.IndexAsync(article, deleted: false, cancellationToken);
+            await desk.UpdateIndexAsync(article, deleted: false, cancellationToken);
             return article.Id;
         });
     }

@@ -22,7 +22,7 @@ through their public `IModule` and the platform's public types.
 | `Infrastructure/Persistence/Migrations` | the migrations of both databases (`ModelRules.MigrationsAssembly` names this assembly) |
 | `wwwroot/lib/eusign`, `Native/iit` | the vendored IIT signing library (16 MB, do not edit); the vendor's IIT library for the server-side verification of the national algorithms (the build copies the target platform's to `iit/` next to the app) |
 | **`src/Modules/ODC.Modules.<Module>`** | A module (docs/ARCHITECTURE.md): `<Module>Module.cs` (`IModule`: its services, the implementations of its contracts, its entities in `Data`, its extra endpoints) and its features; its contracts are the project `…<Module>.Contracts`; it references the platform and the contracts it uses (`src/Modules/CLAUDE.md`) |
-| `<Feature>/` of a module | The slices of a feature in `Commands/<UseCase>/` and `Queries/<UseCase>/` (`Documents/Commands/CreateDocument/`, `Communication/Chats/Commands/PostChatMessage/`, …), its contracts (request/response records with the OpenAPI schema names the client uses), a feature helper ("desk": `DocumentDesk`, `TicketDesk`, `ChatRoom`, `NewsDesk`, `UserDirectory`, …), `Domain/` (the feature's own entities and domain events) and `Persistence/` (their EF Core configurations) |
+| `<Feature>/` of a module | The slices of a feature in `Commands/<UseCase>/` and `Queries/<UseCase>/` (`Documents/Commands/CreateDocument/`, `Communication/Chats/Commands/PostChatMessage/`, …), `Dtos/` (every record the API or a contract answers, named `…Dto`: the OpenAPI schema names the client uses), `Services/` (the logic several of its handlers share: `DocumentService`, `TicketService`, `ChatService`, `NewsService`; older helpers such as `UserDirectory` keep their folder), `Domain/` (the feature's own entities and domain events) and `Persistence/` (their EF Core configurations) |
 | `ODC.Modules.Notifications/Reactions/` | Event handlers that turn the events of the other modules into notifications |
 | **`src/ODC.SharedKernel`** | `Entity`, `AuditableEntity`, `Guard`, `DomainException`, `Result`/`Result<T>`/`Error`/`IOutcome`, `IDomainEvent`, `IIntegrationEvent`, the request markers, the permission catalog and attributes, `Texts`, `Languages`, models, paging, `MediaUrls` (`src/ODC.SharedKernel/CLAUDE.md`) |
 | **`src/ODC.Platform`** `Shared/Domain/` | The platform's entities, which the infrastructure and every module use: `Users` (`User : IdentityUser`, `Member` — the organization's copy with `StaffPosition`s), `Access` (`Role`, `SystemRoles`), `Organization` (`OrganizationUnit`, `UnitType`), `Tenancy`, `Media`, `Audit` (`AuditEntry`, `AuditActions`), `Reactions` (`ReactionKind`) |
@@ -81,7 +81,7 @@ internal sealed class RenameChatEndpoint : IEndpoint              // RenameChatE
   keep codes stable; `ApiExceptionHandler` gives every unexpected exception a code too (`validation`, `bad_request`,
   `forbidden`, `concurrency` and `duplicate` 409 for a row version or a unique key another request wrote first,
   `internal_error`). `ErrorType.TooManyRequests` → 429, `Unavailable` → 503. A `DomainException` becomes a validation
-  error through `DomainErrors.GuardAsync`.
+  error through `DomainErrors.RunGuardedAsync`.
 - Security is on by default: the `/api/v1` group requires a signed-in user and the `X-CSRF-TOKEN` header for every
   state-changing method (`RequireAntiforgeryToken`); anonymous endpoints opt out with `AllowAnonymous()` and must be on
   the list in `EndpointSecurityTests`. Permission checks: `.RequirePermission(Permissions.…)` on the endpoint (or its
@@ -90,9 +90,14 @@ internal sealed class RenameChatEndpoint : IEndpoint              // RenameChatE
   `AdministrationScope` — administration is scoped to the organizations of the admin's positions; only
   `roles.manage` is cabinet-wide (`audit.view` reads the organization's own trail; every trail needs
   `administration.all`). An account with a membership elsewhere is changed as a whole only by a platform administrator
-  (`UserDirectory.WholeAccountHereAsync`).
-- Desks are `internal sealed` helpers shared by the slices of **one** module (loading with access checks, mapping,
-  file handling). Another module cannot even see them; it uses the module's contracts or an integration event.
+  (`UserDirectory.CanChangeWholeAccountAsync`).
+- Services (`<Feature>/Services/<Feature>Service`) are `internal sealed` classes shared by the handlers of **one** module
+  (loading with access checks, mapping, file handling); a handler never calls another handler for that. Another module
+  cannot even see them; it uses the module's contracts or an integration event.
+- Names (`NamingConventionTests`): `…Command` / `…Query` / `…Handler` / `…Endpoint` in their use case folder, `…Dto` for
+  every type the API reads or writes, `Async` at the end of every method that returns a task, and methods named by a
+  verb (`Get`, `List`, `Find`, `Create`, `Add`, `Update`, `Save`, `Delete`, `Remove`, `Set`, `Is`/`Can` for a
+  question, …).
 
 ## Domain and domain events
 
@@ -149,11 +154,11 @@ internal sealed class RenameChatEndpoint : IEndpoint              // RenameChatE
 - Side effects after the save: domain events (notifications, mail), `IEmailOutbox.Enqueue` (queued, stored encrypted in
   the master table `email_outbox` and sent in the background with retries; check `outbox.IsEnabled`), `IAuditLogger`.
   A concurrent write of the same unique key is a race, not a failure: `DatabaseErrors.IsUniqueViolation` / `IsRace`,
-  read again and retry (`Memberships`); otherwise `DomainErrors.GuardAsync` answers 409 `duplicate`. Aggregates that
+  read again and retry (`Memberships`); otherwise `DomainErrors.RunGuardedAsync` answers 409 `duplicate`. Aggregates that
   several people change carry an `xmin` row version (`Document`, `Chat`, `Ticket`, `NewsArticle`,
   `OrganizationUnit`, `Organization`): a lost update answers 409 `concurrency`, and a slice that can redo its change
   on the newest state retries (`CommentOnTicket`). Files stored for rows are deleted after a failure only when the rows
-  were not saved (`ChatRoom.DiscardFilesAsync`, `CreateDocument`): a failure after the commit keeps them. E-mails:
+  were not saved (`ChatService.DeleteMessageFilesAsync`, `CreateDocument`): a failure after the commit keeps them. E-mails:
   `EmailLayout.InLanguage(recipient.Language, …)` so texts follow the recipient; never secrets or codes in the subject;
   addresses are never logged.
 

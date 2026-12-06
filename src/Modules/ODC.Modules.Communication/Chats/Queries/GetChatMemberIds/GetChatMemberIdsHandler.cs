@@ -1,3 +1,4 @@
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Communication.Contracts;
 using ODC.Platform.Messaging;
 
@@ -7,7 +8,7 @@ namespace ODC.Modules.Communication.Chats.Queries.GetChatMemberIds;
 /// Handles the request.
 /// </summary>
 /// <param name="room">The shared chat rules.</param>
-internal sealed class GetChatMemberIdsHandler(ChatRoom room) : IRequestHandler<GetChatMemberIdsQuery, IReadOnlyList<Guid>?>
+internal sealed class GetChatMemberIdsHandler(ChatService room) : IRequestHandler<GetChatMemberIdsQuery, IReadOnlyList<Guid>?>
 {
     /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>?> HandleAsync(GetChatMemberIdsQuery request, CancellationToken cancellationToken)
@@ -18,7 +19,7 @@ internal sealed class GetChatMemberIdsHandler(ChatRoom room) : IRequestHandler<G
             return null;
         }
 
-        var members = await room.MemberIdsAsync(request.ChatId, cancellationToken);
+        var members = await room.GetMemberIdsAsync(request.ChatId, cancellationToken);
         return members.Contains(me) ? members : null;
     }
 }

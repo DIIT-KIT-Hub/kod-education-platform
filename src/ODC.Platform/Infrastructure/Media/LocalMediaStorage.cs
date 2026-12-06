@@ -43,7 +43,7 @@ internal sealed class LocalMediaStorage : IMediaStorage
     {
         ArgumentNullException.ThrowIfNull(image);
 
-        var key = await _keys.PlatformAsync(cancellationToken);
+        var key = await _keys.GetPlatformKeyAsync(cancellationToken);
         Directory.CreateDirectory(Path.GetDirectoryName(PathOf(id, thumbnail: false))!);
         await WriteAsync(PathOf(id, thumbnail: false), image.Main, key, BindingOf(id, thumbnail: false), cancellationToken);
         await WriteAsync(PathOf(id, thumbnail: true), image.Thumbnail, key, BindingOf(id, thumbnail: true), cancellationToken);
@@ -52,7 +52,7 @@ internal sealed class LocalMediaStorage : IMediaStorage
     /// <inheritdoc />
     public async Task<Stream?> OpenReadAsync(Guid id, bool thumbnail, CancellationToken cancellationToken)
     {
-        var key = await _keys.PlatformAsync(cancellationToken);
+        var key = await _keys.GetPlatformKeyAsync(cancellationToken);
         try
         {
             var file = new FileStream(PathOf(id, thumbnail), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 16384, FileOptions.Asynchronous | FileOptions.RandomAccess);

@@ -17,7 +17,7 @@ internal sealed class ListUnitTypesHandler(MasterDbContext db, IAcrossOrganizati
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<UnitTypeItemDto>>> HandleAsync(ListUnitTypesQuery request, CancellationToken cancellationToken)
     {
-        var types = await UnitTypeCatalog.ItemsAsync(db, across, null, cancellationToken);
+        var types = await UnitTypeCatalog.ListItemsAsync(db, across, null, cancellationToken);
         return Result<IReadOnlyList<UnitTypeItemDto>>.Success([.. types.Select(static t => t with { Name = StoredText.Display(t.Name), Description = StoredText.Display(t.Description) })]);
     }
 }

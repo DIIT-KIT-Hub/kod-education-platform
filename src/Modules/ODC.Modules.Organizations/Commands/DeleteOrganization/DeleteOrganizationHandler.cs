@@ -33,7 +33,7 @@ internal sealed class DeleteOrganizationHandler(OrganizationRegistry registry, O
 
         // Written with the first save of the change (or dropped when it fails before one).
         audit.Add(AuditActions.OrganizationDeleted, nameof(Organization), organization.Id.ToString(), $"Видалено організацію {OrganizationRules.Describe(organization)}");
-        var result = await DomainErrors.GuardAsync(() => lifecycle.DeleteAsync(request.Id, cancellationToken));
+        var result = await DomainErrors.RunGuardedAsync(() => lifecycle.DeleteAsync(request.Id, cancellationToken));
         return result.IsSuccess ? Result.Success() : result.Error;
     }
 }

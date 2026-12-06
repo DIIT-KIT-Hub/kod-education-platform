@@ -37,7 +37,7 @@ internal sealed class ExportUsersHandler(
         var all = scope.IsCabinetWide;
         var units = UserDirectory.ScopeUnits(scope);
         var filtered = await directory.FilterAsync(UserDirectory.InScope(db.Members.AsNoTracking(), scope), request.Filter, cancellationToken);
-        var roles = await catalog.RolesAsync(cancellationToken);
+        var roles = await catalog.GetRolesAsync(cancellationToken);
         var users = await filtered
             .OrderBy(static u => u.LastName).ThenBy(static u => u.FirstName)
             .Select(u => new

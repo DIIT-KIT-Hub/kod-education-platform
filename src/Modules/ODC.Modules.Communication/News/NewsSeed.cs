@@ -80,7 +80,7 @@ internal sealed class NewsSeed(MasterDbContext db, OrganizationRegistry registry
                 }
 
                 // The author must be known to the organization's database (a participant from another organization).
-                await SeedMembers.TrackedAsync(target, author, cancellationToken);
+                await SeedMembers.GetTrackedAsync(target, author, cancellationToken);
                 foreach (var item in group)
                 {
                     var article = new NewsArticle(item.Slug, item.Title, item.Summary, item.Body, NewsBodyFormat.Markdown, item.Category, author.Id);
@@ -97,5 +97,5 @@ internal sealed class NewsSeed(MasterDbContext db, OrganizationRegistry registry
 
     /// <inheritdoc />
     public async Task StartAsync(CancellationToken cancellationToken)
-        => await GeneralNews.RebuildAsync(db, await registry.AllAsync(cancellationToken), scopes, cancellationToken);
+        => await GeneralNews.RebuildAsync(db, await registry.GetAllAsync(cancellationToken), scopes, cancellationToken);
 }

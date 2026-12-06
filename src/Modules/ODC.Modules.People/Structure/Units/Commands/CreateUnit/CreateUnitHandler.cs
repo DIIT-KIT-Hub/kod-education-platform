@@ -41,14 +41,14 @@ internal sealed class CreateUnitHandler(OrganizationDbContext db, Catalog catalo
             }
 
             audit.Add(AuditActions.UnitChanged, nameof(OrganizationUnit), null, $"Створено організацію {data.Code} «{data.Name}»", AuditTrail.Platform);
-            return await DomainErrors.GuardAsync(() => provisioning.CreateAsync(data.Code, data.Name, data.ShortName, data.TypeId, data.SortOrder, cancellationToken));
+            return await DomainErrors.RunGuardedAsync(() => provisioning.CreateAsync(data.Code, data.Name, data.ShortName, data.TypeId, data.SortOrder, cancellationToken));
         }
         else if (!scope.Contains(parentId))
         {
             return Error.Forbidden(Texts.T(UnitTree.OutsideScopeMessage));
         }
 
-        return await DomainErrors.GuardAsync<Guid>(async () =>
+        return await DomainErrors.RunGuardedAsync<Guid>(async () =>
         {
             var unit = new OrganizationUnit(data.Code, data.Name, data.TypeId, data.ParentId);
             unit.Update(data.Code, data.Name, data.ShortName, data.TypeId, data.SortOrder);

@@ -16,7 +16,7 @@ internal sealed class StartActivationEndpoint : IEndpoint
     public void Map(IEndpointRouteBuilder api)
     {
         var activation = ActivationApi.MapActivation(api);
-        activation.MapGet(string.Empty, StatusAsync);
+        activation.MapGet(string.Empty, GetStatusAsync);
         activation.MapPost(string.Empty, StartAsync).RequireRateLimiting(ActivationApi.RateLimitPolicy);
         activation.MapDelete(string.Empty, Cancel);
     }
@@ -29,7 +29,7 @@ internal sealed class StartActivationEndpoint : IEndpoint
     /// <param name="request">The HTTP request.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The state.</returns>
-    private static async Task<Results<Ok<ActivationStatusResponseDto>, ProblemHttpResult>> StatusAsync(
+    private static async Task<Results<Ok<ActivationStatusResponseDto>, ProblemHttpResult>> GetStatusAsync(
         AccountActivationService activation,
         IRequestHandler<GetActivationStatusQuery, ActivationStatus> handler,
         HttpRequest request,

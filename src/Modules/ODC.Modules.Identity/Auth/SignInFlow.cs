@@ -76,7 +76,7 @@ internal sealed class SignInFlow(
     /// Gets the active user who passed the password step.
     /// </summary>
     /// <returns>The user, or <see langword="null"/>.</returns>
-    public async Task<User?> PendingUserAsync()
+    public async Task<User?> GetPendingUserAsync()
         => await signInManager.GetTwoFactorAuthenticationUserAsync() is { IsActive: true } user ? user : null;
 
     /// <summary>
@@ -85,7 +85,7 @@ internal sealed class SignInFlow(
     /// nobody learns a key the account will use later.
     /// </summary>
     /// <returns>The key, or <see langword="null"/> without a pending sign-in.</returns>
-    public async Task<string?> AuthenticatorDraftAsync()
+    public async Task<string?> GetAuthenticatorDraftAsync()
     {
         var context = signInManager.Context;
         var pending = await context.AuthenticateAsync(IdentityConstants.TwoFactorUserIdScheme);

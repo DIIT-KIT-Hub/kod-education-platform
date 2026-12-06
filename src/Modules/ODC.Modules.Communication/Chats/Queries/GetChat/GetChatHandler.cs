@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Persistence;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
@@ -14,7 +15,7 @@ namespace ODC.Modules.Communication.Chats.Queries.GetChat;
 /// <param name="db">The database context.</param>
 /// <param name="room">The shared chat rules.</param>
 /// <param name="directory">The positions of people.</param>
-internal sealed class GetChatHandler(OrganizationDbContext db, ChatRoom room, PositionDirectory directory) : IRequestHandler<GetChatQuery, Result<ChatDetailsDto>>
+internal sealed class GetChatHandler(OrganizationDbContext db, ChatService room, PositionDirectory directory) : IRequestHandler<GetChatQuery, Result<ChatDetailsDto>>
 {
     /// <inheritdoc />
     public async Task<Result<ChatDetailsDto>> HandleAsync(GetChatQuery request, CancellationToken cancellationToken)
@@ -23,7 +24,7 @@ internal sealed class GetChatHandler(OrganizationDbContext db, ChatRoom room, Po
         var chatId = request.ChatId;
         if (room.Me is not { } me)
         {
-            return ChatRoom.NotFound();
+            return ChatService.NotFound();
         }
 
         var chat = await db.Chats
@@ -33,7 +34,7 @@ internal sealed class GetChatHandler(OrganizationDbContext db, ChatRoom room, Po
             .FirstOrDefaultAsync(cancellationToken);
         if (chat is null)
         {
-            return ChatRoom.NotFound();
+            return ChatService.NotFound();
         }
 
         var members = await db.ChatMembers
@@ -41,14 +42,14 @@ internal sealed class GetChatHandler(OrganizationDbContext db, ChatRoom room, Po
             .Where(m => m.ChatId == chatId)
             .Select(static m => new
             {
-                Person = new ChatRoom.PersonRow(m.UserId, m.User!.LastName, m.User.FirstName, m.User.MiddleName, m.User.PhotoId),
+                Person = new ChatService.PersonRow(m.UserId, m.User!.LastName, m.User.FirstName, m.User.MiddleName, m.User.PhotoId),
                 m.Role,
                 m.LastReadSequence,
                 m.User.IsActive,
             })
             .ToListAsync(cancellationToken);
 
-        var positions = await directory.PrimaryAsync(members.Select(static m => m.Person.Id), cancellationToken);
+        var positions = await directory.GetPrimaryAsync(members.Select(static m => m.Person.Id), cancellationToken);
         var list = members
             .OrderByDescending(static m => m.Role)
             .ThenBy(static m => m.Person.LastName, StringComparer.CurrentCulture)

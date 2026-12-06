@@ -503,7 +503,7 @@ internal sealed class DocumentWorld : IDisposable
         public bool IssueInvalid { get; set; }
 
         /// <inheritdoc />
-        public Task<string> NextAsync(CancellationToken cancellationToken)
+        public Task<string> GetNextAsync(CancellationToken cancellationToken)
             => Task.FromResult(IssueInvalid ? new string('9', 40) : $"2026/{++_last:D6}");
     }
 

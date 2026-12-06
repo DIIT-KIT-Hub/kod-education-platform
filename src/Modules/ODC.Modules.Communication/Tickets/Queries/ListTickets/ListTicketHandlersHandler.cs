@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Communication.Tickets.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -11,12 +12,12 @@ namespace ODC.Modules.Communication.Tickets.Queries.ListTickets;
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="desk">The shared request rules (who handles requests).</param>
-internal sealed class ListTicketHandlersHandler(MasterDbContext db, TicketDesk desk) : IRequestHandler<ListTicketHandlersQuery, Result<IReadOnlyList<UserRefDto>>>
+internal sealed class ListTicketHandlersHandler(MasterDbContext db, TicketService desk) : IRequestHandler<ListTicketHandlersQuery, Result<IReadOnlyList<UserRefDto>>>
 {
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<UserRefDto>>> HandleAsync(ListTicketHandlersQuery request, CancellationToken cancellationToken)
     {
-        var ids = await desk.HandlerIdsAsync(cancellationToken);
+        var ids = await desk.GetHandlerIdsAsync(cancellationToken);
         var handlers = await db.Users
             .AsNoTracking()
             .Where(u => ids.Contains(u.Id))

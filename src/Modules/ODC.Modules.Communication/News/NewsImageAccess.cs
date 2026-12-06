@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.News.Persistence;
+using ODC.Modules.Communication.News.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.Platform.Shared.Identity;
@@ -19,7 +20,7 @@ namespace ODC.Modules.Communication.News;
 internal sealed class NewsImageAccess(MasterDbContext master, OrganizationSchema schema, IAcrossOrganizations across) : INewsImageAccess
 {
     /// <inheritdoc />
-    public async Task<bool> MaySeeAsync(Guid articleId, Guid organizationId, CancellationToken cancellationToken)
+    public async Task<bool> CanSeeAsync(Guid articleId, Guid organizationId, CancellationToken cancellationToken)
     {
         var organization = await master.Organizations.AsNoTracking().FirstOrDefaultAsync(o => o.Id == organizationId, cancellationToken);
         if (organization is not { IsActive: true } || !schema.IsCurrent(organization))
@@ -41,8 +42,8 @@ internal sealed class NewsImageAccess(MasterDbContext master, OrganizationSchema
                 return;
             }
 
-            var desk = services.GetRequiredService<NewsDesk>();
-            visible = article.IsPublished || NewsDesk.CanManage(article, await desk.ManageScopeAsync(cancellationToken));
+            var desk = services.GetRequiredService<NewsService>();
+            visible = article.IsPublished || NewsService.CanManage(article, await desk.GetManageScopeAsync(cancellationToken));
         });
 
         return visible;

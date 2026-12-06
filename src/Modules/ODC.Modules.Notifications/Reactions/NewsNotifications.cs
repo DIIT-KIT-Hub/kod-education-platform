@@ -20,7 +20,7 @@ internal sealed class NewsNotifications(ICommunicationFacts facts, INotifier not
             return;
         }
 
-        if (await facts.NewsReplyAsync(domainEvent.ArticleId, domainEvent.CommentId, cancellationToken) is not { } reply)
+        if (await facts.GetNewsReplyAsync(domainEvent.ArticleId, domainEvent.CommentId, cancellationToken) is not { } reply)
         {
             return;
         }

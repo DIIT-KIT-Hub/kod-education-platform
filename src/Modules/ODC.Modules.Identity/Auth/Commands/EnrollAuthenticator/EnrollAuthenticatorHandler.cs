@@ -33,7 +33,7 @@ internal sealed class EnrollAuthenticatorHandler(
     public async Task<Result<RecoveryCodesResponseDto>> HandleAsync(EnrollAuthenticatorCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (await flow.PendingUserAsync() is not { TwoFactorEnabled: false } user)
+        if (await flow.GetPendingUserAsync() is not { TwoFactorEnabled: false } user)
         {
             return SignInFlow.NoPendingSignIn();
         }

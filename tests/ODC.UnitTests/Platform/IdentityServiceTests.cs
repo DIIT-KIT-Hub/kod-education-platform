@@ -521,7 +521,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
     private sealed class FixedPermissions(params string[] permissions) : ODC.Platform.Infrastructure.Tenancy.IAccountPermissions
     {
         /// <inheritdoc />
-        public Task<IReadOnlySet<string>> UnionAsync(Guid userId, CancellationToken cancellationToken)
+        public Task<IReadOnlySet<string>> GetUnionAsync(Guid userId, CancellationToken cancellationToken)
             => Task.FromResult<IReadOnlySet<string>>(permissions.ToHashSet());
     }
 

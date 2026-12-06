@@ -11,5 +11,5 @@ public interface IDocumentFacts
     /// <param name="documentId">The document.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The facts, or <see langword="null"/> when the document is gone.</returns>
-    Task<DocumentSigningFactsDto?> SigningAsync(Guid documentId, CancellationToken cancellationToken);
+    Task<DocumentSigningFactsDto?> GetSigningAsync(Guid documentId, CancellationToken cancellationToken);
 }

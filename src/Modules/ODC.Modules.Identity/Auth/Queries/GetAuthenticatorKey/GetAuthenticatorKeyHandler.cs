@@ -13,7 +13,7 @@ internal sealed class GetAuthenticatorKeyHandler(SignInFlow flow) : IRequestHand
     /// <inheritdoc />
     public async Task<Result<AuthenticatorSetupResponseDto>> HandleAsync(GetAuthenticatorKeyQuery request, CancellationToken cancellationToken)
     {
-        if (await flow.PendingUserAsync() is not { TwoFactorEnabled: false } user || await flow.AuthenticatorDraftAsync() is not { } key)
+        if (await flow.GetPendingUserAsync() is not { TwoFactorEnabled: false } user || await flow.GetAuthenticatorDraftAsync() is not { } key)
         {
             return SignInFlow.NoPendingSignIn();
         }

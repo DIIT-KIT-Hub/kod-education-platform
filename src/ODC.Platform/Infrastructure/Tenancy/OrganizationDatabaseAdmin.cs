@@ -90,7 +90,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         ArgumentNullException.ThrowIfNull(organization);
         var database = organization.DatabaseName;
         await using var connection = await OpenAsync(null, cancellationToken);
-        return await ScalarAsync<bool>(
+        return await ExecuteScalarAsync<bool>(
             connection,
             "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @database) OR EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN (@owner, @app))",
             cancellationToken,
@@ -221,8 +221,8 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     {
         ArgumentNullException.ThrowIfNull(organization);
         var database = organization.DatabaseName;
-        return await SignsInAsync(OrganizationDatabases.OwnerRole(database), ownerPassword, database, cancellationToken)
-            && (!organization.IsActive || await SignsInAsync(OrganizationDatabases.AppRole(database), appPassword, database, cancellationToken));
+        return await CanSignInAsync(OrganizationDatabases.OwnerRole(database), ownerPassword, database, cancellationToken)
+            && (!organization.IsActive || await CanSignInAsync(OrganizationDatabases.AppRole(database), appPassword, database, cancellationToken));
     }
 
     /// <summary>
@@ -396,7 +396,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <param name="parameters">Its parameters.</param>
     /// <returns>The value.</returns>
-    private static async Task<T> ScalarAsync<T>(NpgsqlConnection connection, string sql, CancellationToken cancellationToken, params (string Name, object Value)[] parameters)
+    private static async Task<T> ExecuteScalarAsync<T>(NpgsqlConnection connection, string sql, CancellationToken cancellationToken, params (string Name, object Value)[] parameters)
     {
         await using var command = new NpgsqlCommand(sql, connection);
         foreach (var (name, value) in parameters)
@@ -415,9 +415,9 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// <param name="role">The role.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    private static async Task JoinAsync(NpgsqlConnection connection, string role, CancellationToken cancellationToken)
+    private static async Task AddAdministrationToRoleAsync(NpgsqlConnection connection, string role, CancellationToken cancellationToken)
     {
-        if (!await ScalarAsync<bool>(connection, "SELECT pg_has_role(current_user, @role, 'USAGE')", cancellationToken, ("role", role)))
+        if (!await ExecuteScalarAsync<bool>(connection, "SELECT pg_has_role(current_user, @role, 'USAGE')", cancellationToken, ("role", role)))
         {
             await ExecuteAsync(connection, $"GRANT {Quote(role)} TO CURRENT_USER", cancellationToken);
         }
@@ -473,11 +473,11 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
             {
                 await EnsureRoleAsync(connection, OrganizationDatabases.OwnerRole(database), secrets.UnprotectPassword(organization.Id, organization.OwnerPassword!), true, OwnerConnectionLimit, database, cancellationToken);
                 await EnsureRoleAsync(connection, OrganizationDatabases.AppRole(database), secrets.UnprotectPassword(organization.Id, organization.AppPassword!), organization.State != OrganizationState.Suspended, databases.MaxPoolSize + 2, database, cancellationToken);
-                await JoinAsync(connection, OrganizationDatabases.OwnerRole(database), cancellationToken);
-                await JoinAsync(connection, OrganizationDatabases.AppRole(database), cancellationToken);
+                await AddAdministrationToRoleAsync(connection, OrganizationDatabases.OwnerRole(database), cancellationToken);
+                await AddAdministrationToRoleAsync(connection, OrganizationDatabases.AppRole(database), cancellationToken);
             }
 
-            if (!await ScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @name)", cancellationToken, ("name", database)))
+            if (!await ExecuteScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @name)", cancellationToken, ("name", database)))
             {
                 if (!createDatabase)
                 {
@@ -541,13 +541,13 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// <returns>A task.</returns>
     private async Task EnsureRoleAsync(NpgsqlConnection connection, string role, string password, bool login, int connectionLimit, string database, CancellationToken cancellationToken)
     {
-        var exists = await ScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)", cancellationToken, ("role", role));
-        if (exists && await ScalarAsync<bool>(connection, $"SELECT {ForbiddenAttributes} FROM pg_roles WHERE rolname = @role", cancellationToken, ("role", role)))
+        var exists = await ExecuteScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)", cancellationToken, ("role", role));
+        if (exists && await ExecuteScalarAsync<bool>(connection, $"SELECT {ForbiddenAttributes} FROM pg_roles WHERE rolname = @role", cancellationToken, ("role", role)))
         {
             throw new InvalidOperationException($"The role {role} holds SUPERUSER, CREATEDB, CREATEROLE, REPLICATION or BYPASSRLS. An organization's role must not: a superuser has to remove them.");
         }
 
-        var renew = !exists || !await SignsInAsync(role, password, database, cancellationToken);
+        var renew = !exists || !await CanSignInAsync(role, password, database, cancellationToken);
         await ExecuteAsync(connection, RoleStatement(role, exists, login, connectionLimit, renew ? ScramVerifier.Of(password) : null), cancellationToken);
     }
 
@@ -560,7 +560,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// <param name="database">The database.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The result.</returns>
-    private async Task<bool> SignsInAsync(string role, string password, string database, CancellationToken cancellationToken)
+    private async Task<bool> CanSignInAsync(string role, string password, string database, CancellationToken cancellationToken)
     {
         var builder = new NpgsqlConnectionStringBuilder(databases.AdministrationConnectionString(database)) { Username = role, Password = password, Timeout = 5 };
         try

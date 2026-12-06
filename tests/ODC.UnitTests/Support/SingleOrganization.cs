@@ -24,31 +24,31 @@ internal sealed class SingleOrganization(IServiceProvider services) : IAcrossOrg
     private OrganizationDbContext Db => services.GetRequiredService<OrganizationDbContext>();
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<Organization>> OfAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Organization>>([Here]);
+    public Task<IReadOnlyList<Organization>> GetWorkplacesAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Organization>>([Here]);
 
     /// <inheritdoc />
-    public async Task<List<Gathered<T>>> GatherAsync<T>(Guid userId, Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken)
+    public async Task<List<Gathered<T>>> ReadEachAsync<T>(Guid userId, Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(work);
         return [new Gathered<T>(Here, await work(Db))];
     }
 
     /// <inheritdoc />
-    public async Task<List<Gathered<T>>> GatherInAsync<T>(Guid userId, Func<IServiceProvider, Task<T>> work, CancellationToken cancellationToken)
+    public async Task<List<Gathered<T>>> ReadInAsync<T>(Guid userId, Func<IServiceProvider, Task<T>> work, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(work);
         return [new Gathered<T>(Here, await work(services))];
     }
 
     /// <inheritdoc />
-    public Task EachAsync(Guid userId, Func<OrganizationDbContext, Task> work, CancellationToken cancellationToken)
+    public Task RunInEachAsync(Guid userId, Func<OrganizationDbContext, Task> work, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(work);
         return work(Db);
     }
 
     /// <inheritdoc />
-    public Task<Organization?> HomeOfAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult<Organization?>(Here);
+    public Task<Organization?> GetHomeAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult<Organization?>(Here);
 
     /// <inheritdoc />
     public Task RunInAsync(Organization organization, Func<IServiceProvider, Task> work)
@@ -58,17 +58,17 @@ internal sealed class SingleOrganization(IServiceProvider services) : IAcrossOrg
     }
 
     /// <inheritdoc />
-    public Task<List<Guid>> HoldersAsync(string permission, CancellationToken cancellationToken)
-        => Db.MemberIdsWithAsync(services.GetRequiredService<Catalog>(), permission, cancellationToken);
+    public Task<List<Guid>> FindHoldersAsync(string permission, CancellationToken cancellationToken)
+        => Db.GetMemberIdsWithAsync(services.GetRequiredService<Catalog>(), permission, cancellationToken);
 
     /// <inheritdoc />
-    public async Task<List<Gathered<T>>> EveryAsync<T>(Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken)
+    public async Task<List<Gathered<T>>> ReadEveryAsync<T>(Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(work);
         return [new Gathered<T>(Here, await work(Db))];
     }
 
     /// <inheritdoc />
-    public Task<List<Gathered<T>>> EveryCompleteAsync<T>(Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken)
-        => EveryAsync(work, cancellationToken);
+    public Task<List<Gathered<T>>> ReadEveryCompleteAsync<T>(Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken)
+        => ReadEveryAsync(work, cancellationToken);
 }

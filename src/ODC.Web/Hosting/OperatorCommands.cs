@@ -66,12 +66,12 @@ internal static class OperatorCommands
 
             case "backup" when command.Length == 2:
                 {
-                    if (await ChooseAsync(services, command[1], cancellationToken) is not { } organizations)
+                    if (await ChooseOrganizationsAsync(services, command[1], cancellationToken) is not { } organizations)
                     {
-                        return await UnknownAsync(error, command[1]);
+                        return await ReportUnknownAsync(error, command[1]);
                     }
 
-                    return await EachAsync(organizations, error, async organization =>
+                    return await RunForEachAsync(organizations, error, async organization =>
                     {
                         var folder = await services.GetRequiredService<OrganizationBackups>().BackupAsync(organization, cancellationToken);
                         await output.WriteLineAsync($"{organization.Code}: {folder}");
@@ -80,9 +80,9 @@ internal static class OperatorCommands
 
             case "restore" when command.Length == 3 && command[1] != "--all":
                 {
-                    if (await ChooseAsync(services, command[1], cancellationToken) is not [var organization])
+                    if (await ChooseOrganizationsAsync(services, command[1], cancellationToken) is not [var organization])
                     {
-                        return await UnknownAsync(error, command[1]);
+                        return await ReportUnknownAsync(error, command[1]);
                     }
 
                     if (organization.State != OrganizationState.Suspended)
@@ -98,12 +98,12 @@ internal static class OperatorCommands
 
             case "rotate-passwords" when command.Length == 2:
                 {
-                    if (await ChooseAsync(services, command[1], cancellationToken) is not { } organizations)
+                    if (await ChooseOrganizationsAsync(services, command[1], cancellationToken) is not { } organizations)
                     {
-                        return await UnknownAsync(error, command[1]);
+                        return await ReportUnknownAsync(error, command[1]);
                     }
 
-                    return await EachAsync(organizations, error, async organization =>
+                    return await RunForEachAsync(organizations, error, async organization =>
                     {
                         await using var own = services.CreateAsyncScope();
                         var rotated = await own.ServiceProvider.GetRequiredService<OrganizationProvisioning>().RotatePasswordsAsync(organization.Id, cancellationToken);
@@ -130,7 +130,7 @@ internal static class OperatorCommands
     /// <param name="error">Where the failures go.</param>
     /// <param name="work">The work.</param>
     /// <returns>The exit code: 0 when every organization succeeded, else 1.</returns>
-    private static async Task<int> EachAsync(List<Organization> organizations, TextWriter error, Func<Organization, Task> work)
+    private static async Task<int> RunForEachAsync(List<Organization> organizations, TextWriter error, Func<Organization, Task> work)
     {
         var failed = 0;
         foreach (var organization in organizations)
@@ -161,10 +161,10 @@ internal static class OperatorCommands
     /// <param name="choice">A code or <c>--all</c>.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The organizations (null: no organization has the code).</returns>
-    private static async Task<List<Organization>?> ChooseAsync(IServiceProvider services, string choice, CancellationToken cancellationToken)
+    private static async Task<List<Organization>?> ChooseOrganizationsAsync(IServiceProvider services, string choice, CancellationToken cancellationToken)
     {
         var registry = services.GetRequiredService<OrganizationRegistry>();
-        var all = (await registry.AllAsync(cancellationToken)).Where(static o => o.State is OrganizationState.Active or OrganizationState.Suspended).ToList();
+        var all = (await registry.GetAllAsync(cancellationToken)).Where(static o => o.State is OrganizationState.Active or OrganizationState.Suspended).ToList();
         if (choice == "--all")
         {
             return all;
@@ -179,7 +179,7 @@ internal static class OperatorCommands
     /// <param name="error">Where the failures go.</param>
     /// <param name="code">The code.</param>
     /// <returns>The exit code 1.</returns>
-    private static async Task<int> UnknownAsync(TextWriter error, string code)
+    private static async Task<int> ReportUnknownAsync(TextWriter error, string code)
     {
         await error.WriteLineAsync($"No organization with the code {code} (one that is active or suspended).");
         return 1;

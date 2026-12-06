@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Chats.Persistence;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Notifications.Contracts;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
@@ -14,7 +15,7 @@ namespace ODC.Modules.Communication.Chats.Commands.ClearChatHistory;
 /// <param name="events">Delivers changes to the members' pages.</param>
 /// <param name="domainEvents">Raises what the user has seen (their notifications about it are done).</param>
 /// <param name="room">The shared chat rules.</param>
-internal sealed class ClearChatHistoryHandler(OrganizationDbContext db, IChatEvents events, DomainEvents domainEvents, ChatRoom room) : IRequestHandler<ClearChatHistoryCommand, Result>
+internal sealed class ClearChatHistoryHandler(OrganizationDbContext db, IChatEvents events, DomainEvents domainEvents, ChatService room) : IRequestHandler<ClearChatHistoryCommand, Result>
 {
     /// <inheritdoc />
     public async Task<Result> HandleAsync(ClearChatHistoryCommand request, CancellationToken cancellationToken)
@@ -23,13 +24,13 @@ internal sealed class ClearChatHistoryHandler(OrganizationDbContext db, IChatEve
         var chatId = request.ChatId;
         if (room.Me is not { } me)
         {
-            return ChatRoom.NotFound();
+            return ChatService.NotFound();
         }
 
         var member = await db.ChatMembers.FirstOrDefaultAsync(m => m.ChatId == chatId && m.UserId == me, cancellationToken);
         if (member is null)
         {
-            return ChatRoom.NotFound();
+            return ChatService.NotFound();
         }
 
         // A message sent meanwhile takes a newer number and stays visible.
@@ -44,7 +45,7 @@ internal sealed class ClearChatHistoryHandler(OrganizationDbContext db, IChatEve
         events.HistoryCleared([me], chatId);
         if (member.LastReadSequence > read)
         {
-            events.Read(await room.MemberIdsAsync(chatId, cancellationToken), chatId, me, member.LastReadSequence);
+            events.Read(await room.GetMemberIdsAsync(chatId, cancellationToken), chatId, me, member.LastReadSequence);
         }
 
         domainEvents.Raise(new ItemSeen(me, chatId));

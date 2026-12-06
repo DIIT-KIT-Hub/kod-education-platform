@@ -95,7 +95,7 @@ internal sealed partial class Notifier(
         var groups = new Dictionary<Guid, (Organization Organization, List<Guid> People)>();
         foreach (var recipient in recipients.Distinct())
         {
-            if ((await across.HomeOfAsync(recipient, cancellationToken) ?? here) is not { } home)
+            if ((await across.GetHomeAsync(recipient, cancellationToken) ?? here) is not { } home)
             {
                 continue;
             }
@@ -130,14 +130,14 @@ internal sealed partial class Notifier(
             var moment = timeProvider.GetUtcNow();
             var here = organization.Current;
             var changed = here is not null && await MarkReadInAsync(db, userId, entityId, moment, cancellationToken);
-            if (!changed && await across.HomeOfAsync(userId, cancellationToken) is { } home && home.Id != here?.Id)
+            if (!changed && await across.GetHomeAsync(userId, cancellationToken) is { } home && home.Id != here?.Id)
             {
                 await across.RunInAsync(home, async services => changed = await MarkReadInAsync(services.GetRequiredService<OrganizationDbContext>(), userId, entityId, moment, cancellationToken));
             }
 
             if (changed)
             {
-                var counts = await across.GatherAsync(userId, other => other.Notifications.CountAsync(n => n.UserId == userId && n.ReadAt == null, cancellationToken), cancellationToken);
+                var counts = await across.ReadEachAsync(userId, other => other.Notifications.CountAsync(n => n.UserId == userId && n.ReadAt == null, cancellationToken), cancellationToken);
                 events.Changed(userId, counts.Sum(static c => c.Value));
             }
         }
@@ -207,7 +207,7 @@ internal sealed partial class Notifier(
         var unread = new Dictionary<Guid, int>();
         foreach (var user in owners.Values.Distinct())
         {
-            var counts = await across.GatherAsync(user, other => other.Notifications.CountAsync(n => n.UserId == user && n.ReadAt == null, cancellationToken), cancellationToken);
+            var counts = await across.ReadEachAsync(user, other => other.Notifications.CountAsync(n => n.UserId == user && n.ReadAt == null, cancellationToken), cancellationToken);
             unread[user] = counts.Sum(static c => c.Value);
         }
 

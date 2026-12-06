@@ -45,7 +45,7 @@ public sealed class UnitHierarchy
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(catalog);
-        var organizationTypes = await catalog.OrganizationTypeIdsAsync(cancellationToken);
+        var organizationTypes = await catalog.GetOrganizationTypeIdsAsync(cancellationToken);
 
         var units = await db.OrganizationUnits
             .AsNoTracking()

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Domain;
 using ODC.Modules.Documents.Persistence;
+using ODC.Modules.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -25,7 +26,7 @@ namespace ODC.Modules.Documents.Commands.UpdateDocument;
 internal sealed class UpdateDocumentHandler(
     OrganizationDbContext db,
     ICurrentUser currentUser,
-    DocumentDesk desk,
+    DocumentService desk,
     IFileStorage fileStorage,
     IAuditLogger audit,
     TimeProvider timeProvider) : IRequestHandler<UpdateDocumentCommand, Result>
@@ -47,7 +48,7 @@ internal sealed class UpdateDocumentHandler(
             .FirstOrDefaultAsync(d => d.Id == command.Id, cancellationToken);
         if (document is null || !await desk.IsVisibleAsync(command.Id, cancellationToken))
         {
-            return DocumentDesk.NotFound();
+            return DocumentService.NotFound();
         }
 
         if (document.AuthorId != me)
@@ -101,7 +102,7 @@ internal sealed class UpdateDocumentHandler(
 
         var previousFile = document.File;
         var removed = new List<DocumentSignature>();
-        var result = await DomainErrors.GuardAsync(async () =>
+        var result = await DomainErrors.RunGuardedAsync(async () =>
         {
             // Signatures that stop counting are kept as annulled with the file they were made on.
             var now = timeProvider.GetUtcNow();

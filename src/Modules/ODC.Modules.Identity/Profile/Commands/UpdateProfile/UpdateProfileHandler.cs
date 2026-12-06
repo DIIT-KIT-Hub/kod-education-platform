@@ -62,7 +62,7 @@ internal sealed class UpdateProfileHandler(
             || !string.Equals(email, user.Email, StringComparison.Ordinal);
         if (!personalDataChanged)
         {
-            return await DomainErrors.GuardAsync(async () =>
+            return await DomainErrors.RunGuardedAsync(async () =>
             {
                 user.UpdatePersonalData(user.LastName, user.FirstName, user.MiddleName, update.PhoneNumber);
                 await db.SaveChangesAsync(cancellationToken);
@@ -70,7 +70,7 @@ internal sealed class UpdateProfileHandler(
             });
         }
 
-        if (!await account.CanEditPersonalDataAsync(await account.PositionsAsync(cancellationToken), cancellationToken))
+        if (!await account.CanEditPersonalDataAsync(await account.GetPositionsAsync(cancellationToken), cancellationToken))
         {
             return Error.Forbidden(Texts.T("ПІБ та електронну пошту змінює адміністратор Вашої організації або відділ кадрів."));
         }
@@ -90,7 +90,7 @@ internal sealed class UpdateProfileHandler(
             return Error.Validation(Texts.T("Щоб змінити електронну пошту, введіть поточний код із застосунку-автентифікатора."), StepUpCode);
         }
 
-        var saved = await DomainErrors.GuardAsync(async () =>
+        var saved = await DomainErrors.RunGuardedAsync(async () =>
         {
             user.Email = email;
             user.UserName = email;

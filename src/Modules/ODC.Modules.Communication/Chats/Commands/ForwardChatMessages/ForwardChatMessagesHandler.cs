@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Persistence;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Communication.Contracts;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
@@ -18,7 +19,7 @@ namespace ODC.Modules.Communication.Chats.Commands.ForwardChatMessages;
 /// <param name="domainEvents">Raises the new messages (the notification of the members).</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="room">The shared chat rules.</param>
-internal sealed class ForwardChatMessagesHandler(OrganizationDbContext db, IChatEvents events, DomainEvents domainEvents, TimeProvider timeProvider, ChatRoom room) : IRequestHandler<ForwardChatMessagesCommand, Result<IReadOnlyList<ChatMessageDto>>>
+internal sealed class ForwardChatMessagesHandler(OrganizationDbContext db, IChatEvents events, DomainEvents domainEvents, TimeProvider timeProvider, ChatService room) : IRequestHandler<ForwardChatMessagesCommand, Result<IReadOnlyList<ChatMessageDto>>>
 {
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<ChatMessageDto>>> HandleAsync(ForwardChatMessagesCommand request, CancellationToken cancellationToken)
@@ -30,13 +31,13 @@ internal sealed class ForwardChatMessagesHandler(OrganizationDbContext db, IChat
         ArgumentNullException.ThrowIfNull(messageIds);
         if (room.Me is not { } me)
         {
-            return ChatRoom.NotFound();
+            return ChatService.NotFound();
         }
 
         var ids = messageIds.Distinct().ToList();
-        if (ids.Count == 0 || ids.Count > ChatRoom.MaxForwarded)
+        if (ids.Count == 0 || ids.Count > ChatService.MaxForwarded)
         {
-            return Error.Validation(Texts.T("Оберіть від 1 до {0} повідомлень.", ChatRoom.MaxForwarded));
+            return Error.Validation(Texts.T("Оберіть від 1 до {0} повідомлень.", ChatService.MaxForwarded));
         }
 
         // Both chats must be the user's; only messages the user still sees can be forwarded.
@@ -44,9 +45,9 @@ internal sealed class ForwardChatMessagesHandler(OrganizationDbContext db, IChat
             .Where(m => m.ChatId == sourceChatId && m.UserId == me)
             .Select(static m => (long?)m.ClearedSequence)
             .FirstOrDefaultAsync(cancellationToken);
-        if (cleared is null || !(await room.MemberIdsAsync(chatId, cancellationToken)).Contains(me))
+        if (cleared is null || !(await room.GetMemberIdsAsync(chatId, cancellationToken)).Contains(me))
         {
-            return ChatRoom.NotFound();
+            return ChatService.NotFound();
         }
 
         var originals = await db.ChatMessages
@@ -70,15 +71,15 @@ internal sealed class ForwardChatMessagesHandler(OrganizationDbContext db, IChat
         var committed = false;
         try
         {
-            var copies = new List<List<ChatRoom.ChatAttachmentCopy>>();
+            var copies = new List<List<ChatService.ChatAttachmentCopy>>();
             foreach (var original in originals)
             {
-                var copied = new List<ChatRoom.ChatAttachmentCopy>();
+                var copied = new List<ChatService.ChatAttachmentCopy>();
                 foreach (var attachment in original.Attachments.OrderBy(static a => a.Position))
                 {
                     var key = await room.CopyFileAsync(attachment.StorageKey, stored, cancellationToken);
                     var thumbnail = attachment.ThumbnailKey is { } small ? await room.CopyFileAsync(small, stored, cancellationToken) : null;
-                    copied.Add(new ChatRoom.ChatAttachmentCopy(attachment, key, thumbnail));
+                    copied.Add(new ChatService.ChatAttachmentCopy(attachment, key, thumbnail));
                 }
 
                 copies.Add(copied);
@@ -91,7 +92,7 @@ internal sealed class ForwardChatMessagesHandler(OrganizationDbContext db, IChat
                 if (member is null)
                 {
                     await room.DeleteFilesAsync(stored, cancellationToken);
-                    return ChatRoom.NotFound();
+                    return ChatService.NotFound();
                 }
 
                 var added = new List<ChatMessage>();
@@ -112,7 +113,7 @@ internal sealed class ForwardChatMessagesHandler(OrganizationDbContext db, IChat
                     await db.SaveChangesAsync(cancellationToken);
                     committed = true;
                 }
-                catch (DbUpdateException exception) when (attempt < ChatRoom.SendAttempts && ChatRoom.NumberTaken(exception))
+                catch (DbUpdateException exception) when (attempt < ChatService.SendAttempts && ChatService.IsNumberTaken(exception))
                 {
                     // Another message took a number: number these again.
                     db.DiscardChanges();
@@ -120,8 +121,8 @@ internal sealed class ForwardChatMessagesHandler(OrganizationDbContext db, IChat
                 }
 
                 var addedIds = added.ConvertAll(static m => m.Id);
-                var dtos = await room.LoadAsync(db.ChatMessages.Where(m => addedIds.Contains(m.Id)).OrderBy(static m => m.Sequence), null, cancellationToken);
-                var recipients = await room.MemberIdsAsync(chatId, cancellationToken);
+                var dtos = await room.GetMessagesAsync(db.ChatMessages.Where(m => addedIds.Contains(m.Id)).OrderBy(static m => m.Sequence), null, cancellationToken);
+                var recipients = await room.GetMemberIdsAsync(chatId, cancellationToken);
                 foreach (var dto in dtos)
                 {
                     events.MessageAdded(recipients, dto);
@@ -133,13 +134,13 @@ internal sealed class ForwardChatMessagesHandler(OrganizationDbContext db, IChat
         }
         catch (DomainException exception) when (!committed)
         {
-            await room.DiscardFilesAsync(saving, stored);
+            await room.DeleteMessageFilesAsync(saving, stored);
             return Error.Validation(exception.Message);
         }
         catch when (!committed)
         {
             // Only files of messages that were not saved go; after the commit the messages keep them.
-            await room.DiscardFilesAsync(saving, stored);
+            await room.DeleteMessageFilesAsync(saving, stored);
             throw;
         }
     }

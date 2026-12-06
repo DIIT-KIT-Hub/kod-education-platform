@@ -24,7 +24,7 @@ internal sealed class EditNewsCommentHandler(OrganizationDbContext db, ICurrentU
     {
         ArgumentNullException.ThrowIfNull(request);
         var comment = await db.NewsComments.FirstOrDefaultAsync(c => c.Id == request.CommentId && c.ArticleId == request.ArticleId, cancellationToken);
-        if (comment is null || comment.IsDeleted || await access.OfAsync(comment.ArticleId, cancellationToken) is null)
+        if (comment is null || comment.IsDeleted || await access.GetRightsAsync(comment.ArticleId, cancellationToken) is null)
         {
             return DiscussionAccess.CommentNotFound();
         }
@@ -34,7 +34,7 @@ internal sealed class EditNewsCommentHandler(OrganizationDbContext db, ICurrentU
             return Error.Forbidden(Texts.T("Редагувати можна лише власні коментарі."));
         }
 
-        return await DomainErrors.GuardAsync(async () =>
+        return await DomainErrors.RunGuardedAsync(async () =>
         {
             comment.Edit(request.Body, timeProvider.GetUtcNow());
             await db.SaveChangesAsync(cancellationToken);

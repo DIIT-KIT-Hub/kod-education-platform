@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Dtos;
 using ODC.Modules.Documents.Persistence;
+using ODC.Modules.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
@@ -20,7 +21,7 @@ namespace ODC.Modules.Documents.Queries.GetDocumentForEdit;
 /// <param name="directory">The positions of people.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
-internal sealed class GetDocumentForEditHandler(OrganizationDbContext db, Catalog catalog, PositionDirectory directory, ICurrentUser currentUser, DocumentDesk desk) : IRequestHandler<GetDocumentForEditQuery, Result<DocumentEditModelDto>>
+internal sealed class GetDocumentForEditHandler(OrganizationDbContext db, Catalog catalog, PositionDirectory directory, ICurrentUser currentUser, DocumentService desk) : IRequestHandler<GetDocumentForEditQuery, Result<DocumentEditModelDto>>
 {
     /// <inheritdoc />
     public async Task<Result<DocumentEditModelDto>> HandleAsync(GetDocumentForEditQuery request, CancellationToken cancellationToken)
@@ -39,7 +40,7 @@ internal sealed class GetDocumentForEditHandler(OrganizationDbContext db, Catalo
             .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
         if (document is null || !await desk.IsVisibleAsync(id, cancellationToken))
         {
-            return DocumentDesk.NotFound();
+            return DocumentService.NotFound();
         }
 
         if (document.AuthorId != me || !currentUser.Has(Permissions.Documents.Create))
@@ -53,8 +54,8 @@ internal sealed class GetDocumentForEditHandler(OrganizationDbContext db, Catalo
         }
 
         var signerIds = document.Signers.OrderBy(static s => s.Order).Select(static s => s.UserId).ToList();
-        var people = (await directory.LookupAsync(db.Members.Where(u => signerIds.Contains(u.Id)), cancellationToken)).ToDictionary(static u => u.Id);
-        var organizationTypes = await catalog.OrganizationTypeIdsAsync(cancellationToken);
+        var people = (await directory.FindAsync(db.Members.Where(u => signerIds.Contains(u.Id)), cancellationToken)).ToDictionary(static u => u.Id);
+        var organizationTypes = await catalog.GetOrganizationTypeIdsAsync(cancellationToken);
         var unit = await db.OrganizationUnits
             .AsNoTracking()
             .Where(u => u.Id == document.OrganizationUnitId)

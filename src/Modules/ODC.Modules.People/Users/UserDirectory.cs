@@ -156,7 +156,7 @@ internal sealed class UserDirectory(
     /// <param name="users">The members of this organization.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The people of this organization.</returns>
-    public async Task<IQueryable<Member>> PeopleOfThisOrganizationAsync(IQueryable<Member> users, CancellationToken cancellationToken)
+    public async Task<IQueryable<Member>> GetPeopleOfThisOrganizationAsync(IQueryable<Member> users, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(users);
         var positionless = await users.Where(static u => !u.Positions.Any()).Select(static u => u.Id).ToListAsync(cancellationToken);
@@ -181,7 +181,7 @@ internal sealed class UserDirectory(
     public async Task<IQueryable<Member>> FilterAsync(IQueryable<Member> users, UserFilterDto filter, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(filter);
-        users = await PeopleOfThisOrganizationAsync(users, cancellationToken);
+        users = await GetPeopleOfThisOrganizationAsync(users, cancellationToken);
         users = filter.Status switch
         {
             UserStatusFilter.Active => users.Where(static u => u.IsActive),
@@ -298,8 +298,8 @@ internal sealed class UserDirectory(
     /// <param name="scope">The administration scope of the operation.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Whether the account may be changed as a whole here.</returns>
-    public async Task<bool> WholeAccountHereAsync(Guid id, AdministrationScope scope, CancellationToken cancellationToken)
-        => (await AccountsElsewhereAsync([id], scope, cancellationToken)).Count == 0;
+    public async Task<bool> CanChangeWholeAccountAsync(Guid id, AdministrationScope scope, CancellationToken cancellationToken)
+        => (await GetAccountsElsewhereAsync([id], scope, cancellationToken)).Count == 0;
 
     /// <summary>
     /// The permissions several accounts hold in this organization (one read for all of them).
@@ -307,7 +307,7 @@ internal sealed class UserDirectory(
     /// <param name="ids">The accounts.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The permissions of each account.</returns>
-    public Task<IReadOnlyDictionary<Guid, IReadOnlySet<string>>> PermissionsHereAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    public Task<IReadOnlyDictionary<Guid, IReadOnlySet<string>>> GetPermissionsHereAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
         => permissions.GetEffectivePermissionsAsync(ids, cancellationToken);
 
     /// <summary>
@@ -317,10 +317,10 @@ internal sealed class UserDirectory(
     /// <param name="id">The account.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The permissions.</returns>
-    public async Task<HashSet<string>> PermissionsEverywhereAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<HashSet<string>> GetPermissionsEverywhereAsync(Guid id, CancellationToken cancellationToken)
     {
         var target = new HashSet<string>(await permissions.GetEffectivePermissionsAsync(id, cancellationToken), StringComparer.Ordinal);
-        target.UnionWith(await accountPermissions.UnionAsync(id, cancellationToken));
+        target.UnionWith(await accountPermissions.GetUnionAsync(id, cancellationToken));
         return target;
     }
 
@@ -332,17 +332,17 @@ internal sealed class UserDirectory(
     /// <param name="roleIds">The roles of the account's new positions in this organization.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Whether the change must be refused.</returns>
-    public async Task<bool> DropsLastPlatformAdministratorAsync(Guid id, IReadOnlyCollection<Guid> roleIds, CancellationToken cancellationToken)
+    public async Task<bool> IsLastPlatformAdministratorDroppedAsync(Guid id, IReadOnlyCollection<Guid> roleIds, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(roleIds);
-        var granting = await catalog.RoleIdsGrantingAsync(Permissions.Administration.AllOrganizations, cancellationToken);
+        var granting = await catalog.GetRoleIdsGrantingAsync(Permissions.Administration.AllOrganizations, cancellationToken);
         if (roleIds.Any(granting.Contains)
             || !await organization.StaffPositions.AnyAsync(p => p.UserId == id && granting.Contains(p.RoleId), cancellationToken))
         {
             return false;
         }
 
-        var others = (await across.HoldersAsync(Permissions.Administration.AllOrganizations, cancellationToken)).Where(h => h != id).ToList();
+        var others = (await across.FindHoldersAsync(Permissions.Administration.AllOrganizations, cancellationToken)).Where(h => h != id).ToList();
         return !await db.Users.AnyAsync(u => others.Contains(u.Id) && u.IsActive, cancellationToken);
     }
 
@@ -354,7 +354,7 @@ internal sealed class UserDirectory(
     /// <param name="scope">The administration scope of the operation.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The accounts that belong to other organizations too.</returns>
-    public async Task<IReadOnlySet<Guid>> AccountsElsewhereAsync(IReadOnlyCollection<Guid> ids, AdministrationScope scope, CancellationToken cancellationToken)
+    public async Task<IReadOnlySet<Guid>> GetAccountsElsewhereAsync(IReadOnlyCollection<Guid> ids, AdministrationScope scope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(scope);
@@ -392,14 +392,14 @@ internal sealed class UserDirectory(
             return NotFound();
         }
 
-        if (requireWholeAccount && (!scope.Covers(units) || !await WholeAccountHereAsync(id, scope, cancellationToken)))
+        if (requireWholeAccount && (!scope.Covers(units) || !await CanChangeWholeAccountAsync(id, scope, cancellationToken)))
         {
             return Error.Forbidden(Texts.T(SharedAccountMessage));
         }
 
         if (id != currentUser.Id)
         {
-            var target = await PermissionsEverywhereAsync(id, cancellationToken);
+            var target = await GetPermissionsEverywhereAsync(id, cancellationToken);
             if (target.Any(p => !currentUser.Has(p)))
             {
                 return Error.Forbidden(Texts.T("Цей обліковий запис має більше прав, ніж Ви, тому Ви не можете ним керувати."));
@@ -416,7 +416,7 @@ internal sealed class UserDirectory(
     /// <param name="user">The account.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The tracked member.</returns>
-    public async Task<Member> MemberOfAsync(User user, CancellationToken cancellationToken)
+    public async Task<Member> GetMemberAsync(User user, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(user);
         var member = await organization.Members
@@ -438,7 +438,7 @@ internal sealed class UserDirectory(
     /// <param name="userIds">The accounts.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The units by account (accounts without positions are left out).</returns>
-    public async Task<Dictionary<Guid, List<Guid>>> PositionUnitsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+    public async Task<Dictionary<Guid, List<Guid>>> GetPositionUnitsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
     {
         var positions = await organization.StaffPositions
             .Where(p => userIds.Contains(p.UserId))

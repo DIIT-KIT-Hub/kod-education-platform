@@ -34,7 +34,7 @@ internal sealed class DeleteRoleHandler(MasterDbContext db, IAcrossOrganizations
             return Error.Validation(Texts.T("Системну роль не можна видалити."));
         }
 
-        if ((await across.EveryCompleteAsync(organization => organization.StaffPositions.AnyAsync(p => p.RoleId == request.Id, cancellationToken), cancellationToken)).Exists(static p => p.Value))
+        if ((await across.ReadEveryCompleteAsync(organization => organization.StaffPositions.AnyAsync(p => p.RoleId == request.Id, cancellationToken), cancellationToken)).Exists(static p => p.Value))
         {
             return Error.Conflict(Texts.T("Роль призначена користувачам — спочатку змініть їхні посади."));
         }

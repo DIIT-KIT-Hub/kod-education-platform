@@ -58,7 +58,7 @@ public static class GetAuthContext
             if (user is not null)
             {
                 var platform = principal.HasPermission(Permissions.Administration.AllOrganizations);
-                foreach (var place in await workplaces.OfAsync(user.Id, platform, cancellationToken))
+                foreach (var place in await workplaces.GetWorkplacesAsync(user.Id, platform, cancellationToken))
                 {
                     organizations.Add(Summary(place.Organization, place.Access));
                 }

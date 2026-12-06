@@ -157,7 +157,7 @@ public sealed partial class RefreshTokenStore(
     /// <param name="securityStamp">The new security stamp.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The sign-in and the expiry of its refresh token, or <see langword="null"/> when the family has ended.</returns>
-    public async Task<RefreshResult?> RebindAsync(Guid familyId, Guid userId, string securityStamp, CancellationToken cancellationToken)
+    public async Task<RefreshResult?> BindToCurrentStampAsync(Guid familyId, Guid userId, string securityStamp, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();

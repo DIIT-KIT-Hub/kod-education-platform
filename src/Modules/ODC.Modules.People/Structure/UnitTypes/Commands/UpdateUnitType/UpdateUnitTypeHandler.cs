@@ -43,12 +43,12 @@ internal sealed class UpdateUnitTypeHandler(MasterDbContext db, IAcrossOrganizat
         }
 
         if (type.IsOrganization && !data.IsOrganization
-            && (await across.EveryCompleteAsync(organization => organization.OrganizationUnits.AnyAsync(u => u.TypeId == request.Id && u.ParentId == null, cancellationToken), cancellationToken)).Exists(static p => p.Value))
+            && (await across.ReadEveryCompleteAsync(organization => organization.OrganizationUnits.AnyAsync(u => u.TypeId == request.Id && u.ParentId == null, cancellationToken), cancellationToken)).Exists(static p => p.Value))
         {
             return Error.Conflict(Texts.T("Цей тип мають організації верхнього рівня, тому він має лишатися організацією. Спершу змініть їхній тип або вкладіть їх в іншу організацію."));
         }
 
-        return await DomainErrors.GuardAsync(async () =>
+        return await DomainErrors.RunGuardedAsync(async () =>
         {
             type.Update(data.Code, data.Name, data.Description, data.Icon, data.IsOrganization, data.SortOrder);
             audit.Add(AuditActions.UnitTypeChanged, nameof(UnitType), type.Id.ToString(), $"Змінено тип {type.Code} «{type.Name}»");

@@ -28,7 +28,7 @@ internal sealed class RotateOrganizationPasswordsHandler(OrganizationRegistry re
 
         // Written with the first save of the change (or dropped when it fails before one).
         audit.Add(AuditActions.OrganizationPasswordsRotated, nameof(Organization), organization.Id.ToString(), $"Змінено паролі бази організації {OrganizationRules.Describe(organization)}");
-        var result = await DomainErrors.GuardAsync(() => lifecycle.RotatePasswordsAsync(request.Id, cancellationToken));
+        var result = await DomainErrors.RunGuardedAsync(() => lifecycle.RotatePasswordsAsync(request.Id, cancellationToken));
         return result.IsSuccess ? Result.Success() : result.Error;
     }
 }

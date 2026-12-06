@@ -12,7 +12,7 @@ public sealed class DomainFailureTests
     [Fact]
     public async Task A_broken_domain_rule_becomes_a_validation_error()
     {
-        var result = await DomainErrors.GuardAsync(static () => throw new DomainException("Назва обов'язкова."));
+        var result = await DomainErrors.RunGuardedAsync(static () => throw new DomainException("Назва обов'язкова."));
 
         Assert.Equal(ErrorType.Validation, result.Error?.Type);
         Assert.Equal("Назва обов'язкова.", result.Error?.Message);
@@ -21,7 +21,7 @@ public sealed class DomainFailureTests
     [Fact]
     public async Task A_concurrent_change_becomes_a_conflict()
     {
-        var result = await DomainErrors.GuardAsync<int>(static () => throw new DbUpdateConcurrencyException());
+        var result = await DomainErrors.RunGuardedAsync<int>(static () => throw new DbUpdateConcurrencyException());
 
         Assert.Equal(ErrorType.Conflict, result.Error?.Type);
         Assert.Equal("Дані щойно змінив інший користувач. Оновіть сторінку та спробуйте ще раз.", result.Error?.Message);
@@ -30,8 +30,8 @@ public sealed class DomainFailureTests
     [Fact]
     public async Task Other_exceptions_are_not_hidden_and_success_passes_through()
     {
-        await Assert.ThrowsAsync<InvalidOperationException>(static () => DomainErrors.GuardAsync(static () => throw new InvalidOperationException()));
+        await Assert.ThrowsAsync<InvalidOperationException>(static () => DomainErrors.RunGuardedAsync(static () => throw new InvalidOperationException()));
 
-        Assert.Equal(5, (await DomainErrors.GuardAsync(static () => Task.FromResult(Result<int>.Success(5)))).Value);
+        Assert.Equal(5, (await DomainErrors.RunGuardedAsync(static () => Task.FromResult(Result<int>.Success(5)))).Value);
     }
 }

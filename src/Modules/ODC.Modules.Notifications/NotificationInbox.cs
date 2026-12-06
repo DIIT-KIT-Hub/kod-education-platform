@@ -46,7 +46,7 @@ internal sealed class NotificationInbox(OrganizationDbContext db, ICurrentUser c
             return 0;
         }
 
-        var counts = await across.GatherAsync(me, other => other.Notifications.CountAsync(n => n.UserId == me && n.ReadAt == null, cancellationToken), cancellationToken);
+        var counts = await across.ReadEachAsync(me, other => other.Notifications.CountAsync(n => n.UserId == me && n.ReadAt == null, cancellationToken), cancellationToken);
         return counts.Sum(static c => c.Value);
     }
 
@@ -65,7 +65,7 @@ internal sealed class NotificationInbox(OrganizationDbContext db, ICurrentUser c
             return;
         }
 
-        await across.EachAsync(me, other => change(other, me), cancellationToken);
+        await across.RunInEachAsync(me, other => change(other, me), cancellationToken);
         events.Changed(me, await CountUnreadAsync(cancellationToken));
     }
 

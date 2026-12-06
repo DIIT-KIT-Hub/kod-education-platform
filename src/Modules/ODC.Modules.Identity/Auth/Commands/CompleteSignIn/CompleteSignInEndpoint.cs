@@ -16,9 +16,9 @@ internal sealed class CompleteSignInEndpoint : IEndpoint
     public void Map(IEndpointRouteBuilder api)
     {
         var auth = AuthApi.MapAuth(api);
-        auth.MapGet("login/pending", PendingAsync).AllowAnonymous();
-        auth.MapPost("login/two-factor", TwoFactorAsync).AllowAnonymous();
-        auth.MapPost("login/recovery", RecoveryAsync).AllowAnonymous();
+        auth.MapGet("login/pending", GetPendingAsync).AllowAnonymous();
+        auth.MapPost("login/two-factor", CompleteWithAuthenticatorAsync).AllowAnonymous();
+        auth.MapPost("login/recovery", CompleteWithRecoveryCodeAsync).AllowAnonymous();
     }
 
     /// <summary>
@@ -27,7 +27,7 @@ internal sealed class CompleteSignInEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The pending sign-in, or 401 when there is none.</returns>
-    private static async Task<Results<Ok<PendingSignInResponseDto>, ProblemHttpResult>> PendingAsync(IRequestHandler<GetPendingSignInQuery, Result<PendingSignInResponseDto>> handler, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<PendingSignInResponseDto>, ProblemHttpResult>> GetPendingAsync(IRequestHandler<GetPendingSignInQuery, Result<PendingSignInResponseDto>> handler, CancellationToken cancellationToken)
         => (await handler.HandleAsync(new GetPendingSignInQuery(), cancellationToken)).ToOk();
 
     /// <summary>
@@ -37,7 +37,7 @@ internal sealed class CompleteSignInEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>204 when signed in.</returns>
-    private static async Task<Results<NoContent, ProblemHttpResult>> TwoFactorAsync(CodeRequestDto code, IRequestHandler<CompleteSignInWithAuthenticatorCommand, Result> handler, CancellationToken cancellationToken)
+    private static async Task<Results<NoContent, ProblemHttpResult>> CompleteWithAuthenticatorAsync(CodeRequestDto code, IRequestHandler<CompleteSignInWithAuthenticatorCommand, Result> handler, CancellationToken cancellationToken)
         => (await handler.HandleAsync(new CompleteSignInWithAuthenticatorCommand(code.Code, code.RememberMe), cancellationToken)).ToNoContent();
 
     /// <summary>
@@ -47,6 +47,6 @@ internal sealed class CompleteSignInEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>204 when signed in.</returns>
-    private static async Task<Results<NoContent, ProblemHttpResult>> RecoveryAsync(CodeRequestDto code, IRequestHandler<CompleteSignInWithRecoveryCodeCommand, Result> handler, CancellationToken cancellationToken)
+    private static async Task<Results<NoContent, ProblemHttpResult>> CompleteWithRecoveryCodeAsync(CodeRequestDto code, IRequestHandler<CompleteSignInWithRecoveryCodeCommand, Result> handler, CancellationToken cancellationToken)
         => (await handler.HandleAsync(new CompleteSignInWithRecoveryCodeCommand(code.Code), cancellationToken)).ToNoContent();
 }

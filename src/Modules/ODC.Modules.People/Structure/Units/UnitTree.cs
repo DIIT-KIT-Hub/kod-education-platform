@@ -72,7 +72,7 @@ internal static class UnitTree
     public static async Task<List<UnitRow>> LoadAsync(OrganizationDbContext db, Catalog catalog, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        var types = await catalog.UnitTypesAsync(cancellationToken);
+        var types = await catalog.GetUnitTypesAsync(cancellationToken);
         var units = await db.OrganizationUnits
             .AsNoTracking()
             .Select(u => new
@@ -109,7 +109,7 @@ internal static class UnitTree
             return Error.Conflict(Texts.T("Підрозділ із кодом «{0}» вже існує.", code));
         }
 
-        var type = (await catalog.UnitTypesAsync(cancellationToken)).GetValueOrDefault(unit.TypeId);
+        var type = (await catalog.GetUnitTypesAsync(cancellationToken)).GetValueOrDefault(unit.TypeId);
         if (type is null)
         {
             return Error.Validation(Texts.T("Оберіть тип підрозділу."));

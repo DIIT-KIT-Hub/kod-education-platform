@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Persistence;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.Platform.Messaging;
@@ -13,7 +14,7 @@ namespace ODC.Modules.Communication.Chats.Queries.ListChats;
 /// </summary>
 /// <param name="across">Reads the user's organizations.</param>
 /// <param name="room">The shared chat rules.</param>
-internal sealed class ListChatsHandler(IAcrossOrganizations across, ChatRoom room) : IRequestHandler<ListChatsQuery, IReadOnlyList<ChatSummaryDto>>
+internal sealed class ListChatsHandler(IAcrossOrganizations across, ChatService room) : IRequestHandler<ListChatsQuery, IReadOnlyList<ChatSummaryDto>>
 {
     /// <inheritdoc />
     public async Task<IReadOnlyList<ChatSummaryDto>> HandleAsync(ListChatsQuery request, CancellationToken cancellationToken)
@@ -24,11 +25,11 @@ internal sealed class ListChatsHandler(IAcrossOrganizations across, ChatRoom roo
             return [];
         }
 
-        var parts = await across.GatherAsync(me, db => ReadAsync(db, me, cancellationToken), cancellationToken);
+        var parts = await across.ReadEachAsync(me, db => ReadAsync(db, me, cancellationToken), cancellationToken);
         return parts
             .SelectMany(static p => p.Value.Select(c => c with { OrganizationId = p.Organization.Id, OrganizationCode = p.Organization.Code }))
             .OrderByDescending(static c => c.LastActivityAt)
-            .Take(ChatRoom.MaxChats)
+            .Take(ChatService.MaxChats)
             .ToList();
     }
 
@@ -69,7 +70,7 @@ internal sealed class ListChatsHandler(IAcrossOrganizations across, ChatRoom roo
                         .Where(x => x.ChatId == c.Id && x.UserId != me)
                         .OrderBy(static x => x.JoinedAt)
                         .Take(4)
-                        .Select(static x => new ChatRoom.PersonRow(x.UserId, x.User!.LastName, x.User.FirstName, x.User.MiddleName, x.User.PhotoId))
+                        .Select(static x => new ChatService.PersonRow(x.UserId, x.User!.LastName, x.User.FirstName, x.User.MiddleName, x.User.PhotoId))
                         .ToList(),
                     Last = db.Set<ChatMessage>()
                         .Where(x => x.ChatId == c.Id
@@ -78,10 +79,10 @@ internal sealed class ListChatsHandler(IAcrossOrganizations across, ChatRoom roo
                         .OrderByDescending(static x => x.Sequence)
                         .Select(static x => new
                         {
-                            Author = new ChatRoom.PersonRow(x.AuthorId, x.Author!.LastName, x.Author.FirstName, x.Author.MiddleName, x.Author.PhotoId),
+                            Author = new ChatService.PersonRow(x.AuthorId, x.Author!.LastName, x.Author.FirstName, x.Author.MiddleName, x.Author.PhotoId),
                             x.Kind,
                             x.Event,
-                            Text = x.Text.Length > ChatRoom.PreviewLength ? x.Text.Substring(0, ChatRoom.PreviewLength) : x.Text,
+                            Text = x.Text.Length > ChatService.PreviewLength ? x.Text.Substring(0, ChatService.PreviewLength) : x.Text,
                             x.IsDeleted,
                             Attachments = x.Attachments.Count,
                             x.CreatedAt,
@@ -89,7 +90,7 @@ internal sealed class ListChatsHandler(IAcrossOrganizations across, ChatRoom roo
                         .FirstOrDefault(),
                 })
             .AsNoTracking()
-            .Take(ChatRoom.MaxChats)
+            .Take(ChatService.MaxChats)
             .ToListAsync(cancellationToken);
 
         return rows.ConvertAll(static r => new ChatSummaryDto(

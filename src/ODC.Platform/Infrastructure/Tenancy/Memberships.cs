@@ -24,7 +24,7 @@ public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeP
     /// <param name="userId">The person.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The organization identifiers.</returns>
-    public Task<List<Guid>> OfAsync(Guid userId, CancellationToken cancellationToken)
+    public Task<List<Guid>> GetMembershipsAsync(Guid userId, CancellationToken cancellationToken)
         => cache.GetAsync($"memberships:{userId}", () => master.Memberships
             .AsNoTracking()
             .Where(m => m.UserId == userId)
@@ -39,7 +39,7 @@ public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeP
     /// <param name="userId">The person.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The organization identifiers.</returns>
-    public Task<List<Guid>> ParticipationsOfAsync(Guid userId, CancellationToken cancellationToken)
+    public Task<List<Guid>> GetParticipationsAsync(Guid userId, CancellationToken cancellationToken)
         => cache.GetAsync($"participations:{userId}", () => master.Participations
             .AsNoTracking()
             .Where(p => p.UserId == userId)

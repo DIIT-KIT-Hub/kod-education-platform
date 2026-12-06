@@ -12,5 +12,5 @@ public interface IAccountPermissions
     /// <param name="userId">The account.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The permissions.</returns>
-    Task<IReadOnlySet<string>> UnionAsync(Guid userId, CancellationToken cancellationToken);
+    Task<IReadOnlySet<string>> GetUnionAsync(Guid userId, CancellationToken cancellationToken);
 }

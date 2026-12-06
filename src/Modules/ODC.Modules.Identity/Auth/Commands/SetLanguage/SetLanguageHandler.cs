@@ -24,7 +24,7 @@ internal sealed class SetLanguageHandler(MasterDbContext db, ICurrentUser curren
             return Error.Unauthorized();
         }
 
-        return await DomainErrors.GuardAsync(async () =>
+        return await DomainErrors.RunGuardedAsync(async () =>
         {
             user.SetLanguage(request.Language);
             await db.SaveChangesAsync(cancellationToken);

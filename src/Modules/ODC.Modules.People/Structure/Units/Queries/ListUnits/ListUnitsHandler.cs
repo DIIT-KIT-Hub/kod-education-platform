@@ -26,7 +26,7 @@ internal sealed class ListUnitsHandler(OrganizationDbContext db, Catalog catalog
     {
         ArgumentNullException.ThrowIfNull(request);
         var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Structure.Manage, cancellationToken);
-        var types = await catalog.UnitTypesAsync(cancellationToken);
+        var types = await catalog.GetUnitTypesAsync(cancellationToken);
         var units = db.OrganizationUnits.AsNoTracking();
         if (scope.Units is { } scoped)
         {

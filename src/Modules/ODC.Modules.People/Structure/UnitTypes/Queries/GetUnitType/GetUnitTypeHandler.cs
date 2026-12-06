@@ -17,7 +17,7 @@ internal sealed class GetUnitTypeHandler(MasterDbContext db, IAcrossOrganization
     public async Task<Result<UnitTypeItemDto>> HandleAsync(GetUnitTypeQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var type = (await UnitTypeCatalog.ItemsAsync(db, across, request.Id, cancellationToken)).FirstOrDefault();
+        var type = (await UnitTypeCatalog.ListItemsAsync(db, across, request.Id, cancellationToken)).FirstOrDefault();
         return type is null ? UnitTypeCatalog.NotFound() : type;
     }
 }

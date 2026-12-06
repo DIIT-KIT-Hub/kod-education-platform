@@ -39,7 +39,7 @@ public sealed partial class MemberCopies(
         }
 
         var ids = profiles.Select(static p => p.Id).Distinct().ToList();
-        foreach (var group in (await PlacesAsync(ids, cancellationToken)).GroupBy(static m => m.OrganizationId))
+        foreach (var group in (await GetOrganizationsOfAsync(ids, cancellationToken)).GroupBy(static m => m.OrganizationId))
         {
             var people = group.Select(static m => m.UserId).ToHashSet();
             await CopyToAsync(group.Key, [.. profiles.Where(p => people.Contains(p.Id))], cancellationToken);
@@ -99,7 +99,7 @@ public sealed partial class MemberCopies(
     /// <param name="ids">The accounts.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The pairs.</returns>
-    private async Task<List<(Guid UserId, Guid OrganizationId)>> PlacesAsync(List<Guid> ids, CancellationToken cancellationToken)
+    private async Task<List<(Guid UserId, Guid OrganizationId)>> GetOrganizationsOfAsync(List<Guid> ids, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
         var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();

@@ -14,7 +14,7 @@ public static class FormFiles
     /// <param name="files">The uploaded files (none when the form has no files).</param>
     /// <param name="action">The action.</param>
     /// <returns>What the action returned.</returns>
-    public static async Task<T> WithUploadsAsync<T>(IEnumerable<IFormFile>? files, Func<IReadOnlyList<FileUpload>, Task<T>> action)
+    public static async Task<T> RunWithUploadsAsync<T>(IEnumerable<IFormFile>? files, Func<IReadOnlyList<FileUpload>, Task<T>> action)
     {
         ArgumentNullException.ThrowIfNull(action);
 

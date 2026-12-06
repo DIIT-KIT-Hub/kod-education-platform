@@ -116,7 +116,7 @@ internal sealed class GeneralNews(MasterDbContext master, OrganizationContext or
     /// <param name="read">The read, given the organization's database and the identifiers of its general articles.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The results with their organizations.</returns>
-    public async Task<List<Gathered<T>>> FromOthersAsync<T>(Func<OrganizationDbContext, List<Guid>, Task<T>> read, CancellationToken cancellationToken)
+    public async Task<List<Gathered<T>>> ReadFromOthersAsync<T>(Func<OrganizationDbContext, List<Guid>, Task<T>> read, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(read);
         var here = organization.Current?.Id;

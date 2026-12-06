@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using ODC.Modules.Documents.Dtos;
+using ODC.Modules.Documents.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -16,7 +17,7 @@ internal sealed class UpdateDocumentEndpoint : IEndpoint
 {
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder api)
-        => DocumentDesk.MapDocuments(api)
+        => DocumentService.MapDocuments(api)
             .MapPut("{id:guid}", HandleAsync)
             .RequirePermission(Permissions.Documents.Create)
             .WithMetadata(new RequestSizeLimitAttribute(FileRules.MaxDocumentSize + (1024 * 1024)));

@@ -13,5 +13,5 @@ public interface INewsImageAccess
     /// <param name="organizationId">The organization whose database holds it.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Whether they may.</returns>
-    Task<bool> MaySeeAsync(Guid articleId, Guid organizationId, CancellationToken cancellationToken);
+    Task<bool> CanSeeAsync(Guid articleId, Guid organizationId, CancellationToken cancellationToken);
 }

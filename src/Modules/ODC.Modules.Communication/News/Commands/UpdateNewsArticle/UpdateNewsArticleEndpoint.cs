@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Communication.News.Queries.GetNewsArticle;
+using ODC.Modules.Communication.News.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -18,9 +19,9 @@ internal sealed class UpdateNewsArticleEndpoint : IEndpoint
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder api)
     {
-        var news = NewsDesk.MapNews(api);
+        var news = NewsService.MapNews(api);
         news.MapPut("{id:guid}", HandleAsync).RequirePermission(Permissions.News.Manage);
-        news.MapPut("{id:guid}/cover", CoverAsync)
+        news.MapPut("{id:guid}/cover", UpdateCoverAsync)
             .RequirePermission(Permissions.News.Manage)
             .WithMetadata(new RequestSizeLimitAttribute(FileRules.MaxImageSize + (64 * 1024)));
     }
@@ -49,7 +50,7 @@ internal sealed class UpdateNewsArticleEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>204 on success.</returns>
-    private static async Task<Results<NoContent, ProblemHttpResult>> CoverAsync(
+    private static async Task<Results<NoContent, ProblemHttpResult>> UpdateCoverAsync(
         Guid id,
         IFormFile file,
         IRequestHandler<GetNewsArticleForEditQuery, Result<NewsArticleDto>> current,

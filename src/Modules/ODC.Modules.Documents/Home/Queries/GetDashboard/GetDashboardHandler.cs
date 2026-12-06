@@ -40,7 +40,7 @@ internal sealed class GetDashboardHandler(
             var now = timeProvider.GetUtcNow();
             var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, KyivTime.Zone).DateTime);
             var monthStart = KyivTime.StartOfDay(new DateOnly(today.Year, today.Month, 1));
-            var parts = await across.GatherInAsync(
+            var parts = await across.ReadInAsync(
                 me,
                 async services =>
                 {

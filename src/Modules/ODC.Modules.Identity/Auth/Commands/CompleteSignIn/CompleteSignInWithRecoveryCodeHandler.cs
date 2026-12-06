@@ -20,7 +20,7 @@ internal sealed class CompleteSignInWithRecoveryCodeHandler(SignInManager<User> 
     public async Task<Result> HandleAsync(CompleteSignInWithRecoveryCodeCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (await flow.PendingUserAsync() is not { TwoFactorEnabled: true } user)
+        if (await flow.GetPendingUserAsync() is not { TwoFactorEnabled: true } user)
         {
             return SignInFlow.NoPendingSignIn();
         }

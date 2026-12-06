@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Tickets.Persistence;
+using ODC.Modules.Communication.Tickets.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
@@ -15,7 +16,7 @@ namespace ODC.Modules.Communication.Tickets.Commands.AssignTicket;
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared request rules.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class AssignTicketHandler(MasterDbContext db, ICurrentUser currentUser, TicketDesk desk, TimeProvider timeProvider)
+internal sealed class AssignTicketHandler(MasterDbContext db, ICurrentUser currentUser, TicketService desk, TimeProvider timeProvider)
     : IRequestHandler<AssignTicketCommand, Result>
 {
     /// <inheritdoc />
@@ -30,18 +31,18 @@ internal sealed class AssignTicketHandler(MasterDbContext db, ICurrentUser curre
         var ticket = await db.Tickets.FirstOrDefaultAsync(t => t.Id == request.Id, cancellationToken);
         if (ticket is null)
         {
-            return TicketDesk.NotFound();
+            return TicketService.NotFound();
         }
 
         string? name = null;
         if (request.AssigneeId is { } assignee)
         {
-            if (!(await desk.HandlerIdsAsync(cancellationToken)).Contains(assignee))
+            if (!(await desk.GetHandlerIdsAsync(cancellationToken)).Contains(assignee))
             {
                 return Error.Validation(Texts.T("Звернення можна призначити лише тому, хто опрацьовує звернення."));
             }
 
-            name = await desk.NameOfAsync(assignee, cancellationToken);
+            name = await desk.GetNameAsync(assignee, cancellationToken);
         }
 
         var note = ticket.Assign(me, request.AssigneeId, name, timeProvider.GetUtcNow());

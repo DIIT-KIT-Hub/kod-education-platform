@@ -16,7 +16,7 @@ public static class SeedMembers
     /// <param name="user">The account.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The member.</returns>
-    public static async Task<Member> TrackedAsync(OrganizationDbContext target, User user, CancellationToken cancellationToken)
+    public static async Task<Member> GetTrackedAsync(OrganizationDbContext target, User user, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(user);

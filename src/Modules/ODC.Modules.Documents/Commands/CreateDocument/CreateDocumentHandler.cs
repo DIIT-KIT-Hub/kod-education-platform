@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Domain;
 using ODC.Modules.Documents.Persistence;
+using ODC.Modules.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -27,7 +28,7 @@ namespace ODC.Modules.Documents.Commands.CreateDocument;
 internal sealed class CreateDocumentHandler(
     OrganizationDbContext db,
     ICurrentUser currentUser,
-    DocumentDesk desk,
+    DocumentService desk,
     IFileStorage fileStorage,
     IDocumentNumberGenerator numbers,
     IAuditLogger audit,
@@ -76,9 +77,9 @@ internal sealed class CreateDocumentHandler(
         Guid? documentId = null;
         try
         {
-            var result = await DomainErrors.GuardAsync<Guid>(async () =>
+            var result = await DomainErrors.RunGuardedAsync<Guid>(async () =>
             {
-                var number = await numbers.NextAsync(cancellationToken);
+                var number = await numbers.GetNextAsync(cancellationToken);
                 var file = new StoredFile(command.File.FileName, contentType, blob.Size, blob.Sha256, blob.StorageKey);
                 var document = new Document(number, command.Title, command.Description, command.Kind, me, command.OrganizationUnitId, command.SigningMode, file);
                 document.SetRoute(signerIds, command.SigningMode);

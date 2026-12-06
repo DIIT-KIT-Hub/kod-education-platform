@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Persistence;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -14,7 +15,7 @@ namespace ODC.Modules.Communication.Chats.Commands.OpenDirectChat;
 /// <param name="db">The database context.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="room">The shared chat rules.</param>
-internal sealed class OpenDirectChatHandler(OrganizationDbContext db, TimeProvider timeProvider, ChatRoom room) : IRequestHandler<OpenDirectChatCommand, Result<Guid>>
+internal sealed class OpenDirectChatHandler(OrganizationDbContext db, TimeProvider timeProvider, ChatService room) : IRequestHandler<OpenDirectChatCommand, Result<Guid>>
 {
     /// <inheritdoc />
     public async Task<Result<Guid>> HandleAsync(OpenDirectChatCommand request, CancellationToken cancellationToken)

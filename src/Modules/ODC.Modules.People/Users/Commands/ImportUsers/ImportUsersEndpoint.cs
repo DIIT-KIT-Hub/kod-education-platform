@@ -20,7 +20,7 @@ internal sealed class ImportUsersEndpoint : IEndpoint
     {
         var imports = UserDirectory.MapUserImports(api);
         imports.MapPost(string.Empty, HandleAsync).WithMetadata(new RequestSizeLimitAttribute(FileRules.MaxImportSize + (64 * 1024)));
-        imports.MapGet("roles", RolesAsync);
+        imports.MapGet("roles", GetRolesAsync);
     }
 
     /// <summary>
@@ -53,6 +53,6 @@ internal sealed class ImportUsersEndpoint : IEndpoint
     /// <param name="roles">Lists the roles.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The roles.</returns>
-    private static async Task<Ok<IReadOnlyList<RoleOptionDto>>> RolesAsync(IRequestHandler<ListRoleOptionsQuery, IReadOnlyList<RoleOptionDto>> roles, CancellationToken cancellationToken)
+    private static async Task<Ok<IReadOnlyList<RoleOptionDto>>> GetRolesAsync(IRequestHandler<ListRoleOptionsQuery, IReadOnlyList<RoleOptionDto>> roles, CancellationToken cancellationToken)
         => TypedResults.Ok(await roles.HandleAsync(new ListRoleOptionsQuery(), cancellationToken));
 }

@@ -32,7 +32,7 @@ internal sealed class CreateUnitTypeHandler(MasterDbContext db, ICurrentUser cur
             return invalid;
         }
 
-        return await DomainErrors.GuardAsync<Guid>(async () =>
+        return await DomainErrors.RunGuardedAsync<Guid>(async () =>
         {
             var type = new UnitType(data.Code, data.Name, data.IsOrganization);
             type.Update(data.Code, data.Name, data.Description, data.Icon, data.IsOrganization, data.SortOrder);

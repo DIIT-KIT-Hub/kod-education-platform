@@ -33,7 +33,7 @@ internal sealed class PermissionResolver(OrganizationDbContext db, Catalog catal
             .Where(o => ids.Contains(o.UserId))
             .Select(static o => new { o.UserId, o.ClaimType, o.ClaimValue })
             .ToListAsync(cancellationToken);
-        var catalogRoles = await catalog.RolesAsync(cancellationToken);
+        var catalogRoles = await catalog.GetRolesAsync(cancellationToken);
         var rolesOf = positions.ToLookup(static p => p.UserId, static p => p.RoleId);
         var overridesOf = overrides.ToLookup(static o => o.UserId);
 

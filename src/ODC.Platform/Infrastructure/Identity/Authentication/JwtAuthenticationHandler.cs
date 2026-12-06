@@ -124,7 +124,7 @@ public sealed partial class JwtAuthenticationHandler(
         RefreshResult? family = null;
         if (properties.Items.ContainsKey(ContinuationItem) && currentSignIn is not null && sameUser)
         {
-            family = await refreshTokens.RebindAsync(currentSignIn.Id, userId, securityStamp, Context.RequestAborted);
+            family = await refreshTokens.BindToCurrentStampAsync(currentSignIn.Id, userId, securityStamp, Context.RequestAborted);
         }
 
         if (family is null)

@@ -13,7 +13,7 @@ internal sealed class GetPendingSignInHandler(SignInFlow flow) : IRequestHandler
     /// <inheritdoc />
     public async Task<Result<PendingSignInResponseDto>> HandleAsync(GetPendingSignInQuery request, CancellationToken cancellationToken)
     {
-        var user = await flow.PendingUserAsync();
+        var user = await flow.GetPendingUserAsync();
         return user is null ? SignInFlow.NoPendingSignIn() : new PendingSignInResponseDto(user.TwoFactorEnabled);
     }
 }

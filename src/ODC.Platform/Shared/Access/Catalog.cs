@@ -27,7 +27,7 @@ public sealed class Catalog(MasterDbContext master)
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The roles.</returns>
-    public async Task<IReadOnlyDictionary<Guid, CatalogRole>> RolesAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyDictionary<Guid, CatalogRole>> GetRolesAsync(CancellationToken cancellationToken)
     {
         if (_roles is not null)
         {
@@ -56,7 +56,7 @@ public sealed class Catalog(MasterDbContext master)
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The unit types.</returns>
-    public async Task<IReadOnlyDictionary<Guid, CatalogUnitType>> UnitTypesAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyDictionary<Guid, CatalogUnitType>> GetUnitTypesAsync(CancellationToken cancellationToken)
         => _unitTypes ??= await master.UnitTypes
             .AsNoTracking()
             .Select(static t => new CatalogUnitType(t.Id, t.Code, t.Name, t.Icon, t.IsOrganization, t.SortOrder))
@@ -67,8 +67,8 @@ public sealed class Catalog(MasterDbContext master)
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The identifiers.</returns>
-    public async Task<List<Guid>> OrganizationTypeIdsAsync(CancellationToken cancellationToken)
-        => [.. (await UnitTypesAsync(cancellationToken)).Values.Where(static t => t.IsOrganization).Select(static t => t.Id)];
+    public async Task<List<Guid>> GetOrganizationTypeIdsAsync(CancellationToken cancellationToken)
+        => [.. (await GetUnitTypesAsync(cancellationToken)).Values.Where(static t => t.IsOrganization).Select(static t => t.Id)];
 
     /// <summary>
     /// Gets the identifiers of the roles that grant a permission (the administrator's role grants every permission).
@@ -76,6 +76,6 @@ public sealed class Catalog(MasterDbContext master)
     /// <param name="permission">The permission code.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The identifiers.</returns>
-    public async Task<List<Guid>> RoleIdsGrantingAsync(string permission, CancellationToken cancellationToken)
-        => [.. (await RolesAsync(cancellationToken)).Values.Where(r => r.Grants(permission)).Select(static r => r.Id)];
+    public async Task<List<Guid>> GetRoleIdsGrantingAsync(string permission, CancellationToken cancellationToken)
+        => [.. (await GetRolesAsync(cancellationToken)).Values.Where(r => r.Grants(permission)).Select(static r => r.Id)];
 }

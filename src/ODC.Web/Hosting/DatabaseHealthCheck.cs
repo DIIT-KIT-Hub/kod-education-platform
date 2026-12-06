@@ -31,7 +31,7 @@ internal sealed class DatabaseHealthCheck(IServiceScopeFactory scopeFactory, Org
             return HealthCheckResult.Unhealthy("The master database cannot be reached.");
         }
 
-        var unavailable = (await registry.AllAsync(cancellationToken)).Count(o => o.IsActive && !schema.IsCurrent(o));
+        var unavailable = (await registry.GetAllAsync(cancellationToken)).Count(o => o.IsActive && !schema.IsCurrent(o));
         if (unavailable > 0)
         {
             return HealthCheckResult.Degraded($"{unavailable} organizations are unavailable.");

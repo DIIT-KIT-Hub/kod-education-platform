@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Communication.Chats.Dtos;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 
@@ -13,7 +14,7 @@ internal sealed class ListChatsEndpoint : IEndpoint
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder api)
     {
-        ChatRoom.MapChats(api).MapGet(string.Empty, HandleAsync);
+        ChatService.MapChats(api).MapGet(string.Empty, HandleAsync);
     }
 
     /// <summary>

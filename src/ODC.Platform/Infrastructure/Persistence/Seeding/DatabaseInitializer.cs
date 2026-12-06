@@ -144,10 +144,10 @@ public sealed partial class DatabaseInitializer(
 
         // The steps below need the first organization's database: when it is down, the cabinet still starts (the other
         // organizations work) and the next start finishes them.
-        await AttemptAsync("administrator", () => SeedAdministratorAsync(root, roles[SystemRoles.Administrator], cancellationToken));
+        await TryInitializeAsync("administrator", () => SeedAdministratorAsync(root, roles[SystemRoles.Administrator], cancellationToken));
         if (options.Value.DemoData)
         {
-            await AttemptAsync("demo", async () =>
+            await TryInitializeAsync("demo", async () =>
             {
                 var fund = await SeedDemoOrganizationAsync(types, cancellationToken);
                 var units = await SeedDemoUnitsAsync(root, fund, types, cancellationToken);
@@ -161,7 +161,7 @@ public sealed partial class DatabaseInitializer(
 
         foreach (var seed in seeds)
         {
-            await AttemptAsync(seed.GetType().Name, () => seed.StartAsync(cancellationToken));
+            await TryInitializeAsync(seed.GetType().Name, () => seed.StartAsync(cancellationToken));
         }
     }
 
@@ -240,7 +240,7 @@ public sealed partial class DatabaseInitializer(
     /// <param name="step">The step's name for the log.</param>
     /// <param name="work">The step.</param>
     /// <returns>A task.</returns>
-    private async Task AttemptAsync(string step, Func<Task> work)
+    private async Task TryInitializeAsync(string step, Func<Task> work)
     {
         try
         {
@@ -315,12 +315,12 @@ public sealed partial class DatabaseInitializer(
     /// <returns>The first organization.</returns>
     private async Task<Organization> SeedRootAsync(Dictionary<string, UnitType> types, CancellationToken cancellationToken)
     {
-        if (await registry.AllAsync(cancellationToken) is { Count: > 0 } existing)
+        if (await registry.GetAllAsync(cancellationToken) is { Count: > 0 } existing)
         {
             return existing[0];
         }
 
-        var type = await OrganizationTypeAsync(types, cancellationToken);
+        var type = await GetOrganizationTypeAsync(types, cancellationToken);
         var settings = options.Value;
         return await CreateOrganizationAsync(settings.OrganizationCode, settings.OrganizationName, settings.OrganizationShortName, type.Id, 0, cancellationToken);
     }
@@ -331,7 +331,7 @@ public sealed partial class DatabaseInitializer(
     /// <param name="types">The unit types by code.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The unit type of an organization's root.</returns>
-    private async Task<UnitType> OrganizationTypeAsync(Dictionary<string, UnitType> types, CancellationToken cancellationToken)
+    private async Task<UnitType> GetOrganizationTypeAsync(Dictionary<string, UnitType> types, CancellationToken cancellationToken)
     {
         if (types.Values.Where(static t => t.IsOrganization).MinBy(static t => t.SortOrder) is { } type)
         {
@@ -404,8 +404,8 @@ public sealed partial class DatabaseInitializer(
     /// <returns>A task that completes when the databases are ready.</returns>
     private async Task PrepareOrganizationsAsync(Dictionary<string, UnitType> types, CancellationToken cancellationToken)
     {
-        var typeId = (await OrganizationTypeAsync(types, cancellationToken)).Id;
-        var all = (await registry.AllAsync(cancellationToken)).Select(static (o, i) => (o.Id, o.Code, Order: i)).ToList();
+        var typeId = (await GetOrganizationTypeAsync(types, cancellationToken)).Id;
+        var all = (await registry.GetAllAsync(cancellationToken)).Select(static (o, i) => (o.Id, o.Code, Order: i)).ToList();
         var parallel = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, organizationOptions.Value.MigrationParallelism), CancellationToken = cancellationToken };
         await Parallel.ForEachAsync(all, parallel, async (item, token) =>
         {
@@ -550,7 +550,7 @@ public sealed partial class DatabaseInitializer(
             LogAdministratorCreated(logger, emailOptions.Value.SiteUrl.TrimEnd('/') + AccountEmails.ActivationPath);
         }
 
-        await PlaceAsync(root, admin, [(root.Id, adminRole.Id, "Системний адміністратор", true)], cancellationToken);
+        await AddPositionAsync(root, admin, [(root.Id, adminRole.Id, "Системний адміністратор", true)], cancellationToken);
     }
 
     /// <summary>
@@ -561,12 +561,12 @@ public sealed partial class DatabaseInitializer(
     /// <param name="positions">The positions.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    private async Task PlaceAsync(Organization organization, User user, List<(Guid UnitId, Guid RoleId, string? Title, bool IsPrimary)> positions, CancellationToken cancellationToken)
+    private async Task AddPositionAsync(Organization organization, User user, List<(Guid UnitId, Guid RoleId, string? Title, bool IsPrimary)> positions, CancellationToken cancellationToken)
     {
         await scopes.RunAsync(organization, async services =>
         {
             var target = services.GetRequiredService<OrganizationDbContext>();
-            (await SeedMembers.TrackedAsync(target, user, cancellationToken)).SetPositions(positions);
+            (await SeedMembers.GetTrackedAsync(target, user, cancellationToken)).SetPositions(positions);
             await target.SaveChangesAsync(cancellationToken);
         });
         await memberships.SyncAsync(organization.Id, [(user.Id, true)], cancellationToken);
@@ -685,7 +685,7 @@ public sealed partial class DatabaseInitializer(
                 positions.Add((sector.UnitId, roles[SystemRoles.Employee].Id, "Архітектор програмного забезпечення", false));
             }
 
-            await PlaceAsync(place.Organization, user, positions, cancellationToken);
+            await AddPositionAsync(place.Organization, user, positions, cancellationToken);
             created++;
         }
 

@@ -16,7 +16,7 @@ namespace ODC.Modules.Communication;
 internal sealed class CommunicationFacts(OrganizationDbContext db) : ICommunicationFacts, IOrganizationContent
 {
     /// <inheritdoc />
-    public async Task<ChatMessageFactsDto?> ChatMessageAsync(Guid chatId, Guid authorId, Guid messageId, CancellationToken cancellationToken)
+    public async Task<ChatMessageFactsDto?> GetChatMessageAsync(Guid chatId, Guid authorId, Guid messageId, CancellationToken cancellationToken)
     {
         var chat = await db.Chats.Where(c => c.Id == chatId).Select(static c => new { c.Title }).FirstOrDefaultAsync(cancellationToken);
         var text = await db.ChatMessages.Where(m => m.Id == messageId).Select(static m => m.Text).FirstOrDefaultAsync(cancellationToken);
@@ -41,7 +41,7 @@ internal sealed class CommunicationFacts(OrganizationDbContext db) : ICommunicat
     }
 
     /// <inheritdoc />
-    public async Task<NewsReplyFactsDto?> NewsReplyAsync(Guid articleId, Guid commentId, CancellationToken cancellationToken)
+    public async Task<NewsReplyFactsDto?> GetNewsReplyAsync(Guid articleId, Guid commentId, CancellationToken cancellationToken)
     {
         var article = await db.NewsArticles.Where(a => a.Id == articleId).Select(static a => new { a.Title, a.Slug }).FirstOrDefaultAsync(cancellationToken);
         var body = await db.NewsComments.Where(c => c.Id == commentId).Select(static c => c.Body).FirstOrDefaultAsync(cancellationToken);

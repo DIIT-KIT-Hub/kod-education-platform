@@ -194,7 +194,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - **Leaving an organization**: `UserDirectory.SaveMembersAsync` raises `LeftOrganization` for everyone whose last
   position there is gone (`Memberships.SyncAsync` returns them); `ChatOffboarding` takes them out of the organization's
   group chats (a chat they were alone in goes away). Their documents and one-to-one chats stay.
-- **People of other organizations** (`ExternalParticipants`): `EligibleAsync` checks (an active account holding the
+- **People of other organizations** (`ExternalParticipants`): `IsEligibleAsync` checks (an active account holding the
   permission in an organization of theirs) while a slice validates; `AdmitAsync` is called only once the change passed
   its rules, right before the save: a copy in this organization's `members` (no membership, copied in a scope of its
   own) and the domain event `GuestsAdmitted`, so the `Participation` (master) is written by `GuestAdmission` only
@@ -206,17 +206,17 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   address (the staff of an organization cannot be listed; rate limit `people-search`, 60 per minute per person);
   `DescribeGuestsAsync` puts the organization in place of the position of guests who already take part here. `MemberCopies` writes profile changes to every
   organization of memberships and participations. The users list of an organization leaves out the copies of people
-  without a position there who work or take part elsewhere (`UserDirectory.PeopleOfThisOrganizationAsync`).
+  without a position there who work or take part elsewhere (`UserDirectory.GetPeopleOfThisOrganizationAsync`).
 - **Work across organizations** (`IAcrossOrganizations`, `Workplaces`): a person's organizations are their memberships
   (the default one first), participations and, for the switcher of a platform administrator, every other one
   (`OrganizationAccess.Member` / `Guest` / `Platform`; the auth context returns `organization` and `organizations`).
-  `GatherAsync` / `GatherInAsync` / `EachAsync` run a read or change in each of a person's organizations (not every
+  `ReadEachAsync` / `ReadInAsync` / `RunInEachAsync` run a read or change in each of a person's organizations (not every
   organization of a platform administrator): notifications (list, unread count, mark all read, delete read, items seen),
   the home page (documents waiting for the signature, counts) and the chat list carry `OrganizationId`/`OrganizationCode`
-  of each item. `EveryAsync` reads every active organization (the audit log of a platform administrator, which names
-  the trail of each entry); `EveryCompleteAsync` is for decisions that need every organization (is a role or unit type
+  of each item. `ReadEveryAsync` reads every active organization (the audit log of a platform administrator, which names
+  the trail of each entry); `ReadEveryCompleteAsync` is for decisions that need every organization (is a role or unit type
   still used: deleting a role or a unit type, taking the organization flag from a type a root unit uses) and answers 503
-  `organization_unavailable` (`OrganizationUnavailableException`) when one did not answer; `HoldersAsync` finds holders
+  `organization_unavailable` (`OrganizationUnavailableException`) when one did not answer; `FindHoldersAsync` finds holders
   of a platform-wide permission everywhere (request handlers: lists, assignment, mail);
   `INotifier.NotifyWhereTheyWorkAsync` saves a notification in each recipient's home organization (requests to the
   support), and `MarkReadAsync` marks read where the item lives, else in the home organization, never everywhere.
@@ -225,7 +225,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   at once, so one database that is down never fails a list, a sign-in or a token refresh. Unit tests replace it with
   `SingleOrganization`.
 - **News of the whole cabinet** stay in the organization they were written in; `GeneralArticle` (master, written after
-  the save by `NewsDesk.IndexAsync`, rebuilt at every start) lets every other organization list them (`ListNews` merges
+  the save by `NewsService.UpdateIndexAsync`, rebuilt at every start) lets every other organization list them (`ListNews` merges
   them, `OrganizationCode` names where they open). A guest sees only the news of the whole cabinet of an organization.
 - **Double audit**: what a platform administrator does in an organization they do not work in
   (`OrganizationAccess.Platform`; where they work they are a member) is audited there and, after its save, in the
@@ -233,7 +233,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - The master's pointers (participations, written by `GuestsAdmitted` through the outbox; the news index) are written so that a lost write only
   hides something until the start (or the next change) repairs it, never shows what should not be seen. A start whose
   first organization's database is down still starts: the administrator, demo data and the news index are seeded by
-  the next start (`DatabaseInitializer.AttemptAsync`); the news index keeps the entries of an organization it could
+  the next start (`DatabaseInitializer.TryInitializeAsync`); the news index keeps the entries of an organization it could
   not read.
 - **Creating an organization** = creating a top-level unit (`CreateUnit` → `IOrganizationProvisioning`,
   `OrganizationProvisioning`): the registry row (`Creating`, new secrets), the roles, the database, the migrations as
@@ -309,10 +309,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - Positions (`StaffPosition`, table `staff_positions`) and individual permissions (`UserPermissionOverride`, table
   `permission_overrides`) belong to the member: `Member.SetPositions` / `SetPermissionOverrides`. They refer to roles
   and unit types by identifier only.
-- The organization's side reads the catalogs through `Catalog` (scoped, loaded once per request: `RolesAsync`,
-  `UnitTypesAsync`, `OrganizationTypeIdsAsync`, `RoleIdsGrantingAsync`) and people's positions through
-  `PositionDirectory` (`PrimaryAsync`, `AllAsync`, `LookupAsync` for people pickers). Who holds a permission:
-  `db.MembersWithAsync(catalog, permission)`.
+- The organization's side reads the catalogs through `Catalog` (scoped, loaded once per request: `GetRolesAsync`,
+  `GetUnitTypesAsync`, `GetOrganizationTypeIdsAsync`, `GetRoleIdsGrantingAsync`) and people's positions through
+  `PositionDirectory` (`GetPrimaryAsync`, `GetAllAsync`, `FindAsync` for people pickers). Who holds a permission:
+  `db.GetMembersWithAsync(catalog, permission)`.
 - A slice that changes both databases saves them one after another (no transaction spans both): the master first when
   an account is created (the member must exist), the organization first otherwise. `IAuditLogger.Add` keeps the entry
   until the next save of either database (`PendingAudit`), so an organization's action is audited in its database and
@@ -425,7 +425,7 @@ e-mail is configured.
   `.thumb.avif`). Served by `GET /media/{id}` and `/media/{id}/thumb` to signed-in users, `immutable` cache: avatars
   and chat photos to everyone, a news image to its uploader until an article uses it, then to whoever may read that
   article (`MediaFile.OrganizationId` names the organization, `INewsImageAccess` checks it there; older images without
-  one stay open). `NewsDesk.SyncImagesAsync` attaches only the author's own unattached images.
+  one stay open). `NewsService.SyncImagesAsync` attaches only the author's own unattached images.
   `MediaLibrary.SaveChangesAsync` deletes files of removed images only after the database save. `MediaCleanupService`
   removes unattached images after a day, image files without a row and stale `*.tmp` files of interrupted writes
   (both storages write through a temporary name); deleting an organization deletes its news images.
@@ -441,7 +441,7 @@ e-mail is configured.
 - **News body** is HTML from the Tiptap editor (`features/news/components/RichTextEditor.tsx`, `@tiptap/react`; images
   are uploaded at once through `POST /api/v1/media`). The server sanitizes it (`IRichTextSanitizer`, allow-list; images
   must be `/media/…`) and the client inserts only that HTML (`ArticleBody`). Older articles keep
-  `NewsBodyFormat.Markdown` until edited. `NewsDesk.SyncImagesAsync` attaches the images an article uses and removes
+  `NewsBodyFormat.Markdown` until edited. `NewsService.SyncImagesAsync` attaches the images an article uses and removes
   the dropped ones. Galleries are `<div data-type="gallery">` of thumbnails with `data-full`; `ArticleBody` opens them
   in a full-screen viewer.
 - **Discussion** (Reddit-like): a comment answers the article or any comment; `NewsComment` keeps `ParentId`, `RootId`
@@ -465,10 +465,10 @@ e-mail is configured.
   token subject) with the full `ChatMessageDto`; the members are read from the database for every change, never from
   SignalR groups. Hub JSON uses the API conventions (enums as names). With several servers add a SignalR backplane
   (Redis).
-- **Chats** (`ODC.Modules.Communication/Chats` slices + `ChatRoom`, client `features/chats`): one-to-one (`Chat.DirectKey`, unique per pair) and group chats (owner
+- **Chats** (`ODC.Modules.Communication/Chats` slices + `ChatService`, client `features/chats`): one-to-one (`Chat.DirectKey`, unique per pair) and group chats (owner
   removes people, anyone renames/adds/leaves; the last member leaving deletes the chat with its files). Every message
   takes the next `Chat.LastSequence` (xmin concurrency; a lost race shows either as the chat's version or as the unique
-  index `ix_chat_messages_chat_id_sequence`, and `ChatRoom.NumberTaken` retries both), so numbers have no gaps: the client detects a gap in a
+  index `ix_chat_messages_chat_id_sequence`, and `ChatService.IsNumberTaken` retries both), so numbers have no gaps: the client detects a gap in a
   live message and fetches `?after=`; members keep `LastReadSequence` (unread = newer text messages of others).
   Deleting works like Telegram: an own message for everyone (`DeleteChatMessage`, placeholder) or any message for oneself
   (`HideChatMessage` → `HiddenChatMessage`; the reader gets an empty `IsHidden` placeholder, so numbering keeps no gaps,
@@ -484,7 +484,7 @@ e-mail is configured.
   are served by `GET /api/v1/chats/{id}/attachments/{attachmentId}` to members only, as downloads. The client keeps
   each open conversation in the query cache (`threadQuery`, merged by `mergeMessages`), and `ChatSync` (mounted in the
   shell for users with `chats.use`) applies live events everywhere, including the unread badge of the menu.
-- **Requests** (`Ticket`, `ODC.Modules.Communication/Tickets` slices + `TicketDesk`, client `features/tickets`, routes `/requests`, `/requests/new`, `/requests/:id`,
+- **Requests** (`Ticket`, `ODC.Modules.Communication/Tickets` slices + `TicketService`, client `features/tickets`, routes `/requests`, `/requests/new`, `/requests/:id`,
   `/admin/requests`; API `/api/v1/tickets`): every user submits requests and writes in their own; `tickets.manage`
   (cabinet-wide, module `Tickets`) sees all, answers, assigns (`PermissionHolders.UsersWith` lists the handlers; a
   system administrator always holds every permission), changes state/category/priority. `Ticket.Comment` makes the
@@ -632,6 +632,12 @@ Serilog (`Hosting/LoggingExtensions.cs`, `LoggingOptions`): console, daily rolli
 else the master; auto-created, 90-day retention). No e-mail addresses in logs. One line per request (`UseRequestLogging`): pages and
 API at Information, static files, images and the SignalR connection at Debug, >3 s Warning, failures Error. Levels in
 `Serilog:MinimumLevel`. Use `[LoggerMessage]` partial methods for new log statements.
+Every command and query also goes through `LoggingDecorator` (category `ODC.Platform.Messaging`): a scope with
+`Request`, `RequestKind`, `UserId` and `Organization` for everything logged inside it, the request's safe values at Debug
+(`RequestValues`: identifiers, enums, numbers, flags, moments and list sizes — never text, which may hold a password, a
+code or personal data), then the outcome: a command at Information, a query at Debug, a failed result with its error
+type and code (a refusal, a limit or an unavailable service as a warning), anything over a second as a warning, an
+exception by its type (the exception handler logs it once). Domain event handlers are logged at Debug.
 
 ## Gotchas learned the hard way
 

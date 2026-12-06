@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Tickets.Persistence;
+using ODC.Modules.Communication.Tickets.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -19,7 +20,7 @@ internal sealed class ClassifyTicketHandler(MasterDbContext db) : IRequestHandle
         var ticket = await db.Tickets.FirstOrDefaultAsync(t => t.Id == request.Id, cancellationToken);
         if (ticket is null)
         {
-            return TicketDesk.NotFound();
+            return TicketService.NotFound();
         }
 
         try

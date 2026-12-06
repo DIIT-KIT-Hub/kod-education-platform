@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Tickets.Persistence;
+using ODC.Modules.Communication.Tickets.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
@@ -15,7 +16,7 @@ namespace ODC.Modules.Communication.Tickets.Commands.CommentOnTicket;
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared request rules.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class CommentOnTicketHandler(MasterDbContext db, ICurrentUser currentUser, TicketDesk desk, TimeProvider timeProvider)
+internal sealed class CommentOnTicketHandler(MasterDbContext db, ICurrentUser currentUser, TicketService desk, TimeProvider timeProvider)
     : IRequestHandler<CommentOnTicketCommand, Result>
 {
     /// <summary>
@@ -29,13 +30,13 @@ internal sealed class CommentOnTicketHandler(MasterDbContext db, ICurrentUser cu
         ArgumentNullException.ThrowIfNull(request);
         if (currentUser.Id is not { } me)
         {
-            return TicketDesk.NotFound();
+            return TicketService.NotFound();
         }
 
-        var ticket = await desk.VisibleAsync(request.Id, me, cancellationToken);
+        var ticket = await desk.GetVisibleAsync(request.Id, me, cancellationToken);
         if (ticket is null)
         {
-            return TicketDesk.NotFound();
+            return TicketService.NotFound();
         }
 
         if (!ticket.IsOpen)
@@ -46,14 +47,14 @@ internal sealed class CommentOnTicketHandler(MasterDbContext db, ICurrentUser cu
         var stored = new List<string>();
         try
         {
-            var attachments = await desk.StoreAsync(request.Files, stored, cancellationToken);
+            var attachments = await desk.SaveAttachmentsAsync(request.Files, stored, cancellationToken);
             if (!attachments.IsSuccess)
             {
-                await desk.DeleteAsync(stored, cancellationToken);
+                await desk.DeleteAttachmentsAsync(stored, cancellationToken);
                 return attachments.Error;
             }
 
-            var name = await desk.NameOfAsync(me, cancellationToken);
+            var name = await desk.GetNameAsync(me, cancellationToken);
             for (var attempt = 1; ; attempt++)
             {
                 db.TicketMessages.AddRange(ticket.Comment(me, name, desk.IsHandler, request.Body, attachments.Value, timeProvider.GetUtcNow()));
@@ -67,23 +68,23 @@ internal sealed class CommentOnTicketHandler(MasterDbContext db, ICurrentUser cu
                     // The other side answered or a handler changed the request meanwhile (its row version): the
                     // message goes on top of the newest state, with the automatic changes worked out again.
                     db.DiscardChanges();
-                    ticket = await desk.VisibleAsync(request.Id, me, cancellationToken);
+                    ticket = await desk.GetVisibleAsync(request.Id, me, cancellationToken);
                     if (ticket is not { IsOpen: true })
                     {
-                        await desk.DeleteAsync(stored, CancellationToken.None);
-                        return ticket is null ? TicketDesk.NotFound() : Error.Validation(Texts.T("Звернення закрито: відповісти на нього не можна."));
+                        await desk.DeleteAttachmentsAsync(stored, CancellationToken.None);
+                        return ticket is null ? TicketService.NotFound() : Error.Validation(Texts.T("Звернення закрито: відповісти на нього не можна."));
                     }
                 }
             }
         }
         catch (DomainException exception)
         {
-            await desk.DeleteAsync(stored, cancellationToken);
+            await desk.DeleteAttachmentsAsync(stored, cancellationToken);
             return Error.Validation(exception.Message);
         }
         catch
         {
-            await desk.DeleteAsync(stored, CancellationToken.None);
+            await desk.DeleteAttachmentsAsync(stored, CancellationToken.None);
             throw;
         }
     }

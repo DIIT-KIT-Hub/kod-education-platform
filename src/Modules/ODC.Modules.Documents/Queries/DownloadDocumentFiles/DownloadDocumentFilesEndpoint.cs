@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Documents.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -15,11 +16,11 @@ internal sealed class DownloadDocumentFilesEndpoint : IEndpoint
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder api)
     {
-        var documents = DocumentDesk.MapDocuments(api);
-        documents.MapGet("{id:guid}/file", FileAsync).Produces(StatusCodes.Status200OK, contentType: "application/octet-stream");
-        documents.MapGet("{id:guid}/signatures/{signatureId:guid}/file", SignatureAsync).Produces(StatusCodes.Status200OK, contentType: "application/octet-stream");
-        documents.MapGet("{id:guid}/annulled-signatures/{signatureId:guid}/file", AnnulledSignatureAsync).Produces(StatusCodes.Status200OK, contentType: "application/octet-stream");
-        documents.MapGet("{id:guid}/annulled-signatures/{signatureId:guid}/document", AnnulledVersionAsync).Produces(StatusCodes.Status200OK, contentType: "application/octet-stream");
+        var documents = DocumentService.MapDocuments(api);
+        documents.MapGet("{id:guid}/file", DownloadFileAsync).Produces(StatusCodes.Status200OK, contentType: "application/octet-stream");
+        documents.MapGet("{id:guid}/signatures/{signatureId:guid}/file", DownloadSignatureAsync).Produces(StatusCodes.Status200OK, contentType: "application/octet-stream");
+        documents.MapGet("{id:guid}/annulled-signatures/{signatureId:guid}/file", DownloadAnnulledSignatureAsync).Produces(StatusCodes.Status200OK, contentType: "application/octet-stream");
+        documents.MapGet("{id:guid}/annulled-signatures/{signatureId:guid}/document", DownloadAnnulledVersionAsync).Produces(StatusCodes.Status200OK, contentType: "application/octet-stream");
     }
 
     /// <summary>
@@ -30,7 +31,7 @@ internal sealed class DownloadDocumentFilesEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The signature file.</returns>
-    private static async Task<Results<FileStreamHttpResult, ProblemHttpResult>> AnnulledSignatureAsync(
+    private static async Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadAnnulledSignatureAsync(
         Guid id,
         Guid signatureId,
         IRequestHandler<GetAnnulledSignatureFileQuery, Result<DownloadableFile>> handler,
@@ -45,7 +46,7 @@ internal sealed class DownloadDocumentFilesEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The document version.</returns>
-    private static async Task<Results<FileStreamHttpResult, ProblemHttpResult>> AnnulledVersionAsync(
+    private static async Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadAnnulledVersionAsync(
         Guid id,
         Guid signatureId,
         IRequestHandler<GetAnnulledSignatureFileQuery, Result<DownloadableFile>> handler,
@@ -59,7 +60,7 @@ internal sealed class DownloadDocumentFilesEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The file.</returns>
-    private static async Task<Results<FileStreamHttpResult, ProblemHttpResult>> FileAsync(Guid id, IRequestHandler<GetDocumentFileQuery, Result<DownloadableFile>> handler, CancellationToken cancellationToken)
+    private static async Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadFileAsync(Guid id, IRequestHandler<GetDocumentFileQuery, Result<DownloadableFile>> handler, CancellationToken cancellationToken)
         => (await handler.HandleAsync(new GetDocumentFileQuery(id), cancellationToken)).ToFile();
 
     /// <summary>
@@ -70,7 +71,7 @@ internal sealed class DownloadDocumentFilesEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The signature file.</returns>
-    private static async Task<Results<FileStreamHttpResult, ProblemHttpResult>> SignatureAsync(
+    private static async Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadSignatureAsync(
         Guid id,
         Guid signatureId,
         IRequestHandler<GetSignatureFileQuery, Result<DownloadableFile>> handler,

@@ -1,4 +1,5 @@
 using ODC.Modules.Communication.Chats.Domain;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
 
@@ -8,7 +9,7 @@ namespace ODC.Modules.Communication.Chats.Commands.RenameChat;
 /// Handles the request.
 /// </summary>
 /// <param name="room">The shared chat rules.</param>
-internal sealed class RenameChatHandler(ChatRoom room) : IRequestHandler<RenameChatCommand, Result>
+internal sealed class RenameChatHandler(ChatService room) : IRequestHandler<RenameChatCommand, Result>
 {
     /// <inheritdoc />
     public async Task<Result> HandleAsync(RenameChatCommand request, CancellationToken cancellationToken)
@@ -16,13 +17,13 @@ internal sealed class RenameChatHandler(ChatRoom room) : IRequestHandler<RenameC
         ArgumentNullException.ThrowIfNull(request);
         var chatId = request.ChatId;
         var title = request.Title;
-        Task<ChatRoom.ChatChange?> Rename(Chat chat, Guid actor)
+        Task<ChatService.ChatChange?> RenameChatAsync(Chat chat, Guid actor)
         {
             chat.Rename(title);
-            return Task.FromResult<ChatRoom.ChatChange?>(new ChatRoom.ChatChange(ChatEvent.Renamed, chat.Title, []));
+            return Task.FromResult<ChatService.ChatChange?>(new ChatService.ChatChange(ChatEvent.Renamed, chat.Title, []));
         }
 
-        var result = await room.ChangeAsync(chatId, Rename, cancellationToken);
+        var result = await room.UpdateChatAsync(chatId, RenameChatAsync, cancellationToken);
         return result.IsSuccess ? Result.Success() : result.Error;
     }
 }

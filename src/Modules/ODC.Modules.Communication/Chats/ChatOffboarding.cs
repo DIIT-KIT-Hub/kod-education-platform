@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Persistence;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Users;
@@ -14,7 +15,7 @@ namespace ODC.Modules.Communication.Chats;
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="room">The shared chat rules.</param>
-internal sealed class ChatOffboarding(OrganizationDbContext db, ChatRoom room) : IDomainEventHandler<LeftOrganization>
+internal sealed class ChatOffboarding(OrganizationDbContext db, ChatService room) : IDomainEventHandler<LeftOrganization>
 {
     /// <inheritdoc />
     public async Task HandleAsync(LeftOrganization domainEvent, CancellationToken cancellationToken)
@@ -28,20 +29,20 @@ internal sealed class ChatOffboarding(OrganizationDbContext db, ChatRoom room) :
 
         foreach (var chatId in chats)
         {
-            var members = await room.MemberIdsAsync(chatId, cancellationToken);
+            var members = await room.GetMemberIdsAsync(chatId, cancellationToken);
             if (members.Count == 1)
             {
-                await room.RemoveChatAsync(await db.Chats.FirstAsync(c => c.Id == chatId, cancellationToken), [person], cancellationToken);
+                await room.DeleteChatAsync(await db.Chats.FirstAsync(c => c.Id == chatId, cancellationToken), [person], cancellationToken);
                 continue;
             }
 
-            await room.ChangeAsAsync(
+            await room.UpdateChatAsAsync(
                 chatId,
                 person,
                 static (chat, actor) =>
                 {
                     chat.RemoveMember(actor, actor);
-                    return Task.FromResult<ChatRoom.ChatChange?>(new ChatRoom.ChatChange(ChatEvent.MemberLeft, null, [actor]));
+                    return Task.FromResult<ChatService.ChatChange?>(new ChatService.ChatChange(ChatEvent.MemberLeft, null, [actor]));
                 },
                 cancellationToken);
         }

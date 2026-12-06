@@ -38,7 +38,7 @@ public sealed class OrganizationRegistry(IServiceScopeFactory scopes, TimeProvid
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The organizations.</returns>
-    public async Task<IReadOnlyList<Organization>> AllAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Organization>> GetAllAsync(CancellationToken cancellationToken)
     {
         if (_snapshot is { } cached && timeProvider.GetUtcNow() < cached.Expires)
         {
@@ -81,7 +81,7 @@ public sealed class OrganizationRegistry(IServiceScopeFactory scopes, TimeProvid
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The organization, or null.</returns>
     public async Task<Organization?> FindByCodeAsync(string code, CancellationToken cancellationToken)
-        => (await AllAsync(cancellationToken)).FirstOrDefault(o => string.Equals(o.Code, code, StringComparison.OrdinalIgnoreCase));
+        => (await GetAllAsync(cancellationToken)).FirstOrDefault(o => string.Equals(o.Code, code, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Finds an organization by identifier.
@@ -90,7 +90,7 @@ public sealed class OrganizationRegistry(IServiceScopeFactory scopes, TimeProvid
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The organization, or null.</returns>
     public async Task<Organization?> FindAsync(Guid id, CancellationToken cancellationToken)
-        => (await AllAsync(cancellationToken)).FirstOrDefault(o => o.Id == id);
+        => (await GetAllAsync(cancellationToken)).FirstOrDefault(o => o.Id == id);
 
     /// <inheritdoc />
     public void Dispose() => _gate.Dispose();

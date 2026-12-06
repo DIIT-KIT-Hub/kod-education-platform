@@ -26,7 +26,7 @@ namespace ODC.IntegrationTests.Hosting;
 /// user secrets of ODC.Web (<c>ConnectionStrings:Database</c>); only the database name is replaced, so the developer's data
 /// is never touched. Without either the tests skip. The servers of the certification authorities the signing relay talks
 /// to are a fake (<see cref="CaServers"/>). The collection's host runs in Development; a test may start another one in
-/// Production (<see cref="InProduction"/>) with its own databases and the settings a production start requires.
+/// Production (<see cref="InProductionAsync"/>) with its own databases and the settings a production start requires.
 /// </summary>
 public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifetime
 {
@@ -156,7 +156,7 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
     /// keys encrypted with a certificate. Dispose it at the end of the test (it drops its databases).
     /// </summary>
     /// <returns>The started host.</returns>
-    public static async Task<OdcApplication> InProduction()
+    public static async Task<OdcApplication> InProductionAsync()
     {
         var production = new OdcApplication(Environments.Production);
         production.RequireServer();

@@ -1,5 +1,6 @@
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Persistence;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -13,7 +14,7 @@ namespace ODC.Modules.Communication.Chats.Commands.CreateGroupChat;
 /// <param name="events">Delivers changes to the members' pages.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="room">The shared chat rules.</param>
-internal sealed class CreateGroupChatHandler(OrganizationDbContext db, IChatEvents events, TimeProvider timeProvider, ChatRoom room) : IRequestHandler<CreateGroupChatCommand, Result<Guid>>
+internal sealed class CreateGroupChatHandler(OrganizationDbContext db, IChatEvents events, TimeProvider timeProvider, ChatService room) : IRequestHandler<CreateGroupChatCommand, Result<Guid>>
 {
     /// <inheritdoc />
     public async Task<Result<Guid>> HandleAsync(CreateGroupChatCommand request, CancellationToken cancellationToken)

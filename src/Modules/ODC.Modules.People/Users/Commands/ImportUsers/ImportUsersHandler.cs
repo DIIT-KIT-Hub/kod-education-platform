@@ -133,12 +133,12 @@ internal sealed class ImportUsersHandler(
         var existing = await db.Users
             .Where(u => emails.Contains(u.NormalizedEmail!))
             .ToDictionaryAsync(static u => u.Email!, StringComparer.OrdinalIgnoreCase, cancellationToken);
-        var existingUnits = await directory.PositionUnitsAsync([.. existing.Values.Select(static u => u.Id)], cancellationToken);
-        var elsewhere = await directory.AccountsElsewhereAsync([.. existing.Values.Select(static u => u.Id)], scope, cancellationToken);
+        var existingUnits = await directory.GetPositionUnitsAsync([.. existing.Values.Select(static u => u.Id)], cancellationToken);
+        var elsewhere = await directory.GetAccountsElsewhereAsync([.. existing.Values.Select(static u => u.Id)], scope, cancellationToken);
 
         // An account that works elsewhere is refused below unless the importer administers every organization (and so
         // holds every permission): the permissions here are what the check needs, read in one go for all rows.
-        var permissionsOf = await directory.PermissionsHereAsync([.. existing.Values.Select(static u => u.Id)], cancellationToken);
+        var permissionsOf = await directory.GetPermissionsHereAsync([.. existing.Values.Select(static u => u.Id)], cancellationToken);
 
         foreach (var plan in plans)
         {
@@ -263,7 +263,7 @@ internal sealed class ImportUsersHandler(
             audit.Add(AuditActions.UsersImported, null, null, $"Імпорт «{file.FileName}»: створено {toCreate}, оновлено {toUpdate}", AuditTrail.Organization);
             foreach (var (user, positions) in assigned)
             {
-                (await directory.MemberOfAsync(user, cancellationToken)).SetPositions(positions.Select(static p => (p.UnitId, p.RoleId, p.Title, p.IsPrimary)));
+                (await directory.GetMemberAsync(user, cancellationToken)).SetPositions(positions.Select(static p => (p.UnitId, p.RoleId, p.Title, p.IsPrimary)));
             }
 
             await directory.SaveMembersAsync(cancellationToken);

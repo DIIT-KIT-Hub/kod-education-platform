@@ -15,7 +15,7 @@ using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Media;
 using ODC.SharedKernel.Models;
 
-namespace ODC.Modules.Communication.News;
+namespace ODC.Modules.Communication.News.Services;
 
 /// <summary>
 /// What the news slices share: the <c>news.manage</c> scope (an organization's managers edit its news, a cabinet-wide
@@ -28,7 +28,7 @@ namespace ODC.Modules.Communication.News;
 /// <param name="media">The image library.</param>
 /// <param name="general">The index of the news of the whole cabinet.</param>
 /// <param name="organization">The organization of the request (whose database holds the articles).</param>
-internal sealed class NewsDesk(OrganizationDbContext db, Catalog catalog, IAccessScope accessScope, IMarkdownRenderer markdown, MediaLibrary media, GeneralNews general, OrganizationContext organization)
+internal sealed class NewsService(OrganizationDbContext db, Catalog catalog, IAccessScope accessScope, IMarkdownRenderer markdown, MediaLibrary media, GeneralNews general, OrganizationContext organization)
 {
     /// <summary>
     /// The error shown when an article belongs to an organization the current user does not manage the news of.
@@ -64,7 +64,7 @@ internal sealed class NewsDesk(OrganizationDbContext db, Catalog catalog, IAcces
     /// <param name="articles">The query.</param>
     /// <param name="scope">The <c>news.manage</c> scope.</param>
     /// <returns>The restricted query.</returns>
-    public static IQueryable<NewsArticle> Manageable(IQueryable<NewsArticle> articles, AdministrationScope scope)
+    public static IQueryable<NewsArticle> FilterManageable(IQueryable<NewsArticle> articles, AdministrationScope scope)
     {
         if (scope.Units is not { } scoped)
         {
@@ -83,14 +83,14 @@ internal sealed class NewsDesk(OrganizationDbContext db, Catalog catalog, IAcces
     /// <param name="deleted">Whether it was deleted.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    public Task IndexAsync(NewsArticle article, bool deleted, CancellationToken cancellationToken) => general.SyncAsync(article, deleted, cancellationToken);
+    public Task UpdateIndexAsync(NewsArticle article, bool deleted, CancellationToken cancellationToken) => general.SyncAsync(article, deleted, cancellationToken);
 
     /// <summary>
     /// Returns where <c>news.manage</c> of the current user applies.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The scope.</returns>
-    public Task<AdministrationScope> ManageScopeAsync(CancellationToken cancellationToken)
+    public Task<AdministrationScope> GetManageScopeAsync(CancellationToken cancellationToken)
         => accessScope.GetAdministrationScopeAsync(Permissions.News.Manage, cancellationToken);
 
     /// <summary>
@@ -108,7 +108,7 @@ internal sealed class NewsDesk(OrganizationDbContext db, Catalog catalog, IAcces
             return scope.IsCabinetWide ? null : Error.Forbidden(Texts.T("Новини для всього кабінету публікує лише адміністратор усіх організацій. Оберіть свою організацію."));
         }
 
-        var organizationTypes = await catalog.OrganizationTypeIdsAsync(cancellationToken);
+        var organizationTypes = await catalog.GetOrganizationTypeIdsAsync(cancellationToken);
         if (!await db.OrganizationUnits.AnyAsync(u => u.Id == id && organizationTypes.Contains(u.TypeId), cancellationToken))
         {
             return Error.Validation(Texts.T("Оберіть організацію новини."));
@@ -126,7 +126,7 @@ internal sealed class NewsDesk(OrganizationDbContext db, Catalog catalog, IAcces
     /// <param name="me">The current user.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>An error when the image is invalid; otherwise <see langword="null"/>.</returns>
-    public async Task<Error?> ApplyCoverAsync(NewsArticle article, SaveNewsCommand command, Guid me, CancellationToken cancellationToken)
+    public async Task<Error?> SetCoverAsync(NewsArticle article, SaveNewsCommand command, Guid me, CancellationToken cancellationToken)
     {
         if (command.CoverImage is { } image)
         {
@@ -187,7 +187,7 @@ internal sealed class NewsDesk(OrganizationDbContext db, Catalog catalog, IAcces
     /// <param name="title">The title.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The unique slug.</returns>
-    public async Task<string> UniqueSlugAsync(string title, CancellationToken cancellationToken)
+    public async Task<string> CreateUniqueSlugAsync(string title, CancellationToken cancellationToken)
     {
         var baseSlug = Slug.From(title ?? string.Empty, 120);
         var slug = baseSlug;
@@ -206,7 +206,7 @@ internal sealed class NewsDesk(OrganizationDbContext db, Catalog catalog, IAcces
     /// <param name="canManage">Whether the current user may edit the article.</param>
     /// <param name="viewCount">How many readers opened the article.</param>
     /// <returns>The DTO.</returns>
-    public NewsArticleDto ToDto(NewsArticle article, bool canManage, int viewCount) => new(
+    public NewsArticleDto MapToDto(NewsArticle article, bool canManage, int viewCount) => new(
         article.Id,
         article.Slug,
         article.Title,

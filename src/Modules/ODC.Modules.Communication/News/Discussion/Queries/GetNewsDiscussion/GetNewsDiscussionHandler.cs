@@ -25,7 +25,7 @@ internal sealed class GetNewsDiscussionHandler(OrganizationDbContext db, ICurren
     {
         ArgumentNullException.ThrowIfNull(request);
         var articleId = request.ArticleId;
-        var rights = await access.OfAsync(articleId, cancellationToken);
+        var rights = await access.GetRightsAsync(articleId, cancellationToken);
         if (rights is null)
         {
             return DiscussionAccess.ArticleNotFound();

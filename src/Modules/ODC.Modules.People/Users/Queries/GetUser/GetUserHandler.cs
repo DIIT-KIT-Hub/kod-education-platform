@@ -39,7 +39,7 @@ internal sealed class GetUserHandler(
         ArgumentNullException.ThrowIfNull(request);
         var id = request.Id;
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
-        var positions = await directory.AllAsync(id, cancellationToken);
+        var positions = await directory.GetAllAsync(id, cancellationToken);
         var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.View, cancellationToken);
         if (user is null || !scope.Overlaps(positions.Select(static p => p.UnitId)))
         {

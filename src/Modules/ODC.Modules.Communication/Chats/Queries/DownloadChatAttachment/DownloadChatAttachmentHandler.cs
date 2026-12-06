@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Persistence;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -15,7 +16,7 @@ namespace ODC.Modules.Communication.Chats.Queries.DownloadChatAttachment;
 /// <param name="db">The database context.</param>
 /// <param name="files">The private file storage.</param>
 /// <param name="room">The shared chat rules.</param>
-internal sealed class DownloadChatAttachmentHandler(OrganizationDbContext db, IFileStorage files, ChatRoom room) : IRequestHandler<DownloadChatAttachmentQuery, Result<DownloadableFile>>
+internal sealed class DownloadChatAttachmentHandler(OrganizationDbContext db, IFileStorage files, ChatService room) : IRequestHandler<DownloadChatAttachmentQuery, Result<DownloadableFile>>
 {
     /// <inheritdoc />
     public async Task<Result<DownloadableFile>> HandleAsync(DownloadChatAttachmentQuery request, CancellationToken cancellationToken)
@@ -26,7 +27,7 @@ internal sealed class DownloadChatAttachmentHandler(OrganizationDbContext db, IF
         var thumbnail = request.Thumbnail;
         if (room.Me is not { } me)
         {
-            return ChatRoom.NotFound();
+            return ChatService.NotFound();
         }
 
         var attachment = await db.ChatAttachments

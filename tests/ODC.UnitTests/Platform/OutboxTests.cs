@@ -307,7 +307,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
     {
         await using var scope = Provider.CreateAsyncScope();
         var dispatcher = new OutboxDispatcher(Provider.GetRequiredService<IServiceScopeFactory>(), null!, null!, null!, new OutboxStatus(), _time, NullLogger<OutboxDispatcher>.Instance);
-        return await dispatcher.RoundAsync(scope.ServiceProvider, scope.ServiceProvider.GetRequiredService<MasterDbContext>(), Token);
+        return await dispatcher.DispatchRoundAsync(scope.ServiceProvider, scope.ServiceProvider.GetRequiredService<MasterDbContext>(), Token);
     }
 
     /// <summary>

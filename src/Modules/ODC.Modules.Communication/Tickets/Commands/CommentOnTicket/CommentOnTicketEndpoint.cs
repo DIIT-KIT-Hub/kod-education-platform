@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using ODC.Modules.Communication.Tickets.Dtos;
+using ODC.Modules.Communication.Tickets.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -15,7 +16,7 @@ internal sealed class CommentOnTicketEndpoint : IEndpoint
 {
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder api)
-        => TicketDesk.MapTickets(api).MapPost("{id:guid}/messages", HandleAsync).WithMetadata(new RequestSizeLimitAttribute(FileRules.MaxChatMessageSize + (1024 * 1024)));
+        => TicketService.MapTickets(api).MapPost("{id:guid}/messages", HandleAsync).WithMetadata(new RequestSizeLimitAttribute(FileRules.MaxChatMessageSize + (1024 * 1024)));
 
     /// <summary>
     /// Writes a message in a request (multipart: the text and up to ten files).
@@ -32,5 +33,5 @@ internal sealed class CommentOnTicketEndpoint : IEndpoint
         IFormFileCollection? files,
         IRequestHandler<CommentOnTicketCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await FormFiles.WithUploadsAsync(files, uploads => handler.HandleAsync(new CommentOnTicketCommand(id, form.Body, uploads), cancellationToken))).ToNoContent();
+        => (await FormFiles.RunWithUploadsAsync(files, uploads => handler.HandleAsync(new CommentOnTicketCommand(id, form.Body, uploads), cancellationToken))).ToNoContent();
 }

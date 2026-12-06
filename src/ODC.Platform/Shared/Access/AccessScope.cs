@@ -134,7 +134,7 @@ internal sealed class AccessScope(OrganizationDbContext db, Catalog catalog, ICu
             .Where(p => p.UserId == userId)
             .Select(static p => new { p.OrganizationUnitId, p.RoleId })
             .ToListAsync(cancellationToken);
-        var roles = await catalog.RolesAsync(cancellationToken);
+        var roles = await catalog.GetRolesAsync(cancellationToken);
 
         var granted = await db.UserPermissionOverrides
             .AsNoTracking()

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Persistence;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -15,7 +16,7 @@ namespace ODC.Modules.Communication.Chats.Commands.ReactToChatMessage;
 /// <param name="db">The database context.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="room">The shared chat rules.</param>
-internal sealed class ReactToChatMessageHandler(OrganizationDbContext db, TimeProvider timeProvider, ChatRoom room) : IRequestHandler<ReactToChatMessageCommand, Result<ChatMessageDto>>
+internal sealed class ReactToChatMessageHandler(OrganizationDbContext db, TimeProvider timeProvider, ChatService room) : IRequestHandler<ReactToChatMessageCommand, Result<ChatMessageDto>>
 {
     /// <inheritdoc />
     public async Task<Result<ChatMessageDto>> HandleAsync(ReactToChatMessageCommand request, CancellationToken cancellationToken)
@@ -24,9 +25,9 @@ internal sealed class ReactToChatMessageHandler(OrganizationDbContext db, TimePr
         var chatId = request.ChatId;
         var messageId = request.MessageId;
         var kind = request.Kind;
-        if (room.Me is not { } me || !(await room.MemberIdsAsync(chatId, cancellationToken)).Contains(me))
+        if (room.Me is not { } me || !(await room.GetMemberIdsAsync(chatId, cancellationToken)).Contains(me))
         {
-            return ChatRoom.NotFound();
+            return ChatService.NotFound();
         }
 
         if (!Enum.IsDefined(kind)
@@ -59,6 +60,6 @@ internal sealed class ReactToChatMessageHandler(OrganizationDbContext db, TimePr
             db.DiscardChanges();
         }
 
-        return await room.PublishChangedAsync(chatId, messageId, cancellationToken);
+        return await room.PublishChangedMessageAsync(chatId, messageId, cancellationToken);
     }
 }

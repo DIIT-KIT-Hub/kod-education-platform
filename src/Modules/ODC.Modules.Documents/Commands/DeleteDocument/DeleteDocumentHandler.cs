@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Domain;
 using ODC.Modules.Documents.Persistence;
+using ODC.Modules.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -21,7 +22,7 @@ namespace ODC.Modules.Documents.Commands.DeleteDocument;
 /// <param name="desk">The shared document rules.</param>
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="audit">The audit logger.</param>
-internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentDesk desk, IFileStorage fileStorage, IAuditLogger audit)
+internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, IFileStorage fileStorage, IAuditLogger audit)
     : IRequestHandler<DeleteDocumentCommand, Result>
 {
     /// <inheritdoc />
@@ -41,7 +42,7 @@ internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUs
             .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
         if (document is null || !await desk.IsVisibleAsync(id, cancellationToken))
         {
-            return DocumentDesk.NotFound();
+            return DocumentService.NotFound();
         }
 
         if (document.AuthorId != me && !currentUser.Has(Permissions.Documents.Manage))
@@ -49,7 +50,7 @@ internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUs
             return Error.Forbidden();
         }
 
-        var result = await DomainErrors.GuardAsync(async () =>
+        var result = await DomainErrors.RunGuardedAsync(async () =>
         {
             document.EnsureCanBeDeleted();
             db.Documents.Remove(document);

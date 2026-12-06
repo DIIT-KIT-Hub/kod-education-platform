@@ -6,7 +6,7 @@ using ODC.Platform.Infrastructure.Persistence;
 namespace ODC.IntegrationTests.Platform;
 
 /// <summary>
-/// The cabinet started in Production (<see cref="OdcApplication.InProduction"/>: databases of its own, the settings a
+/// The cabinet started in Production (<see cref="OdcApplication.InProductionAsync"/>: databases of its own, the settings a
 /// production start requires): it starts, sends HSTS for its public name, answers only for its own host, keeps the
 /// OpenAPI document to Development, seeds no demo accounts and encrypts its Data Protection keys with the certificate.
 /// </summary>
@@ -18,7 +18,7 @@ public sealed class ProductionTests(OdcApplication app)
     public async Task A_production_start_serves_the_site_by_the_production_rules()
     {
         app.RequireServer();
-        await using var production = await OdcApplication.InProduction();
+        await using var production = await OdcApplication.InProductionAsync();
         var token = TestContext.Current.CancellationToken;
         using var client = production.CreateApiClient();
 

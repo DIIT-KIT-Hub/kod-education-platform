@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -14,9 +15,9 @@ internal sealed class DownloadChatAttachmentEndpoint : IEndpoint
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder api)
     {
-        var chats = ChatRoom.MapChats(api);
-        chats.MapGet("{id:guid}/attachments/{attachmentId:guid}", AttachmentAsync).Produces(StatusCodes.Status200OK, contentType: "application/octet-stream");
-        chats.MapGet("{id:guid}/attachments/{attachmentId:guid}/thumb", ThumbnailAsync).Produces(StatusCodes.Status200OK, contentType: "image/avif");
+        var chats = ChatService.MapChats(api);
+        chats.MapGet("{id:guid}/attachments/{attachmentId:guid}", DownloadAttachmentAsync).Produces(StatusCodes.Status200OK, contentType: "application/octet-stream");
+        chats.MapGet("{id:guid}/attachments/{attachmentId:guid}/thumb", DownloadThumbnailAsync).Produces(StatusCodes.Status200OK, contentType: "image/avif");
     }
 
     /// <summary>
@@ -28,7 +29,7 @@ internal sealed class DownloadChatAttachmentEndpoint : IEndpoint
     /// <param name="response">The response (cache headers of photos).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The file stream.</returns>
-    private static Task<Results<FileStreamHttpResult, ProblemHttpResult>> AttachmentAsync(Guid id, Guid attachmentId, IRequestHandler<DownloadChatAttachmentQuery, Result<DownloadableFile>> handler, HttpResponse response, CancellationToken cancellationToken)
+    private static Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadAttachmentAsync(Guid id, Guid attachmentId, IRequestHandler<DownloadChatAttachmentQuery, Result<DownloadableFile>> handler, HttpResponse response, CancellationToken cancellationToken)
         => OpenAsync(new DownloadChatAttachmentQuery(id, attachmentId, false), handler, response, cancellationToken);
 
     /// <summary>
@@ -40,7 +41,7 @@ internal sealed class DownloadChatAttachmentEndpoint : IEndpoint
     /// <param name="response">The response (cache headers of photos).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The thumbnail stream.</returns>
-    private static Task<Results<FileStreamHttpResult, ProblemHttpResult>> ThumbnailAsync(Guid id, Guid attachmentId, IRequestHandler<DownloadChatAttachmentQuery, Result<DownloadableFile>> handler, HttpResponse response, CancellationToken cancellationToken)
+    private static Task<Results<FileStreamHttpResult, ProblemHttpResult>> DownloadThumbnailAsync(Guid id, Guid attachmentId, IRequestHandler<DownloadChatAttachmentQuery, Result<DownloadableFile>> handler, HttpResponse response, CancellationToken cancellationToken)
         => OpenAsync(new DownloadChatAttachmentQuery(id, attachmentId, true), handler, response, cancellationToken);
 
     /// <summary>

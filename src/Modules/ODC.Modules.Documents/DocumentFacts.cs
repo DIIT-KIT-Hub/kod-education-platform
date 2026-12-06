@@ -15,7 +15,7 @@ namespace ODC.Modules.Documents;
 internal sealed class DocumentFacts(OrganizationDbContext db) : IDocumentFacts, IOrganizationContent
 {
     /// <inheritdoc />
-    public async Task<DocumentSigningFactsDto?> SigningAsync(Guid documentId, CancellationToken cancellationToken)
+    public async Task<DocumentSigningFactsDto?> GetSigningAsync(Guid documentId, CancellationToken cancellationToken)
     {
         var document = await db.Documents.AsNoTracking().Include(static d => d.Signers).FirstOrDefaultAsync(d => d.Id == documentId, cancellationToken);
         if (document is null)

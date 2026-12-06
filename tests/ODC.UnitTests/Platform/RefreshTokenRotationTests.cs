@@ -199,7 +199,7 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
         Assert.True(await _store.IsAliveAsync(id, _userId, Stamp, CancellationToken.None));
 
         // The password changed in this browser: the family follows the new stamp, the old stamp no longer matches.
-        Assert.NotNull(await _store.RebindAsync(id, _userId, "STAMP-2", CancellationToken.None));
+        Assert.NotNull(await _store.BindToCurrentStampAsync(id, _userId, "STAMP-2", CancellationToken.None));
         Assert.True(await _store.IsAliveAsync(id, _userId, "STAMP-2", CancellationToken.None));
         Assert.False(await _store.IsAliveAsync(id, _userId, Stamp, CancellationToken.None));
         Assert.False(await _store.IsAliveAsync(id, Guid.CreateVersion7(), "STAMP-2", CancellationToken.None));

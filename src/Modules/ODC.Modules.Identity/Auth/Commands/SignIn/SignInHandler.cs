@@ -98,11 +98,11 @@ internal sealed class SignInHandler(
                 return Error.Validation(Texts.T("Обліковий запис заблоковано. Зверніться до адміністратора."));
             }
 
-            await WrongPasswordAsync(user, email, source, "Неправильний пароль (заблокований обліковий запис)", cancellationToken);
+            await CountWrongPasswordAsync(user, email, source, "Неправильний пароль (заблокований обліковий запис)", cancellationToken);
             return Error.Validation(SignInFlow.GenericError);
         }
 
-        await WrongPasswordAsync(user, email, source, user.AwaitsActivation ? "Вхід до облікового запису, що чекає активації" : "Неправильний пароль", cancellationToken);
+        await CountWrongPasswordAsync(user, email, source, user.AwaitsActivation ? "Вхід до облікового запису, що чекає активації" : "Неправильний пароль", cancellationToken);
         return Error.Validation(SignInFlow.GenericError);
     }
 
@@ -115,7 +115,7 @@ internal sealed class SignInHandler(
     /// <param name="details">The audit details.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    private async Task WrongPasswordAsync(User user, string email, string? source, string details, CancellationToken cancellationToken)
+    private async Task CountWrongPasswordAsync(User user, string email, string? source, string details, CancellationToken cancellationToken)
     {
         await audit.WriteAsync(AuditActions.SignInFailed, user.Id, user.FullName, details, cancellationToken);
         if (throttle.RecordPasswordFailure(email, source))

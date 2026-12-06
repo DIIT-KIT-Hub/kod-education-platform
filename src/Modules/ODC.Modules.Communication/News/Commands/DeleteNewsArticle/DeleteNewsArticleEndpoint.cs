@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.News.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -12,7 +13,7 @@ namespace ODC.Modules.Communication.News.Commands.DeleteNewsArticle;
 internal sealed class DeleteNewsArticleEndpoint : IEndpoint
 {
     /// <inheritdoc />
-    public void Map(IEndpointRouteBuilder api) => NewsDesk.MapNews(api).MapDelete("{id:guid}", HandleAsync).RequirePermission(Permissions.News.Manage);
+    public void Map(IEndpointRouteBuilder api) => NewsService.MapNews(api).MapDelete("{id:guid}", HandleAsync).RequirePermission(Permissions.News.Manage);
 
     /// <summary>
     /// Deletes an article.

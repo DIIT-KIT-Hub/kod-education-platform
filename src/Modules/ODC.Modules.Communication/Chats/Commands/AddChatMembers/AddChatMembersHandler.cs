@@ -1,4 +1,5 @@
 using ODC.Modules.Communication.Chats.Domain;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
 
@@ -9,7 +10,7 @@ namespace ODC.Modules.Communication.Chats.Commands.AddChatMembers;
 /// </summary>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="room">The shared chat rules.</param>
-internal sealed class AddChatMembersHandler(TimeProvider timeProvider, ChatRoom room) : IRequestHandler<AddChatMembersCommand, Result>
+internal sealed class AddChatMembersHandler(TimeProvider timeProvider, ChatService room) : IRequestHandler<AddChatMembersCommand, Result>
 {
     /// <inheritdoc />
     public async Task<Result> HandleAsync(AddChatMembersCommand request, CancellationToken cancellationToken)
@@ -24,7 +25,7 @@ internal sealed class AddChatMembersHandler(TimeProvider timeProvider, ChatRoom 
             return invalid;
         }
 
-        async Task<ChatRoom.ChatChange?> Add(Chat chat, Guid actor)
+        async Task<ChatService.ChatChange?> AddMembersAsync(Chat chat, Guid actor)
         {
             var added = chat.AddMembers(userIds, timeProvider.GetUtcNow());
             if (added.Count == 0)
@@ -33,10 +34,10 @@ internal sealed class AddChatMembersHandler(TimeProvider timeProvider, ChatRoom 
             }
 
             await room.AdmitPeopleAsync(added, cancellationToken);
-            return new ChatRoom.ChatChange(ChatEvent.MembersAdded, await room.NamesAsync(added, cancellationToken), []);
+            return new ChatService.ChatChange(ChatEvent.MembersAdded, await room.GetNamesAsync(added, cancellationToken), []);
         }
 
-        var result = await room.ChangeAsync(chatId, Add, cancellationToken);
+        var result = await room.UpdateChatAsync(chatId, AddMembersAsync, cancellationToken);
         return result.IsSuccess ? Result.Success() : result.Error;
     }
 }

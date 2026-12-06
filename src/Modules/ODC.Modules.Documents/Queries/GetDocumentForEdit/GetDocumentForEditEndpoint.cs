@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Documents.Dtos;
+using ODC.Modules.Documents.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.Platform.Messaging;
@@ -17,10 +18,10 @@ internal sealed class GetDocumentForEditEndpoint : IEndpoint
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder api)
     {
-        var documents = DocumentDesk.MapDocuments(api);
+        var documents = DocumentService.MapDocuments(api);
         documents.MapGet("{id:guid}/edit", HandleAsync).RequirePermission(Permissions.Documents.Create);
-        documents.MapGet("author-units", AuthorUnitsAsync).RequirePermission(Permissions.Documents.Create);
-        documents.MapGet("signers", SignersAsync).RequirePermission(Permissions.Documents.Create).RequireRateLimiting(ExternalParticipants.SearchLimit);
+        documents.MapGet("author-units", ListAuthorUnitsAsync).RequirePermission(Permissions.Documents.Create);
+        documents.MapGet("signers", ListSignersAsync).RequirePermission(Permissions.Documents.Create).RequireRateLimiting(ExternalParticipants.SearchLimit);
     }
 
     /// <summary>
@@ -39,7 +40,7 @@ internal sealed class GetDocumentForEditEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The units.</returns>
-    private static async Task<Ok<IReadOnlyList<UnitOptionDto>>> AuthorUnitsAsync(IRequestHandler<ListAuthorUnitsQuery, IReadOnlyList<UnitOptionDto>> handler, CancellationToken cancellationToken)
+    private static async Task<Ok<IReadOnlyList<UnitOptionDto>>> ListAuthorUnitsAsync(IRequestHandler<ListAuthorUnitsQuery, IReadOnlyList<UnitOptionDto>> handler, CancellationToken cancellationToken)
         => TypedResults.Ok(await handler.HandleAsync(new ListAuthorUnitsQuery(), cancellationToken));
 
     /// <summary>
@@ -49,7 +50,7 @@ internal sealed class GetDocumentForEditEndpoint : IEndpoint
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <param name="term">The search text.</param>
     /// <returns>The people.</returns>
-    private static async Task<Ok<IReadOnlyList<UserLookupItemDto>>> SignersAsync(
+    private static async Task<Ok<IReadOnlyList<UserLookupItemDto>>> ListSignersAsync(
         IRequestHandler<ListSignerOptionsQuery, IReadOnlyList<UserLookupItemDto>> handler,
         CancellationToken cancellationToken,
         string? term = null)

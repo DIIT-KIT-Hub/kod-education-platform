@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Domain;
 using ODC.Modules.Documents.Dtos;
 using ODC.Modules.Documents.Persistence;
+using ODC.Modules.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
@@ -35,7 +36,7 @@ internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrent
 
         if (!currentUser.Has(Permissions.Documents.Sign))
         {
-            return DocumentDesk.CannotSign();
+            return DocumentService.CannotSign();
         }
 
         for (var attempt = 1; ; attempt++)
@@ -46,7 +47,7 @@ internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrent
                 .FirstOrDefaultAsync(d => d.Id == request.Id, cancellationToken);
             if (document is null)
             {
-                return DocumentDesk.NotFound();
+                return DocumentService.NotFound();
             }
 
             if (!document.IsAwaitingSignatureFrom(me))
@@ -73,7 +74,7 @@ internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrent
                 var latest = first is not null && SignatureChain.IsCumulative(first.Format) ? document.LatestSignature : null;
                 return new SigningSessionDto(latest?.Id, latest?.File.Sha256, first?.Format, first?.Packaging, latest is null ? 0 : document.Signatures.Count, expiresAt);
             }
-            catch (DbUpdateConcurrencyException) when (attempt < DocumentDesk.MaxSaveAttempts)
+            catch (DbUpdateConcurrencyException) when (attempt < DocumentService.MaxSaveAttempts)
             {
                 // Someone signed or took the turn at the same moment: look again.
                 db.DiscardChanges();

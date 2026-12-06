@@ -24,7 +24,7 @@ internal sealed class CommentOnNewsHandler(OrganizationDbContext db, ICurrentUse
     {
         ArgumentNullException.ThrowIfNull(request);
         var articleId = request.ArticleId;
-        var rights = await access.OfAsync(articleId, cancellationToken);
+        var rights = await access.GetRightsAsync(articleId, cancellationToken);
         if (rights is null || currentUser.Id is not { } me)
         {
             return DiscussionAccess.ArticleNotFound();
@@ -45,8 +45,8 @@ internal sealed class CommentOnNewsHandler(OrganizationDbContext db, ICurrentUse
             }
         }
 
-        await access.MakePresentAsync(cancellationToken);
-        return await DomainErrors.GuardAsync<Guid>(async () =>
+        await access.EnsurePresentAsync(cancellationToken);
+        return await DomainErrors.RunGuardedAsync<Guid>(async () =>
         {
             var comment = new NewsComment(articleId, me, parent, request.Body);
             db.NewsComments.Add(comment);

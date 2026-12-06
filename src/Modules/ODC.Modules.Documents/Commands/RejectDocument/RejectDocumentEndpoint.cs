@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Documents.Dtos;
+using ODC.Modules.Documents.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -13,7 +14,7 @@ namespace ODC.Modules.Documents.Commands.RejectDocument;
 internal sealed class RejectDocumentEndpoint : IEndpoint
 {
     /// <inheritdoc />
-    public void Map(IEndpointRouteBuilder api) => DocumentDesk.MapDocuments(api).MapPost("{id:guid}/rejections", HandleAsync).RequirePermission(Permissions.Documents.Sign);
+    public void Map(IEndpointRouteBuilder api) => DocumentService.MapDocuments(api).MapPost("{id:guid}/rejections", HandleAsync).RequirePermission(Permissions.Documents.Sign);
 
     /// <summary>
     /// Declines to sign the document.

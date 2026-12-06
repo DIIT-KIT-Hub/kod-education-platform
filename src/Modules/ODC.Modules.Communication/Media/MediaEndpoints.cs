@@ -50,7 +50,7 @@ internal static class MediaEndpoints
     private static async Task<IResult> ServeAsync(Guid id, bool thumbnail, HttpContext context, IMediaStorage storage, MasterDbContext db, ICurrentUser currentUser, INewsImageAccess news)
     {
         var image = await db.MediaFiles.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id, context.RequestAborted);
-        if (image is null || !await MaySeeAsync(image, currentUser, news, context.RequestAborted))
+        if (image is null || !await CanSeeAsync(image, currentUser, news, context.RequestAborted))
         {
             return Results.NotFound();
         }
@@ -74,7 +74,7 @@ internal static class MediaEndpoints
     /// <param name="news">Who may read the article of a news image.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Whether they may.</returns>
-    private static async Task<bool> MaySeeAsync(MediaFile image, ICurrentUser currentUser, INewsImageAccess news, CancellationToken cancellationToken)
+    private static async Task<bool> CanSeeAsync(MediaFile image, ICurrentUser currentUser, INewsImageAccess news, CancellationToken cancellationToken)
     {
         if (image.Purpose != MediaPurpose.News || image.OwnerId == currentUser.Id)
         {
@@ -84,6 +84,6 @@ internal static class MediaEndpoints
         // An image not yet in an article is its uploader's; one attached before its organization was recorded is served
         // as before (to signed-in users).
         return image.NewsArticleId is { } articleId
-            && (image.OrganizationId is not { } organizationId || await news.MaySeeAsync(articleId, organizationId, cancellationToken));
+            && (image.OrganizationId is not { } organizationId || await news.CanSeeAsync(articleId, organizationId, cancellationToken));
     }
 }

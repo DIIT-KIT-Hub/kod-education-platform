@@ -30,7 +30,7 @@ public sealed class AccountSetupMiddleware(RequestDelegate next)
             return next(context);
         }
 
-        return user.PhotoId is null ? Refuse(context, Texts.T("Додайте фото профілю, щоб користуватися кабінетом.")) : next(context);
+        return user.PhotoId is null ? RefuseAsync(context, Texts.T("Додайте фото профілю, щоб користуватися кабінетом.")) : next(context);
     }
 
     /// <summary>
@@ -39,7 +39,7 @@ public sealed class AccountSetupMiddleware(RequestDelegate next)
     /// <param name="context">The HTTP context.</param>
     /// <param name="message">The step to finish.</param>
     /// <returns>A task that completes when the response is written.</returns>
-    private static Task Refuse(HttpContext context, string message)
+    private static Task RefuseAsync(HttpContext context, string message)
     {
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
         return context.Response.WriteAsJsonAsync(new { title = message }, context.RequestAborted);
