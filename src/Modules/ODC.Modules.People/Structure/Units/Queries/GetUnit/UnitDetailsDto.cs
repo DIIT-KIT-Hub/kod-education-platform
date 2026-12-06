@@ -1,5 +1,5 @@
 using ODC.Modules.People.Structure.Units.Dtos;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
 
 namespace ODC.Modules.People.Structure.Units.Queries.GetUnit;
 

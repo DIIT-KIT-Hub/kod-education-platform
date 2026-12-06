@@ -1,4 +1,4 @@
-using ODC.SharedKernel;
+using ODC.SharedKernel.Events;
 
 namespace ODC.Modules.Documents.Contracts.Events;
 

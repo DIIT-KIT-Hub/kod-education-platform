@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Events;
 
 namespace ODC.Platform.Infrastructure.Outbox;
 

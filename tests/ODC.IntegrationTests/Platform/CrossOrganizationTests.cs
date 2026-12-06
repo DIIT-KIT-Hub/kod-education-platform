@@ -9,8 +9,8 @@ using ODC.Modules.Documents.Home.Queries.GetDashboard;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
 using ODC.Modules.People.Audit.Queries.ListAuditEntries;
-using ODC.Platform.Infrastructure.Tenancy;
-using ODC.SharedKernel.Models;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Paging;
 
 namespace ODC.IntegrationTests.Platform;

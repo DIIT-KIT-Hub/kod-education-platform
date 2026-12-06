@@ -11,7 +11,7 @@ using ODC.Modules.Communication.PublicApi;
 using ODC.Modules.Communication.Tickets.Domain;
 using ODC.Modules.Communication.Tickets.Services;
 using ODC.Modules.Organizations.Contracts.Services;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 using ODC.Platform.Modules;
 using ODC.Platform.Shared.Media;
 

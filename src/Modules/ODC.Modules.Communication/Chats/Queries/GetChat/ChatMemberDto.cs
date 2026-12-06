@@ -1,5 +1,5 @@
 using ODC.Modules.Communication.Chats.Domain;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
 
 namespace ODC.Modules.Communication.Chats.Queries.GetChat;
 

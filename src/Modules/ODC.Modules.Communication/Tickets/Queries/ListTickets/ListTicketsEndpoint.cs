@@ -3,10 +3,10 @@ using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.Modules.Communication.Tickets.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Paging;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.Tickets.Queries.ListTickets;
 

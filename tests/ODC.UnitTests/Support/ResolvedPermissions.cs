@@ -1,4 +1,4 @@
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Shared.Access;
 
 namespace ODC.UnitTests.Support;

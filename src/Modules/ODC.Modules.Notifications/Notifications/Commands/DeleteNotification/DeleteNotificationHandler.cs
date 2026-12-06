@@ -1,8 +1,8 @@
 using ODC.Modules.Notifications.Notifications.Persistence;
 using ODC.Modules.Notifications.Notifications.Services;
-using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Notifications.Notifications.Commands.DeleteNotification;
 

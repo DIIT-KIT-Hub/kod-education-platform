@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.Notifications.Notifications.Persistence;
 using ODC.Modules.Notifications.Notifications.Services;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Paging;

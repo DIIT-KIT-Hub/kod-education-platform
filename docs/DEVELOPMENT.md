@@ -37,8 +37,8 @@
 
 ```bash
 dotnet tool restore
-dotnet ef migrations add <Name> --project src/ODC.Web --context MasterDbContext --output-dir Infrastructure/Persistence/Migrations/Master
-dotnet ef migrations add <Name> --project src/ODC.Web --context OrganizationDbContext --output-dir Infrastructure/Persistence/Migrations/Organization
+dotnet ef migrations add <Name> --project src/ODC.Web --context MasterDbContext --output-dir Migrations/Master
+dotnet ef migrations add <Name> --project src/ODC.Web --context OrganizationDbContext --output-dir Migrations/Organization
 ```
 
 Тести:

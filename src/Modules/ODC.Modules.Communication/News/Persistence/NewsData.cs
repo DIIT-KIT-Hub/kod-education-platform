@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.News.Domain;
-using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 
 namespace ODC.Modules.Communication.News.Persistence;
 

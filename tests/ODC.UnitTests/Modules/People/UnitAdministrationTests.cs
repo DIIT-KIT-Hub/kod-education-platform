@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.People.Structure.Units.Commands.UpdateUnit;
 using ODC.Modules.People.Structure.Units.Dtos;
 using ODC.Modules.People.Structure.Units.Queries.ListUnits;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Modules.People;
 

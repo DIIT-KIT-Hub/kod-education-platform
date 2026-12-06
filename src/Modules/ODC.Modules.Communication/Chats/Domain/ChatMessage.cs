@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using ODC.Platform.Shared.Domain.Users;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 
 namespace ODC.Modules.Communication.Chats.Domain;

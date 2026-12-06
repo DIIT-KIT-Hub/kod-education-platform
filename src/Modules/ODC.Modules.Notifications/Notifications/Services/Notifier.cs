@@ -2,8 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.Notifications.Notifications.Persistence;
-using ODC.Platform.Infrastructure.Persistence;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Domain.Tenancy;
 
 namespace ODC.Modules.Notifications.Notifications.Services;

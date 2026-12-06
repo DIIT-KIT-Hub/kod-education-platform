@@ -6,8 +6,8 @@ using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Users;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Identity.Auth.Activation.Commands.SetActivationPassword;
 

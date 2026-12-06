@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using ODC.Platform.Infrastructure.Outbox;
-using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Audit;
 
 namespace ODC.UnitTests.Architecture;

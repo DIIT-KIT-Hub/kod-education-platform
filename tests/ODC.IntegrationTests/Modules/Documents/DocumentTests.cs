@@ -4,7 +4,7 @@ using ODC.Modules.Documents.Documents.Commands.RejectDocument;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Paging;
 
 namespace ODC.IntegrationTests.Modules.Documents;

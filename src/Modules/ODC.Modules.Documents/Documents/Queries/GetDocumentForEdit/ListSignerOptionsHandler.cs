@@ -1,10 +1,10 @@
-using ODC.Platform.Infrastructure.Persistence;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Access;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
 
 namespace ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 

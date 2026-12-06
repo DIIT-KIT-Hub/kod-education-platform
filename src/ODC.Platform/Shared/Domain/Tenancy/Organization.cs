@@ -1,6 +1,6 @@
 using ODC.Platform.Shared.Domain.Organization;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Auditing;
+using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 
 namespace ODC.Platform.Shared.Domain.Tenancy;

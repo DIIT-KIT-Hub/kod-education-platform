@@ -1,5 +1,5 @@
 using ODC.Platform.Shared.Domain.Reactions;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Domain;
 
 namespace ODC.Modules.Communication.News.Domain;
 

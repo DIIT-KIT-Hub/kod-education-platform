@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
-using ODC.Platform.Infrastructure.Persistence;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Tenancy;
 
 namespace ODC.Platform.Infrastructure.Files;

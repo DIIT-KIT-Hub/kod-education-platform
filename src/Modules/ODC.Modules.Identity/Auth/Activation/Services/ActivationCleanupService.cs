@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Identity.Auth.Activation.Domain;
-using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 
 namespace ODC.Modules.Identity.Auth.Activation.Services;
 

@@ -1,9 +1,9 @@
 using ODC.Modules.Communication.Chats.Services;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.SharedKernel.Access;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
 
 namespace ODC.Modules.Communication.Chats.Queries.SearchChatPeople;
 

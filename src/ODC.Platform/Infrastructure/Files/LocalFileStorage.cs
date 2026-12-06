@@ -3,9 +3,9 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Files;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 
 namespace ODC.Platform.Infrastructure.Files;

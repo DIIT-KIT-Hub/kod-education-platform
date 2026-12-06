@@ -1,7 +1,7 @@
 using System.Globalization;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Platform.Endpoints;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
 
 namespace ODC.IntegrationTests.Clients;
 

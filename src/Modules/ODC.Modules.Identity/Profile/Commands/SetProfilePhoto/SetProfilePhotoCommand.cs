@@ -1,7 +1,7 @@
 using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Media;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Messaging;
+using ODC.SharedKernel.Results;
 using ODC.SharedKernel.Security;
 
 namespace ODC.Modules.Identity.Profile.Commands.SetProfilePhoto;

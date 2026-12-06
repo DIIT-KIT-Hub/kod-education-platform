@@ -1,5 +1,7 @@
 using ODC.Platform.Infrastructure.Persistence.Seeding;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
+using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Tenancy;
 
 namespace ODC.Web.Hosting;

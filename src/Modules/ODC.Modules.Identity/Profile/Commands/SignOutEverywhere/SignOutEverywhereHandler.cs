@@ -3,7 +3,7 @@ using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Identity;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Identity.Profile.Commands.SignOutEverywhere;
 

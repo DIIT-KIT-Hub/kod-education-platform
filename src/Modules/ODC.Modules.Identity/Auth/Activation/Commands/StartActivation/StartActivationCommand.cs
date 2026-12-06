@@ -1,6 +1,6 @@
 using ODC.Modules.Identity.Auth.Activation.Dtos;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Messaging;
+using ODC.SharedKernel.Results;
 using ODC.SharedKernel.Security;
 
 namespace ODC.Modules.Identity.Auth.Activation.Commands.StartActivation;

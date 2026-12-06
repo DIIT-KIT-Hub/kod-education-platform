@@ -1,7 +1,7 @@
 using ODC.Modules.People.Structure.Units.Queries.GetUnitTree;
 using ODC.Modules.People.Structure.Units.Queries.ListUnitStaff;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Paging;
+using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Modules.People;
 

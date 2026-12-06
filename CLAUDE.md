@@ -44,8 +44,8 @@ dotnet run --project src/ODC.Web --launch-profile https
 # Migrations (local tool), one set per database. Build with a non-Debug configuration if the app is running.
 dotnet tool restore
 # (environment variable SkipClientBuild=true: -p: is not passed through dotnet ef)
-dotnet ef migrations add <Name> --project src/ODC.Web --configuration Lead --context MasterDbContext --output-dir Infrastructure/Persistence/Migrations/Master
-dotnet ef migrations add <Name> --project src/ODC.Web --configuration Lead --context OrganizationDbContext --output-dir Infrastructure/Persistence/Migrations/Organization
+dotnet ef migrations add <Name> --project src/ODC.Web --configuration Lead --context MasterDbContext --output-dir Migrations/Master
+dotnet ef migrations add <Name> --project src/ODC.Web --configuration Lead --context OrganizationDbContext --output-dir Migrations/Organization
 ```
 
 ```bash
@@ -74,7 +74,7 @@ codes land in `.eml` files instead of real mailboxes (the user's secrets contain
 
 A master database (`ConnectionStrings:Database`, e.g. `odc`) and one database per organization on the same server
 (`<master>_org_<code>`, e.g. `odc_org_org`, `odc_org_fund`; see "Databases" below). The migrations of both contexts live in
-the host (`src/ODC.Web/Infrastructure/Persistence/Migrations`, one `InitialCreate` each, of 2026-12-06); the start migrates
+the host (`src/ODC.Web/Migrations`, one `InitialCreate` each, of 2026-12-06); the start migrates
 the master and every organization's database. A database created
 before 2026-12-06 cannot be migrated: drop the master and every `<master>_org*` database and the roles
 `<master>_org_*_owner` / `_app`, and let the start create them again (ask the user first — it is their data). Never run
@@ -115,7 +115,7 @@ feature the same way. Details and rules: `src/ODC.Web/CLAUDE.md` and the guide o
 
 ```
 src/ODC.SharedKernel    Entity, Result/Error, Guard, domain and integration events, request markers, the permission
-                        catalog and attributes, Texts, models, paging. References nothing of the cabinet.
+                        catalog and attributes, Texts, shared DTOs, paging. References nothing of the cabinet.
 src/ODC.Platform        Messaging (our own mediator: IRequestHandler<,> injected directly, decorators
                         Logging(Authorization(DomainEvents(handler))); no MediatR), Endpoints (the secure /api/v1 group,
                         Result → HTTP), Security, Shared (the platform's entities: User, Member, Role, OrganizationUnit,
@@ -131,7 +131,7 @@ src/Modules/ODC.Modules.<Module>   Organizations, People (structure, users, role
                         implementations of its contracts). References the platform and contracts.
 src/Modules/ODC.Modules.<Module>.Contracts   What other modules may use, by kind: Dtos/, Events/ (integration
                         events), Queries/, Services/ (fact interfaces). References only the shared kernel.
-src/ODC.Web             The host: Program, Hosting (DI, pipeline, SPA hosting, logging), Realtime (SignalR hub),
+src/ODC.Web             The host: Program, Hosting (DI, pipeline), Logging, Spa, Realtime (SignalR hub),
                         Composition (ApplicationModules), the migrations of both databases.
 src/ODC.Client          React SPA at / (see "React client").
 tests/ODC.UnitTests     Domain rules, slices through the real pipeline (PostgreSQL), domain events, architecture
@@ -642,7 +642,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 
 ## Logging
 
-Serilog (`Hosting/LoggingExtensions.cs`, `LoggingOptions`): console, daily rolling file `App_Data/logs/odc-YYYYMMDD.log`
+Serilog (`Logging/LoggingExtensions.cs`, `LoggingOptions`): console, daily rolling file `App_Data/logs/odc-YYYYMMDD.log`
 (31 files), PostgreSQL table `logs` (Warning and above, `Logs:DatabaseMinimumLevel`; in `ConnectionStrings:Logs` when set,
 else the master; auto-created, 90-day retention). No e-mail addresses in logs. One line per request (`UseRequestLogging`): pages and
 API at Information, static files, images and the SignalR connection at Debug, >3 s Warning, failures Error. Levels in

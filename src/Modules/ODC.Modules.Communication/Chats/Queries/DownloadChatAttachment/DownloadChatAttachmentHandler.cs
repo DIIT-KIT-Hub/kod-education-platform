@@ -2,11 +2,11 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Persistence;
 using ODC.Modules.Communication.Chats.Services;
-using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.Chats.Queries.DownloadChatAttachment;
 

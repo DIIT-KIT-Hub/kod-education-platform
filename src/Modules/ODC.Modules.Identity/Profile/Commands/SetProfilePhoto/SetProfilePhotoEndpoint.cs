@@ -7,8 +7,8 @@ using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Identity.Profile.Commands.SetProfilePhoto;
 

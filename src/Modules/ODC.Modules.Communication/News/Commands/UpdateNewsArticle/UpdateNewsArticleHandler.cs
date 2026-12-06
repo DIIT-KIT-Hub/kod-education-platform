@@ -2,16 +2,16 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Persistence;
 using ODC.Modules.Communication.News.Services;
-using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Errors;
 using ODC.Platform.Shared.Identity;
-using ODC.Platform.Shared.Kernel;
 using ODC.Platform.Shared.Media;
 using ODC.Platform.Shared.Text;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.News.Commands.UpdateNewsArticle;
 

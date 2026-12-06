@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Auditing;
+using ODC.SharedKernel.Domain;
 
 namespace ODC.Modules.Identity.Auth.Activation.Domain;
 

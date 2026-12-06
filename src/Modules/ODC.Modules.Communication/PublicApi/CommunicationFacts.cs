@@ -5,7 +5,7 @@ using ODC.Modules.Communication.Contracts.Services;
 using ODC.Modules.Communication.News.Persistence;
 using ODC.Modules.Organizations.Contracts.Dtos;
 using ODC.Modules.Organizations.Contracts.Services;
-using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 
 namespace ODC.Modules.Communication.PublicApi;
 

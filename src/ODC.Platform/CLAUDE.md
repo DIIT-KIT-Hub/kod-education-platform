@@ -5,7 +5,8 @@ the API's conventions (`Endpoints`), security (`Security`), the platform's entit
 composition of the modules (`Modules`) and the implementations (`Infrastructure`: the two EF contexts with the
 platform's sets, tenancy, identity and tokens, files, media, e-mail, audit, the outbox, and the start of the databases
 in `Persistence/Seeding`). The folders, rules and gotchas are described in `src/ODC.Web/CLAUDE.md` and the root
-`CLAUDE.md`. Namespaces are `ODC.Platform.<folders>`.
+`CLAUDE.md`. Namespaces are `ODC.Platform.<folders>`; a folder holds files or folders, never both (a layer's
+`DependencyInjection.cs` aside; `FolderLayoutTests`).
 
 Rules of this project:
 

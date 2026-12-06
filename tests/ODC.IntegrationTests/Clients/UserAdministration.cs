@@ -2,7 +2,7 @@ using ODC.Modules.People.Roles.Dtos;
 using ODC.Modules.People.Users.Commands.CreateUser;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Queries.ListUsers;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Paging;
 
 namespace ODC.IntegrationTests.Clients;

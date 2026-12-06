@@ -1,5 +1,5 @@
 using ODC.Modules.Communication.News.Domain;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Domain;
 
 namespace ODC.UnitTests.Modules.Communication;
 

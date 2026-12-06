@@ -1,10 +1,10 @@
 using System.Collections.Concurrent;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
-using ODC.Platform.Infrastructure.Persistence;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Events;
 
 namespace ODC.Platform.Infrastructure.Outbox;
 

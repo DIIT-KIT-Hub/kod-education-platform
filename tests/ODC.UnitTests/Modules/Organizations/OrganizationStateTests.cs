@@ -9,9 +9,11 @@ using ODC.Modules.Organizations.Organizations.Commands.ResumeOrganization;
 using ODC.Modules.Organizations.Organizations.Commands.RotateOrganizationPasswords;
 using ODC.Modules.Organizations.Organizations.Commands.SuspendOrganization;
 using ODC.Platform.Infrastructure.Files;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
+using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Tenancy;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Modules.Organizations;
 

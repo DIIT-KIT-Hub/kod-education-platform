@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Contracts.Services;
 using ODC.Modules.Communication.Tickets.Persistence;
-using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 
 namespace ODC.Modules.Communication.PublicApi;
 

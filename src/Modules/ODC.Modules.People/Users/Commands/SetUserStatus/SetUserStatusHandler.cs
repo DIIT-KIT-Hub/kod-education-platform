@@ -5,9 +5,9 @@ using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Identity;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.People.Users.Commands.SetUserStatus;
 

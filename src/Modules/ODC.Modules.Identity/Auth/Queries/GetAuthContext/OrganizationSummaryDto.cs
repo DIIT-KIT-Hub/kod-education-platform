@@ -1,4 +1,4 @@
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 
 namespace ODC.Modules.Identity.Auth.Queries.GetAuthContext;
 

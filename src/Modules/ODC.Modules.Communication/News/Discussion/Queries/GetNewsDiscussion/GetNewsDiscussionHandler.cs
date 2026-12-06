@@ -3,13 +3,13 @@ using ODC.Modules.Communication.News.Discussion.Dtos;
 using ODC.Modules.Communication.News.Discussion.Services;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Persistence;
-using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Reactions;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Paging;
-using ODC.SharedKernel;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.News.Discussion.Queries.GetNewsDiscussion;
 

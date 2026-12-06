@@ -8,7 +8,7 @@ using ODC.Modules.People.Users.Queries.GetUserImportTemplate;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Email;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Modules.People;
 

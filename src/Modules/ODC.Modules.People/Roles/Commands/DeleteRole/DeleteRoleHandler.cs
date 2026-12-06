@@ -1,13 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.People.Roles.Services;
-using ODC.Platform.Infrastructure.Persistence;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Audit;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.People.Roles.Commands.DeleteRole;
 

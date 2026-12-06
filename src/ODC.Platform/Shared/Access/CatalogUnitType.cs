@@ -1,6 +1,6 @@
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Text;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
 
 namespace ODC.Platform.Shared.Access;
 

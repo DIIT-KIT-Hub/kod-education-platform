@@ -1,7 +1,7 @@
 using ODC.Modules.Identity.Auth.Activation.Dtos;
 using ODC.Modules.Identity.Auth.Activation.Services;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Identity.Auth.Activation.Endpoints;
 

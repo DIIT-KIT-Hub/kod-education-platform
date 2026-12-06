@@ -1,6 +1,6 @@
 using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.News.Domain;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
 
 namespace ODC.Modules.Communication.News.Dtos;
 

@@ -1,6 +1,6 @@
 using System.Collections.Frozen;
 using System.Security.Claims;
-using ODC.Platform.Infrastructure.Identity;
+using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Shared.Identity;
 
 namespace ODC.Platform.Security;

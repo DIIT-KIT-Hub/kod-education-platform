@@ -1,5 +1,5 @@
 using ODC.Platform.Shared.Domain.Users;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Platform.Shared.Identity;
 

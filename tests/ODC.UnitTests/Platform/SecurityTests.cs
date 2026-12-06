@@ -6,9 +6,9 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using ODC.Platform.Infrastructure.Identity;
+using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Security;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Security;
 using ODC.Web.Hosting;
 

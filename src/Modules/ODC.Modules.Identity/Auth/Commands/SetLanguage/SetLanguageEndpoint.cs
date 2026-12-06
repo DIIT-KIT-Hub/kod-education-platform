@@ -6,8 +6,8 @@ using ODC.Platform.Messaging;
 using ODC.Platform.Security;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Localization;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Identity.Auth.Commands.SetLanguage;
 

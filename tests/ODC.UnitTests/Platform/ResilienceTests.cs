@@ -2,8 +2,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using ODC.Platform.Infrastructure.Email;
-using ODC.Platform.Infrastructure.Persistence;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Persistence.Interceptors;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Authorization;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
+using ODC.Platform.Infrastructure.Tenancy.Members;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Domain.Users;
 

@@ -1,5 +1,5 @@
 using ODC.Modules.Communication.News.Discussion.Dtos;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
 
 namespace ODC.Modules.Communication.News.Discussion.Queries.GetNewsDiscussion;
 

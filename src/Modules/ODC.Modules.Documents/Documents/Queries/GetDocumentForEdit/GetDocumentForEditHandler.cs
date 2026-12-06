@@ -2,14 +2,14 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
-using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Identity;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Localization;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 

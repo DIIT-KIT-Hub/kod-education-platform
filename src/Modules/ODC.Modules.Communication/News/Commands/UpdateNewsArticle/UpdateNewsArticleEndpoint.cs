@@ -6,8 +6,8 @@ using ODC.Modules.Communication.News.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.News.Commands.UpdateNewsArticle;
 

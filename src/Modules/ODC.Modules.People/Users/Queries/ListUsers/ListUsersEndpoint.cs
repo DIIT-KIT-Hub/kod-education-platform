@@ -5,10 +5,10 @@ using ODC.Modules.People.Roles.Queries.ListRoleOptions;
 using ODC.Modules.People.Users.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Paging;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.People.Users.Queries.ListUsers;
 

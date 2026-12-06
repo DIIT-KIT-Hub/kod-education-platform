@@ -1,17 +1,20 @@
 # CLAUDE.md — ODC.SharedKernel
 
 The shared kernel of the modular monolith (docs/ARCHITECTURE.md): the vocabulary every server project and every module's
-contracts may use, and what depends on nothing of the cabinet. Namespaces follow the folders: `ODC.SharedKernel` at
-the root, `.Messaging`, `.Security`, `.Access`, `.Localization`, `.Models`, `.Paging`, `.Media`.
+contracts may use, and what depends on nothing of the cabinet. Namespaces follow the folders (`ODC.SharedKernel.Domain`,
+`.Results`, `.Events`, `.Messaging`, `.Security`, `.Access`, `.Localization`, `.Dtos`, `.Paging`, `.Media`); the root holds no
+file (`FolderLayoutTests`).
 
 | Folder | What lives there |
 | --- | --- |
-| root | `Entity` (Guid v7 `Id`, `Raise`, `TakeDomainEvents` / `TakeIntegrationEvents`), `AuditableEntity`, `IAuditable`, `Guard`, `DomainException`, `Result` / `Result<T>` / `Error` / `ErrorType` / `IOutcome`, `IDomainEvent`, `IIntegrationEvent` + `[IntegrationEvent("module.event")]` |
+| `Domain/` | `Entity` (Guid v7 `Id`, `Raise`, `TakeDomainEvents` / `TakeIntegrationEvents`), `AuditableEntity`, `IAuditable`, `Guard`, `DomainException` |
+| `Results/` | `Result` / `Result<T>` / `Error` / `ErrorType` / `IOutcome` |
+| `Events/` | `IDomainEvent`, `IIntegrationEvent` + `[IntegrationEvent("module.event")]` |
 | `Messaging/` | the request markers `IRequest<T>`, `ICommand<T>`, `IQuery<T>` (the pipeline, the handlers and the decorators are the platform's) |
 | `Security/` | `[RequirePermission]` (an `AuthorizeAttribute` with the policy prefix `perm:`) and `[NoPermission("why")]`: every request type carries one |
-| `Access/` | the permission catalog (`Permissions` with a class per `AppModule`, `PermissionDefinition`): contracts name permissions, the platform checks them |
+| `Access/` | the permission catalog (`Permissions` with a class per `AppModule`, `PermissionDefinition`; its `PermissionDto` is in `Dtos/`): contracts name permissions, the platform checks them |
 | `Localization/` | `Texts` (the lookup of the interface translations: it reads the `odc-i18n:` resources of every loaded assembly) and `Languages`; the catalogs (`src/ODC.Platform/Shared/Localization/en/*.json`) and the culture provider are the platform's |
-| `Models/`, `Paging/`, `Media/` | small records several modules' contracts carry (`UserRefDto`, `UnitRefDto`, `UnitOptionDto`, `PositionDto`, …), `PageRequest` / `PagedResult<T>`, `MediaUrls` (the `/media/{id}` addresses) |
+| `Dtos/`, `Paging/`, `Media/` | small records several modules' contracts carry (`UserRefDto`, `UnitRefDto`, `UnitOptionDto`, `PositionDto`, `PermissionDto`, …), `PageRequest` / `PagedResult<T>`, `MediaUrls` (the `/media/{id}` addresses) |
 
 Rules:
 

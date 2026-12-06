@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 
 namespace ODC.UnitTests.Support;
 

@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using ODC.Platform.Infrastructure.Identity;
+using ODC.Platform.Infrastructure.Identity.SignIn;
 
 namespace ODC.Platform.Security;
 

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Platform.Infrastructure.Persistence;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
@@ -8,10 +9,10 @@ using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Paging;
 using ODC.Platform.Shared.Text;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Paging;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.People.Audit.Queries.ListAuditEntries;
 

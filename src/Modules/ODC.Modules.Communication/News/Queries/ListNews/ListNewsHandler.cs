@@ -4,15 +4,15 @@ using ODC.Modules.Communication.Contracts.Queries;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Persistence;
 using ODC.Modules.Communication.News.Services;
-using ODC.Platform.Infrastructure.Persistence;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Paging;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Paging;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.News.Queries.ListNews;
 

@@ -1,4 +1,4 @@
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Support;
 

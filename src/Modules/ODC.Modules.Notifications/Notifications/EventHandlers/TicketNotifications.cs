@@ -4,7 +4,7 @@ using ODC.Modules.Communication.Contracts.Services;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.Notifications.Notifications.Services;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel.Access;
 

@@ -1,7 +1,7 @@
 using ODC.Modules.People.Users.Services;
 using ODC.Platform.Messaging;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.People.Users.Commands.SendUserInvitation;
 

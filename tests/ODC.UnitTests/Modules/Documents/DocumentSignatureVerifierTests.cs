@@ -9,7 +9,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Shared.Signatures;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Modules.Documents;
 

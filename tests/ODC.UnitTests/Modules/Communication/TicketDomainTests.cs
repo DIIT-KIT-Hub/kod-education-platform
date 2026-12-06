@@ -1,7 +1,7 @@
 using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Contracts.Events;
 using ODC.Modules.Communication.Tickets.Domain;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Domain;
 
 namespace ODC.UnitTests.Modules.Communication;
 

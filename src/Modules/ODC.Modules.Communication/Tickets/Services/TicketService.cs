@@ -3,15 +3,15 @@ using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Tickets.Domain;
 using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.Modules.Communication.Tickets.Persistence;
-using ODC.Platform.Infrastructure.Persistence;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Paging;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Localization;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.Tickets.Services;
 

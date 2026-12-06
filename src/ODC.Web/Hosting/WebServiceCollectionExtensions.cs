@@ -13,13 +13,15 @@ using Microsoft.Extensions.Options;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Identity.Authentication;
 using ODC.Platform.Infrastructure.Identity.Tokens;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Tenancy.Members;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Security;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Localization;
 using ODC.Platform.Shared.Realtime;
 using ODC.SharedKernel.Localization;
 using ODC.Web.Realtime;
+using ODC.Web.Spa;
 
 namespace ODC.Web.Hosting;
 

@@ -9,8 +9,8 @@ using ODC.Modules.People.Roles.Queries.ListRoles;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Text;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Modules.People;
 

@@ -1,8 +1,8 @@
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Domain.Users;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Domain;
 
 namespace ODC.UnitTests.Platform;
 

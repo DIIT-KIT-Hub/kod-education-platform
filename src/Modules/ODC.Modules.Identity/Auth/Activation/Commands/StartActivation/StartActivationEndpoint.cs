@@ -5,7 +5,7 @@ using ODC.Modules.Identity.Auth.Activation.Queries.GetActivationStatus;
 using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Identity.Auth.Activation.Commands.StartActivation;
 

@@ -3,7 +3,7 @@ using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.Chats.Commands.OpenDirectChat;
 

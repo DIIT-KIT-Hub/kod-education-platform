@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Dtos;
 
 namespace ODC.Modules.People.PermissionCatalog.Queries.ListPermissions;
 

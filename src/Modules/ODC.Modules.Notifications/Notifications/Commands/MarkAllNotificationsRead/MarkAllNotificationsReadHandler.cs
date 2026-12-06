@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Notifications.Notifications.Persistence;
 using ODC.Modules.Notifications.Notifications.Services;
 using ODC.Platform.Messaging;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Notifications.Notifications.Commands.MarkAllNotificationsRead;
 

@@ -6,7 +6,7 @@ using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Security;
 using ODC.SharedKernel.Access;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
 
 namespace ODC.Modules.Communication.News.Queries.ListNewsOrganizations;
 

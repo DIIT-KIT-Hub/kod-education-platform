@@ -1,7 +1,7 @@
 using ODC.Modules.Communication.Media.Commands.UploadNewsImage;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Modules.Communication;
 

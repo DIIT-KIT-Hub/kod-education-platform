@@ -2,8 +2,8 @@ using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Media;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Media;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.Media.Commands.UploadNewsImage;
 

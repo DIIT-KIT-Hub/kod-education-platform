@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.Modules.Communication.Tickets.Persistence;
 using ODC.Modules.Communication.Tickets.Services;
-using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Paging;

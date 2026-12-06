@@ -1,7 +1,7 @@
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Messaging;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.Chats.Commands.RenameChat;
 

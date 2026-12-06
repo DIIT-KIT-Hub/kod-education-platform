@@ -1,7 +1,7 @@
 using ODC.Modules.Documents.Contracts.Events;
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Domain.Users;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 
 namespace ODC.Modules.Documents.Documents.Domain;

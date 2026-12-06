@@ -1,4 +1,4 @@
-using ODC.SharedKernel;
+using ODC.SharedKernel.Domain;
 
 namespace ODC.Platform.Shared.Domain.Audit;
 

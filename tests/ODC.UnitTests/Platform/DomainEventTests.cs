@@ -1,8 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Domain;
+using ODC.SharedKernel.Events;
 using ODC.SharedKernel.Messaging;
+using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Platform;
 

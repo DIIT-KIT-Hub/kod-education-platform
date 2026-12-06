@@ -3,15 +3,16 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Organizations.Contracts.Dtos;
 using ODC.Modules.Organizations.Contracts.Services;
 using ODC.Platform.Infrastructure.Files;
-using ODC.Platform.Infrastructure.Persistence;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Domain.Users;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Organizations.Organizations.Queries.GetOrganization;
 

@@ -4,6 +4,7 @@ using ODC.Platform.Modules;
 using ODC.SharedKernel.Localization;
 using ODC.Web.Composition;
 using ODC.Web.Hosting;
+using ODC.Web.Logging;
 using Serilog;
 
 // Ukrainian outside of requests too (background services, startup), whatever the server OS language is.

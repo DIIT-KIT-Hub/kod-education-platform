@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Platform.Infrastructure.Persistence;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
 
 namespace ODC.Platform.Infrastructure.Outbox;
 

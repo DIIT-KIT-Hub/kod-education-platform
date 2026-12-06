@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
@@ -7,7 +7,7 @@ using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Media;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Identity.Profile.Commands.SetProfilePhoto;
 

@@ -10,7 +10,7 @@ using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Files;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Modules.Documents;
 

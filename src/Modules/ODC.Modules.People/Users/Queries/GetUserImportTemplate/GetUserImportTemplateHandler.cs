@@ -3,7 +3,7 @@ using ODC.Modules.People.Users.Services;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Files;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.People.Users.Queries.GetUserImportTemplate;
 

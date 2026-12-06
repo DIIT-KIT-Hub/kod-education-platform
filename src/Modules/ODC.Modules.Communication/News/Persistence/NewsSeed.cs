@@ -2,9 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Services;
-using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Modules;
 using ODC.Platform.Shared.Domain.Tenancy;
 

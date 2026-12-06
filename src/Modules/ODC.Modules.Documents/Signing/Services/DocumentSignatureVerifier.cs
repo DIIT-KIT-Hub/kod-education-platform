@@ -10,8 +10,8 @@ using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Platform.Shared.Signatures;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.Signing.Services;
 

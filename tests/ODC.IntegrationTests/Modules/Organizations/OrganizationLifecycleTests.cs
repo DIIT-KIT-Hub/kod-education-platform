@@ -7,12 +7,14 @@ using Npgsql;
 using ODC.Modules.Organizations.Organizations.Queries.GetOrganization;
 using ODC.Modules.Organizations.Organizations.Queries.ListOrganizations;
 using ODC.Modules.People.Audit.Queries.ListAuditEntries;
-using ODC.Platform.Infrastructure.Persistence;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
+using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Tenancy;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Paging;
 
 namespace ODC.IntegrationTests.Modules.Organizations;

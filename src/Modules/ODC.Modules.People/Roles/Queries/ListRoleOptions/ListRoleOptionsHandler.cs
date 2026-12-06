@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.People.Roles.Dtos;
-using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Text;
 

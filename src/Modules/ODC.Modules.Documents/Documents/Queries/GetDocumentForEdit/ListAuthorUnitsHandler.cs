@@ -1,6 +1,6 @@
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Messaging;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
 
 namespace ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 

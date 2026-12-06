@@ -3,7 +3,7 @@ using ODC.Modules.People.Structure.UnitTypes.Dtos;
 using ODC.Modules.People.Structure.UnitTypes.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.People.Structure.UnitTypes.Queries.GetUnitType;
 

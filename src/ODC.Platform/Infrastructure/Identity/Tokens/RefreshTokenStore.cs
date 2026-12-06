@@ -2,7 +2,8 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Identity.SignIn;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 
 namespace ODC.Platform.Infrastructure.Identity.Tokens;
 

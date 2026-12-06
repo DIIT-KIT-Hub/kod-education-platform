@@ -55,7 +55,7 @@ public sealed class LayerArchitectureTests
     private static Types Platform() => Types.InAssembly(ServerAssemblies.Platform);
 
     /// <summary>
-    /// The infrastructure's namespaces and root types other than the database contexts (<c>Persistence</c>).
+    /// The infrastructure's namespaces and root types other than the database contexts (<c>Persistence.Contexts</c>).
     /// </summary>
     /// <returns>The names (a dependency on a namespace counts its sub-namespaces).</returns>
     private static string[] InfrastructureBeyondPersistence()
@@ -68,9 +68,9 @@ public sealed class LayerArchitectureTests
             {
                 names.Add(type.FullName!);
             }
-            else if (space != "ODC.Platform.Infrastructure.Persistence")
+            else if (space != "ODC.Platform.Infrastructure.Persistence.Contexts")
             {
-                // The second level (Identity, Email, …), or the third under Persistence (Seeding, Configurations).
+                // The second level (Identity, Email, …), or the third under Persistence (Interceptors, Seeding, Configurations).
                 var depth = space.StartsWith("ODC.Platform.Infrastructure.Persistence.", StringComparison.Ordinal) ? 5 : 4;
                 names.Add(string.Join('.', space.Split('.').Take(depth)));
             }

@@ -5,13 +5,16 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using ODC.Platform.Infrastructure.Identity;
-using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Identity.Accounts;
+using ODC.Platform.Infrastructure.Identity.Passwords;
+using ODC.Platform.Infrastructure.Identity.SignIn;
+using ODC.Platform.Infrastructure.Identity.TwoFactor;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Identity;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Platform;
 
@@ -518,7 +521,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
     /// The permissions of an account, a fixed answer.
     /// </summary>
     /// <param name="permissions">The effective permissions.</param>
-    private sealed class FixedPermissions(params string[] permissions) : ODC.Platform.Infrastructure.Tenancy.IAccountPermissions
+    private sealed class FixedPermissions(params string[] permissions) : ODC.Platform.Infrastructure.Tenancy.Authorization.IAccountPermissions
     {
         /// <inheritdoc />
         public Task<IReadOnlySet<string>> GetUnionAsync(Guid userId, CancellationToken cancellationToken)

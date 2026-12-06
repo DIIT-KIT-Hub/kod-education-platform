@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Identity.Auth.Endpoints;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Identity.Auth.Commands.SignOut;
 

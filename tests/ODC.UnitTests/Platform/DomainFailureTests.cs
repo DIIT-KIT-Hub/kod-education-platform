@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Platform.Shared.Kernel;
-using ODC.SharedKernel;
+using ODC.Platform.Shared.Errors;
+using ODC.SharedKernel.Domain;
+using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Platform;
 

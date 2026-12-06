@@ -4,7 +4,7 @@ using ODC.Modules.People.Structure.UnitTypes.Commands.UpdateUnitType;
 using ODC.Modules.People.Structure.UnitTypes.Dtos;
 using ODC.Modules.People.Structure.UnitTypes.Queries.GetUnitType;
 using ODC.Modules.People.Structure.UnitTypes.Queries.ListUnitTypes;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Modules.People;
 

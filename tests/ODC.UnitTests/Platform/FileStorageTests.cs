@@ -5,11 +5,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Media;
-using ODC.Platform.Infrastructure.Persistence;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Media;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Domain;
 
 namespace ODC.UnitTests.Platform;
 

@@ -1,5 +1,5 @@
 using ODC.Modules.Communication.Contracts.Dtos;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Events;
 
 namespace ODC.Modules.Communication.Contracts.Events;
 

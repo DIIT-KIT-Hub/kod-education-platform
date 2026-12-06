@@ -7,7 +7,7 @@ using ODC.Modules.Notifications.Notifications.Commands.MarkNotificationRead;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
 using ODC.Modules.Notifications.Notifications.Queries.ListNotifications;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Modules.Notifications;
 

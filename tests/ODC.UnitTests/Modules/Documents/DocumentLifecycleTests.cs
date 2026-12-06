@@ -7,7 +7,7 @@ using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Platform.Shared.Domain.Audit;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Modules.Documents;
 

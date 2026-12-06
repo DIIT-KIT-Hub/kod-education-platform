@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Localization;
-using ODC.Platform.Infrastructure.Identity;
+using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.SharedKernel.Localization;
 
 namespace ODC.Platform.Shared.Localization;

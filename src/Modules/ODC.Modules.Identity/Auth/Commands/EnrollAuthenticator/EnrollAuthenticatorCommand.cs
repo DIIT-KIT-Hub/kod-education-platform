@@ -1,6 +1,6 @@
 using ODC.Modules.Identity.Auth.Dtos;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Messaging;
+using ODC.SharedKernel.Results;
 using ODC.SharedKernel.Security;
 
 namespace ODC.Modules.Identity.Auth.Commands.EnrollAuthenticator;

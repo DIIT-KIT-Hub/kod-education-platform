@@ -12,16 +12,16 @@ public sealed class TenancyArchitectureTests
     /// </summary>
     private static readonly string[] OrganizationChoosers =
     [
-        Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "OrganizationMiddleware.cs"),
-        Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "OrganizationScopes.cs"),
-        Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "OrganizationHubFilter.cs"),
+        Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "Routing", "OrganizationMiddleware.cs"),
+        Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "Across", "OrganizationScopes.cs"),
+        Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "Routing", "OrganizationHubFilter.cs"),
     ];
 
     [Fact]
     public void An_organization_database_is_never_built_by_hand_outside_its_administration()
     {
         var violations = Sources()
-            .Where(static f => f.Relative != Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "OrganizationDatabaseAdmin.cs"))
+            .Where(static f => f.Relative != Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "Databases", "OrganizationDatabaseAdmin.cs"))
             .SelectMany(static f => f.Lines.Where(static l => l.Contains("new OrganizationDbContext(", StringComparison.Ordinal)).Select(l => $"{f.Relative}: {l.Trim()}"))
             .ToList();
 
@@ -62,8 +62,8 @@ public sealed class TenancyArchitectureTests
             Path.Combine("ODC.Platform", "Infrastructure", "Files", "StorageOptions.cs"),
             Path.Combine("ODC.Platform", "Infrastructure", "Files", "StorageUsage.cs"),
             Path.Combine("ODC.Platform", "Infrastructure", "Media", "LocalMediaStorage.cs"),
-            Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "OrganizationProvisioning.cs"),
-            Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "OrganizationBackups.cs"),
+            Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "Lifecycle", "OrganizationProvisioning.cs"),
+            Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "Databases", "OrganizationBackups.cs"),
         ];
         var violations = Sources()
             .Where(f => !allowed.Contains(f.Relative))

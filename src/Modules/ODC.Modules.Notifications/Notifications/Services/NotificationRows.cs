@@ -2,7 +2,7 @@ using System.Linq.Expressions;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Platform.Shared.Domain.Tenancy;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
 
 namespace ODC.Modules.Notifications.Notifications.Services;
 

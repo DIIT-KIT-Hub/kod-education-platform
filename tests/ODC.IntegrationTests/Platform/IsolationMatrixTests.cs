@@ -30,9 +30,9 @@ using ODC.Modules.People.Structure.Units.Dtos;
 using ODC.Modules.People.Users.Commands.SetUserStatus;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Endpoints;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Reactions;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Paging;
 
 namespace ODC.IntegrationTests.Platform;

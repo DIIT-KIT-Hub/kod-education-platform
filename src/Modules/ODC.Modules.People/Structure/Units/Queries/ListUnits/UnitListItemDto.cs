@@ -1,4 +1,4 @@
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
 
 namespace ODC.Modules.People.Structure.Units.Queries.ListUnits;
 

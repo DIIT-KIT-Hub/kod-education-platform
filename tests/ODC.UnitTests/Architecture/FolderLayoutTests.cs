@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Domain;
 
 namespace ODC.UnitTests.Architecture;
 
@@ -12,7 +12,9 @@ namespace ODC.UnitTests.Architecture;
 /// slices (<c>Commands/&lt;UseCase&gt;</c>, <c>Queries/&lt;UseCase&gt;</c>), folders of one kind (<c>Dtos</c>,
 /// <c>Domain</c>, <c>Persistence</c>, <c>Services</c>, <c>EventHandlers</c>, <c>Endpoints</c>, <c>Options</c>) and
 /// sub-features laid out the same way, never a loose file; a contracts project groups its types into <c>Dtos</c>,
-/// <c>Events</c>, <c>Queries</c> and <c>Services</c>; and every type sits in the folder of its kind.
+/// <c>Events</c>, <c>Queries</c> and <c>Services</c>; every type of a module sits in the folder of its kind; and a
+/// folder of the shared kernel, the platform or the host holds files or folders, never both (<c>Program.cs</c> and a
+/// layer's <c>DependencyInjection.cs</c> aside).
 /// </summary>
 public sealed partial class FolderLayoutTests
 {
@@ -89,6 +91,19 @@ public sealed partial class FolderLayoutTests
             let folders = Folders(project, file)
             where folders.Count != 1 || !ContractKinds.Contains(folders[0])
             select Path.GetRelativePath(project, file);
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void A_folder_of_the_kernel_the_platform_or_the_host_holds_files_or_folders_never_both()
+    {
+        var offenders =
+            from project in ServerAssemblies.SourceProjects().Where(static p => !Path.GetFileName(p).StartsWith("ODC.Modules.", StringComparison.Ordinal))
+            from folder in AllFolders(project)
+            let files = Directory.EnumerateFiles(folder, "*.cs").Select(Path.GetFileName).Where(static f => f is not ("Program.cs" or "DependencyInjection.cs")).ToList()
+            where files.Count > 0 && Subfolders(folder).Any(static f => Directory.EnumerateFiles(f, "*.cs", SearchOption.AllDirectories).Any())
+            select $"{Path.GetRelativePath(Path.GetDirectoryName(project)!, folder)}: {string.Join(", ", files)}";
 
         Assert.Empty(offenders);
     }
@@ -216,6 +231,13 @@ public sealed partial class FolderLayoutTests
     /// <returns>The folders.</returns>
     private static IEnumerable<string> Subfolders(string folder) =>
         Directory.EnumerateDirectories(folder).Where(static f => Path.GetFileName(f) is not ("bin" or "obj"));
+
+    /// <summary>
+    /// A folder and every folder below it, without build output.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <returns>The folders.</returns>
+    private static IEnumerable<string> AllFolders(string folder) => Subfolders(folder).SelectMany(AllFolders).Prepend(folder);
 
     /// <summary>
     /// The modules' project folders.

@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Logging;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Messaging;
+using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Platform;
 

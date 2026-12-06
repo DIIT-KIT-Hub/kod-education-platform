@@ -2,8 +2,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Endpoints;
-using ODC.Platform.Infrastructure.Persistence;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Authorization;
+using ODC.Platform.Infrastructure.Tenancy.Members;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Domain.Access;
@@ -11,9 +14,9 @@ using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Identity;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.People.Users.Services;
 

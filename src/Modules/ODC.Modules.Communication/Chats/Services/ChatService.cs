@@ -4,17 +4,19 @@ using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Persistence;
 using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Endpoints;
-using ODC.Platform.Infrastructure.Persistence;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Members;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Identity;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Domain;
+using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Localization;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.Chats.Services;
 

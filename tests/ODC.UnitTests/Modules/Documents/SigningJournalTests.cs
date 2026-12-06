@@ -2,7 +2,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Signing.Commands.RecordFilesSigned;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Modules.Documents;
 

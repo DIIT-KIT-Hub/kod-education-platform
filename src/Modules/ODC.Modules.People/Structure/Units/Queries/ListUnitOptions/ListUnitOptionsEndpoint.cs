@@ -4,7 +4,7 @@ using ODC.Modules.People.Structure.Units.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel.Access;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
 
 namespace ODC.Modules.People.Structure.Units.Queries.ListUnitOptions;
 

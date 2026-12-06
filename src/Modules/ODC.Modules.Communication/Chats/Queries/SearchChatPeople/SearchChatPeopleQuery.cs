@@ -1,6 +1,6 @@
 using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Messaging;
-using ODC.SharedKernel.Models;
 using ODC.SharedKernel.Security;
 
 namespace ODC.Modules.Communication.Chats.Queries.SearchChatPeople;

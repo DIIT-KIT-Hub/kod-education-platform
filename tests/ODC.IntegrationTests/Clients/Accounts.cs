@@ -6,7 +6,7 @@ using ODC.Modules.Identity.Auth.Activation.Commands.StartActivation;
 using ODC.Modules.Identity.Auth.Activation.Commands.VerifyActivationCode;
 using ODC.Modules.Identity.Auth.Commands.SignIn;
 using ODC.Modules.Identity.Auth.Dtos;
-using ODC.Platform.Infrastructure.Identity;
+using ODC.Platform.Infrastructure.Identity.TwoFactor;
 
 namespace ODC.IntegrationTests.Clients;
 

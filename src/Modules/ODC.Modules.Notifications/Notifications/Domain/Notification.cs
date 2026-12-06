@@ -1,5 +1,5 @@
 using ODC.Platform.Shared.Domain.Users;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Domain;
 
 namespace ODC.Modules.Notifications.Notifications.Domain;
 

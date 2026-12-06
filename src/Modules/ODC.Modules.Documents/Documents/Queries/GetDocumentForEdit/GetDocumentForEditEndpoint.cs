@@ -1,11 +1,11 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Endpoints;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Messaging;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 

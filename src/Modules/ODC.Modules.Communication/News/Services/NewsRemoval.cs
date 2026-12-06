@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.News.Domain;
-using ODC.Platform.Infrastructure.Persistence;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Media;
 

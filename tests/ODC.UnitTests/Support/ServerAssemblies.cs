@@ -1,6 +1,6 @@
 using System.Reflection;
 using ODC.Platform.Endpoints;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Domain;
 using ODC.Web.Composition;
 
 namespace ODC.UnitTests.Support;

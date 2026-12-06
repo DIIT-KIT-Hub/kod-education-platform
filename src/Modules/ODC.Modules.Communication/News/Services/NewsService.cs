@@ -3,17 +3,17 @@ using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Communication.News.Persistence;
 using ODC.Platform.Endpoints;
-using ODC.Platform.Infrastructure.Persistence;
-using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Media;
 using ODC.Platform.Shared.Text;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Media;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.News.Services;
 

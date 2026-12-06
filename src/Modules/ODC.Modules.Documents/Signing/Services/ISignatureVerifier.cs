@@ -1,4 +1,4 @@
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.Signing.Services;
 

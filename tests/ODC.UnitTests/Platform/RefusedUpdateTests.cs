@@ -2,7 +2,7 @@ using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Organization;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Domain;
 
 namespace ODC.UnitTests.Platform;
 

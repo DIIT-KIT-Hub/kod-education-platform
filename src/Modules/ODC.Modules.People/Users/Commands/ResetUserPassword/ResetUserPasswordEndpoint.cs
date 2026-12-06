@@ -2,8 +2,8 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.People.Users.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.People.Users.Commands.ResetUserPassword;
 

@@ -12,12 +12,12 @@ using ODC.Modules.Communication.Contracts.Queries;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.Notifications.Notifications.Services;
-using ODC.Platform.Infrastructure.Identity;
+using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Realtime;
 using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Messaging;
-using ODC.SharedKernel.Models;
 using ODC.Web.Realtime;
 
 namespace ODC.UnitTests.Host;

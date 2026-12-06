@@ -1,5 +1,5 @@
+using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Media;
-using ODC.SharedKernel.Models;
 
 namespace ODC.Modules.Communication.Contracts.Dtos;
 

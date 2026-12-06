@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Notifications.Notifications.Endpoints;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Notifications.Notifications.Commands.MarkAllNotificationsRead;
 

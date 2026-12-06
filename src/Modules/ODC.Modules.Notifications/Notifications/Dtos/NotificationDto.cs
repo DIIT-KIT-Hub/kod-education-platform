@@ -1,5 +1,5 @@
 using ODC.Modules.Notifications.Notifications.Domain;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
 
 namespace ODC.Modules.Notifications.Notifications.Dtos;
 

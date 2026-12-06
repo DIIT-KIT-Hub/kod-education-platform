@@ -21,8 +21,8 @@ using ODC.Modules.Communication.Chats.Queries.SearchChatPeople;
 using ODC.Modules.Communication.Contracts.Queries;
 using ODC.Platform.Shared.Domain.Reactions;
 using ODC.Platform.Shared.Files;
-using ODC.SharedKernel;
-using ODC.SharedKernel.Models;
+using ODC.SharedKernel.Dtos;
+using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Support;
 

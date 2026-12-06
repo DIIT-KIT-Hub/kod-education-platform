@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Reflection;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Events;
 
 namespace ODC.Platform.Messaging;
 

@@ -32,14 +32,22 @@
   - Слайс без обробника (`GetAuthContext`, `ListNewsOrganizations`) — така сама тека з `<UseCase>Endpoint`.
   - Проєкт контрактів групує типи за видом: `Dtos/` (разом із переліками й константами контракту), `Events/`,
     `Queries/`, `Services/` (інтерфейси фактів).
-  - Платформа й ядро вже розкладені за технічними областями (`Infrastructure/Tenancy`, `Shared/Access`, …), тож там лише
-    `ClientAddress` переїхав до `Security/`. Основні типи ядра (`Entity`, `Result`, `Error`, `Guard`, …) лишилися в
-    корені `ODC.SharedKernel`, як у шаблоні Milan Jovanović, бо ними користується кожен файл.
+  - Ядро, платформа й хост розкладені за технічними областями, а не за функціями. Правило для них: тека містить або
+    файли, або теки, але не те й інше (крім `Program.cs` і `DependencyInjection.cs` шару). Тому:
+    - ядро: `Domain/` (`Entity`, `Guard`, …), `Results/` (`Result`, `Error`, …), `Events/`, `Dtos/` (колишня
+      `Models/` разом із `PermissionDto`);
+    - платформа: `Infrastructure/Tenancy` (36 файлів) поділено на `Routing/`, `Authorization/`, `Registry/`,
+      `Databases/`, `Lifecycle/`, `Members/`, `Across/`; `Identity` — на `SignIn/`, `Accounts/`, `Passwords/`,
+      `TwoFactor/` (поруч із `Tokens/` і `Authentication/`); `Persistence` — на `Contexts/` і `Interceptors/` (поруч
+      із `Configurations/` і `Seeding/`); `Shared/Kernel` став `Shared/Errors`; `ClientAddress` переїхав до
+      `Security/`;
+    - хост: `Logging/`, `Spa/`, `Migrations/Master|Organization` (замість `Infrastructure/Persistence/Migrations`).
   - Правила тримає `FolderLayoutTests`:
     - простір імен кожного файлу сервера дорівнює назві збірки й тек;
     - у корені модуля немає зайвих файлів;
     - у функції немає вільних файлів, а в теках виду немає вкладених тек;
     - контракти розкладено за видом;
+    - тека ядра, платформи чи хоста містить файли або теки, не те й інше;
     - сутність лежить у `Domain`, конфігурація — у `Persistence`, реакція — в `EventHandlers`, `IEndpoint` — у сценарії,
       `…Options` — в `Options`, `…Dto` — у `Dtos` чи сценарії.
   - Переміщення зроблено інструментом на Roslyn:

@@ -1,6 +1,6 @@
 using ODC.Platform.Shared.Domain.Access;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 
 namespace ODC.Platform.Shared.Domain.Users;

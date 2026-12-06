@@ -13,8 +13,8 @@ using ODC.Modules.Communication.News.Persistence;
 using ODC.Modules.Communication.News.Queries.GetNewsArticle;
 using ODC.Platform.Shared.Domain.Reactions;
 using ODC.Platform.Shared.Files;
-using ODC.SharedKernel;
 using ODC.SharedKernel.Media;
+using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Modules.Communication;
 

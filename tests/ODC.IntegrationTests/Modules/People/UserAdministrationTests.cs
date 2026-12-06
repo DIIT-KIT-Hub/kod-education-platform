@@ -51,7 +51,7 @@ public sealed class UserAdministrationTests(OdcApplication app)
         using var card = await hr.GetAsync($"/api/v1/users/{fundHead.Id}");
         Assert.Equal(HttpStatusCode.NotFound, card.StatusCode);
 
-        var units = await hr.GetAsync<List<ODC.SharedKernel.Models.UnitOptionDto>>("/api/v1/users/units");
+        var units = await hr.GetAsync<List<ODC.SharedKernel.Dtos.UnitOptionDto>>("/api/v1/users/units");
         Assert.DoesNotContain(units, u => u.Code.StartsWith("FUND", StringComparison.Ordinal));
     }
 }

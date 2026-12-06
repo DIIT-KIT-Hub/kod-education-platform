@@ -1,4 +1,4 @@
-using ODC.SharedKernel;
+using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 
 namespace ODC.Modules.Documents.Documents.Domain;

@@ -1,8 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
-using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Identity;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Support;
 

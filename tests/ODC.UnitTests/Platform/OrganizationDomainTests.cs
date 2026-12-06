@@ -1,5 +1,5 @@
 using ODC.Platform.Shared.Domain.Tenancy;
-using ODC.SharedKernel;
+using ODC.SharedKernel.Domain;
 
 namespace ODC.UnitTests.Platform;
 
