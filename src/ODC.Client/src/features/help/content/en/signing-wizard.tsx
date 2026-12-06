@@ -16,7 +16,7 @@ export function Content() {
             <h2>Step 1. Files</h2>
             <Steps>
                 <li>
-                    Drag files into the <Ui>Drag files here or click to select</Ui> area, or click it and select the files.
+                    Drag files into the <Ui>Drag files here or click to choose</Ui> area, or click it and select the files.
                 </li>
                 <li>
                     A list of files with their sizes appears below the area. Each file can be up to <strong>25 MB</strong>.
@@ -50,7 +50,7 @@ export function Content() {
                     Key type — <Ui>File key</Ui>. Leave the provider set to <Ui>Detect automatically</Ui>.
                 </li>
                 <li>
-                    Select the key file in the <Ui>Select the key file</Ui> area.
+                    Select the key file in the <Ui>Choose a key file</Ui> area.
                 </li>
                 <li>
                     Enter the <Ui>Key password</Ui> and click <Ui>Read key</Ui> (or press Enter). The password is cleared from the field

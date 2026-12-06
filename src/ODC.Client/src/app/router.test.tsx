@@ -3,9 +3,11 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter, isRouteErrorResponse, type RouteObject } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { helpChapters } from "@/features/help/contents";
 import { i18n } from "@/shared/i18n/i18n";
 import { authContextQuery, Permissions } from "@/shared/session/session";
 import { makeAuthContext, makeUser, type Schemas } from "@/test/factories";
+import { adminPermissions } from "./layout/navigation";
 import { queryClient } from "./queryClient";
 import "./router";
 
@@ -316,6 +318,35 @@ describe("guards in the table", () => {
 
         expect(refusal(await open("/news"))).toBeNull();
         expect(refusal(await open("/news/manage/new"))).toBe(403);
+    });
+
+    // The manual's access badges must tell the truth: each permission of a module's chapter opens one of its pages, and
+    // a reader without any of them is refused.
+    it.each([
+        ["documents", ["/documents"]],
+        ["signing", ["/signing"]],
+        ["news", ["/news"]],
+        ["chats", ["/chats"]],
+        ["structure", ["/structure", "/admin/units"]],
+        ["admin", ["/admin"]],
+    ])("opens the pages of the manual's chapter %s for each of its permissions and no one else", async (id, paths) => {
+        const chapter = helpChapters.find((item) => item.id === id);
+        expect(chapter?.permissions.length).toBeGreaterThan(0);
+        for (const permission of chapter?.permissions ?? []) {
+            signedIn(makeUser({ permissions: [permission] }));
+            const answers = await Promise.all(paths.map(async (path) => refusal(await open(path))));
+            expect(answers, `${permission} opens ${paths.join(" or ")}`).toContain(null);
+        }
+
+        signedIn(makeUser({ permissions: [] }));
+        for (const path of paths) {
+            expect(refusal(await open(path)), path).toBe(403);
+        }
+    });
+
+    it("gives the manual's chapter of the administration the permissions that open it", () => {
+        const chapter = helpChapters.find((item) => item.id === "admin");
+        expect([...(chapter?.permissions ?? [])].sort()).toEqual([...adminPermissions].sort());
     });
 });
 

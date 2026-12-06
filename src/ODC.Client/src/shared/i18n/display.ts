@@ -201,7 +201,7 @@ export const organizationStateNames: Record<OrganizationState, MessageDescriptor
 };
 
 /**
- * The names of audit events by their codes (the server catalog is ODC.Domain.Audit.AuditActions); an unknown code is
+ * The names of audit events by their codes (the server catalog is ODC.Platform.Shared.Domain.Audit.AuditActions); an unknown code is
  * shown as it is.
  */
 export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {

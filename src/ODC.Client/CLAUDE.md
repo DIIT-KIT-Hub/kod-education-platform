@@ -173,9 +173,12 @@ there is none, `GET login/pending` (password already set → the authenticator s
 - **Manual** (`features/help`, routes `/help` and `/help/:topicId`): a user guide, not technical documentation. It is
   a docs-style site inside the cabinet: its route sits outside `AppShell` (no cabinet sidebar) but behind
   `requireReadyUser`, so only signed-in users see it. `HelpLayout` has the chapter navigation (`HelpNav`), the search
-  (`HelpSearch`, Ctrl + K) and "Повернутися до системи", which opens the last cabinet page with its view
+  (`HelpSearch`, Ctrl + K) and "Повернутися до кабінету", which opens the last cabinet page with its view
   (`shared/lib/lastPage.ts`: `AppShell` remembers it in sessionStorage; unsafe or unknown addresses fall back to `/`).
-    - `contents.ts`: chapters → topics (id, title, icon, required permissions); `topicPath`, `neighboursOf`, `findEntry`.
+    - `contents.ts`: chapters → topics (id, title, icon, required permissions); `topicPath`, `neighboursOf`, `findEntry`,
+      `requiredPermissions` (a topic without permissions of its own needs its chapter's: the navigation's lock and the page's
+      badge both use it). A module's chapter has the permissions of the module's route (`router.test.tsx` checks it, and that
+      the administration chapter matches `adminPermissions`). Pages stay readable without the permission.
     - One page per topic: `content/uk/<topic-id>.tsx` and its English twin `content/en/<topic-id>.tsx`, each exporting
       `Content`. `content/pages.ts` loads them lazily (`import.meta.glob`), only in the reader's language; `HelpTopicPage`
       shows one page with breadcrumbs, the access badge, "On this page" (from its `h2`s) and previous / next.

@@ -49,8 +49,8 @@ export function Content() {
                 what to do next.
             </p>
             <p>
-                If the document doesn't exist or you don't have access to it, you'll see “Document not found” with a <Ui>To registry</Ui>{" "}
-                button.
+                If the document doesn't exist or you don't have access to it, you'll see “Document not found” with a{" "}
+                <Ui>Back to registry</Ui> button.
             </p>
         </>
     );

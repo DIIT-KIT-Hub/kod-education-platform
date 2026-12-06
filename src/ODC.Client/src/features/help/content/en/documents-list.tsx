@@ -32,7 +32,7 @@ export function Content() {
                     with its signatures.
                 </li>
                 <li>
-                    <Ui>All available</Ui> — all documents you are allowed to see (see “
+                    <Ui>All accessible</Ui> — all documents you are allowed to see (see “
                     <Ref to="documents-visibility">Whose documents you see</Ref>”).
                 </li>
             </ul>

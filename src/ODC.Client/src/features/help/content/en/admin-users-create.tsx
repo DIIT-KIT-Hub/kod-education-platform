@@ -14,7 +14,7 @@ export function Content() {
                 </li>
                 <li>
                     Fill in “Personal details”: <Ui>Last name</Ui>, <Ui>First name</Ui> (required), <Ui>Middle name</Ui>, <Ui>Phone</Ui>,{" "}
-                    <Ui>Email (sign-in)</Ui> (required, unique).
+                    <Ui>Email (login)</Ui> (required, unique).
                 </li>
                 <li>
                     Add at least one position (see “<Ref to="admin-users-edit">Personal details and positions</Ref>”) — without a position

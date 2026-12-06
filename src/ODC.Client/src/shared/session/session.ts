@@ -109,7 +109,7 @@ export function hasPermission(user: CurrentUser, permission: string): boolean {
 }
 
 /**
- * Permission codes used by the interface (the server catalog is ODC.Domain.Access.Permissions).
+ * Permission codes used by the interface (the server catalog is ODC.SharedKernel.Access.Permissions).
  */
 export const Permissions = {
     documentsView: "documents.view",

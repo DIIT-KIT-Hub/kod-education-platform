@@ -132,11 +132,11 @@ export function Content() {
                     </div>
                 </details>
                 <details>
-                    <summary>How do I print or save this manual?</summary>
+                    <summary>How do I print or save a page of the manual?</summary>
                     <div>
                         <p>
-                            Click <Ui>Print / PDF</Ui> at the top of the page and choose a printer or “Save as PDF”. Each chapter starts on
-                            a new page.
+                            Open the page of the manual and press Ctrl + P (⌘ + P on a Mac): only the text of the page is printed, without
+                            the menu and the search. To keep it as a file, choose the “Save as PDF” printer.
                         </p>
                     </div>
                 </details>

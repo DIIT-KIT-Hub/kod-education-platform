@@ -8,7 +8,7 @@ import { Icon } from "@/shared/ui/Icon";
 import { SkeletonText } from "@/shared/ui/Skeleton";
 import { ButtonLink } from "@/shared/ui/Button";
 import { hasPage, lazyPage } from "@/features/help/content/pages";
-import { findEntry, neighboursOf, topicPath, type HelpEntry } from "@/features/help/contents";
+import { findEntry, neighboursOf, requiredPermissions, topicPath, type HelpEntry } from "@/features/help/contents";
 import { Access } from "@/features/help/components/Manual";
 import manual from "@/features/help/components/Manual.module.css";
 import { headingId } from "@/features/help/search";
@@ -187,7 +187,7 @@ export function HelpTopicPage() {
 
     const { chapter, topic } = entry;
     const { previous, next } = neighboursOf(topicId);
-    const permissions = topic.permissions.length > 0 ? topic.permissions : chapter.permissions;
+    const permissions = requiredPermissions(entry);
     const pageHeadings = headings.page === `${language}/${topicId}` ? headings.items : [];
 
     return (

@@ -59,8 +59,8 @@ export function Content() {
                 </tbody>
             </Table>
             <p>
-                The editor warns you in advance: signers whose signatures will be kept are marked <Ui>Signature will be kept</Ui>, and if
-                saving would annul signatures, a red warning with their count appears.
+                The editor warns you in advance: signers whose signatures will be kept are marked <Ui>Signature kept</Ui>, and if saving
+                would annul signatures, a red warning with their count appears.
             </p>
             <p>
                 Annulled signatures don't disappear: the document card lists them under “Annulled signatures” together with the version of

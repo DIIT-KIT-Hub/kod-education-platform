@@ -1,4 +1,4 @@
-import { Bell, ChevronDown, ChevronLeft, Link2, Menu, Moon, Sun } from "lucide-react";
+import { Bell, ChevronDown, ChevronLeft, Menu, Moon, Search, Sun } from "lucide-react";
 import { Icon } from "@/shared/ui/Icon";
 import { Figure, Ref, Ui } from "@/features/help/components/Manual";
 import homeImage from "@/features/help/images/en/home.webp";
@@ -91,9 +91,12 @@ export function Content() {
             </p>
             <h2>This manual</h2>
             <p>
-                The table of contents on the left (on a phone — at the top, the <Ui>Contents</Ui> button) highlights the section you are
-                reading. The search box at the top filters topics and highlights the words found. The <Icon icon={Link2} /> button next to a
-                topic heading is a direct link you can share with a colleague. <Ui>Print / PDF</Ui> prints the manual or saves it as a PDF.
+                The manual opens apart from the cabinet's menu: on the left — the chapters with their pages (on a phone — the{" "}
+                <Icon icon={Menu} /> <Ui>Manual contents</Ui> button at the top), beside the text — “On this page” with the subheadings, at
+                the bottom — the previous and next pages. <Icon icon={Search} /> <Ui>Search the help…</Ui> (or Ctrl + K) searches the
+                titles, subheadings and text of every page. Pages of features you have no permission for carry a lock but stay readable. The
+                address of a page is a direct link you can share with a colleague. <Ui>Back to the cabinet</Ui> opens the page you came
+                from.
             </p>
         </>
     );

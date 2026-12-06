@@ -3,7 +3,7 @@ import { ChevronRight, Lock } from "lucide-react";
 import { useState } from "react";
 import { NavLink, useParams } from "react-router";
 import { Icon } from "@/shared/ui/Icon";
-import { helpChapters, topicPath, type HelpChapter } from "@/features/help/contents";
+import { helpChapters, requiredPermissions, topicPath, type HelpChapter } from "@/features/help/contents";
 import styles from "./HelpLayout.module.css";
 import { useManual } from "./manualContext";
 
@@ -58,7 +58,8 @@ export function HelpNav() {
                             </button>
                             <ul id={`help-nav-${chapter.id}`} className={styles.topics} hidden={!open}>
                                 {chapter.topics.map((topic) => {
-                                    const locked = topic.permissions.length > 0 && !topic.permissions.some(has);
+                                    const permissions = requiredPermissions({ chapter, topic });
+                                    const locked = permissions.length > 0 && !permissions.some(has);
                                     return (
                                         <li key={topic.id}>
                                             <NavLink to={topicPath(topic.id)} className={styles.topicLink}>

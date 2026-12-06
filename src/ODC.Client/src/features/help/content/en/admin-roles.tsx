@@ -36,7 +36,7 @@ export function Content() {
                 <li>
                     In the “Role” card, enter the <Ui>Code</Ui> (only when creating: lowercase Latin letters, digits and “-”, up to 64
                     characters, for example <Code>project-manager</Code> — used in import), the <Ui>Name</Ui> (required) and the{" "}
-                    <Ui>Description</Ui>. The <Ui>Managerial position</Ui> checkbox lists holders of the role first among the unit's staff,
+                    <Ui>Description</Ui>. The <Ui>Leadership position</Ui> checkbox lists holders of the role first among the unit's staff,
                     with the “Head” badge.
                 </li>
                 <li>In the “Permissions” card, check the permissions you need — they are grouped by module, each with a description.</li>

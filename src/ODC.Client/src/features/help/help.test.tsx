@@ -159,6 +159,23 @@ describe("HelpLayout", { timeout: 45_000 }, () => {
         expect(
             within(nav.getByRole("link", { name: /Створення облікового запису/ })).getByLabelText("Потрібен дозвіл"),
         ).toBeInTheDocument();
+        // A page without permissions of its own needs those of its chapter, as its access badge says.
+        expect(
+            within(nav.getByRole("link", { name: /Межі повноважень адміністраторів/ })).getByLabelText("Потрібен дозвіл"),
+        ).toBeInTheDocument();
+    });
+
+    it("leaves the pages of a chapter the reader may use without a lock", async () => {
+        mockPermissions();
+        renderPage(<HelpLayout />, {
+            path: "/help/:topicId",
+            url: "/help/documents-list",
+            user: makeUser({ permissions: ["documents.view"] }),
+        });
+
+        const nav = within(await screen.findByRole("complementary", { name: "Зміст довідки" }));
+        expect(within(nav.getByRole("link", { name: /Реєстр документів/ })).queryByLabelText("Потрібен дозвіл")).toBeNull();
+        expect(within(nav.getByRole("link", { name: /Створення документа/ })).getByLabelText("Потрібен дозвіл")).toBeInTheDocument();
     });
 
     it("opens the search with Ctrl + K, finds pages and opens the chosen one at its section", async () => {

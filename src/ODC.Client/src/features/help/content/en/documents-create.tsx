@@ -19,7 +19,7 @@ export function Content() {
             <h2>File</h2>
             <Steps>
                 <li>
-                    Drag a file into the <Ui>Drag a file here or click to select</Ui> area, or click it.
+                    Drag a file into the <Ui>Drag a file here or click to choose</Ui> area, or click it.
                 </li>
                 <li>
                     Allowed types: PDF, DOC, DOCX, XLS, XLSX, PPT, PPTX, ODT, ODS, RTF, TXT, XML, JPG, JPEG, PNG, ZIP; size — up to{" "}

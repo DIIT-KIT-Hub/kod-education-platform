@@ -26,7 +26,7 @@ export interface HelpTopic {
     readonly id: string;
     /** The title in the heading and the table of contents. */
     readonly title: MessageDescriptor;
-    /** Permissions of which one is needed to use the feature; empty for everyone. */
+    /** Permissions of which one is needed to use the feature; empty: those of its chapter. */
     readonly permissions: readonly string[];
 }
 
@@ -42,7 +42,7 @@ export interface HelpChapter {
     readonly icon: LucideIcon;
     /** One sentence about the module. */
     readonly summary: MessageDescriptor;
-    /** Permissions of which one opens the module; empty for everyone. */
+    /** Permissions of which one opens the module (the same as the route of the module); empty for everyone. */
     readonly permissions: readonly string[];
     /** The topics in reading order. */
     readonly topics: readonly HelpTopic[];
@@ -162,7 +162,7 @@ export const helpChapters: readonly HelpChapter[] = [
         title: msg({ message: "Новини", context: "help" }),
         icon: Newspaper,
         summary: msg({ message: "Новини та оголошення: читання, реакції й коментарі, створення, публікація.", context: "help" }),
-        permissions: ["news.view", "news.manage"],
+        permissions: ["news.view"],
         topics: [
             { id: "news-read", title: msg({ message: "Читання новин", context: "help" }), permissions: ["news.view"] },
             { id: "news-discussion", title: msg({ message: "Реакції та коментарі", context: "help" }), permissions: ["news.view"] },
@@ -293,6 +293,8 @@ export const helpChapters: readonly HelpChapter[] = [
         summary: msg({ message: "Користувачі, імпорт та експорт, ролі й дозволи, структура, звернення, журнал аудиту.", context: "help" }),
         permissions: [
             "users.view",
+            "users.import",
+            "users.export",
             "roles.manage",
             "structure.manage",
             "news.manage",
@@ -404,6 +406,16 @@ export interface HelpEntry {
  * Every topic of the manual in reading order.
  */
 export const helpEntries: readonly HelpEntry[] = helpChapters.flatMap((chapter) => chapter.topics.map((topic) => ({ chapter, topic })));
+
+/**
+ * The permissions a page needs: its own, else those of its chapter (a page of a module is no more open than the module).
+ * The navigation's lock and the page's access badge both use it.
+ * @param entry The page with its chapter.
+ * @returns Permissions of which one is needed; empty for everyone.
+ */
+export function requiredPermissions(entry: HelpEntry): readonly string[] {
+    return entry.topic.permissions.length > 0 ? entry.topic.permissions : entry.chapter.permissions;
+}
 
 /**
  * Finds a topic with its chapter.

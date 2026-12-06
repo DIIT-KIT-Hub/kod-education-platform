@@ -12,7 +12,7 @@ export function Content() {
                     Open <Ui>Profile</Ui> → the <Ui>Security</Ui> tab → <Ui>Change password</Ui>.
                 </li>
                 <li>
-                    Enter your <Ui>Current password</Ui>, <Ui>New password</Ui> and <Ui>Repeat new password</Ui>.
+                    Enter your <Ui>Current password</Ui>, <Ui>New password</Ui> and <Ui>Confirm new password</Ui>.
                 </li>
                 <li>
                     Click <Ui>Save password</Ui>. The message “Password changed” appears.
