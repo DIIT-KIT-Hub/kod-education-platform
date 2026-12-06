@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
     ArrowUpRight,
     Building2,
+    FileSignature,
     FileText,
     History,
     MessagesSquare,
@@ -224,6 +225,7 @@ function KeyFigures({ organization }: PartProps) {
             <StatCard icon={Network} label={t`Підрозділів`} value={content ? formatNumber(content.units) : "—"} href={at("/structure")} />
             <StatCard icon={Newspaper} label={t`Новин`} value={content ? formatNumber(content.news) : "—"} href={at("/news")} />
             <StatCard icon={MessagesSquare} label={t`Чатів`} value={content ? formatNumber(content.chats) : "—"} />
+            <StatCard icon={FileSignature} label={t`Підписаних файлів`} value={content ? formatNumber(content.signedFiles) : "—"} />
         </div>
     );
 }

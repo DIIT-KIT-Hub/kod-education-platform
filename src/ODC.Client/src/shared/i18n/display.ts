@@ -248,5 +248,6 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "news.deleted": msg({ message: "Видалення новини", context: "audit" }),
     "news.comment-deleted": msg({ message: "Видалення коментаря", context: "audit" }),
     "signing.files-signed": msg({ message: "Підписано файли", context: "audit" }),
+    "signing.signed-file-deleted": msg({ message: "Видалення підписаного файлу", context: "audit" }),
     "data.changed": msg({ message: "Зміна даних", context: "audit" }),
 };

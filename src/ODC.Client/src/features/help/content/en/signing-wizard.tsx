@@ -1,5 +1,5 @@
 import signingFilesImage from "@/features/help/images/en/signing-files.webp";
-import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
+import { Figure, Note, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "signing-wizard" (English).
@@ -69,7 +69,17 @@ export function Content() {
                     result. To sign other files, click <Ui>Sign other files</Ui> — you'll need to read the key again.
                 </li>
             </Steps>
-            <p>The link to the signed file is valid for 10 minutes — save the file right away.</p>
+            <h2>My signed files</h2>
+            <p>
+                Every file you sign here is kept in the cabinet and appears in the <Ui>My signed files</Ui> list below the tool. With a
+                detached signature the files themselves are kept beside it. Each file shows whether the server verified the signature:{" "}
+                <Ui>Verified by the server</Ui> with the signer's name, or <Ui>Not verified by the server</Ui> with the reason (for example,
+                the server does not verify a signature of several files). The space already used is shown above the list.
+            </p>
+            <Note>
+                If the space is used up or the file could not be kept, the signing result shows a warning — download the file right away and
+                delete the signed files you no longer need with the bin button.
+            </Note>
         </>
     );
 }

@@ -36,10 +36,11 @@ export function Content() {
                     document (see “<Ref to="documents-sign">Signing a document</Ref>”).
                 </li>
                 <li>
-                    <strong>Signing any files</strong> on the <Ui>Signing</Ui> page — you download the result to your device; the files
-                    themselves are not stored in the system. Only the fact of signing goes to the audit log: the file names, the format and
-                    the certificate. Save the signed file right away — it cannot be downloaded from the system later. If you need a history
-                    with the files, create a document in the Documents module.
+                    <strong>Signing any files</strong> on the <Ui>Signing</Ui> page — the signature is made in your browser, and the signed
+                    file is kept under <Ui>My signed files</Ui> below the tool: only you see it, and you can download it again or delete it
+                    there. The server checks the signature itself and shows whom and when it certifies. The space for these files is limited
+                    (500 MB per person by default); keeping and deleting them goes to the audit log. If several people must sign along a
+                    route, create a document in the Documents module.
                 </li>
                 <li>
                     <strong>Verifying signed files</strong> on the <Ui>Verify</Ui> tab.

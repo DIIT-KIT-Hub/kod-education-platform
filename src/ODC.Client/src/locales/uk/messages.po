@@ -15,6 +15,11 @@ msgstr "— немає (організація верхнього рівня) �
 msgid "— оберіть тип —"
 msgstr "— оберіть тип —"
 
+#. placeholder {0}: file.title
+#: src/features/signing/components/SignedFiles.tsx
+msgid "«{0}» буде видалено з кабінету разом із підписом. Збережені на пристрої копії залишаться."
+msgstr "«{0}» буде видалено з кабінету разом із підписом. Збережені на пристрої копії залишаться."
+
 #: src/features/help/components/Manual.tsx
 msgid "«{name}»"
 msgstr "«{name}»"
@@ -607,6 +612,11 @@ msgstr "Видалення організації"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
+msgid "Видалення підписаного файлу"
+msgstr "Видалення підписаного файлу"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
 msgid "Видалення ролі"
 msgstr "Видалення ролі"
 
@@ -634,6 +644,7 @@ msgstr "Видалено"
 #: src/features/news/components/Discussion.tsx
 #: src/features/news/pages/NewsEditorPage.tsx
 #: src/features/notifications/pages/NotificationsPage.tsx
+#: src/features/signing/components/SignedFiles.tsx
 msgid "Видалити"
 msgstr "Видалити"
 
@@ -656,6 +667,10 @@ msgstr "Видалити назавжди"
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Видалити організацію назавжди?"
 msgstr "Видалити організацію назавжди?"
+
+#: src/features/signing/components/SignedFiles.tsx
+msgid "Видалити підписаний файл?"
+msgstr "Видалити підписаний файл?"
 
 #: src/features/chats/components/MessageItem.tsx
 msgid "Видалити повідомлення?"
@@ -765,6 +780,10 @@ msgstr "Виконавця знято"
 #: src/features/auth/pages/RecoveryPage.tsx
 msgid "Використайте один із резервних кодів, отриманих під час підключення автентифікатора. Кожен код діє лише один раз."
 msgstr "Використайте один із резервних кодів, отриманих під час підключення автентифікатора. Кожен код діє лише один раз."
+
+#: src/features/signing/components/SignedFiles.tsx
+msgid "Використано {used} з {quota}"
+msgstr "Використано {used} з {quota}"
 
 #: src/features/signing/components/SigningInfo.tsx
 msgid "Використовується офіційна бібліотека ІІТ «Користувач ЦСК» (EUSignCP-JS)."
@@ -1490,6 +1509,10 @@ msgstr "Документів"
 msgid "Документів не знайдено"
 msgstr "Документів не знайдено"
 
+#: src/features/home/pages/HomePage.tsx
+msgid "Документів підписано цього місяця"
+msgstr "Документів підписано цього місяця"
+
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Документів, що очікують Вашого підпису, немає."
 msgstr "Документів, що очікують Вашого підпису, немає."
@@ -1678,6 +1701,10 @@ msgstr "Завантажити {fileName}"
 msgid "Завантажити підписаний файл"
 msgstr "Завантажити підписаний файл"
 
+#: src/shared/signing/SigningWizard.tsx
+msgid "Завантажте його зараз, щоб не втратити."
+msgstr "Завантажте його зараз, щоб не втратити."
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Завантажте файл, вкажіть реквізити та сформуйте маршрут підписання."
 msgstr "Завантажте файл, вкажіть реквізити та сформуйте маршрут підписання."
@@ -1840,6 +1867,10 @@ msgstr "Зберегти фото"
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Зберегти чернетку"
 msgstr "Зберегти чернетку"
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Збережено в розділі «Мої підписані файли» нижче."
+msgstr "Збережено в розділі «Мої підписані файли» нижче."
 
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Збережіть резервні коди в надійному місці: вони знадобляться, якщо Ви втратите телефон. Кожен код діє один раз."
@@ -2309,6 +2340,10 @@ msgstr "Ключ і підпис"
 msgid "Ключ не покидає браузер"
 msgstr "Ключ не покидає браузер"
 
+#: src/features/signing/components/SignedFiles.tsx
+msgid "ключ не призначений для підпису"
+msgstr "ключ не призначений для підпису"
+
 #: src/features/signing/components/SigningInfo.tsx
 msgid "Ключі"
 msgstr "Ключі"
@@ -2533,6 +2568,10 @@ msgstr "Курсив"
 msgid "Курсив (Ctrl+I)"
 msgstr "Курсив (Ctrl+I)"
 
+#: src/features/signing/components/SignedFiles.tsx
+msgid "ланцюжок сертифікатів не підтверджено"
+msgstr "ланцюжок сертифікатів не підтверджено"
+
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Латиниця, цифри, «-», «_»."
 msgstr "Латиниця, цифри, «-», «_»."
@@ -2646,6 +2685,10 @@ msgctxt "help"
 msgid "Мій профіль"
 msgstr "Мій профіль"
 
+#: src/features/signing/components/SignedFiles.tsx
+msgid "Місце для підписаних файлів"
+msgstr "Місце для підписаних файлів"
+
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Мова зберігається у профілі й застосовується на всіх Ваших пристроях."
 msgstr "Мова зберігається у профілі й застосовується на всіх Ваших пристроях."
@@ -2686,6 +2729,10 @@ msgstr "Мої звернення"
 #: src/features/home/pages/HomePage.tsx
 msgid "Мої на підписанні"
 msgstr "Мої на підписанні"
+
+#: src/features/signing/components/SignedFiles.tsx
+msgid "Мої підписані файли"
+msgstr "Мої підписані файли"
 
 #: src/features/home/pages/HomePage.tsx
 msgid "Мої чернетки"
@@ -2824,6 +2871,10 @@ msgstr "Назва або реєстраційний номер"
 msgid "Назва не може бути довшою за 300 символів."
 msgstr "Назва не може бути довшою за 300 символів."
 
+#: src/features/signing/components/SignedFiles.tsx
+msgid "Назва підписаного файлу"
+msgstr "Назва підписаного файлу"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Назва посади"
 msgstr "Назва посади"
@@ -2855,8 +2906,8 @@ msgid "Наказ"
 msgstr "Наказ"
 
 #: src/features/signing/pages/SigningPages.tsx
-msgid "Накладіть кваліфікований електронний підпис на будь-який файл. Підпис створюється у Вашому браузері — файл і ключ нікуди не передаються."
-msgstr "Накладіть кваліфікований електронний підпис на будь-який файл. Підпис створюється у Вашому браузері — файл і ключ нікуди не передаються."
+msgid "Накладіть кваліфікований електронний підпис на будь-який файл. Підпис створюється у Вашому браузері — ключ нікуди не передається, а підписаний файл зберігається в кабінеті."
+msgstr "Накладіть кваліфікований електронний підпис на будь-який файл. Підпис створюється у Вашому браузері — ключ нікуди не передається, а підписаний файл зберігається в кабінеті."
 
 #: src/features/admin/pages/RoleEditorPage.tsx
 msgid "Налаштування"
@@ -2927,6 +2978,10 @@ msgstr "Не вдалося видалити організацію."
 msgid "Не вдалося видалити повідомлення."
 msgstr "Не вдалося видалити повідомлення."
 
+#: src/features/signing/components/SignedFiles.tsx
+msgid "Не вдалося видалити файл."
+msgstr "Не вдалося видалити файл."
+
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Не вдалося видалити чат."
 msgstr "Не вдалося видалити чат."
@@ -2991,6 +3046,10 @@ msgstr "Не вдалося завантажити останню підписа
 msgid "Не вдалося завантажити файл документа."
 msgstr "Не вдалося завантажити файл документа."
 
+#: src/features/signing/components/SignedFiles.tsx
+msgid "Не вдалося завантажити файл."
+msgstr "Не вдалося завантажити файл."
+
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Не вдалося завантажити фото."
 msgstr "Не вдалося завантажити фото."
@@ -3010,6 +3069,10 @@ msgstr "Не вдалося зберегти зміни. Спробуйте ще
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не вдалося зберегти підпис."
 msgstr "Не вдалося зберегти підпис."
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Не вдалося зберегти підписаний файл у кабінеті."
+msgstr "Не вдалося зберегти підписаний файл у кабінеті."
 
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Не вдалося зберегти підрозділ. Спробуйте ще раз."
@@ -3138,6 +3201,11 @@ msgstr "Не надіслано"
 msgid "Не налаштовано"
 msgstr "Не налаштовано"
 
+#. placeholder {0}: reasonOf(file.unverified)
+#: src/features/signing/components/SignedFiles.tsx
+msgid "Не перевірено сервером: {0}"
+msgstr "Не перевірено сервером: {0}"
+
 #: src/shared/i18n/display.ts
 msgid "Не перевірено сервером: прийнято без криптографічної перевірки"
 msgstr "Не перевірено сервером: прийнято без криптографічної перевірки"
@@ -3261,6 +3329,10 @@ msgstr "Нікого не знайдено"
 #: src/features/chats/components/PeoplePicker.tsx
 msgid "Нікого не знайдено."
 msgstr "Нікого не знайдено."
+
+#: src/features/signing/components/SignedFiles.tsx
+msgid "Нічого не знайдено"
+msgstr "Нічого не знайдено"
 
 #: src/features/chats/components/ChatList.tsx
 #: src/features/chats/components/ForwardDialog.tsx
@@ -4007,6 +4079,15 @@ msgstr "Пароль скинуто. Користувач отримає лис�
 msgid "Пароль, двофакторна автентифікація, резервні коди та входи на інших пристроях."
 msgstr "Пароль, двофакторна автентифікація, резервні коди та входи на інших пристроях."
 
+#: src/features/signing/components/SignedFiles.tsx
+msgid "Перевірено сервером"
+msgstr "Перевірено сервером"
+
+#. placeholder {0}: file.signerName
+#: src/features/signing/components/SignedFiles.tsx
+msgid "Перевірено сервером: {0}"
+msgstr "Перевірено сервером: {0}"
+
 #: src/shared/i18n/display.ts
 msgid "Перевірено сервером: підпис, документ і кваліфікований сертифікат"
 msgstr "Перевірено сервером: підпис, документ і кваліфікований сертифікат"
@@ -4181,6 +4262,10 @@ msgstr "Підкреслений"
 msgid "Підкреслений (Ctrl+U)"
 msgstr "Підкреслений (Ctrl+U)"
 
+#: src/features/signing/components/SignedFiles.tsx
+msgid "Підпис"
+msgstr "Підпис"
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Підпис додається до попередніх"
 msgstr "Підпис додається до попередніх"
@@ -4209,9 +4294,21 @@ msgstr "підписаний PDF"
 msgid "Підписаний PDF"
 msgstr "Підписаний PDF"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Підписаних файлів"
+msgstr "Підписаних файлів"
+
+#: src/features/signing/components/SignedFiles.tsx
+msgid "Підписаних файлів ще немає"
+msgstr "Підписаних файлів ще немає"
+
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Підписані мною"
 msgstr "Підписані мною"
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Підписані файли збережуться в кабінеті."
+msgstr "Підписані файли збережуться в кабінеті."
 
 #: src/app/layout/navigation.ts
 msgid "Підписання"
@@ -4246,10 +4343,6 @@ msgstr "Підписання файлів: покроковий майстер"
 #: src/shared/i18n/display.ts
 msgid "Підписано"
 msgstr "Підписано"
-
-#: src/features/home/pages/HomePage.tsx
-msgid "Підписано мною цього місяця"
-msgstr "Підписано мною цього місяця"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -4307,6 +4400,10 @@ msgstr "Підписи, які перестали діяти після змін
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Підписів ще немає"
 msgstr "Підписів ще немає"
+
+#: src/features/signing/components/SignedFiles.tsx
+msgid "Підпишіть файл вище — він з’явиться тут."
+msgstr "Підпишіть файл вище — він з’явиться тут."
 
 #: src/features/admin/pages/UnitEditorPage.tsx
 #: src/features/admin/pages/UnitTypesPage.tsx
@@ -5229,6 +5326,10 @@ msgstr "Рядків у файлі"
 msgid "Рядок"
 msgstr "Рядок"
 
+#: src/features/signing/components/SignedFiles.tsx
+msgid "сервер не перевіряє цей формат або підпис кількох файлів"
+msgstr "сервер не перевіряє цей формат або підпис кількох файлів"
+
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "сертифікат №"
 msgstr "сертифікат №"
@@ -5237,6 +5338,14 @@ msgstr "сертифікат №"
 msgid "Сертифікат №"
 msgstr "Сертифікат №"
 
+#: src/features/signing/components/SignedFiles.tsx
+msgid "сертифікат видано іншій особі"
+msgstr "сертифікат видано іншій особі"
+
+#: src/features/signing/components/SignedFiles.tsx
+msgid "сертифікат відкликано"
+msgstr "сертифікат відкликано"
+
 #: src/shared/signing/client.ts
 msgid "Сертифікат ключа визнано недійсним за відповіддю OCSP."
 msgstr "Сертифікат ключа визнано недійсним за відповіддю OCSP."
@@ -5244,6 +5353,18 @@ msgstr "Сертифікат ключа визнано недійсним за �
 #: src/shared/signing/client.ts
 msgid "Сертифікат ключа скасовано (у списку відкликаних)."
 msgstr "Сертифікат ключа скасовано (у списку відкликаних)."
+
+#: src/features/signing/components/SignedFiles.tsx
+msgid "сертифікат не діяв на час підпису"
+msgstr "сертифікат не діяв на час підпису"
+
+#: src/features/signing/components/SignedFiles.tsx
+msgid "сертифікат не з довіреного переліку"
+msgstr "сертифікат не з довіреного переліку"
+
+#: src/features/signing/components/SignedFiles.tsx
+msgid "сертифікат не кваліфікований"
+msgstr "сертифікат не кваліфікований"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Сесії завершено."
@@ -5394,6 +5515,10 @@ msgstr "Спробуйте іншу категорію або пошуковий
 msgid "Спробуйте іншу назву або код."
 msgstr "Спробуйте іншу назву або код."
 
+#: src/features/signing/components/SignedFiles.tsx
+msgid "Спробуйте іншу назву."
+msgstr "Спробуйте іншу назву."
+
 #: src/app/pages/RouteError.tsx
 msgid "Сталася помилка"
 msgstr "Сталася помилка"
@@ -5447,6 +5572,10 @@ msgstr "Старі перестануть діяти."
 #: src/features/news/pages/NewsManagePage.tsx
 msgid "Статус"
 msgstr "Статус"
+
+#: src/features/signing/components/SignedFiles.tsx
+msgid "статус сертифіката невідомий"
+msgstr "статус сертифіката невідомий"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -5747,6 +5876,10 @@ msgstr "У Вас немає доступу до цього розділу"
 msgid "у відповідь {parentName}"
 msgstr "у відповідь {parentName}"
 
+#: src/features/signing/components/SignedFiles.tsx
+msgid "у файлі кілька нових підписів"
+msgstr "у файлі кілька нових підписів"
+
 #: src/shared/signing/client.ts
 msgid "У файлі не знайдено підписів."
 msgstr "У файлі не знайдено підписів."
@@ -5905,6 +6038,10 @@ msgstr "Файл «{0}» має недозволений тип."
 msgid "Файл більший за 25 МБ: {0}"
 msgstr "Файл більший за 25 МБ: {0}"
 
+#: src/features/signing/components/SignedFiles.tsx
+msgid "Файл видалено."
+msgstr "Файл видалено."
+
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Файл документа"
 msgstr "Файл документа"
@@ -5926,6 +6063,10 @@ msgid "Файл імпорту не може бути більшим за 5 МБ
 msgstr "Файл імпорту не може бути більшим за 5 МБ."
 
 #: src/shared/signing/SigningWizard.tsx
+msgid "Файл не збережено в кабінеті"
+msgstr "Файл не збережено в кабінеті"
+
+#: src/shared/signing/SigningWizard.tsx
 msgid "Файл підписано"
 msgstr "Файл підписано"
 
@@ -5941,10 +6082,6 @@ msgstr "файл підпису поруч із документом"
 #: src/shared/signing/SigningWizard.tsx
 msgid "Файли"
 msgstr "Файли"
-
-#: src/shared/signing/SigningWizard.tsx
-msgid "Файли не залишають Ваш пристрій."
-msgstr "Файли не залишають Ваш пристрій."
 
 #: src/features/chats/components/Composer.tsx
 msgid "Файли одного повідомлення не можуть бути більшими за 50 МБ разом."
@@ -5967,6 +6104,14 @@ msgstr "Файли сертифікатів"
 #: src/features/chats/components/Composer.tsx
 msgid "Файли такого типу не можна надсилати в чат: {0}"
 msgstr "Файли такого типу не можна надсилати в чат: {0}"
+
+#: src/features/signing/components/SignedFiles.tsx
+msgid "Файли, які Ви підписали тут, зберігаються в кабінеті й видні лише Вам."
+msgstr "Файли, які Ви підписали тут, зберігаються в кабінеті й видні лише Вам."
+
+#: src/features/home/pages/HomePage.tsx
+msgid "Файлів підписано цього місяця"
+msgstr "Файлів підписано цього місяця"
 
 #: src/shared/signing/KeyPanel.tsx
 msgid "Файловий ключ"
@@ -6084,6 +6229,10 @@ msgstr "Час підпису"
 #: src/features/signing/components/VerifyPanel.tsx
 msgid "Час підпису (вказаний у документі)"
 msgstr "Час підпису (вказаний у документі)"
+
+#: src/features/signing/components/SignedFiles.tsx
+msgid "час підпису не збігається з часом збереження"
+msgstr "час підпису не збігається з часом збереження"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Частину підписів буде анульовано"

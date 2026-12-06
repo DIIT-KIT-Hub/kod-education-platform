@@ -17,7 +17,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206094820_InitialCreate";
+    public override string LastMigrationId => "20261206163404_SignedFiles";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1059,6 +1059,199 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("document_signers");
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.Signing.Domain.SignedFile", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int?>("Check")
+                    .HasColumnType("integer")
+                    .HasColumnName("check");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<int>("FileCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("file_count");
+
+                b.Property<string>("Format")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("format");
+
+                b.Property<string>("Level")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("level");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id");
+
+                b.Property<string>("Packaging")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("packaging");
+
+                b.Property<DateTimeOffset?>("SignedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("signed_at");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("citext")
+                    .HasColumnName("title");
+
+                b.Property<long>("TotalSize")
+                    .HasColumnType("bigint")
+                    .HasColumnName("total_size");
+
+                b.Property<string>("Unverified")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("unverified");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Certificate", "ODC.Modules.Documents.Signing.Domain.SignedFile.Certificate#SignerCertificate", b1 =>
+                    {
+                        b1.Property<string>("IssuerName")
+                            .IsRequired()
+                            .HasMaxLength(256)
+                            .HasColumnType("character varying(256)")
+                            .HasColumnName("cert_issuer");
+
+                        b1.Property<string>("SerialNumber")
+                            .IsRequired()
+                            .HasMaxLength(128)
+                            .HasColumnType("character varying(128)")
+                            .HasColumnName("cert_serial");
+
+                        b1.Property<string>("SubjectFullName")
+                            .IsRequired()
+                            .HasMaxLength(256)
+                            .HasColumnType("character varying(256)")
+                            .HasColumnName("cert_subject");
+
+                        b1.Property<string>("SubjectOrganization")
+                            .HasMaxLength(256)
+                            .HasColumnType("character varying(256)")
+                            .HasColumnName("cert_organization");
+
+                        b1.Property<string>("SubjectTaxId")
+                            .HasMaxLength(32)
+                            .HasColumnType("character varying(32)")
+                            .HasColumnName("cert_tax_id");
+
+                        b1.Property<DateTimeOffset?>("ValidFrom")
+                            .HasColumnType("timestamp with time zone")
+                            .HasColumnName("cert_valid_from");
+
+                        b1.Property<DateTimeOffset?>("ValidTo")
+                            .HasColumnType("timestamp with time zone")
+                            .HasColumnName("cert_valid_to");
+                    });
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Signature", "ODC.Modules.Documents.Signing.Domain.SignedFile.Signature#StoredFile", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("ContentType")
+                            .IsRequired()
+                            .HasMaxLength(128)
+                            .HasColumnType("character varying(128)")
+                            .HasColumnName("file_content_type");
+
+                        b1.Property<string>("FileName")
+                            .IsRequired()
+                            .HasMaxLength(255)
+                            .HasColumnType("character varying(255)")
+                            .HasColumnName("file_name");
+
+                        b1.Property<string>("Sha256")
+                            .IsRequired()
+                            .HasMaxLength(64)
+                            .HasColumnType("character(64)")
+                            .HasColumnName("file_sha256")
+                            .IsFixedLength();
+
+                        b1.Property<long>("Size")
+                            .HasColumnType("bigint")
+                            .HasColumnName("file_size");
+
+                        b1.Property<string>("StorageKey")
+                            .IsRequired()
+                            .HasMaxLength(512)
+                            .HasColumnType("character varying(512)")
+                            .HasColumnName("file_storage_key");
+                    });
+
+                b.HasKey("Id")
+                    .HasName("pk_signed_files");
+
+                b.HasIndex("OwnerId", "CreatedAt")
+                    .HasDatabaseName("ix_signed_files_owner_id_created_at");
+
+                b.ToTable("signed_files");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Signing.Domain.SignedFileOriginal", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("SignedFileId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("signed_file_id");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "File", "ODC.Modules.Documents.Signing.Domain.SignedFileOriginal.File#StoredFile", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("ContentType")
+                            .IsRequired()
+                            .HasMaxLength(128)
+                            .HasColumnType("character varying(128)")
+                            .HasColumnName("file_content_type");
+
+                        b1.Property<string>("FileName")
+                            .IsRequired()
+                            .HasMaxLength(255)
+                            .HasColumnType("character varying(255)")
+                            .HasColumnName("file_name");
+
+                        b1.Property<string>("Sha256")
+                            .IsRequired()
+                            .HasMaxLength(64)
+                            .HasColumnType("character(64)")
+                            .HasColumnName("file_sha256")
+                            .IsFixedLength();
+
+                        b1.Property<long>("Size")
+                            .HasColumnType("bigint")
+                            .HasColumnName("file_size");
+
+                        b1.Property<string>("StorageKey")
+                            .IsRequired()
+                            .HasMaxLength(512)
+                            .HasColumnType("character varying(512)")
+                            .HasColumnName("file_storage_key");
+                    });
+
+                b.HasKey("Id")
+                    .HasName("pk_signed_file_originals");
+
+                b.HasIndex("SignedFileId")
+                    .HasDatabaseName("ix_signed_file_originals_signed_file_id");
+
+                b.ToTable("signed_file_originals");
+            });
+
         modelBuilder.Entity("ODC.Modules.Notifications.Notifications.Domain.Notification", b =>
             {
                 b.Property<Guid>("Id")
@@ -1745,6 +1938,26 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.Signing.Domain.SignedFile", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_signed_files_members_owner_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Signing.Domain.SignedFileOriginal", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Signing.Domain.SignedFile", null)
+                    .WithMany("Originals")
+                    .HasForeignKey("SignedFileId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_signed_file_originals_signed_files_signed_file_id");
+            });
+
         modelBuilder.Entity("ODC.Modules.Notifications.Notifications.Domain.Notification", b =>
             {
                 b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "Actor")
@@ -1822,6 +2035,11 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Signatures");
 
                 b.Navigation("Signers");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Signing.Domain.SignedFile", b =>
+            {
+                b.Navigation("Originals");
             });
 
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Organization.OrganizationUnit", b =>

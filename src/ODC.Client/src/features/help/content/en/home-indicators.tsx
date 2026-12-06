@@ -33,9 +33,14 @@ export function Content() {
                         <td>“Created by me” + “In signing”</td>
                     </tr>
                     <tr>
-                        <td>Signed by me this month</td>
+                        <td>Documents signed this month</td>
                         <td>Documents you have signed since the beginning of the current month.</td>
                         <td>“Signed by me”</td>
+                    </tr>
+                    <tr>
+                        <td>Files signed this month</td>
+                        <td>Files you have signed on the “Signing” page since the beginning of the month and keep in the cabinet.</td>
+                        <td>“My signed files” on the “Signing” page</td>
                     </tr>
                 </tbody>
             </Table>

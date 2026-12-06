@@ -131,6 +131,9 @@ public static class AuditActions
     /// </summary>
     public const string DataChanged = "data.changed";
 
-    /// <summary>Files signed with the file signing tool (only their names and the signature parameters reach the server).</summary>
+    /// <summary>Files signed with the file signing tool and kept for the signer (the details name the files, the parameters and the server's check).</summary>
     public const string FilesSigned = "signing.files-signed";
+
+    /// <summary>The signer deleted a file signed with the file signing tool.</summary>
+    public const string SignedFileDeleted = "signing.signed-file-deleted";
 }

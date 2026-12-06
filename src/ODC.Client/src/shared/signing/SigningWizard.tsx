@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
+import { useQueryClient } from "@tanstack/react-query";
 import { apiUrl } from "@/shared/api/organization";
-import { BadgeCheck, Download, FileCheck2, FileText, RefreshCw, Signature } from "lucide-react";
+import { Archive, BadgeCheck, Download, FileCheck2, FileText, RefreshCw, Signature } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { api } from "@/shared/api/client";
 import { toFormData } from "@/shared/api/formData";
@@ -34,6 +35,7 @@ import {
 } from "./formats";
 import { KeyPanel, OwnerCard } from "./KeyPanel";
 import styles from "./Signing.module.css";
+import { saveSignedFile, signedFileKeys } from "./signedFiles";
 
 /**
  * What is signed: a stored document (its file is downloaded and checked, the signature is uploaded) or local files
@@ -94,6 +96,8 @@ interface FilesResult {
     readonly signed: SignResult;
     readonly fileName: string;
     readonly summary: string;
+    /** Why the cabinet did not keep the signed file, or null when it is kept in "My signed files". */
+    readonly notSaved: string | null;
 }
 
 /**
@@ -168,6 +172,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     const [owner, setOwner] = useState<KeyOwner | null>(null);
     const [keyRound, setKeyRound] = useState(0);
     const [filesResult, setFilesResult] = useState<FilesResult | null>(null);
+    const queries = useQueryClient();
     const [documentSigned, setDocumentSigned] = useState(false);
 
     const names = files.map((file) => file.name);
@@ -360,6 +365,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
 
         const fileName = signatureFileName(chosenFormat, names);
         let signed: SignResult;
+        let originals: File[] = [];
         try {
             const payload = await Promise.all(
                 files.map(async (file) => ({
@@ -387,6 +393,11 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                         : null;
             }
 
+            if (target.kind === "files") {
+                // Copies for the cabinet: the worker takes the bytes it signs.
+                originals = payload.map((item) => new File([item.data.slice(0)], item.name, { type: "application/octet-stream" }));
+            }
+
             await client.init();
             signed = await client.sign(chosenFormat, chosenPackaging, level, payload, base);
             if (target.kind === "document") {
@@ -405,17 +416,21 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             return;
         }
 
+        let notSaved: string | null = null;
         if (target.kind === "files") {
-            // The files stay on this device; only their names and the signature parameters go to the audit log.
-            void api
-                .POST("/api/v1/signing/journal", {
-                    body: {
-                        fileNames: names,
-                        format: chosenFormat,
-                        level,
-                    },
-                })
-                .catch(() => undefined);
+            // The cabinet keeps the signature (and the files beside a detached one) in "My signed files"; the
+            // server reads the certificate and the time from the signature itself. A refusal (the quota) still
+            // leaves the signed file to download here.
+            try {
+                await saveSignedFile(new File([signed.signature], fileName, { type: "application/octet-stream" }), originals, {
+                    format: chosenFormat,
+                    packaging: chosenPackaging,
+                    level,
+                });
+                void queries.invalidateQueries({ queryKey: signedFileKeys.all });
+            } catch (failure) {
+                notSaved = describeError(failure, t`Не вдалося зберегти підписаний файл у кабінеті.`);
+            }
         }
 
         forget();
@@ -429,7 +444,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             return;
         }
 
-        setFilesResult({ signed, fileName, summary: `${summaryFormat} · ${summaryLevel} · ${formatDateTime(signed.signedAt)}` });
+        setFilesResult({ signed, fileName, summary: `${summaryFormat} · ${summaryLevel} · ${formatDateTime(signed.signedAt)}`, notSaved });
     }
 
     if (documentSigned) {
@@ -438,7 +453,23 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
 
     if (filesResult) {
         return (
-            <SigningResult title={t`Файл підписано`} text={filesResult.summary} fileName={filesResult.fileName}>
+            <SigningResult
+                title={t`Файл підписано`}
+                text={filesResult.summary}
+                fileName={filesResult.fileName}
+                note={
+                    filesResult.notSaved === null ? (
+                        <p className={styles.resultSaved}>
+                            <Icon icon={Archive} />
+                            <span>{t`Збережено в розділі «Мої підписані файли» нижче.`}</span>
+                        </p>
+                    ) : (
+                        <Alert tone="danger" title={t`Файл не збережено в кабінеті`} className={styles.resultAlert}>
+                            {filesResult.notSaved} {t`Завантажте його зараз, щоб не втратити.`}
+                        </Alert>
+                    )
+                }
+            >
                 <DownloadButton
                     bytes={filesResult.signed.signature}
                     fileName={filesResult.fileName}
@@ -607,7 +638,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                         title: documentMode ? t`Документ` : t`Файли`,
                         description: documentMode
                             ? t`Перевіряємо, що файл не змінювався після реєстрації.`
-                            : t`Файли не залишають Ваш пристрій.`,
+                            : t`Підписані файли збережуться в кабінеті.`,
                         content: dataStep,
                         complete: integrityOk && files.length > 0,
                     },
@@ -671,6 +702,8 @@ interface SigningResultProps {
     readonly text: string;
     /** The name of the signed file, when there is one to download. */
     readonly fileName?: string;
+    /** A note under the file: where it was kept, or why not. */
+    readonly note?: ReactNode;
     /** The actions. */
     readonly children?: ReactNode;
 }
@@ -680,7 +713,7 @@ interface SigningResultProps {
  * @param props The props.
  * @returns The result.
  */
-export function SigningResult({ title, text, fileName, children }: SigningResultProps) {
+export function SigningResult({ title, text, fileName, note, children }: SigningResultProps) {
     return (
         <div className={styles.result} role="status">
             <span className={styles.resultIcon}>
@@ -694,6 +727,7 @@ export function SigningResult({ title, text, fileName, children }: SigningResult
                     <span>{fileName}</span>
                 </p>
             )}
+            {note}
             {children && <div className={styles.actions}>{children}</div>}
         </div>
     );

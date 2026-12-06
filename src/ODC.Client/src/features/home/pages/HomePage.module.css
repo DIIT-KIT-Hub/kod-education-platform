@@ -37,3 +37,8 @@
         padding: var(--ds-space-10);
     }
 }
+
+/* Five figures fit one row on a laptop screen (the shared minimum would leave the fifth alone below). */
+section.stats {
+    --_col-min: 10.5rem;
+}

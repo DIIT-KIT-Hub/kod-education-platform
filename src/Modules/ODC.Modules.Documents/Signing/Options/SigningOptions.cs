@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Options;
+
 namespace ODC.Modules.Documents.Signing.Options;
 
 /// <summary>
@@ -48,4 +50,10 @@ public sealed class SigningOptions
     /// Gets or sets the server-side verification of the national algorithms (ДСТУ 4145) by the IIT library.
     /// </summary>
     public IitOptions Iit { get; set; } = new();
+
+    /// <summary>
+    /// Gets or sets where the files signed with the file signing tool are kept and how much may be kept.
+    /// </summary>
+    [ValidateObjectMembers]
+    public SignedFilesOptions SignedFiles { get; set; } = new();
 }

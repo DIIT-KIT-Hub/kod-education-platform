@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
@@ -25,6 +26,7 @@ using ODC.Modules.Communication.Tickets.Domain;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.RejectDocument;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Signing.Queries.ListSignedFiles;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.People.Structure.Units.Dtos;
 using ODC.Modules.People.Users.Commands.SetUserStatus;
@@ -315,6 +317,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("organizations", "id") => fund.RootId.ToString(),
             ("organizations", "code") => "FUND",
             ("media", "id") => fund.ImageId.ToString(),
+            ("signing", "id") => fund.SignedFileId.ToString(),
+            ("signing", "originalId") => fund.SignedOriginalId.ToString(),
             _ => null,
         };
     }
@@ -464,6 +468,18 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             [("Category", nameof(TicketCategory.Access)), ("Priority", nameof(TicketPriority.Normal)), ("Subject", "Доступ до кошторису"), ("Description", SecretDocument)]);
         var ticket = (await ApiClient.ReadAsync<TicketIdResponseDto>(submitted)).Id;
 
+        // A file the employee signed with the signing tool (several files: kept without the server's check).
+        using var signedUpload = await employee.SendFormAsync(
+            HttpMethod.Post,
+            "/api/v1/signing/files",
+            [("Format", nameof(SignatureFormat.XAdES)), ("Packaging", nameof(SignaturePackaging.Detached))],
+            new UploadedFile("signature", "signature.xml", Encoding.UTF8.GetBytes("<Signature/>"), "application/xml"),
+            new UploadedFile("files", "a.txt", Encoding.UTF8.GetBytes(SecretDocument), "text/plain"),
+            new UploadedFile("files", "b.txt", Encoding.UTF8.GetBytes(SecretDocument), "text/plain"));
+        var signedFile = (await ApiClient.ReadAsync<CreatedIdDto>(signedUpload)).Id;
+        var signedFiles = await employee.GetAsync<SignedFilesDto>("/api/v1/signing/files");
+        var signedOriginal = signedFiles.Files.Items.Single(f => f.Id == signedFile).Originals[0].Id;
+
         return new FundWork(
             document,
             chat.Id,
@@ -478,7 +494,9 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             slug,
             comment.Id,
             image.Id,
-            ticket);
+            ticket,
+            signedFile,
+            signedOriginal);
     }
 
     /// <summary>
@@ -506,6 +524,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="CommentId">The head's comment on it.</param>
     /// <param name="ImageId">Its image.</param>
     /// <param name="TicketId">The employee's request to the support.</param>
+    /// <param name="SignedFileId">A file the employee signed with the signing tool.</param>
+    /// <param name="SignedOriginalId">A signed file kept beside its detached signature.</param>
     private sealed record FundWork(
         Guid DocumentId,
         Guid ChatId,
@@ -520,5 +540,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         string Slug,
         Guid CommentId,
         Guid ImageId,
-        Guid TicketId);
+        Guid TicketId,
+        Guid SignedFileId,
+        Guid SignedOriginalId);
 }

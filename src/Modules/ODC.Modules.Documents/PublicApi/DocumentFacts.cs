@@ -3,6 +3,7 @@ using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Signing.Persistence;
 using ODC.Modules.Organizations.Contracts.Dtos;
 using ODC.Modules.Organizations.Contracts.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -46,6 +47,11 @@ internal sealed class DocumentFacts(OrganizationDbContext db) : IDocumentFacts, 
             .GroupBy(static d => d.Status)
             .Select(static g => new { g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
-        return [new ContentCountDto(ContentKinds.Documents, byStatus.Sum(static s => s.Count), byStatus.ToDictionary(static s => s.Key.ToString(), static s => s.Count))];
+        var signedFiles = await db.SignedFiles.AsNoTracking().CountAsync(cancellationToken);
+        return
+        [
+            new ContentCountDto(ContentKinds.Documents, byStatus.Sum(static s => s.Count), byStatus.ToDictionary(static s => s.Key.ToString(), static s => s.Count)),
+            new ContentCountDto(ContentKinds.SignedFiles, signedFiles, null),
+        ];
     }
 }

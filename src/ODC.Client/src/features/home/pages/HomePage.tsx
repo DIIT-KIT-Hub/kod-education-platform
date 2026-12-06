@@ -1,6 +1,18 @@
 import { useLingui } from "@lingui/react/macro";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { ArrowRight, BadgeCheck, ChevronRight, CircleCheck, FilePlus, Hourglass, Newspaper, Pencil, Pin, Signature } from "lucide-react";
+import {
+    ArrowRight,
+    BadgeCheck,
+    ChevronRight,
+    CircleCheck,
+    FilePlus,
+    FileSignature,
+    Hourglass,
+    Newspaper,
+    Pencil,
+    Pin,
+    Signature,
+} from "lucide-react";
 import { api } from "@/shared/api/client";
 import { isElsewhere, linkTo } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
@@ -77,7 +89,7 @@ export function HomePage() {
             {summary.data && (
                 <>
                     {canDocuments && (
-                        <section className={[layout.colsStats, layout.stagger].join(" ")} aria-label={t`Показники`}>
+                        <section className={[layout.colsStats, styles.stats, layout.stagger].join(" ")} aria-label={t`Показники`}>
                             <StatCard
                                 label={t`Очікують мого підпису`}
                                 value={formatNumber(summary.data.awaitingMyDecision)}
@@ -98,11 +110,19 @@ export function HomePage() {
                                 to="/documents?scope=Authored&status=InSigning"
                             />
                             <StatCard
-                                label={t`Підписано мною цього місяця`}
+                                label={t`Документів підписано цього місяця`}
                                 value={formatNumber(summary.data.signedThisMonth)}
                                 icon={BadgeCheck}
                                 to="/documents?scope=SignedByMe"
                             />
+                            {hasPermission(user, Permissions.signingUse) && (
+                                <StatCard
+                                    label={t`Файлів підписано цього місяця`}
+                                    value={formatNumber(summary.data.filesSignedThisMonth)}
+                                    icon={FileSignature}
+                                    to="/signing"
+                                />
+                            )}
                         </section>
                     )}
 

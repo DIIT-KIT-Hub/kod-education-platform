@@ -61,6 +61,7 @@ function makeDetails(overrides: Partial<Schemas["OrganizationDetailsDto"]> = {})
             documentsByStatus: { InSigning: 2, Signed: 5 },
             news: 4,
             chats: 2,
+            signedFiles: 6,
             activeLast30Days: 2,
             awaitingActivation: 1,
             blocked: 1,

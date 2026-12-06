@@ -19,4 +19,9 @@ public static class ContentKinds
     /// Chats.
     /// </summary>
     public const string Chats = "chats";
+
+    /// <summary>
+    /// Files signed with the file signing tool and kept for their signers.
+    /// </summary>
+    public const string SignedFiles = "signed-files";
 }

@@ -1483,14 +1483,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/signing/journal": {
+    "/api/v1/signing/files": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Gets the 1-based page number. */
+                    Page?: number;
+                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
+                    PageSize?: number;
+                    /** @description Gets the free-text search term. */
+                    Search?: string;
+                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
+                    SortBy?: string;
+                    /** @description Gets a value indicating whether sorting is descending. */
+                    Descending?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SignedFilesDto"];
+                    };
+                };
+            };
+        };
         put?: never;
         post: {
             parameters: {
@@ -1501,9 +1531,122 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["RecordFilesSignedCommand"];
+                    "multipart/form-data": components["schemas"]["SignedFileFormDto"] & {
+                        signature: components["schemas"]["IFormFile"];
+                    } & {
+                        files: components["schemas"]["IFormFileCollection"];
+                    };
                 };
             };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedIdDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/signing/files/{id}/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/signing/files/{id}/originals/{originalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    originalId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/signing/files/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
             responses: {
                 /** @description No Content */
                 204: {
@@ -1514,7 +1657,6 @@ export interface paths {
                 };
             };
         };
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1718,6 +1860,41 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuthContextResponseDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2184,41 +2361,6 @@ export interface paths {
                 };
             };
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/context": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AuthContextResponseDto"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2727,6 +2869,41 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NewsOrganizationsResponseDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3801,41 +3978,6 @@ export interface paths {
                 };
             };
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/news/organizations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NewsOrganizationsResponseDto"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5296,6 +5438,11 @@ export interface components {
              * @description The number of documents the user signed this month.
              */
             signedThisMonth: number;
+            /**
+             * Format: int32
+             * @description The number of files the user signed with the file signing tool this month (and keeps).
+             */
+            filesSignedThisMonth: number;
             /** @description The newest documents waiting for the user's signature. */
             awaiting: components["schemas"]["DashboardDocumentDto"][];
             /** @description The latest published news. */
@@ -5956,6 +6103,11 @@ export interface components {
             chats: number;
             /**
              * Format: int32
+             * @description The files its people signed with the file signing tool and keep here.
+             */
+            signedFiles: number;
+            /**
+             * Format: int32
              * @description Its people who signed in during the last 30 days.
              */
             activeLast30Days: number;
@@ -6367,6 +6519,45 @@ export interface components {
             lastItemIndex?: number;
         };
         /** @description A single page of items with the information needed to render pagination. */
+        PagedResultOfSignedFileDto: {
+            /** @description The items of the current page. */
+            items: components["schemas"]["SignedFileDto"][];
+            /**
+             * Format: int32
+             * @description The 1-based page number.
+             */
+            page: number;
+            /**
+             * Format: int32
+             * @description The page size.
+             */
+            pageSize: number;
+            /**
+             * Format: int32
+             * @description The total number of items matching the query.
+             */
+            totalCount: number;
+            /**
+             * Format: int32
+             * @description Gets the total number of pages (at least one).
+             */
+            totalPages?: number;
+            /** @description Gets a value indicating whether a previous page exists. */
+            hasPrevious?: boolean;
+            /** @description Gets a value indicating whether a next page exists. */
+            hasNext?: boolean;
+            /**
+             * Format: int32
+             * @description Gets the 1-based index of the first item on the page (0 when empty).
+             */
+            firstItemIndex?: number;
+            /**
+             * Format: int32
+             * @description Gets the 1-based index of the last item on the page.
+             */
+            lastItemIndex?: number;
+        };
+        /** @description A single page of items with the information needed to render pagination. */
         PagedResultOfTicketListItemDto: {
             /** @description The items of the current page. */
             items: components["schemas"]["TicketListItemDto"][];
@@ -6689,18 +6880,6 @@ export interface components {
              */
             total?: number;
         };
-        /**
-         * @description What the file signing tool reports after signing files in the browser: names and parameters only, never the content
-         *     and never the certificate (the server cannot check what the browser says about it, so the journal does not record it).
-         */
-        RecordFilesSignedCommand: {
-            /** @description The names of the signed files. */
-            fileNames: string[];
-            /** @description The signature format. */
-            format: components["schemas"]["SignatureFormat"];
-            /** @description The signature level: `B-B`, `B-T`, `B-LT` or `B-LTA`. */
-            level: null | string;
-        };
         /** @description Recovery codes, shown once. */
         RecoveryCodesResponseDto: {
             /** @description The codes. */
@@ -6801,10 +6980,7 @@ export interface components {
             /** @description Gets or sets the HTML of the editor. */
             body?: null | string;
         };
-        /**
-         * @description Who checked a signature cryptographically when it was received.
-         * @enum {unknown}
-         */
+        /** @enum {unknown} */
         SignatureCheck: "Server" | "Library";
         /**
          * @description Advanced electronic signature format (DSTU ETSI EN 319 122/132/142, ETSI EN 319 162).
@@ -6831,6 +7007,92 @@ export interface components {
              * @description Gets or sets the signature whose file the new one was added to (from the signing session).
              */
             baseSignatureId?: null | string;
+        };
+        /** @description A file signed with the file signing tool. */
+        SignedFileDto: {
+            /**
+             * Format: uuid
+             * @description The identifier.
+             */
+            id: string;
+            /** @description The names of the signed files. */
+            title: string;
+            /**
+             * Format: int32
+             * @description How many files the signature covers.
+             */
+            fileCount: number;
+            /** @description The signature format. */
+            format: components["schemas"]["SignatureFormat"];
+            /** @description The packaging. */
+            packaging: components["schemas"]["SignaturePackaging"];
+            /** @description The signature level, or `null`. */
+            level: null | string;
+            /** @description The name of the signature file. */
+            signatureFileName: string;
+            /**
+             * Format: int64
+             * @description The bytes it takes.
+             */
+            totalSize: number;
+            /**
+             * Format: date-time
+             * @description When it was saved.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description The signing time the server read from the signature, or `null`.
+             */
+            signedAt: null | string;
+            check: null | components["schemas"]["SignatureCheck"];
+            /** @description The code of the reason it was not verified, or `null`. */
+            unverified: null | string;
+            /** @description The signer's name from the certificate the server read, or `null`. */
+            signerName: null | string;
+            /** @description The certificate's issuer, or `null`. */
+            issuerName: null | string;
+            /** @description The signed files kept beside a detached signature. */
+            originals: components["schemas"]["SignedFileOriginalDto"][];
+        };
+        /** @description Multipart form of `POST /api/v1/signing/files`: the parameters of a signature the file signing tool made. */
+        SignedFileFormDto: {
+            /** @description Gets or sets the signature format. */
+            format?: components["schemas"]["SignatureFormat"];
+            /** @description Gets or sets the packaging. */
+            packaging?: components["schemas"]["SignaturePackaging"];
+            /** @description Gets or sets the signature level (e.g. `B-LT`). */
+            level?: null | string;
+        };
+        /** @description A signed file kept beside a detached signature. */
+        SignedFileOriginalDto: {
+            /**
+             * Format: uuid
+             * @description The identifier.
+             */
+            id: string;
+            /** @description The file name. */
+            fileName: string;
+            /**
+             * Format: int64
+             * @description The size in bytes.
+             */
+            size: number;
+        };
+        /** @description A page of the current user's signed files and the space they take. */
+        SignedFilesDto: {
+            /** @description The page. */
+            files: components["schemas"]["PagedResultOfSignedFileDto"];
+            /**
+             * Format: int64
+             * @description The bytes all the user's signed files take here.
+             */
+            usedBytes: number;
+            /**
+             * Format: int64
+             * @description The bytes the user may keep here.
+             */
+            quotaBytes: number;
         };
         /** @description The certificate a signature was made with, as the document card shows it. */
         SignerCertificateDto: {
@@ -7681,6 +7943,7 @@ export type PagedResultOfDocumentListItemDto = components['schemas']['PagedResul
 export type PagedResultOfNewsListItemDto = components['schemas']['PagedResultOfNewsListItemDto'];
 export type PagedResultOfNotificationDto = components['schemas']['PagedResultOfNotificationDto'];
 export type PagedResultOfRoleListItemDto = components['schemas']['PagedResultOfRoleListItemDto'];
+export type PagedResultOfSignedFileDto = components['schemas']['PagedResultOfSignedFileDto'];
 export type PagedResultOfTicketListItemDto = components['schemas']['PagedResultOfTicketListItemDto'];
 export type PagedResultOfUnitListItemDto = components['schemas']['PagedResultOfUnitListItemDto'];
 export type PagedResultOfUnitStaffItemDto = components['schemas']['PagedResultOfUnitStaffItemDto'];
@@ -7695,7 +7958,6 @@ export type ProfileUpdateRequestDto = components['schemas']['ProfileUpdateReques
 export type ReactionCountDto = components['schemas']['ReactionCountDto'];
 export type ReactionKind = components['schemas']['ReactionKind'];
 export type ReactionSummaryDto = components['schemas']['ReactionSummaryDto'];
-export type RecordFilesSignedCommand = components['schemas']['RecordFilesSignedCommand'];
 export type RecoveryCodesResponseDto = components['schemas']['RecoveryCodesResponseDto'];
 export type RejectionRequestDto = components['schemas']['RejectionRequestDto'];
 export type RoleDetailsDto = components['schemas']['RoleDetailsDto'];
@@ -7707,6 +7969,10 @@ export type SignatureCheck = components['schemas']['SignatureCheck'];
 export type SignatureFormat = components['schemas']['SignatureFormat'];
 export type SignaturePackaging = components['schemas']['SignaturePackaging'];
 export type SignatureUploadFormDto = components['schemas']['SignatureUploadFormDto'];
+export type SignedFileDto = components['schemas']['SignedFileDto'];
+export type SignedFileFormDto = components['schemas']['SignedFileFormDto'];
+export type SignedFileOriginalDto = components['schemas']['SignedFileOriginalDto'];
+export type SignedFilesDto = components['schemas']['SignedFilesDto'];
 export type SignerCertificateDto = components['schemas']['SignerCertificateDto'];
 export type SignerStatus = components['schemas']['SignerStatus'];
 export type SigningMode = components['schemas']['SigningMode'];

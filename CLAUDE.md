@@ -589,8 +589,11 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 - The private key and its password never leave the browser: they go only to the Web Worker
   (`src/ODC.Client/src/shared/signing/eusign.worker.js`, IIT EUSignCP-JS). The server receives the finished signature
   file only (never certificate data or a time reported by the browser), public OCSP/TSP/CMP messages through
-  `/api/v1/eusign/proxy`, and for the file signing tool only file names and parameters (`POST /api/v1/signing/journal`
-  → audit `signing.files-signed`; no certificate data: the server could not check it).
+  `/api/v1/eusign/proxy`, and from the file signing tool the finished signature with the files it signed
+  (`POST /api/v1/signing/files` → `SignedFile`: the server reads the certificate and the time from the signature, verifies
+  a single detached or enveloped file like a document's signature and keeps the rest marked as not verified; a broken or
+  mismatching signature is refused; quotas `Signing:SignedFiles:*` per person and organization; audit
+  `signing.files-signed` / `signing.signed-file-deleted`; only the owner lists, downloads and deletes them).
 - **The relay** (`EuSignProxyEndpoint`) asks for the antiforgery token (the worker adds `X-CSRF-TOKEN` to the library's
   requests, `sendTokenToRelay`), contacts only hosts of the trust list or `Signing:AllowedHosts` (DNS names with a dot)
   on the configured ports, and connects only to public addresses (`PublicAddresses.ConnectAsync`: loopback, private and

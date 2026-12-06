@@ -155,5 +155,9 @@
   "Пароль до КОД скинуто": "Your ODC password has been reset",
   "Якщо Ви не просили скинути пароль, зверніться до адміністратора.": "If you did not ask for a password reset, contact your administrator.",
   "Запрошення надсилається лише активним обліковим записам, які ще не активовано.": "An invitation can be sent only to active accounts that have not been activated yet.",
-  "Надсилання листів не налаштовано.": "Sending e-mail is not configured."
+  "Надсилання листів не налаштовано.": "Sending e-mail is not configured.",
+  "Місце для Ваших підписаних файлів вичерпано ({0} МБ). Видаліть непотрібні файли й спробуйте ще раз.": "The space for your signed files is used up ({0} MB). Delete files you no longer need and try again.",
+  "Місце для підписаних файлів організації вичерпано. Зверніться до адміністратора.": "The organization's space for signed files is used up. Contact your administrator.",
+  "Підписані файли завеликі: разом не більше {0} МБ.": "The signed files are too large: at most {0} MB together.",
+  "Причина": "Reason"
 }

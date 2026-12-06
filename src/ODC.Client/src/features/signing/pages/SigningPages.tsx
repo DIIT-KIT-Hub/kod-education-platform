@@ -4,6 +4,7 @@ import { SigningWizard } from "@/shared/signing/SigningWizard";
 import { Card } from "@/shared/ui/Card";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
+import { SignedFiles } from "@/features/signing/components/SignedFiles";
 import { SigningInfo } from "@/features/signing/components/SigningInfo";
 import { VerifyPanel } from "@/features/signing/components/VerifyPanel";
 
@@ -36,12 +37,13 @@ export function SignFilesPage() {
         <>
             <PageHeader
                 title={t`Підписання файлів`}
-                subtitle={t`Накладіть кваліфікований електронний підпис на будь-який файл. Підпис створюється у Вашому браузері — файл і ключ нікуди не передаються.`}
+                subtitle={t`Накладіть кваліфікований електронний підпис на будь-який файл. Підпис створюється у Вашому браузері — ключ нікуди не передається, а підписаний файл зберігається в кабінеті.`}
             />
             <SigningTabs current="sign" />
             <Card>
                 <SigningWizard target={{ kind: "files" }} active />
             </Card>
+            <SignedFiles />
             <SigningInfo />
         </>
     );

@@ -1,0 +1,26 @@
+using System.ComponentModel.DataAnnotations;
+using ODC.Modules.Documents.Documents.Domain;
+
+namespace ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
+
+/// <summary>
+/// Multipart form of <c>POST /api/v1/signing/files</c>: the parameters of a signature the file signing tool made.
+/// </summary>
+public sealed class SignedFileFormDto
+{
+    /// <summary>
+    /// Gets or sets the signature format.
+    /// </summary>
+    public SignatureFormat Format { get; set; }
+
+    /// <summary>
+    /// Gets or sets the packaging.
+    /// </summary>
+    public SignaturePackaging Packaging { get; set; }
+
+    /// <summary>
+    /// Gets or sets the signature level (e.g. <c>B-LT</c>).
+    /// </summary>
+    [MaxLength(32)]
+    public string? Level { get; set; }
+}

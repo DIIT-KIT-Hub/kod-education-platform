@@ -5,6 +5,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
+using ODC.Modules.Documents.Signing.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Messaging;
@@ -33,7 +34,7 @@ internal sealed class GetDashboardHandler(
     public async Task<DashboardSummaryDto> HandleAsync(GetDashboardQuery request, CancellationToken cancellationToken)
     {
         var awaiting = new List<DashboardDocumentDto>();
-        int awaitingCount = 0, drafts = 0, inSigning = 0, signedThisMonth = 0;
+        int awaitingCount = 0, drafts = 0, inSigning = 0, signedThisMonth = 0, filesSignedThisMonth = 0;
 
         if (currentUser.Id is { } me && currentUser.Has(Permissions.Documents.View))
         {
@@ -54,7 +55,8 @@ internal sealed class GetDashboardHandler(
                         await mine.CountAsync(static d => d.Status == DocumentStatus.Draft, cancellationToken),
                         await mine.CountAsync(static d => d.Status == DocumentStatus.InSigning, cancellationToken),
                         await db.Documents.AsNoTracking()
-                            .CountAsync(d => d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Signed && s.DecidedAt >= monthStart), cancellationToken));
+                            .CountAsync(d => d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Signed && s.DecidedAt >= monthStart), cancellationToken),
+                        await db.SignedFiles.AsNoTracking().CountAsync(f => f.OwnerId == me && f.CreatedAt >= monthStart, cancellationToken));
                 },
                 cancellationToken);
 
@@ -66,6 +68,7 @@ internal sealed class GetDashboardHandler(
             drafts = parts.Sum(static p => p.Value.Drafts);
             inSigning = parts.Sum(static p => p.Value.InSigning);
             signedThisMonth = parts.Sum(static p => p.Value.SignedThisMonth);
+            filesSignedThisMonth = parts.Sum(static p => p.Value.FilesSignedThisMonth);
         }
 
         var latestNews = currentUser.Has(Permissions.News.View)
@@ -77,6 +80,7 @@ internal sealed class GetDashboardHandler(
             drafts,
             inSigning,
             signedThisMonth,
+            filesSignedThisMonth,
             awaiting,
             latestNews is { IsSuccess: true } ? latestNews.Value.Items : []);
     }

@@ -20,7 +20,7 @@ Worker; the server verifies every signature it stores.
 | Asset | Why it matters |
 | --- | --- |
 | Signers' private keys and their passwords | a stolen key signs anything in the owner's name (legal effect) |
-| Documents, signatures, annulled signatures | integrity and confidentiality of an organization's records; non-repudiation |
+| Documents, signatures, annulled signatures, the signing tool's kept files | integrity and confidentiality of an organization's records; non-repudiation |
 | Accounts: password hashes, authenticator keys, recovery codes, refresh token families | taking over an account |
 | One organization's data (people, documents, chats, audit trail) | must never be seen or changed from another organization |
 | Permissions and positions | privilege escalation |
@@ -95,10 +95,11 @@ Worker; the server verifies every signature it stores.
 | Threat | Mitigation | Kept by |
 | --- | --- | --- |
 | The private key or its password leaks to the server or the page | they go only into the Web Worker; the server receives the finished signature file only | `src/ODC.Client/src/shared/signing`, `SigningWizard.test.tsx` |
-| Forged or arbitrary bytes accepted as a signature | the server verifies every signature: container, exactly one new signer over the registered bytes, qualified certificate of that person, chain to the trust list, time from a trusted time-stamp; unverifiable formats refused in production | `DocumentSignatureVerifierTests`, `SignatureVerificationTests` |
+| Forged or arbitrary bytes accepted as a signature | the server verifies every signature: container, exactly one new signer over the registered bytes, qualified certificate of that person, chain to the trust list, time from a trusted time-stamp; unverifiable formats refused in every environment | `DocumentSignatureVerifierTests`, `SignatureVerificationTests` |
 | A signer signs a different file than registered | the browser checks the SHA-256 before signing; the server checks the bytes | `previousVersion.test.ts`, verifier tests |
 | Lost or overwritten signatures in parallel routes | a signing turn, `xmin` concurrency, signatures only over the latest version | `DocumentSigningTests` |
 | The relay used as an open proxy or to reach the internal network (SSRF) | signed-in users with the antiforgery token, hosts of the trust list or `Signing:AllowedHosts` only, configured ports, public addresses only after resolution, size limits, timeouts, rate limit | `SigningProxyTests` |
+| The signing tool's kept files read by others or filling the disk | only the owner lists, downloads and deletes them (404 otherwise), encrypted with the organization's key; the signer and time come from the signature, a broken one is refused and an unverifiable one is marked; quotas per person, organization and upload | `SignedFileTests`, `IsolationMatrixTests` |
 | A tampered trust list | downloaded from the vendor and validated before an atomic replacement, else the previous one stays | `TrustListTests` |
 
 ### Events between modules (transactional outbox)

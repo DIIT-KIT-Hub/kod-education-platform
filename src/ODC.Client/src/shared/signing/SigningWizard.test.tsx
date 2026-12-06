@@ -356,8 +356,8 @@ describe("SigningWizard", () => {
     });
 
     describe("local files", () => {
-        it("signs the picked files on the device, records only their names and offers the signature", async () => {
-            const journal = mockApi("post", "/api/v1/signing/journal", 204);
+        it("signs the picked files on the device, keeps the signature with its file in the cabinet and offers it", async () => {
+            const saved = mockApi("post", "/api/v1/signing/files", json({ id: "f1" }, 201));
             const { user } = renderPage(<Host target={{ kind: "files" }} />);
 
             pick("Перетягніть файли або натисніть, щоб обрати", new File(["текст"], "note.txt"));
@@ -376,9 +376,36 @@ describe("SigningWizard", () => {
                 files: [{ name: "note.txt", text: "текст" }],
                 previous: null,
             });
-            await waitFor(() => expect(journal).toHaveLength(1));
-            expect(journal[0]?.body).toEqual({ fileNames: ["note.txt"], format: "CAdES", level: "B-LT" });
+            await waitFor(() => expect(saved).toHaveLength(1));
+            const form = saved[0]?.body as FormData;
+            expect(form.get("format")).toBe("CAdES");
+            expect(form.get("packaging")).toBe("Detached");
+            expect(form.get("level")).toBe("B-LT");
+            expect((form.get("signature") as File).name).toBe("note.txt.p7s");
+            const kept = form.getAll("files") as File[];
+            expect(kept.map((file) => file.name)).toEqual(["note.txt"]);
+            expect(await kept[0]?.text()).toBe("текст");
+            expect(await screen.findByText("Збережено в розділі «Мої підписані файли» нижче.")).toBeInTheDocument();
             expect(screen.getByRole("button", { name: "Підписати інші файли" })).toBeInTheDocument();
+        });
+
+        it("still offers the signed file when the cabinet refuses to keep it", async () => {
+            mockApi(
+                "post",
+                "/api/v1/signing/files",
+                problem(409, "signed_files_quota", "Місце для Ваших підписаних файлів вичерпано (500 МБ)."),
+            );
+            const { user } = renderPage(<Host target={{ kind: "files" }} />);
+
+            pick("Перетягніть файли або натисніть, щоб обрати", new File(["текст"], "note.txt"));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(await screen.findByText("Файл не збережено в кабінеті")).toBeInTheDocument();
+            expect(screen.getByText(/Місце для Ваших підписаних файлів вичерпано/)).toBeInTheDocument();
+            expect(screen.getByRole("button", { name: "Завантажити підписаний файл" })).toBeInTheDocument();
         });
 
         it("refuses files over 25 MB", async () => {

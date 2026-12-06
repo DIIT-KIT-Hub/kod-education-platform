@@ -81,6 +81,20 @@
     overflow-wrap: anywhere;
 }
 
+/* Where the signed file was kept. */
+.resultSaved {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-2);
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+}
+
+.resultAlert {
+    width: min(100%, 32rem);
+    text-align: start;
+}
+
 .actions {
     display: flex;
     flex-wrap: wrap;

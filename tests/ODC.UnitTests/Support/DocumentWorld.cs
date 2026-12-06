@@ -9,6 +9,7 @@ using Microsoft.Extensions.Options;
 using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Modules.Notifications.Notifications.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -155,6 +156,9 @@ internal sealed class DocumentWorld : IDisposable
     /// <summary>Gets the scripted signature inspector.</summary>
     public ScriptedSignatureVerifier Verifier { get; } = new();
 
+    /// <summary>Gets the signing settings the handlers read (the quotas of the signed files).</summary>
+    public SigningOptions Signing { get; } = new();
+
     /// <summary>Gets the audit entries.</summary>
     public RecordedAudit Audit { get; } = new();
 
@@ -272,6 +276,7 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton<IMarkdownRenderer, PlainMarkdown>();
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
         services.AddSingleton<ISignatureVerifier>(Verifier);
+        services.AddSingleton(Options.Create(Signing));
         services.AddSingleton<IDocumentNumberGenerator>(Numbers);
 
         // The request works in organization A; signers from elsewhere are admitted as in production.
