@@ -176,6 +176,15 @@ public sealed class CrossOrganizationTests(OdcApplication app)
         var trail = await admin.GetAsync<PagedResult<AuditEntryDto>>($"/api/v1/audit-entries?Search={Uri.EscapeDataString(code)}&PageSize=20");
         Assert.Contains(trail.Items, e => e.OrganizationCode == "FUND" && e.Details!.Contains(code, StringComparison.Ordinal));
         Assert.Contains(trail.Items, e => e.OrganizationCode == null && e.Details!.StartsWith("[FUND]", StringComparison.Ordinal));
+
+        // Both entries carry what the action changed: the new unit after the save, nothing before it.
+        foreach (var entry in trail.Items)
+        {
+            var unit = Assert.Single(entry.Changes, static c => c.Entity == "OrganizationUnit" && c.State == "Added");
+            Assert.Null(unit.Before);
+            Assert.Equal(code, unit.After!["Code"]);
+            Assert.Equal("Відділ аудиту", unit.After["Name"]);
+        }
     }
 
     [Fact]

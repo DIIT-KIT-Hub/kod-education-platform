@@ -132,7 +132,8 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 | Secrets in the repository | user secrets in development, files outside the repository in production, `.gitignore`, secret scanning with push protection | `SECURITY.md` |
 | Development settings in production | settings validated at start (https site address, no demo data, no `.local` administrator, Data Protection certificate) | `SettingsValidationTests`, `ProductionTests` |
 | Backups leaking data | `pg_dump` encrypted with the organization's key, files already encrypted, restore only into a suspended organization after a full check | `OrganizationDatabaseTests` |
-| Personal data in logs | no e-mail addresses in logs; audit details without document contents | review rule (`CLAUDE.md`) |
+| Personal data in logs | no e-mail addresses in logs; audit details without document contents; the request log keeps no text of a request (`RequestValues`) | review rule (`CLAUDE.md`), `RequestLoggingTests` |
+| Secrets in the audit trail's record of changes | the entities before and after are readable by `audit.view`: secrets are left out or masked (`[AuditIgnore]`, `[AuditMask]`, Identity's hash and stamp, the tables of tokens and keys) | `AuditChangesTests` |
 | Vulnerable dependencies | CI lists vulnerable NuGet packages, `pnpm audit --prod`, CodeQL gate, Dependabot with a cooldown | `.github/workflows/ci.yml` |
 
 ## Residual risks and assumptions

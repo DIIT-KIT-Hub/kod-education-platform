@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using ODC.SharedKernel;
+using ODC.SharedKernel.Auditing;
 
 namespace ODC.Modules.Identity.Auth.Activation;
 
@@ -14,6 +15,7 @@ namespace ODC.Modules.Identity.Auth.Activation;
 /// Only the newest request of an address is valid. Rows are deleted after the password is set and, at the latest, a day
 /// after the request (they are counted for the hourly limit until then).
 /// </remarks>
+[AuditIgnore]
 public sealed class ActivationChallenge : Entity
 {
     /// <summary>

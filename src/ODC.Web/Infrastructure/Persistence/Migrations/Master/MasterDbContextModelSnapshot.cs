@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205161253_Outbox";
+    public override string LastMigrationId => "20261206092357_AuditChanges";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -130,223 +130,6 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_user_tokens");
 
                 b.ToTable("user_tokens");
-            });
-
-        modelBuilder.Entity("ODC.Platform.Infrastructure.Email.OutboxEmail", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<int>("Attempts")
-                    .HasColumnType("integer")
-                    .HasColumnName("attempts");
-
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("created_at");
-
-                b.Property<DateTimeOffset?>("FailedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("failed_at");
-
-                b.Property<string>("LastError")
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)")
-                    .HasColumnName("last_error");
-
-                b.Property<DateTimeOffset>("NextAttemptAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("next_attempt_at");
-
-                b.Property<byte[]>("Payload")
-                    .IsRequired()
-                    .HasColumnType("bytea")
-                    .HasColumnName("payload");
-
-                b.HasKey("Id")
-                    .HasName("pk_email_outbox");
-
-                b.HasIndex("FailedAt", "NextAttemptAt")
-                    .HasDatabaseName("ix_email_outbox_failed_at_next_attempt_at");
-
-                b.ToTable("email_outbox");
-            });
-
-        modelBuilder.Entity("ODC.Platform.Infrastructure.Files.PlatformSecret", b =>
-            {
-                b.Property<string>("Name")
-                    .HasMaxLength(64)
-                    .HasColumnType("character varying(64)")
-                    .HasColumnName("name");
-
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("created_at");
-
-                b.Property<string>("Value")
-                    .IsRequired()
-                    .HasMaxLength(1024)
-                    .HasColumnType("character varying(1024)")
-                    .HasColumnName("value");
-
-                b.HasKey("Name")
-                    .HasName("pk_platform_secrets");
-
-                b.ToTable("platform_secrets");
-            });
-
-        modelBuilder.Entity("ODC.Platform.Infrastructure.Identity.Tokens.RefreshTokenFamily", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<string>("AuthenticationMethod")
-                    .HasMaxLength(32)
-                    .HasColumnType("character varying(32)")
-                    .HasColumnName("authentication_method");
-
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("created_at");
-
-                b.Property<DateTimeOffset>("ExpiresAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("expires_at");
-
-                b.Property<int>("Generation")
-                    .IsConcurrencyToken()
-                    .HasColumnType("integer")
-                    .HasColumnName("generation");
-
-                b.Property<string>("IpAddress")
-                    .HasMaxLength(64)
-                    .HasColumnType("character varying(64)")
-                    .HasColumnName("ip_address");
-
-                b.Property<bool>("IsPersistent")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_persistent");
-
-                b.Property<DateTimeOffset>("LastUsedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("last_used_at");
-
-                b.Property<byte[]>("ProtectedKey")
-                    .IsRequired()
-                    .HasMaxLength(512)
-                    .HasColumnType("bytea")
-                    .HasColumnName("protected_key");
-
-                b.Property<DateTimeOffset?>("RotatedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("rotated_at");
-
-                b.Property<string>("SecurityStamp")
-                    .IsRequired()
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)")
-                    .HasColumnName("security_stamp");
-
-                b.Property<string>("UserAgent")
-                    .HasMaxLength(512)
-                    .HasColumnType("character varying(512)")
-                    .HasColumnName("user_agent");
-
-                b.Property<Guid>("UserId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("user_id");
-
-                b.HasKey("Id")
-                    .HasName("pk_refresh_token_families");
-
-                b.HasIndex("ExpiresAt")
-                    .HasDatabaseName("ix_refresh_token_families_expires_at");
-
-                b.HasIndex("UserId")
-                    .HasDatabaseName("ix_refresh_token_families_user_id");
-
-                b.ToTable("refresh_token_families");
-            });
-
-        modelBuilder.Entity("ODC.Platform.Infrastructure.Outbox.InboxMessage", b =>
-            {
-                b.Property<Guid>("MessageId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("message_id");
-
-                b.Property<string>("Handler")
-                    .HasMaxLength(300)
-                    .HasColumnType("character varying(300)")
-                    .HasColumnName("handler");
-
-                b.Property<DateTimeOffset>("ProcessedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("processed_at");
-
-                b.HasKey("MessageId", "Handler")
-                    .HasName("pk_inbox_messages");
-
-                b.HasIndex("ProcessedAt")
-                    .HasDatabaseName("ix_inbox_messages_processed_at");
-
-                b.ToTable("inbox_messages");
-            });
-
-        modelBuilder.Entity("ODC.Platform.Infrastructure.Outbox.OutboxMessage", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<int>("Attempts")
-                    .HasColumnType("integer")
-                    .HasColumnName("attempts");
-
-                b.Property<DateTimeOffset?>("DeadAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("dead_at");
-
-                b.Property<string>("Error")
-                    .HasMaxLength(2000)
-                    .HasColumnType("character varying(2000)")
-                    .HasColumnName("error");
-
-                b.Property<DateTimeOffset>("NextAttemptAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("next_attempt_at");
-
-                b.Property<DateTimeOffset>("OccurredAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("occurred_at");
-
-                b.Property<string>("Payload")
-                    .IsRequired()
-                    .HasColumnType("jsonb")
-                    .HasColumnName("payload");
-
-                b.Property<DateTimeOffset?>("ProcessedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("processed_at");
-
-                b.Property<string>("Type")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)")
-                    .HasColumnName("type");
-
-                b.HasKey("Id")
-                    .HasName("pk_outbox_messages");
-
-                b.HasIndex("NextAttemptAt")
-                    .HasDatabaseName("ix_outbox_messages_next_attempt_at")
-                    .HasFilter("processed_at IS NULL AND dead_at IS NULL");
-
-                b.HasIndex("ProcessedAt")
-                    .HasDatabaseName("ix_outbox_messages_processed_at");
-
-                b.ToTable("outbox_messages");
             });
 
         modelBuilder.Entity("ODC.Modules.Communication.News.Domain.GeneralArticle", b =>
@@ -636,6 +419,223 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("activation_challenges");
             });
 
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Email.OutboxEmail", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempts");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("FailedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("failed_at");
+
+                b.Property<string>("LastError")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("last_error");
+
+                b.Property<DateTimeOffset>("NextAttemptAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_attempt_at");
+
+                b.Property<byte[]>("Payload")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("payload");
+
+                b.HasKey("Id")
+                    .HasName("pk_email_outbox");
+
+                b.HasIndex("FailedAt", "NextAttemptAt")
+                    .HasDatabaseName("ix_email_outbox_failed_at_next_attempt_at");
+
+                b.ToTable("email_outbox");
+            });
+
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Files.PlatformSecret", b =>
+            {
+                b.Property<string>("Name")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("name");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)")
+                    .HasColumnName("value");
+
+                b.HasKey("Name")
+                    .HasName("pk_platform_secrets");
+
+                b.ToTable("platform_secrets");
+            });
+
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Identity.Tokens.RefreshTokenFamily", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("AuthenticationMethod")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("authentication_method");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<int>("Generation")
+                    .IsConcurrencyToken()
+                    .HasColumnType("integer")
+                    .HasColumnName("generation");
+
+                b.Property<string>("IpAddress")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("ip_address");
+
+                b.Property<bool>("IsPersistent")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_persistent");
+
+                b.Property<DateTimeOffset>("LastUsedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_used_at");
+
+                b.Property<byte[]>("ProtectedKey")
+                    .IsRequired()
+                    .HasMaxLength(512)
+                    .HasColumnType("bytea")
+                    .HasColumnName("protected_key");
+
+                b.Property<DateTimeOffset?>("RotatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("rotated_at");
+
+                b.Property<string>("SecurityStamp")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("security_stamp");
+
+                b.Property<string>("UserAgent")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("user_agent");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_refresh_token_families");
+
+                b.HasIndex("ExpiresAt")
+                    .HasDatabaseName("ix_refresh_token_families_expires_at");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_refresh_token_families_user_id");
+
+                b.ToTable("refresh_token_families");
+            });
+
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Outbox.InboxMessage", b =>
+            {
+                b.Property<Guid>("MessageId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("message_id");
+
+                b.Property<string>("Handler")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("handler");
+
+                b.Property<DateTimeOffset>("ProcessedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("processed_at");
+
+                b.HasKey("MessageId", "Handler")
+                    .HasName("pk_inbox_messages");
+
+                b.HasIndex("ProcessedAt")
+                    .HasDatabaseName("ix_inbox_messages_processed_at");
+
+                b.ToTable("inbox_messages");
+            });
+
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Outbox.OutboxMessage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempts");
+
+                b.Property<DateTimeOffset?>("DeadAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("dead_at");
+
+                b.Property<string>("Error")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("error");
+
+                b.Property<DateTimeOffset>("NextAttemptAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_attempt_at");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_at");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("payload");
+
+                b.Property<DateTimeOffset?>("ProcessedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("processed_at");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("type");
+
+                b.HasKey("Id")
+                    .HasName("pk_outbox_messages");
+
+                b.HasIndex("NextAttemptAt")
+                    .HasDatabaseName("ix_outbox_messages_next_attempt_at")
+                    .HasFilter("processed_at IS NULL AND dead_at IS NULL");
+
+                b.HasIndex("ProcessedAt")
+                    .HasDatabaseName("ix_outbox_messages_processed_at");
+
+                b.ToTable("outbox_messages");
+            });
+
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Access.Role", b =>
             {
                 b.Property<Guid>("Id")
@@ -745,6 +745,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)")
                     .HasColumnName("action");
+
+                b.Property<string>("Changes")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("changes");
 
                 b.Property<string>("Details")
                     .HasMaxLength(2000)
@@ -1215,16 +1219,6 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_user_tokens_users_user_id");
             });
 
-        modelBuilder.Entity("ODC.Platform.Infrastructure.Identity.Tokens.RefreshTokenFamily", b =>
-            {
-                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
-                    .WithMany()
-                    .HasForeignKey("UserId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("fk_refresh_token_families_users_user_id");
-            });
-
         modelBuilder.Entity("ODC.Modules.Communication.News.Domain.GeneralArticle", b =>
             {
                 b.HasOne("ODC.Platform.Shared.Domain.Tenancy.Organization", null)
@@ -1291,6 +1285,16 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .HasConstraintName("fk_activation_challenges_users_user_id");
+            });
+
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Identity.Tokens.RefreshTokenFamily", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_refresh_token_families_users_user_id");
             });
 
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Access.RolePermission", b =>

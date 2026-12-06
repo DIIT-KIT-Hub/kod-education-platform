@@ -3,6 +3,7 @@ using ODC.Modules.People.Audit.Dtos;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Identity;
@@ -124,7 +125,8 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
                 p.Entry.Details,
                 p.Entry.IpAddress,
                 p.Entry.UserId is { } user ? photos.GetValueOrDefault(user) : null,
-                p.Code)),
+                p.Code,
+                AuditChange.ReadAll(p.Entry.Changes).Select(static c => new AuditChangeDto(c.Entity, c.Key, c.State, c.Before, c.After, c.Changed)).ToList())),
             request.CurrentPage,
             size,
             total);

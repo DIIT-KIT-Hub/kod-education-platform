@@ -14,11 +14,13 @@ import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { hasPermission, Permissions, useAuthContext, useCurrentUser } from "@/shared/session/session";
 import { auditQuery } from "@/features/admin/api";
+import { AuditChanges } from "@/features/admin/components/AuditChanges";
 import { useListParams } from "@/features/admin/components/useListParams";
 import styles from "./admin.module.css";
 
 /**
- * The audit log: sign-ins, changes of rights and accounts, document actions; filtered by category, dates and text. An
+ * The audit log: sign-ins, changes of rights and accounts, document actions, each with what it changed (the entities
+ * before and after); filtered by category, dates and text. An
  * organization's auditor reads the trail of the organization of the page; only a platform administrator chooses among
  * every trail and the platform's own.
  * @returns The page.
@@ -42,10 +44,12 @@ export function AuditPage() {
             primary: true,
             render: (entry) => {
                 const name = Object.hasOwn(auditActionNames, entry.action) ? auditActionNames[entry.action] : undefined;
+                const eventName = name ? t(name) : entry.action;
                 return (
                     <span className={layout.stackSm}>
-                        <span className={layout.strong}>{name ? t(name) : entry.action}</span>
+                        <span className={layout.strong}>{eventName}</span>
                         {entry.details && <span className={[layout.textSm, layout.muted].join(" ")}>{entry.details}</span>}
+                        <AuditChanges entry={entry} eventName={eventName} />
                     </span>
                 );
             },

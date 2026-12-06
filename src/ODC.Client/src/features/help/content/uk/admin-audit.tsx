@@ -1,5 +1,5 @@
 import adminAuditImage from "@/features/help/images/uk/admin-audit.webp";
-import { Figure, Table, Ui } from "@/features/help/components/Manual";
+import { Code, Figure, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-audit" (Ukrainian).
@@ -31,6 +31,11 @@ export function Content() {
                     таблиці: «по 25.10» охоплює події до 23:59 25 жовтня за Києвом.
                 </li>
                 <li>Колонки «Час» (нові зверху), «Подія» (з деталями), «Користувач», «IP». На сторінці — 50 записів.</li>
+                <li>
+                    Кнопка <Ui>Зміни</Ui> під подією показує, що саме дія змінила: кожен запис, який вона додала, змінила чи видалила, з
+                    усіма полями <Ui>Було</Ui> і <Ui>Стало</Ui>; змінені поля підсвічено й показано першими. Секрети (паролі баз,
+                    ключі, хеші, коди) у журнал не потрапляють або показані як <Code>***</Code>.
+                </li>
             </ul>
             <Table>
                 <thead>

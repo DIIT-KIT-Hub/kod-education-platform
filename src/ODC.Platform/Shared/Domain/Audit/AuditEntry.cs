@@ -85,4 +85,16 @@ public sealed class AuditEntry : Entity
     /// Gets the client IP address.
     /// </summary>
     public string? IpAddress { get; private set; }
+
+    /// <summary>
+    /// Gets the record of what the action changed: every entity it added, changed or removed with the entity before and
+    /// after (JSON of <see cref="ODC.Platform.Shared.Auditing.AuditChange"/>; null when it changed nothing recorded).
+    /// </summary>
+    public string? Changes { get; private set; }
+
+    /// <summary>
+    /// Records what the action changed (once, when the entry is written).
+    /// </summary>
+    /// <param name="changes">The record as JSON, or null.</param>
+    public void RecordChanges(string? changes) => Changes = changes;
 }

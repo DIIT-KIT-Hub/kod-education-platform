@@ -19,6 +19,7 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
         builder.Property(static e => e.EntityId).HasMaxLength(64);
         builder.Property(static e => e.Details).HasMaxLength(2000).HasColumnType("citext");
         builder.Property(static e => e.IpAddress).HasMaxLength(64);
+        builder.Property(static e => e.Changes).HasColumnType("jsonb");
         builder.HasIndex(static e => e.OccurredAt);
         builder.HasIndex(static e => e.Action);
         builder.HasIndex(static e => e.UserId);

@@ -319,6 +319,16 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   an account change in the master one; a slice that saves both names the trail (`AuditTrail.Organization`: editing or
   importing people, whose accounts are saved first; `AuditTrail.Platform`: creating an organization) and the entry
   waits for that database. The audit log merges both trails.
+- **Changes in the audit trail** (`AuditEntry.Changes`, jsonb): while an entry waits, every save of either database
+  records what it changes (`AuditChanges` from the change tracker, in `PendingAuditInterceptor`): each added, changed
+  or removed entity with its key and the whole entity before and after (`Before` / `After`, `Changed` names the
+  properties whose value changed); the first entry written carries the record (the platform's copy too), at most 64 KB,
+  values cut at 500 characters. Left out: the infrastructure's tables (outbox, inbox, e-mail queue, tokens, keys),
+  Identity's secrets (password hash, security stamp, normalized names), concurrency tokens and `[AuditIgnore]`
+  (`ActivationChallenge`); `[AuditMask]` shows `***` (the organizations' role passwords and file key). A value the
+  database generates in the save (an identity column) shows as null; `ExecuteUpdate`/`ExecuteDelete` are not seen.
+  The audit page opens the record ("Зміни": field, before, after). A new entity holding a secret needs one of the
+  attributes.
 - No foreign key crosses the databases (e.g. `media_files.news_article_id`): the code keeps those references.
 
 ### Hosting

@@ -1,5 +1,5 @@
 import adminAuditImage from "@/features/help/images/en/admin-audit.webp";
-import { Figure, Table, Ui } from "@/features/help/components/Manual";
+import { Code, Figure, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-audit" (English).
@@ -32,6 +32,11 @@ export function Content() {
                     times in the table: “to 25.10” covers events up to 23:59 on October 25, Kyiv time.
                 </li>
                 <li>Columns “Time” (newest first), “Event” (with details), “User”, “IP”. 50 entries per page.</li>
+                <li>
+                    The <Ui>Changes</Ui> button under an event shows what exactly the action changed: every record it added, changed or
+                    removed, with all its fields <Ui>Before</Ui> and <Ui>After</Ui>; the changed fields are highlighted and listed first.
+                    Secrets (database passwords, keys, hashes, codes) never reach the log or show as <Code>***</Code>.
+                </li>
             </ul>
             <Table>
                 <thead>

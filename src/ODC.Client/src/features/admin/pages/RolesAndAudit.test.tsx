@@ -86,6 +86,55 @@ describe("AuditPage", () => {
         expect(screen.queryByRole("columnheader", { name: "Журнал" })).not.toBeInTheDocument();
     });
 
+    it("shows what an action changed: each entity before and after, the changed properties marked", async () => {
+        mockApi(
+            "get",
+            "/api/v1/audit-entries",
+            makePage([
+                makeAuditEntry({
+                    action: "custom.changed",
+                    changes: [
+                        {
+                            entity: "UnitType",
+                            key: "u-1",
+                            state: "Modified",
+                            before: { Name: "Відділ", Code: "DEPT", Description: null },
+                            after: { Name: "Управління", Code: "DEPT", Description: "Опис" },
+                            changed: ["Description", "Name"],
+                        },
+                        { entity: "OrganizationUnit", key: "o-1", state: "Added", before: null, after: { Name: "Кадри" }, changed: null },
+                        { entity: "…", key: null, state: "Truncated", before: null, after: null, changed: null },
+                    ],
+                }),
+                makeAuditEntry({ id: "e-2" }),
+            ]),
+        );
+        const page = renderPage(<AuditPage />, { path: "/admin/audit" });
+
+        expect(await screen.findAllByText("Вхід у систему")).toHaveLength(1);
+        expect(screen.getAllByRole("button", { name: /^Зміни/ })).toHaveLength(1);
+        await page.user.click(screen.getByRole("button", { name: "Зміни (3)" }));
+
+        const dialog = (await screen.findByRole("heading", { name: "Зміни: custom.changed" })).closest("dialog") as HTMLElement;
+        const unitType = within(dialog).getByRole("region", { name: "UnitType u-1" });
+        expect(within(unitType).getByText("Змінено")).toBeInTheDocument();
+        const name = within(unitType).getByRole("rowheader", { name: /^Name/ }).closest("tr") as HTMLElement;
+        expect(within(name).getByText("Відділ")).toBeInTheDocument();
+        expect(within(name).getByText("Управління")).toBeInTheDocument();
+        expect(within(name).getByText("(змінено)", { exact: false })).toBeInTheDocument();
+        const code = within(unitType).getByRole("rowheader", { name: "Code" }).closest("tr") as HTMLElement;
+        expect(within(code).queryByText("(змінено)", { exact: false })).not.toBeInTheDocument();
+        const rows = within(unitType)
+            .getAllByRole("rowheader")
+            .map((cell) => cell.textContent);
+        expect(rows[0]).toMatch(/^Description/);
+        expect(within(unitType).getByText("null")).toBeInTheDocument();
+        const added = within(dialog).getByRole("region", { name: "OrganizationUnit o-1" });
+        expect(within(added).getByText("Додано")).toBeInTheDocument();
+        expect(within(added).getByText("—")).toBeInTheDocument();
+        expect(within(dialog).getByText("Решту змін не записано: запис завеликий.")).toBeInTheDocument();
+    });
+
     it("offers every trail to a platform administrator", async () => {
         mockApi("get", "/api/v1/audit-entries", makePage([makeAuditEntry()]));
         renderPage(<AuditPage />, { path: "/admin/audit", user: makeUser({ permissions: ["audit.view", "administration.all"] }) });

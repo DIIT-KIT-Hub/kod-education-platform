@@ -1,5 +1,6 @@
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.SharedKernel;
+using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Localization;
 
 namespace ODC.Platform.Shared.Domain.Tenancy;
@@ -99,28 +100,33 @@ public sealed class Organization : IAuditable
     /// Gets the password of the role that owns the database and runs the migrations, encrypted (null when the
     /// organization uses the master's credentials).
     /// </summary>
+    [AuditMask]
     public string? OwnerPassword { get; private set; }
 
     /// <summary>
     /// Gets the password of the role the application works with (data only, no DDL), encrypted (null when the
     /// organization uses the master's credentials).
     /// </summary>
+    [AuditMask]
     public string? AppPassword { get; private set; }
 
     /// <summary>
     /// Gets the new password of the owner role while a rotation is under way, encrypted: stored before the roles get it,
     /// so an interrupted rotation is settled at the next start by trying which passwords sign in.
     /// </summary>
+    [AuditMask]
     public string? PendingOwnerPassword { get; private set; }
 
     /// <summary>
     /// Gets the new password of the application role while a rotation is under way, encrypted.
     /// </summary>
+    [AuditMask]
     public string? PendingAppPassword { get; private set; }
 
     /// <summary>
     /// Gets the key of the organization's files (AES-256), encrypted.
     /// </summary>
+    [AuditMask]
     public string? FileKey { get; private set; }
 
     /// <inheritdoc />

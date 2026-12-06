@@ -4,7 +4,8 @@ using ODC.Platform.Shared.Domain.Audit;
 namespace ODC.Platform.Infrastructure.Auditing;
 
 /// <summary>
-/// The audit entries of the current request waiting for the next save of the database of their trail (scoped).
+/// The audit entries of the current request waiting for the next save of the database of their trail (scoped), and what
+/// the saves of either database changed while they waited (the record of the entry written next).
 /// </summary>
 internal sealed class PendingAudit
 {
@@ -14,6 +15,16 @@ internal sealed class PendingAudit
     private readonly List<(AuditEntry Entry, AuditTrail Trail)> _entries = [];
 
     /// <summary>
+    /// The changes of the saves since an entry started waiting.
+    /// </summary>
+    private List<AuditChange> _changes = [];
+
+    /// <summary>
+    /// Gets a value indicating whether an entry waits for a save.
+    /// </summary>
+    public bool HasEntries => _entries.Count > 0;
+
+    /// <summary>
     /// Adds an entry.
     /// </summary>
     /// <param name="entry">The entry.</param>
@@ -21,15 +32,37 @@ internal sealed class PendingAudit
     public void Add(AuditEntry entry, AuditTrail trail = AuditTrail.Either) => _entries.Add((entry, trail));
 
     /// <summary>
-    /// Takes the waiting entries a database saves: those of its trail and those of either.
+    /// Takes the entries a save of this trail writes.
     /// </summary>
-    /// <param name="trail">The trail of the database that saves (<see cref="AuditTrail.Organization"/> or
-    /// <see cref="AuditTrail.Platform"/>).</param>
-    /// <returns>The entries.</returns>
+    /// <param name="trail">The trail of the database being saved.</param>
+    /// <returns>The entries (removed from the waiting list).</returns>
     public List<AuditEntry> TakeFor(AuditTrail trail)
     {
         var taken = _entries.Where(e => e.Trail == trail || e.Trail == AuditTrail.Either).Select(static e => e.Entry).ToList();
         _entries.RemoveAll(e => e.Trail == trail || e.Trail == AuditTrail.Either);
         return taken;
     }
+
+    /// <summary>
+    /// Remembers what a save of either database changes while an entry waits.
+    /// </summary>
+    /// <param name="changes">The changes of the save.</param>
+    public void Collect(IEnumerable<AuditChange> changes) => _changes.AddRange(changes);
+
+    /// <summary>
+    /// Takes the changes collected so far.
+    /// </summary>
+    /// <returns>The changes, oldest first.</returns>
+    public List<AuditChange> TakeChanges()
+    {
+        var taken = _changes;
+        _changes = [];
+        return taken;
+    }
+
+    /// <summary>
+    /// Forgets the changes of a save that failed.
+    /// </summary>
+    /// <param name="changes">The changes that save added.</param>
+    public void Forget(IReadOnlyCollection<AuditChange> changes) => _changes.RemoveAll(changes.Contains);
 }

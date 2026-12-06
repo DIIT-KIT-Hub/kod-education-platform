@@ -15,6 +15,7 @@ namespace ODC.Modules.People.Audit.Dtos;
 /// <param name="UserPhotoId">The current profile photo of the user.</param>
 /// <param name="OrganizationCode">The organization whose trail holds the entry, or <see langword="null"/> for the
 /// platform's trail (accounts, catalogs, requests to the support).</param>
+/// <param name="Changes">What the action changed: each entity before and after (empty for an entry without a record).</param>
 public sealed record AuditEntryDto(
     Guid Id,
     DateTimeOffset OccurredAt,
@@ -26,4 +27,5 @@ public sealed record AuditEntryDto(
     string? Details,
     string? IpAddress,
     Guid? UserPhotoId,
-    string? OrganizationCode);
+    string? OrganizationCode,
+    IReadOnlyList<AuditChangeDto> Changes);

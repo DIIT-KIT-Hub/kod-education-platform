@@ -484,6 +484,10 @@ msgstr "Буде оновлено"
 msgid "Буде створено"
 msgstr "Буде створено"
 
+#: src/features/admin/components/AuditChanges.tsx
+msgid "Було"
+msgstr "Було"
+
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "В архів"
 msgstr "В архів"
@@ -615,6 +619,11 @@ msgstr "Видалення типу підрозділу"
 msgctxt "help"
 msgid "Видалення чатів і повідомлень"
 msgstr "Видалення чатів і повідомлень"
+
+#: src/features/admin/components/AuditChanges.tsx
+msgctxt "audit"
+msgid "Видалено"
+msgstr "Видалено"
 
 #: src/features/admin/components/OrganizationActions.tsx
 #: src/features/admin/pages/RoleEditorPage.tsx
@@ -1301,6 +1310,11 @@ msgstr "Додайте працівників на сторінці корист
 msgid "Додайте фото профілю"
 msgstr "Додайте фото профілю"
 
+#: src/features/admin/components/AuditChanges.tsx
+msgctxt "audit"
+msgid "Додано"
+msgstr "Додано"
+
 #: src/features/admin/pages/UsersPage.tsx
 #: src/features/chats/components/Composer.tsx
 #: src/features/chats/components/MembersDialog.tsx
@@ -1955,8 +1969,18 @@ msgstr "Зміна типу підрозділу"
 msgid "змінено"
 msgstr "змінено"
 
+#: src/features/admin/components/AuditChanges.tsx
+msgctxt "audit"
+msgid "змінено"
+msgstr "змінено"
+
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/news/pages/NewsManagePage.tsx
+msgid "Змінено"
+msgstr "Змінено"
+
+#: src/features/admin/components/AuditChanges.tsx
+msgctxt "audit"
 msgid "Змінено"
 msgstr "Змінено"
 
@@ -1964,6 +1988,10 @@ msgstr "Змінено"
 msgctxt "audit"
 msgid "Змінено користувача"
 msgstr "Змінено користувача"
+
+#: src/features/admin/components/AuditChanges.tsx
+msgid "Зміни"
+msgstr "Зміни"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Зміни збережено"
@@ -1977,6 +2005,10 @@ msgstr "Зміни збережено, документ надіслано на 
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Зміни збережено."
 msgstr "Зміни збережено."
+
+#: src/features/admin/components/AuditChanges.tsx
+msgid "Зміни: {eventName}"
+msgstr "Зміни: {eventName}"
 
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Змінили телефон? Попросіть адміністратора скинути автентифікатор — під час наступного входу Ви прив'яжете новий."
@@ -4492,6 +4524,10 @@ msgstr "Поки Ви підписували, документ підписав 
 msgid "Покрокові інструкції до кожного розділу кабінету: що де знаходиться, як виконати дію і що робити, якщо щось пішло не так."
 msgstr "Покрокові інструкції до кожного розділу кабінету: що де знаходиться, як виконати дію і що робити, якщо щось пішло не так."
 
+#: src/features/admin/components/AuditChanges.tsx
+msgid "Поле"
+msgstr "Поле"
+
 #: src/shared/i18n/display.ts
 msgctxt "document-kind"
 msgid "Положення / інструкція"
@@ -5020,6 +5056,10 @@ msgstr "Результати пошуку"
 msgid "Реквізити"
 msgstr "Реквізити"
 
+#: src/features/admin/components/AuditChanges.tsx
+msgid "Решту змін не записано: запис завеликий."
+msgstr "Решту змін не записано: запис завеликий."
+
 #: src/features/admin/pages/UnitTypesPage.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "Рівень"
@@ -5327,6 +5367,10 @@ msgstr "Спробуйте іншу назву або код."
 #: src/app/pages/RouteError.tsx
 msgid "Сталася помилка"
 msgstr "Сталася помилка"
+
+#: src/features/admin/components/AuditChanges.tsx
+msgid "Стало"
+msgstr "Стало"
 
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx

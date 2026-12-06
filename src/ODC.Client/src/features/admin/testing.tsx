@@ -384,6 +384,7 @@ export function makeAuditEntry(overrides: Partial<Schemas["AuditEntryDto"]> = {}
         ipAddress: "10.0.0.7",
         userPhotoId: null,
         organizationCode: null,
+        changes: [],
         ...overrides,
     };
 }

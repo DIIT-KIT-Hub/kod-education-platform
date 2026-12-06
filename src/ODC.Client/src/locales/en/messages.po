@@ -484,6 +484,10 @@ msgstr "To be updated"
 msgid "Буде створено"
 msgstr "To be created"
 
+#: src/features/admin/components/AuditChanges.tsx
+msgid "Було"
+msgstr "Before"
+
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "В архів"
 msgstr "Archive"
@@ -615,6 +619,11 @@ msgstr "Unit type deleted"
 msgctxt "help"
 msgid "Видалення чатів і повідомлень"
 msgstr "Deleting chats and messages"
+
+#: src/features/admin/components/AuditChanges.tsx
+msgctxt "audit"
+msgid "Видалено"
+msgstr "Deleted"
 
 #: src/features/admin/components/OrganizationActions.tsx
 #: src/features/admin/pages/RoleEditorPage.tsx
@@ -1301,6 +1310,11 @@ msgstr "Add employees on the organization's users page."
 msgid "Додайте фото профілю"
 msgstr "Add a profile photo"
 
+#: src/features/admin/components/AuditChanges.tsx
+msgctxt "audit"
+msgid "Додано"
+msgstr "Added"
+
 #: src/features/admin/pages/UsersPage.tsx
 #: src/features/chats/components/Composer.tsx
 #: src/features/chats/components/MembersDialog.tsx
@@ -1955,8 +1969,18 @@ msgstr "Unit type changed"
 msgid "змінено"
 msgstr "edited"
 
+#: src/features/admin/components/AuditChanges.tsx
+msgctxt "audit"
+msgid "змінено"
+msgstr "changed"
+
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/news/pages/NewsManagePage.tsx
+msgid "Змінено"
+msgstr "Modified"
+
+#: src/features/admin/components/AuditChanges.tsx
+msgctxt "audit"
 msgid "Змінено"
 msgstr "Modified"
 
@@ -1964,6 +1988,10 @@ msgstr "Modified"
 msgctxt "audit"
 msgid "Змінено користувача"
 msgstr "User updated"
+
+#: src/features/admin/components/AuditChanges.tsx
+msgid "Зміни"
+msgstr "Changes"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Зміни збережено"
@@ -1977,6 +2005,10 @@ msgstr "Changes saved, document sent for signing"
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Зміни збережено."
 msgstr "Changes saved."
+
+#: src/features/admin/components/AuditChanges.tsx
+msgid "Зміни: {eventName}"
+msgstr "Changes: {eventName}"
 
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Змінили телефон? Попросіть адміністратора скинути автентифікатор — під час наступного входу Ви прив'яжете новий."
@@ -4492,6 +4524,10 @@ msgstr "Another signer signed the document while you were signing. The latest ve
 msgid "Покрокові інструкції до кожного розділу кабінету: що де знаходиться, як виконати дію і що робити, якщо щось пішло не так."
 msgstr "Step-by-step instructions for every part of the cabinet: where things are, how to get something done and what to do when something goes wrong."
 
+#: src/features/admin/components/AuditChanges.tsx
+msgid "Поле"
+msgstr "Field"
+
 #: src/shared/i18n/display.ts
 msgctxt "document-kind"
 msgid "Положення / інструкція"
@@ -5020,6 +5056,10 @@ msgstr "Search results"
 msgid "Реквізити"
 msgstr "Details"
 
+#: src/features/admin/components/AuditChanges.tsx
+msgid "Решту змін не записано: запис завеликий."
+msgstr "The remaining changes were not recorded: the record is too large."
+
 #: src/features/admin/pages/UnitTypesPage.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "Рівень"
@@ -5327,6 +5367,10 @@ msgstr "Try another name or code."
 #: src/app/pages/RouteError.tsx
 msgid "Сталася помилка"
 msgstr "Something went wrong"
+
+#: src/features/admin/components/AuditChanges.tsx
+msgid "Стало"
+msgstr "After"
 
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx

@@ -50,7 +50,11 @@ internal static class WebServiceCollectionExtensions
             // Minimal API validation (.NET 10, source generated): the data annotations of request records answer 400.
             services.AddValidation();
             services.AddExceptionHandler<ApiExceptionHandler>();
-            services.AddOpenApi(static options => options.AddSchemaTransformer<NonNullableEnumSchemaTransformer>());
+            services.AddOpenApi(static options =>
+            {
+                options.AddSchemaTransformer<NonNullableEnumSchemaTransformer>();
+                options.AddSchemaTransformer<NullableDictionaryValueSchemaTransformer>();
+            });
 
             // Hub messages carry the same DTOs as the REST API: the same JSON conventions.
             services.AddSignalR(static options => options.AddFilter<OrganizationHubFilter>()).AddJsonProtocol(static options => ConfigureJson(options.PayloadSerializerOptions));

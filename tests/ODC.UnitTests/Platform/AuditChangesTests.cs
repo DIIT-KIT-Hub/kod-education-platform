@@ -1,0 +1,208 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using ODC.Platform.Infrastructure.Auditing;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Shared.Auditing;
+using ODC.Platform.Shared.Domain.Organization;
+using ODC.Platform.Shared.Domain.Tenancy;
+using ODC.Platform.Shared.Identity;
+
+namespace ODC.UnitTests.Platform;
+
+/// <summary>
+/// The record of changes of an audit entry (<c>AuditChanges</c> through <c>PendingAuditInterceptor</c>): every entity the
+/// action added, changed or removed with the entity before and after, secrets masked or left out, the saves of both
+/// databases collected for the entry written next.
+/// </summary>
+public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDisposable
+{
+    /// <summary>
+    /// The entries waiting for the next save.
+    /// </summary>
+    private readonly PendingAudit _pending = new();
+
+    /// <summary>
+    /// The master database.
+    /// </summary>
+    private readonly MasterDbContext _db;
+
+    /// <summary>
+    /// The organizations' database.
+    /// </summary>
+    private readonly OrganizationDbContext _organization;
+
+    /// <summary>
+    /// Writes the entries.
+    /// </summary>
+    private readonly AuditLogger _logger;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AuditChangesTests"/> class on emptied PostgreSQL test databases.
+    /// </summary>
+    /// <param name="database">The test databases of the class.</param>
+    public AuditChangesTests(PostgresDatabase database)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        database.Reset();
+        _db = new(new DbContextOptionsBuilder<MasterDbContext>(database.MasterOptions).AddInterceptors(new PendingAuditInterceptor(_pending, new OrganizationContext(), Scopes)).Options);
+        _organization = new(new DbContextOptionsBuilder<OrganizationDbContext>(database.OrganizationOptions).AddInterceptors(new PendingAuditInterceptor(_pending, new OrganizationContext(), Scopes)).Options);
+        _logger = new AuditLogger(_db, _pending, new Actor(), TimeProvider.System);
+    }
+
+    /// <summary>
+    /// Gets a scope factory with no services (the platform copy of an audit entry is not needed here).
+    /// </summary>
+    private static IServiceScopeFactory Scopes { get; } = new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
+
+    /// <summary>
+    /// Gets the cancellation token of the test.
+    /// </summary>
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public void Dispose()
+    {
+        _db.Dispose();
+        _organization.Dispose();
+    }
+
+    [Fact]
+    public async Task An_added_entity_is_recorded_after_and_not_before()
+    {
+        var type = new UnitType("dept", "Відділ", isOrganization: false);
+        _db.UnitTypes.Add(type);
+        _logger.Add("unit-type.created", "UnitType", type.Id.ToString(), "Відділ");
+        await _db.SaveChangesAsync(Token);
+
+        var change = Assert.Single(await ChangesAsync(_db));
+        Assert.Equal("UnitType", change.Entity);
+        Assert.Equal(type.Id.ToString(), change.Key);
+        Assert.Equal("Added", change.State);
+        Assert.Null(change.Before);
+        Assert.Equal("Відділ", change.After!["Name"]);
+        Assert.Equal("DEPT", change.After["Code"]);
+        Assert.Null(change.Changed);
+    }
+
+    [Fact]
+    public async Task A_changed_entity_is_recorded_whole_before_and_after_with_the_names_of_what_changed()
+    {
+        var type = new UnitType("dept", "Відділ", isOrganization: false);
+        _db.UnitTypes.Add(type);
+        await _db.SaveChangesAsync(Token);
+
+        type.Update("dept", "Управління", "Опис", null, isOrganization: false, sortOrder: type.SortOrder);
+        _logger.Add("unit-type.updated", "UnitType", type.Id.ToString(), "Управління");
+        await _db.SaveChangesAsync(Token);
+
+        var change = Assert.Single(await ChangesAsync(_db));
+        Assert.Equal("Modified", change.State);
+        Assert.Equal("Відділ", change.Before!["Name"]);
+        Assert.Equal("Управління", change.After!["Name"]);
+        Assert.Equal("DEPT", change.Before["Code"]);
+        Assert.Equal("DEPT", change.After["Code"]);
+        Assert.Equal(["Description", "Name"], change.Changed!.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_removed_entity_is_recorded_before_and_not_after()
+    {
+        var type = new UnitType("dept", "Відділ", isOrganization: false);
+        _db.UnitTypes.Add(type);
+        await _db.SaveChangesAsync(Token);
+
+        _db.UnitTypes.Remove(type);
+        _logger.Add("unit-type.deleted", "UnitType", type.Id.ToString(), "Відділ");
+        await _db.SaveChangesAsync(Token);
+
+        var change = Assert.Single(await ChangesAsync(_db));
+        Assert.Equal("Deleted", change.State);
+        Assert.Equal("Відділ", change.Before!["Name"]);
+        Assert.Null(change.After);
+    }
+
+    [Fact]
+    public async Task Secrets_show_only_that_they_changed()
+    {
+        var organization = new Organization(Guid.NewGuid(), "SEC", "Секрети", "odc_org_sec");
+        organization.BeginCreation("owner-password", "app-password", "file-key");
+        _db.Organizations.Add(organization);
+        _logger.Add("organization.created", "Organization", organization.Id.ToString(), "Секрети");
+        await _db.SaveChangesAsync(Token);
+
+        var json = (await _db.AuditEntries.AsNoTracking().SingleAsync(Token)).Changes;
+        Assert.DoesNotContain("owner-password", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("app-password", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("file-key", json, StringComparison.Ordinal);
+        var change = Assert.Single(AuditChange.ReadAll(json), static c => c.Entity == "Organization");
+        Assert.Equal("***", change.After!["OwnerPassword"]);
+        Assert.Equal("SEC", change.After["Code"]);
+    }
+
+    [Fact]
+    public async Task The_changes_of_both_databases_go_with_the_entry_of_the_action()
+    {
+        var type = new UnitType("dept", "Відділ", isOrganization: false);
+        _db.UnitTypes.Add(type);
+        await _db.SaveChangesAsync(Token);
+
+        // The master saves first, the entry waits for the organization's save and takes both changes with it.
+        _logger.Add("unit.created", "OrganizationUnit", null, "Відділ", AuditTrail.Organization);
+        type.Update("dept", "Управління", null, null, isOrganization: false, sortOrder: type.SortOrder);
+        await _db.SaveChangesAsync(Token);
+        Assert.Empty(await _db.AuditEntries.AsNoTracking().ToListAsync(Token));
+        var unit = new OrganizationUnit("HR", "Відділ кадрів", type.Id, null);
+        _organization.OrganizationUnits.Add(unit);
+        await _organization.SaveChangesAsync(Token);
+
+        var changes = await ChangesAsync(_organization);
+        Assert.Equal(["UnitType", "OrganizationUnit"], changes.Select(static c => c.Entity));
+    }
+
+    [Fact]
+    public async Task A_save_without_a_waiting_entry_records_nothing_and_an_action_that_changed_nothing_has_no_record()
+    {
+        _db.UnitTypes.Add(new UnitType("dept", "Відділ", isOrganization: false));
+        await _db.SaveChangesAsync(Token);
+        _logger.Add("auth.signed-out");
+        await _db.SaveChangesAsync(Token);
+
+        var entry = Assert.Single(await _db.AuditEntries.AsNoTracking().ToListAsync(Token));
+        Assert.Null(entry.Changes);
+    }
+
+    /// <summary>
+    /// The record of the only audit entry of a database.
+    /// </summary>
+    /// <param name="context">The database.</param>
+    /// <returns>The changes.</returns>
+    private static async Task<IReadOnlyList<AuditChange>> ChangesAsync(DbContext context)
+    {
+        var entries = await context.Set<ODC.Platform.Shared.Domain.Audit.AuditEntry>().AsNoTracking().ToListAsync(Token);
+        return AuditChange.ReadAll(Assert.Single(entries).Changes);
+    }
+
+    /// <summary>
+    /// The signed-in user of the actions.
+    /// </summary>
+    private sealed class Actor : ICurrentUser
+    {
+        /// <inheritdoc />
+        public bool IsAuthenticated => true;
+
+        /// <inheritdoc />
+        public Guid? Id { get; } = Guid.NewGuid();
+
+        /// <inheritdoc />
+        public string? DisplayName => "Петренко Іван";
+
+        /// <inheritdoc />
+        public string? IpAddress => "203.0.113.7";
+
+        /// <inheritdoc />
+        public IReadOnlySet<string> Permissions { get; } = new HashSet<string>();
+
+        /// <inheritdoc />
+        public bool Has(string permission) => false;
+    }
+}

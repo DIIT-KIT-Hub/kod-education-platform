@@ -4810,6 +4810,25 @@ export interface components {
          * @enum {unknown}
          */
         AppModule: "Documents" | "Signing" | "News" | "Structure" | "Users" | "Administration" | "Audit" | "Chats" | "Tickets";
+        /** @description One entity an audited action added, changed or removed, with the entity before and after. */
+        AuditChangeDto: {
+            /** @description The entity (its class; "Owner.Class" for an owned one). */
+            entity: string;
+            /** @description The key values, joined by "/". */
+            key: null | string;
+            /** @description `Added`, `Modified`, `Deleted`, or `Truncated` where the record was cut. */
+            state: string;
+            /** @description The entity before the action (null for an added one). */
+            before: null | {
+                [key: string]: null | string;
+            };
+            /** @description The entity after the action (null for a removed one). */
+            after: null | {
+                [key: string]: null | string;
+            };
+            /** @description The properties whose value changed (a changed entity only). */
+            changed: null | string[];
+        };
         /** @description A row of the audit trail. */
         AuditEntryDto: {
             /**
@@ -4849,6 +4868,8 @@ export interface components {
              *                 platform's trail (accounts, catalogs, requests to the support).
              */
             organizationCode: null | string;
+            /** @description What the action changed: each entity before and after (empty for an entry without a record). */
+            changes: components["schemas"]["AuditChangeDto"][];
         };
         /**
          * @description What the single-page application needs to start: the interface language, the antiforgery token of the current
@@ -7582,6 +7603,7 @@ export type ActivationVerifiedResponseDto = components['schemas']['ActivationVer
 export type AnnulledSignatureItemDto = components['schemas']['AnnulledSignatureItemDto'];
 export type AnnulmentReason = components['schemas']['AnnulmentReason'];
 export type AppModule = components['schemas']['AppModule'];
+export type AuditChangeDto = components['schemas']['AuditChangeDto'];
 export type AuditEntryDto = components['schemas']['AuditEntryDto'];
 export type AuthContextResponseDto = components['schemas']['AuthContextResponseDto'];
 export type AuthenticatorSetupResponseDto = components['schemas']['AuthenticatorSetupResponseDto'];

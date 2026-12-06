@@ -14,7 +14,9 @@ namespace ODC.Platform.Infrastructure.Auditing;
 /// first, one of a named trail waits for its database. What a platform administrator does in an organization they do not
 /// work in (<see cref="OrganizationAccess.Platform"/>) is audited twice: in that organization, and after its save in the
 /// platform's trail of the master database with the organization's code in front of the details, so the platform sees
-/// every use of its powers even if the organization's trail is lost.
+/// every use of its powers even if the organization's trail is lost. While an entry waits, every save of either database
+/// records what it changes (<see cref="AuditChanges"/>: the entities before and after), and the first entry written
+/// carries the record of the action.
 /// </summary>
 /// <param name="pending">The waiting entries.</param>
 /// <param name="organization">The organization of the request.</param>
@@ -25,6 +27,11 @@ internal sealed class PendingAuditInterceptor(PendingAudit pending, Organization
     /// The entries saved in an organization that the platform's trail still has to get.
     /// </summary>
     private List<AuditEntry> _platform = [];
+
+    /// <summary>
+    /// The changes of the save under way (forgotten if it fails).
+    /// </summary>
+    private List<AuditChange> _saving = [];
 
     /// <inheritdoc />
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
@@ -60,6 +67,8 @@ internal sealed class PendingAuditInterceptor(PendingAudit pending, Organization
     public override void SaveChangesFailed(DbContextErrorEventData eventData)
     {
         _platform = [];
+        pending.Forget(_saving);
+        _saving = [];
         base.SaveChangesFailed(eventData);
     }
 
@@ -67,7 +76,31 @@ internal sealed class PendingAuditInterceptor(PendingAudit pending, Organization
     public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default)
     {
         _platform = [];
+        pending.Forget(_saving);
+        _saving = [];
         return base.SaveChangesFailedAsync(eventData, cancellationToken);
+    }
+
+    /// <summary>
+    /// The platform's copy of an entry written in an organization: the organization's code in front of the details, the
+    /// same record of changes.
+    /// </summary>
+    /// <param name="code">The organization's code.</param>
+    /// <param name="entry">The organization's entry.</param>
+    /// <returns>The copy.</returns>
+    private static AuditEntry CopyFor(string code, AuditEntry entry)
+    {
+        var copy = new AuditEntry(
+            entry.OccurredAt,
+            entry.Action,
+            entry.UserId,
+            entry.UserName,
+            entry.EntityType,
+            entry.EntityId,
+            string.Create(CultureInfo.InvariantCulture, $"[{code}] {entry.Details}"),
+            entry.IpAddress);
+        copy.RecordChanges(entry.Changes);
+        return copy;
     }
 
     /// <summary>
@@ -81,24 +114,24 @@ internal sealed class PendingAuditInterceptor(PendingAudit pending, Organization
             return;
         }
 
+        _saving = [];
+        if (pending.HasEntries)
+        {
+            _saving = AuditChanges.Describe(context.ChangeTracker);
+            pending.Collect(_saving);
+        }
+
         var entries = pending.TakeFor(context is OrganizationDbContext ? AuditTrail.Organization : AuditTrail.Platform);
         if (entries.Count == 0)
         {
             return;
         }
 
+        entries[0].RecordChanges(AuditChanges.Write(pending.TakeChanges()));
         context.Set<AuditEntry>().AddRange(entries);
         if (context is OrganizationDbContext && organization is { Access: OrganizationAccess.Platform, Current: { } here })
         {
-            _platform.AddRange(entries.Select(e => new AuditEntry(
-                e.OccurredAt,
-                e.Action,
-                e.UserId,
-                e.UserName,
-                e.EntityType,
-                e.EntityId,
-                string.Create(CultureInfo.InvariantCulture, $"[{here.Code}] {e.Details}"),
-                e.IpAddress)));
+            _platform.AddRange(entries.Select(e => CopyFor(here.Code, e)));
         }
     }
 
