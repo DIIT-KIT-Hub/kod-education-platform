@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 import { createTestQueryClient } from "@/test/render";
 import { makeAuthContext, makeUser } from "@/test/factories";
-import { authContextQuery, useCurrentUser } from "@/shared/session/session";
+import { authContextQuery, SignedInUserContext, useCurrentUser } from "@/shared/session/session";
 import { SignedInOutlet } from "./SignedInOutlet";
 
 /**
@@ -31,5 +31,19 @@ describe("SignedInOutlet", () => {
         queryClient.setQueryData(authContextQuery.queryKey, makeAuthContext(null));
 
         await waitFor(() => expect(screen.queryByText("Олена Коваль")).not.toBeInTheDocument());
+    });
+
+    it("gives a page that renders on its own after the sign-in ended the user the outlet last rendered it for", () => {
+        const queryClient = createTestQueryClient();
+        queryClient.setQueryData(authContextQuery.queryKey, makeAuthContext(null));
+        render(
+            <QueryClientProvider client={queryClient}>
+                <SignedInUserContext value={makeUser({ fullName: "Олена Коваль" })}>
+                    <Page />
+                </SignedInUserContext>
+            </QueryClientProvider>,
+        );
+
+        expect(screen.getByText("Олена Коваль")).toBeInTheDocument();
     });
 });

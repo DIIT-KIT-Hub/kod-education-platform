@@ -175,7 +175,7 @@ public static class CreateDocument
                     form.Kind,
                     form.OrganizationUnitId,
                     form.SigningMode,
-                    form.SignerIds,
+                    form.SignerIds ?? [],
                     form.Submit,
                     new FileUpload(content, file.FileName, file.ContentType, file.Length)),
                 cancellationToken);

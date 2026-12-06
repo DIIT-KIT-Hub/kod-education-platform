@@ -32,7 +32,12 @@ async function waitForServer(api: APIRequestContext): Promise<void> {
  */
 async function activateAdministrator(api: APIRequestContext): Promise<void> {
     const email = accounts.admin;
-    const known = readAccount(email).password;
+    const { password: known, authenticatorKey } = readAccount(email);
+    // Activated by an earlier run: several runs may start at once, and a sign-in here would spend a one-time code.
+    if (known && authenticatorKey) {
+        return;
+    }
+
     if (known) {
         const login = await callApi(api, "POST", "/api/v1/auth/login", { email, password: known, rememberMe: false });
         if (login.status === 200) {

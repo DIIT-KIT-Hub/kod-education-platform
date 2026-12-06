@@ -1,0 +1,274 @@
+import { randomBytes } from "node:crypto";
+import type { Page } from "@playwright/test";
+import { accounts, callApi } from "./support/accounts";
+import { expect, signInPage, test } from "./support/fixtures";
+
+/**
+ * A small valid PDF with one page (the server checks the first bytes against the extension).
+ * @param text The text on the page.
+ * @returns The file.
+ */
+function smallPdf(text: string): Buffer {
+    const objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+        `<< /Length ${`BT /F1 12 Tf 20 100 Td (${text}) Tj ET`.length} >>\nstream\nBT /F1 12 Tf 20 100 Td (${text}) Tj ET\nendstream`,
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ];
+    let body = "%PDF-1.4\n";
+    const offsets: number[] = [];
+    objects.forEach((object, index) => {
+        offsets.push(body.length);
+        body += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    });
+    const xref = body.length;
+    body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+    for (const offset of offsets) {
+        body += `${String(offset).padStart(10, "0")} 00000 n \n`;
+    }
+
+    body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+    return Buffer.from(body, "latin1");
+}
+
+/**
+ * Opens a drop-down of the design system and chooses an option.
+ * @param page The page.
+ * @param label The accessible name of the drop-down button.
+ * @param option The option text, or null for the first option.
+ */
+async function choose(page: Page, label: string | RegExp, option: string | null): Promise<void> {
+    const choice = (option === null ? page.getByRole("option") : page.getByRole("option", { name: option, exact: true })).first();
+    // The page may still be settling after an upload; open the list again until it shows.
+    await expect(async () => {
+        if (!(await choice.isVisible())) {
+            await page.getByLabel(label).first().click();
+        }
+
+        await expect(choice).toBeVisible({ timeout: 1500 });
+    }).toPass();
+    await choice.click();
+}
+
+/**
+ * The full name of a person found by the signers search (the same lookup the editor uses).
+ * @param page A signed-in page.
+ * @param email The e-mail address.
+ * @returns The full name.
+ */
+async function fullNameOf(page: Page, email: string): Promise<string> {
+    const response = await page.request.get(`/api/v1/documents/signers?term=${encodeURIComponent(email)}`);
+    expect(response.status()).toBe(200);
+    const found = (await response.json()) as { email: string; fullName: string }[];
+    const person = found.find((item) => item.email.toLowerCase() === email);
+    expect(person, `${email} among the signers`).toBeTruthy();
+    return person?.fullName ?? "";
+}
+
+/**
+ * Fills the editor form of a new document and saves it.
+ * @param page The signed-in page of the author.
+ * @param details The title, the signers' e-mail addresses (in route order) and whether to send it to signing.
+ * @returns The names of the signers in route order.
+ */
+async function createDocument(
+    page: Page,
+    details: { title: string; signers: readonly string[]; submit: boolean; parallel?: boolean },
+): Promise<string[]> {
+    await page.goto("/documents/new");
+    await expect(page.getByRole("heading", { name: "Новий документ" })).toBeVisible();
+    // The editor refuses a missing file before anything else.
+    await page.locator('input[type="file"]').setInputFiles({
+        name: `${details.title}.pdf`,
+        mimeType: "application/pdf",
+        buffer: smallPdf(details.title),
+    });
+    await expect(page.getByText(`${details.title}.pdf`).first()).toBeVisible();
+    await page.getByLabel(/^Назва/).fill(details.title);
+    await choose(page, /Вид документа/, "Наказ");
+    const unit = page.getByLabel(/^Підрозділ/).first();
+    if (/Оберіть підрозділ/.test((await unit.textContent()) ?? "")) {
+        await choose(page, /^Підрозділ/, null);
+    }
+
+    await page.getByLabel("Опис").fill("Автоматичний тест");
+    if (details.parallel) {
+        await page.getByRole("radio", { name: /Паралельно/ }).check({ force: true });
+    }
+
+    const names: string[] = [];
+    for (const email of details.signers) {
+        const name = await fullNameOf(page, email);
+        names.push(name);
+        await page.getByPlaceholder("Прізвище, ім'я або e-mail").fill(email);
+        await page.getByRole("button", { name: new RegExp(name) }).click();
+        await expect(page.getByRole("list").getByText(name).first()).toBeVisible();
+    }
+
+    await page.getByRole("button", { name: details.submit ? "Створити й надіслати на підпис" : "Зберегти чернетку" }).click();
+    await expect(page).toHaveURL(/\/documents\/[0-9a-f-]{36}$/);
+    return names;
+}
+
+/**
+ * The documents of the people of the demo organization: the whole life of one document through the pages, then drafts.
+ */
+test.describe.serial("documents", () => {
+    const suffix = randomBytes(3).toString("hex");
+    const title = `E2E Наказ ${suffix}`;
+    let cardUrl = "";
+
+    test("the clerk creates a document, sends it to signing and sees the route", async ({ page, problems }) => {
+        void problems;
+        await signInPage(page, accounts.clerk);
+        const names = await createDocument(page, {
+            title,
+            signers: [accounts.director, accounts.headFin],
+            submit: true,
+            parallel: true,
+        });
+        cardUrl = new URL(page.url()).pathname;
+
+        await expect(page.getByRole("heading", { name: title })).toBeVisible();
+        await expect(page.getByText("На підписанні").first()).toBeVisible();
+        const route = page.getByRole("heading", { name: "Маршрут підписання" }).locator("xpath=ancestor::section[1] | ancestor::div[1]");
+        await expect(route.first()).toBeVisible();
+        for (const name of names) {
+            await expect(page.getByText(name).first()).toBeVisible();
+        }
+
+        await expect(page.getByText("Паралельно").first()).toBeVisible();
+        await expect(page.getByText("Очікується підпис")).toHaveCount(2);
+        // The author is not a signer: no signing buttons, but the file is the registered one.
+        await expect(page.getByRole("button", { name: "Підписати" })).toHaveCount(0);
+        await expect(page.getByText(`${title}.pdf`).first()).toBeVisible();
+    });
+
+    test("the director finds it awaiting their signature, downloads the file and opens the signing window", async ({ page, problems }) => {
+        void problems;
+        await signInPage(page, accounts.director);
+
+        // The home page lists it among the documents awaiting the signature.
+        await expect(page.getByText(title).first()).toBeVisible();
+
+        await page.goto("/documents?scope=AwaitingMe");
+        await page.getByRole("searchbox").or(page.getByPlaceholder("Назва або реєстраційний номер")).first().fill(title);
+        const row = page.getByRole("row", { name: new RegExp(title) });
+        await expect(row).toBeVisible();
+        await expect(row.getByText("Ваш підпис")).toBeVisible();
+        await row.getByRole("link", { name: title }).click();
+        await expect(page).toHaveURL(new RegExp(`${cardUrl}$`));
+        await expect(page.getByText("Документ очікує Вашого підпису")).toBeVisible();
+
+        const [download] = await Promise.all([
+            page.waitForEvent("download"),
+            page.getByRole("link", { name: "Завантажити" }).first().click(),
+        ]);
+        expect(download.suggestedFilename()).toBe(`${title}.pdf`);
+        const path = await download.path();
+        const { statSync } = await import("node:fs");
+        expect(statSync(path).size).toBe(smallPdf(title).length);
+
+        // The signing window: the integrity step, the parameters, the key step; no key is available, so it is closed.
+        await page.getByRole("button", { name: "Підписати" }).click();
+        const dialog = page.getByRole("dialog", { name: "Підписання документа" });
+        await expect(dialog).toBeVisible();
+        await expect(dialog.getByText("Цілісність підтверджено")).toBeVisible();
+        await dialog.getByRole("button", { name: "Далі" }).click();
+        await expect(dialog.getByText("Формат підпису").first()).toBeVisible();
+        await dialog.getByRole("button", { name: "Далі" }).click();
+        await expect(dialog.locator(`[aria-current="step"]`)).toContainText("Ключ і підпис");
+        await dialog.getByRole("button", { name: "Закрити" }).first().click();
+        await expect(dialog).toBeHidden();
+        await expect(page.getByText("Документ очікує Вашого підпису")).toBeVisible();
+    });
+
+    test("the head of finance rejects it with a reason and the clerk sees it", async ({ page, pageAs, problems }) => {
+        void problems;
+        await signInPage(page, accounts.headFin);
+        await page.goto(cardUrl);
+        await page.getByRole("button", { name: "Відмовити" }).click();
+        const dialog = page.getByRole("dialog", { name: "Відмова в підписанні" });
+        // A reason is required.
+        await dialog.getByRole("button", { name: "Відмовити" }).click();
+        await expect(dialog.getByText("Вкажіть причину відмови.")).toBeVisible();
+        const reason = `Не відповідає бюджету ${suffix}`;
+        await dialog.getByLabel("Причина").fill(reason);
+        await dialog.getByRole("button", { name: "Відмовити" }).click();
+        await expect(page.getByText("Відмову зафіксовано")).toBeVisible();
+        await expect(page.getByText("Відхилено").first()).toBeVisible();
+        await expect(page.getByText(reason)).toBeVisible();
+
+        const clerk = await pageAs(accounts.clerk);
+        await clerk.goto(cardUrl);
+        await expect(clerk.getByText("Документ відхилено").first()).toBeVisible();
+        await expect(clerk.getByText(reason)).toBeVisible();
+        await expect(clerk.getByText("Відмовив(-ла)")).toBeVisible();
+
+        // The notification of the rejection.
+        await clerk
+            .getByRole("button", { name: /^Сповіщення/ })
+            .first()
+            .click();
+        await expect(
+            clerk
+                .getByRole("dialog", { name: "Сповіщення" })
+                .or(clerk.locator("[popover]:popover-open"))
+                .getByText(/Документ відхилено/)
+                .first(),
+        ).toBeVisible();
+    });
+
+    test("a draft is edited and deleted by its author; the list finds it by title and filters", async ({ page, problems }) => {
+        void problems;
+        await signInPage(page, accounts.clerk);
+        const draft = `E2E Чернетка ${suffix}`;
+        await createDocument(page, { title: draft, signers: [accounts.engineer], submit: false });
+        const draftUrl = new URL(page.url()).pathname;
+        await expect(page.getByText("Чернетка").first()).toBeVisible();
+
+        // Edit: another title and one more signer.
+        await page.getByRole("link", { name: "Редагувати" }).click();
+        await expect(page.getByRole("heading", { name: "Редагування документа" })).toBeVisible();
+        const renamed = `${draft} (змінено)`;
+        await page.getByLabel(/^Назва/).fill(renamed);
+        const name = await fullNameOf(page, accounts.deputy);
+        await page.getByPlaceholder("Прізвище, ім'я або e-mail").fill(accounts.deputy);
+        await page.getByRole("button", { name: new RegExp(name) }).click();
+        await page.getByRole("button", { name: "Зберегти зміни" }).click();
+        await expect(page).toHaveURL(new RegExp(`${draftUrl}$`));
+        await expect(page.getByRole("heading", { name: renamed })).toBeVisible();
+        await expect(page.getByText(name).first()).toBeVisible();
+
+        // The registry: search by title, the status and kind filters.
+        await page.goto("/documents?scope=Authored");
+        await page.getByPlaceholder("Назва або реєстраційний номер").fill(suffix);
+        await expect(page.getByRole("link", { name: renamed })).toBeVisible();
+        await expect(page.getByRole("link", { name: title })).toBeVisible();
+        await choose(page, "Статус", "Чернетка");
+        await expect(page.getByRole("link", { name: renamed })).toBeVisible();
+        await expect(page.getByRole("link", { name: title })).toHaveCount(0);
+        await choose(page, "Статус", "Відхилено");
+        await expect(page.getByRole("link", { name: title })).toBeVisible();
+        await expect(page.getByRole("link", { name: renamed })).toHaveCount(0);
+        await choose(page, "Статус", "Усі статуси");
+        await choose(page, "Вид документа", "Договір");
+        await expect(page.getByText("Документів не знайдено")).toBeVisible();
+
+        // Delete from the card.
+        await page.goto(draftUrl);
+        await page.getByRole("button", { name: "Видалити" }).click();
+        await page.getByRole("dialog", { name: "Видалити документ остаточно?" }).getByRole("button", { name: "Видалити" }).click();
+        await expect(page.getByText("Документ видалено")).toBeVisible();
+        await expect(page).toHaveURL(/\/documents$/);
+        const gone = await callApi(page.request, "GET", `/api/v1${draftUrl}`);
+        expect(gone.status).toBe(404);
+    });
+
+    // A draft may have no signers: the client then sends no signer list at all.
+    test("a draft without signers can be saved", async ({ page }) => {
+        await signInPage(page, accounts.clerk);
+        await createDocument(page, { title: `E2E Без підписантів ${suffix}`, signers: [], submit: false });
+    });
+});

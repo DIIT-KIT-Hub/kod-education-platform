@@ -1,4 +1,5 @@
 import { queryOptions, useSuspenseQuery, type QueryClient } from "@tanstack/react-query";
+import { createContext, use } from "react";
 import { api, setAntiforgeryToken } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
 import type { AuthContextResponse, CurrentUserResponse } from "@/shared/api/schema";
@@ -77,11 +78,19 @@ export function useOrganizationNames(): (code: string | null | undefined) => str
 }
 
 /**
+ * The user the guard outlet (`SignedInOutlet`) last rendered its pages for. When a sign-in ends, the auth context loses
+ * the user before the outlet unmounts the pages; a page that renders on its own in between (a query of its own settled)
+ * still gets this user instead of throwing, and goes away with the outlet's next render.
+ */
+export const SignedInUserContext = createContext<CurrentUser | null>(null);
+
+/**
  * The signed-in user; only for routes behind the sign-in guard.
  * @returns The user.
  */
 export function useCurrentUser(): CurrentUser {
-    const { user } = useAuthContext();
+    const signedIn = use(SignedInUserContext);
+    const user = useAuthContext().user ?? signedIn;
     if (!user) {
         throw new Error("The route needs a signed-in user.");
     }

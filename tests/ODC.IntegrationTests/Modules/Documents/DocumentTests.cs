@@ -73,6 +73,22 @@ public sealed class DocumentTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task A_draft_without_signers_is_saved_from_a_form_that_sends_no_signer_list()
+    {
+        using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        var unit = (await engineer.GetAsync<List<UnitOption>>("/api/v1/documents/author-units"))[0];
+
+        // The client leaves an empty list out of the form, so the server binds no signer list at all.
+        using var response = await engineer.SendFormAsync(
+            HttpMethod.Post,
+            "/api/v1/documents",
+            [("Title", "Чернетка без підписантів"), ("Kind", nameof(DocumentKind.Memo)), ("OrganizationUnitId", unit.Id.ToString()), ("SigningMode", nameof(SigningMode.Sequential))],
+            UploadedFile.Text("file", "draft.txt", "Чернетка"));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    [Fact]
     public async Task A_document_without_a_supported_file_type_is_refused()
     {
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);

@@ -47,8 +47,13 @@ export async function codeFromMail(email: string, since: number, timeout = 30_00
                 .filter((path) => statSync(path).mtimeMs >= since - 2000)
                 .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
             for (const path of messages) {
+                const raw = readWhole(path);
+                if (raw === null) {
+                    continue;
+                }
+
                 // Long headers are folded onto the next lines (the address follows the encoded name).
-                const text = decodedText(readFileSync(path, "utf8")).replace(/\r?\n[ \t]+/g, " ");
+                const text = decodedText(raw).replace(/\r?\n[ \t]+/g, " ");
                 const to = /^To:.*$/im.exec(text)?.[0] ?? "";
                 const code = /^\s*(\d{6})\s*$/m.exec(text)?.[1];
                 if (to.toLowerCase().includes(email.toLowerCase()) && code) {
@@ -61,4 +66,22 @@ export async function codeFromMail(email: string, since: number, timeout = 30_00
     }
 
     throw new Error(`No e-mail with a code to ${email} in ${mailFolder}.`);
+}
+
+/**
+ * Reads a message file, or gives null while the server still writes it (Windows locks the file: EBUSY) so the caller
+ * looks again on its next round.
+ * @param path The file.
+ * @returns The text, or null when the file cannot be read yet.
+ */
+function readWhole(path: string): string | null {
+    try {
+        return readFileSync(path, "utf8");
+    } catch (error) {
+        if (error instanceof Error && "code" in error && (error.code === "EBUSY" || error.code === "EPERM" || error.code === "ENOENT")) {
+            return null;
+        }
+
+        throw error;
+    }
 }

@@ -48,6 +48,9 @@ export default defineConfig(({ mode }) => ({
             include: ["src/**/*.{ts,tsx}"],
             exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/**/*.d.ts", "src/locales/**", "src/main.tsx"],
             reporter: ["text-summary", "json-summary", "html"],
+            // About 1 % under what the suite reaches (2026-12-06: lines 98.3 %, statements 90.4 %, functions 96.0 %, branches
+            // 84.9 %; v8 counts statements apart from lines); pnpm test:coverage and the CI fail below them.
+            thresholds: { lines: 97, statements: 89, functions: 95, branches: 84 },
         },
     },
 }));

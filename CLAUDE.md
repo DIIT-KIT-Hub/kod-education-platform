@@ -55,6 +55,7 @@ pnpm install
 pnpm build                  # tsc -b + vite build (production; fails on a missing English translation)
 pnpm dev                    # vite build --watch in development mode (sourcemaps); reload the page after a rebuild
 pnpm typecheck && pnpm lint && pnpm test
+pnpm e2e:server && pnpm e2e  # Playwright on an isolated server (two terminals; src/ODC.Client/CLAUDE.md "End-to-end tests")
 pnpm format                 # Prettier (indent from .editorconfig: 4 spaces)
 pnpm i18n:extract           # update src/locales/{uk,en}/messages.po after changing texts
 pnpm api:types              # regenerate src/shared/api/schema.d.ts from a running server's /openapi/v1.json
@@ -86,7 +87,8 @@ Release (locked restores), checks that both models match their migrations (`dotn
 has-pending-model-changes`), runs the unit and integration tests on a PostgreSQL 18 service with `pg_dump` 18 (TRX and
 Cobertura reports as artifacts; `.github/coverage/coverage-gate.mjs` fails a run below its minimum line coverage —
 raise the minimums in `ci.yml` when coverage grows) and lists vulnerable NuGet packages; the client job runs
-typecheck, lint, tests, the production build and `pnpm audit --prod`; CodeQL (C# and JavaScript/TypeScript) keeps its
+typecheck, lint, tests, the production build and `pnpm audit --prod`; the e2e job runs Playwright (`pnpm e2e`) on
+the built client and a Release server with the demo data; CodeQL (C# and JavaScript/TypeScript) keeps its
 SARIF as an artifact and `.github/codeql/codeql-gate.mjs` fails on an error or a security severity of 7.0+ unless
 `.github/codeql/accepted.json` lists it with the reason. On the build server (`CI=true`) a test that needs PostgreSQL
 or its tools fails instead of skipping (`Required.SkipWhen` in both test projects). Secret scanning and push protection

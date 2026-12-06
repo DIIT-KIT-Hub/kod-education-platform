@@ -1,0 +1,134 @@
+import type { Page } from "@playwright/test";
+import { accounts, callApi } from "./support/accounts";
+import { expect, signInPage, test } from "./support/fixtures";
+
+/**
+ * Checks that a page does not scroll sideways.
+ * @param page The page.
+ */
+async function expectNoHorizontalScroll(page: Page): Promise<void> {
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+}
+
+/**
+ * How the cabinet adapts to the person: language, manual, theme, keyboard and a phone.
+ */
+test.describe("experience", () => {
+    test("the interface language switches to English, survives a reload and switches back", async ({ page, problems }) => {
+        void problems;
+        await signInPage(page, accounts.lviv);
+        try {
+            await page.goto("/profile");
+            await page.locator("label").filter({ hasText: "English" }).click();
+            await expect(page.getByText("Interface language").first()).toBeVisible();
+            await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
+            await page.reload();
+            await expect(page.getByText("Interface language").first()).toBeVisible();
+            await page.goto("/news");
+            await expect(page.getByRole("heading", { name: "News", level: 1 })).toBeVisible();
+
+            await page.goto("/profile");
+            await page.locator("label").filter({ hasText: "Українська" }).click();
+            await expect(page.getByText("Мова інтерфейсу").first()).toBeVisible();
+            await page.reload();
+            await expect(page.getByText("Мова інтерфейсу").first()).toBeVisible();
+            await expect(page.locator("html")).toHaveAttribute("lang", "uk");
+        } finally {
+            // The language is kept in the profile: leave the account Ukrainian for the other runs.
+            await callApi(page.request, "PUT", "/api/v1/auth/language", { language: "uk" });
+        }
+    });
+
+    test("the manual opens, searches, moves between pages and leads back to the cabinet", async ({ page, problems }) => {
+        void problems;
+        await signInPage(page, accounts.lviv);
+        await page.goto("/documents");
+        await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+
+        await page.getByRole("button", { name: "Особисте" }).first().click();
+        await page.getByRole("link", { name: "Довідка", exact: true }).first().click();
+        await expect(page).toHaveURL(/\/help$/);
+        await expect(page.getByRole("heading", { name: "Довідка Кабінету організаційних документів" })).toBeVisible();
+
+        await page.keyboard.press("Control+k");
+        const search = page.getByRole("dialog", { name: "Пошук у довідці" });
+        await expect(search).toBeVisible();
+        await search.getByRole("combobox").fill("підписати документ");
+        await expect(search.getByRole("option").first()).toBeVisible();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/\/help\/.+/);
+        await expect(search).toBeHidden();
+        const topic = page.url();
+        await expect(page.locator("#help-content h1")).toBeVisible();
+
+        await page.getByRole("link", { name: /Наступна сторінка/ }).click();
+        await expect(page).not.toHaveURL(topic);
+        await page.getByRole("link", { name: /Попередня сторінка/ }).click();
+        await expect(page).toHaveURL(topic);
+
+        await page.getByRole("button", { name: "Повернутися до кабінету" }).click();
+        await expect(page).toHaveURL(/\/documents$/);
+    });
+
+    test("the theme toggles and is remembered", async ({ page, problems }) => {
+        void problems;
+        await signInPage(page, accounts.lviv);
+        const theme = () => page.locator("html").getAttribute("data-theme");
+        const before = (await theme()) === "dark" ? "dark" : "light";
+        const other = before === "dark" ? "light" : "dark";
+
+        await page.getByRole("button", { name: "Змінити тему" }).first().click();
+        await expect(page.locator("html")).toHaveAttribute("data-theme", other);
+        await page.reload();
+        await expect(page.locator("#main")).toBeVisible();
+        await expect(page.locator("html")).toHaveAttribute("data-theme", other);
+
+        await page.getByRole("button", { name: "Змінити тему" }).first().click();
+        await expect(page.locator("html")).toHaveAttribute("data-theme", before);
+        await page.reload();
+        await expect(page.locator("html")).toHaveAttribute("data-theme", before);
+    });
+
+    test("the skip link moves the focus to the content", async ({ page, problems }) => {
+        void problems;
+        await signInPage(page, accounts.lviv);
+        await page.keyboard.press("Tab");
+        const skip = page.getByRole("link", { name: "Перейти до змісту" });
+        await expect(skip).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(page.locator("#main")).toBeFocused();
+    });
+
+    test.describe("on a phone", () => {
+        test.use({ viewport: { width: 375, height: 812 } });
+
+        test("the tab bar and the drawer navigate and nothing scrolls sideways", async ({ page, problems }) => {
+            void problems;
+            await signInPage(page, accounts.lviv);
+            const tabs = page.getByRole("navigation", { name: "Швидка навігація" });
+            await expect(tabs).toBeVisible();
+            await expect(page.getByRole("complementary", { name: "Головне меню" })).toBeHidden();
+
+            await tabs.getByRole("link", { name: "Новини" }).click();
+            await expect(page).toHaveURL(/\/news$/);
+
+            await page.getByRole("button", { name: "Меню", exact: true }).click();
+            const drawer = page.locator("#app-drawer");
+            await expect(drawer).toBeVisible();
+            await drawer.getByRole("button", { name: "Документообіг" }).click();
+            await drawer.getByRole("link", { name: "Документи" }).click();
+            await expect(page).toHaveURL(/\/documents$/);
+            await expect(drawer).toBeHidden();
+
+            for (const route of ["/", "/documents", "/chats", "/news"]) {
+                await test.step(route, async () => {
+                    await page.goto(route);
+                    await expect(page.locator("h1").first()).toBeVisible();
+                    await expect(page.locator("[aria-busy='true']:visible")).toHaveCount(0, { timeout: 40_000 });
+                    await expectNoHorizontalScroll(page);
+                });
+            }
+        });
+    });
+});

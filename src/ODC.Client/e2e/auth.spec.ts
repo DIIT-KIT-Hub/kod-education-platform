@@ -37,7 +37,7 @@ test.describe("sign-in", () => {
     test("a wrong password is refused", async ({ page, problems }) => {
         problems.allow(/401|400/);
         await page.goto("/account/login");
-        await page.getByLabel("Електронна пошта").fill(accounts.headDev);
+        await page.getByLabel("Електронна пошта").fill(accounts.projectsFund);
         await page.getByLabel("Пароль", { exact: true }).fill("Wrong-password-123");
         await page.getByRole("button", { name: "Продовжити" }).click();
         await expect(page.getByRole("status").or(page.getByRole("alert")).first()).toBeVisible();

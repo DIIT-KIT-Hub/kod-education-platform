@@ -8,6 +8,8 @@ proxy: build and reload.
 pnpm install
 pnpm dev                    # vite build --watch --mode development; reload the page after a rebuild
 pnpm typecheck && pnpm lint && pnpm test && pnpm build    # build = production, fails on a missing English text
+pnpm e2e:server             # ODC.Web for the end-to-end tests (isolated; see "End-to-end tests")
+pnpm e2e                    # Playwright
 pnpm format                 # Prettier (4 spaces from .editorconfig); format only the files you changed
 pnpm i18n:extract           # after changing texts; then fill every English msgstr in src/locales/en/messages.po
 pnpm api:types [url]        # regenerate src/shared/api/schema.d.ts from a running server's /openapi/v1.json
@@ -114,7 +116,10 @@ there is none, `GET login/pending` (password already set → the authenticator s
   is the route without the organization's prefix (`returnPathOf`), which the router adds back. Guards in `app/guards.ts`
   (`requireReadyUser`: signed in with a photo; `requireUser`, `requireAnonymous`, `requireActivation`;
   `requirePermission(a, b, …)` lets a route through with any of the permissions, `adminPermissions` for `/admin`).
-  Return addresses go through `safeReturnUrl`.
+  Return addresses go through `safeReturnUrl`. The signed-in routes sit under `SignedInOutlet`: when the auth context
+  loses the user (before the router leaves for the sign-in page) it renders nothing, and `useCurrentUser` falls back to
+  the user it last provided (`SignedInUserContext`) for a page that re-renders on its own in between (one of its
+  queries settled), so no page throws "The route needs a signed-in user".
 - **Forms**: react-hook-form + `zodResolver`; build the zod schema inside the component with `t` so its messages are
   translated; `<Field>` gives the control its id / `aria-describedby` / `aria-invalid` through a render prop.
 - **Pages** set the document title with `<DocumentTitle>` or `<PageHeader>` (React hoists `<title>`). A new page (another
@@ -278,6 +283,45 @@ rule that keeps features apart):
 - Timing under the full parallel run: `findBy*`/`waitFor` wait up to 5 s (`configure` in `setup.ts`), a test up to
   20 s (`vite.config.ts`); the manual's search builds its index from every page, so its tests wait up to 30 s (45 s per test). A
   success toast leaves after 4.5 s: assert it **before** the navigation that follows it, never after.
+
+## End-to-end tests (`e2e/`, Playwright)
+
+The built client (`pnpm build`) on a real ODC.Web with the demo data, in Chromium (`E2E_CHANNEL=msedge` uses the
+installed Edge instead of a downloaded browser).
+
+```bash
+pnpm build
+pnpm e2e:server             # (another terminal) ODC.Web on https://localhost:7181, isolated; --fresh starts over
+pnpm e2e                    # all specs; pnpm e2e e2e/chats.spec.ts for one; E2E_TRACE=1 keeps a trace of a failure
+```
+
+- `scripts/e2e-server.mjs` never touches the developer's data: the database `<master>_e2e` (the user-secrets
+  connection with `_e2e` added; `ConnectionStrings__Database` as it is on CI), its own JWT key, storage, logs, mail
+  pickup folder and demo password under `e2e/.state` (ignored by git), `Seed:AdminEmail=admin@odc.local`, no breached
+  password check. `--fresh` drops only `…_e2e` and its `…_e2e_org_*` databases and roles (psql: `PSQL`, PATH or the
+  newest PostgreSQL in Program Files) and `e2e/.state`. The launch configuration `odc-e2e` runs it with `--fresh`.
+- The global setup waits for the server and activates `admin@odc.local` through the e-mailed code once per database.
+- `e2e/support`: `accounts` (the demo e-mails), `signIn` / `signInPage` (password, authenticator, photo through the
+  API: fast), `callApi` (a fresh antiforgery token per call, to prepare data), `nextCode` (TOTP, never a step twice:
+  `e2e/.state/accounts/<email>.json` keeps the key and the last step), `codeFromMail`, `squarePng`.
+- Every test requests the `problems` fixture: a CSP violation, an uncaught error or a console error fails it
+  (`problems.allow(/…/)` for one caused on purpose). `pageAs(email)` opens a second person in a browser context of
+  their own.
+- Each spec signs in as accounts no other spec uses (codes are single-use per account, specs may run side by side);
+  tests create their own data with unique names and never rely on totals.
+- Traces are off by default: recording one makes every full page load several times slower.
+- Wait for the server before `pnpm e2e` after a `--fresh` start (`/health/live` answers `Healthy`): the start wipes
+  `e2e/.state` while the global setup would already write there.
+- The specs (30 tests, ~15 min on a quiet machine; a loaded one makes live updates and SignalR pings miss their waits):
+  `smoke` (public pages, headers, every route of the administrator, the organizations' addresses), `auth` (sign-in and
+  out, a wrong password, ending other sessions, activation of a new account), `documents` (a parallel route, the
+  signer's list, the download, rejection, drafts, filters, a draft without signers), `chats` (one-to-one across
+  organizations live, attachments, editing, deleting and hiding, a group), `news` (the Tiptap editor with an image, a
+  nested discussion, reactions, sorting, unpublishing, deleting), `requests` (submitted, answered by support, closed),
+  `admin` (people: invitation, block, password reset; import; roles; unit types and units; an organization's life;
+  the audit log), `experience` (English, the manual and its search, the theme, the skip link, the phone layout).
+- CI: the `e2e` job (PostgreSQL 18, `pnpm build`, the server in Release, `pnpm e2e`; the report, failure screenshots
+  and the server's logs as artifacts).
 
 ## Gotchas
 

@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 import { expect, type APIRequestContext, type BrowserContext } from "@playwright/test";
@@ -79,6 +79,7 @@ export function readAccount(email: string): AccountState {
  * @param change The values to set.
  */
 export function rememberAccount(email: string, change: AccountState): void {
+    mkdirSync(join(stateFolder, "accounts"), { recursive: true });
     writeFileSync(stateFile(email), JSON.stringify({ ...readAccount(email), ...change }, null, 2));
 }
 

@@ -195,7 +195,7 @@ public static class UpdateDocument
             await using var content = file?.OpenReadStream();
             var upload = file is null ? null : new FileUpload(content!, file.FileName, file.ContentType, file.Length);
             return (await handler.HandleAsync(
-                new UpdateDocumentCommand(id, form.Title, form.Description, form.Kind, form.OrganizationUnitId, form.SigningMode, form.SignerIds, form.Submit, upload),
+                new UpdateDocumentCommand(id, form.Title, form.Description, form.Kind, form.OrganizationUnitId, form.SigningMode, form.SignerIds ?? [], form.Submit, upload),
                 cancellationToken)).ToNoContent();
         }
     }
