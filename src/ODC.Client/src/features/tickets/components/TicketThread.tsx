@@ -11,7 +11,7 @@ import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Textarea } from "@/shared/ui/Textarea";
 import { toast } from "@/shared/ui/Toast";
-import { ticketApi, ticketKeys } from "@/features/tickets/api";
+import { ticketApi, ticketKeys } from "@/features/tickets/api/ticketsApi";
 import { FilePicker } from "./FilePicker";
 import { TicketAttachments } from "./TicketAttachments";
 import styles from "./tickets.module.css";

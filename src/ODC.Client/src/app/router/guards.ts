@@ -1,7 +1,7 @@
 import { data, redirect, type LoaderFunctionArgs } from "react-router";
 import { organizationBase } from "@/shared/api/organization";
 import { authContextQuery, hasPermission } from "@/shared/session/session";
-import { queryClient } from "./queryClient";
+import { queryClient } from "@/app/providers/queryClient";
 
 /**
  * The page to come back to after signing in: the route without the organization's prefix (`/o/{code}`), which the

@@ -4,7 +4,7 @@ import { Link, Navigate, useLocation, useOutletContext } from "react-router";
 import { DocumentTitle } from "@/shared/ui/DocumentTitle";
 import { Icon } from "@/shared/ui/Icon";
 import { Access } from "@/features/help/components/Manual";
-import { findEntry, helpChapters, topicPath } from "@/features/help/contents";
+import { findEntry, helpChapters, topicPath } from "@/features/help/lib/contents";
 import styles from "./HelpHomePage.module.css";
 
 /**

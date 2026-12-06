@@ -6,10 +6,10 @@ import { authContextQuery } from "@/shared/session/session";
 import { makeAuthContext, makeOrganization, makePage, makeUserRef, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { mockApi, problem, type RecordedRequest } from "@/test/server";
-import { notificationKeys } from "./api";
-import { NotificationSync } from "./components/NotificationSync";
-import { notificationTitle } from "./display";
-import { NotificationsPage } from "./pages/NotificationsPage";
+import { notificationKeys } from "@/features/notifications/api/notificationsApi";
+import { NotificationSync } from "@/features/notifications/components/NotificationSync";
+import { notificationTitle } from "@/features/notifications/lib/display";
+import { NotificationsPage } from "./NotificationsPage";
 
 vi.mock("@/shared/realtime/live", () => import("@/shared/realtime/fakeLive"));
 

@@ -10,7 +10,7 @@ import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { StatCard } from "@/shared/ui/StatCard";
-import { organizationsQuery } from "@/features/admin/api";
+import { organizationsQuery } from "@/features/admin/api/adminApi";
 import { OrganizationActionButtons, useOrganizationActions } from "@/features/admin/components/OrganizationActions";
 import { OrganizationStateBadge } from "@/features/admin/components/OrganizationStateBadge";
 

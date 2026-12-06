@@ -3,9 +3,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emitLive, reconnectLive } from "@/shared/realtime/fakeLive";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi } from "@/test/server";
-import { chatKeys, type ChatThread } from "@/features/chats/api";
-import { chatId, makeDetails, makeMember, makeMessage, makeMessagePage, makeSummary, maria, me, meRef } from "@/features/chats/testing";
-import { useTyping } from "@/features/chats/typing";
+import { chatKeys, type ChatThread } from "@/features/chats/api/chatsApi";
+import {
+    chatId,
+    makeDetails,
+    makeMember,
+    makeMessage,
+    makeMessagePage,
+    makeSummary,
+    maria,
+    me,
+    meRef,
+} from "@/features/chats/testing/helpers";
+import { useTyping } from "@/features/chats/lib/typing";
 import { ChatSync, useUnreadChats } from "./ChatSync";
 
 vi.mock("@/shared/realtime/live", () => import("@/shared/realtime/fakeLive"));

@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
 import { Link, useNavigate } from "react-router";
-import { authApi } from "@/features/auth/api";
+import { authApi } from "@/features/auth/api/authApi";
 import { describeError } from "@/shared/api/problem";
 import { disconnectLive } from "@/shared/realtime/live";
 import { forgetSignedOut, reloadAuthContext, useCurrentUser } from "@/shared/session/session";

@@ -1,4 +1,4 @@
-import type { ListParams } from "@/features/admin/api";
+import type { ListParams } from "@/features/admin/api/adminApi";
 import { useViewParams } from "@/shared/lib/viewParams";
 
 /**

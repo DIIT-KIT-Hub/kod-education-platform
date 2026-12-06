@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
-import { chatId, makeDetails, makeMember, makePerson, makeSummary, maria, me, meRef, olena, petro } from "@/features/chats/testing";
+import { chatId, makeDetails, makeMember, makePerson, makeSummary, maria, me, meRef, olena, petro } from "@/features/chats/testing/helpers";
 import { ForwardDialog } from "./ForwardDialog";
 import { MembersDialog } from "./MembersDialog";
 import { NewChatDialog } from "./NewChatDialog";

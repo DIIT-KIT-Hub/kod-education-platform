@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderPage } from "@/test/render";
-import { userWith } from "@/features/admin/testing";
+import { userWith } from "@/features/admin/testing/helpers";
 import { AdminPage } from "./AdminPage";
 
 /** Every section of the hub with its address, in the order of the page. */

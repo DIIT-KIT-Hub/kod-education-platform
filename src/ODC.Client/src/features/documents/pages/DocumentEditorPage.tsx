@@ -45,7 +45,7 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { Textarea } from "@/shared/ui/Textarea";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { authorUnitsQuery, documentEditQuery, documentKeys, documentsApi, signerSearchQuery } from "@/features/documents/api";
+import { authorUnitsQuery, documentEditQuery, documentKeys, documentsApi, signerSearchQuery } from "@/features/documents/api/documentsApi";
 import styles from "./documents.module.css";
 
 /** The largest document file (matches FileRules.MaxDocumentSize). */

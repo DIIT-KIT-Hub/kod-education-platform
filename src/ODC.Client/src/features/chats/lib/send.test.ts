@@ -5,9 +5,9 @@ import type { ChatSummaryDto } from "@/shared/api/schema";
 import * as attachments from "@/shared/lib/attachments";
 import { createTestQueryClient } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
-import { chatKeys, type ChatThread } from "./api";
+import { chatKeys, type ChatThread } from "@/features/chats/api/chatsApi";
 import { discardDraft, fileAccept, isAllowedFile, maxFiles, maxFileSize, maxTotalSize, sendDraft, type Draft } from "./send";
-import { chatId, makeFile, makeMessage, makeSummary, meRef } from "./testing";
+import { chatId, makeFile, makeMessage, makeSummary, meRef } from "@/features/chats/testing/helpers";
 
 /**
  * A message to send.

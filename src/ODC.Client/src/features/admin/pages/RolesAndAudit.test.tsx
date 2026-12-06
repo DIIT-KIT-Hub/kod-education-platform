@@ -13,7 +13,7 @@ import {
     makeCatalog,
     makeRoleDetails,
     makeRoleListItem,
-} from "@/features/admin/testing";
+} from "@/features/admin/testing/helpers";
 import { AuditPage } from "./AuditPage";
 import { RoleEditorPage } from "./RoleEditorPage";
 import { RolesPage } from "./RolesPage";

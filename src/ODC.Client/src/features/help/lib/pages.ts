@@ -9,9 +9,9 @@ interface PageModule {
 }
 
 /**
- * The page modules (`./uk/documents-list.tsx`), each loaded only when it is opened or searched.
+ * The page modules (`../content/uk/documents-list.tsx`), each loaded only when it is opened or searched.
  */
-const modules = import.meta.glob<PageModule>("./*/*.tsx");
+const modules = import.meta.glob<PageModule>("../content/*/*.tsx");
 
 /**
  * The pages as lazy components, made once per module (a page loads when it first renders).
@@ -27,7 +27,7 @@ const lazyPages = new Map<string, LazyExoticComponent<ComponentType>>(
  * @returns The path in the module map.
  */
 function pathOf(language: string, id: string): string {
-    return `./${language === "en" ? "en" : "uk"}/${id}.tsx`;
+    return `../content/${language === "en" ? "en" : "uk"}/${id}.tsx`;
 }
 
 /**

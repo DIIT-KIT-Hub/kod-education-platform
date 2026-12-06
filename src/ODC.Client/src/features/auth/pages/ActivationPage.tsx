@@ -18,7 +18,7 @@ import { SkeletonText } from "@/shared/ui/Skeleton";
 import { StepProgress } from "@/shared/ui/StepProgress";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { activationApi, authApi } from "@/features/auth/api";
+import { activationApi, authApi } from "@/features/auth/api/authApi";
 import { AuthenticatorCodeForm, LinkAuthenticator, RecoveryCodes } from "@/features/auth/components/AuthenticatorEnrollment";
 import { AuthHeader } from "@/features/auth/components/AuthHeader";
 import { PhotoForm } from "@/features/auth/components/PhotoForm";

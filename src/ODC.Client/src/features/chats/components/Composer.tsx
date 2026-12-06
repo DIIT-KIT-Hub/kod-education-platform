@@ -31,7 +31,7 @@ import { Button } from "@/shared/ui/Button";
 import { Icon } from "@/shared/ui/Icon";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { fileAccept, isAllowedFile, maxFiles, maxFileSize, maxTotalSize, sendDraft } from "@/features/chats/send";
+import { fileAccept, isAllowedFile, maxFiles, maxFileSize, maxTotalSize, sendDraft } from "@/features/chats/lib/send";
 import styles from "./chats.module.css";
 
 /**

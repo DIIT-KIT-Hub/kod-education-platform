@@ -7,7 +7,7 @@ import { reloadAuthContext } from "@/shared/session/session";
 import { Button } from "@/shared/ui/Button";
 import { PhotoPicker, type PhotoSelection } from "@/shared/ui/PhotoPicker";
 import { toast } from "@/shared/ui/Toast";
-import { uploadPhoto } from "@/features/auth/api";
+import { uploadPhoto } from "@/features/auth/api/authApi";
 import styles from "@/features/auth/pages/auth.module.css";
 
 /**

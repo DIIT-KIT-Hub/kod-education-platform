@@ -15,7 +15,7 @@ import { OtpInput } from "@/shared/ui/OtpInput";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
-import { profileApi, profileKeys, profileQuery } from "@/features/profile/api";
+import { profileApi, profileKeys, profileQuery } from "@/features/profile/api/profileApi";
 import { ProfileTabs } from "@/features/profile/components/ProfileTabs";
 import styles from "./profile.module.css";
 

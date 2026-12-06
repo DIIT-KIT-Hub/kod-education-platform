@@ -41,7 +41,7 @@ import { Button } from "@/shared/ui/Button";
 import { Icon } from "@/shared/ui/Icon";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { uploadImage } from "@/features/news/api";
+import { uploadImage } from "@/features/news/api/newsApi";
 import prose from "./Prose.module.css";
 import styles from "./RichTextEditor.module.css";
 

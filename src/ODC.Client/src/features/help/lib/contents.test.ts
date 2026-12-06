@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { chapterOf, findEntry, helpChapters, helpEntries, neighboursOf, topicOf, topicPath } from "./contents";
 
 /**
- * The sources of the page modules (`./content/uk/documents-list.tsx`).
+ * The sources of the page modules (`../content/uk/documents-list.tsx`).
  */
-const sources = import.meta.glob<string>("./content/*/*.tsx", { query: "?raw", import: "default", eager: true });
+const sources = import.meta.glob<string>("../content/*/*.tsx", { query: "?raw", import: "default", eager: true });
 
 /**
  * The topics that have a page in a language.

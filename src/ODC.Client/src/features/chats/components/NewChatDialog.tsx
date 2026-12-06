@@ -9,7 +9,7 @@ import { Dialog } from "@/shared/ui/Dialog";
 import { Field } from "@/shared/ui/Field";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { chatApi, chatKeys } from "@/features/chats/api";
+import { chatApi, chatKeys } from "@/features/chats/api/chatsApi";
 import styles from "./chats.module.css";
 import { PeoplePicker } from "./PeoplePicker";
 

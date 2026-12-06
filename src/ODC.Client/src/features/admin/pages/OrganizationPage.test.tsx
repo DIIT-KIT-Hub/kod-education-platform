@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
-import { answerConfirm, clearToastsAfterEach, findToast, toastTone } from "@/features/admin/testing";
+import { answerConfirm, clearToastsAfterEach, findToast, toastTone } from "@/features/admin/testing/helpers";
 import { OrganizationPage } from "./OrganizationPage";
 
 clearToastsAfterEach();

@@ -1,6 +1,14 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { UserRefDto } from "@/shared/api/schema";
-import { chatApi, chatKeys, mergeMessages, receiveMessage, touchList, type ChatMessage, type ChatThread } from "./api";
+import {
+    chatApi,
+    chatKeys,
+    mergeMessages,
+    receiveMessage,
+    touchList,
+    type ChatMessage,
+    type ChatThread,
+} from "@/features/chats/api/chatsApi";
 
 export { fileAccept, isAllowedFile, maxFiles, maxFileSize, maxTotalSize } from "@/shared/lib/attachments";
 

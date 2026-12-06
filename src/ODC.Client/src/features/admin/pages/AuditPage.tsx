@@ -13,9 +13,9 @@ import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { hasPermission, Permissions, useAuthContext, useCurrentUser } from "@/shared/session/session";
-import { auditQuery } from "@/features/admin/api";
+import { auditQuery } from "@/features/admin/api/adminApi";
 import { AuditChanges } from "@/features/admin/components/AuditChanges";
-import { useListParams } from "@/features/admin/components/useListParams";
+import { useListParams } from "@/features/admin/hooks/useListParams";
 import styles from "./admin.module.css";
 
 /**

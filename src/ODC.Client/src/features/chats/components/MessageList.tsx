@@ -5,7 +5,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ChatKind } from "@/shared/api/schema";
 import { formatDate, kyivDay } from "@/shared/i18n/format";
 import { Icon } from "@/shared/ui/Icon";
-import { loadOlder, type ChatThread } from "@/features/chats/api";
+import { loadOlder, type ChatThread } from "@/features/chats/api/chatsApi";
 import { SkeletonMessages } from "@/shared/ui/Skeleton";
 import styles from "./chats.module.css";
 import { MessageItem } from "./MessageItem";

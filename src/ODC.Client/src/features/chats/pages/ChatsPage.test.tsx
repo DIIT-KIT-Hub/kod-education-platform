@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { noteTyping } from "@/features/chats/typing";
+import { noteTyping } from "@/features/chats/lib/typing";
 import { renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
 import {
@@ -15,7 +15,7 @@ import {
     meRef,
     olena,
     petro,
-} from "@/features/chats/testing";
+} from "@/features/chats/testing/helpers";
 import { ChatsPage } from "./ChatsPage";
 
 vi.mock("@/shared/realtime/live", () => import("@/shared/realtime/fakeLive"));

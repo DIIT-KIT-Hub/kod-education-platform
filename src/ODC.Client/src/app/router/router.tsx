@@ -3,13 +3,13 @@ import { organizationBase } from "@/shared/api/organization";
 import { authContextQuery, Permissions } from "@/shared/session/session";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { requireAnonymous, requireActivation, requirePermission, requireReadyUser, requireUser } from "./guards";
-import { AppShell } from "./layout/AppShell";
-import { SignedInOutlet } from "./layout/SignedInOutlet";
-import { adminPermissions } from "./layout/navigation";
-import { NotFoundPage } from "./pages/NotFoundPage";
-import { RouteError } from "./pages/RouteError";
-import { queryClient } from "./queryClient";
-import { RootLayout } from "./RootLayout";
+import { AppShell } from "@/app/layout/AppShell";
+import { SignedInOutlet } from "@/app/layout/SignedInOutlet";
+import { adminPermissions } from "@/app/layout/navigation";
+import { NotFoundPage } from "@/app/pages/NotFoundPage";
+import { RouteError } from "@/app/pages/RouteError";
+import { queryClient } from "@/app/providers/queryClient";
+import { RootLayout } from "@/app/layout/RootLayout";
 
 /**
  * The routes. Pages load lazily: every feature is its own chunk. The sign-in pages share one layout; the cabinet pages
@@ -94,7 +94,7 @@ export const router = createBrowserRouter(
                                     children: [
                                         {
                                             index: true,
-                                            lazy: async () => ({ Component: (await import("@/features/home/HomePage")).HomePage }),
+                                            lazy: async () => ({ Component: (await import("@/features/home/pages/HomePage")).HomePage }),
                                         },
                                         {
                                             path: "documents",

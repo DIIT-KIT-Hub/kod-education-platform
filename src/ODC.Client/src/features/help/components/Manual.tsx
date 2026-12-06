@@ -4,9 +4,9 @@ import { useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Badge } from "@/shared/ui/Badge";
 import { Icon } from "@/shared/ui/Icon";
-import { topicPath } from "@/features/help/contents";
+import { topicPath } from "@/features/help/lib/contents";
 import styles from "./Manual.module.css";
-import { useManual } from "./manualContext";
+import { useManual } from "@/features/help/hooks/manualContext";
 
 /**
  * Props of the content building blocks.

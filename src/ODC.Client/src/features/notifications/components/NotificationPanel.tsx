@@ -9,7 +9,7 @@ import { EmptyState } from "@/shared/ui/EmptyState";
 import { Icon } from "@/shared/ui/Icon";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
-import { notificationApi, notificationKeys, notificationListQuery } from "@/features/notifications/api";
+import { notificationApi, notificationKeys, notificationListQuery } from "@/features/notifications/api/notificationsApi";
 import { NotificationItem } from "./NotificationItem";
 import styles from "./notifications.module.css";
 import { useUnreadNotifications } from "./NotificationSync";

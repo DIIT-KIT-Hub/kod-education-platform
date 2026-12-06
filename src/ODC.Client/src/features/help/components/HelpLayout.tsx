@@ -9,11 +9,11 @@ import { BrandMark } from "@/shared/ui/Brand";
 import { Button } from "@/shared/ui/Button";
 import { Icon } from "@/shared/ui/Icon";
 import { ThemeToggle } from "@/shared/ui/ThemeToggle";
-import { helpPermissionsQuery } from "@/features/help/api";
+import { helpPermissionsQuery } from "@/features/help/api/helpApi";
 import styles from "./HelpLayout.module.css";
 import { HelpNav } from "./HelpNav";
 import { HelpSearch } from "./HelpSearch";
-import { ManualContext } from "./manualContext";
+import { ManualContext } from "@/features/help/hooks/manualContext";
 
 /**
  * The manual as a site of its own inside the cabinet: its own header (search, back to the cabinet), the chapters on the

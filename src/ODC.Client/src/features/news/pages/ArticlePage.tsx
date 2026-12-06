@@ -13,7 +13,7 @@ import { Icon } from "@/shared/ui/Icon";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
-import { articleQuery } from "@/features/news/api";
+import { articleQuery } from "@/features/news/api/newsApi";
 import { ArticleBody } from "@/features/news/components/ArticleBody";
 import { Discussion } from "@/features/news/components/Discussion";
 import styles from "./news.module.css";

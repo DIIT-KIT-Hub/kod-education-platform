@@ -4,9 +4,9 @@ import { Permissions } from "@/shared/session/session";
 import { makePage, makeUser, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { mockApi, problem, type RecordedRequest } from "@/test/server";
-import { filterTree } from "./components/UnitTree";
-import { StructurePage } from "./pages/StructurePage";
-import { UnitPage } from "./pages/UnitPage";
+import { filterTree } from "@/features/structure/components/UnitTree";
+import { StructurePage } from "./StructurePage";
+import { UnitPage } from "./UnitPage";
 
 /** The type of organizations. */
 const organization: Schemas["UnitTypeRefDto"] = { id: "t-org", name: "Організація", icon: "Building2", isOrganization: true };

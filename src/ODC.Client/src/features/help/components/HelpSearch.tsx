@@ -4,9 +4,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type 
 import { useNavigate } from "react-router";
 import { Icon } from "@/shared/ui/Icon";
 import { SkeletonText } from "@/shared/ui/Skeleton";
-import { loadPages } from "@/features/help/content/pages";
-import { helpEntries, topicPath } from "@/features/help/contents";
-import { headingId, searchManual, type SearchDocument, type SearchHit } from "@/features/help/search";
+import { loadPages } from "@/features/help/lib/pages";
+import { helpEntries, topicPath } from "@/features/help/lib/contents";
+import { headingId, searchManual, type SearchDocument, type SearchHit } from "@/features/help/lib/search";
 import styles from "./HelpSearch.module.css";
 
 /**

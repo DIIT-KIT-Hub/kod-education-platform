@@ -3,12 +3,12 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter, isRouteErrorResponse, type RouteObject } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { helpChapters } from "@/features/help/contents";
+import { helpChapters } from "@/features/help/lib/contents";
 import { i18n } from "@/shared/i18n/i18n";
 import { authContextQuery, Permissions } from "@/shared/session/session";
 import { makeAuthContext, makeUser, type Schemas } from "@/test/factories";
-import { adminPermissions } from "./layout/navigation";
-import { queryClient } from "./queryClient";
+import { adminPermissions } from "@/app/layout/navigation";
+import { queryClient } from "@/app/providers/queryClient";
 import "./router";
 
 /** What the application gave to `createBrowserRouter` (the mock below keeps it; mocks reset between tests). */
@@ -26,7 +26,7 @@ vi.mock("react-router", async (importOriginal) => ({
 }));
 
 // The shell loads notifications, chats and more: the routes are what is under test, not the menu.
-vi.mock("./layout/AppShell", async () => {
+vi.mock("@/app/layout/AppShell", async () => {
     const { Outlet: Inner } = await import("react-router");
     return { AppShell: () => <Inner /> };
 });

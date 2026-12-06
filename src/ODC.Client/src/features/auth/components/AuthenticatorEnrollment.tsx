@@ -14,8 +14,8 @@ import { Field } from "@/shared/ui/Field";
 import { OtpInput } from "@/shared/ui/OtpInput";
 import { Skeleton, SkeletonGroup } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
-import { authApi } from "@/features/auth/api";
-import { completeSignIn } from "@/features/auth/flow";
+import { authApi } from "@/features/auth/api/authApi";
+import { completeSignIn } from "@/features/auth/lib/flow";
 import styles from "@/features/auth/pages/auth.module.css";
 import { AuthHeader } from "./AuthHeader";
 

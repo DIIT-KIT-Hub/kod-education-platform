@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatDate } from "@/shared/i18n/format";
 import { renderPage } from "@/test/render";
 import { mockApi } from "@/test/server";
-import { chatKeys, type ChatThread } from "@/features/chats/api";
-import { chatId, makeMessage, makeMessagePage, maria, me, meRef } from "@/features/chats/testing";
+import { chatKeys, type ChatThread } from "@/features/chats/api/chatsApi";
+import { chatId, makeMessage, makeMessagePage, maria, me, meRef } from "@/features/chats/testing/helpers";
 import { MessageList } from "./MessageList";
 
 vi.mock("@/shared/realtime/live", () => import("@/shared/realtime/fakeLive"));

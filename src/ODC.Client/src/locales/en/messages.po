@@ -57,7 +57,7 @@ msgid "{0} пишуть…"
 msgstr "{0} are typing…"
 
 #. placeholder {0}: names.join(", ")
-#: src/features/chats/display.ts
+#: src/features/chats/lib/display.ts
 msgid "{0} та ще {rest}"
 msgstr "{0} and {rest} more"
 
@@ -84,31 +84,31 @@ msgstr "{firstText}–{lastText} of {totalText}"
 msgid "{format} · {container} · підписів: {count}"
 msgstr "{format} · {container} · signatures: {count}"
 
-#: src/features/chats/display.ts
+#: src/features/chats/lib/display.ts
 msgid "{name} вилучає з чату: {details}"
 msgstr "{name} removed from the chat: {details}"
 
-#: src/features/chats/display.ts
+#: src/features/chats/lib/display.ts
 msgid "{name} додає до чату: {details}"
 msgstr "{name} added to the chat: {details}"
 
-#: src/features/chats/display.ts
+#: src/features/chats/lib/display.ts
 msgid "{name} залишає чат"
 msgstr "{name} left the chat"
 
-#: src/features/chats/display.ts
+#: src/features/chats/lib/display.ts
 msgid "{name} змінює назву чату на «{details}»"
 msgstr "{name} renamed the chat to “{details}”"
 
-#: src/features/chats/display.ts
+#: src/features/chats/lib/display.ts
 msgid "{name} прибирає назву чату"
 msgstr "{name} removed the chat title"
 
-#: src/features/chats/display.ts
+#: src/features/chats/lib/display.ts
 msgid "{name} створює чат"
 msgstr "{name} created the chat"
 
-#: src/features/chats/display.ts
+#: src/features/chats/lib/display.ts
 msgid "{name} створює чат «{details}»"
 msgstr "{name} created the chat “{details}”"
 
@@ -202,7 +202,7 @@ msgid "JPEG, PNG, WebP, AVIF або GIF до 15 МБ. Фото буде стис
 msgstr "JPEG, PNG, WebP, AVIF or GIF up to 15 MB. The photo is compressed and its metadata (including location) removed."
 
 #. placeholder {0}: document.registrationNumber
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 msgid "№ {0}"
 msgstr "No. {0}"
 
@@ -295,12 +295,12 @@ msgstr "Administrators"
 msgid "Адміністрування"
 msgstr "Administration"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Адміністрування"
 msgstr "Administration"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Адміністрування в межах організацій"
 msgstr "Administration within organizations"
@@ -333,12 +333,12 @@ msgctxt "audit"
 msgid "Активація облікового запису"
 msgstr "Account activated"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Активація облікового запису"
 msgstr "Account activation"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Активація облікового запису, двофакторна автентифікація, резервні коди, паролі та вихід із системи."
 msgstr "Account activation, two-factor authentication, recovery codes, passwords and signing out."
@@ -385,7 +385,7 @@ msgstr "Annulled {0}: {1}"
 msgid "Апаратні та хмарні ключі"
 msgstr "Hardware tokens and cloud keys"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Архівування та видалення"
 msgstr "Archiving and deleting"
@@ -449,12 +449,12 @@ msgstr "Security"
 msgid "Безпека облікового запису"
 msgstr "Account security"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Безпека облікового запису: блокування, пароль, 2FA, сесії"
 msgstr "Account security: blocking, password, 2FA, sessions"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Безпека: пароль, 2FA, резервні коди"
 msgstr "Security: password, 2FA, recovery codes"
@@ -508,7 +508,7 @@ msgstr "In progress"
 msgid "Важливо"
 msgstr "Important"
 
-#: src/features/notifications/display.ts
+#: src/features/notifications/lib/display.ts
 msgid "Вам призначено звернення"
 msgstr "A request is assigned to you"
 
@@ -573,7 +573,7 @@ msgstr "You"
 msgid "Ви тут працюєте"
 msgstr "You work here"
 
-#: src/features/chats/display.ts
+#: src/features/chats/lib/display.ts
 msgid "Ви: {content}"
 msgstr "You: {content}"
 
@@ -615,7 +615,7 @@ msgctxt "audit"
 msgid "Видалення типу підрозділу"
 msgstr "Unit type deleted"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Видалення чатів і повідомлень"
 msgstr "Deleting chats and messages"
@@ -796,7 +796,7 @@ msgctxt "audit"
 msgid "Вихід із системи"
 msgstr "Signed out"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Вихід на інших пристроях"
 msgstr "Signing out on other devices"
@@ -845,7 +845,7 @@ msgctxt "audit"
 msgid "Відмова в підписанні"
 msgstr "Signing declined"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Відмова в підписанні"
 msgstr "Declining to sign"
@@ -885,12 +885,12 @@ msgstr "replies: {replyCount}"
 msgid "Відповіді на Ваші коментарі, документи на підпис, нові повідомлення й відповіді у зверненнях."
 msgstr "Replies to your comments, documents to sign, new messages and answers in requests."
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Відповіді на часті запитання та що робити, коли щось не працює."
 msgstr "Answers to frequently asked questions and what to do when something doesn't work."
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Відповіді, стани та закриття"
 msgstr "Answers, states and closing"
@@ -899,7 +899,7 @@ msgstr "Answers, states and closing"
 msgid "Відповідь автору звернення…"
 msgstr "Answer to the author of the request…"
 
-#: src/features/notifications/display.ts
+#: src/features/notifications/lib/display.ts
 msgid "Відповідь на Ваш коментар"
 msgstr "Reply to your comment"
 
@@ -1009,13 +1009,13 @@ msgid "Вкладені підрозділи"
 msgstr "Nested units"
 
 #: src/features/chats/components/Composer.tsx
-#: src/features/chats/display.ts
+#: src/features/chats/lib/display.ts
 #: src/features/tickets/pages/NewTicketPage.tsx
 msgid "Вкладення"
 msgstr "Attachment"
 
 #. placeholder {0}: preview.attachmentCount
-#: src/features/chats/display.ts
+#: src/features/chats/lib/display.ts
 msgid "Вкладень: {0}"
 msgstr "Attachments: {0}"
 
@@ -1063,12 +1063,12 @@ msgstr "Sign-in to this account is locked for 15 minutes after several failed at
 msgid "Вхід за резервним кодом"
 msgstr "Sign in with a recovery code"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Вхід за резервним кодом"
 msgstr "Signing in with a recovery code"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Вхід і безпека облікового запису"
 msgstr "Sign-in and account security"
@@ -1111,11 +1111,11 @@ msgid "Гість"
 msgstr "Guest"
 
 #: src/app/layout/navigation.ts
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 msgid "Головна"
 msgstr "Home"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Головна сторінка"
 msgstr "Home page"
@@ -1128,11 +1128,11 @@ msgstr "Main menu"
 msgid "Гостей з інших організацій"
 msgstr "Guests from other organizations"
 
-#: src/features/chats/display.ts
+#: src/features/chats/lib/display.ts
 msgid "Груповий чат"
 msgstr "Group chat"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Групові чати та учасники"
 msgstr "Group chats and members"
@@ -1158,12 +1158,12 @@ msgstr "Two-factor authentication is required for everyone."
 msgid "Дерево"
 msgstr "Tree"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Дерево організацій і підрозділів"
 msgstr "Tree of organizations and units"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Дзвіночок з лічильником: відповіді на коментарі, документи на підпис, нові повідомлення й відповіді у зверненнях."
 msgstr "The bell with a counter: replies to comments, documents to sign, new messages and answers in requests."
@@ -1247,19 +1247,19 @@ msgstr "Back to sign-in"
 msgid "До чатів"
 msgstr "Back to chats"
 
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 msgid "Доброго вечора,"
 msgstr "Good evening,"
 
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 msgid "Доброго дня,"
 msgstr "Good afternoon,"
 
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 msgid "Доброго ранку,"
 msgstr "Good morning,"
 
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 msgid "Доброї ночі,"
 msgstr "Good night,"
 
@@ -1279,7 +1279,7 @@ msgstr "Certificate"
 msgid "Довідка Кабінету організаційних документів"
 msgstr "Organizational Documents Cabinet help"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Довідник усіх дозволів і стандартних ролей."
 msgstr "A reference of all permissions and the standard roles."
@@ -1386,7 +1386,7 @@ msgstr "Document withdrawn"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/DocumentPage.tsx
-#: src/features/notifications/display.ts
+#: src/features/notifications/lib/display.ts
 msgid "Документ відхилено"
 msgstr "Document rejected"
 
@@ -1422,7 +1422,7 @@ msgid "Документ не можна змінити"
 msgstr "The document cannot be changed"
 
 #: src/features/documents/pages/DocumentPage.tsx
-#: src/features/notifications/display.ts
+#: src/features/notifications/lib/display.ts
 msgid "Документ очікує Вашого підпису"
 msgstr "The document is awaiting your signature"
 
@@ -1430,7 +1430,7 @@ msgstr "The document is awaiting your signature"
 msgid "Документ переміщено в архів"
 msgstr "Document moved to the archive"
 
-#: src/features/notifications/display.ts
+#: src/features/notifications/lib/display.ts
 msgid "Документ підписали всі підписанти"
 msgstr "All signers signed the document"
 
@@ -1465,7 +1465,7 @@ msgstr "The document already has {0} signature(s). Your signature will be added 
 msgid "Документи"
 msgstr "Documents"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Документи"
 msgstr "Documents"
@@ -1474,11 +1474,11 @@ msgstr "Documents"
 msgid "Документи за станом"
 msgstr "Documents by status"
 
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 msgid "Документи, де зараз Ваша черга"
 msgstr "Documents where it's your turn"
 
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 msgid "Документи, які очікують на Ваш підпис, новини організації та швидкий доступ до сервісів — в одному місці."
 msgstr "Documents awaiting your signature, organization news and quick access to services — all in one place."
 
@@ -1532,7 +1532,7 @@ msgctxt "audit"
 msgid "Експорт користувачів"
 msgstr "Users exported"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Експорт користувачів"
 msgstr "User export"
@@ -1585,7 +1585,7 @@ msgstr "Trail"
 msgid "Журнал аудиту"
 msgstr "Audit log"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Журнал аудиту"
 msgstr "Audit log"
@@ -1636,7 +1636,7 @@ msgstr "Block the account?"
 msgid "Заборонити"
 msgstr "Deny"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Забули пароль або змінили телефон"
 msgstr "Forgot your password or changed your phone"
@@ -1651,7 +1651,7 @@ msgstr "Forgot your password? Ask an administrator to reset it."
 msgid "Завантаження"
 msgstr "Loading"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Завантаження файлу та підписів"
 msgstr "Downloading the file and signatures"
@@ -1768,7 +1768,7 @@ msgstr "Remember me on this device"
 msgid "Запитання"
 msgstr "Question"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Запитання та відповіді"
 msgstr "Questions and answers"
@@ -1855,7 +1855,7 @@ msgstr "Enlarge the image: {alt}"
 msgid "Звернення"
 msgstr "Requests"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Звернення"
 msgstr "Requests"
@@ -1900,7 +1900,7 @@ msgstr "Contact the HR department."
 msgid "Звичайний"
 msgstr "Normal"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Звичайний вхід"
 msgstr "Regular sign-in"
@@ -1940,7 +1940,7 @@ msgctxt "audit"
 msgid "Зміна пароля"
 msgstr "Password changed"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Зміна пароля"
 msgstr "Changing your password"
@@ -2119,7 +2119,7 @@ msgctxt "audit"
 msgid "Імпорт користувачів"
 msgstr "Users imported"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Імпорт користувачів"
 msgstr "User import"
@@ -2140,7 +2140,7 @@ msgstr "Import"
 msgid "Індивідуальні дозволи"
 msgstr "Individual permissions"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Індивідуальні дозволи"
 msgstr "Individual permissions"
@@ -2153,7 +2153,7 @@ msgstr "User guide"
 msgid "Інструменти підпису"
 msgstr "Signature tools"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Інтерфейс: меню, тема, сповіщення"
 msgstr "Interface: menu, theme, notifications"
@@ -2196,7 +2196,7 @@ msgstr "Organizational<0/>Documents Cabinet"
 msgid "Кабінет<0/>організаційних документів"
 msgstr "Organizational<0/>Documents Cabinet"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Картка документа"
 msgstr "Document page"
@@ -2222,7 +2222,7 @@ msgstr "Categories"
 msgid "Категорія"
 msgstr "Category"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Кваліфікований електронний підпис будь-яких файлів у браузері та перевірка підписів."
 msgstr "Qualified electronic signing of any files in the browser and signature verification."
@@ -2253,12 +2253,12 @@ msgstr "Manage"
 msgid "Керування новинами"
 msgstr "Manage news"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Керування організаціями та підрозділами"
 msgstr "Managing organizations and units"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Керування публікаціями"
 msgstr "Managing posts"
@@ -2275,7 +2275,7 @@ msgstr "Manage structure"
 msgid "Керують користувачами організації: роль адміністратора або дозвіл «Керування користувачами»."
 msgstr "They manage the organization's users: the administrator role or the “Manage users” permission."
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Кілька організацій в одному кабінеті"
 msgstr "Several organizations in one cabinet"
@@ -2296,7 +2296,7 @@ msgstr "Key and signature"
 msgid "Ключі"
 msgstr "Keys"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Ключі та надавачі"
 msgstr "Keys and providers"
@@ -2453,7 +2453,7 @@ msgstr "User, details or IP"
 msgid "Користувачі"
 msgstr "Users"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Користувачі, імпорт та експорт, ролі й дозволи, структура, звернення, журнал аудиту."
 msgstr "Users, import and export, roles and permissions, structure, requests, audit log."
@@ -2471,7 +2471,7 @@ msgstr "Users: {0}"
 msgid "Короткий зміст або коментар для підписантів."
 msgstr "A short summary or a comment for the signers."
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Короткий огляд: що чекає на Вашу дію, ключові показники та свіжі новини."
 msgstr "A quick overview: what awaits your action, key indicators and the latest news."
@@ -2499,7 +2499,7 @@ msgstr "Step {number} of {total} · {title}"
 msgid "Кроки активації"
 msgstr "Activation steps"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Куди звертатися по допомогу"
 msgstr "Where to get help"
@@ -2584,7 +2584,7 @@ msgstr "Bulleted list"
 msgid "Маршрут підписання"
 msgstr "Signing route"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Маршрут підписання"
 msgstr "Signing route"
@@ -2601,7 +2601,7 @@ msgstr "Create and update accounts in bulk from XLSX or CSV files."
 msgid "Масштаб"
 msgstr "Zoom"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Межі повноважень адміністраторів"
 msgstr "Limits of administrator powers"
@@ -2620,7 +2620,7 @@ msgstr "migration of {0}"
 msgid "Мій профіль"
 msgstr "My profile"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Мій профіль"
 msgstr "My profile"
@@ -2662,11 +2662,11 @@ msgstr "You can attach at most {maxFiles} files."
 msgid "Мої звернення"
 msgstr "My requests"
 
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 msgid "Мої на підписанні"
 msgstr "My documents in signing"
 
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 msgid "Мої чернетки"
 msgstr "My drafts"
 
@@ -2767,7 +2767,7 @@ msgstr "Send again"
 msgid "Надіслати ще раз через {minutes}:{seconds}"
 msgstr "Send again in {minutes}:{seconds}"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Надсилання, відкликання та повторне надсилання"
 msgstr "Sending, withdrawing and resending"
@@ -3135,7 +3135,7 @@ msgctxt "audit"
 msgid "Невдала спроба входу"
 msgstr "Failed sign-in attempt"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Невдалі спроби та блокування"
 msgstr "Failed attempts and lockout"
@@ -3251,7 +3251,7 @@ msgstr "New"
 msgid "Нова адреса стане логіном: підтвердіть зміну кодом. На попередню адресу прийде повідомлення."
 msgstr "The new address becomes your sign-in name: confirm the change with a code. The previous address will be notified."
 
-#: src/features/notifications/display.ts
+#: src/features/notifications/lib/display.ts
 msgid "Нова відповідь у зверненні"
 msgstr "New reply in a request"
 
@@ -3286,18 +3286,18 @@ msgctxt "ticket-status"
 msgid "Нове"
 msgstr "New"
 
-#: src/features/notifications/display.ts
+#: src/features/notifications/lib/display.ts
 #: src/features/tickets/pages/NewTicketPage.tsx
 #: src/features/tickets/pages/TicketsPage.tsx
 msgid "Нове звернення"
 msgstr "New request"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Нове звернення"
 msgstr "New request"
 
-#: src/features/notifications/display.ts
+#: src/features/notifications/lib/display.ts
 msgid "Нове повідомлення"
 msgstr "New message"
 
@@ -3318,7 +3318,7 @@ msgstr "New"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 msgid "Новий документ"
 msgstr "New document"
 
@@ -3371,7 +3371,7 @@ msgstr "News"
 msgid "Новин не знайдено"
 msgstr "No news found"
 
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 msgid "Новин поки немає"
 msgstr "No news yet"
 
@@ -3381,7 +3381,7 @@ msgstr "Article"
 
 #: src/app/layout/navigation.ts
 #: src/features/admin/pages/AdminPage.tsx
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 #: src/features/news/pages/ArticlePage.tsx
 #: src/features/news/pages/NewsEditorPage.tsx
 #: src/features/news/pages/NewsManagePage.tsx
@@ -3390,12 +3390,12 @@ msgstr "Article"
 msgid "Новини"
 msgstr "News"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Новини"
 msgstr "News"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Новини та оголошення: читання, реакції й коментарі, створення, публікація."
 msgstr "News and announcements: reading, reactions and comments, creating, publishing."
@@ -3412,7 +3412,7 @@ msgstr "The post is visible to all employees."
 msgid "Новину не знайдено"
 msgstr "News article not found"
 
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 msgid "Нових документів на підпис немає."
 msgstr "No new documents to sign."
 
@@ -3453,7 +3453,7 @@ msgid "Нові повідомлення"
 msgstr "New messages"
 
 #. placeholder {0}: notification.count
-#: src/features/notifications/display.ts
+#: src/features/notifications/lib/display.ts
 msgid "Нові повідомлення: {0}"
 msgstr "New messages: {0}"
 
@@ -3671,7 +3671,7 @@ msgstr "Applause"
 msgid "Опрацювання"
 msgstr "Handling"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Опрацювання звернень"
 msgstr "Handling requests"
@@ -3699,7 +3699,7 @@ msgstr "Organizations and their units: departments, divisions, branches."
 msgid "Організації та підрозділи"
 msgstr "Organizations and units"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Організації, їхні підрозділи та працівники; власні типи підрозділів для будь-якої сфери."
 msgstr "Organizations, their units and employees; custom unit types for any domain."
@@ -3712,12 +3712,12 @@ msgstr "Organizations, their units and staff."
 msgid "Організації, структурою яких Ви керуєте, та їхні підрозділи."
 msgstr "Organizations whose structure you manage, and their units."
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Організації: бази, призупинення, видалення"
 msgstr "Organizations: databases, suspension, deletion"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Організації: перемикач і робота в кількох організаціях"
 msgstr "Organizations: the switcher and work in several organizations"
@@ -3804,7 +3804,7 @@ msgstr "One-to-one chat"
 msgid "Особисті дані"
 msgstr "Personal data"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Особисті дані та посади"
 msgstr "Personal data and positions"
@@ -3813,17 +3813,17 @@ msgstr "Personal data and positions"
 msgid "Особисті дані, посади та доступні можливості."
 msgstr "Personal data, positions and available features."
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Особисті дані, фото, посади, дозволи, безпека облікового запису та входи на інших пристроях."
 msgstr "Personal data, photo, positions, permissions, account security and sign-ins on other devices."
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Особисті та групові чати з колегами в реальному часі: повідомлення, форматування, файли й фото."
 msgstr "One-to-one and group chats with colleagues in real time: messages, formatting, files and photos."
 
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 msgid "Останні оголошення"
 msgstr "Latest announcements"
 
@@ -3902,16 +3902,16 @@ msgid "Очікують активації"
 msgstr "Awaiting activation"
 
 #: src/features/documents/pages/DocumentsPage.tsx
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 msgid "Очікують мого підпису"
 msgstr "Awaiting my signature"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Панель адміністрування"
 msgstr "Administration dashboard"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Панель і сторінка сповіщень"
 msgstr "The notification panel and page"
@@ -3999,7 +3999,7 @@ msgstr "You can verify any signature on the <0>Signature verification</0> page."
 msgid "Перевірка підпису"
 msgstr "Signature verification"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Перевірка підпису"
 msgstr "Verifying a signature"
@@ -4071,7 +4071,7 @@ msgstr "Go to the cabinet"
 msgid "Перейти до тексту"
 msgstr "Skip to the text"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Перелік дозволів"
 msgstr "List of permissions"
@@ -4192,12 +4192,12 @@ msgstr "Signing"
 msgid "Підписання документа"
 msgstr "Sign the document"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Підписання документа"
 msgstr "Signing a document"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Підписання та перевірка файлів"
 msgstr "Sign and verify files"
@@ -4208,7 +4208,7 @@ msgstr "Sign and verify files"
 msgid "Підписання файлів"
 msgstr "File signing"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Підписання файлів: покроковий майстер"
 msgstr "Signing files: the step-by-step wizard"
@@ -4217,7 +4217,7 @@ msgstr "Signing files: the step-by-step wizard"
 msgid "Підписано"
 msgstr "Signed"
 
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 msgid "Підписано мною цього місяця"
 msgstr "Signed by me this month"
 
@@ -4249,7 +4249,7 @@ msgstr "Sign"
 msgid "Підписати інші файли"
 msgstr "Sign other files"
 
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 msgid "Підписати файл"
 msgstr "Sign a file"
 
@@ -4393,7 +4393,7 @@ msgid "Повідомлення"
 msgstr "Messages"
 
 #: src/features/chats/components/MessageItem.tsx
-#: src/features/chats/display.ts
+#: src/features/chats/lib/display.ts
 msgid "Повідомлення видалено"
 msgstr "Message deleted"
 
@@ -4419,12 +4419,12 @@ msgstr "Messages forwarded ({0})."
 msgid "Повідомлення переслано."
 msgstr "Message forwarded."
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Повідомлення про помилки та що робити"
 msgstr "Error messages and what to do"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Повідомлення про помилки, пропозиції та запитання до тих, хто опікується кабінетом, і листування з ними."
 msgstr "Reports of bugs, suggestions and questions to the people who look after the cabinet, and the conversation with them."
@@ -4433,12 +4433,12 @@ msgstr "Reports of bugs, suggestions and questions to the people who look after 
 msgid "Повідомлення та його файли зникнуть в усіх учасників чату."
 msgstr "The message and its files disappear for all members of the chat."
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Повідомлення, форматування та файли"
 msgstr "Messages, formatting and files"
 
-#: src/features/chats/display.ts
+#: src/features/chats/lib/display.ts
 msgid "Повідомлень ще немає"
 msgstr "No messages yet"
 
@@ -4507,11 +4507,11 @@ msgstr "Show"
 msgid "Показати пароль"
 msgstr "Show password"
 
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 msgid "Показники"
 msgstr "Key figures"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Показники документів"
 msgstr "Document indicators"
@@ -4587,7 +4587,7 @@ msgstr "Previous page"
 msgid "Порада"
 msgstr "Tip"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Поради з безпеки"
 msgstr "Security tips"
@@ -4695,7 +4695,7 @@ msgstr "Permission required: {required}"
 msgid "Почати чат"
 msgstr "Start the chat"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Початок роботи"
 msgstr "Getting started"
@@ -4890,7 +4890,7 @@ msgstr "Priority"
 msgid "Про чат"
 msgstr "About the chat"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Про що приходять сповіщення"
 msgstr "What notifications are about"
@@ -4921,7 +4921,7 @@ msgstr "Minutes"
 msgid "Профіль"
 msgstr "Profile"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Профіль"
 msgstr "Profile"
@@ -4963,7 +4963,7 @@ msgstr "Reactions"
 msgid "Реакції доступні завжди."
 msgstr "Reactions are always available."
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Реакції та коментарі"
 msgstr "Reactions and comments"
@@ -4972,7 +4972,7 @@ msgstr "Reactions and comments"
 msgid "Реакції та коментарі з'являться після публікації."
 msgstr "Reactions and comments open once the post is published."
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Реакції, пересилання, зміна та видалення, прочитання"
 msgstr "Reactions, forwarding, editing and deleting, reading"
@@ -5005,7 +5005,7 @@ msgstr "Edit document"
 msgid "Редагування публікації"
 msgstr "Edit post"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Редагування чернетки та відхиленого документа"
 msgstr "Editing a draft or a rejected document"
@@ -5027,7 +5027,7 @@ msgstr "This organization's communications specialists can edit the post."
 msgid "Реєстр документів, маршрути погодження та підписання."
 msgstr "Document registry, approval and signing routes."
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Реєстр документів: вкладки, пошук, фільтри"
 msgstr "Document registry: tabs, search, filters"
@@ -5142,17 +5142,17 @@ msgstr "PostgreSQL roles"
 msgid "Ролі та дозволи"
 msgstr "Roles and permissions"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Ролі та дозволи"
 msgstr "Roles and permissions"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Ролі та доступ"
 msgstr "Roles and access"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Ролі та матриця дозволів"
 msgstr "Roles and the permission matrix"
@@ -5293,7 +5293,7 @@ msgstr "Copy codes"
 msgid "Скорочена назва"
 msgstr "Short name"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Словник термінів"
 msgstr "Glossary"
@@ -5315,7 +5315,7 @@ msgstr "Sort"
 msgid "Список з'явиться, коли база організації буде доступна."
 msgstr "The list appears when the organization's database is available."
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Список користувачів"
 msgstr "User list"
@@ -5324,7 +5324,7 @@ msgstr "User list"
 msgid "Список чатів"
 msgstr "Chat list"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Список чатів і новий чат"
 msgstr "The chat list and a new chat"
@@ -5334,7 +5334,7 @@ msgstr "The chat list and a new chat"
 msgid "Сповіщення"
 msgstr "Notifications"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Сповіщення"
 msgstr "Notifications"
@@ -5380,12 +5380,12 @@ msgstr "After"
 msgid "Стан"
 msgstr "State"
 
-#: src/features/notifications/display.ts
+#: src/features/notifications/lib/display.ts
 msgid "Стан звернення змінено"
 msgstr "The request state changed"
 
 #. placeholder {0}: i18n._(status)
-#: src/features/notifications/display.ts
+#: src/features/notifications/lib/display.ts
 msgid "Стан звернення: {0}"
 msgstr "Request state: {0}"
 
@@ -5398,7 +5398,7 @@ msgstr "State changed to “{0}”"
 msgid "Стандартні дозволи"
 msgstr "Default permissions"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Стандартні ролі"
 msgstr "Standard roles"
@@ -5418,7 +5418,7 @@ msgstr "The old ones stop working."
 msgid "Статус"
 msgstr "Status"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Статуси та життєвий цикл документа"
 msgstr "Statuses and the document lifecycle"
@@ -5427,22 +5427,22 @@ msgstr "Statuses and the document lifecycle"
 msgid "Створені мною"
 msgstr "Created by me"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Створення документа"
 msgstr "Creating a document"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Створення документів, маршрут підписання, підписання, відмова та архівування."
 msgstr "Creating documents, signing routes, signing, declining and archiving."
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Створення облікового запису"
 msgstr "Creating an account"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Створення та редагування публікації"
 msgstr "Creating and editing a post"
@@ -5509,7 +5509,7 @@ msgstr "Column"
 msgid "Стовпці: {importColumns}."
 msgstr "Columns: {importColumns}."
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Сторінка підрозділу та працівники"
 msgstr "Unit page and employees"
@@ -5546,7 +5546,7 @@ msgstr "The key certificate has expired or is not yet valid."
 msgid "Структура"
 msgstr "Structure"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Структура"
 msgstr "Structure"
@@ -5682,7 +5682,7 @@ msgstr "Unit type saved"
 msgid "Типи підрозділів"
 msgstr "Unit types"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Типи підрозділів"
 msgstr "Unit types"
@@ -5691,7 +5691,7 @@ msgstr "Unit types"
 msgid "Типів ще немає"
 msgstr "No types yet"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Тривалість входу та вихід із системи"
 msgstr "How long a sign-in lasts and signing out"
@@ -5750,11 +5750,11 @@ msgstr "Enabled"
 msgid "Уже активували обліковий запис? <0>Увійдіть з паролем</0>."
 msgstr "Already activated your account? <0>Sign in with your password</0>."
 
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 msgid "Усе підписано"
 msgstr "All signed"
 
-#: src/features/home/HomePage.tsx
+#: src/features/home/pages/HomePage.tsx
 #: src/features/news/pages/NewsPage.tsx
 msgid "Усі"
 msgstr "All"
@@ -5966,7 +5966,7 @@ msgstr "Signature format"
 msgid "Формати"
 msgstr "Formats"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Формати та рівні підпису"
 msgstr "Signature formats and levels"
@@ -5979,7 +5979,7 @@ msgstr "Formatting"
 msgid "Форматування тексту"
 msgstr "Text formatting"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Форматування тексту, фото та галереї"
 msgstr "Text formatting, photos and galleries"
@@ -6000,7 +6000,7 @@ msgstr "Photo saved."
 msgid "Фото профілю"
 msgstr "Profile photo"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Фото профілю"
 msgstr "Profile photo"
@@ -6009,7 +6009,7 @@ msgstr "Profile photo"
 msgid "Хмарний / Дія.Підпис"
 msgstr "Cloud / Diia.Signature"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Хто бачить чати і файли"
 msgstr "Who sees chats and files"
@@ -6059,12 +6059,12 @@ msgstr "Signing time (as stated in the document)"
 msgid "Частину підписів буде анульовано"
 msgstr "Some signatures will be discarded"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Часті запитання"
 msgstr "Frequently asked questions"
 
-#: src/features/chats/display.ts
+#: src/features/chats/lib/display.ts
 msgid "Чат"
 msgstr "Chat"
 
@@ -6099,7 +6099,7 @@ msgstr "Chat not found"
 msgid "Чати"
 msgstr "Chats"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Чати"
 msgstr "Chats"
@@ -6126,12 +6126,12 @@ msgstr "Drafts and published posts of the organizations whose news you manage."
 msgid "Чернетку збережено"
 msgstr "Draft saved"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Чиї документи Ви бачите"
 msgstr "Whose documents you see"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Читання новин"
 msgstr "Reading news"
@@ -6176,7 +6176,7 @@ msgstr "What it allows"
 msgid "Що підтримується"
 msgstr "What's supported"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Що показує головна сторінка"
 msgstr "What the home page shows"
@@ -6185,12 +6185,12 @@ msgstr "What the home page shows"
 msgid "Що сталося?"
 msgstr "What happened?"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Що таке Кабінет організаційних документів"
 msgstr "What the Organizational Documents Cabinet is"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Що таке КОД, як влаштований інтерфейс і від чого залежить, що Ви бачите."
 msgstr "What ODC is, how the interface works and what determines what you see."
@@ -6203,7 +6203,7 @@ msgstr "At least 12 characters: uppercase and lowercase Latin letters and digits
 msgid "Я в маршруті"
 msgstr "I'm in the route"
 
-#: src/features/help/contents.ts
+#: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Як працює електронний підпис у КОД"
 msgstr "How electronic signatures work in ODC"

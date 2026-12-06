@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { renderPage } from "@/test/render";
 import { Access, Code, Faq, Figure, Kbd, Muted, Note, Ref, Steps, Table, Tip, Ui, Warning } from "./Manual";
-import { ManualContext } from "./manualContext";
+import { ManualContext } from "@/features/help/hooks/manualContext";
 
 /** The titles of the permissions the badges name. */
 const titles = new Map([

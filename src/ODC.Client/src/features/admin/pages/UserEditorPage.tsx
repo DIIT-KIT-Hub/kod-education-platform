@@ -41,7 +41,7 @@ import { Select } from "@/shared/ui/Select";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { adminApi, adminKeys, permissionsQuery, userQuery, userRolesQuery, userUnitsQuery } from "@/features/admin/api";
+import { adminApi, adminKeys, permissionsQuery, userQuery, userRolesQuery, userUnitsQuery } from "@/features/admin/api/adminApi";
 import { PermissionModules } from "@/features/admin/components/PermissionModules";
 import styles from "./admin.module.css";
 

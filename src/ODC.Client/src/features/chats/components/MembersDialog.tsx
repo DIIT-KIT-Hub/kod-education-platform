@@ -13,7 +13,7 @@ import { Field } from "@/shared/ui/Field";
 import { PersonName } from "@/shared/ui/PersonName";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { chatApi, chatKeys } from "@/features/chats/api";
+import { chatApi, chatKeys } from "@/features/chats/api/chatsApi";
 import styles from "./chats.module.css";
 import { NewChatDialog } from "./NewChatDialog";
 import { PeoplePicker } from "./PeoplePicker";

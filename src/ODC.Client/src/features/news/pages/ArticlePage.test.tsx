@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { makeUserRef, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { mockApi, problem, type RecordedRequest } from "@/test/server";
-import { makeArticle, makeComment, makeDiscussion, makeReactions } from "@/features/news/testing";
+import { makeArticle, makeComment, makeDiscussion, makeReactions } from "@/features/news/testing/helpers";
 import { ArticlePage } from "./ArticlePage";
 
 /** The article id of the fixtures. */

@@ -522,7 +522,7 @@ e-mail is configured.
   failures instead of throwing) after the request succeeded; `ItemSeen` (document/ticket opened, chat read to the end
   or gone) marks the user's notifications about it read. `Collect` folds chat
   messages into one unread notification per chat (`Count`); `OnceSince` tells a signer once per submission. Titles are
-  built on the client from `Kind` (`features/notifications/display.ts`); `Code` carries a machine value (the new ticket
+  built on the client from `Kind` (`features/notifications/lib/display.ts`); `Code` carries a machine value (the new ticket
   state). Live: `LiveNotificationEvents` → `NotificationReceived(dto, unreadCount)` / `NotificationsChanged(unreadCount)`
   to the user; `NotificationSync` (shell) updates the badge, invalidates `["tickets"]`/`["documents"]` and toasts (not
   for chats). The bell (`NotificationTrigger`) opens `NotificationPanel` (a `popover="auto"` inside the shell, so it

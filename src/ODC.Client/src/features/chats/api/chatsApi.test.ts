@@ -19,8 +19,19 @@ import {
     touchList,
     type ChatMessage,
     type ChatThread,
-} from "./api";
-import { chatId, makeDetails, makeMember, makeMessage, makeMessagePage, makeSummary, maria, me, meRef, petro } from "./testing";
+} from "./chatsApi";
+import {
+    chatId,
+    makeDetails,
+    makeMember,
+    makeMessage,
+    makeMessagePage,
+    makeSummary,
+    maria,
+    me,
+    meRef,
+    petro,
+} from "@/features/chats/testing/helpers";
 
 /**
  * A message still on its way from this page.

@@ -19,7 +19,7 @@ import { Pagination } from "@/shared/ui/Pagination";
 import { Progress } from "@/shared/ui/Progress";
 import { StatCard } from "@/shared/ui/StatCard";
 import { toast } from "@/shared/ui/Toast";
-import { adminApi, importRolesQuery } from "@/features/admin/api";
+import { adminApi, importRolesQuery } from "@/features/admin/api/adminApi";
 import { DownloadButton, type DownloadMessages } from "@/features/admin/components/DownloadButton";
 import { UserExportButtons } from "@/features/admin/components/UserExportButtons";
 import styles from "./admin.module.css";

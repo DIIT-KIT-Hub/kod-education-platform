@@ -5,10 +5,10 @@ import { useNavigate } from "react-router";
 import { disconnectLive } from "@/shared/realtime/live";
 import { forgetSignedOut, reloadAuthContext, useCurrentUser } from "@/shared/session/session";
 import { Button, ButtonLink } from "@/shared/ui/Button";
-import { authApi } from "@/features/auth/api";
+import { authApi } from "@/features/auth/api/authApi";
 import { AuthHeader } from "@/features/auth/components/AuthHeader";
 import { PhotoForm } from "@/features/auth/components/PhotoForm";
-import { useReturnUrl } from "@/features/auth/flow";
+import { useReturnUrl } from "@/features/auth/lib/flow";
 
 /**
  * The profile photo: required before the cabinet can be used, and replaceable later.

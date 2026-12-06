@@ -4,10 +4,10 @@ import { rememberPage } from "@/shared/lib/lastPage";
 import { makeUser } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi } from "@/test/server";
-import { HelpLayout } from "./components/HelpLayout";
-import { ManualContext } from "./components/manualContext";
-import { HelpHomePage } from "./pages/HelpHomePage";
-import { HelpTopicPage } from "./pages/HelpTopicPage";
+import { HelpLayout } from "@/features/help/components/HelpLayout";
+import { ManualContext } from "@/features/help/hooks/manualContext";
+import { HelpHomePage } from "./HelpHomePage";
+import { HelpTopicPage } from "./HelpTopicPage";
 
 /**
  * The permission titles the access badges show.

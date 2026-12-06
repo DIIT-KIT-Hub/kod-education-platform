@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { mockApi } from "@/test/server";
-import { ManualContext } from "./manualContext";
+import { ManualContext } from "@/features/help/hooks/manualContext";
 import { AdministratorRoleName, PermissionReference, SystemRoleReference } from "./RoleReference";
 
 /** The permissions of the catalog, two modules. */

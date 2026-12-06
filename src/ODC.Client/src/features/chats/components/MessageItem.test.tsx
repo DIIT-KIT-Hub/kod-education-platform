@@ -1,9 +1,9 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { ChatMessage } from "@/features/chats/api";
+import type { ChatMessage } from "@/features/chats/api/chatsApi";
 import { renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
-import { chatId, maria, makeMessage, makeMessagePage, me, meRef } from "@/features/chats/testing";
+import { chatId, maria, makeMessage, makeMessagePage, me, meRef } from "@/features/chats/testing/helpers";
 import { MessageItem } from "./MessageItem";
 
 vi.mock("@/shared/realtime/live", () => import("@/shared/realtime/fakeLive"));

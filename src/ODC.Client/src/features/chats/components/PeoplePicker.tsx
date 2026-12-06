@@ -6,8 +6,8 @@ import type { UserLookupItemDto } from "@/shared/api/schema";
 import { Avatar } from "@/shared/ui/Avatar";
 import { Icon } from "@/shared/ui/Icon";
 import { SearchInput } from "@/shared/ui/SearchInput";
-import { peopleQuery } from "@/features/chats/api";
-import { shortName } from "@/features/chats/display";
+import { peopleQuery } from "@/features/chats/api/chatsApi";
+import { shortName } from "@/features/chats/lib/display";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import styles from "./chats.module.css";
 

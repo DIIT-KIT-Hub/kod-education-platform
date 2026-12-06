@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChatPreviewDto } from "@/shared/api/schema";
 import { chatTitle, eventText, isMine, previewText, shortName } from "./display";
-import { makeMessage, maria, me, meRef, olena, petro } from "./testing";
+import { makeMessage, maria, me, meRef, olena, petro } from "@/features/chats/testing/helpers";
 
 /**
  * A preview of the newest message.

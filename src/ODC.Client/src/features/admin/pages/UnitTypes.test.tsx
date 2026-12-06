@@ -12,7 +12,7 @@ import {
     makeUnitTypes,
     toastTone,
     userWith,
-} from "@/features/admin/testing";
+} from "@/features/admin/testing/helpers";
 import { UnitTypeEditorPage } from "./UnitTypeEditorPage";
 import { UnitTypesPage } from "./UnitTypesPage";
 

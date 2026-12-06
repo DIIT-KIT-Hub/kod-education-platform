@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { setAntiforgeryToken } from "@/shared/api/client";
 import { ApiError } from "@/shared/api/problem";
 import { mockApi, problem } from "@/test/server";
-import { activationApi, authApi, uploadPhoto } from "./api";
+import { activationApi, authApi, uploadPhoto } from "./authApi";
 
 beforeEach(() => setAntiforgeryToken("csrf-test-token"));
 

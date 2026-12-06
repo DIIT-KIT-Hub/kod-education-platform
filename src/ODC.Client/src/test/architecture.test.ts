@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { basename, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -41,4 +41,80 @@ describe("client architecture", () => {
 
         expect(offenders).toEqual([]);
     });
+
+    it("keeps a feature's files in folders of one kind", () => {
+        const offenders = subfolders(join(root, "features")).flatMap((feature) => [
+            ...files(feature).map((file) => `loose file ${relative(root, join(feature, file))}`),
+            ...subfolders(feature)
+                .filter((folder) => !featureKinds.has(basename(folder)))
+                .map((folder) => `unknown folder ${relative(root, folder)}`),
+        ]);
+
+        expect(offenders).toEqual([]);
+    });
+
+    it("keeps code either in files or in folders, never both in one folder", () => {
+        const offenders = [root, ...subfolders(root).flatMap(allFolders)]
+            .filter((folder) => folder !== root && basename(folder) !== "locales")
+            .filter((folder) => files(folder).some(isCode) && subfolders(folder).some(holdsCode))
+            .map((folder) => relative(root, folder));
+
+        expect(files(root).filter(isCode).sort()).toEqual(["env.d.ts", "main.tsx"]);
+        expect(offenders).toEqual([]);
+    });
 });
+
+/**
+ * The folders a feature may hold (bulletproof-react): its API calls, components, pages, hooks, plain logic, test
+ * helpers and the manual's content and images.
+ */
+const featureKinds = new Set(["api", "components", "pages", "hooks", "lib", "testing", "assets", "content", "images"]);
+
+/**
+ * Lists the folders of a folder.
+ * @param folder The folder.
+ * @returns Their paths.
+ */
+function subfolders(folder: string): string[] {
+    return readdirSync(folder, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => join(folder, entry.name));
+}
+
+/**
+ * Lists a folder and every folder below it.
+ * @param folder The folder.
+ * @returns Their paths.
+ */
+function allFolders(folder: string): string[] {
+    return [folder, ...subfolders(folder).flatMap(allFolders)];
+}
+
+/**
+ * Lists the files of a folder.
+ * @param folder The folder.
+ * @returns Their names.
+ */
+function files(folder: string): string[] {
+    return readdirSync(folder, { withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => entry.name);
+}
+
+/**
+ * Tells whether a file is code (TypeScript or JavaScript).
+ * @param name The file name.
+ * @returns Whether it is code.
+ */
+function isCode(name: string): boolean {
+    return /\.(ts|tsx|js)$/.test(name);
+}
+
+/**
+ * Tells whether a folder holds code anywhere below it.
+ * @param folder The folder.
+ * @returns Whether it does.
+ */
+function holdsCode(folder: string): boolean {
+    return files(folder).some(isCode) || subfolders(folder).some(holdsCode);
+}

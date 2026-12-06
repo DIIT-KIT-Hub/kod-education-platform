@@ -12,7 +12,7 @@ import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
 import { Icon } from "@/shared/ui/Icon";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
-import { unitTypesQuery } from "@/features/admin/api";
+import { unitTypesQuery } from "@/features/admin/api/adminApi";
 
 /**
  * The catalog of unit types, shared by every organization (only a cabinet-wide administrator changes it).

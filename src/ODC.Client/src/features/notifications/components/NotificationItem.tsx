@@ -11,8 +11,8 @@ import { Avatar } from "@/shared/ui/Avatar";
 import { Button } from "@/shared/ui/Button";
 import { Icon } from "@/shared/ui/Icon";
 import { toast } from "@/shared/ui/Toast";
-import { notificationApi } from "@/features/notifications/api";
-import { notificationIcons, notificationTitle } from "@/features/notifications/display";
+import { notificationApi } from "@/features/notifications/api/notificationsApi";
+import { notificationIcons, notificationTitle } from "@/features/notifications/lib/display";
 import styles from "./notifications.module.css";
 
 /**

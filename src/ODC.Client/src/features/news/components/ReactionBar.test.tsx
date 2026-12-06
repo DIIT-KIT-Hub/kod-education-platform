@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
-import { makeReactions } from "@/features/news/testing";
+import { makeReactions } from "@/features/news/testing/helpers";
 import { ReactionBar, type ReactionBarProps } from "./ReactionBar";
 
 /**

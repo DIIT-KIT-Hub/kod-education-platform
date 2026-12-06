@@ -42,6 +42,13 @@
       із `Configurations/` і `Seeding/`); `Shared/Kernel` став `Shared/Errors`; `ClientAddress` переїхав до
       `Security/`;
     - хост: `Logging/`, `Spa/`, `Migrations/Master|Organization` (замість `Infrastructure/Persistence/Migrations`).
+  - Клієнт (React) розкладено за [bulletproof-react](https://github.com/alan2207/bulletproof-react):
+    - функція містить лише теки одного виду: `api/` (`<feature>Api.ts`), `components/`, `pages/`, `hooks/`, `lib/`,
+      `testing/` і для довідки `content/`, `images/`;
+    - `app/` поділено на `router/` (маршрути й охоронці), `layout/`, `pages/`, `providers/`;
+    - тест лежить поруч із тим, що перевіряє;
+    - тека містить код або теки з кодом, не те й інше;
+    - це перевіряє `src/test/architecture.test.ts`.
   - Правила тримає `FolderLayoutTests`:
     - простір імен кожного файлу сервера дорівнює назві збірки й тек;
     - у корені модуля немає зайвих файлів;

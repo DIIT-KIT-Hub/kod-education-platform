@@ -9,7 +9,7 @@ import { EmptyState } from "@/shared/ui/EmptyState";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonList } from "@/shared/ui/Skeleton";
-import { unitTreeQuery } from "@/features/structure/api";
+import { unitTreeQuery } from "@/features/structure/api/structureApi";
 import { filterTree, UnitTree } from "@/features/structure/components/UnitTree";
 import styles from "./structure.module.css";
 

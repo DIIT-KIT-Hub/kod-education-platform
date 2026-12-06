@@ -12,7 +12,7 @@ import { Pagination } from "@/shared/ui/Pagination";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
-import { notificationApi, notificationKeys, notificationListQuery } from "@/features/notifications/api";
+import { notificationApi, notificationKeys, notificationListQuery } from "@/features/notifications/api/notificationsApi";
 import { NotificationItem } from "@/features/notifications/components/NotificationItem";
 import styles from "@/features/notifications/components/notifications.module.css";
 import { useUnreadNotifications } from "@/features/notifications/components/NotificationSync";

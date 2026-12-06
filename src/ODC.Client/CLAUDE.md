@@ -38,8 +38,20 @@ Add libraries only for real infrastructure, never for trivial cases.
 ## Structure
 
 bulletproof-react, enforced by `no-restricted-imports` in `eslint.config.js`: `src/shared` (api, i18n, lib, realtime,
-session, signing, styles, ui) ← `src/features/<feature>` (api, components, pages; a feature never imports another
-feature) ← `src/app` (router, guards, layout, query client). Cross-feature state (the auth context, permissions) lives
+session, signing, styles, ui) ← `src/features/<feature>` (a feature never imports another feature) ← `src/app`
+(`router/`: the routes and guards, `layout/`, `pages/`, `providers/`: the query client).
+
+Folders (`src/test/architecture.test.ts`):
+
+- A feature holds only folders, each of one kind:
+  - `api/<feature>Api.ts`: its queries and calls;
+  - `components/`, `pages/`;
+  - `hooks/`: `use…` hooks and contexts;
+  - `lib/`: plain logic (`flow.ts`, `display.ts`, `send.ts`, the manual's `contents.ts`);
+  - `testing/helpers.ts(x)`: factories and helpers of its tests;
+  - `assets/`, and the manual's `content/` and `images/`.
+- A test lives beside what it tests (`pages/notifications.test.tsx` covers the pages).
+- Any folder holds code files or folders with code, never both. Only `src/` itself keeps `main.tsx` and `env.d.ts`. Cross-feature state (the auth context, permissions) lives
 in `shared/session`. Imports across folders use `@/` (`./x` only for a sibling): every override of the rule repeats
 `aliasAcrossFolders`, since an override replaces the rule's options. The lint also runs `jsx-a11y` (recommended;
 `no-autofocus` off) and type-aware rules (floating and misused promises, `await` of a non-promise, needless casts); a
@@ -74,7 +86,7 @@ only, so `NotificationSync` reads the badge again.
 ## Account activation (`/account/activate`)
 
 There are no temporary passwords. `ActivationPage` is one form with a read-only stepper (`shared/ui/StepProgress`):
-Пошта → Код → Пароль → Автентифікатор → Фото. Calls: `activationApi` in `features/auth/api.ts`
+Пошта → Код → Пароль → Автентифікатор → Фото. Calls: `activationApi` in `features/auth/api/authApi.ts`
 (`/api/v1/auth/activation`, `/code`, `/password`), then the usual `authApi.enroll` / `authApi.twoFactor` and
 `uploadPhoto`. The server keeps the state in an HttpOnly cookie; after a reload the page asks `GET activation`, and when
 there is none, `GET login/pending` (password already set → the authenticator step). It reacts to the error codes
@@ -113,7 +125,7 @@ there is none, `GET login/pending` (password already set → the authenticator s
   (the menu, the photo step, a 401 that ended the sign-in in `main.tsx`, handled once for a burst of them) call
   `forgetSignedOut(queryClient)`: every query but the auth context and the remembered last page go, so the next person
   in the tab never sees the previous one's data (chat threads never go stale on their own). The `returnUrl` of a guard
-  is the route without the organization's prefix (`returnPathOf`), which the router adds back. Guards in `app/guards.ts`
+  is the route without the organization's prefix (`returnPathOf`), which the router adds back. Guards in `app/router/guards.ts`
   (`requireReadyUser`: signed in with a photo; `requireUser`, `requireAnonymous`, `requireActivation`;
   `requirePermission(a, b, …)` lets a route through with any of the permissions, `adminPermissions` for `/admin`).
   Return addresses go through `safeReturnUrl`. The signed-in routes sit under `SignedInOutlet`: when the auth context
@@ -145,7 +157,7 @@ there is none, `GET login/pending` (password already set → the authenticator s
   an address that still has a query string is moved into the state once. `Tab`, `ButtonLink`, `StatCard` and
   breadcrumbs pass `to` through `viewTarget`, so `/documents?scope=AwaitingMe` opens `/documents` with that view; a
   plain `<Link>`/`navigate` to another page's view uses `viewTarget` too. (`DataGrid` sorts by `sortBy`/`descending`,
-  `Pagination` by `page`/`pageSize`; `useListParams` in `features/admin`.) `DatePicker` (`shared/ui`) takes and returns
+  `Pagination` by `page`/`pageSize`; `useListParams` in `features/admin/hooks`.) `DatePicker` (`shared/ui`) takes and returns
   `yyyy-MM-dd`, accepts typed dates in the day-month-year order and opens a calendar popover.
 - Admin users: accounts are created without a password (the user gets an invitation); "Скинути пароль" sends the user
   back through the activation; "Надіслати запрошення ще раз" for active accounts awaiting activation; status filter
@@ -175,19 +187,19 @@ there is none, `GET login/pending` (password already set → the authenticator s
   `requireReadyUser`, so only signed-in users see it. `HelpLayout` has the chapter navigation (`HelpNav`), the search
   (`HelpSearch`, Ctrl + K) and "Повернутися до кабінету", which opens the last cabinet page with its view
   (`shared/lib/lastPage.ts`: `AppShell` remembers it in sessionStorage; unsafe or unknown addresses fall back to `/`).
-    - `contents.ts`: chapters → topics (id, title, icon, required permissions); `topicPath`, `neighboursOf`, `findEntry`,
+    - `lib/contents.ts`: chapters → topics (id, title, icon, required permissions); `topicPath`, `neighboursOf`, `findEntry`,
       `requiredPermissions` (a topic without permissions of its own needs its chapter's: the navigation's lock and the page's
-      badge both use it). A module's chapter has the permissions of the module's route (`router.test.tsx` checks it, and that
+      badge both use it). A module's chapter has the permissions of the module's route (`app/router/router.test.tsx` checks it, and that
       the administration chapter matches `adminPermissions`). Pages stay readable without the permission.
     - One page per topic: `content/uk/<topic-id>.tsx` and its English twin `content/en/<topic-id>.tsx`, each exporting
-      `Content`. `content/pages.ts` loads them lazily (`import.meta.glob`), only in the reader's language; `HelpTopicPage`
+      `Content`. `lib/pages.ts` loads them lazily (`import.meta.glob`), only in the reader's language; `HelpTopicPage`
       shows one page with breadcrumbs, the access badge, "On this page" (from its `h2`s) and previous / next.
     - Building blocks from `components/Manual.tsx`: `<Ui>` (an interface label exactly as on screen), `<Steps>`,
       `<Ref to>` (link to a topic), `<Table>`, `<Faq>`, `<Kbd>`, `<Code>`, `<Tip>` / `<Note>` / `<Warning>`,
       `<Figure src alt caption>` (screenshots from `images/<language>/<name>.webp`), `<Access permissions>`. Subheadings
       are `h2` only (the topic title is the `h1`). The roles page is built from `GET /api/v1/permissions` and
       `/permissions/system-roles` (`RoleReference`).
-    - Search (`search.ts`) indexes the pages by rendering them hidden once and matches words with Ukrainian/English
+    - Search (`lib/search.ts`) indexes the pages by rendering them hidden once and matches words with Ukrainian/English
       normalization; a hit opens the page at its section.
     - Screenshots: `scripts/help-screenshots.mjs` drives headless Edge/Chrome over the DevTools protocol against a running
       verification instance with demo data (both languages, 1440 × 900, light theme, WebP). Run it only against your own
@@ -283,7 +295,7 @@ rule that keeps features apart):
   `Error` shows a page's fallback message (`describeError` reads only `ApiError`s).
 - One test file per module name: TypeScript drops `X.test.tsx` when `X.test.ts` exists (the lint then fails with
   "not found by the project service").
-- `app/router.test.tsx` captures the route table the app gives `createBrowserRouter` and runs it in a memory router:
+- `app/router/router.test.tsx` captures the route table the app gives `createBrowserRouter` and runs it in a memory router:
   every lazy page loads, the guards redirect, restricted routes answer 403. A new route needs an entry there.
 - MSW matches handlers newest first: register `/api/v1/x/{id}` before fixed paths such as `/api/v1/x/options`.
 - Timing under the full parallel run: `findBy*`/`waitFor` wait up to 5 s (`configure` in `setup.ts`), a test up to
@@ -345,7 +357,7 @@ Authenticator</strong>`) can be hoisted into a memoized value; the runtime messa
   URL) and `blob:`.
 - **Vitest transform cache**: `import.meta.glob` results are cached in `node_modules/.vitest-cache`; after adding a
   file a glob should find (e.g. a manual page) delete that folder if a test still sees the old list.
-- Manual pages are `React.lazy` components created at module level (`content/pages.ts`): `use()` with a promise does
+- Manual pages are `React.lazy` components created at module level (`lib/pages.ts`): `use()` with a promise does
   not settle inside act-based tests, and creating a lazy component during render breaks the lint rule and remounts.
   `HelpTopicPage` reads the page's headings in `useEffect` (not a layout effect: a cached page's child effect runs
   before the parent's ref is attached) and passes a stable state setter down, never a new callback per render

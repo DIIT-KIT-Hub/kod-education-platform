@@ -19,7 +19,7 @@ import { PersonName } from "@/shared/ui/PersonName";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
-import { handlersQuery, ticketApi, ticketKeys, ticketQuery } from "@/features/tickets/api";
+import { handlersQuery, ticketApi, ticketKeys, ticketQuery } from "@/features/tickets/api/ticketsApi";
 import { TicketStatusBadge } from "@/features/tickets/components/TicketStatusBadge";
 import { ReplyBox, TicketThread } from "@/features/tickets/components/TicketThread";
 

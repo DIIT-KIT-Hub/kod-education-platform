@@ -16,7 +16,7 @@ import {
     optionsOf,
     toastTone,
     userWith,
-} from "@/features/admin/testing";
+} from "@/features/admin/testing/helpers";
 import { UnitEditorPage } from "./UnitEditorPage";
 import { UnitsPage } from "./UnitsPage";
 

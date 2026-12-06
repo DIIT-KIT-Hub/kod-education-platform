@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
-import { answerConfirm, clearToastsAfterEach, findToast, toastTone } from "@/features/admin/testing";
+import { answerConfirm, clearToastsAfterEach, findToast, toastTone } from "@/features/admin/testing/helpers";
 import { OrganizationActionButtons, useOrganizationActions, type OrganizationTarget } from "./OrganizationActions";
 
 clearToastsAfterEach();

@@ -5,7 +5,16 @@ import { renderPage, type RenderOptions } from "@/test/render";
 import { captureDownloads } from "@/test/downloads";
 import { file, mockApi, problem, type RecordedRequest } from "@/test/server";
 import { formatDateTime } from "@/shared/i18n/format";
-import { choose, ids, makeRoleOptions, makeUnitOptions, makeUserListItem, optionsOf, userWith, viewOf } from "@/features/admin/testing";
+import {
+    choose,
+    ids,
+    makeRoleOptions,
+    makeUnitOptions,
+    makeUserListItem,
+    optionsOf,
+    userWith,
+    viewOf,
+} from "@/features/admin/testing/helpers";
 import { UsersPage } from "./UsersPage";
 
 /**

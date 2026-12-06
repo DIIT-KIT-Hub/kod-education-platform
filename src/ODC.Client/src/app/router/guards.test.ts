@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { authContextQuery, Permissions } from "@/shared/session/session";
 import { makeAuthContext, makeUser, type Schemas } from "@/test/factories";
 import { requireActivation, requireAnonymous, requirePermission, requireReadyUser, requireUser, returnPathOf } from "./guards";
-import { queryClient } from "./queryClient";
+import { queryClient } from "@/app/providers/queryClient";
 
 /**
  * Puts the auth context of a user (or a visitor) into the app's query cache.

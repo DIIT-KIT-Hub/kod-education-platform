@@ -11,7 +11,7 @@ import { Dialog, DialogActions } from "@/shared/ui/Dialog";
 import { Field } from "@/shared/ui/Field";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { adminApi, adminKeys } from "@/features/admin/api";
+import { adminApi, adminKeys } from "@/features/admin/api/adminApi";
 
 /**
  * What the actions need to know of an organization (a row of the registry or its details).

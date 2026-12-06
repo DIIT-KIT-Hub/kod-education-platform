@@ -13,7 +13,7 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
-import { newsListQuery } from "@/features/news/api";
+import { newsListQuery } from "@/features/news/api/newsApi";
 import styles from "./news.module.css";
 
 /**

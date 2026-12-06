@@ -1,6 +1,6 @@
 import type { TicketCategory, TicketStatus } from "@/shared/api/schema";
 import { ticketCategoryNames, ticketStatusNames } from "@/shared/i18n/display";
-import type { TicketFilters } from "@/features/tickets/api";
+import type { TicketFilters } from "@/features/tickets/api/ticketsApi";
 import { useViewParams } from "@/shared/lib/viewParams";
 
 /**

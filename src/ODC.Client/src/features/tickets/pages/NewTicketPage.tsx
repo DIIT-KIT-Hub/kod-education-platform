@@ -19,7 +19,7 @@ import { Select } from "@/shared/ui/Select";
 import { Textarea } from "@/shared/ui/Textarea";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { ticketApi, ticketKeys } from "@/features/tickets/api";
+import { ticketApi, ticketKeys } from "@/features/tickets/api/ticketsApi";
 import { FilePicker } from "@/features/tickets/components/FilePicker";
 import styles from "@/features/tickets/components/tickets.module.css";
 

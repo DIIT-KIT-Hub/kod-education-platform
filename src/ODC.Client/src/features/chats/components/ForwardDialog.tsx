@@ -9,8 +9,8 @@ import { Dialog } from "@/shared/ui/Dialog";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
-import { chatApi, chatKeys, chatsQuery, peopleQuery } from "@/features/chats/api";
-import { chatTitle } from "@/features/chats/display";
+import { chatApi, chatKeys, chatsQuery, peopleQuery } from "@/features/chats/api/chatsApi";
+import { chatTitle } from "@/features/chats/lib/display";
 import { ChatAvatar } from "./ChatAvatar";
 import styles from "./chats.module.css";
 

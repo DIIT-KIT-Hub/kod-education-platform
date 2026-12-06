@@ -3,9 +3,9 @@ import { ChevronRight, Lock } from "lucide-react";
 import { useState } from "react";
 import { NavLink, useParams } from "react-router";
 import { Icon } from "@/shared/ui/Icon";
-import { helpChapters, requiredPermissions, topicPath, type HelpChapter } from "@/features/help/contents";
+import { helpChapters, requiredPermissions, topicPath, type HelpChapter } from "@/features/help/lib/contents";
 import styles from "./HelpLayout.module.css";
-import { useManual } from "./manualContext";
+import { useManual } from "@/features/help/hooks/manualContext";
 
 /**
  * The chapters of the manual with their pages. The chapter of the open page is unfolded; the reader may fold and

@@ -4,8 +4,8 @@ import { useLocation } from "react-router";
 import type { NotificationDto } from "@/shared/api/schema";
 import { useLiveEvent } from "@/shared/realtime/live";
 import { toast } from "@/shared/ui/Toast";
-import { applyUnreadCount, notificationKeys, unreadCountQuery } from "@/features/notifications/api";
-import { notificationTitle } from "@/features/notifications/display";
+import { applyUnreadCount, notificationKeys, unreadCountQuery } from "@/features/notifications/api/notificationsApi";
+import { notificationTitle } from "@/features/notifications/lib/display";
 
 /**
  * Keeps the notifications current while the user is signed in, on every page: a new one updates the badge and the

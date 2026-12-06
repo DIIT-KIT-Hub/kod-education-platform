@@ -9,8 +9,8 @@ import { useCurrentUser, useOrganization, useOrganizationNames } from "@/shared/
 import { Button } from "@/shared/ui/Button";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { SearchInput } from "@/shared/ui/SearchInput";
-import { chatsQuery } from "@/features/chats/api";
-import { chatTitle, previewText } from "@/features/chats/display";
+import { chatsQuery } from "@/features/chats/api/chatsApi";
+import { chatTitle, previewText } from "@/features/chats/lib/display";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { ChatAvatar } from "./ChatAvatar";
 import styles from "./chats.module.css";

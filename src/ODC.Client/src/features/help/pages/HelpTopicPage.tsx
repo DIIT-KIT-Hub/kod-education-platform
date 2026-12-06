@@ -7,11 +7,11 @@ import { EmptyState } from "@/shared/ui/EmptyState";
 import { Icon } from "@/shared/ui/Icon";
 import { SkeletonText } from "@/shared/ui/Skeleton";
 import { ButtonLink } from "@/shared/ui/Button";
-import { hasPage, lazyPage } from "@/features/help/content/pages";
-import { findEntry, neighboursOf, requiredPermissions, topicPath, type HelpEntry } from "@/features/help/contents";
+import { hasPage, lazyPage } from "@/features/help/lib/pages";
+import { findEntry, neighboursOf, requiredPermissions, topicPath, type HelpEntry } from "@/features/help/lib/contents";
 import { Access } from "@/features/help/components/Manual";
 import manual from "@/features/help/components/Manual.module.css";
-import { headingId } from "@/features/help/search";
+import { headingId } from "@/features/help/lib/search";
 import styles from "./HelpTopicPage.module.css";
 
 /**

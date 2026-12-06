@@ -4,7 +4,7 @@ import { makePage, makeUser } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
 import { Permissions } from "@/shared/session/session";
-import { makeNewsItem } from "@/features/news/testing";
+import { makeNewsItem } from "@/features/news/testing/helpers";
 import { NewsPage } from "./NewsPage";
 
 /**

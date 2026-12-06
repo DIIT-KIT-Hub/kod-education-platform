@@ -16,7 +16,7 @@ import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
-import { documentListQuery, type DocumentFilters } from "@/features/documents/api";
+import { documentListQuery, type DocumentFilters } from "@/features/documents/api/documentsApi";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
 import styles from "./documents.module.css";
 

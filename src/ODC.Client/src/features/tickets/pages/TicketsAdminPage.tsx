@@ -11,10 +11,10 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { PersonName } from "@/shared/ui/PersonName";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
-import { allTicketsQuery } from "@/features/tickets/api";
+import { allTicketsQuery } from "@/features/tickets/api/ticketsApi";
 import { TicketStatusBadge } from "@/features/tickets/components/TicketStatusBadge";
 import styles from "@/features/tickets/components/tickets.module.css";
-import { useTicketFilters } from "@/features/tickets/components/useTicketFilters";
+import { useTicketFilters } from "@/features/tickets/hooks/useTicketFilters";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 
 /**

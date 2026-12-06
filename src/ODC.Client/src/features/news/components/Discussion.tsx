@@ -17,7 +17,7 @@ import { Select } from "@/shared/ui/Select";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { Textarea } from "@/shared/ui/Textarea";
 import { toast } from "@/shared/ui/Toast";
-import { discussionQuery, newsApi, newsKeys } from "@/features/news/api";
+import { discussionQuery, newsApi, newsKeys } from "@/features/news/api/newsApi";
 import styles from "./Discussion.module.css";
 import { ReactionBar } from "./ReactionBar";
 

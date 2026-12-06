@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
-import { answerConfirm, clearToastsAfterEach, findToast } from "@/features/admin/testing";
+import { answerConfirm, clearToastsAfterEach, findToast } from "@/features/admin/testing/helpers";
 import { OrganizationsPage } from "./OrganizationsPage";
 
 clearToastsAfterEach();

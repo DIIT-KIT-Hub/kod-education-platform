@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { sendLive } from "@/shared/realtime/fakeLive";
 import { renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
-import { chatId, makeFile, makeMessage, makeMessagePage, me } from "@/features/chats/testing";
+import { chatId, makeFile, makeMessage, makeMessagePage, me } from "@/features/chats/testing/helpers";
 import { Composer } from "./Composer";
 
 vi.mock("@/shared/realtime/live", () => import("@/shared/realtime/fakeLive"));

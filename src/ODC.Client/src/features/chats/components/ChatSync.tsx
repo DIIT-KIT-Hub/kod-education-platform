@@ -5,8 +5,8 @@ import type { ChatMessageDto, UserRefDto } from "@/shared/api/schema";
 import { useLiveEvent } from "@/shared/realtime/live";
 import { useCurrentUser } from "@/shared/session/session";
 import { toast } from "@/shared/ui/Toast";
-import { applyRead, catchUp, chatKeys, chatsQuery, receiveMessage, touchList, type ChatThread } from "@/features/chats/api";
-import { clearTyping, noteTyping } from "@/features/chats/typing";
+import { applyRead, catchUp, chatKeys, chatsQuery, receiveMessage, touchList, type ChatThread } from "@/features/chats/api/chatsApi";
+import { clearTyping, noteTyping } from "@/features/chats/lib/typing";
 
 /**
  * Keeps the chats current while the user is signed in, on every page: new messages, edits and reactions are put into the

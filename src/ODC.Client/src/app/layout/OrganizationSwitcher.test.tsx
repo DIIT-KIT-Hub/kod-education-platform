@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { choose } from "@/features/admin/testing";
+import { choose } from "@/features/admin/testing/helpers";
 import { authContextQuery, Permissions } from "@/shared/session/session";
 import { makeAuthContext, makeOrganization, makeUser } from "@/test/factories";
 import { renderPage } from "@/test/render";

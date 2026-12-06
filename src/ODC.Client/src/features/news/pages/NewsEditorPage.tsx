@@ -23,7 +23,7 @@ import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { Textarea } from "@/shared/ui/Textarea";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { articleForEditQuery, newsApi, newsKeys, newsOrganizationsQuery } from "@/features/news/api";
+import { articleForEditQuery, newsApi, newsKeys, newsOrganizationsQuery } from "@/features/news/api/newsApi";
 import { RichTextEditor } from "@/features/news/components/RichTextEditor";
 import styles from "./news.module.css";
 
