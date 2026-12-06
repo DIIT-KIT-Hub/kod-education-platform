@@ -43,8 +43,8 @@ public sealed class AuditLoggerTests : IClassFixture<PostgresDatabase>, IDisposa
     {
         ArgumentNullException.ThrowIfNull(database);
         database.Reset();
-        _db = new(new DbContextOptionsBuilder<MasterDbContext>(database.MasterOptions).AddInterceptors(new PendingAuditInterceptor(_pending, new OrganizationContext(), Scopes)).Options);
-        _organization = new(new DbContextOptionsBuilder<OrganizationDbContext>(database.OrganizationOptions).AddInterceptors(new PendingAuditInterceptor(_pending, new OrganizationContext(), Scopes)).Options);
+        _db = new(new DbContextOptionsBuilder<MasterDbContext>(database.MasterOptions).AddInterceptors(new PendingAuditInterceptor(_pending, new OrganizationContext(), Scopes, new Actor(null, null, null), TimeProvider.System)).Options);
+        _organization = new(new DbContextOptionsBuilder<OrganizationDbContext>(database.OrganizationOptions).AddInterceptors(new PendingAuditInterceptor(_pending, new OrganizationContext(), Scopes, new Actor(null, null, null), TimeProvider.System)).Options);
     }
 
     /// <summary>

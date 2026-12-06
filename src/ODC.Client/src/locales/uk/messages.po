@@ -1928,6 +1928,11 @@ msgstr "Згорнути меню"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
+msgid "Зміна даних"
+msgstr "Зміна даних"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
 msgid "Зміна новини"
 msgstr "Зміна новини"
 
@@ -2171,6 +2176,10 @@ msgstr "Інший документ"
 #: src/shared/signing/KeyPanel.tsx
 msgid "Інший ключ"
 msgstr "Інший ключ"
+
+#: src/shared/i18n/display.ts
+msgid "Інші зміни даних"
+msgstr "Інші зміни даних"
 
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Інші пристрої"
@@ -3688,6 +3697,7 @@ msgstr "Опубліковано"
 #: src/features/admin/pages/AdminPage.tsx
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx
+#: src/shared/i18n/display.ts
 msgid "Організації"
 msgstr "Організації"
 

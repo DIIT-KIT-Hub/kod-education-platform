@@ -117,7 +117,7 @@ feature the same way. Details and rules: `src/ODC.Web/CLAUDE.md` and the guide o
 src/ODC.SharedKernel    Entity, Result/Error, Guard, domain and integration events, request markers, the permission
                         catalog and attributes, Texts, shared DTOs, paging. References nothing of the cabinet.
 src/ODC.Platform        Messaging (our own mediator: IRequestHandler<,> injected directly, decorators
-                        Logging(Authorization(DomainEvents(handler))); no MediatR), Endpoints (the secure /api/v1 group,
+                        Logging(Authorization(AuditScope(DomainEvents(handler)))); no MediatR), Endpoints (the secure /api/v1 group,
                         Result → HTTP), Security, Shared (the platform's entities: User, Member, Role, OrganizationUnit,
                         UnitType, the registry, MediaFile, AuditEntry; access rules, e-mail layout, files, media, the
                         translations), Modules (IModule, ModuleCatalog, IModuleSeed), Infrastructure (EF Core +
@@ -328,12 +328,20 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   records what it changes (`AuditChanges` from the change tracker, in `PendingAuditInterceptor`): each added, changed
   or removed entity with its key and the whole entity before and after (`Before` / `After`, `Changed` names the
   properties whose value changed); the first entry written carries the record (the platform's copy too), at most 64 KB,
-  values cut at 500 characters. Left out: the infrastructure's tables (outbox, inbox, e-mail queue, tokens, keys),
-  Identity's secrets (password hash, security stamp, normalized names), concurrency tokens and `[AuditIgnore]`
-  (`ActivationChallenge`); `[AuditMask]` shows `***` (the organizations' role passwords and file key). A value the
-  database generates in the save (an identity column) shows as null; `ExecuteUpdate`/`ExecuteDelete` are not seen.
-  The audit page opens the record ("Зміни": field, before, after). A new entity holding a secret needs one of the
-  attributes.
+  values cut at 500 characters. Left out: the infrastructure's tables (outbox, inbox, e-mail queue, refresh token
+  families, keys), derived Identity fields (normalized names, concurrency stamp), concurrency tokens and
+  `[AuditIgnore]` (`ActivationChallenge`; read state: `Notification`, `ChatMember.LastReadSequence`, the last
+  sign-in). Secrets show only that they changed (`***` before and after, the property in `Changed`): the password's
+  hash, the security stamp, the sign-in's tokens (`user_tokens`: the authenticator's key, recovery codes) and
+  `[AuditMask]` (the organizations' role passwords and file key). A value the database generates in the save (an
+  identity column) shows as null; `ExecuteUpdate`/`ExecuteDelete` are not seen. The audit page opens the record
+  ("Зміни": field, before, after). A new entity holding a secret needs one of the attributes.
+- **Every command is audited** (`AuditScopeDecorator` marks `PendingAudit.Command` while the outermost command and
+  the reactions to its events run): a save that changes recorded data and finds no waiting entry still writes one with
+  its own changes — the action of the command's first entry again (a later step of the same action: the second phase
+  of a rotation of passwords), else `data.changed` with the command's name in the details (category "Інші зміни
+  даних"). The trail is only added to, never updated. Outside a command (background services, the server's own scopes,
+  sign-in events written with `WriteAsync`) nothing is added.
 - No foreign key crosses the databases (e.g. `media_files.news_article_id`): the code keeps those references.
 
 ### Hosting

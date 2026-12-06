@@ -64,26 +64,20 @@
     box-shadow: var(--ds-shadow-lg);
     overflow-y: auto;
     overscroll-behavior: contain;
-    transform-origin: top center;
     animation: open var(--ds-duration-base) var(--ds-ease-out) both;
-}
-
-.panel[data-placement="top"] {
-    transform-origin: bottom center;
 }
 
 .panel[hidden] {
     display: none;
 }
 
+/* Only fades in: a panel that slid or grew into place moved its options under the pointer while they appeared. */
 @keyframes open {
     from {
         opacity: 0;
-        transform: translate3d(0, -6px, 0) scale(0.97);
     }
     to {
         opacity: 1;
-        transform: none;
     }
 }
 

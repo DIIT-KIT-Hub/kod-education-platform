@@ -1,4 +1,5 @@
 using ODC.Platform.Shared.Domain.Users;
+using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Domain;
 
 namespace ODC.Modules.Notifications.Notifications.Domain;
@@ -6,8 +7,10 @@ namespace ODC.Modules.Notifications.Notifications.Domain;
 /// <summary>
 /// A notification of a user: what happened (<see cref="Kind"/>), who did it, what it concerns and where to look. The
 /// texts are data (the title of a document, the start of a comment); the client translates the kind. Messages of one
-/// chat collect in one unread notification (<see cref="Count"/>).
+/// chat collect in one unread notification (<see cref="Count"/>). Not audited: a notification follows from an
+/// audited change, and reading one changes nothing of the organization's data.
 /// </summary>
+[AuditIgnore]
 public sealed class Notification : Entity
 {
     /// <summary>

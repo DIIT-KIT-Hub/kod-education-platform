@@ -7,7 +7,7 @@ namespace ODC.Platform.Messaging;
 /// Registers the request handlers and the domain event handlers of an assembly. Our own replacement for MediatR
 /// (commercial since July 2025): every <see cref="IRequestHandler{TRequest, TResponse}"/> implementation is found once at
 /// startup and registered as a scoped service; the interface resolves to
-/// <c>Logging(Authorization(DomainEvents(handler)))</c>. The decorator factories are compiled once per request type, so
+/// <c>Logging(Authorization(AuditScope(DomainEvents(handler))))</c>. The decorator factories are compiled once per request type, so
 /// resolving a handler costs no reflection.
 /// </summary>
 public static class MessagingServiceCollectionExtensions
@@ -15,7 +15,7 @@ public static class MessagingServiceCollectionExtensions
     /// <summary>
     /// The pipeline steps from the innermost (closest to the handler) to the outermost.
     /// </summary>
-    private static readonly Type[] Pipeline = [typeof(DomainEventsDecorator<,>), typeof(AuthorizationDecorator<,>), typeof(LoggingDecorator<,>)];
+    private static readonly Type[] Pipeline = [typeof(DomainEventsDecorator<,>), typeof(AuditScopeDecorator<,>), typeof(AuthorizationDecorator<,>), typeof(LoggingDecorator<,>)];
 
     /// <param name="services">The service collection.</param>
     extension(IServiceCollection services)

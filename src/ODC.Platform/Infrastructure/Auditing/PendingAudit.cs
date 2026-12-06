@@ -20,6 +20,17 @@ internal sealed class PendingAudit
     private List<AuditChange> _changes = [];
 
     /// <summary>
+    /// Gets the name of the command under way in this scope (the outermost), or <see langword="null"/> outside a
+    /// command: while it runs, a save that changes data and finds no waiting entry still leaves one.
+    /// </summary>
+    public string? Command { get; private set; }
+
+    /// <summary>
+    /// Gets or sets the entry the command wrote first: a later save of the command continues its action.
+    /// </summary>
+    public AuditEntry? Written { get; set; }
+
+    /// <summary>
     /// Gets a value indicating whether an entry waits for a save.
     /// </summary>
     public bool HasEntries => _entries.Count > 0;
@@ -58,6 +69,25 @@ internal sealed class PendingAudit
         var taken = _changes;
         _changes = [];
         return taken;
+    }
+
+    /// <summary>
+    /// Starts the audit scope of a command.
+    /// </summary>
+    /// <param name="command">The name of the command.</param>
+    public void Begin(string command)
+    {
+        Command = command;
+        Written = null;
+    }
+
+    /// <summary>
+    /// Ends the audit scope of the command.
+    /// </summary>
+    public void End()
+    {
+        Command = null;
+        Written = null;
     }
 
     /// <summary>

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 
@@ -86,8 +87,9 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     public bool AwaitsActivation => PasswordHash is null;
 
     /// <summary>
-    /// Gets the moment of the last successful sign-in.
+    /// Gets the moment of the last successful sign-in (the sign-in is audited as an event of its own).
     /// </summary>
+    [AuditIgnore]
     public DateTimeOffset? LastSignInAt { get; private set; }
 
     /// <summary>

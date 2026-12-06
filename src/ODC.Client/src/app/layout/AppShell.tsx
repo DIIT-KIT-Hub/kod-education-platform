@@ -20,6 +20,49 @@ import { OrganizationSwitcher } from "./OrganizationSwitcher";
 import { UserMenu } from "./UserMenu";
 
 /**
+ * How long the sidebar's width animates (`--_sidebar-transition` in the module, plus a frame of slack).
+ */
+const sidebarMove = 360;
+
+/**
+ * The timer that ends the current move of the sidebar.
+ */
+let moveEnd: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Collapses or expands the desktop sidebar without laying the page out again on every frame: the page keeps one width
+ * (the wider of before and after; the column clips what does not fit) while the column animates, and takes its own
+ * width once, at the end. The menu's sections switch at once instead of sliding open or shut underneath.
+ * @param page The page inside the main area (null on a first render: it simply switches).
+ */
+function moveSidebar(page: HTMLElement | null): void {
+    const root = document.documentElement;
+    if (!page || !window.matchMedia("(min-width: 1024px)").matches) {
+        toggleSidebar();
+        return;
+    }
+
+    clearTimeout(moveEnd);
+    page.style.removeProperty("width");
+    const before = page.getBoundingClientRect().width;
+    // The width after the move: switched without transitions, measured, switched back, all before the next frame.
+    root.setAttribute("data-sidebar-instant", "");
+    toggleSidebar();
+    const after = page.getBoundingClientRect().width;
+    toggleSidebar();
+    void page.offsetWidth;
+    root.removeAttribute("data-sidebar-instant");
+
+    page.style.width = `${Math.max(before, after)}px`;
+    root.setAttribute("data-sidebar-moving", "");
+    toggleSidebar();
+    moveEnd = setTimeout(() => {
+        page.style.removeProperty("width");
+        root.removeAttribute("data-sidebar-moving");
+    }, sidebarMove);
+}
+
+/**
  * A tooltip of the collapsed sidebar.
  */
 interface RailTip {
@@ -137,7 +180,7 @@ export function AppShell() {
                     aria-expanded={!collapsed}
                     aria-label={collapsed ? t`Розгорнути меню` : t`Згорнути меню`}
                     title={collapsed ? t`Розгорнути меню` : t`Згорнути меню`}
-                    onClick={toggleSidebar}
+                    onClick={() => moveSidebar(main.current?.querySelector<HTMLElement>(`.${styles.page}`) ?? null)}
                 >
                     <ChevronLeft aria-hidden="true" />
                 </button>

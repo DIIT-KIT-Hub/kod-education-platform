@@ -1,4 +1,5 @@
 using ODC.Platform.Shared.Domain.Users;
+using ODC.SharedKernel.Auditing;
 
 namespace ODC.Modules.Communication.Chats.Domain;
 
@@ -57,8 +58,9 @@ public sealed class ChatMember
     public DateTimeOffset JoinedAt { get; private set; }
 
     /// <summary>
-    /// Gets the number of the last message the person has read.
+    /// Gets the number of the last message the person has read (reading progress: not audited).
     /// </summary>
+    [AuditIgnore]
     public long LastReadSequence { get; private set; }
 
     /// <summary>

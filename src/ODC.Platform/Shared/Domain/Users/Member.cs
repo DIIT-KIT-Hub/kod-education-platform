@@ -1,5 +1,6 @@
 using ODC.Platform.Shared.Domain.Access;
 using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 
@@ -97,8 +98,9 @@ public sealed class Member
     public bool AwaitsActivation { get; private set; }
 
     /// <summary>
-    /// Gets the last sign-in (lists sort by it).
+    /// Gets the last sign-in (lists sort by it; the sign-in is audited as an event of its own).
     /// </summary>
+    [AuditIgnore]
     public DateTimeOffset? LastSignInAt { get; private set; }
 
     /// <summary>

@@ -403,6 +403,24 @@
         --_sidebar-current: var(--_rail-width);
     }
 
+    /*
+     * A move of the sidebar (AppShell's moveSidebar): the page keeps one width while the column animates, so only the
+     * column is laid out on each frame; what is wider than the column is clipped until the end. The menu's sections
+     * switch at once: sliding open or shut under the moving labels showed every list for half a second.
+     */
+    :global([data-sidebar-moving]) .main {
+        overflow-x: clip;
+    }
+    :global([data-sidebar-moving]) .page {
+        max-width: none;
+    }
+    :global([data-sidebar-moving]) .groupBody,
+    :global([data-sidebar-moving]) .groupItems,
+    :global([data-sidebar-instant]) .shell,
+    :global([data-sidebar-instant]) .shell * {
+        transition: none !important;
+    }
+
     .topbar,
     .drawer {
         display: none;

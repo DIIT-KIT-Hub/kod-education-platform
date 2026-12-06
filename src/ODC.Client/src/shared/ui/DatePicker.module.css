@@ -77,21 +77,16 @@
     background: var(--ds-color-surface);
     color: var(--ds-color-text);
     box-shadow: var(--ds-shadow-lg);
-    transform-origin: top center;
     animation: open var(--ds-duration-base) var(--ds-ease-out) both;
 }
-.calendar[data-placement="top"] {
-    transform-origin: bottom center;
-}
 
+/* Only fades in: a panel that slid or grew into place moved its options under the pointer while they appeared. */
 @keyframes open {
     from {
         opacity: 0;
-        transform: translate3d(0, -6px, 0) scale(0.97);
     }
     to {
         opacity: 1;
-        transform: none;
     }
 }
 

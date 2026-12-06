@@ -93,7 +93,7 @@ export function Select({ options, value, onChange, onBlur, ref, placeholder, com
         };
 
         place();
-        list.querySelector("[data-active]")?.scrollIntoView({ block: "nearest" });
+        revealActive(list);
 
         // A pointer outside, a scroll of the page or a resize closes the panel (scrolling inside the list does not).
         const outside = (event: PointerEvent) => {
@@ -123,7 +123,9 @@ export function Select({ options, value, onChange, onBlur, ref, placeholder, com
     // The active option follows the keyboard into view.
     useEffect(() => {
         if (open) {
-            panel.current?.querySelector("[data-active]")?.scrollIntoView({ block: "nearest" });
+            if (panel.current) {
+                revealActive(panel.current);
+            }
         }
     }, [open, active]);
 
@@ -316,4 +318,23 @@ export function Select({ options, value, onChange, onBlur, ref, placeholder, com
             </div>
         </>
     );
+}
+
+/**
+ * Scrolls the list (and only the list: scrollIntoView would also move the page under it) so its active option shows.
+ * @param list The list panel, the offset parent of its options.
+ */
+function revealActive(list: HTMLElement): void {
+    const option = list.querySelector<HTMLElement>("[data-active]");
+    if (!option) {
+        return;
+    }
+
+    const top = option.offsetTop;
+    const bottom = top + option.offsetHeight;
+    if (top < list.scrollTop) {
+        list.scrollTop = top;
+    } else if (bottom > list.scrollTop + list.clientHeight) {
+        list.scrollTop = bottom - list.clientHeight;
+    }
 }

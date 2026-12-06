@@ -125,6 +125,12 @@ public static class AuditActions
     /// <summary>A user uploaded a new profile photo.</summary>
     public const string ProfilePhotoChanged = "users.photo-changed";
 
+    /// <summary>
+    /// Data changed by a command that names no action of its own (the record of the entry lists what changed; the
+    /// details name the command).
+    /// </summary>
+    public const string DataChanged = "data.changed";
+
     /// <summary>Files signed with the file signing tool (only their names and the signature parameters reach the server).</summary>
     public const string FilesSigned = "signing.files-signed";
 }

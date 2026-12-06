@@ -66,11 +66,13 @@ internal sealed class RenameChatEndpoint : IEndpoint              // RenameChatE
 - Endpoints inject the handler interface directly (no dispatcher, no `ISender`): the dependency is visible and checked
   at startup. A handler may call another slice's public request the same way (`ListNews` from the home page, the hub's
   `GetChatMemberIds`); a request of another module must come from its contracts.
-- The interface resolves to `Logging(Authorization(DomainEvents(handler)))`:
+- The interface resolves to `Logging(Authorization(AuditScope(DomainEvents(handler))))`:
   - `LoggingDecorator` logs the request name, the time and the error code of a failed result — never the request
     itself (it may hold passwords, codes or personal data);
   - `AuthorizationDecorator` checks `[RequirePermission(…)]` on the request type (defence in depth behind the
     endpoint's `RequirePermission`; object-level checks stay in the handler);
+  - `AuditScopeDecorator` marks a command's scope for the audit: every save in it that changes data leaves an entry
+    (root `CLAUDE.md`, "Every command is audited");
   - `DomainEventsDecorator` delivers domain events after the handler succeeded (below).
 - Contracts: records; validation attributes on the primary constructor parameters (`[Required] string Email`), never
   `[property: …]`. Built-in minimal API validation (`AddValidation`) answers 400 problem details. Optional query values

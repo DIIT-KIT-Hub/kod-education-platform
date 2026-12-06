@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ODC.Platform.Infrastructure.Auditing;
@@ -5,8 +6,10 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Access;
+using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Domain.Tenancy;
+using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Identity;
 
 namespace ODC.UnitTests.Platform.Infrastructure.Auditing;
@@ -46,8 +49,8 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
     {
         ArgumentNullException.ThrowIfNull(database);
         database.Reset();
-        _db = new(new DbContextOptionsBuilder<MasterDbContext>(database.MasterOptions).AddInterceptors(new PendingAuditInterceptor(_pending, new OrganizationContext(), Scopes)).Options);
-        _organization = new(new DbContextOptionsBuilder<OrganizationDbContext>(database.OrganizationOptions).AddInterceptors(new PendingAuditInterceptor(_pending, new OrganizationContext(), Scopes)).Options);
+        _db = new(new DbContextOptionsBuilder<MasterDbContext>(database.MasterOptions).AddInterceptors(new PendingAuditInterceptor(_pending, new OrganizationContext(), Scopes, new Actor(), TimeProvider.System)).Options);
+        _organization = new(new DbContextOptionsBuilder<OrganizationDbContext>(database.OrganizationOptions).AddInterceptors(new PendingAuditInterceptor(_pending, new OrganizationContext(), Scopes, new Actor(), TimeProvider.System)).Options);
         _logger = new AuditLogger(_db, _pending, new Actor(), TimeProvider.System);
     }
 
@@ -185,6 +188,111 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
 
         var entry = Assert.Single(await _db.AuditEntries.AsNoTracking().ToListAsync(Token));
         Assert.Null(entry.Changes);
+    }
+
+    [Fact]
+    public async Task A_password_set_or_changed_shows_that_the_hash_changed_never_the_hash()
+    {
+        var user = new User("petrenko@odc.local", "Петренко", "Іван", null) { PasswordHash = "AQAAAAIAAYagAAAAEold" };
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync(Token);
+
+        _logger.Add(AuditActions.PasswordChanged, "User", user.Id.ToString());
+        user.PasswordHash = "AQAAAAIAAYagAAAAEnew";
+        user.SecurityStamp = "NEWSTAMP";
+        await _db.SaveChangesAsync(Token);
+
+        var change = Assert.Single(await ChangesAsync(_db));
+        Assert.Contains("PasswordHash", change.Changed!);
+        Assert.Contains("SecurityStamp", change.Changed!);
+        Assert.Equal("***", change.Before!["PasswordHash"]);
+        Assert.Equal("***", change.After!["PasswordHash"]);
+        var json = (await _db.AuditEntries.AsNoTracking().SingleAsync(Token)).Changes!;
+        Assert.DoesNotContain("AQAAAAIAAYagAAAAE", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("NEWSTAMP", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Inside_a_command_a_change_without_an_entry_of_its_own_is_audited_with_the_command_name()
+    {
+        _pending.Begin("RenameUnitType");
+        var type = new UnitType("dept", "Відділ", isOrganization: false);
+        _db.UnitTypes.Add(type);
+        await _db.SaveChangesAsync(Token);
+        _pending.End();
+
+        var entry = Assert.Single(await _db.AuditEntries.AsNoTracking().ToListAsync(Token));
+        Assert.Equal(AuditActions.DataChanged, entry.Action);
+        Assert.Equal("RenameUnitType", entry.Details);
+        Assert.Equal("UnitType", entry.EntityType);
+        Assert.Equal(type.Id.ToString(), entry.EntityId);
+        Assert.Equal("Петренко Іван", entry.UserName);
+        Assert.Equal("Added", Assert.Single(AuditChange.ReadAll(entry.Changes)).State);
+    }
+
+    [Fact]
+    public async Task A_later_save_of_the_command_continues_its_action_in_an_entry_of_its_own()
+    {
+        var organization = new Organization(Guid.NewGuid(), "ROT", "Ротація", "odc_org_rot");
+        organization.BeginCreation("owner-1", "app-1", "file-key");
+        organization.Activate();
+        _db.Organizations.Add(organization);
+        await _db.SaveChangesAsync(Token);
+
+        // The two phases of a rotation: the new passwords wait, then they become the current ones.
+        _pending.Begin("RotateOrganizationPasswords");
+        _logger.Add(AuditActions.OrganizationPasswordsRotated, "Organization", organization.Id.ToString(), "Нові паролі");
+        organization.BeginPasswordChange("owner-2", "app-2");
+        await _db.SaveChangesAsync(Token);
+        organization.CompletePasswordChange();
+        await _db.SaveChangesAsync(Token);
+        _pending.End();
+
+        var entries = await _db.AuditEntries.AsNoTracking().OrderBy(static e => e.OccurredAt).ToListAsync(Token);
+        Assert.Equal(2, entries.Count);
+        Assert.All(entries, static e => Assert.Equal(AuditActions.OrganizationPasswordsRotated, e.Action));
+        Assert.All(entries, static e => Assert.Equal("Нові паролі", e.Details));
+        var second = Assert.Single(AuditChange.ReadAll(entries[1].Changes));
+        Assert.Contains("OwnerPassword", second.Changed!);
+        Assert.Contains("AppPassword", second.Changed!);
+        Assert.Equal("***", second.After!["OwnerPassword"]);
+        Assert.DoesNotContain("owner-2", entries[1].Changes!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_new_authenticator_key_shows_as_a_masked_token_under_a_key_that_fits_its_column()
+    {
+        var user = new User("enrolled-with-a-long-address@odc.local", "Петренко", "Іван", null);
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync(Token);
+
+        _pending.Begin("EnrollAuthenticator");
+        _db.Set<IdentityUserToken<Guid>>().Add(new IdentityUserToken<Guid> { UserId = user.Id, LoginProvider = "[AspNetUserStore]", Name = "AuthenticatorKey", Value = "JBSWY3DPEHPK3PXP" });
+        await _db.SaveChangesAsync(Token);
+        _pending.End();
+
+        var entry = Assert.Single(await _db.AuditEntries.AsNoTracking().ToListAsync(Token));
+        Assert.Equal("IdentityUserToken", entry.EntityType);
+        Assert.True(entry.EntityId!.Length <= 64);
+        var change = Assert.Single(AuditChange.ReadAll(entry.Changes));
+        Assert.Equal("***", change.After!["Value"]);
+        Assert.Equal("AuthenticatorKey", change.After["Name"]);
+        Assert.DoesNotContain("JBSWY3DPEHPK3PXP", entry.Changes!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Read_state_alone_leaves_no_entry_even_inside_a_command()
+    {
+        var user = new User("reader@odc.local", "Читач", "Іван", null);
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync(Token);
+
+        _pending.Begin("SignIn");
+        user.RecordSignIn(DateTimeOffset.UtcNow);
+        await _db.SaveChangesAsync(Token);
+        _pending.End();
+
+        Assert.Empty(await _db.AuditEntries.AsNoTracking().ToListAsync(Token));
     }
 
     /// <summary>

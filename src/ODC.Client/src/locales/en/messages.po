@@ -1928,6 +1928,11 @@ msgstr "Collapse menu"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
+msgid "Зміна даних"
+msgstr "Data changed"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
 msgid "Зміна новини"
 msgstr "News article changed"
 
@@ -2171,6 +2176,10 @@ msgstr "Other document"
 #: src/shared/signing/KeyPanel.tsx
 msgid "Інший ключ"
 msgstr "Another key"
+
+#: src/shared/i18n/display.ts
+msgid "Інші зміни даних"
+msgstr "Other data changes"
 
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Інші пристрої"
@@ -3688,6 +3697,7 @@ msgstr "Published"
 #: src/features/admin/pages/AdminPage.tsx
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx
+#: src/shared/i18n/display.ts
 msgid "Організації"
 msgstr "Organizations"
 

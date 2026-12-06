@@ -188,6 +188,8 @@ export const auditCategories: readonly { readonly prefix: string; readonly name:
     { prefix: "structure.", name: msg`Структура` },
     { prefix: "news.", name: msg`Новини` },
     { prefix: "signing.", name: msg`Підписання файлів` },
+    { prefix: "organizations.", name: msg`Організації` },
+    { prefix: "data.", name: msg`Інші зміни даних` },
 ];
 
 /**
@@ -246,4 +248,5 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "news.deleted": msg({ message: "Видалення новини", context: "audit" }),
     "news.comment-deleted": msg({ message: "Видалення коментаря", context: "audit" }),
     "signing.files-signed": msg({ message: "Підписано файли", context: "audit" }),
+    "data.changed": msg({ message: "Зміна даних", context: "audit" }),
 };

@@ -20,9 +20,9 @@ namespace ODC.Platform.Infrastructure.Auditing;
 /// <summary>
 /// The record of what a save changes, for the audit entry of the action: every added, changed and removed entity with
 /// its key and the entity before and after the save (added: only after; removed: only before; changed: both, with the
-/// names of the properties whose value changed). Secrets, hashes, keys and technical state are left out (<see cref="AuditIgnoreAttribute"/>, the
-/// Identity stamps and the tables of the infrastructure); <see cref="AuditMaskAttribute"/> shows a change without the
-/// values. Values the database generates in the save (an identity column) are not known yet and show as null.
+/// names of the properties whose value changed). Technical state is left out (<see cref="AuditIgnoreAttribute"/>, the
+/// derived Identity fields and the tables of the infrastructure); secrets — the password's hash, the security stamp,
+/// the sign-in's tokens and <see cref="AuditMaskAttribute"/> — show that they changed, never their values. Values the database generates in the save (an identity column) are not known yet and show as null.
 /// </summary>
 internal static class AuditChanges
 {
@@ -43,7 +43,6 @@ internal static class AuditChanges
         typeof(AuditEntry),
         typeof(OutboxMessage),
         typeof(InboxMessage),
-        typeof(IdentityUserToken<Guid>),
         typeof(IdentityUserLogin<Guid>),
         typeof(RefreshTokenFamily),
         typeof(DataProtectionKey),
@@ -51,16 +50,25 @@ internal static class AuditChanges
         typeof(PlatformSecret));
 
     /// <summary>
-    /// Properties of the Identity base types that are secrets or derived noise.
+    /// Properties of the Identity base types that are derived noise (they change with the properties they follow).
     /// </summary>
     private static readonly FrozenSet<string> IgnoredProperties = FrozenSet.Create(
         StringComparer.Ordinal,
-        nameof(IdentityUser<>.PasswordHash),
-        nameof(IdentityUser<>.SecurityStamp),
         nameof(IdentityUser<>.ConcurrencyStamp),
         nameof(IdentityUser<>.NormalizedEmail),
         nameof(IdentityUser<>.NormalizedUserName),
         nameof(IdentityRole<>.NormalizedName));
+
+    /// <summary>
+    /// Secrets of Identity whose change is recorded without their value (<see cref="AuditMaskAttribute.Mask"/>): the
+    /// password's hash and the security stamp of an account, and the value of a token of the sign-in (the
+    /// authenticator's key, the recovery codes). A password set, changed or removed shows as a change of the hash.
+    /// </summary>
+    private static readonly FrozenSet<string> MaskedProperties = FrozenSet.Create(
+        StringComparer.Ordinal,
+        nameof(IdentityUser<>.PasswordHash),
+        nameof(IdentityUser<>.SecurityStamp),
+        nameof(IdentityUserToken<>.Value));
 
     /// <summary>
     /// Describes what the tracked changes of a context will write.
@@ -138,7 +146,7 @@ internal static class AuditChanges
                 continue;
             }
 
-            var masked = metadata.PropertyInfo?.GetCustomAttribute<AuditMaskAttribute>() is not null;
+            var masked = MaskedProperties.Contains(metadata.Name) || metadata.PropertyInfo?.GetCustomAttribute<AuditMaskAttribute>() is not null;
             if (entry.State != EntityState.Added)
             {
                 before[metadata.Name] = Format(property.OriginalValue, masked);
@@ -194,7 +202,10 @@ internal static class AuditChanges
     private static string EntityName(IEntityType type)
     {
         var owner = type.FindOwnership()?.PrincipalEntityType;
-        return owner is null ? type.ClrType.Name : $"{owner.ClrType.Name}.{type.ClrType.Name}";
+        return owner is null ? Plain(type.ClrType) : $"{Plain(owner.ClrType)}.{Plain(type.ClrType)}";
+
+        // A generic type of Identity (IdentityUserToken`1) is named without its arity.
+        static string Plain(Type clr) => clr.Name.Split('`')[0];
     }
 
     /// <summary>
