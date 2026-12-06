@@ -215,6 +215,19 @@ internal sealed class TwoOrganizations : IDisposable
     }
 
     /// <summary>
+    /// Builds the services as seen by a user holding exactly the given permissions, whatever their positions say (a
+    /// guest's powers, a person who left).
+    /// </summary>
+    /// <param name="user">The current user.</param>
+    /// <param name="permissions">The permissions.</param>
+    /// <returns>The services.</returns>
+    public Services As(User user, IReadOnlyCollection<string> permissions)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return As(user, services => services.AddSingleton<ICurrentUser>(new FakeCurrentUser(user.Id, permissions.ToHashSet(StringComparer.Ordinal))));
+    }
+
+    /// <summary>
     /// Builds the services as seen by a user with the effective permissions of their roles.
     /// </summary>
     /// <param name="user">The current user.</param>

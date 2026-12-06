@@ -36,7 +36,9 @@ internal sealed class GetChatHandler(OrganizationDbContext db, ChatService room,
             return ChatService.NotFound();
         }
 
+        // The other person of a one-to-one chat who left the organization is still shown (the chat is history now).
         var members = await db.ChatMembers
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(m => m.ChatId == chatId)
             .Select(static m => new
@@ -45,6 +47,7 @@ internal sealed class GetChatHandler(OrganizationDbContext db, ChatService room,
                 m.Role,
                 m.LastReadSequence,
                 m.User.IsActive,
+                HasLeft = m.LeftAt != null,
             })
             .ToListAsync(cancellationToken);
 
@@ -53,7 +56,7 @@ internal sealed class GetChatHandler(OrganizationDbContext db, ChatService room,
             .OrderByDescending(static m => m.Role)
             .ThenBy(static m => m.Person.LastName, StringComparer.CurrentCulture)
             .ThenBy(static m => m.Person.FirstName, StringComparer.CurrentCulture)
-            .Select(m => new ChatMemberDto(m.Person.ToRef(), m.Role, positions.GetValueOrDefault(m.Person.Id)?.InUnit, m.LastReadSequence, m.IsActive))
+            .Select(m => new ChatMemberDto(m.Person.ToRef(), m.Role, positions.GetValueOrDefault(m.Person.Id)?.InUnit, m.LastReadSequence, m.IsActive, m.HasLeft))
             .ToList();
         var myRole = members.First(m => m.Person.Id == me).Role;
         return new ChatDetailsDto(chat.Id, chat.Kind, chat.Title, list, chat.LastSequence, myRole);

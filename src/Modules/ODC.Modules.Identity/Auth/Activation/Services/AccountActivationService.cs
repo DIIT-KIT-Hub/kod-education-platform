@@ -298,7 +298,7 @@ public sealed partial class AccountActivationService(
                 return challenge.IsVerifiedBy(BrowserOf(flow)) && user is { IsActive: true, AwaitsActivation: true } ? Activated(user) : Expired();
             }
 
-            if (user is not null && user.ActivationFailures >= Limits.MaxFailedAttemptsPerAccount)
+            if (user is not null && user.IsActivationPaused(now))
             {
                 return Expired();
             }
@@ -320,7 +320,7 @@ public sealed partial class AccountActivationService(
             }
 
             challenge.RecordFailure();
-            user?.RecordActivationFailure();
+            var paused = user?.RecordActivationFailure(now, Limits.MaxFailedAttemptsPerAccount, Limits.FirstAccountPause, Limits.LongestAccountPause) ?? false;
             if (!await TrySaveAsync(challenge, cancellationToken))
             {
                 continue;
@@ -329,10 +329,10 @@ public sealed partial class AccountActivationService(
             if (user is not null)
             {
                 await audit.WriteAsync(AuditActions.ActivationFailed, user.Id, user.FullName, $"Спроба {challenge.FailedAttempts} (усього {user.ActivationFailures})", cancellationToken);
-                if (user.ActivationFailures >= Limits.MaxFailedAttemptsPerAccount)
+                if (paused)
                 {
-                    // No more codes until an administrator invites the account again.
-                    await audit.WriteAsync(AuditActions.ActivationLocked, user.Id, user.FullName, $"{user.ActivationFailures}", cancellationToken);
+                    // No codes during the pause (or until an administrator invites the account again).
+                    await audit.WriteAsync(AuditActions.ActivationLocked, user.Id, user.FullName, $"{user.ActivationFailures}, до {user.ActivationPausedUntil:O}", cancellationToken);
                     return Expired();
                 }
             }
@@ -417,10 +417,10 @@ public sealed partial class AccountActivationService(
             return (new Error("too_many_codes", Texts.T("Забагато запитів коду для цієї адреси. Спробуйте пізніше."), ErrorType.TooManyRequests), false, null);
         }
 
-        // An account whose codes were guessed too often gets none until an administrator invites it again; the answer
-        // stays the same (no enumeration).
+        // An account whose codes were guessed too often gets none during its pause (or until an administrator invites it
+        // again); the answer stays the same (no enumeration).
         var user = await userManager.FindByEmailAsync(normalized);
-        var eligible = user is { IsActive: true, AwaitsActivation: true } && user.ActivationFailures < Limits.MaxFailedAttemptsPerAccount;
+        var eligible = user is { IsActive: true, AwaitsActivation: true } && !user.IsActivationPaused(now);
         var challenge = new ActivationChallenge(hash, eligible ? user!.Id : null, _codeProtector.Protect(Encoding.UTF8.GetBytes(code)), now, now + Limits.CodeLifetime);
         db.ActivationChallenges.Add(challenge);
         await db.SaveChangesAsync(cancellationToken);

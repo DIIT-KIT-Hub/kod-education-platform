@@ -17,7 +17,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206174328_NotificationOrigin";
+    public override string LastMigrationId => "20261206202121_ChatMemberLeft";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -178,6 +178,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("LastReadSequence")
                     .HasColumnType("bigint")
                     .HasColumnName("last_read_sequence");
+
+                b.Property<DateTimeOffset?>("LeftAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("left_at");
 
                 b.Property<int>("Role")
                     .HasColumnType("integer")

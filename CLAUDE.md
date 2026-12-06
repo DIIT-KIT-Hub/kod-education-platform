@@ -191,9 +191,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   chosen organization (`OrganizationPermissions.Effective`, cached for a minute in `AccessCache`, `Changed()` drops
   it): a member gets their positions' permissions there; a platform administrator (`administration.all`) gets every
   permission everywhere and the platform-wide ones (`roles.manage`, `tickets.manage`) follow the person;
-  anyone else is a **guest**: with a `Participation` there (a signer, a chat member, a commenter) at most
+  anyone else is a **guest**: admitted there by a member (`Participation.Admitted`: a signer, a chat member) at most
   `documents.view`, `documents.sign`, `chats.use`, `news.view` (data rules decide what they see: the documents they
-  sign, the chats they are in), without one only `news.view` (`OrganizationPermissions.Visitor`: the news of the whole
+  sign, the chats they are in), otherwise — a reader who reacted to or commented on its news, someone who lost their
+  positions there — only `news.view` (`OrganizationPermissions.Visitor`: the news of the whole
   cabinet) plus the platform-wide ones. `OrganizationMiddleware.EnterAsync` decides it; `OrganizationScopes` uses it for
   work across organizations on behalf of a person, so the pipeline checks their permissions *there* (else `System`).
   Changing a role's permissions drops the cache (`AccessCache.Changed`); taking platform-wide ones away ends the
@@ -203,15 +204,23 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   organization of the request.
 - **Leaving an organization**: `UserDirectory.SaveMembersAsync` raises `LeftOrganization` for everyone whose last
   position there is gone (`Memberships.SyncAsync` returns them); `ChatOffboarding` takes them out of the organization's
-  group chats (a chat they were alone in goes away). Their documents and one-to-one chats stay.
+  group chats (a chat they were alone in goes away) and out of its one-to-one chats (`ChatMember.LeftAt`, a query
+  filter leaves them out of every chat query: they read and receive nothing of them, even as a guest let in later); the
+  other person keeps such a chat as history (`ChatMemberDto.HasLeft`, no new messages) until a member opens the
+  conversation again, which admits the person like a new chat would. Their documents stay. A profile copy without a
+  position is no member for the pickers and the signers' check: such a person is found and admitted only as anyone of
+  another organization.
 - **People of other organizations** (`ExternalParticipants`): `IsEligibleAsync` checks (an active account holding the
   permission in an organization of theirs) while a slice validates; `AdmitAsync` is called only once the change passed
   its rules, right before the save: a copy in this organization's `members` (no membership, copied in a scope of its
   own) and the domain event `GuestsAdmitted`, so the `Participation` (master) is written by `GuestAdmission` only
   after the request succeeded (a refused change grants nothing; a crash in between loses it until the route or the
-  chat is saved again); they work there as guests through `/o/{code}/…`. Nobody admits themselves.
-  `EnsurePresentAsync` copies the profile and records the participation at once for a platform administrator at work
-  there (middleware) and a guest who comments on a news of the whole cabinet. `Memberships.ParticipateAsync` writes a
+  chat is saved again); they work there as guests through `/o/{code}/…`. Nobody admits themselves, and only a member
+  (or a platform administrator, or the server) admits anyone: a guest neither finds nor brings in a third person.
+  `EnsurePresentAsync` copies the profile and records a participation that is no admission
+  (`Participation.Admitted` false: the copy is kept up to date and their notifications are read there, no powers) for
+  a platform administrator at work there (middleware) and a reader who reacts to or comments on a news of the whole
+  cabinet; an admission turns it into one. `Memberships.ParticipateAsync` writes a
   participation once (a duplicate of a concurrent request is no failure). `SearchAsync` finds a person of another organization only by the whole e-mail address and returns no
   address (the staff of an organization cannot be listed; rate limit `people-search`, 60 per minute per person);
   `DescribeGuestsAsync` puts the organization in place of the position of guests who already take part here. `MemberCopies` writes profile changes to every
@@ -401,7 +410,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   client (`ClientAddress.Key`: IPv6 by its /64, the rate limits use the same key); after 5 that source waits 30 s,
   doubling up to 15 min (429 `sign_in_delayed`, even with the right password) while the owner elsewhere signs in as
   usual. Identity's own lockout is not fed by passwords (`lockoutOnFailure: false`); only 30 failures of one account
-  within an hour from anywhere lock it for 15 min. An unknown or passwordless account computes a dummy hash and answers
+  within an hour from anywhere lock it for 15 min, and so does every further failure while the guessing goes on (the
+  hour starts again with each). The counters are pruned at most once a minute and kept below 100 000. An unknown or passwordless account computes a dummy hash and answers
   the same generic error.
 - Enrolling an authenticator: the key is a draft in the pending 2FA cookie (`AppClaimTypes.AuthenticatorDraft`,
   encrypted) and is saved to the account only with the first right code, so a stolen password cannot replace the key.
@@ -436,8 +446,10 @@ e-mail is configured.
 - No enumeration: a row is written for **every** valid address (no e-mail and no matching code when there is no active
   account awaiting activation), so answers, limits and timing match (`MinimumRequestDuration` pads the request).
 - Limits in `ActivationOptions` (`Authentication:Activation`): code 10 min, password step 15 min, 5 wrong codes, 60 s
-  between codes, 5 codes per address per hour, 15 wrong codes per account across requests
-  (`User.ActivationFailures`; then no more codes until an administrator resets the password, which clears it); plus
+  between codes, 5 codes per address per hour, 15 wrong codes per account across requests pause it
+  (`User.ActivationFailures`, `ActivationPausedUntil`: 15 min, twice as long each round, at most a day; anyone who knows
+  the address can type wrong codes, so it is never a lock only an administrator lifts; a new invitation or a password
+  reset clears it); plus
   the `activation` rate limit policy (30 requests / 10 min per IP).
 - Error codes the client relies on: `activation_invalid`, `activation_expired`, `no_activation`, `too_many_codes` (429),
   `email_unavailable` (503). Audit: `auth.activation-code-sent`, `auth.activation-failed`, `auth.activation-locked`, `auth.account-activated`.

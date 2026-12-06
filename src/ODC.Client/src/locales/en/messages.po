@@ -468,6 +468,10 @@ msgstr "Security: password, 2FA, recovery codes"
 msgid "Бібліотеку підпису не запущено."
 msgstr "The signing library isn't running."
 
+#: src/features/chats/components/Conversation.tsx
+msgid "Більше не працює в цій організації"
+msgstr "No longer works in this organization"
+
 #: src/features/chats/components/Composer.tsx
 msgid "Блок коду"
 msgstr "Code block"
@@ -5479,6 +5483,10 @@ msgstr "Chat list"
 msgctxt "help"
 msgid "Список чатів і новий чат"
 msgstr "The chat list and a new chat"
+
+#: src/features/chats/components/Conversation.tsx
+msgid "Співрозмовник більше не працює в цій організації. Листування лишається для вас історією."
+msgstr "This person no longer works in this organization. The conversation stays with you as history."
 
 #: src/features/notifications/components/NotificationPanel.tsx
 #: src/features/notifications/pages/NotificationsPage.tsx

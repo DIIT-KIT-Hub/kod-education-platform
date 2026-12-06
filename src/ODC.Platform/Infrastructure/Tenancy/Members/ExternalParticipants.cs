@@ -47,6 +47,13 @@ public sealed class ExternalParticipants(
     public const string SearchLimit = "people-search";
 
     /// <summary>
+    /// Gets a value indicating whether the person of the request may let people of other organizations in: a member or
+    /// a platform administrator (or the server itself). A guest never admits anyone, so a chat or a document a guest
+    /// takes part in brings no third person in.
+    /// </summary>
+    private bool MayAdmit => organization.Access is OrganizationAccess.Member or OrganizationAccess.Platform or OrganizationAccess.System;
+
+    /// <summary>
     /// Admits the people of other organizations among the given ones who hold a permission in an organization of theirs:
     /// copies their profiles into the organization's database (again, when they are already known there) and records
     /// their participation once the request succeeded. Called right before the request saves its change.
@@ -78,6 +85,18 @@ public sealed class ExternalParticipants(
     /// <returns>The people who could be admitted.</returns>
     public async Task<IReadOnlyList<Guid>> IsEligibleAsync(IReadOnlyCollection<Guid> userIds, string permission, CancellationToken cancellationToken)
         => [.. (await GetEligibleUsersAsync(userIds, permission, cancellationToken)).Select(static u => u.Id)];
+
+    /// <summary>
+    /// The people of other organizations a member let in here (signers, chat members): of the profile copies without a
+    /// position, only they may be offered in the organization's pickers. Readers of its news and people who left are not.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Their identifiers.</returns>
+    public async Task<List<Guid>> GetAdmittedAsync(CancellationToken cancellationToken)
+    {
+        var here = organization.Require().Id;
+        return await master.Participations.AsNoTracking().Where(p => p.OrganizationId == here && p.Admitted).Select(static p => p.UserId).ToListAsync(cancellationToken);
+    }
 
     /// <summary>
     /// Names the organizations of the guests among people found here (copies of people of other organizations have no
@@ -125,7 +144,7 @@ public sealed class ExternalParticipants(
     /// <returns>The person, or nobody.</returns>
     public async Task<List<UserLookupItemDto>> SearchAsync(string? search, string permission, Guid? exclude, CancellationToken cancellationToken)
     {
-        if (EmailAddress.Normalize(search?.Trim()) is not { } email)
+        if (!MayAdmit || EmailAddress.Normalize(search?.Trim()) is not { } email)
         {
             return [];
         }
@@ -153,8 +172,10 @@ public sealed class ExternalParticipants(
     }
 
     /// <summary>
-    /// Makes sure a person who acts in the organization without working there (a platform administrator) has a profile
-    /// copy and a participation, so what they create there can point at them. Checked once a minute per person.
+    /// Makes sure a person who acts in the organization without working there (a platform administrator, a reader of
+    /// its news of the whole cabinet who reacts or comments) has a profile copy, so what they create there can point at
+    /// them, and a participation that is no admission: their copy is kept up to date and their notifications there are
+    /// read, but they get no guest's powers. Checked once a minute per person.
     /// </summary>
     /// <param name="userId">The person.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -171,7 +192,7 @@ public sealed class ExternalParticipants(
             }
 
             // Nothing waits for a change to be saved here: the person is at work in the organization already.
-            await memberships.ParticipateAsync(here, [userId], cancellationToken);
+            await memberships.ParticipateAsync(here, [userId], admitted: false, cancellationToken);
 
             return true;
         });
@@ -219,7 +240,7 @@ public sealed class ExternalParticipants(
         ArgumentNullException.ThrowIfNull(userIds);
         var here = organization.Require().Id;
         var ids = userIds.Distinct().ToList();
-        if (ids.Count == 0)
+        if (ids.Count == 0 || !MayAdmit)
         {
             return [];
         }

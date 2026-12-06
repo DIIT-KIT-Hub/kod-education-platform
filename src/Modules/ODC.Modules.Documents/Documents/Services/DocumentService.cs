@@ -92,8 +92,9 @@ internal sealed class DocumentService(
     }
 
     /// <summary>
-    /// Checks the signers of a route: active members of the organization or people of other organizations who sign
-    /// documents in their own (their profiles are copied here, see <see cref="ExternalParticipants"/>).
+    /// Checks the signers of a route: active members of the organization (with a position here) or people of other
+    /// organizations who sign documents in their own (their profiles are copied here, see
+    /// <see cref="ExternalParticipants"/>).
     /// </summary>
     /// <param name="signerIds">The signers (distinct).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -101,7 +102,10 @@ internal sealed class DocumentService(
     public async Task<Error?> CheckSignersAsync(List<Guid> signerIds, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(signerIds);
-        var members = await db.Members.Where(u => signerIds.Contains(u.Id) && u.IsActive).Select(static u => u.Id).ToListAsync(cancellationToken);
+
+        // A profile copy without a position here (a reader of the news, a person who left) is no member: such a person
+        // signs only as anyone of another organization would.
+        var members = await db.Members.Where(u => signerIds.Contains(u.Id) && u.IsActive && u.Positions.Any()).Select(static u => u.Id).ToListAsync(cancellationToken);
         var rest = signerIds.Except(members).Where(id => id != currentUser.Id).ToList();
         var eligible = rest.Count == 0 ? [] : await participants.IsEligibleAsync(rest, Permissions.Documents.Sign, cancellationToken);
         return members.Count + eligible.Count == signerIds.Count ? null : Error.Validation(Texts.T("Серед підписантів є неактивні або неіснуючі користувачі."));

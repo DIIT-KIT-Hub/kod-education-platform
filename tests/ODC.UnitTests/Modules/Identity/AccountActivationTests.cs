@@ -205,7 +205,7 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
     }
 
     [Fact]
-    public async Task Wrong_codes_of_one_account_add_up_across_requests_until_an_administrator_invites_it_again()
+    public async Task Wrong_codes_of_one_account_add_up_across_requests_and_pause_it_for_a_while()
     {
         var user = await CreateUserAsync("patient@example.com");
         await using var scope = _services.CreateAsyncScope();
@@ -226,23 +226,20 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
             _clock.Advance(TimeSpan.FromMinutes(2));
         }
 
-        // The account answers like an unknown address now: no more codes, nothing a code could open.
+        // During the pause the account answers like an unknown address: no codes, nothing a code could open.
         var sent = _emails.Sent.Count;
         var locked = activation.ReadTicket((await activation.StartAsync("patient@example.com", TestContext.Current.CancellationToken)).Ok().Ticket)!;
         Assert.Equal(sent, _emails.Sent.Count);
         Assert.Equal(AccountActivationService.InvalidCode, (await activation.VerifyAsync(locked, "123456", TestContext.Current.CancellationToken)).Error?.Code);
-
-        // A new invitation (an administrator's password reset) gives the account its codes back.
         await using (var admin = _services.CreateAsyncScope())
         {
-            var db = admin.ServiceProvider.GetRequiredService<MasterDbContext>();
-            var stored = await db.Users.SingleAsync(u => u.Id == user.Id, TestContext.Current.CancellationToken);
+            var stored = await admin.ServiceProvider.GetRequiredService<MasterDbContext>().Users.SingleAsync(u => u.Id == user.Id, TestContext.Current.CancellationToken);
             Assert.Equal(limits.MaxFailedAttemptsPerAccount, stored.ActivationFailures);
-            stored.ResetActivationFailures();
-            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            Assert.NotNull(stored.ActivationPausedUntil);
         }
 
-        _clock.Advance(TimeSpan.FromMinutes(2));
+        // The pause ends by itself: a stranger who types wrong codes only delays the owner, never locks them out.
+        _clock.Advance(limits.FirstAccountPause);
         await using var later = _services.CreateAsyncScope();
         await later.ServiceProvider.GetRequiredService<AccountActivationService>().StartAsync("patient@example.com", TestContext.Current.CancellationToken);
         Assert.Equal(sent + 1, _emails.Sent.Count);

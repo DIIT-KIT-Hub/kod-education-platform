@@ -27,10 +27,14 @@ internal sealed class ListSignerOptionsHandler(OrganizationDbContext db, Positio
             return [];
         }
 
+        // The people of the organization and the guests its members let in; a reader of its news or a person who left is
+        // found only as anyone of another organization is (by the whole address).
         var lowered = term.Trim();
+        var admitted = await external.GetAdmittedAsync(cancellationToken);
         var own = await directory.FindAsync(
             db.Members
-                .Where(u => u.IsActive && (u.LastName.Contains(lowered) || u.FirstName.Contains(lowered) || u.Email.Contains(lowered)))
+                .Where(u => u.IsActive && (u.Positions.Any() || admitted.Contains(u.Id)))
+                .Where(u => u.LastName.Contains(lowered) || u.FirstName.Contains(lowered) || u.Email.Contains(lowered))
                 .OrderBy(static u => u.LastName).ThenBy(static u => u.FirstName)
                 .Take(10),
             cancellationToken);

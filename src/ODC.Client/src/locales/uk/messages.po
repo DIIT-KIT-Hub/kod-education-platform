@@ -468,6 +468,10 @@ msgstr "Безпека: пароль, 2FA, резервні коди"
 msgid "Бібліотеку підпису не запущено."
 msgstr "Бібліотеку підпису не запущено."
 
+#: src/features/chats/components/Conversation.tsx
+msgid "Більше не працює в цій організації"
+msgstr "Більше не працює в цій організації"
+
 #: src/features/chats/components/Composer.tsx
 msgid "Блок коду"
 msgstr "Блок коду"
@@ -5479,6 +5483,10 @@ msgstr "Список чатів"
 msgctxt "help"
 msgid "Список чатів і новий чат"
 msgstr "Список чатів і новий чат"
+
+#: src/features/chats/components/Conversation.tsx
+msgid "Співрозмовник більше не працює в цій організації. Листування лишається для вас історією."
+msgstr "Співрозмовник більше не працює в цій організації. Листування лишається для вас історією."
 
 #: src/features/notifications/components/NotificationPanel.tsx
 #: src/features/notifications/pages/NotificationsPage.tsx

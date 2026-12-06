@@ -131,6 +131,23 @@ describe("ChatsPage", () => {
         expect(screen.getByRole("link", { name: "До чатів" })).toHaveAttribute("href", "/chats");
     });
 
+    it("keeps a chat with a colleague who left the organization as history, with nothing more to send", async () => {
+        mockApi("get", "/api/v1/chats", [makeSummary({ lastSequence: 1 })]);
+        mockApi(
+            "get",
+            "/api/v1/chats/{id}",
+            makeDetails({ lastSequence: 1, members: [makeMember(meRef, { role: "Owner" }), makeMember(maria, { hasLeft: true })] }),
+        );
+        mockApi("get", "/api/v1/chats/{id}/messages", makeMessagePage([makeMessage(1)]));
+        mockApi("put", "/api/v1/chats/{id}/read");
+        renderChats(`/chats/${chatId}`);
+
+        expect(await screen.findByText("Повідомлення 1")).toBeInTheDocument();
+        expect(screen.getByText("Більше не працює в цій організації")).toBeInTheDocument();
+        expect(screen.getByText(/Листування лишається для вас історією/)).toBeInTheDocument();
+        expect(screen.queryByRole("textbox", { name: "Повідомлення" })).not.toBeInTheDocument();
+    });
+
     it("names a group by its members count and offers the member list", async () => {
         mockApi("get", "/api/v1/chats", [makeSummary({ kind: "Group", title: "Проєкт", members: [maria, petro], memberCount: 3 })]);
         mockApi(

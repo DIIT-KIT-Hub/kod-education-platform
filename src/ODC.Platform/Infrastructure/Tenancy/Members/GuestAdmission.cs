@@ -16,6 +16,6 @@ internal sealed class GuestAdmission(Memberships memberships) : IDomainEventHand
     public Task HandleAsync(GuestsAdmitted domainEvent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
-        return memberships.ParticipateAsync(domainEvent.OrganizationId, domainEvent.UserIds, cancellationToken);
+        return memberships.ParticipateAsync(domainEvent.OrganizationId, domainEvent.UserIds, admitted: true, cancellationToken);
     }
 }

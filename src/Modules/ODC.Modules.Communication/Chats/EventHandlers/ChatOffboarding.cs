@@ -10,18 +10,23 @@ namespace ODC.Modules.Communication.Chats.EventHandlers;
 
 /// <summary>
 /// Lets a person who left the organization go from its group chats, as if they had left each one themselves (the
-/// members see the note; the last member leaving deletes the chat). Their one-to-one chats stay for the other person,
-/// and without the permission to use chats there they open none of them.
+/// members see the note; the last member leaving deletes the chat), and from its one-to-one chats: those stay for the
+/// other person as history, while the person who left reads and receives nothing of them, even as a guest let in later
+/// (<see cref="ChatMember.LeftAt"/>), until a member opens the conversation with them again. A second delivery finds
+/// nothing left to do.
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="room">The shared chat rules.</param>
-internal sealed class ChatOffboarding(OrganizationDbContext db, ChatService room) : IDomainEventHandler<LeftOrganization>
+/// <param name="events">Tells the open pages.</param>
+/// <param name="timeProvider">The clock.</param>
+internal sealed class ChatOffboarding(OrganizationDbContext db, ChatService room, IChatEvents events, TimeProvider timeProvider) : IDomainEventHandler<LeftOrganization>
 {
     /// <inheritdoc />
     public async Task HandleAsync(LeftOrganization domainEvent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
         var person = domainEvent.UserId;
+        await LeaveDirectChatsAsync(person, cancellationToken);
         var chats = await db.Chats
             .Where(c => c.Kind == ChatKind.Group && c.Members.Any(m => m.UserId == person))
             .Select(static c => c.Id)
@@ -45,6 +50,36 @@ internal sealed class ChatOffboarding(OrganizationDbContext db, ChatService room
                     return Task.FromResult<ChatService.ChatChange?>(new ChatService.ChatChange(ChatEvent.MemberLeft, null, [actor]));
                 },
                 cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Takes the person out of their one-to-one chats in the organization.
+    /// </summary>
+    /// <param name="person">The person who left.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task LeaveDirectChatsAsync(Guid person, CancellationToken cancellationToken)
+    {
+        var direct = await db.ChatMembers
+            .Where(m => m.UserId == person && db.Set<Chat>().Any(c => c.Id == m.ChatId && c.Kind == ChatKind.Direct))
+            .ToListAsync(cancellationToken);
+        if (direct.Count == 0)
+        {
+            return;
+        }
+
+        var moment = timeProvider.GetUtcNow();
+        foreach (var member in direct)
+        {
+            member.Leave(moment);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        foreach (var member in direct)
+        {
+            events.ChatRemoved([person], member.ChatId);
+            events.ChatChanged(await room.GetMemberIdsAsync(member.ChatId, cancellationToken), member.ChatId);
         }
     }
 }

@@ -127,6 +127,18 @@ internal sealed class ChatService(
         => exception is DbUpdateConcurrencyException || DatabaseErrors.IsUniqueViolation(exception, SequenceIndex);
 
     /// <summary>
+    /// Refuses new messages in a one-to-one chat whose other person left the organization: it is history only until a
+    /// member opens the conversation with them again.
+    /// </summary>
+    /// <param name="chatId">The chat.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The error, or <see langword="null"/> when messages may be sent.</returns>
+    public async Task<Error?> CheckOpenAsync(Guid chatId, CancellationToken cancellationToken)
+        => await db.Chats.AnyAsync(c => c.Id == chatId && c.Kind == ChatKind.Direct && db.Set<ChatMember>().Count(m => m.ChatId == c.Id) < 2, cancellationToken)
+            ? Error.Validation(Texts.T("Співрозмовник більше не працює в цій організації: розмова лишилась історією."))
+            : null;
+
+    /// <summary>
     /// Selects the active accounts that may use chats (role permissions and individual grants, minus denials).
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>

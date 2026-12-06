@@ -105,9 +105,16 @@ public sealed class User : IdentityUser<Guid>, IAuditable
 
     /// <summary>
     /// Gets the wrong activation codes entered for the account since its last invitation (every code request together):
-    /// past the limit the account gets no codes until an administrator invites it again.
+    /// every time they reach the limit again, the account gets no codes for a pause that grows
+    /// (<see cref="ActivationPausedUntil"/>).
     /// </summary>
     public int ActivationFailures { get; private set; }
+
+    /// <summary>
+    /// Gets until when the account gets no activation codes after too many wrong ones (anyone who knows the address can
+    /// type wrong codes, so this is a pause, never a lock only an administrator lifts).
+    /// </summary>
+    public DateTimeOffset? ActivationPausedUntil { get; private set; }
 
     /// <inheritdoc />
     public DateTimeOffset CreatedAt { get; set; }
@@ -156,12 +163,40 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     public void SetPhoto(Guid photoId) => PhotoId = photoId;
 
     /// <summary>
-    /// Counts a wrong activation code.
+    /// Counts a wrong activation code. Each time the wrong codes reach the limit again the account pauses: the first
+    /// pause, then twice as long each time, at most the longest one.
     /// </summary>
-    public void RecordActivationFailure() => ActivationFailures++;
+    /// <param name="moment">The current moment.</param>
+    /// <param name="limit">The wrong codes that start a pause.</param>
+    /// <param name="firstPause">The first pause.</param>
+    /// <param name="longestPause">The longest pause.</param>
+    /// <returns><see langword="true"/> when this code started a pause.</returns>
+    public bool RecordActivationFailure(DateTimeOffset moment, int limit, TimeSpan firstPause, TimeSpan longestPause)
+    {
+        ActivationFailures++;
+        if (limit <= 0 || ActivationFailures % limit != 0)
+        {
+            return false;
+        }
+
+        var doublings = Math.Min((ActivationFailures / limit) - 1, 20);
+        ActivationPausedUntil = moment + TimeSpan.FromTicks(Math.Min(longestPause.Ticks, firstPause.Ticks << doublings));
+        return true;
+    }
 
     /// <summary>
-    /// Clears the wrong activation codes (a new invitation, a completed activation).
+    /// Tells whether the account gets no activation codes at a moment.
     /// </summary>
-    public void ResetActivationFailures() => ActivationFailures = 0;
+    /// <param name="moment">The moment.</param>
+    /// <returns><see langword="true"/> during a pause.</returns>
+    public bool IsActivationPaused(DateTimeOffset moment) => ActivationPausedUntil > moment;
+
+    /// <summary>
+    /// Clears the wrong activation codes and the pause (a new invitation, a completed activation).
+    /// </summary>
+    public void ResetActivationFailures()
+    {
+        ActivationFailures = 0;
+        ActivationPausedUntil = null;
+    }
 }

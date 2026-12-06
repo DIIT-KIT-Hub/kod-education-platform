@@ -32,8 +32,10 @@ Worker; the server verifies every signature it stores.
 
 - **Anonymous visitor** — reaches only the sign-in, the activation, the client's page and the health words.
 - **Member** — a person with positions in an organization; acts there with the permissions of their positions.
-- **Guest** — a person of another organization admitted as a signer, a chat member or a commenter; at most
-  `documents.view`, `documents.sign`, `chats.use`, `news.view` there, and data rules narrow what they see.
+- **Guest** — a person of another organization a member admitted as a signer or a chat member; at most
+  `documents.view`, `documents.sign`, `chats.use`, `news.view` there, and data rules narrow what they see. A guest
+  admits nobody. A reader who reacts to or comments on the news of the whole cabinet, and a person who left (out of
+  the organization's group and one-to-one chats), keep only `news.view`.
 - **Organization administrator** — administration permissions scoped to the organizations of their positions.
 - **Platform administrator** (`administration.all`) — every permission everywhere; their work in an organization they do
   not belong to is audited twice.
@@ -73,7 +75,7 @@ Worker; the server verifies every signature it stores.
 
 | Threat | Mitigation | Kept by |
 | --- | --- | --- |
-| Password guessing, credential stuffing | 12–128 characters, breached-password check, throttle per address and client with doubling delays, account lockout only after 30 failures an hour, mandatory TOTP 2FA (single-use codes) | `IdentityServiceTests`, `RateLimitTests` |
+| Password guessing, credential stuffing | 12–128 characters, breached-password check, throttle per address and client with doubling delays, account lockout after 30 failures an hour and again on every further one, mandatory TOTP 2FA (single-use codes) | `IdentityServiceTests`, `RateLimitTests` |
 | Account enumeration | same answers, limits and timing for every address (sign-in, activation with a minimum duration) | `AccountActivationTests` |
 | Temporary passwords intercepted | none exist: accounts start without a password and are activated by an e-mailed code bound to the browser (nonce cookie) | `AccountActivationTests`, `ActivationTests` |
 | Stolen tokens (XSS, network) | tokens only in `__Host-` `HttpOnly` `Secure` `SameSite` cookies; ES256 with fixed `typ`/`iss`/`aud`/`kid`; access tokens live 5 minutes; refresh tokens rotate and reuse revokes the family; strict CSP | `JwtTokenTests`, `RefreshTokenRotationTests` |

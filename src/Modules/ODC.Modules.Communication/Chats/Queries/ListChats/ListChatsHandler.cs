@@ -42,10 +42,11 @@ internal sealed class ListChatsHandler(IAcrossOrganizations across, ChatService 
     private static async Task<List<ChatSummaryDto>> ReadAsync(OrganizationDbContext db, Guid me, CancellationToken cancellationToken)
     {
         // A one-to-one chat appears for the other person with its first message, and leaves the list of a person who
-        // deleted it for themselves until a newer message arrives.
+        // deleted it for themselves until a newer message arrives. The query reads people who left the organization on
+        // purpose (the other person of such a chat is still shown), so it leaves out the chats this person left itself.
         var rows = await (
-                from m in db.ChatMembers
-                where m.UserId == me
+                from m in db.ChatMembers.IgnoreQueryFilters()
+                where m.UserId == me && m.LeftAt == null
                 join c in db.Chats on m.ChatId equals c.Id
                 where c.Kind == ChatKind.Group || c.LastSequence > 0 || c.CreatedById == me
                 where c.Kind == ChatKind.Group || m.ClearedSequence == 0 || c.LastSequence > m.ClearedSequence
@@ -58,7 +59,7 @@ internal sealed class ListChatsHandler(IAcrossOrganizations across, ChatService 
                     c.LastSequence,
                     c.LastActivityAt,
                     m.LastReadSequence,
-                    MemberCount = db.Set<ChatMember>().Count(x => x.ChatId == c.Id),
+                    MemberCount = db.Set<ChatMember>().Count(x => x.ChatId == c.Id && x.LeftAt == null),
                     Unread = db.Set<ChatMessage>().Count(x => x.ChatId == c.Id
                         && x.Sequence > m.LastReadSequence
                         && x.AuthorId != me

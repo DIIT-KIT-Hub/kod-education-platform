@@ -15,7 +15,8 @@ namespace ODC.Modules.Communication.Chats.Commands.OpenDirectChat;
 /// <param name="db">The database context.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="room">The shared chat rules.</param>
-internal sealed class OpenDirectChatHandler(OrganizationDbContext db, TimeProvider timeProvider, ChatService room) : IRequestHandler<OpenDirectChatCommand, Result<Guid>>
+/// <param name="events">Tells the open pages of a conversation opened again.</param>
+internal sealed class OpenDirectChatHandler(OrganizationDbContext db, TimeProvider timeProvider, ChatService room, IChatEvents events) : IRequestHandler<OpenDirectChatCommand, Result<Guid>>
 {
     /// <inheritdoc />
     public async Task<Result<Guid>> HandleAsync(OpenDirectChatCommand request, CancellationToken cancellationToken)
@@ -36,7 +37,7 @@ internal sealed class OpenDirectChatHandler(OrganizationDbContext db, TimeProvid
         var existing = await db.Chats.Where(c => c.DirectKey == key).Select(static c => (Guid?)c.Id).FirstOrDefaultAsync(cancellationToken);
         if (existing is { } id)
         {
-            return id;
+            return await ReturnAsync(id, cancellationToken);
         }
 
         if (await room.CheckPeopleAsync([userId], cancellationToken) is { } invalid)
@@ -59,5 +60,38 @@ internal sealed class OpenDirectChatHandler(OrganizationDbContext db, TimeProvid
         }
 
         return chat.Id;
+    }
+
+    /// <summary>
+    /// Opens a one-to-one chat that exists. When one of its people left the organization, the conversation opens again
+    /// only as a new one would: they must be allowed to chat here (a member, or a person of another organization a
+    /// member lets in), so nobody who left brings the history back on their own.
+    /// </summary>
+    /// <param name="chatId">The chat.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The chat, or why it cannot be opened.</returns>
+    private async Task<Result<Guid>> ReturnAsync(Guid chatId, CancellationToken cancellationToken)
+    {
+        var gone = await db.ChatMembers.IgnoreQueryFilters().Where(m => m.ChatId == chatId && m.LeftAt != null).ToListAsync(cancellationToken);
+        if (gone.Count == 0)
+        {
+            return chatId;
+        }
+
+        List<Guid> people = [.. gone.Select(static m => m.UserId)];
+        if (await room.CheckPeopleAsync(people, cancellationToken) is { } invalid)
+        {
+            return invalid;
+        }
+
+        await room.AdmitPeopleAsync(people, cancellationToken);
+        foreach (var member in gone)
+        {
+            member.Return();
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        events.ChatChanged(await room.GetMemberIdsAsync(chatId, cancellationToken), chatId);
+        return chatId;
     }
 }

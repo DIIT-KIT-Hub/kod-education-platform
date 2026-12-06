@@ -70,6 +70,13 @@ public sealed class ChatMember
     public long ClearedSequence { get; private set; }
 
     /// <summary>
+    /// Gets when the person left the organization while in this one-to-one chat (null while they take part). A person
+    /// who left reads and receives nothing of it (a query filter leaves them out everywhere); the other person keeps the
+    /// chat as history and sees them as gone.
+    /// </summary>
+    public DateTimeOffset? LeftAt { get; private set; }
+
+    /// <summary>
     /// Clears the history for this person up to the newest message, which also counts as read.
     /// </summary>
     /// <param name="lastSequence">The number of the newest message of the chat.</param>
@@ -94,6 +101,17 @@ public sealed class ChatMember
         LastReadSequence = sequence;
         return true;
     }
+
+    /// <summary>
+    /// Takes the person out of the chat because they left the organization (their messages stay).
+    /// </summary>
+    /// <param name="moment">When they left.</param>
+    public void Leave(DateTimeOffset moment) => LeftAt ??= moment;
+
+    /// <summary>
+    /// Brings the person back into the chat (a member of the organization opened the conversation again).
+    /// </summary>
+    public void Return() => LeftAt = null;
 
     /// <summary>
     /// Makes the member the owner of the chat.

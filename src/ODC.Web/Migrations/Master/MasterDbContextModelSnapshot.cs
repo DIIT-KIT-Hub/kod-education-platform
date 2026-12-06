@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206094813_InitialCreate";
+    public override string LastMigrationId => "20261206203701_ActivationPause";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1043,6 +1043,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("organization_id");
 
+                b.Property<bool>("Admitted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("admitted");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
@@ -1069,6 +1073,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("ActivationFailures")
                     .HasColumnType("integer")
                     .HasColumnName("activation_failures");
+
+                b.Property<DateTimeOffset?>("ActivationPausedUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("activation_paused_until");
 
                 b.Property<string>("ConcurrencyStamp")
                     .IsConcurrencyToken()

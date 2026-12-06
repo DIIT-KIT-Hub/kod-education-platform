@@ -47,6 +47,11 @@ internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichText
             return ChatService.NotFound();
         }
 
+        if (await room.CheckOpenAsync(chatId, cancellationToken) is { } closed)
+        {
+            return closed;
+        }
+
         // A message resent after a lost answer is already there.
         if (await room.FindSentMessageAsync(chatId, me, message.ClientId, cancellationToken) is { } sent)
         {

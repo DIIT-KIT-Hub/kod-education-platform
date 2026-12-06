@@ -48,6 +48,20 @@ public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeP
             .ToListAsync(cancellationToken));
 
     /// <summary>
+    /// The organizations whose members let a person in as a guest (a document to sign, a chat): only there does the
+    /// person get a guest's powers.
+    /// </summary>
+    /// <param name="userId">The person.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The organization identifiers.</returns>
+    public Task<List<Guid>> GetAdmissionsAsync(Guid userId, CancellationToken cancellationToken)
+        => cache.GetAsync($"admissions:{userId}", () => master.Participations
+            .AsNoTracking()
+            .Where(p => p.UserId == userId && p.Admitted)
+            .Select(static p => p.OrganizationId)
+            .ToListAsync(cancellationToken));
+
+    /// <summary>
     /// Records who works in an organization after their positions there changed: a person with a position is a member,
     /// a person without one is not. A concurrent request that wrote the same membership (or removed it) is no failure:
     /// the memberships are read again and the change is tried again.
@@ -104,14 +118,16 @@ public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeP
     }
 
     /// <summary>
-    /// Records that people take part in an organization as guests (once; another request recording the same is no
-    /// failure).
+    /// Records that people take part in an organization as guests let in by its members, or as readers of its news
+    /// (once; another request recording the same is no failure). An admission makes a reader a guest; a reader's record
+    /// never takes an admission away.
     /// </summary>
     /// <param name="organizationId">The organization.</param>
     /// <param name="userIds">The people.</param>
+    /// <param name="admitted">Whether a member of the organization let them in.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    public async Task ParticipateAsync(Guid organizationId, IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+    public async Task ParticipateAsync(Guid organizationId, IReadOnlyCollection<Guid> userIds, bool admitted, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(userIds);
         var ids = userIds.Distinct().ToList();
@@ -122,16 +138,22 @@ public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeP
 
         for (var attempt = 1; ; attempt++)
         {
-            var known = await master.Participations.Where(p => p.OrganizationId == organizationId && ids.Contains(p.UserId)).Select(static p => p.UserId).ToListAsync(cancellationToken);
-            if (known.Count == ids.Count)
+            var known = await master.Participations.Where(p => p.OrganizationId == organizationId && ids.Contains(p.UserId)).ToListAsync(cancellationToken);
+            var readers = admitted ? known.Where(static p => !p.Admitted).ToList() : [];
+            if (known.Count == ids.Count && readers.Count == 0)
             {
                 return;
             }
 
             var now = timeProvider.GetUtcNow();
-            foreach (var id in ids.Except(known))
+            foreach (var id in ids.Except(known.Select(static p => p.UserId)))
             {
-                master.Participations.Add(new Participation(id, organizationId, now));
+                master.Participations.Add(new Participation(id, organizationId, now, admitted));
+            }
+
+            foreach (var reader in readers)
+            {
+                reader.Admit();
             }
 
             try

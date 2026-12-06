@@ -51,6 +51,11 @@ internal sealed class ForwardChatMessagesHandler(OrganizationDbContext db, IChat
             return ChatService.NotFound();
         }
 
+        if (await room.CheckOpenAsync(chatId, cancellationToken) is { } closed)
+        {
+            return closed;
+        }
+
         var originals = await db.ChatMessages
             .AsNoTracking()
             .Include(static m => m.Attachments)

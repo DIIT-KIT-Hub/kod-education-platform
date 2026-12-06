@@ -70,7 +70,13 @@ export function Conversation({ chatId }: ConversationProps) {
     const chat = details.data;
     const others = chat.members.filter((m) => m.user.id !== me);
     const title = chatTitle({ ...chat, members: chat.members.map((m) => m.user), memberCount: chat.members.length }, me);
-    const subtitle = chat.kind === "Direct" ? (others[0]?.position ?? "") : t`Учасників: ${chat.members.length}`;
+    // A one-to-one chat with a person who left the organization stays as history: nothing more can be sent.
+    const peerLeft = chat.kind === "Direct" && others[0]?.hasLeft === true;
+    const subtitle = peerLeft
+        ? t`Більше не працює в цій організації`
+        : chat.kind === "Direct"
+          ? (others[0]?.position ?? "")
+          : t`Учасників: ${chat.members.length}`;
     const myRead = chat.members.find((m) => m.user.id === me)?.lastReadSequence ?? 0;
     const peerRead = chat.kind === "Direct" ? (others[0]?.lastReadSequence ?? 0) : 0;
 
@@ -127,7 +133,13 @@ export function Conversation({ chatId }: ConversationProps) {
             <p className={styles.typing} aria-live="polite">
                 {typingText}
             </p>
-            <Composer chatId={chatId} />
+            {peerLeft ? (
+                <p className={styles.closed}>
+                    {t`Співрозмовник більше не працює в цій організації. Листування лишається для вас історією.`}
+                </p>
+            ) : (
+                <Composer chatId={chatId} />
+            )}
 
             {membersOpen && <MembersDialog open onClose={() => setMembersOpen(false)} chat={chat} me={me} />}
         </div>

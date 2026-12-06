@@ -226,8 +226,8 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
         await master.SaveChangesAsync(Token);
         var guest = account.Id;
 
-        await memberships.ParticipateAsync(organization.Id, [guest, guest], Token);
-        await memberships.ParticipateAsync(organization.Id, [guest], Token);
+        await memberships.ParticipateAsync(organization.Id, [guest, guest], admitted: true, Token);
+        await memberships.ParticipateAsync(organization.Id, [guest], admitted: true, Token);
 
         Assert.Equal([organization.Id], await memberships.GetParticipationsAsync(guest, Token));
     }

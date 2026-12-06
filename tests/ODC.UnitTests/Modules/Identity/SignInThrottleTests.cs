@@ -65,6 +65,30 @@ public sealed class SignInThrottleTests
         Assert.True(throttle.RecordPasswordFailure("user@example.com", "10.1.0.1"));
     }
 
+    [Fact]
+    public void Every_failure_past_the_lock_threshold_locks_the_account_again_while_the_guessing_goes_on()
+    {
+        var throttle = new SignInThrottle(_clock);
+        for (var i = 1; i <= SignInThrottle.AccountLockThreshold; i++)
+        {
+            throttle.RecordPasswordFailure("user@example.com", $"10.0.{i / 256}.{i % 256}");
+        }
+
+        // The lockout ends; the next wrong passwords from new sources lock again, and the hour starts again with each.
+        for (var i = 0; i < 5; i++)
+        {
+            _clock.Advance(SignInThrottle.AccountLockout);
+            Assert.True(throttle.RecordPasswordFailure("user@example.com", $"10.2.0.{i}"));
+        }
+
+        _clock.Advance(TimeSpan.FromMinutes(59));
+        Assert.True(throttle.RecordPasswordFailure("user@example.com", "10.3.0.1"));
+
+        // An hour without a failure: counting starts over.
+        _clock.Advance(TimeSpan.FromHours(1) + TimeSpan.FromSeconds(1));
+        Assert.False(throttle.RecordPasswordFailure("user@example.com", "10.4.0.1"));
+    }
+
     /// <summary>
     /// A clock the test moves by hand.
     /// </summary>

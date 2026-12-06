@@ -128,6 +128,48 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
     }
 
     [Fact]
+    public async Task An_invitation_ends_the_pause_of_an_account_whose_codes_were_guessed()
+    {
+        var now = DateTimeOffset.UtcNow;
+        for (var i = 0; i < 15; i++)
+        {
+            _world.EmployeeA.RecordActivationFailure(now, 15, TimeSpan.FromMinutes(15), TimeSpan.FromHours(24));
+        }
+
+        _world.Master.SaveChanges();
+        Assert.True(_world.EmployeeA.IsActivationPaused(now));
+
+        Assert.True((await As(_world.HrA).SendAsync(new SendUserInvitationCommand(_world.EmployeeA.Id))).IsSuccess);
+
+        _world.Master.Entry(_world.EmployeeA).Reload();
+        Assert.Equal(0, _world.EmployeeA.ActivationFailures);
+        Assert.False(_world.EmployeeA.IsActivationPaused(now));
+        Assert.Contains($"Update {_world.EmployeeA.Email}", _identity.Calls);
+        Assert.Single(_world.Emails.Sent);
+    }
+
+    [Fact]
+    public void Every_round_of_wrong_activation_codes_pauses_the_account_twice_as_long_up_to_a_day()
+    {
+        var user = new User("rounds@example.com", "Тест", "Тест", null);
+        var now = DateTimeOffset.UnixEpoch;
+        var pauses = new List<TimeSpan>();
+        for (var i = 1; i <= 15 * 10; i++)
+        {
+            if (user.RecordActivationFailure(now, 15, TimeSpan.FromMinutes(15), TimeSpan.FromHours(24)))
+            {
+                pauses.Add(user.ActivationPausedUntil!.Value - now);
+            }
+        }
+
+        Assert.Equal(
+            [TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(30), TimeSpan.FromHours(1), TimeSpan.FromHours(2), TimeSpan.FromHours(4), TimeSpan.FromHours(8), TimeSpan.FromHours(16), TimeSpan.FromHours(24), TimeSpan.FromHours(24), TimeSpan.FromHours(24)],
+            pauses);
+        user.ResetActivationFailures();
+        Assert.False(user.IsActivationPaused(now));
+    }
+
+    [Fact]
     public async Task No_invitation_for_an_account_that_already_has_a_password_or_is_blocked()
     {
         _world.EmployeeA.PasswordHash = "hash";

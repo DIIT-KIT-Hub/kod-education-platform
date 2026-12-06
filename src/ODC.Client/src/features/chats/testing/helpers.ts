@@ -101,7 +101,7 @@ export function makeSummary(overrides: Partial<Schemas["ChatSummaryDto"]> = {}):
  * @returns The member.
  */
 export function makeMember(user: Schemas["UserRefDto"], overrides: Partial<Schemas["ChatMemberDto"]> = {}): Schemas["ChatMemberDto"] {
-    return { user, role: "Member", position: null, lastReadSequence: 0, isActive: true, ...overrides };
+    return { user, role: "Member", position: null, lastReadSequence: 0, isActive: true, hasLeft: false, ...overrides };
 }
 
 /**

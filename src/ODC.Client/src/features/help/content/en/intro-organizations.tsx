@@ -86,8 +86,10 @@ export function Content() {
                 whole e-mail address (a part of the address or the name finds nobody, so the staff of another organization cannot be listed)
                 and shows their organization instead of the position. They work with the document or the chat as a guest (see “
                 <Ref to="documents-route">Signing route</Ref>”, “<Ref to="chats-start">Chat list and a new chat</Ref>”). A guest sees only
-                what they were brought into and the news of the whole cabinet. A person who loses their last position in an organization
-                leaves its group chats.
+                what they were brought into and the news of the whole cabinet; a guest cannot bring anyone else in. A reaction or a comment
+                under another organization's news does not make anyone a guest. A person who loses their last position in an organization
+                leaves its group chats, and their one-to-one chats stay with the other people as history where nothing more can be sent,
+                until an employee starts the conversation again.
             </Note>
         </>
     );

@@ -43,6 +43,10 @@ internal sealed class ChatConfiguration :
         builder.HasKey(static m => new { m.ChatId, m.UserId });
         builder.HasIndex(static m => m.UserId);
 
+        // A person who left the organization is out of their one-to-one chats there: every query leaves them out, so no
+        // check can forget it. The pages that show the other person of such a chat read them on purpose.
+        builder.HasQueryFilter(static m => m.LeftAt == null);
+
         builder.HasOne(static m => m.User)
             .WithMany()
             .HasForeignKey(static m => m.UserId)

@@ -171,6 +171,37 @@ public sealed class ChatTests : IClassFixture<PostgresDatabase>, IDisposable
     }
 
     [Fact]
+    public async Task A_person_who_leaves_the_organization_loses_its_direct_chats_which_stay_history_for_the_other()
+    {
+        var leaving = _world.AddPerson("leaving.direct@example.com", (_world.AHr, _world.Employee, true));
+        _world.WorksElsewhere(leaving, _world.A.Id);
+        var colleague = _world.As(_world.EmployeeA).Chats;
+        var chat = (await colleague.OpenDirectAsync(leaving.Id, CancellationToken.None)).Ok();
+        (await colleague.SendAsync(chat, Text("Привіт"), CancellationToken.None)).Ok();
+        (await _world.As(leaving).Chats.SendAsync(chat, Text("Вітаю"), CancellationToken.None)).Ok();
+
+        var removed = await _world.As(_world.Admin).SendAsync(new UpdateUserCommand(leaving.Id, new UserFormDto(leaving.Email!, leaving.LastName, leaving.FirstName, leaving.MiddleName, leaving.PhoneNumber, [], [], [])));
+        Assert.True(removed.IsSuccess);
+
+        // The colleague keeps the conversation and sees the other person as gone; nothing more can be sent there, and
+        // nothing reaches the person who left.
+        var details = (await colleague.GetAsync(chat, CancellationToken.None)).Ok();
+        Assert.True(Assert.Single(details.Members, m => m.User.Id == leaving.Id).HasLeft);
+        Assert.Contains(await colleague.ListAsync(CancellationToken.None), c => c.Id == chat);
+        Assert.Equal(2, (await colleague.GetMessagesAsync(chat, null, null, 50, CancellationToken.None)).Ok().Messages.Count);
+        Assert.Equal([_world.EmployeeA.Id], await colleague.GetMemberIdsAsync(chat, CancellationToken.None));
+        Assert.Equal(ErrorType.Validation, (await colleague.SendAsync(chat, Text("Ви тут?"), CancellationToken.None)).Failure());
+
+        // The person who left reads nothing of it, even with the permission to chat, and does not open it again alone.
+        var gone = _world.As(leaving, ["chats.use"]).Chats;
+        Assert.Equal(ErrorType.NotFound, (await gone.GetAsync(chat, CancellationToken.None)).Failure());
+        Assert.Equal(ErrorType.NotFound, (await gone.GetMessagesAsync(chat, null, null, 50, CancellationToken.None)).Failure());
+        Assert.DoesNotContain(await gone.ListAsync(CancellationToken.None), c => c.Id == chat);
+        Assert.False((await gone.OpenDirectAsync(_world.EmployeeA.Id, CancellationToken.None)).IsSuccess);
+        Assert.Contains(_world.ChatEvents.Removed, e => e.ChatId == chat && e.Recipients.Contains(leaving.Id));
+    }
+
+    [Fact]
     public async Task People_without_chats_cannot_be_found_or_added()
     {
         var a = _world.As(_world.EmployeeA).Chats;

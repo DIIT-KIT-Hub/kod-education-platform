@@ -1,10 +1,13 @@
 using System.Net;
 using System.Text.Json;
+using ODC.Modules.Communication.Chats.Commands.CreateGroupChat;
 using ODC.Modules.Communication.Chats.Commands.OpenDirectChat;
 using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Queries.ListChats;
 using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Media.Commands.UploadNewsImage;
+using ODC.Modules.Communication.News.Discussion.Dtos;
+using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Documents.Home.Queries.GetDashboard;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
@@ -128,6 +131,43 @@ public sealed class CrossOrganizationTests(OdcApplication app)
             using var response = await fundHr.GetAsync(path);
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         }
+    }
+
+    [Fact]
+    public async Task A_reaction_or_a_comment_under_a_news_of_the_whole_cabinet_gives_no_part_in_the_organization()
+    {
+        // The fund's HR manager reads the first organization's news of the whole cabinet, likes it and comments on it.
+        using var fundHr = await app.Accounts.SignInAsync(Demo.FundHr);
+        var article = await fundHr.GetAsync<NewsArticleDto>("/o/ORG/api/v1/news/zapusk-kabinetu-orhanizatsiinykh-dokumentiv");
+        using var liked = await fundHr.PostAsync($"/o/ORG/api/v1/news/{article.Id}/reactions/Like", null);
+        await ApiClient.ExpectAsync(liked, HttpStatusCode.OK, HttpStatusCode.NoContent);
+        using var commented = await fundHr.PostAsync($"/o/ORG/api/v1/news/{article.Id}/comments", new CommentRequestDto("Чудова новина"));
+        await ApiClient.ExpectAsync(commented, HttpStatusCode.OK, HttpStatusCode.Created);
+
+        // They are known there as a reader, never as a participant: no documents, chats or people of the organization.
+        foreach (var path in new[] { "/o/ORG/api/v1/documents", "/o/ORG/api/v1/chats", "/o/ORG/api/v1/chats/people?term=engineer%40odc.local" })
+        {
+            using var response = await fundHr.GetAsync(path);
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task A_guest_lets_nobody_of_another_organization_in()
+    {
+        // The engineer lets the fund's project coordinator into a chat of the first organization: a guest there.
+        using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        using var fundEmployee = await app.Accounts.SignInAsync(Demo.FundEmployee);
+        using var fundHead = await app.Accounts.SignInAsync(Demo.FundHead);
+        await engineer.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(fundEmployee.Context!.User!.Id));
+
+        // The guest neither finds nor brings in a third person of another organization.
+        var found = await fundEmployee.GetAsync<List<UserLookupItemDto>>($"/o/ORG/api/v1/chats/people?term={Uri.EscapeDataString(Demo.FundHead)}");
+        Assert.DoesNotContain(found, p => p.Id == fundHead.Context!.User!.Id);
+        using var group = await fundEmployee.PostAsync("/o/ORG/api/v1/chats", new CreateGroupChatRequestDto("Фонд", [fundHead.Context!.User!.Id]));
+        Assert.Equal(HttpStatusCode.BadRequest, group.StatusCode);
+        using var direct = await fundEmployee.PostAsync("/o/ORG/api/v1/chats/direct", new OpenDirectChatRequestDto(fundHead.Context!.User!.Id));
+        Assert.Equal(HttpStatusCode.BadRequest, direct.StatusCode);
     }
 
     [Fact]

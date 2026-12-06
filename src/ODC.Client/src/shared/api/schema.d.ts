@@ -5139,6 +5139,8 @@ export interface components {
             lastReadSequence: number;
             /** @description Whether the account is active (a blocked person still reads nothing). */
             isActive: boolean;
+            /** @description Whether the person left the organization: a one-to-one chat with them is history only. */
+            hasLeft: boolean;
         };
         /**
          * @description The role of a member in a group chat.

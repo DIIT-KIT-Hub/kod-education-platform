@@ -28,10 +28,21 @@ public sealed class ActivationOptions
     public int MaxFailedAttempts { get; set; } = 5;
 
     /// <summary>
-    /// Gets or sets the most wrong codes of one account over all its code requests until an administrator invites it
-    /// again: with six digits a guess then succeeds with a chance of about 1.5·10⁻⁵ per invitation.
+    /// Gets or sets the wrong codes of one account over all its code requests that pause it
+    /// (<see cref="FirstAccountPause"/>, growing): with six digits a guess succeeds with a chance of about 1.5·10⁻⁵ per
+    /// pause, and a stranger who types wrong codes only delays the owner.
     /// </summary>
     public int MaxFailedAttemptsPerAccount { get; set; } = 15;
+
+    /// <summary>
+    /// Gets or sets the first pause of an account whose codes were guessed too often (twice as long each time).
+    /// </summary>
+    public TimeSpan FirstAccountPause { get; set; } = TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// Gets or sets the longest pause of an account whose codes were guessed too often.
+    /// </summary>
+    public TimeSpan LongestAccountPause { get; set; } = TimeSpan.FromHours(24);
 
     /// <summary>
     /// Gets or sets the pause between two codes for one address.
