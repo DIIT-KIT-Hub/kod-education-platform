@@ -42,6 +42,25 @@ onUnauthorized(() => {
         });
 });
 
+/**
+ * The key in session storage of the moment the page last reloaded for a newer build.
+ */
+const reloadedKey = "odc:reloaded-for-build";
+
+// A new build renames its files: a page opened before it fails to load a page chunk it has not loaded yet. Vite reports
+// it as "vite:preloadError"; the page reloads once to get the current build (not again within a minute, so a chunk that
+// is really missing shows the route's error page instead of reloading forever).
+window.addEventListener("vite:preloadError", (event) => {
+    const last = Number(sessionStorage.getItem(reloadedKey) ?? 0);
+    if (Date.now() - last < 60_000) {
+        return;
+    }
+
+    event.preventDefault();
+    sessionStorage.setItem(reloadedKey, String(Date.now()));
+    window.location.reload();
+});
+
 const container = document.getElementById("root");
 if (!container) {
     throw new Error("The page has no #root element.");

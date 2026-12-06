@@ -2958,6 +2958,10 @@ msgstr "Couldn't load the signing library."
 msgid "Не вдалося завантажити дані. Спробуйте ще раз."
 msgstr "Could not load the data. Please try again."
 
+#: src/shared/signing/client.ts
+msgid "Не вдалося завантажити модуль підпису: кабінет міг оновитися. Перезавантажте сторінку."
+msgstr "Couldn't load the signing module: the cabinet may have been updated. Reload the page."
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не вдалося завантажити останню підписану версію документа."
 msgstr "Could not download the latest signed version of the document."

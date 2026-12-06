@@ -171,7 +171,17 @@ export class SigningClient {
             this.worker.onmessage = (event: MessageEvent<WorkerReply>) => this.receive(event.data);
             this.worker.onerror = (event) => {
                 event.preventDefault();
-                this.failAll(new SigningError(-1, i18n._(msg`Не вдалося завантажити бібліотеку підпису.`)));
+                // A script that could not be fetched raises a plain event without a message: mostly a page opened before
+                // the cabinet was updated (a new build renames the worker's file), so a reload is what helps.
+                const notFetched = !("message" in event) || !event.message;
+                this.failAll(
+                    new SigningError(
+                        -1,
+                        notFetched
+                            ? i18n._(msg`Не вдалося завантажити модуль підпису: кабінет міг оновитися. Перезавантажте сторінку.`)
+                            : i18n._(msg`Не вдалося завантажити бібліотеку підпису.`),
+                    ),
+                );
             };
             const absolute = (path: string) => new URL(path, window.location.origin).href;
             this.ready = this.call<{ providers: string[] }>("init", {

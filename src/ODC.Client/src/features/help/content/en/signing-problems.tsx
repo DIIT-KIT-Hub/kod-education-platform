@@ -57,7 +57,11 @@ export function Content() {
                         <td>Reduce the file size (for example, compress the PDF) or split it into parts.</td>
                     </tr>
                     <tr>
-                        <td>Could not load the signing library.</td>
+                        <td>Couldn't load the signing module: the cabinet may have been updated. Reload the page.</td>
+                        <td>The page was opened before the cabinet was updated. Reload it (F5) and start signing again.</td>
+                    </tr>
+                    <tr>
+                        <td>Couldn't load the signing library.</td>
                         <td>Refresh the page. The library is several megabytes in size and loads when the signing panel opens.</td>
                     </tr>
                     <tr>

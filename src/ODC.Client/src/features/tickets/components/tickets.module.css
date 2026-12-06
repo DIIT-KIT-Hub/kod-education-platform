@@ -19,6 +19,12 @@
     max-width: 100%;
 }
 
+/* The compact select fills its filter, so the toolbar ends where the page header does. */
+.toolbar .filter > button {
+    width: 100%;
+    min-width: 0;
+}
+
 .filters {
     margin-bottom: var(--ds-space-4);
 }

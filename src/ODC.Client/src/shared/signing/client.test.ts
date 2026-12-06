@@ -33,7 +33,7 @@ class FakeWorker {
     onmessage: ((event: MessageEvent) => void) | null = null;
 
     /** The page's error handler. */
-    onerror: ((event: { preventDefault: () => void }) => void) | null = null;
+    onerror: ((event: { preventDefault: () => void; message?: string }) => void) | null = null;
 
     /**
      * Starts the worker.
@@ -223,11 +223,20 @@ describe("SigningClient", () => {
         expect(second).not.toBe(first);
     });
 
-    it("fails every waiting call when the worker cannot load or the page lets it go", async () => {
+    it("asks for a reload when the worker's script cannot be fetched (a page older than the cabinet)", async () => {
         const client = new SigningClient();
         const ready = client.init();
         const preventDefault = vi.fn();
         worker().onerror?.({ preventDefault });
+        await expect(ready).rejects.toThrow("Не вдалося завантажити модуль підпису: кабінет міг оновитися. Перезавантажте сторінку.");
+        expect(preventDefault).toHaveBeenCalledOnce();
+    });
+
+    it("fails every waiting call when the worker cannot load or the page lets it go", async () => {
+        const client = new SigningClient();
+        const ready = client.init();
+        const preventDefault = vi.fn();
+        worker().onerror?.({ preventDefault, message: "Uncaught RangeError: Out of memory" });
         await expect(ready).rejects.toThrow("Не вдалося завантажити бібліотеку підпису.");
         expect(preventDefault).toHaveBeenCalledOnce();
 
