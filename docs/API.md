@@ -1,0 +1,231 @@
+# REST API КОД
+
+Правила REST API та всі адреси сервера. Як побудовано обробку запитів — [ARCHITECTURE.md](ARCHITECTURE.md).
+
+Базовий шлях `/api/v1`, JSON, enum як рядки, помилки у форматі RFC 9457 (`application/problem+json`). Автентифікація — JWT у cookie, які видає вхід (запит із простроченим access-токеном отримує нову пару автоматично; без входу — `401`). Для змінюючих запитів потрібен заголовок `X-CSRF-TOKEN`. У Development документація доступна на `/scalar` (OpenAPI — `/openapi/v1.json`).
+
+Запит до іншої організації — з префіксом її коду: `/o/{code}/api/v1/…` (наприклад, `/o/fund/api/v1/documents`); без префікса — перша організація користувача. Ідентифікатор з іншої організації відповідає `404`.
+
+Таблицю нижче генерує тест `ApiReferenceTests` з кінцевих точок застосунку, тож вона не розходиться з кодом; після зміни API перепишіть її: `ODC_UPDATE_DOCS=1 dotnet test tests/ODC.UnitTests -c Lead --no-build -- --filter-class ODC.UnitTests.Architecture.ApiReferenceTests`. Позначка «без входу» — метод доступний і без входу.
+
+<!-- api-table:start -->
+
+## Вхід і сесія
+
+| Адреса | Методи |
+| --- | --- |
+| `/auth/context` | `GET` (без входу) |
+| `/auth/language` | `PUT` (без входу) |
+| `/auth/login` | `POST` (без входу) |
+| `/auth/login/authenticator` | `GET` (без входу), `POST` (без входу) |
+| `/auth/login/pending` | `GET` (без входу) |
+| `/auth/login/recovery` | `POST` (без входу) |
+| `/auth/login/two-factor` | `POST` (без входу) |
+| `/auth/logout` | `POST` (без входу) |
+| `/auth/password` | `POST` |
+
+## Активація облікового запису
+
+| Адреса | Методи |
+| --- | --- |
+| `/auth/activation` | `GET` (без входу), `POST` (без входу), `DELETE` (без входу) |
+| `/auth/activation/code` | `POST` (без входу) |
+| `/auth/activation/password` | `POST` (без входу) |
+
+## Головна
+
+| Адреса | Методи |
+| --- | --- |
+| `/dashboard` | `GET` |
+
+## Документи
+
+| Адреса | Методи |
+| --- | --- |
+| `/documents` | `GET`, `POST` |
+| `/documents/author-units` | `GET` |
+| `/documents/signers` | `GET` |
+| `/documents/{id}` | `GET`, `PUT`, `DELETE` |
+| `/documents/{id}/annulled-signatures/{signatureId}/document` | `GET` |
+| `/documents/{id}/annulled-signatures/{signatureId}/file` | `GET` |
+| `/documents/{id}/edit` | `GET` |
+| `/documents/{id}/file` | `GET` |
+| `/documents/{id}/rejections` | `POST` |
+| `/documents/{id}/signatures` | `GET`, `POST` |
+| `/documents/{id}/signatures/{signatureId}/file` | `GET` |
+| `/documents/{id}/signing-session` | `POST`, `DELETE` |
+| `/documents/{id}/status` | `PUT` |
+
+## Підпис
+
+| Адреса | Методи |
+| --- | --- |
+| `/eusign/certificates` | `GET` |
+| `/eusign/providers` | `GET` |
+| `/eusign/proxy` | `GET`, `POST` |
+| `/signing/journal` | `POST` |
+
+## Новини
+
+| Адреса | Методи |
+| --- | --- |
+| `/news` | `GET`, `POST` |
+| `/news/organizations` | `GET` |
+| `/news/{id}` | `GET`, `PUT`, `DELETE` |
+| `/news/{id}/cover` | `PUT` |
+| `/news/{slug}` | `GET` |
+
+## Обговорення новин
+
+| Адреса | Методи |
+| --- | --- |
+| `/news/{articleId}/comments` | `POST` |
+| `/news/{articleId}/comments/{commentId}` | `PUT`, `DELETE` |
+| `/news/{articleId}/comments/{commentId}/reactions/{kind}` | `POST` |
+| `/news/{articleId}/discussion` | `GET` |
+| `/news/{articleId}/reactions/{kind}` | `POST` |
+
+## Зображення
+
+| Адреса | Методи |
+| --- | --- |
+| `/media` | `POST` |
+
+## Чати
+
+| Адреса | Методи |
+| --- | --- |
+| `/chats` | `GET`, `POST` |
+| `/chats/direct` | `POST` |
+| `/chats/people` | `GET` |
+| `/chats/{id}` | `GET`, `DELETE` |
+| `/chats/{id}/attachments/{attachmentId}` | `GET` |
+| `/chats/{id}/attachments/{attachmentId}/thumb` | `GET` |
+| `/chats/{id}/clear` | `POST` |
+| `/chats/{id}/forward` | `POST` |
+| `/chats/{id}/members` | `POST` |
+| `/chats/{id}/members/{userId}` | `DELETE` |
+| `/chats/{id}/messages` | `GET`, `POST` |
+| `/chats/{id}/messages/{messageId}` | `PUT`, `DELETE` |
+| `/chats/{id}/messages/{messageId}/hide` | `POST` |
+| `/chats/{id}/messages/{messageId}/reactions/{kind}` | `POST` |
+| `/chats/{id}/read` | `PUT` |
+| `/chats/{id}/title` | `PUT` |
+
+## Звернення
+
+| Адреса | Методи |
+| --- | --- |
+| `/tickets` | `GET`, `POST` |
+| `/tickets/handlers` | `GET` |
+| `/tickets/mine` | `GET` |
+| `/tickets/{id}` | `GET` |
+| `/tickets/{id}/assignee` | `PUT` |
+| `/tickets/{id}/attachments/{attachmentId}` | `GET` |
+| `/tickets/{id}/attachments/{attachmentId}/thumb` | `GET` |
+| `/tickets/{id}/classification` | `PUT` |
+| `/tickets/{id}/messages` | `POST` |
+| `/tickets/{id}/status` | `PUT` |
+
+## Сповіщення
+
+| Адреса | Методи |
+| --- | --- |
+| `/notifications` | `GET` |
+| `/notifications/read` | `PUT`, `DELETE` |
+| `/notifications/unread-count` | `GET` |
+| `/notifications/{id}` | `DELETE` |
+| `/notifications/{id}/read` | `PUT` |
+
+## Структура
+
+| Адреса | Методи |
+| --- | --- |
+| `/organization-units` | `GET`, `POST` |
+| `/organization-units/list` | `GET` |
+| `/organization-units/options` | `GET` |
+| `/organization-units/{id}` | `GET`, `PUT` |
+| `/organization-units/{id}/staff` | `GET` |
+
+## Типи підрозділів
+
+| Адреса | Методи |
+| --- | --- |
+| `/unit-types` | `GET`, `POST` |
+| `/unit-types/{id}` | `GET`, `PUT`, `DELETE` |
+
+## Організації
+
+| Адреса | Методи |
+| --- | --- |
+| `/organizations` | `GET` |
+| `/organizations/{code}` | `GET` |
+| `/organizations/{id}` | `DELETE` |
+| `/organizations/{id}/resume` | `POST` |
+| `/organizations/{id}/rotate-passwords` | `POST` |
+| `/organizations/{id}/suspend` | `POST` |
+
+## Користувачі
+
+| Адреса | Методи |
+| --- | --- |
+| `/users` | `GET`, `POST` |
+| `/users/roles` | `GET` |
+| `/users/units` | `GET` |
+| `/users/{id}` | `GET`, `PUT` |
+| `/users/{id}/authenticator` | `DELETE` |
+| `/users/{id}/invitations` | `POST` |
+| `/users/{id}/password-resets` | `POST` |
+| `/users/{id}/sessions` | `DELETE` |
+| `/users/{id}/status` | `PUT` |
+
+## Імпорт користувачів
+
+| Адреса | Методи |
+| --- | --- |
+| `/user-imports` | `POST` |
+| `/user-imports/roles` | `GET` |
+| `/user-imports/template` | `GET` |
+
+## Експорт користувачів
+
+| Адреса | Методи |
+| --- | --- |
+| `/user-exports` | `GET` |
+
+## Ролі
+
+| Адреса | Методи |
+| --- | --- |
+| `/roles` | `GET`, `POST` |
+| `/roles/{id}` | `GET`, `PUT`, `DELETE` |
+
+## Дозволи
+
+| Адреса | Методи |
+| --- | --- |
+| `/permissions` | `GET` |
+| `/permissions/system-roles` | `GET` |
+
+## Профіль
+
+| Адреса | Методи |
+| --- | --- |
+| `/profile` | `GET`, `PATCH` |
+| `/profile/photo` | `PUT` |
+| `/profile/recovery-codes` | `POST` |
+| `/profile/sign-out-everywhere` | `POST` |
+
+## Журнал аудиту
+
+| Адреса | Методи |
+| --- | --- |
+| `/audit-entries` | `GET` |
+
+<!-- api-table:end -->
+
+Поза таблицею:
+
+- `/api/v1/live` — SignalR-хаб: повідомлення чатів (`ChatMessageAdded`, `ChatMessageChanged`, `ChatChanged`, `ChatRemoved`, `ChatRead`, `ChatTyping`) і сповіщення (`NotificationReceived`, `NotificationsChanged`); змінюється все лише через REST, з хаба — тільки `Typing`.
+- `/media/{id}`, `/media/{id}/thumb` — зображення (AVIF) для тих, хто увійшов, з кешуванням на рік.
+- `/health/live`, `/health/ready` — стан застосунку для балансувальника й моніторингу (без входу, лише слово стану).

@@ -408,8 +408,8 @@ msgid "База не оновлена"
 msgstr "Database not up to date"
 
 #: src/features/admin/pages/OrganizationPage.tsx
-msgid "База організації не оновлена до поточної схеми, тому організація не відповідає на запити. Перезапустіть сервер або виконайте команду migrate (README, «Бази організацій: обслуговування»)."
-msgstr "The organization's database has not been updated to the current schema, so the organization answers no requests. Restart the server or run the migrate command (README, “Organization databases: maintenance”)."
+msgid "База організації не оновлена до поточної схеми, тому організація не відповідає на запити. Перезапустіть сервер або виконайте команду migrate (docs/ORGANIZATION-DATABASES.md)."
+msgstr "The organization's database has not been updated to the current schema, so the organization answers no requests. Restart the server or run the migrate command (docs/ORGANIZATION-DATABASES.md)."
 
 #: src/features/admin/pages/AdminPage.tsx
 msgid "Бази організацій: стан, призупинення, видалення, паролі."

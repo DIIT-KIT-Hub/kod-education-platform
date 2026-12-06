@@ -2,7 +2,7 @@
 
 Thank you for improving the cabinet. This guide covers the workflow; the code itself is described in `CLAUDE.md`
 (the whole picture, commands, security invariants) and in the `CLAUDE.md` of each project — read the one of the
-project you change. User and operator documentation is `README.md` (Ukrainian). Security reports do not go here: see
+project you change. User and operator documentation is `README.md` and `docs/` (Ukrainian). Security reports do not go here: see
 [`SECURITY.md`](SECURITY.md).
 
 ## Prerequisites
@@ -50,12 +50,12 @@ cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test && pnpm build
   run `dotnet ef database update`.
 - A new endpoint: name its permission (`[RequirePermission]` / `[NoPermission]`), keep the antiforgery token for
   state-changing methods, add it to `IsolationMatrixTests` if it takes an identifier, and regenerate the REST API table
-  of `README.md` (`ODC_UPDATE_DOCS=1 dotnet test tests/ODC.UnitTests -c Release --no-build -- --filter-class
+  of `docs/API.md` (`ODC_UPDATE_DOCS=1 dotnet test tests/ODC.UnitTests -c Release --no-build -- --filter-class
   ODC.UnitTests.Architecture.ApiReferenceTests`).
 - The server is a modular monolith (`docs/ARCHITECTURE.md`): a new dependency between modules is a `ProjectReference` to
   the other module's `Contracts` and a decision (an arrow in `docs/ARCHITECTURE.md`); side effects in other modules go
   through integration events (the outbox). A decision that changes the architecture gets an ADR in `docs/adr/`.
-- Update the docs your change makes wrong: `README.md`, the `CLAUDE.md` files, the user manual in the client,
+- Update the docs your change makes wrong: `README.md`, `docs/`, the `CLAUDE.md` files, the user manual in the client,
   `docs/threat-model.md` when an asset, an entry point or a trust boundary changes.
 - Dependencies: keep them on the newest version once it is three days old; commit `packages.lock.json` and
   `pnpm-lock.yaml`.

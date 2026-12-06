@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Routing;
 namespace ODC.UnitTests.Architecture;
 
 /// <summary>
-/// The REST API table of <c>README.md</c> is generated from the endpoints of the real pipeline, so it cannot drift from
+/// The REST API table of <c>docs/API.md</c> is generated from the endpoints of the real pipeline, so it cannot drift from
 /// the code: a changed endpoint fails this test until the table is written again
 /// (<c>ODC_UPDATE_DOCS=1</c> makes the test rewrite it).
 /// </summary>
@@ -70,13 +70,13 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
     public ValueTask DisposeAsync() => _pipeline.DisposeAsync();
 
     [Fact]
-    public void The_readme_lists_every_endpoint_of_the_api()
+    public void The_api_document_lists_every_endpoint_of_the_api()
     {
-        var path = Path.Combine(RepositoryRoot(), "README.md");
+        var path = Path.Combine(RepositoryRoot(), "docs", "API.md");
         var readme = File.ReadAllText(path);
         var start = readme.IndexOf(Start, StringComparison.Ordinal);
         var end = readme.IndexOf(End, StringComparison.Ordinal);
-        Assert.True(start >= 0 && end > start, $"README.md has no {Start} … {End} block.");
+        Assert.True(start >= 0 && end > start, $"docs/API.md has no {Start} … {End} block.");
 
         var newLine = readme.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
         var current = readme[(start + Start.Length)..end];
@@ -89,7 +89,7 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
 
         Assert.True(
             current == table,
-            "The REST API table of README.md differs from the endpoints. Write it again: set ODC_UPDATE_DOCS=1 and run "
+            "The REST API table of docs/API.md differs from the endpoints. Write it again: set ODC_UPDATE_DOCS=1 and run "
             + "dotnet test tests/ODC.UnitTests -c Lead --no-build -- --filter-class ODC.UnitTests.Architecture.ApiReferenceTests");
     }
 
@@ -118,7 +118,7 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
     /// <summary>
     /// Builds the table: a section per tag, a row per address with its methods.
     /// </summary>
-    /// <param name="newLine">The line break of the README.</param>
+    /// <param name="newLine">The line break of the document.</param>
     /// <returns>The Markdown between the markers.</returns>
     private string Table(string newLine)
     {
@@ -148,7 +148,7 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
                 continue;
             }
 
-            text.Append(newLine).Append("### ").Append(title).Append(newLine).Append(newLine)
+            text.Append(newLine).Append("## ").Append(title).Append(newLine).Append(newLine)
                 .Append("| Адреса | Методи |").Append(newLine)
                 .Append("| --- | --- |").Append(newLine);
             foreach (var row in rows)

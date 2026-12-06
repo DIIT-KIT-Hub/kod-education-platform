@@ -182,7 +182,7 @@ function StateNotice({ organization }: PartProps) {
     if (organization.state === "Active" && !organization.storage.isCurrent) {
         return (
             <Alert tone="danger">
-                {t`База організації не оновлена до поточної схеми, тому організація не відповідає на запити. Перезапустіть сервер або виконайте команду migrate (README, «Бази організацій: обслуговування»).`}
+                {t`База організації не оновлена до поточної схеми, тому організація не відповідає на запити. Перезапустіть сервер або виконайте команду migrate (docs/ORGANIZATION-DATABASES.md).`}
             </Alert>
         );
     }

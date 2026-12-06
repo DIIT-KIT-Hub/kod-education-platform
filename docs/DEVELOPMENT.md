@@ -1,0 +1,85 @@
+# Розробка КОД
+
+Локальний запуск, тести, переклади, довідка й конвенції коду. Налаштування — [CONFIGURATION.md](CONFIGURATION.md);
+як пропонувати зміни — [CONTRIBUTING.md](../CONTRIBUTING.md); правила для розробки — [CLAUDE.md](../CLAUDE.md).
+
+## Запуск
+
+Потрібно: **.NET SDK 11.0.100+** (`global.json`), **PostgreSQL 14+** (розширення `citext` створюється міграцією), довірений dev-сертифікат (`dotnet dev-certs https --trust`), для клієнта — **Node.js 24+** і **pnpm** (`corepack enable` встановить версію з `package.json`).
+
+1. Налаштуйте секрети (вони не потрапляють у репозиторій):
+
+   ```bash
+   cd src/ODC.Web
+   dotnet user-secrets set "ConnectionStrings:Database" "Host=localhost;Port=5432;Database=odc;Username=postgres;Password=..."
+   dotnet user-secrets set "Seed:AdminEmail" "<справжня пошта першого адміністратора>"
+   dotnet user-secrets set "Email:Host" "smtp.example.com"   # та Email:UserName, Email:Password, Email:FromAddress
+   dotnet user-secrets set "Seed:DemoPassword" "<пароль демо-акаунтів, лише для розробки>"
+   ```
+
+2. Запустіть застосунок. Міграції та сидінг виконуються автоматично:
+
+   ```bash
+   dotnet run --project src/ODC.Web --launch-profile https
+   ```
+
+   Або у Visual Studio: відкрийте `OrganizationalDocumentsCabinet.slnx`, зробіть `ODC.Web` стартовим проєктом і запустіть профіль **https** (F5). Секрети зручно задати через **Manage User Secrets** на проєкті `ODC.Web`.
+
+   Збірка `ODC.Web` (кнопка запуску, `dotnet run` чи `dotnet build`) сама встановлює залежності й збирає React-клієнт у `src/ODC.Client/dist`, звідки його роздає сервер у Development, — але лише коли клієнта ще немає або його файли змінилися, тож повторний запуск не гає часу. Потрібні Node.js 24+ і pnpm; `-p:SkipClientBuild=true` пропускає цей крок. Під час роботи над клієнтом зручно тримати `pnpm dev` у `src/ODC.Client`: він перезбирає клієнт після кожного збереження (оновіть сторінку).
+
+   Відкрийте <https://localhost:7180> і натисніть **«Активувати обліковий запис»**: вкажіть `Seed:AdminEmail` (типово `admin@odc.local`), введіть код із листа, задайте пароль, прив'яжіть автентифікатор і додайте фото. Без SMTP у розробці задайте `Email:PickupDirectory` (наприклад, `App_Data/mail`) — листи з кодами записуватимуться туди файлами `.eml`.
+
+3. У Development (`Seed:DemoData=true`) створюється демонстраційна структура: організація з дирекцією, канцелярією, відділом кадрів, фінансовим та ІТ-департаментами (з відділами й сектором), юридичним відділом, відділом комунікацій і Львівською філією, а також друга організація — благодійний фонд із правлінням і відділом проєктів. Ще створюються 14 демо-акаунтів у різних ролях (`director@odc.local`, `deputy@odc.local`, `head.it@odc.local`, `head.dev@odc.local`, `engineer@odc.local`, `clerk@odc.local`, `hr@odc.local`, `press@odc.local`, `lviv@odc.local`, `external@odc.local`, `fund@odc.local`, `hr.fund@odc.local`, `projects.fund@odc.local` тощо) і новини — загальна, двох організацій. Фахівці з персоналу `hr@odc.local` (перша організація) і `hr.fund@odc.local` (фонд) бачать і змінюють лише облікові записи своєї організації.
+
+Інші команди клієнта: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm format`, `pnpm i18n:extract` (оновити каталоги перекладів), `pnpm api:types` (перегенерувати типи API із запущеного сервера).
+
+Міграції (інструмент встановлено локально в репозиторії; окремий набір для майстер-бази і для баз організацій, базу оновлює сам застосунок — `dotnet ef database update` не потрібен). Історію зведено в одну `InitialCreate` для кожного набору (6 грудня 2026): базу, створену раніше, не мігрувати — видаліть майстер-базу, бази `<майстер>_org_*` і їхні ролі, і запуск створить нові.
+
+```bash
+dotnet tool restore
+dotnet ef migrations add <Name> --project src/ODC.Web --context MasterDbContext --output-dir Infrastructure/Persistence/Migrations/Master
+dotnet ef migrations add <Name> --project src/ODC.Web --context OrganizationDbContext --output-dir Infrastructure/Persistence/Migrations/Organization
+```
+
+Тести:
+
+```bash
+dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Release -p:SkipClientBuild=true
+dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Release -p:SkipClientBuild=true
+dotnet test tests/ODC.UnitTests -c Release --no-build          # ~880 тестів, ~3 хв
+dotnet test tests/ODC.IntegrationTests -c Release --no-build   # ~74 тести, ~4 хв
+cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test
+cd src/ODC.Client && pnpm build && pnpm e2e:server   # окремий термінал: ізольований сервер на https://localhost:7181
+cd src/ODC.Client && pnpm e2e                        # Playwright: 30 сценаріїв у браузері, ~15 хв
+```
+
+- Усі тести, що працюють з базою, юніт і інтеграційні, працюють на справжньому **PostgreSQL**. Сервер береться з `ODC_TEST_DATABASE` (рядок підключення) або з user-secrets `ODC.Web` (`ConnectionStrings:Database`); тести працюють лише у власних базах, тож дані розробника не зачіпаються: інтеграційні створюють `odc_it_*` і видаляють їх після себе, юніт-тести тримають між запусками пул баз `odc_tests_<n>` (`_org`) і перебудовують їх лише після зміни моделей (прибрати — видалити бази `odc_tests_*`). Обліковому запису потрібні `CREATEDB` і `CREATEROLE` (інтеграційні тести створюють бази й ролі організацій), тесту резервної копії — `pg_dump` / `pg_restore` (`ODC_TEST_PG_TOOLS` або найновіша встановлена версія PostgreSQL).
+- Без сервера ці тести локально пропускаються, а на сервері збірки (`CI=true`) — падають.
+- Наскрізні тести (`src/ODC.Client/e2e`) працюють із власною базою `<master>_e2e`, ключами, поштою й файлами в `e2e/.state`; `--fresh` починає з нуля (опис — `src/ODC.Client/CLAUDE.md`).
+- **CI** (`.github/workflows/ci.yml`; push у `develop`, pull request-и): збірка Release із заблокованими залежностями, перевірка, що моделі відповідають міграціям, модульні й інтеграційні тести на PostgreSQL 18 з мінімальним покриттям, вразливі пакети NuGet, перевірки й збірка клієнта з `pnpm audit` і мінімальним покриттям, наскрізні тести Playwright на зібраному клієнті й сервері, CodeQL. Як робити зміни — `CONTRIBUTING.md`, безпека — `SECURITY.md` і `docs/threat-model.md`.
+
+## Мови інтерфейсу
+
+- Ключ перекладу — **сам український текст**: `Texts.T("…")` на сервері. Формат зі значеннями — `T("Знайдено {0} документів", count)` (без інтерполяції всередині `T`). Слово з різним значенням у різних місцях — `Texts.In("контекст", "…")` (ключ `контекст|…`): «Довідка» в меню — Help, як вид документа — Certificate.
+- Серверні переклади всіх проєктів — JSON-файли `src/ODC.Platform/Shared/Localization/en/*.json` (`{ "Український текст": "English text" }`), вбудовані в збірку й підхоплені автоматично. Відсутній переклад показує українську.
+- Повідомлення валідації (`ErrorMessage`) лишаються українськими константами й перекладаються, коли API повертає помилку.
+- Мова визначається з профілю (claim `odc:lang`), інакше з cookie `__Host-odc.lang` (перемикач на сторінці входу), інакше українська. Зміна мови — `PUT /api/v1/auth/language`.
+- Дані з БД (назви, записи аудиту) не перекладаються; виняток — типові ролі й типи підрозділів у списках.
+- **React-клієнт** використовує Lingui з тим самим принципом — ключ є український текст: ``t`Зберегти` `` або `<Trans>…</Trans>`; слово з різним значенням отримує контекст (`msg({ message: "Довідка", context: "document-kind" })`). Каталоги — `src/ODC.Client/src/locales/{uk,en}/messages.po`: після зміни текстів `pnpm i18n:extract`, потім заповніть англійські `msgstr`. Без перекладу production-збірка клієнта не пройде. Мова змінюється одразу, без перезавантаження сторінки.
+- Тест `LocalizationTests` падає, якщо якийсь текст у `T(…)`, `In(…)`, `ErrorMessage` чи назвах полів `Guard` не має англійського перекладу.
+
+## Довідка: як доповнювати
+
+- Довідка — окремий сайт усередині кабінету (`/help`, `/help/<тема>`) лише для тих, хто увійшов. Структура (розділи, теми, іконки й дозволи, потрібні для кожної функції) — у `src/ODC.Client/src/features/help/contents.ts`; назви розділів і тем перекладаються в каталогах Lingui (контекст `help`).
+- Кожна тема — окрема сторінка `features/help/content/uk/<тема>.tsx` і її англійський двійник `content/en/<тема>.tsx` (обидві експортують `Content`); читач завантажує лише свою мову. Підзаголовки — лише `h2` (з них будується «На цій сторінці»). Кнопки й поля інтерфейсу позначайте `<Ui>…</Ui>` дослівно, як на екрані, покрокові дії — `<Steps>`, посилання на іншу тему — `<Ref to="…">`, знімки екрана — `<Figure>` (`images/<мова>/`, скрипт `scripts/help-screenshots.mjs`).
+- **Дозволи.** Тема без власних дозволів потребує дозволів свого розділу; розділ модуля має ті самі дозволи, що й сторінки модуля в кабінеті (це перевіряє `router.test.tsx`). Сторінки, на які в читача немає дозволу, лишаються доступними для читання: зміст позначає їх замком, а сторінка — назвою потрібного дозволу.
+- Змінюючи можливість кабінету, оновіть обидві мови; `contents.test.ts` перевіряє теми, посилання й структуру сторінок, `help.test.tsx` — зміст, позначки доступу й пошук.
+
+## Конвенції коду
+
+- Порядок членів класів, оформлення та документацію контролює **StyleCop** (`stylecop.json`, `.editorconfig`), а збірка падає на будь-яке попередження.
+- XML-документація англійською для **всіх** типів і членів, включно з приватними. TypeScript і JS документуються через JSDoc; клієнт перевіряють `pnpm typecheck`, `pnpm lint` (зокрема межі між `shared`, `features` і `app`) і Prettier.
+- Сучасний C#: file-scoped namespaces, primary constructors, `field`, extension blocks, collection expressions, `_camelCase` для приватних полів, без `this.`.
+- Імена (перевіряє `NamingConventionTests`): `…Command` / `…Query` / `…Handler` / `…Endpoint` у теці свого сценарію, `…Dto` для кожного типу, який читає чи пише API, `Async` у кінці кожного асинхронного методу, методи сервісів — дієсловом (Get, List, Create, Add, Update, Save, Delete…).
+- Тексти інтерфейсу пишуться українською в `T(…)` з англійським перекладом у `Localization/en`; код і документація англійською.
+- Робочі нотатки для розробників і AI-асистентів: кореневий `CLAUDE.md` (загальна картина, команди, безпека) і `CLAUDE.md` у кожному проєкті (`src/ODC.*`, `tests/ODC.UnitTests`) з його структурою, правилами та підводними каменями.

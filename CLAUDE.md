@@ -3,7 +3,9 @@
 Electronic document management for any organization: documents with signing routes and a **qualified electronic
 signature (QES) made in the browser**, several organizations with arbitrary unit trees, roles and permissions per
 position, news, profile, admin panel, user manual. The UI is Ukrainian with a full English translation.
-`README.md` (Ukrainian) is the user/operator documentation; this file is the working guide for changing the code.
+`README.md` (Ukrainian) is the overview and `docs/` the user/operator documentation (security, signing, API,
+development, client, configuration, deployment, organization databases); this file is the working guide for changing the
+code.
 Every project has its own `CLAUDE.md` with its layout, rules and pitfalls — read the one of the project you touch:
 `src/ODC.Web` (the host and the guide to the server's code: vertical slices, mediator, domain events),
 `src/ODC.Platform`, `src/ODC.SharedKernel`, `src/Modules` (the modules and their contracts), `src/ODC.Client`,
@@ -78,7 +80,7 @@ before 2026-12-06 cannot be migrated: drop the master and every `<master>_org*` 
 `<master>_org_*_owner` / `_app`, and let the start create them again (ask the user first — it is their data). Never run
 `dotnet ef database update`: the design-time connection is the master's.
 
-Operator commands (the app with its usual settings does the work and stops; README "Бази організацій: обслуговування"):
+Operator commands (the app with its usual settings does the work and stops; `docs/ORGANIZATION-DATABASES.md`):
 `dotnet run --project src/ODC.Web -c Lead -- migrate` | `backup CODE|--all` | `restore CODE FOLDER` |
 `rotate-passwords CODE|--all` (`Hosting/OperatorCommands`).
 
@@ -94,8 +96,8 @@ SARIF as an artifact and `.github/codeql/codeql-gate.mjs` fails on an error or a
 or its tools fails instead of skipping (`Required.SkipWhen` in both test projects). Secret scanning and push protection
 are repository settings on GitHub, not part of the workflow. Process and policy: `CONTRIBUTING.md` (small pull requests
 into `develop` with CI), `SECURITY.md` (reporting, secrets), `docs/threat-model.md` (update it with a new asset, entry
-point or trust boundary), `.github/CODEOWNERS` (tenancy, identity, signing). The README's REST API table is generated
-(`ApiReferenceTests`, `ODC_UPDATE_DOCS=1`).
+point or trust boundary), `.github/CODEOWNERS` (tenancy, identity, signing). The REST API table of `docs/API.md` is
+generated (`ApiReferenceTests`, `ODC_UPDATE_DOCS=1`).
 
 Tooling on this machine: Windows, Git Bash + PowerShell, Node.js available (use it for scripts), `python` is only the
 Store stub. Bash heredocs with Ukrainian text and quotes sometimes break — write scripts to the scratchpad with the
@@ -158,7 +160,7 @@ All phases are done (2–8): two contexts, the registry and routing (every organ
 client (addresses `/o/:code/…`, the switcher, lists gathered from all organizations), the work across organizations,
 the maintenance (roles and secrets per database, encrypted files per organization, suspension and deletion, the
 migrator, backups), the isolation tests (`IsolationMatrixTests`, `OrganizationLifecycleTests`,
-`TenancyArchitectureTests`) and the guides (README for the operator, the manual's "intro-organizations" and
+`TenancyArchitectureTests`) and the guides (`docs/ORGANIZATION-DATABASES.md` for the operator, the manual's "intro-organizations" and
 "admin-organizations"). A new endpoint that takes an identifier answers 404 for one of another organization (it is not
 in this database) — add it to the matrix of `IsolationMatrixTests`.
 
@@ -346,8 +348,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - **Settings are validated at startup** (`Hosting/SettingsValidation`, called in `Program` right after `Build()`):
   every options class must bind and keep its data annotations; outside Development `Email:SiteUrl` must be https and
   not local, `Seed:DemoData` must be off and `Seed:AdminEmail` not `.local`. Production needs a Data Protection
-  certificate on every OS. The first administrator is seeded only into a master without other accounts. README
-  "Розгортання в продакшн" is the operator's checklist (nginx, systemd, `appsettings.Production.json`).
+  certificate on every OS. The first administrator is seeded only into a master without other accounts.
+  `docs/DEPLOYMENT.md` is the operator's checklist (nginx, systemd, `appsettings.Production.json`).
 - `AccountSetupMiddleware`: until a profile photo is uploaded, the API answers 403 (except `/api/v1/auth` and
   `/api/v1/profile/photo`); the client's guards lead the user to the same step.
 

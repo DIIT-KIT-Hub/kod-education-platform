@@ -26,7 +26,7 @@ passed CI.
   advisory unless you prefer otherwise. Please give us 90 days before disclosing it publicly.
 
 **In scope**: the server (`src/ODC.Web`), the React client (`src/ODC.Client`), the signing worker and relay, the
-deployment guidance in `README.md`, the CI workflows.
+deployment guidance in `docs/DEPLOYMENT.md`, the CI workflows.
 
 **Out of scope** (report to their vendors): vulnerabilities inside the IIT libraries (`src/ODC.Web/wwwroot/lib/eusign`,
 `src/ODC.Web/Native/iit`), PostgreSQL, .NET, Node.js packages — unless the way ODC uses them makes the problem
@@ -36,8 +36,8 @@ exploitable; then report it here as well.
 
 - The repository holds no secrets. Development secrets live in the user secrets of `src/ODC.Web`
   (`ConnectionStrings:Database`, `Seed:DemoPassword`, `Email:*`); production settings, the Data Protection certificate
-  and the JWT signing key live on the server (`appsettings.Production.json`, files outside the repository; see README
-  "Розгортання в продакшн"). `.gitignore` excludes `appsettings.Production.json`, `appsettings.*.local.json`, `*.pfx`,
+  and the JWT signing key live on the server (`appsettings.Production.json`, files outside the repository; see
+  `docs/DEPLOYMENT.md`). `.gitignore` excludes `appsettings.Production.json`, `appsettings.*.local.json`, `*.pfx`,
   `*.p12`, `*.pem`, `*.key`, `*.eml`, `.env*` and `App_Data/`.
 - Nobody hands out passwords: accounts, including the first administrator, are created without one and activated by
   e-mail.
@@ -50,6 +50,6 @@ exploitable; then report it here as well.
 ## How the cabinet is protected
 
 The threat model with the trust boundaries, the threats and their mitigations is in
-[`docs/threat-model.md`](docs/threat-model.md); the security features are described in README ("Безпека",
-"Електронний підпис", "Бази організацій: обслуговування"). Changes to the tenancy, identity and signing code need a
+[`docs/threat-model.md`](docs/threat-model.md); the security features are described in [`docs/SECURITY-DESIGN.md`](docs/SECURITY-DESIGN.md),
+[`docs/SIGNING.md`](docs/SIGNING.md) and [`docs/ORGANIZATION-DATABASES.md`](docs/ORGANIZATION-DATABASES.md). Changes to the tenancy, identity and signing code need a
 review by their code owners (`.github/CODEOWNERS`) and must keep the security invariants listed in `CLAUDE.md`.
