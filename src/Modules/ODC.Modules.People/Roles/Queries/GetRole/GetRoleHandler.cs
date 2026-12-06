@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.People.Roles.Dtos;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.Platform.Messaging;
@@ -11,10 +12,10 @@ namespace ODC.Modules.People.Roles.Queries.GetRole;
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="across">Reads every organization (positions with the role).</param>
-internal sealed class GetRoleHandler(MasterDbContext db, IAcrossOrganizations across) : IRequestHandler<GetRoleQuery, Result<RoleDetails>>
+internal sealed class GetRoleHandler(MasterDbContext db, IAcrossOrganizations across) : IRequestHandler<GetRoleQuery, Result<RoleDetailsDto>>
 {
     /// <inheritdoc />
-    public async Task<Result<RoleDetails>> HandleAsync(GetRoleQuery request, CancellationToken cancellationToken)
+    public async Task<Result<RoleDetailsDto>> HandleAsync(GetRoleQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var role = await db.Roles.AsNoTracking().Include(static r => r.Permissions).FirstOrDefaultAsync(r => r.Id == request.Id, cancellationToken);
@@ -27,7 +28,7 @@ internal sealed class GetRoleHandler(MasterDbContext db, IAcrossOrganizations ac
             .SelectMany(static p => p.Value)
             .Distinct()
             .Count();
-        return new RoleDetails(
+        return new RoleDetailsDto(
             role.Id,
             role.Code,
             role.Name,

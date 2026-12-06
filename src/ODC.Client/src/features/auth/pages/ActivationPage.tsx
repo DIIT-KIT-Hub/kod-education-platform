@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router";
 import { z } from "zod";
-import type { ActivationStatusResponse, ActivationVerifiedResponse } from "@/shared/api/schema";
+import type { ActivationStatusResponseDto, ActivationVerifiedResponseDto } from "@/shared/api/schema";
 import { ApiError, describeError } from "@/shared/api/problem";
 import { authContextQuery } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
@@ -30,9 +30,9 @@ import styles from "./auth.module.css";
 type Stage =
     | { readonly kind: "email" }
     | { readonly kind: "code"; readonly email: string; readonly resendAt: number; readonly expired: boolean }
-    | { readonly kind: "password"; readonly account: ActivationVerifiedResponse | null }
-    | { readonly kind: "authenticator"; readonly enroll: boolean; readonly account: ActivationVerifiedResponse | null }
-    | { readonly kind: "recovery"; readonly codes: readonly string[]; readonly account: ActivationVerifiedResponse | null }
+    | { readonly kind: "password"; readonly account: ActivationVerifiedResponseDto | null }
+    | { readonly kind: "authenticator"; readonly enroll: boolean; readonly account: ActivationVerifiedResponseDto | null }
+    | { readonly kind: "recovery"; readonly codes: readonly string[]; readonly account: ActivationVerifiedResponseDto | null }
     | { readonly kind: "photo" };
 
 /**
@@ -54,7 +54,7 @@ function answeredAt(): number {
  */
 interface Resumed {
     /** The activation, while the code or the password step is open. */
-    readonly status?: ActivationStatusResponse;
+    readonly status?: ActivationStatusResponseDto;
     /** The sign-in waiting for the second factor, after the password step. */
     readonly pending?: { readonly twoFactorEnabled: boolean };
 }
@@ -258,7 +258,7 @@ export function ActivationPage() {
  */
 interface EmailStepProps {
     /** Called with the state once the code was requested, and the moment of the answer. */
-    readonly onSent: (status: ActivationStatusResponse, at: number) => void;
+    readonly onSent: (status: ActivationStatusResponseDto, at: number) => void;
 }
 
 /**
@@ -354,9 +354,9 @@ interface CodeStepProps {
     /** Whether the code can no longer be entered (a new one is needed). */
     readonly expired: boolean;
     /** Called with the state once a new code was requested, and the moment of the answer. */
-    readonly onResent: (status: ActivationStatusResponse, at: number) => void;
+    readonly onResent: (status: ActivationStatusResponseDto, at: number) => void;
     /** Called once the code was right. */
-    readonly onVerified: (account: ActivationVerifiedResponse) => void;
+    readonly onVerified: (account: ActivationVerifiedResponseDto) => void;
     /** Starts over with another e-mail. */
     readonly onRestart: () => Promise<void>;
 }
@@ -491,7 +491,7 @@ function CodeStep({ email, resendAt, expired: expiredAtStart, onResent, onVerifi
  */
 interface PasswordStepProps {
     /** The account whose code was entered (null after a reload). */
-    readonly account: ActivationVerifiedResponse | null;
+    readonly account: ActivationVerifiedResponseDto | null;
     /** Called with the next sign-in step once the password was saved. */
     readonly onSaved: (next: string) => void;
     /** Called when the activation can no longer continue. */

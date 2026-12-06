@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
+using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Users;
@@ -26,8 +27,8 @@ internal sealed class SetActivationPasswordEndpoint : IEndpoint
     /// <param name="context">The HTTP context (the activation cookie).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The next sign-in step.</returns>
-    private static async Task<Results<Ok<LoginResponse>, ProblemHttpResult>> HandleAsync(
-        NewPasswordRequest password,
+    private static async Task<Results<Ok<LoginResponseDto>, ProblemHttpResult>> HandleAsync(
+        NewPasswordRequestDto password,
         AccountActivationService activation,
         IRequestHandler<SetActivationPasswordCommand, Result<User>> handler,
         SignInManager<User> signInManager,
@@ -55,6 +56,6 @@ internal sealed class SetActivationPasswordEndpoint : IEndpoint
             return Error.Validation(Texts.T("Пароль збережено, але увійти зараз не вдалося. Увійдіть зі сторінки входу.")).ToProblem();
         }
 
-        return TypedResults.Ok(new LoginResponse(user.TwoFactorEnabled ? LoginResponse.TwoFactor : LoginResponse.Setup));
+        return TypedResults.Ok(new LoginResponseDto(user.TwoFactorEnabled ? LoginResponseDto.TwoFactor : LoginResponseDto.Setup));
     }
 }

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -23,7 +24,7 @@ internal sealed class ChangeTicketStatusEndpoint : IEndpoint
     /// <returns>204 on success.</returns>
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         Guid id,
-        TicketStatusRequest status,
+        TicketStatusRequestDto status,
         IRequestHandler<ChangeTicketStatusCommand, Result> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(new ChangeTicketStatusCommand(id, status.Status), cancellationToken)).ToNoContent();

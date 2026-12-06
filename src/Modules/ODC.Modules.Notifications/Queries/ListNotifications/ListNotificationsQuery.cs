@@ -1,3 +1,4 @@
+using ODC.Modules.Notifications.Dtos;
 using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Paging;
 using ODC.SharedKernel.Security;

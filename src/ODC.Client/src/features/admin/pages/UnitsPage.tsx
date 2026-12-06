@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, Layers, Network, Pencil, Plus } from "lucide-react";
-import type { UnitListItem } from "@/shared/api/schema";
+import type { UnitListItemDto } from "@/shared/api/schema";
 import { unitTypeIcon } from "@/shared/lib/unitTypeIcons";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
@@ -33,7 +33,7 @@ export function UnitsPage() {
     const options = useQuery(unitOptionsQuery);
     const organizations = (options.data ?? []).filter((unit) => unit.depth === 0);
 
-    const columns: GridColumn<UnitListItem>[] = [
+    const columns: GridColumn<UnitListItemDto>[] = [
         {
             key: "name",
             title: t`Назва`,

@@ -2,8 +2,8 @@ using System.Net;
 using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
-using ODC.Modules.Documents;
 using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Dtos;
 
 namespace ODC.IntegrationTests.Modules.Documents;
 
@@ -55,7 +55,7 @@ public sealed class SignatureVerificationTests(OdcApplication app)
             Assert.Equal(HttpStatusCode.Created, accepted.StatusCode);
         }
 
-        var details = await engineer.GetAsync<DocumentDetails>($"/api/v1/documents/{id}");
+        var details = await engineer.GetAsync<DocumentDetailsDto>($"/api/v1/documents/{id}");
         var signature = Assert.Single(details.Signatures);
         Assert.Equal(SignatureCheck.Server, signature.Check);
         Assert.Equal(key.SerialNumber, signature.Certificate.SerialNumber, ignoreCase: true);

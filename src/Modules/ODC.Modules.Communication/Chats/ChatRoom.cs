@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Chats.Domain;
+using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Persistence;
 using ODC.Modules.Notifications.Contracts;
 using ODC.Platform.Endpoints;
@@ -562,6 +563,6 @@ internal sealed class ChatRoom(
         /// Converts the row into a reference.
         /// </summary>
         /// <returns>The reference.</returns>
-        public UserRef ToRef() => new(Id, MiddleName is null ? $"{LastName} {FirstName}" : $"{LastName} {FirstName} {MiddleName}", PhotoId);
+        public UserRefDto ToRef() => new(Id, MiddleName is null ? $"{LastName} {FirstName}" : $"{LastName} {FirstName} {MiddleName}", PhotoId);
     }
 }

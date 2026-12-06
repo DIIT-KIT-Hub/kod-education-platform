@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.People.Roles.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -21,9 +22,9 @@ internal sealed class ListRolesEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The page.</returns>
-    private static async Task<Results<Ok<PagedResult<RoleListItem>>, ProblemHttpResult>> HandleAsync(
+    private static async Task<Results<Ok<PagedResult<RoleListItemDto>>, ProblemHttpResult>> HandleAsync(
         [AsParameters] ListRolesQuery query,
-        IRequestHandler<ListRolesQuery, Result<PagedResult<RoleListItem>>> handler,
+        IRequestHandler<ListRolesQuery, Result<PagedResult<RoleListItemDto>>> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(query, cancellationToken)).ToOk();
 }

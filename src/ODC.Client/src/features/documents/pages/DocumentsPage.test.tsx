@@ -10,7 +10,7 @@ import { DocumentsPage } from "./DocumentsPage";
  * @param overrides Changed fields.
  * @returns The row.
  */
-function makeItem(overrides: Partial<Schemas["DocumentListItem"]> = {}): Schemas["DocumentListItem"] {
+function makeItem(overrides: Partial<Schemas["DocumentListItemDto"]> = {}): Schemas["DocumentListItemDto"] {
     return {
         id: "doc-1",
         registrationNumber: "2026/0001",
@@ -35,7 +35,7 @@ function makeItem(overrides: Partial<Schemas["DocumentListItem"]> = {}): Schemas
  * @returns The recorded calls.
  */
 function mockList(
-    items: Schemas["DocumentListItem"][] = [makeItem()],
+    items: Schemas["DocumentListItemDto"][] = [makeItem()],
     paging: { page?: number; pageSize?: number; totalCount?: number } = {},
 ) {
     return mockApi("get", "/api/v1/documents", makePage(items, paging));
@@ -46,7 +46,7 @@ function mockList(
  * @param options The user, the address and the history state.
  * @returns The rendered page.
  */
-function renderList(options: { user?: Schemas["CurrentUserResponse"]; url?: string; state?: unknown } = {}) {
+function renderList(options: { user?: Schemas["CurrentUserResponseDto"]; url?: string; state?: unknown } = {}) {
     return renderPage(<DocumentsPage />, {
         path: "/documents",
         url: options.url ?? "/documents",

@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setAntiforgeryToken } from "@/shared/api/client";
-import type { ChatDetails, ChatSummary } from "@/shared/api/schema";
+import type { ChatDetailsDto, ChatSummaryDto } from "@/shared/api/schema";
 import { createTestQueryClient } from "@/test/render";
 import { json, mockApi, problem } from "@/test/server";
 import {
@@ -325,13 +325,13 @@ describe("touchList", () => {
     });
 
     it("says the chat is unknown when it is not in the list", () => {
-        queryClient.setQueryData<ChatSummary[]>(chatKeys.list, [other]);
+        queryClient.setQueryData<ChatSummaryDto[]>(chatKeys.list, [other]);
 
         expect(touchList(queryClient, makeMessage(1), me.id)).toBe(false);
     });
 
     it("moves the chat to the top with the preview and one more unread message", () => {
-        queryClient.setQueryData<ChatSummary[]>(chatKeys.list, [
+        queryClient.setQueryData<ChatSummaryDto[]>(chatKeys.list, [
             other,
             makeSummary({ lastSequence: 4, lastReadSequence: 3, unreadCount: 1 }),
         ]);
@@ -353,7 +353,7 @@ describe("touchList", () => {
 
         expect(touchList(queryClient, message, me.id)).toBe(true);
 
-        const [first, second] = queryClient.getQueryData<ChatSummary[]>(chatKeys.list) ?? [];
+        const [first, second] = queryClient.getQueryData<ChatSummaryDto[]>(chatKeys.list) ?? [];
         expect(second?.id).toBe(other.id);
         expect(first).toMatchObject({
             id: chatId,
@@ -366,28 +366,28 @@ describe("touchList", () => {
     });
 
     it("does not count a system note as unread", () => {
-        queryClient.setQueryData<ChatSummary[]>(chatKeys.list, [makeSummary({ lastSequence: 4, unreadCount: 1 })]);
+        queryClient.setQueryData<ChatSummaryDto[]>(chatKeys.list, [makeSummary({ lastSequence: 4, unreadCount: 1 })]);
 
         touchList(queryClient, makeMessage(5, { kind: "System", event: "MemberLeft" }), me.id);
 
-        expect(queryClient.getQueryData<ChatSummary[]>(chatKeys.list)?.[0]?.unreadCount).toBe(1);
+        expect(queryClient.getQueryData<ChatSummaryDto[]>(chatKeys.list)?.[0]?.unreadCount).toBe(1);
     });
 
     it("marks the chat read up to an own message", () => {
-        queryClient.setQueryData<ChatSummary[]>(chatKeys.list, [makeSummary({ lastSequence: 4, lastReadSequence: 2, unreadCount: 2 })]);
+        queryClient.setQueryData<ChatSummaryDto[]>(chatKeys.list, [makeSummary({ lastSequence: 4, lastReadSequence: 2, unreadCount: 2 })]);
 
         touchList(queryClient, makeMessage(5, { author: meRef }), me.id);
 
-        expect(queryClient.getQueryData<ChatSummary[]>(chatKeys.list)?.[0]).toMatchObject({ lastReadSequence: 5, unreadCount: 0 });
+        expect(queryClient.getQueryData<ChatSummaryDto[]>(chatKeys.list)?.[0]).toMatchObject({ lastReadSequence: 5, unreadCount: 0 });
     });
 
     it("ignores a message the list already knows (an edit or an echo)", () => {
         const known = makeSummary({ lastSequence: 5, unreadCount: 1 });
-        queryClient.setQueryData<ChatSummary[]>(chatKeys.list, [other, known]);
+        queryClient.setQueryData<ChatSummaryDto[]>(chatKeys.list, [other, known]);
 
         expect(touchList(queryClient, makeMessage(5), me.id)).toBe(true);
 
-        expect(queryClient.getQueryData<ChatSummary[]>(chatKeys.list)).toEqual([other, known]);
+        expect(queryClient.getQueryData<ChatSummaryDto[]>(chatKeys.list)).toEqual([other, known]);
     });
 });
 
@@ -399,7 +399,7 @@ describe("applyRead", () => {
     });
 
     it("moves the read mark of a member forward only", () => {
-        queryClient.setQueryData<ChatDetails>(
+        queryClient.setQueryData<ChatDetailsDto>(
             chatKeys.details(chatId),
             makeDetails({ members: [makeMember(meRef, { lastReadSequence: 5 }), makeMember(maria, { lastReadSequence: 3 })] }),
         );
@@ -407,13 +407,13 @@ describe("applyRead", () => {
         applyRead(queryClient, chatId, maria.id, 4, me.id);
         applyRead(queryClient, chatId, maria.id, 2, me.id);
 
-        const members = queryClient.getQueryData<ChatDetails>(chatKeys.details(chatId))?.members;
+        const members = queryClient.getQueryData<ChatDetailsDto>(chatKeys.details(chatId))?.members;
         expect(members?.map((m) => m.lastReadSequence)).toEqual([5, 4]);
     });
 
     it("does not touch the list for another member", () => {
         const list = [makeSummary({ lastSequence: 5, unreadCount: 2 })];
-        queryClient.setQueryData<ChatSummary[]>(chatKeys.list, list);
+        queryClient.setQueryData<ChatSummaryDto[]>(chatKeys.list, list);
 
         applyRead(queryClient, chatId, maria.id, 5, me.id);
 
@@ -421,25 +421,25 @@ describe("applyRead", () => {
     });
 
     it("clears the unread count when the user read to the end", () => {
-        queryClient.setQueryData<ChatSummary[]>(chatKeys.list, [makeSummary({ lastSequence: 5, lastReadSequence: 2, unreadCount: 3 })]);
+        queryClient.setQueryData<ChatSummaryDto[]>(chatKeys.list, [makeSummary({ lastSequence: 5, lastReadSequence: 2, unreadCount: 3 })]);
 
         applyRead(queryClient, chatId, me.id, 5, me.id);
 
-        expect(queryClient.getQueryData<ChatSummary[]>(chatKeys.list)?.[0]).toMatchObject({ lastReadSequence: 5, unreadCount: 0 });
+        expect(queryClient.getQueryData<ChatSummaryDto[]>(chatKeys.list)?.[0]).toMatchObject({ lastReadSequence: 5, unreadCount: 0 });
     });
 
     it("reloads the list when the user read only part of the chat", () => {
-        queryClient.setQueryData<ChatSummary[]>(chatKeys.list, [makeSummary({ lastSequence: 9, lastReadSequence: 2, unreadCount: 7 })]);
+        queryClient.setQueryData<ChatSummaryDto[]>(chatKeys.list, [makeSummary({ lastSequence: 9, lastReadSequence: 2, unreadCount: 7 })]);
 
         applyRead(queryClient, chatId, me.id, 5, me.id);
 
         expect(queryClient.getQueryCache().find({ queryKey: chatKeys.list })?.state.isInvalidated).toBe(true);
-        expect(queryClient.getQueryData<ChatSummary[]>(chatKeys.list)?.[0]?.unreadCount).toBe(7);
+        expect(queryClient.getQueryData<ChatSummaryDto[]>(chatKeys.list)?.[0]?.unreadCount).toBe(7);
     });
 
     it("ignores an older read mark and chats that are not listed", () => {
         const list = [makeSummary({ lastSequence: 9, lastReadSequence: 6, unreadCount: 3 })];
-        queryClient.setQueryData<ChatSummary[]>(chatKeys.list, list);
+        queryClient.setQueryData<ChatSummaryDto[]>(chatKeys.list, list);
 
         applyRead(queryClient, chatId, me.id, 5, me.id);
         applyRead(queryClient, "other", me.id, 50, me.id);

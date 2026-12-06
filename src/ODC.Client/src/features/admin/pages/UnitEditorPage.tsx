@@ -6,7 +6,7 @@ import { Controller, useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { describeError } from "@/shared/api/problem";
-import type { UnitDetails, UnitOption, UnitTypeItem } from "@/shared/api/schema";
+import type { UnitDetailsDto, UnitOptionDto, UnitTypeItemDto } from "@/shared/api/schema";
 import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
@@ -59,9 +59,9 @@ export function UnitEditorPage() {
  * Props of {@link UnitForm}.
  */
 interface UnitFormProps {
-    readonly existing: UnitDetails | null;
-    readonly units: readonly UnitOption[];
-    readonly types: readonly UnitTypeItem[];
+    readonly existing: UnitDetailsDto | null;
+    readonly units: readonly UnitOptionDto[];
+    readonly types: readonly UnitTypeItemDto[];
 }
 
 /**

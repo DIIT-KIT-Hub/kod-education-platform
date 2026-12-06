@@ -7,9 +7,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using ODC.Modules.Communication.Chats;
 using ODC.Modules.Communication.Chats.Domain;
+using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Contracts;
 using ODC.Modules.Notifications;
 using ODC.Modules.Notifications.Domain;
+using ODC.Modules.Notifications.Dtos;
 using ODC.Platform.Infrastructure.Identity;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Realtime;
@@ -193,7 +195,7 @@ public sealed class RealtimeTests
     {
         ChatMessageDto message => message.Id.ToString(),
         NotificationDto notification => notification.Id.ToString(),
-        UserRef user => $"{user.Id}, {user.FullName}",
+        UserRefDto user => $"{user.Id}, {user.FullName}",
         _ => Convert.ToString(argument, System.Globalization.CultureInfo.InvariantCulture) ?? "null",
     };
 
@@ -203,7 +205,7 @@ public sealed class RealtimeTests
     /// <param name="chat">The chat.</param>
     /// <returns>The message.</returns>
     private static ChatMessageDto Message(Guid chat)
-        => new(Guid.NewGuid(), chat, 1, new UserRef(Me, "Тест Користувач", null), ChatMessageKind.Text, null, "<p>Привіт</p>", "Привіт", DateTimeOffset.UnixEpoch, null, false, null, [], []);
+        => new(Guid.NewGuid(), chat, 1, new UserRefDto(Me, "Тест Користувач", null), ChatMessageKind.Text, null, "<p>Привіт</p>", "Привіт", DateTimeOffset.UnixEpoch, null, false, null, [], []);
 
     /// <summary>
     /// The connection of the signed-in user with the given permission, from the cabinet's own origin.

@@ -8,7 +8,7 @@ import { queryClient } from "./queryClient";
  * Puts the auth context of a user (or a visitor) into the app's query cache.
  * @param user The user, or null for a visitor.
  */
-function signedIn(user: Schemas["CurrentUserResponse"] | null) {
+function signedIn(user: Schemas["CurrentUserResponseDto"] | null) {
     queryClient.setQueryData(authContextQuery.queryKey, makeAuthContext(user));
 }
 

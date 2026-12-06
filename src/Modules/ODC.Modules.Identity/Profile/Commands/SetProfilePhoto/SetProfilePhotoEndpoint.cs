@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using ODC.Modules.Identity.Profile.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Users;
@@ -34,7 +35,7 @@ internal sealed class SetProfilePhotoEndpoint : IEndpoint
     /// <returns>The identifier of the new photo (its URL is <c>/media/{id}</c>).</returns>
     private static async Task<Results<Ok<Guid>, ProblemHttpResult>> HandleAsync(
         IFormFile? file,
-        [FromForm] PhotoCropForm? crop,
+        [FromForm] PhotoCropFormDto? crop,
         IRequestHandler<SetProfilePhotoCommand, Result<Guid>> handler,
         ClaimsPrincipal principal,
         UserManager<User> userManager,

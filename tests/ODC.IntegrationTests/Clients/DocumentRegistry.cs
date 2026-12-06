@@ -21,7 +21,7 @@ public static class DocumentRegistry
     public static async Task<Guid> SubmitAsync(ApiClient author, string title, string text, Guid signerId)
     {
         ArgumentNullException.ThrowIfNull(author);
-        var unit = (await author.GetAsync<List<UnitOption>>("/api/v1/documents/author-units"))[0];
+        var unit = (await author.GetAsync<List<UnitOptionDto>>("/api/v1/documents/author-units"))[0];
         using var response = await author.SendFormAsync(
             HttpMethod.Post,
             "/api/v1/documents",
@@ -34,6 +34,6 @@ public static class DocumentRegistry
                 ("Submit", bool.TrueString.ToLower(CultureInfo.InvariantCulture)),
             ],
             UploadedFile.Text("file", "document.txt", text));
-        return (await ApiClient.ReadAsync<CreatedId>(response)).Id;
+        return (await ApiClient.ReadAsync<CreatedIdDto>(response)).Id;
     }
 }

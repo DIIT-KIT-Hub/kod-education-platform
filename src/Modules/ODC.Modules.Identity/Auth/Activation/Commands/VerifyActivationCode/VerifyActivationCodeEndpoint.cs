@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Identity.Auth.Activation.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -22,8 +23,8 @@ internal sealed class VerifyActivationCodeEndpoint : IEndpoint
     /// <param name="request">The HTTP request.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>What the next steps need to know.</returns>
-    private static async Task<Results<Ok<ActivationVerifiedResponse>, ProblemHttpResult>> HandleAsync(
-        ActivationCodeRequest code,
+    private static async Task<Results<Ok<ActivationVerifiedResponseDto>, ProblemHttpResult>> HandleAsync(
+        ActivationCodeRequestDto code,
         AccountActivationService activation,
         IRequestHandler<VerifyActivationCodeCommand, Result<ActivatedAccount>> handler,
         HttpRequest request,
@@ -36,7 +37,7 @@ internal sealed class VerifyActivationCodeEndpoint : IEndpoint
 
         var result = await handler.HandleAsync(new VerifyActivationCodeCommand(flow, code.Code), cancellationToken);
         return result.IsSuccess
-            ? TypedResults.Ok(new ActivationVerifiedResponse(result.Value.FirstName, result.Value.HasAuthenticator, result.Value.HasPhoto))
+            ? TypedResults.Ok(new ActivationVerifiedResponseDto(result.Value.FirstName, result.Value.HasAuthenticator, result.Value.HasPhoto))
             : result.Error.ToProblem();
     }
 }

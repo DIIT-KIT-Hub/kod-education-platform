@@ -1,3 +1,4 @@
+using ODC.Modules.People.Roles.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -11,4 +12,4 @@ namespace ODC.Modules.People.Roles.Commands.UpdateRole;
 /// <param name="Id">The role.</param>
 /// <param name="Role">The new data.</param>
 [RequirePermission(Permissions.Roles.Manage)]
-public sealed record UpdateRoleCommand(Guid Id, SaveRoleCommand Role) : ICommand<Result>;
+public sealed record UpdateRoleCommand(Guid Id, RoleFormDto Role) : ICommand<Result>;

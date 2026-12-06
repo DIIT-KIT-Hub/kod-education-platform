@@ -1,3 +1,4 @@
+using ODC.Modules.People.Users.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -10,4 +11,4 @@ namespace ODC.Modules.People.Users.Queries.GetUser;
 /// </summary>
 /// <param name="Id">The account.</param>
 [RequirePermission(Permissions.Users.View)]
-public sealed record GetUserQuery(Guid Id) : IQuery<Result<UserDetails>>;
+public sealed record GetUserQuery(Guid Id) : IQuery<Result<UserDetailsDto>>;

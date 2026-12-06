@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Communication.News.Persistence;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;

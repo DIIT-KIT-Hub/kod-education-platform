@@ -16,7 +16,7 @@ import {
 import { useNavigate, useParams } from "react-router";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { openInOrganization } from "@/shared/api/organization";
-import type { DocumentStatus, OrganizationDetails, OrganizationPerson } from "@/shared/api/schema";
+import type { DocumentStatus, OrganizationDetailsDto, OrganizationPersonDto } from "@/shared/api/schema";
 import { auditActionNames, documentStatusNames } from "@/shared/i18n/display";
 import { formatAgo, formatDate, formatDateTime, formatFileSize, formatNumber } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
@@ -161,7 +161,7 @@ export function migrationOf(version: string | null): { readonly name: string; re
  */
 interface PartProps {
     /** The organization. */
-    readonly organization: OrganizationDetails;
+    readonly organization: OrganizationDetailsDto;
 }
 
 /**
@@ -247,7 +247,7 @@ function PeopleCard({ organization }: PartProps) {
     const shown = found.slice((list.page - 1) * list.pageSize, list.page * list.pageSize);
     const all = organization.state === "Active" && organization.storage.isCurrent;
 
-    const columns: GridColumn<OrganizationPerson>[] = [
+    const columns: GridColumn<OrganizationPersonDto>[] = [
         {
             key: "name",
             title: t`Людина`,
@@ -325,7 +325,7 @@ function PeopleCard({ organization }: PartProps) {
  * @param props.person The person.
  * @returns The badge.
  */
-function PersonStatus({ person }: { readonly person: OrganizationPerson }) {
+function PersonStatus({ person }: { readonly person: OrganizationPersonDto }) {
     const { t } = useLingui();
     if (!person.isActive) {
         return <Badge tone="danger">{t`Заблоковано`}</Badge>;

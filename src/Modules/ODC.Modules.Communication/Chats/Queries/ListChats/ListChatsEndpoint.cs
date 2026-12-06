@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 
@@ -21,6 +22,6 @@ internal sealed class ListChatsEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The chats.</returns>
-    private static async Task<Ok<IReadOnlyList<ChatSummary>>> HandleAsync(IRequestHandler<ListChatsQuery, IReadOnlyList<ChatSummary>> handler, CancellationToken cancellationToken)
+    private static async Task<Ok<IReadOnlyList<ChatSummaryDto>>> HandleAsync(IRequestHandler<ListChatsQuery, IReadOnlyList<ChatSummaryDto>> handler, CancellationToken cancellationToken)
         => TypedResults.Ok(await handler.HandleAsync(new ListChatsQuery(), cancellationToken));
 }

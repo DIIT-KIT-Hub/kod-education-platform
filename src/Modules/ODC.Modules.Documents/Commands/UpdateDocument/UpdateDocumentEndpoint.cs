@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using ODC.Modules.Documents.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -32,7 +33,7 @@ internal sealed class UpdateDocumentEndpoint : IEndpoint
     /// <returns>204 on success.</returns>
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         Guid id,
-        [FromForm] UpdateDocumentForm form,
+        [FromForm] UpdateDocumentFormDto form,
         IFormFile? file,
         IRequestHandler<UpdateDocumentCommand, Result> handler,
         CancellationToken cancellationToken)

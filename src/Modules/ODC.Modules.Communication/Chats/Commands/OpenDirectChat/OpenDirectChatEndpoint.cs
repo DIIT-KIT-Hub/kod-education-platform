@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -23,9 +24,9 @@ internal sealed class OpenDirectChatEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The chat.</returns>
-    private static async Task<Results<Ok<ChatIdResponse>, ProblemHttpResult>> HandleAsync(OpenDirectChatRequest person, IRequestHandler<OpenDirectChatCommand, Result<Guid>> handler, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<ChatIdResponseDto>, ProblemHttpResult>> HandleAsync(OpenDirectChatRequestDto person, IRequestHandler<OpenDirectChatCommand, Result<Guid>> handler, CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(new OpenDirectChatCommand(person.UserId), cancellationToken);
-        return result.IsSuccess ? TypedResults.Ok(new ChatIdResponse(result.Value)) : result.Error.ToProblem();
+        return result.IsSuccess ? TypedResults.Ok(new ChatIdResponseDto(result.Value)) : result.Error.ToProblem();
     }
 }

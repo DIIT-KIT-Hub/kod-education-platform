@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, CirclePause, CirclePlay, Info, Plus, Users } from "lucide-react";
-import type { OrganizationListItem } from "@/shared/api/schema";
+import type { OrganizationListItemDto } from "@/shared/api/schema";
 import { formatDate, formatDateTime, formatNumber } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
@@ -26,7 +26,7 @@ export function OrganizationsPage() {
     const actions = useOrganizationActions();
     const items = organizations.data ?? [];
 
-    const columns: GridColumn<OrganizationListItem>[] = [
+    const columns: GridColumn<OrganizationListItemDto>[] = [
         {
             key: "name",
             title: t`Організація`,

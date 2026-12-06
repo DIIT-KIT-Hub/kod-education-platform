@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Identity.Auth.Dtos;
+using ODC.Modules.Identity.Auth.Queries.GetAuthenticatorKey;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -24,7 +26,7 @@ internal sealed class EnrollAuthenticatorEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The key.</returns>
-    private static async Task<Results<Ok<AuthenticatorSetupResponse>, ProblemHttpResult>> KeyAsync(IRequestHandler<GetAuthenticatorKeyQuery, Result<AuthenticatorSetupResponse>> handler, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<AuthenticatorSetupResponseDto>, ProblemHttpResult>> KeyAsync(IRequestHandler<GetAuthenticatorKeyQuery, Result<AuthenticatorSetupResponseDto>> handler, CancellationToken cancellationToken)
         => (await handler.HandleAsync(new GetAuthenticatorKeyQuery(), cancellationToken)).ToOk();
 
     /// <summary>
@@ -34,6 +36,6 @@ internal sealed class EnrollAuthenticatorEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The recovery codes, shown once.</returns>
-    private static async Task<Results<Ok<RecoveryCodesResponse>, ProblemHttpResult>> HandleAsync(CodeRequest code, IRequestHandler<EnrollAuthenticatorCommand, Result<RecoveryCodesResponse>> handler, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<RecoveryCodesResponseDto>, ProblemHttpResult>> HandleAsync(CodeRequestDto code, IRequestHandler<EnrollAuthenticatorCommand, Result<RecoveryCodesResponseDto>> handler, CancellationToken cancellationToken)
         => (await handler.HandleAsync(new EnrollAuthenticatorCommand(code.Code, code.RememberMe), cancellationToken)).ToOk();
 }

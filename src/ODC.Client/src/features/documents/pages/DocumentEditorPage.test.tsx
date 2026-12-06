@@ -6,10 +6,10 @@ import { mockApi, problem } from "@/test/server";
 import { DocumentEditorPage } from "./DocumentEditorPage";
 
 /** A unit the author registers documents in. */
-const unit: Schemas["UnitOption"] = { id: "unit-1", name: "Відділ кадрів", code: "HR", isOrganization: false, depth: 1 };
+const unit: Schemas["UnitOptionDto"] = { id: "unit-1", name: "Відділ кадрів", code: "HR", isOrganization: false, depth: 1 };
 
 /** Another unit of the author. */
-const otherUnit: Schemas["UnitOption"] = { id: "unit-2", name: "Бухгалтерія", code: "ACC", isOrganization: false, depth: 1 };
+const otherUnit: Schemas["UnitOptionDto"] = { id: "unit-2", name: "Бухгалтерія", code: "ACC", isOrganization: false, depth: 1 };
 
 /**
  * A person found for the signing route.
@@ -17,12 +17,12 @@ const otherUnit: Schemas["UnitOption"] = { id: "unit-2", name: "Бухгалте
  * @param fullName The name.
  * @returns The person.
  */
-function person(id: string, fullName: string): Schemas["UserLookupItem"] {
+function person(id: string, fullName: string): Schemas["UserLookupItemDto"] {
     return { id, fullName, email: `${id}@example.com`, position: "Директор", photoId: null };
 }
 
 /** A rejected document with two signers, one of whom signed the current file. */
-const rejected: Schemas["DocumentEditModel"] = {
+const rejected: Schemas["DocumentEditModelDto"] = {
     id: "doc-1",
     registrationNumber: "2026-0007",
     title: "Наказ про відпустки",
@@ -41,7 +41,7 @@ const rejected: Schemas["DocumentEditModel"] = {
  * @param units The units of the author.
  * @returns The page.
  */
-function renderNew(units: Schemas["UnitOption"][] = [unit]) {
+function renderNew(units: Schemas["UnitOptionDto"][] = [unit]) {
     mockApi("get", "/api/v1/documents/author-units", units);
     return renderPage(<DocumentEditorPage />, { path: "/documents/new", url: "/documents/new" });
 }
@@ -51,7 +51,7 @@ function renderNew(units: Schemas["UnitOption"][] = [unit]) {
  * @param answer The answer of the edit model.
  * @returns The page.
  */
-function renderExisting(answer: Schemas["DocumentEditModel"] | Response) {
+function renderExisting(answer: Schemas["DocumentEditModelDto"] | Response) {
     mockApi("get", "/api/v1/documents/author-units", [unit]);
     mockApi("get", "/api/v1/documents/{id}/edit", () => (answer instanceof Response ? answer : Response.json(answer)));
     return renderPage(<DocumentEditorPage />, { path: "/documents/:id/edit", url: "/documents/doc-1/edit" });

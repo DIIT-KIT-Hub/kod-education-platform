@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using ODC.Modules.Identity.Auth.Activation;
+using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
@@ -26,10 +27,10 @@ internal sealed class SignInHandler(
     IAuditLogger audit,
     SignInFlow flow,
     SignInThrottle throttle,
-    ICurrentUser currentUser) : IRequestHandler<SignInCommand, Result<LoginResponse>>
+    ICurrentUser currentUser) : IRequestHandler<SignInCommand, Result<LoginResponseDto>>
 {
     /// <inheritdoc />
-    public async Task<Result<LoginResponse>> HandleAsync(SignInCommand request, CancellationToken cancellationToken)
+    public async Task<Result<LoginResponseDto>> HandleAsync(SignInCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var email = request.Email?.Trim() ?? string.Empty;
@@ -66,7 +67,7 @@ internal sealed class SignInHandler(
         if (result.RequiresTwoFactor || result.Succeeded)
         {
             throttle.Forget(email, source);
-            return new LoginResponse(user.TwoFactorEnabled ? LoginResponse.TwoFactor : LoginResponse.Setup);
+            return new LoginResponseDto(user.TwoFactorEnabled ? LoginResponseDto.TwoFactor : LoginResponseDto.Setup);
         }
 
         if (result.IsLockedOut)

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Notifications.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 
@@ -18,6 +19,6 @@ internal sealed class CountUnreadNotificationsEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The number.</returns>
-    private static async Task<Ok<UnreadCountResponse>> HandleAsync(IRequestHandler<CountUnreadNotificationsQuery, int> handler, CancellationToken cancellationToken)
-        => TypedResults.Ok(new UnreadCountResponse(await handler.HandleAsync(new CountUnreadNotificationsQuery(), cancellationToken)));
+    private static async Task<Ok<UnreadCountResponseDto>> HandleAsync(IRequestHandler<CountUnreadNotificationsQuery, int> handler, CancellationToken cancellationToken)
+        => TypedResults.Ok(new UnreadCountResponseDto(await handler.HandleAsync(new CountUnreadNotificationsQuery(), cancellationToken)));
 }

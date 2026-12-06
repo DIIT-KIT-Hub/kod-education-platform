@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Newspaper, Pencil, Pin, Plus } from "lucide-react";
-import type { NewsListItem } from "@/shared/api/schema";
+import type { NewsListItemDto } from "@/shared/api/schema";
 import { newsCategoryNames } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
 import { useViewParams } from "@/shared/lib/viewParams";
@@ -35,7 +35,7 @@ export function NewsManagePage() {
         }),
     );
 
-    const columns: GridColumn<NewsListItem>[] = [
+    const columns: GridColumn<NewsListItemDto>[] = [
         {
             key: "title",
             title: t`Заголовок`,

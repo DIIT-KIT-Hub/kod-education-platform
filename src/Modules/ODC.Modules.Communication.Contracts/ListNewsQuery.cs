@@ -10,7 +10,7 @@ namespace ODC.Modules.Communication.Contracts;
 /// Paging and filter parameters of the news list.
 /// </summary>
 [RequirePermission(Permissions.News.View)]
-public sealed record ListNewsQuery : PageRequest, IQuery<Result<PagedResult<NewsListItem>>>
+public sealed record ListNewsQuery : PageRequest, IQuery<Result<PagedResult<NewsListItemDto>>>
 {
     /// <summary>
     /// Gets the category filter.

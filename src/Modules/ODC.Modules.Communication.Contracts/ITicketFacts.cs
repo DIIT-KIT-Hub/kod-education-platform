@@ -12,5 +12,5 @@ public interface ITicketFacts
     /// <param name="actorId">Who acted.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The facts, or <see langword="null"/> when the request is gone.</returns>
-    Task<TicketFacts?> TicketAsync(Guid ticketId, Guid actorId, CancellationToken cancellationToken);
+    Task<TicketFactsDto?> TicketAsync(Guid ticketId, Guid actorId, CancellationToken cancellationToken);
 }

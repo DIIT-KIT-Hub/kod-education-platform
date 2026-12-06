@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -11,7 +12,7 @@ namespace ODC.Modules.Documents.Queries.ListDocuments;
 /// Paging and filter parameters of the document registry.
 /// </summary>
 [RequirePermission(Permissions.Documents.View)]
-public sealed record ListDocumentsQuery : PageRequest, IQuery<Result<PagedResult<DocumentListItem>>>
+public sealed record ListDocumentsQuery : PageRequest, IQuery<Result<PagedResult<DocumentListItemDto>>>
 {
     /// <summary>
     /// Gets the list scope (every visible document when not given).

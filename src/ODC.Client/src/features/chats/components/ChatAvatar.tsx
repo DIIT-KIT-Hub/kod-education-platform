@@ -1,5 +1,5 @@
 import { Users } from "lucide-react";
-import type { ChatKind, UserRef } from "@/shared/api/schema";
+import type { ChatKind, UserRefDto } from "@/shared/api/schema";
 import { Avatar, type AvatarSize } from "@/shared/ui/Avatar";
 import { Icon } from "@/shared/ui/Icon";
 import styles from "./chats.module.css";
@@ -11,7 +11,7 @@ export interface ChatAvatarProps {
     /** The kind of the chat. */
     readonly kind: ChatKind;
     /** The members other than the current user. */
-    readonly others: readonly UserRef[];
+    readonly others: readonly UserRefDto[];
     /** The size. */
     readonly size?: AvatarSize;
 }

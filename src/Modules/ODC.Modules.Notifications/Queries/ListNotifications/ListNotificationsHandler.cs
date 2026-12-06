@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Notifications.Dtos;
 using ODC.Modules.Notifications.Persistence;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.Platform.Messaging;

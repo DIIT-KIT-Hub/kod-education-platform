@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock, UserCheck } from "lucide-react";
 import { useParams } from "react-router";
 import { describeError } from "@/shared/api/problem";
-import type { TicketCategory, TicketDetails, TicketPriority, TicketStatus } from "@/shared/api/schema";
+import type { TicketCategory, TicketDetailsDto, TicketPriority, TicketStatus } from "@/shared/api/schema";
 import { ticketCategoryNames, ticketPriorityNames, ticketStatusNames } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
 import { useCurrentUser } from "@/shared/session/session";
@@ -95,7 +95,7 @@ export function TicketPage() {
  * @param props The request.
  * @returns The card.
  */
-function DetailsCard({ ticket }: { readonly ticket: TicketDetails }) {
+function DetailsCard({ ticket }: { readonly ticket: TicketDetailsDto }) {
     const { t } = useLingui();
     return (
         <Card title={t`Відомості`}>
@@ -135,7 +135,7 @@ function DetailsCard({ ticket }: { readonly ticket: TicketDetails }) {
  * @param props The request.
  * @returns The card.
  */
-function ManageCard({ ticket }: { readonly ticket: TicketDetails }) {
+function ManageCard({ ticket }: { readonly ticket: TicketDetailsDto }) {
     const { t } = useLingui();
     const me = useCurrentUser().id;
     const queryClient = useQueryClient();

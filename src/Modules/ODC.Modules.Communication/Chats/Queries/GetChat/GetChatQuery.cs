@@ -1,3 +1,4 @@
+using ODC.Modules.Communication.Chats.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -10,4 +11,4 @@ namespace ODC.Modules.Communication.Chats.Queries.GetChat;
 /// </summary>
 /// <param name="ChatId">The chat.</param>
 [RequirePermission(Permissions.Chats.Use)]
-public sealed record GetChatQuery(Guid ChatId) : IQuery<Result<ChatDetails>>;
+public sealed record GetChatQuery(Guid ChatId) : IQuery<Result<ChatDetailsDto>>;

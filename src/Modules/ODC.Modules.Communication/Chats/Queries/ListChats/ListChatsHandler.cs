@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Chats.Domain;
+using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Persistence;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Infrastructure.Tenancy;
@@ -12,10 +13,10 @@ namespace ODC.Modules.Communication.Chats.Queries.ListChats;
 /// </summary>
 /// <param name="across">Reads the user's organizations.</param>
 /// <param name="room">The shared chat rules.</param>
-internal sealed class ListChatsHandler(IAcrossOrganizations across, ChatRoom room) : IRequestHandler<ListChatsQuery, IReadOnlyList<ChatSummary>>
+internal sealed class ListChatsHandler(IAcrossOrganizations across, ChatRoom room) : IRequestHandler<ListChatsQuery, IReadOnlyList<ChatSummaryDto>>
 {
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ChatSummary>> HandleAsync(ListChatsQuery request, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ChatSummaryDto>> HandleAsync(ListChatsQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (room.Me is not { } me)
@@ -38,7 +39,7 @@ internal sealed class ListChatsHandler(IAcrossOrganizations across, ChatRoom roo
     /// <param name="me">The person.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The chats, the latest activity first.</returns>
-    private static async Task<List<ChatSummary>> ReadAsync(OrganizationDbContext db, Guid me, CancellationToken cancellationToken)
+    private static async Task<List<ChatSummaryDto>> ReadAsync(OrganizationDbContext db, Guid me, CancellationToken cancellationToken)
     {
         // A one-to-one chat appears for the other person with its first message, and leaves the list of a person who
         // deleted it for themselves until a newer message arrives.
@@ -91,13 +92,13 @@ internal sealed class ListChatsHandler(IAcrossOrganizations across, ChatRoom roo
             .Take(ChatRoom.MaxChats)
             .ToListAsync(cancellationToken);
 
-        return rows.ConvertAll(static r => new ChatSummary(
+        return rows.ConvertAll(static r => new ChatSummaryDto(
             r.Id,
             r.Kind,
             r.Title,
             r.Members.ConvertAll(static p => p.ToRef()),
             r.MemberCount,
-            r.Last is { } last ? new ChatPreview(last.Author.ToRef(), last.Kind, last.Event, last.Text, last.IsDeleted, last.Attachments, last.CreatedAt) : null,
+            r.Last is { } last ? new ChatPreviewDto(last.Author.ToRef(), last.Kind, last.Event, last.Text, last.IsDeleted, last.Attachments, last.CreatedAt) : null,
             r.LastActivityAt,
             r.LastSequence,
             r.LastReadSequence,

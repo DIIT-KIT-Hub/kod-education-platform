@@ -36,8 +36,8 @@ Holds what other modules may use, and nothing else:
 
 - interfaces of facts (`IDocumentFacts`, `ICommunicationFacts`, `ITicketFacts`, `IOrganizationContent` — implemented by
   the modules whose content an organization's card counts), implemented inside a module and registered by its `IModule`;
-- the records they answer (`DocumentSigningFacts`, `ChatMessageFacts`, `NewsReplyFacts`, `TicketFacts`,
-  `ContentCount`, `NewsListItem`, …), the enums several modules share (`TicketStatus`, `NewsCategory`,
+- the records they answer (`DocumentSigningFactsDto`, `ChatMessageFactsDto`, `NewsReplyFactsDto`, `TicketFactsDto`,
+  `ContentCountDto`, `NewsListItemDto`, …), the enums several modules share (`TicketStatus`, `NewsCategory`,
   `DocumentSigningStage`) and shared names (`ContentKinds`);
 - requests other modules send (`ListUnitOptionsQuery`, `ListNewsQuery`, `GetChatMemberIdsQuery`; their handlers are
   in the module);

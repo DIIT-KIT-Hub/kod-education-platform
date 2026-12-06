@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Documents.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -23,7 +24,7 @@ internal sealed class ChangeDocumentStatusEndpoint : IEndpoint
     /// <returns>204 on success.</returns>
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         Guid id,
-        DocumentStatusRequest status,
+        DocumentStatusRequestDto status,
         IRequestHandler<ChangeDocumentStatusCommand, Result> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(new ChangeDocumentStatusCommand(id, status.Status), cancellationToken)).ToNoContent();

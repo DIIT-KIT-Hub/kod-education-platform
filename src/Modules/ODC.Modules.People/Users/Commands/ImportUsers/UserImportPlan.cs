@@ -1,3 +1,5 @@
+using ODC.Modules.People.Users.Dtos;
+
 namespace ODC.Modules.People.Users.Commands.ImportUsers;
 
 /// <summary>
@@ -9,4 +11,4 @@ namespace ODC.Modules.People.Users.Commands.ImportUsers;
 /// <param name="Positions">The valid positions.</param>
 /// <param name="HasPositionRows">Whether the file has any position rows for the e-mail.</param>
 /// <param name="IsActive">The account state.</param>
-internal sealed record UserImportPlan(int Row, string Email, UserSheetRow Data, List<PositionInput> Positions, bool HasPositionRows, bool IsActive);
+internal sealed record UserImportPlan(int Row, string Email, UserSheetRow Data, List<PositionInputDto> Positions, bool HasPositionRows, bool IsActive);

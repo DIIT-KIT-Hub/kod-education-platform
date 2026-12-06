@@ -1,3 +1,5 @@
+using ODC.Modules.Documents.Dtos;
+
 namespace ODC.Modules.Documents.Home.Queries.GetDashboard;
 
 /// <summary>
@@ -8,4 +10,4 @@ namespace ODC.Modules.Documents.Home.Queries.GetDashboard;
 /// <param name="Drafts">The user's drafts there.</param>
 /// <param name="InSigning">The user's documents on signing routes there.</param>
 /// <param name="SignedThisMonth">The documents the user signed there this month.</param>
-internal sealed record DashboardFigures(IReadOnlyList<DocumentListItem> Awaiting, int AwaitingCount, int Drafts, int InSigning, int SignedThisMonth);
+internal sealed record DashboardFigures(IReadOnlyList<DocumentListItemDto> Awaiting, int AwaitingCount, int Drafts, int InSigning, int SignedThisMonth);

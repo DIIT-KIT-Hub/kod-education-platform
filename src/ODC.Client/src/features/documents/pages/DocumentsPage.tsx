@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, BadgeCheck, FilePlus, FileText, Layers, PenLine, Signature, Users } from "lucide-react";
-import type { DocumentKind, DocumentListItem, DocumentScope, DocumentStatus } from "@/shared/api/schema";
+import type { DocumentKind, DocumentListItemDto, DocumentScope, DocumentStatus } from "@/shared/api/schema";
 import { documentKindNames, documentStatusNames } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
 import { useViewParams } from "@/shared/lib/viewParams";
@@ -94,7 +94,7 @@ export function DocumentsPage() {
      */
     const scopeHref = (scope: DocumentScope) => `?scope=${scope}`;
 
-    const columns: GridColumn<DocumentListItem>[] = [
+    const columns: GridColumn<DocumentListItemDto>[] = [
         {
             key: "title",
             title: t`Документ`,

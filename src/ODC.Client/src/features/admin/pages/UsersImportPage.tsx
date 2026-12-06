@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CircleCheck, FileSpreadsheet, ListChecks, MailCheck, Table, Upload, UserCog, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
-import type { ImportRowError, SpreadsheetFormat, UserImportReport } from "@/shared/api/schema";
+import type { ImportRowErrorDto, SpreadsheetFormat, UserImportReportDto } from "@/shared/api/schema";
 import { formatNumber } from "@/shared/i18n/format";
 import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
@@ -47,7 +47,7 @@ export function UsersImportPage() {
     const canExport = hasPermission(user, Permissions.usersExport);
     const roles = useQuery({ ...importRolesQuery, enabled: canImport });
     const [file, setFile] = useState<File | null>(null);
-    const [report, setReport] = useState<UserImportReport | null>(null);
+    const [report, setReport] = useState<UserImportReportDto | null>(null);
     const [busy, setBusy] = useState(false);
     const templateMessages: DownloadMessages = {
         started: t`Шаблон готується до завантаження.`,
@@ -206,7 +206,7 @@ export function UsersImportPage() {
  */
 interface ImportReportProps {
     /** The report. */
-    readonly report: UserImportReport;
+    readonly report: UserImportReportDto;
 }
 
 /**
@@ -220,7 +220,7 @@ function ImportReport({ report }: ImportReportProps) {
     const page = Math.max(1, Number(params.get("errors")) || 1);
     const errors = report.errors.slice((page - 1) * errorPageSize, page * errorPageSize);
 
-    const columns: GridColumn<ImportRowError>[] = [
+    const columns: GridColumn<ImportRowErrorDto>[] = [
         { key: "row", title: t`Рядок`, numeric: true, render: (item) => item.row },
         { key: "email", title: "E-mail", primary: true, render: (item) => item.email },
         { key: "message", title: t`Помилка`, render: (item) => item.message },

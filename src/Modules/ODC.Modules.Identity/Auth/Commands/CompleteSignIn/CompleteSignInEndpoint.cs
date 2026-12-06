@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Identity.Auth.Dtos;
+using ODC.Modules.Identity.Auth.Queries.GetPendingSignIn;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -25,7 +27,7 @@ internal sealed class CompleteSignInEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The pending sign-in, or 401 when there is none.</returns>
-    private static async Task<Results<Ok<PendingSignInResponse>, ProblemHttpResult>> PendingAsync(IRequestHandler<GetPendingSignInQuery, Result<PendingSignInResponse>> handler, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<PendingSignInResponseDto>, ProblemHttpResult>> PendingAsync(IRequestHandler<GetPendingSignInQuery, Result<PendingSignInResponseDto>> handler, CancellationToken cancellationToken)
         => (await handler.HandleAsync(new GetPendingSignInQuery(), cancellationToken)).ToOk();
 
     /// <summary>
@@ -35,7 +37,7 @@ internal sealed class CompleteSignInEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>204 when signed in.</returns>
-    private static async Task<Results<NoContent, ProblemHttpResult>> TwoFactorAsync(CodeRequest code, IRequestHandler<CompleteSignInWithAuthenticatorCommand, Result> handler, CancellationToken cancellationToken)
+    private static async Task<Results<NoContent, ProblemHttpResult>> TwoFactorAsync(CodeRequestDto code, IRequestHandler<CompleteSignInWithAuthenticatorCommand, Result> handler, CancellationToken cancellationToken)
         => (await handler.HandleAsync(new CompleteSignInWithAuthenticatorCommand(code.Code, code.RememberMe), cancellationToken)).ToNoContent();
 
     /// <summary>
@@ -45,6 +47,6 @@ internal sealed class CompleteSignInEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>204 when signed in.</returns>
-    private static async Task<Results<NoContent, ProblemHttpResult>> RecoveryAsync(CodeRequest code, IRequestHandler<CompleteSignInWithRecoveryCodeCommand, Result> handler, CancellationToken cancellationToken)
+    private static async Task<Results<NoContent, ProblemHttpResult>> RecoveryAsync(CodeRequestDto code, IRequestHandler<CompleteSignInWithRecoveryCodeCommand, Result> handler, CancellationToken cancellationToken)
         => (await handler.HandleAsync(new CompleteSignInWithRecoveryCodeCommand(code.Code), cancellationToken)).ToNoContent();
 }

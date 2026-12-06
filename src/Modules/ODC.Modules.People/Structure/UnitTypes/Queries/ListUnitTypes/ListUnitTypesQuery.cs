@@ -1,3 +1,4 @@
+using ODC.Modules.People.Structure.UnitTypes.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -9,4 +10,4 @@ namespace ODC.Modules.People.Structure.UnitTypes.Queries.ListUnitTypes;
 /// The request.
 /// </summary>
 [RequirePermission(Permissions.Structure.Manage)]
-public sealed record ListUnitTypesQuery : IQuery<Result<IReadOnlyList<UnitTypeItem>>>;
+public sealed record ListUnitTypesQuery : IQuery<Result<IReadOnlyList<UnitTypeItemDto>>>;

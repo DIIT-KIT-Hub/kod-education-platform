@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Contracts;
+using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.Modules.Communication.Tickets.Persistence;
 using ODC.Modules.Notifications.Contracts;
 using ODC.Platform.Infrastructure.Persistence;
@@ -19,10 +20,10 @@ namespace ODC.Modules.Communication.Tickets.Queries.GetTicket;
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared request rules.</param>
 /// <param name="domainEvents">Raises what the user has seen (their notifications about it are done).</param>
-internal sealed class GetTicketHandler(MasterDbContext db, PositionDirectory directory, ICurrentUser currentUser, TicketDesk desk, DomainEvents domainEvents) : IRequestHandler<GetTicketQuery, Result<TicketDetails>>
+internal sealed class GetTicketHandler(MasterDbContext db, PositionDirectory directory, ICurrentUser currentUser, TicketDesk desk, DomainEvents domainEvents) : IRequestHandler<GetTicketQuery, Result<TicketDetailsDto>>
 {
     /// <inheritdoc />
-    public async Task<Result<TicketDetails>> HandleAsync(GetTicketQuery request, CancellationToken cancellationToken)
+    public async Task<Result<TicketDetailsDto>> HandleAsync(GetTicketQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var id = request.Id;
@@ -44,11 +45,11 @@ internal sealed class GetTicketHandler(MasterDbContext db, PositionDirectory dir
                 t.Priority,
                 t.Status,
                 t.AuthorId,
-                Author = new UserRef(t.AuthorId, t.Author!.LastName + " " + t.Author.FirstName + (t.Author.MiddleName != null ? " " + t.Author.MiddleName : string.Empty), t.Author.PhotoId),
+                Author = new UserRefDto(t.AuthorId, t.Author!.LastName + " " + t.Author.FirstName + (t.Author.MiddleName != null ? " " + t.Author.MiddleName : string.Empty), t.Author.PhotoId),
                 t.Author.Email,
                 Assignee = t.AssigneeId == null
                     ? null
-                    : new UserRef(t.Assignee!.Id, t.Assignee.LastName + " " + t.Assignee.FirstName + (t.Assignee.MiddleName != null ? " " + t.Assignee.MiddleName : string.Empty), t.Assignee.PhotoId),
+                    : new UserRefDto(t.Assignee!.Id, t.Assignee.LastName + " " + t.Assignee.FirstName + (t.Assignee.MiddleName != null ? " " + t.Assignee.MiddleName : string.Empty), t.Assignee.PhotoId),
                 t.CreatedAt,
                 t.LastActivityAt,
             })
@@ -63,7 +64,7 @@ internal sealed class GetTicketHandler(MasterDbContext db, PositionDirectory dir
 
         var isMine = row.AuthorId == me;
         var open = row.Status != TicketStatus.Closed;
-        return new TicketDetails(
+        return new TicketDetailsDto(
             row.Id,
             row.Number,
             row.Subject,

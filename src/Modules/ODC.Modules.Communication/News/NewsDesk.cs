@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.News.Domain;
+using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Communication.News.Persistence;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Persistence;
@@ -217,9 +218,9 @@ internal sealed class NewsDesk(OrganizationDbContext db, Catalog catalog, IAcces
         article.CoverImageUrl,
         article.IsPinned,
         article.PublishedAt,
-        new UserRef(article.AuthorId, article.Author?.FullName ?? string.Empty, article.Author?.PhotoId),
+        new UserRefDto(article.AuthorId, article.Author?.FullName ?? string.Empty, article.Author?.PhotoId),
         article.UpdatedAt ?? article.CreatedAt,
-        article.Organization is { } organization ? new UnitRef(organization.Id, organization.Name) : null,
+        article.Organization is { } organization ? new UnitRefDto(organization.Id, organization.Name) : null,
         article.AllowComments,
         viewCount,
         canManage);

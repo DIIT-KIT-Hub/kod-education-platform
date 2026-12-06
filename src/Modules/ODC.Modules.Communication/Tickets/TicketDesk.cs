@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Contracts;
 using ODC.Modules.Communication.Tickets.Domain;
+using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.Modules.Communication.Tickets.Persistence;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Infrastructure.Tenancy;
@@ -124,17 +125,17 @@ internal sealed class TicketDesk(MasterDbContext db, IAcrossOrganizations across
     /// </summary>
     /// <param name="tickets">The ordered requests.</param>
     /// <returns>The query.</returns>
-    public IQueryable<TicketListItem> Project(IQueryable<Ticket> tickets) => tickets.Select(t => new TicketListItem(
+    public IQueryable<TicketListItemDto> Project(IQueryable<Ticket> tickets) => tickets.Select(t => new TicketListItemDto(
         t.Id,
         t.Number,
         t.Subject,
         t.Category,
         t.Priority,
         t.Status,
-        new UserRef(t.AuthorId, t.Author!.LastName + " " + t.Author.FirstName + (t.Author.MiddleName != null ? " " + t.Author.MiddleName : string.Empty), t.Author.PhotoId),
+        new UserRefDto(t.AuthorId, t.Author!.LastName + " " + t.Author.FirstName + (t.Author.MiddleName != null ? " " + t.Author.MiddleName : string.Empty), t.Author.PhotoId),
         t.AssigneeId == null
             ? null
-            : new UserRef(t.Assignee!.Id, t.Assignee.LastName + " " + t.Assignee.FirstName + (t.Assignee.MiddleName != null ? " " + t.Assignee.MiddleName : string.Empty), t.Assignee.PhotoId),
+            : new UserRefDto(t.Assignee!.Id, t.Assignee.LastName + " " + t.Assignee.FirstName + (t.Assignee.MiddleName != null ? " " + t.Assignee.MiddleName : string.Empty), t.Assignee.PhotoId),
         t.CreatedAt,
         t.LastActivityAt,
         db.Set<TicketMessage>().Count(m => m.TicketId == t.Id && m.Kind == TicketMessageKind.Comment),
@@ -221,7 +222,7 @@ internal sealed class TicketDesk(MasterDbContext db, IAcrossOrganizations across
                 m.Id,
                 m.Kind,
                 m.AuthorId,
-                Author = new UserRef(m.AuthorId, m.Author!.LastName + " " + m.Author.FirstName + (m.Author.MiddleName != null ? " " + m.Author.MiddleName : string.Empty), m.Author.PhotoId),
+                Author = new UserRefDto(m.AuthorId, m.Author!.LastName + " " + m.Author.FirstName + (m.Author.MiddleName != null ? " " + m.Author.MiddleName : string.Empty), m.Author.PhotoId),
                 m.Body,
                 m.Status,
                 m.CreatedAt,

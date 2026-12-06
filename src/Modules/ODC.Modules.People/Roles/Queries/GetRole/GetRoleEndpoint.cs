@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.People.Roles.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -20,6 +21,6 @@ internal sealed class GetRoleEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The role.</returns>
-    private static async Task<Results<Ok<RoleDetails>, ProblemHttpResult>> HandleAsync(Guid id, IRequestHandler<GetRoleQuery, Result<RoleDetails>> handler, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<RoleDetailsDto>, ProblemHttpResult>> HandleAsync(Guid id, IRequestHandler<GetRoleQuery, Result<RoleDetailsDto>> handler, CancellationToken cancellationToken)
         => (await handler.HandleAsync(new GetRoleQuery(id), cancellationToken)).ToOk();
 }

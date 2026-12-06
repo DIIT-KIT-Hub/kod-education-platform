@@ -11,7 +11,7 @@ import { HomePage } from "./HomePage";
  * @param overrides Changed fields.
  * @returns The summary.
  */
-function makeSummary(overrides: Partial<Schemas["DashboardSummary"]> = {}): Schemas["DashboardSummary"] {
+function makeSummary(overrides: Partial<Schemas["DashboardSummaryDto"]> = {}): Schemas["DashboardSummaryDto"] {
     return {
         awaitingMyDecision: 2,
         myDrafts: 1,

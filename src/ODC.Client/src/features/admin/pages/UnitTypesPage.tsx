@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Eye, Info, Layers, Pencil, Plus } from "lucide-react";
-import type { UnitTypeItem } from "@/shared/api/schema";
+import type { UnitTypeItemDto } from "@/shared/api/schema";
 import { unitTypeIcon } from "@/shared/lib/unitTypeIcons";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
@@ -23,7 +23,7 @@ export function UnitTypesPage() {
     const cabinetWide = hasPermission(useCurrentUser(), Permissions.administrationAll);
     const types = useQuery(unitTypesQuery);
 
-    const columns: GridColumn<UnitTypeItem>[] = [
+    const columns: GridColumn<UnitTypeItemDto>[] = [
         {
             key: "name",
             title: t`Тип`,

@@ -1,7 +1,7 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using ODC.Modules.Identity.Auth;
+using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Platform.Security;
 
 namespace ODC.IntegrationTests.Platform;
@@ -28,7 +28,7 @@ public sealed class RateLimitTests(OdcApplication app)
         var statuses = new List<HttpStatusCode>();
         for (var attempt = 0; attempt <= Limits.Account; attempt++)
         {
-            using var response = await client.PostAsync("/api/v1/auth/login", new LoginRequest($"sweep{attempt}@odc.local", "Not-The-Password-1", RememberMe: false));
+            using var response = await client.PostAsync("/api/v1/auth/login", new LoginRequestDto($"sweep{attempt}@odc.local", "Not-The-Password-1", RememberMe: false));
             statuses.Add(response.StatusCode);
         }
 
@@ -38,7 +38,7 @@ public sealed class RateLimitTests(OdcApplication app)
         // Another address is not affected.
         using var other = app.CreateApiClient();
         await other.RefreshContextAsync();
-        using var allowed = await other.PostAsync("/api/v1/auth/login", new LoginRequest("sweep@odc.local", "Not-The-Password-1", RememberMe: false));
+        using var allowed = await other.PostAsync("/api/v1/auth/login", new LoginRequestDto("sweep@odc.local", "Not-The-Password-1", RememberMe: false));
         Assert.Equal(HttpStatusCode.BadRequest, allowed.StatusCode);
     }
 

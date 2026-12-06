@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Settings2, Shield } from "lucide-react";
-import type { RoleListItem } from "@/shared/api/schema";
+import type { RoleListItemDto } from "@/shared/api/schema";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { ButtonLink } from "@/shared/ui/Button";
@@ -22,7 +22,7 @@ export function RolesPage() {
     const { list, setFilter } = useListParams();
     const roles = useQuery(roleListQuery(list));
 
-    const columns: GridColumn<RoleListItem>[] = [
+    const columns: GridColumn<RoleListItemDto>[] = [
         {
             key: "name",
             title: t`Роль`,

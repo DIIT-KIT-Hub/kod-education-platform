@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Eye, MessageCircle, Newspaper, Pin, Plus, Settings, SmilePlus } from "lucide-react";
-import type { NewsCategory, NewsListItem } from "@/shared/api/schema";
+import type { NewsCategory, NewsListItemDto } from "@/shared/api/schema";
 import { newsCategoryNames } from "@/shared/i18n/display";
 import { formatDate } from "@/shared/i18n/format";
 import { useViewParams } from "@/shared/lib/viewParams";
@@ -118,7 +118,7 @@ export function NewsPage() {
  * @param props The article.
  * @returns The card.
  */
-function NewsCard({ article }: { readonly article: NewsListItem }) {
+function NewsCard({ article }: { readonly article: NewsListItemDto }) {
     const { t } = useLingui();
     return (
         <OrganizationLink className={styles.card} organizationCode={article.organizationCode} to={`/news/${article.slug}`}>

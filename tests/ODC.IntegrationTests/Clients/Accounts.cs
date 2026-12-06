@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
-using ODC.Modules.Identity.Auth;
-using ODC.Modules.Identity.Auth.Activation;
+using ODC.Modules.Identity.Auth.Activation.Dtos;
+using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Platform.Infrastructure.Identity;
 
 namespace ODC.IntegrationTests.Clients;
@@ -65,7 +65,7 @@ public sealed class Accounts(OdcApplication app)
     public async Task<ApiClient> SignInAsync(string email, string password)
     {
         var client = app.CreateApiClient();
-        var login = await client.PostAsync<LoginResponse>("/api/v1/auth/login", new LoginRequest(email, password, RememberMe: false));
+        var login = await client.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(email, password, RememberMe: false));
         await CompleteSecondFactorAsync(client, email, login.Next);
         await EnsurePhotoAsync(client);
         return client;
@@ -92,10 +92,10 @@ public sealed class Accounts(OdcApplication app)
     public async Task<ApiClient> ActivateAsync(string email, string password, bool withPhoto = true)
     {
         var client = app.CreateApiClient();
-        await ApiClient.ExpectAsync(await client.PostAsync("/api/v1/auth/activation", new ActivationStartRequest(email)), HttpStatusCode.OK, HttpStatusCode.NoContent);
+        await ApiClient.ExpectAsync(await client.PostAsync("/api/v1/auth/activation", new ActivationStartRequestDto(email)), HttpStatusCode.OK, HttpStatusCode.NoContent);
         var code = await app.Mailbox.WaitForCodeAsync(email);
-        await client.PostAsync<ActivationVerifiedResponse>("/api/v1/auth/activation/code", new ActivationCodeRequest(code));
-        var login = await client.PostAsync<LoginResponse>("/api/v1/auth/activation/password", new NewPasswordRequest(password));
+        await client.PostAsync<ActivationVerifiedResponseDto>("/api/v1/auth/activation/code", new ActivationCodeRequestDto(code));
+        var login = await client.PostAsync<LoginResponseDto>("/api/v1/auth/activation/password", new NewPasswordRequestDto(password));
         await CompleteSecondFactorAsync(client, email, login.Next);
         if (withPhoto)
         {
@@ -114,9 +114,9 @@ public sealed class Accounts(OdcApplication app)
     public async Task<IReadOnlyList<string>> EnrollAsync(ApiClient client, string email)
     {
         ArgumentNullException.ThrowIfNull(client);
-        var setup = await client.GetAsync<AuthenticatorSetupResponse>("/api/v1/auth/login/authenticator");
+        var setup = await client.GetAsync<AuthenticatorSetupResponseDto>("/api/v1/auth/login/authenticator");
         _authenticators[email] = new Authenticator(setup.SharedKey);
-        return (await client.PostAsync<RecoveryCodesResponse>("/api/v1/auth/login/authenticator", new CodeRequest(NextCode(email), RememberMe: false))).Codes;
+        return (await client.PostAsync<RecoveryCodesResponseDto>("/api/v1/auth/login/authenticator", new CodeRequestDto(NextCode(email), RememberMe: false))).Codes;
     }
 
     /// <summary>
@@ -129,14 +129,14 @@ public sealed class Accounts(OdcApplication app)
     public async Task CompleteSecondFactorAsync(ApiClient client, string email, string next)
     {
         ArgumentNullException.ThrowIfNull(client);
-        if (next == LoginResponse.Setup)
+        if (next == LoginResponseDto.Setup)
         {
             await EnrollAsync(client, email);
         }
         else
         {
-            Assert.Equal(LoginResponse.TwoFactor, next);
-            await ApiClient.ExpectAsync(await client.PostAsync("/api/v1/auth/login/two-factor", new CodeRequest(NextCode(email), RememberMe: false)), HttpStatusCode.NoContent);
+            Assert.Equal(LoginResponseDto.TwoFactor, next);
+            await ApiClient.ExpectAsync(await client.PostAsync("/api/v1/auth/login/two-factor", new CodeRequestDto(NextCode(email), RememberMe: false)), HttpStatusCode.NoContent);
         }
 
         await client.RefreshContextAsync();

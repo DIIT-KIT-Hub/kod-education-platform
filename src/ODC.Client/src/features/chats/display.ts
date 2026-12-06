@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import type { ChatEvent, ChatKind, ChatMessageDto, ChatPreview, UserRef } from "@/shared/api/schema";
+import type { ChatEvent, ChatKind, ChatMessageDto, ChatPreviewDto, UserRefDto } from "@/shared/api/schema";
 
 /**
  * What a chat needs to be named.
@@ -8,7 +8,7 @@ export interface NamedChat {
     readonly kind: ChatKind;
     readonly title: string | null;
     /** The other members (or all members: the current user is skipped). */
-    readonly members: readonly UserRef[];
+    readonly members: readonly UserRefDto[];
     readonly memberCount: number;
 }
 
@@ -49,7 +49,7 @@ export function chatTitle(chat: NamedChat, me: string): string {
  * @param details The title or the names from the note.
  * @returns The text.
  */
-export function eventText(event: ChatEvent | null, author: UserRef, details: string): string {
+export function eventText(event: ChatEvent | null, author: UserRefDto, details: string): string {
     const name = shortName(author.fullName);
     switch (event) {
         case "Created":
@@ -74,7 +74,7 @@ export function eventText(event: ChatEvent | null, author: UserRef, details: str
  * @param me The current user.
  * @returns The text.
  */
-export function previewText(preview: ChatPreview | null, kind: ChatKind, me: string): string {
+export function previewText(preview: ChatPreviewDto | null, kind: ChatKind, me: string): string {
     if (!preview) {
         return t`Повідомлень ще немає`;
     }

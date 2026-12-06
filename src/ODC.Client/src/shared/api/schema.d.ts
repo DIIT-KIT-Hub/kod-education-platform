@@ -4,38 +4,34 @@
  */
 
 export interface paths {
-    "/api/v1/tickets/{id}/assignee": {
+    "/api/v1/organizations": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put: {
+        get: {
             parameters: {
                 query?: never;
                 header?: never;
-                path: {
-                    id: string;
-                };
+                path?: never;
                 cookie?: never;
             };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["TicketAssigneeRequest"];
-                };
-            };
+            requestBody?: never;
             responses: {
-                /** @description No Content */
-                204: {
+                /** @description OK */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["OrganizationListItemDto"][];
+                    };
                 };
             };
         };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -43,38 +39,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tickets/{id}/status": {
+    "/api/v1/organizations/{code}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put: {
+        get: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
-                    id: string;
+                    code: string;
                 };
                 cookie?: never;
             };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["TicketStatusRequest"];
-                };
-            };
+            requestBody?: never;
             responses: {
-                /** @description No Content */
-                204: {
+                /** @description OK */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["OrganizationDetailsDto"];
+                    };
                 };
             };
         };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -82,46 +76,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tickets/{id}/classification": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["TicketClassificationRequest"];
-                };
-            };
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/tickets/{id}/messages": {
+    "/api/v1/organizations/{id}/suspend": {
         parameters: {
             query?: never;
             header?: never;
@@ -139,11 +94,318 @@ export interface paths {
                 };
                 cookie?: never;
             };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{id}/rotate-passwords": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: {
+                    confirmation?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Gets the account state filter (all accounts when not given). */
+                    Status?: components["schemas"]["UserStatusFilter"];
+                    /** @description Gets the unit filter; users with a position in the unit or any of its descendants match. */
+                    UnitId?: string;
+                    /** @description Gets the role filter. */
+                    RoleId?: string;
+                    /** @description Gets the 1-based page number. */
+                    Page?: number;
+                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
+                    PageSize?: number;
+                    /** @description Gets the free-text search term. */
+                    Search?: string;
+                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
+                    SortBy?: string;
+                    /** @description Gets a value indicating whether sorting is descending. */
+                    Descending?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfUserListItemDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
             requestBody: {
                 content: {
-                    "multipart/form-data": components["schemas"]["TicketMessageForm"] & {
-                        files?: components["schemas"]["IFormFileCollection"];
+                    "application/json": components["schemas"]["UserFormDto"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
                     };
+                    content: {
+                        "application/json": components["schemas"]["UserIdResponseDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    manage?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnitOptionDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleOptionDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserDetailsDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UserFormDto"];
                 };
             };
             responses: {
@@ -156,6 +418,2012 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/user-imports/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    format?: components["schemas"]["SpreadsheetFormat"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/user-exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Gets the account state filter (all accounts when not given). */
+                    Status?: components["schemas"]["UserStatusFilter"];
+                    /** @description Gets the unit filter; users with a position in the unit or any of its descendants match. */
+                    UnitId?: string;
+                    /** @description Gets the role filter. */
+                    RoleId?: string;
+                    /** @description Gets the 1-based page number. */
+                    Page?: number;
+                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
+                    PageSize?: number;
+                    /** @description Gets the free-text search term. */
+                    Search?: string;
+                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
+                    SortBy?: string;
+                    /** @description Gets a value indicating whether sorting is descending. */
+                    Descending?: boolean;
+                    format?: components["schemas"]["SpreadsheetFormat"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UserStatusRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/password-resets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/authenticator": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/user-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: {
+                    dryRun?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        file: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserImportReportDto"];
+                    };
+                };
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserImportReportDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/user-imports/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleOptionDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/unit-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnitTypeItemDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UnitTypeFormDto"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedIdDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/unit-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnitTypeItemDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UnitTypeFormDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization-units/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Gets the unit type filter. */
+                    TypeId?: string;
+                    /** @description Gets the organization filter (the organization and everything below it). */
+                    OrganizationId?: string;
+                    /** @description Gets the 1-based page number. */
+                    Page?: number;
+                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
+                    PageSize?: number;
+                    /** @description Gets the free-text search term. */
+                    Search?: string;
+                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
+                    SortBy?: string;
+                    /** @description Gets a value indicating whether sorting is descending. */
+                    Descending?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfUnitListItemDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization-units/{id}/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Gets the 1-based page number. */
+                    Page?: number;
+                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
+                    PageSize?: number;
+                    /** @description Gets the free-text search term. */
+                    Search?: string;
+                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
+                    SortBy?: string;
+                    /** @description Gets a value indicating whether sorting is descending. */
+                    Descending?: boolean;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfUnitStaffItemDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization-units/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnitOptionDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization-units/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnitDetailsDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UnitFormDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organization-units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    includeInactive?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnitTreeNodeDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UnitFormDto"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedIdDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Gets the 1-based page number. */
+                    Page?: number;
+                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
+                    PageSize?: number;
+                    /** @description Gets the free-text search term. */
+                    Search?: string;
+                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
+                    SortBy?: string;
+                    /** @description Gets a value indicating whether sorting is descending. */
+                    Descending?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfRoleListItemDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RoleFormDto"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedIdDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/roles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleDetailsDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RoleFormDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PermissionDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/permissions/system-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SystemRoleDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Gets the action code prefix filter (e.g. `auth.`). */
+                    Action?: string;
+                    /** @description Gets the start of the period (inclusive). */
+                    From?: string;
+                    /** @description Gets the end of the period (inclusive). */
+                    To?: string;
+                    /**
+                     * @description Gets the trail: string ListAuditEntriesHandler.PlatformTrail for the platform's own, an organization's code for that
+                     *     organization's trail with the platform's entries about it, nothing for every trail.
+                     */
+                    Trail?: string;
+                    /** @description Gets the 1-based page number. */
+                    Page?: number;
+                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
+                    PageSize?: number;
+                    /** @description Gets the free-text search term. */
+                    Search?: string;
+                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
+                    SortBy?: string;
+                    /** @description Gets a value indicating whether sorting is descending. */
+                    Descending?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfAuditEntryDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        file: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MediaDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/signing/journal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RecordFilesSignedCommand"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DashboardSummaryDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProfileDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProfileUpdateRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/profile/sign-out-everywhere": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        file?: components["schemas"]["IFormFile"];
+                    } & components["schemas"]["PhotoCropFormDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string;
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StepUpRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecoveryCodesResponseDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LoginRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LoginResponseDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LanguageRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login/authenticator": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuthenticatorSetupResponseDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CodeRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecoveryCodesResponseDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PendingSignInResponseDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login/two-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CodeRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login/recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CodeRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChangePasswordRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/activation/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ActivationCodeRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActivationVerifiedResponseDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/activation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActivationStatusResponseDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ActivationStartRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActivationStatusResponseDto"];
+                    };
+                };
+            };
+        };
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/activation/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewPasswordRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LoginResponseDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuthContextResponseDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tickets/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Gets the state; `null` lists all of them. */
+                    Status?: components["schemas"]["TicketStatus"];
+                    /** @description Gets the category; `null` lists all of them. */
+                    Category?: components["schemas"]["TicketCategory"];
+                    /** @description Gets a value indicating whether only the open requests (not resolved and not closed) are listed. */
+                    OpenOnly?: boolean;
+                    /** @description Gets a value indicating whether only the requests assigned to the current user are listed (handlers). */
+                    AssignedToMe?: boolean;
+                    /** @description Gets the 1-based page number. */
+                    Page?: number;
+                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
+                    PageSize?: number;
+                    /** @description Gets the free-text search term. */
+                    Search?: string;
+                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
+                    SortBy?: string;
+                    /** @description Gets a value indicating whether sorting is descending. */
+                    Descending?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfTicketListItemDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Gets the state; `null` lists all of them. */
+                    Status?: components["schemas"]["TicketStatus"];
+                    /** @description Gets the category; `null` lists all of them. */
+                    Category?: components["schemas"]["TicketCategory"];
+                    /** @description Gets a value indicating whether only the open requests (not resolved and not closed) are listed. */
+                    OpenOnly?: boolean;
+                    /** @description Gets a value indicating whether only the requests assigned to the current user are listed (handlers). */
+                    AssignedToMe?: boolean;
+                    /** @description Gets the 1-based page number. */
+                    Page?: number;
+                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
+                    PageSize?: number;
+                    /** @description Gets the free-text search term. */
+                    Search?: string;
+                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
+                    SortBy?: string;
+                    /** @description Gets a value indicating whether sorting is descending. */
+                    Descending?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfTicketListItemDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": components["schemas"]["SubmitTicketFormDto"] & {
+                        files?: components["schemas"]["IFormFileCollection"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TicketIdResponseDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tickets/handlers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserRefDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tickets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TicketDetailsDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -234,14 +2502,16 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tickets/{id}": {
+    "/api/v1/tickets/{id}/messages": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: {
+        get?: never;
+        put?: never;
+        post: {
             parameters: {
                 query?: never;
                 header?: never;
@@ -250,607 +2520,14 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["TicketDetails"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/tickets/mine": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Gets the state; `null` lists all of them. */
-                    Status?: components["schemas"]["TicketStatus"];
-                    /** @description Gets the category; `null` lists all of them. */
-                    Category?: components["schemas"]["TicketCategory"];
-                    /** @description Gets a value indicating whether only the open requests (not resolved and not closed) are listed. */
-                    OpenOnly?: boolean;
-                    /** @description Gets a value indicating whether only the requests assigned to the current user are listed (handlers). */
-                    AssignedToMe?: boolean;
-                    /** @description Gets the 1-based page number. */
-                    Page?: number;
-                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
-                    PageSize?: number;
-                    /** @description Gets the free-text search term. */
-                    Search?: string;
-                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
-                    SortBy?: string;
-                    /** @description Gets a value indicating whether sorting is descending. */
-                    Descending?: boolean;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PagedResultOfTicketListItem"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/tickets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Gets the state; `null` lists all of them. */
-                    Status?: components["schemas"]["TicketStatus"];
-                    /** @description Gets the category; `null` lists all of them. */
-                    Category?: components["schemas"]["TicketCategory"];
-                    /** @description Gets a value indicating whether only the open requests (not resolved and not closed) are listed. */
-                    OpenOnly?: boolean;
-                    /** @description Gets a value indicating whether only the requests assigned to the current user are listed (handlers). */
-                    AssignedToMe?: boolean;
-                    /** @description Gets the 1-based page number. */
-                    Page?: number;
-                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
-                    PageSize?: number;
-                    /** @description Gets the free-text search term. */
-                    Search?: string;
-                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
-                    SortBy?: string;
-                    /** @description Gets a value indicating whether sorting is descending. */
-                    Descending?: boolean;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PagedResultOfTicketListItem"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
             requestBody: {
                 content: {
-                    "multipart/form-data": components["schemas"]["SubmitTicketForm"] & {
+                    "multipart/form-data": components["schemas"]["TicketMessageFormDto"] & {
                         files?: components["schemas"]["IFormFileCollection"];
                     };
                 };
             };
             responses: {
-                /** @description Created */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["TicketIdResponse"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/tickets/handlers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UserRef"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/unit-types": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnitTypeItem"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["SaveUnitTypeCommand"];
-                };
-            };
-            responses: {
-                /** @description Created */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CreatedId"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/unit-types/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnitTypeItem"];
-                    };
-                };
-            };
-        };
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["SaveUnitTypeCommand"];
-                };
-            };
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        post?: never;
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organization-units": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: {
-                    includeInactive?: boolean;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnitTreeNode"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["SaveUnitCommand"];
-                };
-            };
-            responses: {
-                /** @description Created */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CreatedId"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organization-units/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnitDetails"];
-                    };
-                };
-            };
-        };
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["SaveUnitCommand"];
-                };
-            };
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organization-units/options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnitOption"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organization-units/list": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Gets the unit type filter. */
-                    TypeId?: string;
-                    /** @description Gets the organization filter (the organization and everything below it). */
-                    OrganizationId?: string;
-                    /** @description Gets the 1-based page number. */
-                    Page?: number;
-                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
-                    PageSize?: number;
-                    /** @description Gets the free-text search term. */
-                    Search?: string;
-                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
-                    SortBy?: string;
-                    /** @description Gets a value indicating whether sorting is descending. */
-                    Descending?: boolean;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PagedResultOfUnitListItem"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organization-units/{id}/staff": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Gets the 1-based page number. */
-                    Page?: number;
-                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
-                    PageSize?: number;
-                    /** @description Gets the free-text search term. */
-                    Search?: string;
-                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
-                    SortBy?: string;
-                    /** @description Gets a value indicating whether sorting is descending. */
-                    Descending?: boolean;
-                };
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PagedResultOfUnitStaffItem"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/signing/journal": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["FileSigningRecord"];
-                };
-            };
-            responses: {
                 /** @description No Content */
                 204: {
                     headers: {
@@ -866,477 +2543,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/media": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "multipart/form-data": {
-                        file: components["schemas"]["IFormFile"];
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MediaDto"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/dashboard": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["DashboardSummary"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/audit-entries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Gets the action code prefix filter (e.g. `auth.`). */
-                    Action?: string;
-                    /** @description Gets the start of the period (inclusive). */
-                    From?: string;
-                    /** @description Gets the end of the period (inclusive). */
-                    To?: string;
-                    /**
-                     * @description Gets the trail: string ListAuditEntries.PlatformTrail for the platform's own, an organization's code for that
-                     *     organization's trail with the platform's entries about it, nothing for every trail.
-                     */
-                    Trail?: string;
-                    /** @description Gets the 1-based page number. */
-                    Page?: number;
-                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
-                    PageSize?: number;
-                    /** @description Gets the free-text search term. */
-                    Search?: string;
-                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
-                    SortBy?: string;
-                    /** @description Gets a value indicating whether sorting is descending. */
-                    Descending?: boolean;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PagedResultOfAuditEntryDto"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/profile": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ProfileDto"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ProfileUpdateRequest"];
-                };
-            };
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        trace?: never;
-    };
-    "/api/v1/profile/recovery-codes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["StepUpRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["RecoveryCodesResponse"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/profile/photo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "multipart/form-data": {
-                        file?: components["schemas"]["IFormFile"];
-                    } & components["schemas"]["PhotoCropForm"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": string;
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/profile/sign-out-everywhere": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/notifications/unread-count": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnreadCountResponse"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/notifications/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/notifications/read": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        post?: never;
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/notifications": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Gets a value indicating whether only unread notifications are listed. */
-                    UnreadOnly?: boolean;
-                    /** @description Gets the 1-based page number. */
-                    Page?: number;
-                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
-                    PageSize?: number;
-                    /** @description Gets the free-text search term. */
-                    Search?: string;
-                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
-                    SortBy?: string;
-                    /** @description Gets a value indicating whether sorting is descending. */
-                    Descending?: boolean;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PagedResultOfNotificationDto"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/notifications/{id}/read": {
+    "/api/v1/tickets/{id}/classification": {
         parameters: {
             query?: never;
             header?: never;
@@ -1353,7 +2560,89 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TicketClassificationRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tickets/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TicketStatusRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tickets/{id}/assignee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TicketAssigneeRequestDto"];
+                };
+            };
             responses: {
                 /** @description No Content */
                 204: {
@@ -1408,7 +2697,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["PagedResultOfNewsListItem"];
+                        "application/json": components["schemas"]["PagedResultOfNewsListItemDto"];
                     };
                 };
             };
@@ -1423,7 +2712,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["NewsRequest"];
+                    "application/json": components["schemas"]["NewsRequestDto"];
                 };
             };
             responses: {
@@ -1433,11 +2722,48 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["CreatedId"];
+                        "application/json": components["schemas"]["CreatedIdDto"];
                     };
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NewsArticleDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1484,7 +2810,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["NewsRequest"];
+                    "application/json": components["schemas"]["NewsRequestDto"];
                 };
             };
             responses: {
@@ -1504,220 +2830,6 @@ export interface paths {
                 header?: never;
                 path: {
                     id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/news/{slug}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NewsArticleDto"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/news/organizations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NewsOrganizationsResponse"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/news/{id}/cover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "multipart/form-data": {
-                        file: components["schemas"]["IFormFile"];
-                    };
-                };
-            };
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/news/{articleId}/comments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    articleId: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["CommentRequest"];
-                };
-            };
-            responses: {
-                /** @description Created */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CreatedId"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/news/{articleId}/comments/{commentId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    articleId: string;
-                    commentId: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["CommentRequest"];
-                };
-            };
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        post?: never;
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    articleId: string;
-                    commentId: string;
                 };
                 cookie?: never;
             };
@@ -1765,7 +2877,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["NewsDiscussion"];
+                        "application/json": components["schemas"]["NewsDiscussionDto"];
                     };
                 };
             };
@@ -1805,7 +2917,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ReactionSummary"];
+                        "application/json": components["schemas"]["ReactionSummaryDto"];
                     };
                 };
             };
@@ -1844,7 +2956,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ReactionSummary"];
+                        "application/json": components["schemas"]["ReactionSummaryDto"];
                     };
                 };
             };
@@ -1855,7 +2967,244 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/documents/{id}/signatures": {
+    "/api/v1/news/{articleId}/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    articleId: string;
+                    commentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CommentRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    articleId: string;
+                    commentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news/{articleId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    articleId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CommentRequestDto"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedIdDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news/{id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        file: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    term?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserLookupItemDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChatSummaryDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateGroupChatRequestDto"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChatIdResponseDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1879,7 +3228,67 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["DocumentSignatureItem"][];
+                        "application/json": components["schemas"]["ChatDetailsDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    before?: number;
+                    after?: number;
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChatMessagePageDto"];
                     };
                 };
             };
@@ -1896,19 +3305,19 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "multipart/form-data": components["schemas"]["SignatureUploadForm"] & {
-                        signature: components["schemas"]["IFormFile"];
+                    "multipart/form-data": components["schemas"]["SendChatMessageFormDto"] & {
+                        files?: components["schemas"]["IFormFileCollection"];
                     };
                 };
             };
             responses: {
-                /** @description Created */
-                201: {
+                /** @description OK */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["CreatedId"];
+                        "application/json": components["schemas"]["ChatMessageDto"];
                     };
                 };
             };
@@ -1919,7 +3328,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/documents/{id}/status": {
+    "/api/v1/chats/{id}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    attachmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/{id}/attachments/{attachmentId}/thumb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    attachmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/{id}/title": {
         parameters: {
             query?: never;
             header?: never;
@@ -1938,7 +3419,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["DocumentStatusRequest"];
+                    "application/json": components["schemas"]["ChatTitleRequestDto"];
                 };
             };
             responses: {
@@ -1951,6 +3432,409 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/{id}/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/{id}/messages/{messageId}/reactions/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    messageId: string;
+                    kind: components["schemas"]["ReactionKind"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChatMessageDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/direct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OpenDirectChatRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChatIdResponseDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChatReadRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/{id}/messages/{messageId}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    messageId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChatMessageDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/{id}/forward": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ForwardChatMessagesRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChatMessageDto"][];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/{id}/messages/{messageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    messageId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChatMessageRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChatMessageDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    messageId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/{id}/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChatMembersRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NewsOrganizationsResponseDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1997,7 +3881,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["PagedResultOfDocumentListItem"];
+                        "application/json": components["schemas"]["PagedResultOfDocumentListItemDto"];
                     };
                 };
             };
@@ -2012,7 +3896,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "multipart/form-data": components["schemas"]["CreateDocumentForm"] & {
+                    "multipart/form-data": components["schemas"]["CreateDocumentFormDto"] & {
                         file: components["schemas"]["IFormFile"];
                     };
                 };
@@ -2024,7 +3908,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["CreatedId"];
+                        "application/json": components["schemas"]["CreatedIdDto"];
                     };
                 };
             };
@@ -2059,7 +3943,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["DocumentDetails"];
+                        "application/json": components["schemas"]["DocumentDetailsDto"];
                     };
                 };
             };
@@ -2075,7 +3959,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "multipart/form-data": components["schemas"]["UpdateDocumentForm"] & {
+                    "multipart/form-data": components["schemas"]["UpdateDocumentFormDto"] & {
                         file?: components["schemas"]["IFormFile"];
                     };
                 };
@@ -2111,6 +3995,179 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{id}/signatures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentSignatureItemDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": components["schemas"]["SignatureUploadFormDto"] & {
+                        signature: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedIdDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{id}/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentEditModelDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/author-units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnitOptionDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/signers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    term?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserLookupItemDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2259,154 +4316,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/documents/{id}/edit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["DocumentEditModel"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/documents/author-units": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnitOption"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/documents/signers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: {
-                    term?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UserLookupItem"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/documents/{id}/rejections": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["RejectionRequest"];
-                };
-            };
-            responses: {
-                /** @description Created */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/documents/{id}/signing-session": {
         parameters: {
             query?: never;
@@ -2433,7 +4342,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["SigningSession"];
+                        "application/json": components["schemas"]["SigningSessionDto"];
                     };
                 };
             };
@@ -2463,7 +4372,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/chats/{id}/members": {
+    "/api/v1/documents/{id}/rejections": {
         parameters: {
             query?: never;
             header?: never;
@@ -2483,98 +4392,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ChatMembersRequest"];
-                };
-            };
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/chats/{id}/clear": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/chats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ChatSummary"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["CreateGroupChatRequest"];
+                    "application/json": components["schemas"]["RejectionRequestDto"];
                 };
             };
             responses: {
@@ -2583,9 +4401,7 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content: {
-                        "application/json": components["schemas"]["ChatIdResponse"];
-                    };
+                    content?: never;
                 };
             };
         };
@@ -2595,63 +4411,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/chats/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ChatDetails"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/chats/{id}/messages/{messageId}": {
+    "/api/v1/documents/{id}/status": {
         parameters: {
             query?: never;
             header?: never;
@@ -2665,39 +4425,14 @@ export interface paths {
                 header?: never;
                 path: {
                     id: string;
-                    messageId: string;
                 };
                 cookie?: never;
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ChatMessageRequest"];
+                    "application/json": components["schemas"]["DocumentStatusRequestDto"];
                 };
             };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ChatMessageDto"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    messageId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
             responses: {
                 /** @description No Content */
                 204: {
@@ -2708,40 +4443,6 @@ export interface paths {
                 };
             };
         };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/chats/{id}/attachments/{attachmentId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    attachmentId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2749,84 +4450,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/chats/{id}/attachments/{attachmentId}/thumb": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    attachmentId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/chats/{id}/forward": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ForwardChatMessagesRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ChatMessageDto"][];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/chats/{id}/messages": {
+    "/api/v1/notifications": {
         parameters: {
             query?: never;
             header?: never;
@@ -2836,848 +4460,8 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    before?: number;
-                    after?: number;
-                    limit?: number;
-                };
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ChatMessagePage"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "multipart/form-data": components["schemas"]["SendChatMessageForm"] & {
-                        files?: components["schemas"]["IFormFileCollection"];
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ChatMessageDto"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/chats/{id}/messages/{messageId}/hide": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    messageId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ChatMessageDto"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/chats/{id}/read": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ChatReadRequest"];
-                };
-            };
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/chats/direct": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["OpenDirectChatRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ChatIdResponse"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/chats/{id}/messages/{messageId}/reactions/{kind}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    messageId: string;
-                    kind: components["schemas"]["ReactionKind"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ChatMessageDto"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/chats/{id}/members/{userId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    userId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/chats/{id}/title": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ChatTitleRequest"];
-                };
-            };
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/chats/people": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: {
-                    term?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UserLookupItem"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/password": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ChangePasswordRequest"];
-                };
-            };
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/login/pending": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PendingSignInResponse"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/login/two-factor": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["CodeRequest"];
-                };
-            };
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/login/recovery": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["CodeRequest"];
-                };
-            };
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/login/authenticator": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AuthenticatorSetupResponse"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["CodeRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["RecoveryCodesResponse"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/context": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AuthContextResponse"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/language": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["LanguageRequest"];
-                };
-            };
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["LoginRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["LoginResponse"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/logout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/activation/password": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["NewPasswordRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["LoginResponse"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/activation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ActivationStatusResponse"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ActivationStartRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ActivationStatusResponse"];
-                    };
-                };
-            };
-        };
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/activation/code": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ActivationCodeRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ActivationVerifiedResponse"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/users": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Gets the account state filter (all accounts when not given). */
-                    Status?: components["schemas"]["UserStatusFilter"];
-                    /** @description Gets the unit filter; users with a position in the unit or any of its descendants match. */
-                    UnitId?: string;
-                    /** @description Gets the role filter. */
-                    RoleId?: string;
+                    /** @description Gets a value indicating whether only unread notifications are listed. */
+                    UnreadOnly?: boolean;
                     /** @description Gets the 1-based page number. */
                     Page?: number;
                     /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
@@ -3701,82 +4485,8 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["PagedResultOfUserListItem"];
+                        "application/json": components["schemas"]["PagedResultOfNotificationDto"];
                     };
-                };
-            };
-        };
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["SaveUserCommand"];
-                };
-            };
-            responses: {
-                /** @description Created */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UserIdResponse"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/user-exports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Gets the account state filter (all accounts when not given). */
-                    Status?: components["schemas"]["UserStatusFilter"];
-                    /** @description Gets the unit filter; users with a position in the unit or any of its descendants match. */
-                    UnitId?: string;
-                    /** @description Gets the role filter. */
-                    RoleId?: string;
-                    /** @description Gets the 1-based page number. */
-                    Page?: number;
-                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
-                    PageSize?: number;
-                    /** @description Gets the free-text search term. */
-                    Search?: string;
-                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
-                    SortBy?: string;
-                    /** @description Gets a value indicating whether sorting is descending. */
-                    Descending?: boolean;
-                    format?: components["schemas"]["SpreadsheetFormat"];
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
                 };
             };
         };
@@ -3788,154 +4498,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/users/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UserDetails"];
-                    };
-                };
-            };
-        };
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["SaveUserCommand"];
-                };
-            };
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/user-imports/template": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: {
-                    format?: components["schemas"]["SpreadsheetFormat"];
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/user-imports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: {
-                    dryRun?: boolean;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "multipart/form-data": {
-                        file: components["schemas"]["IFormFile"];
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UserImportReport"];
-                    };
-                };
-                /** @description Created */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UserImportReport"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/user-imports/roles": {
+    "/api/v1/notifications/unread-count": {
         parameters: {
             query?: never;
             header?: never;
@@ -3957,7 +4520,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["RoleOption"][];
+                        "application/json": components["schemas"]["UnreadCountResponseDto"];
                     };
                 };
             };
@@ -3970,219 +4533,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/users/units": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: {
-                    manage?: boolean;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnitOption"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/users/roles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["RoleOption"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/users/{id}/authenticator": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/users/{id}/password-resets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/users/{id}/sessions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/users/{id}/invitations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/users/{id}/status": {
+    "/api/v1/notifications/{id}/read": {
         parameters: {
             query?: never;
             header?: never;
@@ -4199,11 +4550,7 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["UserStatusRequest"];
-                };
-            };
+            requestBody?: never;
             responses: {
                 /** @description No Content */
                 204: {
@@ -4221,118 +4568,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/roles": {
+    "/api/v1/notifications/read": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Gets the 1-based page number. */
-                    Page?: number;
-                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
-                    PageSize?: number;
-                    /** @description Gets the free-text search term. */
-                    Search?: string;
-                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
-                    SortBy?: string;
-                    /** @description Gets a value indicating whether sorting is descending. */
-                    Descending?: boolean;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PagedResultOfRoleListItem"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["SaveRoleCommand"];
-                };
-            };
-            responses: {
-                /** @description Created */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CreatedId"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/roles/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["RoleDetails"];
-                    };
-                };
-            };
-        };
+        get?: never;
         put: {
             parameters: {
                 query?: never;
                 header?: never;
-                path: {
-                    id: string;
-                };
+                path?: never;
                 cookie?: never;
             };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["SaveRoleCommand"];
-                };
-            };
+            requestBody?: never;
             responses: {
                 /** @description No Content */
                 204: {
@@ -4343,6 +4594,39 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         post?: never;
         delete: {
             parameters: {
@@ -4364,290 +4648,6 @@ export interface paths {
                 };
             };
         };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/permissions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PermissionDefinition"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/permissions/system-roles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["SystemRoleDefinition"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: {
-            parameters: {
-                query?: {
-                    confirmation?: string;
-                };
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{code}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    code: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["OrganizationDetails"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["OrganizationListItem"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{id}/resume": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{id}/rotate-passwords": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{id}/suspend": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4728,7 +4728,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @description The one-time code from the activation e-mail. */
-        ActivationCodeRequest: {
+        ActivationCodeRequestDto: {
             /** @description The code (six digits; spaces and dashes are ignored). */
             code: string;
         };
@@ -4738,12 +4738,12 @@ export interface components {
          */
         ActivationStage: "Code" | "Password" | "Expired";
         /** @description The first step of activating an account: the e-mail the code is sent to. */
-        ActivationStartRequest: {
+        ActivationStartRequestDto: {
             /** @description The e-mail address (login). */
             email: string;
         };
         /** @description The activation this browser follows. */
-        ActivationStatusResponse: {
+        ActivationStatusResponseDto: {
             /** @description The stage: enter the code, choose the password, or request a new code. */
             stage: components["schemas"]["ActivationStage"];
             /** @description The e-mail typed at the first step. */
@@ -4755,7 +4755,7 @@ export interface components {
             resendAfterSeconds: number;
         };
         /** @description The account whose activation code was entered correctly. */
-        ActivationVerifiedResponse: {
+        ActivationVerifiedResponseDto: {
             /** @description The first name, for the greeting. */
             firstName: string;
             /** @description Whether an authenticator is enrolled (then its code is asked for instead of enrolling one). */
@@ -4764,7 +4764,7 @@ export interface components {
             hasPhoto: boolean;
         };
         /** @description A signature that no longer counts because the document changed after it was made. */
-        AnnulledSignatureItem: {
+        AnnulledSignatureItemDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -4782,7 +4782,7 @@ export interface components {
             /** @description The signature level. */
             level: null | string;
             /** @description The certificate data. */
-            certificate: components["schemas"]["SignerCertificate"];
+            certificate: components["schemas"]["SignerCertificateDto"];
             /**
              * Format: date-time
              * @description The signing time.
@@ -4846,7 +4846,7 @@ export interface components {
             userPhotoId: null | string;
             /**
              * @description The organization whose trail holds the entry, or `null` for the
-             *         platform's trail (accounts, catalogs, requests to the support).
+             *                 platform's trail (accounts, catalogs, requests to the support).
              */
             organizationCode: null | string;
         };
@@ -4855,24 +4855,24 @@ export interface components {
          *     identity, the signed-in user, if any, and the organizations: the one the request works in and those the user may
          *     switch to.
          */
-        AuthContextResponse: {
+        AuthContextResponseDto: {
             /** @description The interface language of this request (`uk`, `en`). */
             language: string;
             /**
              * @description The token for the `X-CSRF-TOKEN` header of state-changing requests; it is bound
-             *         to the identity, so it is fetched again after signing in or out.
+             *                 to the identity, so it is fetched again after signing in or out.
              */
             antiforgeryToken: string;
-            user: null | components["schemas"]["CurrentUserResponse"];
-            organization: null | components["schemas"]["OrganizationSummary"];
+            user: null | components["schemas"]["CurrentUserResponseDto"];
+            organization: null | components["schemas"]["OrganizationSummaryDto"];
             /**
              * @description The organizations the user may open: where they work (the default one first), where they
-             *         take part as a guest and, for a platform administrator, every other one. Empty when signed out.
+             *                 take part as a guest and, for a platform administrator, every other one. Empty when signed out.
              */
-            organizations: components["schemas"]["OrganizationSummary"][];
+            organizations: components["schemas"]["OrganizationSummaryDto"][];
         };
         /** @description The key of a new authenticator. */
-        AuthenticatorSetupResponse: {
+        AuthenticatorSetupResponseDto: {
             /** @description The Base32 key, for copying. */
             sharedKey: string;
             /** @description The key in groups of four, for typing. */
@@ -4881,7 +4881,7 @@ export interface components {
             qrCodeSvg: string;
         };
         /** @description A password change of the signed-in user. */
-        ChangePasswordRequest: {
+        ChangePasswordRequestDto: {
             /** @description The current password. */
             currentPassword: string;
             /** @description The new password. */
@@ -4926,7 +4926,7 @@ export interface components {
          */
         ChatAttachmentKind: "File" | "Image";
         /** @description A chat with its members. */
-        ChatDetails: {
+        ChatDetailsDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -4949,7 +4949,7 @@ export interface components {
         /** @enum {unknown} */
         ChatEvent: "Created" | "Renamed" | "MembersAdded" | "MemberRemoved" | "MemberLeft";
         /** @description The chat a request opened or created. */
-        ChatIdResponse: {
+        ChatIdResponseDto: {
             /**
              * Format: uuid
              * @description The chat identifier.
@@ -4964,7 +4964,7 @@ export interface components {
         /** @description A member of a chat. */
         ChatMemberDto: {
             /** @description The person. */
-            user: components["schemas"]["UserRef"];
+            user: components["schemas"]["UserRefDto"];
             /** @description The role. */
             role: components["schemas"]["ChatMemberRole"];
             /** @description The primary position with its unit. */
@@ -4983,7 +4983,7 @@ export interface components {
          */
         ChatMemberRole: "Member" | "Owner";
         /** @description Body of `POST /api/v1/chats/{id}/members`. */
-        ChatMembersRequest: {
+        ChatMembersRequestDto: {
             /** @description The people to add. */
             userIds: string[];
         };
@@ -5009,7 +5009,7 @@ export interface components {
              */
             sequence: number;
             /** @description The author (for a system note, the person who acted). */
-            author: components["schemas"]["UserRef"];
+            author: components["schemas"]["UserRefDto"];
             /** @description The kind. */
             kind: components["schemas"]["ChatMessageKind"];
             event: null | components["schemas"]["ChatEvent"];
@@ -5043,7 +5043,7 @@ export interface components {
              * @default false
              */
             isHidden: boolean;
-            forwardedFrom?: null | components["schemas"]["UserRef"];
+            forwardedFrom?: null | components["schemas"]["UserRefDto"];
         };
         /**
          * @description The kind of a chat message.
@@ -5051,7 +5051,7 @@ export interface components {
          */
         ChatMessageKind: "Text" | "System";
         /** @description A run of consecutive messages of a chat, oldest first. */
-        ChatMessagePage: {
+        ChatMessagePageDto: {
             /** @description The messages. */
             messages: components["schemas"]["ChatMessageDto"][];
             /** @description Whether more messages exist in the requested direction (older, or newer after a number). */
@@ -5063,14 +5063,14 @@ export interface components {
             lastSequence: number;
         };
         /** @description Body of `PUT /api/v1/chats/{id}/messages/{messageId}`. */
-        ChatMessageRequest: {
+        ChatMessageRequestDto: {
             /** @description The HTML of the editor. */
             body: string;
         };
         /** @description The newest message of a chat, as the chat list shows it. */
-        ChatPreview: {
+        ChatPreviewDto: {
             /** @description The author. */
-            author: components["schemas"]["UserRef"];
+            author: components["schemas"]["UserRefDto"];
             /** @description The kind. */
             kind: components["schemas"]["ChatMessageKind"];
             event: null | components["schemas"]["ChatEvent"];
@@ -5097,7 +5097,7 @@ export interface components {
             userIds: string[];
         };
         /** @description Body of `PUT /api/v1/chats/{id}/read`. */
-        ChatReadRequest: {
+        ChatReadRequestDto: {
             /**
              * Format: int64
              * @description The number of the last read message.
@@ -5105,7 +5105,7 @@ export interface components {
             sequence: number;
         };
         /** @description A chat in the list of the current user's chats. */
-        ChatSummary: {
+        ChatSummaryDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -5116,13 +5116,13 @@ export interface components {
             /** @description The title of a group chat (`null`: the client shows the members' names). */
             title: null | string;
             /** @description The other members (up to four, for the avatars and the name of an untitled chat). */
-            members: components["schemas"]["UserRef"][];
+            members: components["schemas"]["UserRefDto"][];
             /**
              * Format: int32
              * @description The number of members, the current user included.
              */
             memberCount: number;
-            lastMessage: null | components["schemas"]["ChatPreview"];
+            lastMessage: null | components["schemas"]["ChatPreviewDto"];
             /**
              * Format: date-time
              * @description The moment of the newest message, or of the creation.
@@ -5146,26 +5146,26 @@ export interface components {
             /**
              * Format: uuid
              * @description The organization the chat lives in (the list gathers the chats of all the user's
-             *         organizations).
+             *                 organizations).
              */
             organizationId: string;
             /** @description The code of that organization (the chat opens at `/o/{code}/chats/{id}`). */
             organizationCode: string;
         };
         /** @description Body of `PUT /api/v1/chats/{id}/title`. */
-        ChatTitleRequest: {
+        ChatTitleRequestDto: {
             /** @description The new title, or empty to show the members' names. */
             title: null | string;
         };
         /** @description A one-time code: an authenticator (TOTP) code or a recovery code. */
-        CodeRequest: {
+        CodeRequestDto: {
             /** @description The code. */
             code: string;
             /** @description Whether the sign-in survives closing the browser. */
             rememberMe: boolean;
         };
         /** @description Body of `POST /api/v1/news/{articleId}/comments` and `PUT …/comments/{id}`. */
-        CommentRequest: {
+        CommentRequestDto: {
             /** @description The plain text. */
             body: string;
             /**
@@ -5180,7 +5180,7 @@ export interface components {
          */
         CommentSort: "Best" | "Newest" | "Oldest";
         /** @description The body of a 201 answer: the identifier of the created record (its address is in the `Location` header). */
-        CreatedId: {
+        CreatedIdDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -5188,7 +5188,7 @@ export interface components {
             id: string;
         };
         /** @description Multipart form of `POST /api/v1/documents`. */
-        CreateDocumentForm: {
+        CreateDocumentFormDto: {
             /** @description Gets or sets the title. */
             title: string;
             /** @description Gets or sets the description. */
@@ -5208,14 +5208,14 @@ export interface components {
             submit?: boolean;
         };
         /** @description Body of `POST /api/v1/chats`: a group chat. */
-        CreateGroupChatRequest: {
+        CreateGroupChatRequestDto: {
             /** @description The title, or empty to show the members' names. */
             title: null | string;
             /** @description The other members. */
             memberIds: string[];
         };
         /** @description The signed-in user as the access token describes them. */
-        CurrentUserResponse: {
+        CurrentUserResponseDto: {
             /**
              * Format: uuid
              * @description The user identifier.
@@ -5239,9 +5239,9 @@ export interface components {
          * @description A document of the home page with the organization it lives in (the home page gathers the documents waiting for the
          *     user from all their organizations).
          */
-        DashboardDocument: {
+        DashboardDocumentDto: {
             /** @description The document. */
-            document: components["schemas"]["DocumentListItem"];
+            document: components["schemas"]["DocumentListItemDto"];
             /**
              * Format: uuid
              * @description Its organization.
@@ -5254,7 +5254,7 @@ export interface components {
          * @description Data of the home page. The documents and their counts come from every organization the user works in or takes part
          *     in; the news from the organization of the request.
          */
-        DashboardSummary: {
+        DashboardSummaryDto: {
             /**
              * Format: int32
              * @description The number of documents waiting for the user's signature.
@@ -5276,12 +5276,12 @@ export interface components {
              */
             signedThisMonth: number;
             /** @description The newest documents waiting for the user's signature. */
-            awaiting: components["schemas"]["DashboardDocument"][];
+            awaiting: components["schemas"]["DashboardDocumentDto"][];
             /** @description The latest published news. */
-            latestNews: components["schemas"]["NewsListItem"][];
+            latestNews: components["schemas"]["NewsListItemDto"][];
         };
         /** @description The actions the current user may perform on a document. */
-        DocumentActions: {
+        DocumentActionsDto: {
             /** @description Change the details, the route or the file (author; draft or rejected). */
             canEdit: boolean;
             /** @description Send for signing. */
@@ -5298,7 +5298,7 @@ export interface components {
             canDelete: boolean;
         };
         /** @description Full information about a document. */
-        DocumentDetails: {
+        DocumentDetailsDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -5317,11 +5317,11 @@ export interface components {
             /** @description The signing order. */
             signingMode: components["schemas"]["SigningMode"];
             /** @description The author. */
-            author: components["schemas"]["UserRef"];
+            author: components["schemas"]["UserRefDto"];
             /** @description The unit. */
-            unit: components["schemas"]["UnitRef"];
+            unit: components["schemas"]["UnitRefDto"];
             /** @description The file metadata. */
-            file: components["schemas"]["DocumentFileInfo"];
+            file: components["schemas"]["DocumentFileInfoDto"];
             /**
              * Format: date-time
              * @description The creation moment.
@@ -5338,22 +5338,22 @@ export interface components {
              */
             completedAt: null | string;
             /** @description The signing route. */
-            signers: components["schemas"]["DocumentSignerItem"][];
+            signers: components["schemas"]["DocumentSignerItemDto"][];
             /** @description The collected signatures. */
-            signatures: components["schemas"]["DocumentSignatureItem"][];
+            signatures: components["schemas"]["DocumentSignatureItemDto"][];
             /** @description The actions available to the current user. */
-            actions: components["schemas"]["DocumentActions"];
+            actions: components["schemas"]["DocumentActionsDto"];
             /**
              * Format: uuid
              * @description The signature whose file holds the document with every signature (the newest one of a
-             *         cumulative format), or `null`.
+             *                 cumulative format), or `null`.
              */
             combinedSignatureId: null | string;
             /** @description The signatures that no longer count because the document changed after them. */
-            annulledSignatures: components["schemas"]["AnnulledSignatureItem"][];
+            annulledSignatures: components["schemas"]["AnnulledSignatureItemDto"][];
         };
         /** @description The current data of a document opened in the editor. */
-        DocumentEditModel: {
+        DocumentEditModelDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -5370,18 +5370,18 @@ export interface components {
             /** @description The life-cycle state (draft or rejected). */
             status: components["schemas"]["DocumentStatus"];
             /** @description The unit (shown even when it is no longer among the author's units). */
-            unit: components["schemas"]["UnitOption"];
+            unit: components["schemas"]["UnitOptionDto"];
             /** @description The signing order. */
             signingMode: components["schemas"]["SigningMode"];
             /** @description The signers in signing order. */
-            signers: components["schemas"]["UserLookupItem"][];
+            signers: components["schemas"]["UserLookupItemDto"][];
             /** @description The current file. */
-            file: components["schemas"]["DocumentFileInfo"];
+            file: components["schemas"]["DocumentFileInfoDto"];
             /** @description The signers whose signatures on the current file are kept while the file is not replaced. */
             signedBy: string[];
         };
         /** @description Public metadata of a document file. The SHA-256 digest lets the browser verify integrity before signing. */
-        DocumentFileInfo: {
+        DocumentFileInfoDto: {
             /** @description The file name. */
             fileName: string;
             /** @description The MIME type. */
@@ -5402,7 +5402,7 @@ export interface components {
          */
         DocumentKind: "Order" | "Directive" | "Memo" | "Application" | "Report" | "Minutes" | "Contract" | "Certificate" | "Regulation" | "Letter" | "Act" | "Other";
         /** @description A row of the document registry. */
-        DocumentListItem: {
+        DocumentListItemDto: {
             /**
              * Format: uuid
              * @description The document identifier.
@@ -5446,7 +5446,7 @@ export interface components {
         /** @enum {unknown} */
         DocumentScope: "Accessible" | "AwaitingMe" | "Authored" | "Involved" | "SignedByMe";
         /** @description A collected signature. */
-        DocumentSignatureItem: {
+        DocumentSignatureItemDto: {
             /**
              * Format: uuid
              * @description The signature identifier.
@@ -5468,7 +5468,7 @@ export interface components {
             /** @description The key storage type. */
             keyMedia: components["schemas"]["KeyMediaType"];
             /** @description The certificate data. */
-            certificate: components["schemas"]["SignerCertificate"];
+            certificate: components["schemas"]["SignerCertificateDto"];
             /**
              * Format: date-time
              * @description The signing time.
@@ -5485,7 +5485,7 @@ export interface components {
             check: components["schemas"]["SignatureCheck"];
         };
         /** @description A step of the signing route. */
-        DocumentSignerItem: {
+        DocumentSignerItemDto: {
             /**
              * Format: uuid
              * @description The signer's user identifier.
@@ -5524,24 +5524,12 @@ export interface components {
          * @description Body of `PUT /api/v1/documents/{id}/status`: the target life-cycle state.
          *     Allowed transitions: Draft/Rejected → InSigning (submit), InSigning → Draft (withdraw), Signed/Rejected → Archived.
          */
-        DocumentStatusRequest: {
+        DocumentStatusRequestDto: {
             /** @description The target state. */
             status: components["schemas"]["DocumentStatus"];
         };
-        /**
-         * @description What the file signing tool reports after signing files in the browser: names and parameters only, never the content
-         *     and never the certificate (the server cannot check what the browser says about it, so the journal does not record it).
-         */
-        FileSigningRecord: {
-            /** @description The names of the signed files. */
-            fileNames: string[];
-            /** @description The signature format. */
-            format: components["schemas"]["SignatureFormat"];
-            /** @description The signature level: `B-B`, `B-T`, `B-LT` or `B-LTA`. */
-            level: null | string;
-        };
         /** @description Body of `POST /api/v1/chats/{id}/forward`. */
-        ForwardChatMessagesRequest: {
+        ForwardChatMessagesRequestDto: {
             /**
              * Format: uuid
              * @description The chat of the messages.
@@ -5554,7 +5542,7 @@ export interface components {
         IFormFile: Blob;
         IFormFileCollection: components["schemas"]["IFormFile"][];
         /** @description A validation problem of an imported row. */
-        ImportRowError: {
+        ImportRowErrorDto: {
             /**
              * Format: int32
              * @description The 1-based row number.
@@ -5571,12 +5559,12 @@ export interface components {
          */
         KeyMediaType: "File" | "Hardware" | "Cloud";
         /** @description A change of the interface language. */
-        LanguageRequest: {
+        LanguageRequestDto: {
             /** @description The language code (`uk`, `en`). */
             language: string;
         };
         /** @description The password step of the sign-in. */
-        LoginRequest: {
+        LoginRequestDto: {
             /** @description The e-mail address. */
             email: string;
             /** @description The password. */
@@ -5585,7 +5573,7 @@ export interface components {
             rememberMe: boolean;
         };
         /** @description The step that follows a correct password: the authenticator code, or the enrollment of an authenticator. */
-        LoginResponse: {
+        LoginResponseDto: {
             /** @description `two-factor` or `setup`. */
             next: string;
         };
@@ -5617,7 +5605,7 @@ export interface components {
             size: number;
         };
         /** @description The password the owner chooses when activating the account. */
-        NewPasswordRequest: {
+        NewPasswordRequestDto: {
             /** @description The new password. */
             newPassword: string;
         };
@@ -5652,13 +5640,13 @@ export interface components {
              */
             publishedAt: null | string;
             /** @description The author. */
-            author: components["schemas"]["UserRef"];
+            author: components["schemas"]["UserRefDto"];
             /**
              * Format: date-time
              * @description The last change.
              */
             updatedAt: null | string;
-            organization: null | components["schemas"]["UnitRef"];
+            organization: null | components["schemas"]["UnitRefDto"];
             /** @description Whether readers may comment. */
             allowComments: boolean;
             /**
@@ -5691,14 +5679,14 @@ export interface components {
              * @description The comment this one replies to.
              */
             parentId: null | string;
-            replyTo: null | components["schemas"]["UserRef"];
+            replyTo: null | components["schemas"]["UserRefDto"];
             /**
              * Format: int32
              * @description The nesting level: 0 for a top-level comment.
              */
             depth: number;
             /** @description The author. */
-            author: components["schemas"]["UserRef"];
+            author: components["schemas"]["UserRefDto"];
             /** @description The plain text (empty when deleted). */
             body: string;
             /**
@@ -5714,7 +5702,7 @@ export interface components {
             /** @description Whether the comment was deleted (kept as a placeholder for its replies). */
             isDeleted: boolean;
             /** @description The reactions. */
-            reactions: components["schemas"]["ReactionSummary"];
+            reactions: components["schemas"]["ReactionSummaryDto"];
             /** @description Whether the current user may edit the comment (its author). */
             canEdit: boolean;
             /** @description Whether the current user may delete the comment (its author or a moderator). */
@@ -5728,9 +5716,9 @@ export interface components {
             replies: components["schemas"]["NewsCommentDto"][];
         };
         /** @description The reactions and one page of comment threads under an article. */
-        NewsDiscussion: {
+        NewsDiscussionDto: {
             /** @description The reactions to the article. */
-            reactions: components["schemas"]["ReactionSummary"];
+            reactions: components["schemas"]["ReactionSummaryDto"];
             /** @description The top-level comments of the page, each with its whole branch of replies. */
             comments: components["schemas"]["NewsCommentDto"][];
             /**
@@ -5761,7 +5749,7 @@ export interface components {
             canComment: boolean;
         };
         /** @description A news card in the feed. */
-        NewsListItem: {
+        NewsListItemDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -5796,7 +5784,7 @@ export interface components {
              * @description The last modification moment.
              */
             updatedAt: null | string;
-            organization: null | components["schemas"]["UnitRef"];
+            organization: null | components["schemas"]["UnitRefDto"];
             /**
              * Format: int32
              * @description The number of comments (deleted ones excluded).
@@ -5814,21 +5802,21 @@ export interface components {
             viewCount: number;
             /**
              * @description The organization whose database holds a news of the whole cabinet written elsewhere
-             *         (the article opens at `/o/{code}/news/{slug}`), or `null` for an article of this organization.
+             *                 (the article opens at `/o/{code}/news/{slug}`), or `null` for an article of this organization.
              */
             organizationCode?: null | string;
             /** @description Gets the URL of a small cover for cards (the thumbnail of the cover image). */
             coverThumbnailUrl?: null | string;
         };
         /** @description Where the user may publish news. */
-        NewsOrganizationsResponse: {
+        NewsOrganizationsResponseDto: {
             /** @description The organizations whose news the user manages. */
-            organizations: components["schemas"]["UnitOption"][];
+            organizations: components["schemas"]["UnitOptionDto"][];
             /** @description Whether the user may also publish for the whole cabinet (no organization). */
             cabinetWide: boolean;
         };
         /** @description Body of `POST /api/v1/news` and `PUT /api/v1/news/{id}`. */
-        NewsRequest: {
+        NewsRequestDto: {
             /** @description The title. */
             title: string;
             /** @description The lead. */
@@ -5863,7 +5851,7 @@ export interface components {
             id: string;
             /** @description What happened (the client translates it into the title). */
             kind: components["schemas"]["NotificationKind"];
-            actor: null | components["schemas"]["UserRef"];
+            actor: null | components["schemas"]["UserRefDto"];
             /**
              * Format: uuid
              * @description The document, article, chat or request concerned (the client refreshes its page).
@@ -5895,7 +5883,7 @@ export interface components {
             /**
              * Format: uuid
              * @description The organization it comes from (the user's notifications are gathered from all their
-             *         organizations).
+             *                 organizations).
              */
             organizationId: string;
             /** @description The code of that organization (its pages are at `/o/{code}/…`). */
@@ -5907,7 +5895,7 @@ export interface components {
          */
         NotificationKind: "NewsReply" | "DocumentToSign" | "DocumentSigned" | "DocumentRejected" | "ChatMessage" | "TicketCreated" | "TicketReply" | "TicketStatusChanged" | "TicketAssigned";
         /** @description Body of `POST /api/v1/chats/direct`. */
-        OpenDirectChatRequest: {
+        OpenDirectChatRequestDto: {
             /**
              * Format: uuid
              * @description The person to chat with.
@@ -5920,7 +5908,7 @@ export interface components {
          */
         OrganizationAccess: "Anonymous" | "Member" | "Platform" | "Guest" | "System";
         /** @description What the database of an organization holds. */
-        OrganizationContent: {
+        OrganizationContentDto: {
             /**
              * Format: int32
              * @description The units of its structure (the organization itself included).
@@ -5970,7 +5958,7 @@ export interface components {
          * @description An organization as the platform administrator inspects it: the registry, its database and files, what it holds,
          *     its administrators, its people and its latest events.
          */
-        OrganizationDetails: {
+        OrganizationDetailsDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -5995,7 +5983,7 @@ export interface components {
              */
             updatedAt: null | string;
             /** @description Its database and files. */
-            storage: components["schemas"]["OrganizationStorage"];
+            storage: components["schemas"]["OrganizationStorageDto"];
             /**
              * Format: int32
              * @description How many people hold a position there.
@@ -6006,16 +5994,16 @@ export interface components {
              * @description How many people of other organizations take part there (signers, chat members).
              */
             guestCount: number;
-            content: null | components["schemas"]["OrganizationContent"];
+            content: null | components["schemas"]["OrganizationContentDto"];
             /** @description The people who manage its users (an administrator's role or the permission). */
-            administrators: components["schemas"]["OrganizationPerson"][];
+            administrators: components["schemas"]["OrganizationPersonDto"][];
             /** @description Its people by name, at most 500 (the users page of the organization lists them all). */
-            people: components["schemas"]["OrganizationPerson"][];
+            people: components["schemas"]["OrganizationPersonDto"][];
             /** @description The latest entries of its audit trail and of the platform's trail about it. */
-            recentEvents: components["schemas"]["OrganizationEvent"][];
+            recentEvents: components["schemas"]["OrganizationEventDto"][];
         };
         /** @description An entry of an organization's audit trail. */
-        OrganizationEvent: {
+        OrganizationEventDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -6039,7 +6027,7 @@ export interface components {
             details: null | string;
         };
         /** @description An organization of the registry as the platform administrator sees it. */
-        OrganizationListItem: {
+        OrganizationListItemDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -6078,7 +6066,7 @@ export interface components {
             ownRoles: boolean;
         };
         /** @description A person of an organization. */
-        OrganizationPerson: {
+        OrganizationPersonDto: {
             /**
              * Format: uuid
              * @description The account.
@@ -6113,7 +6101,7 @@ export interface components {
          */
         OrganizationState: "Creating" | "Active" | "Suspended" | "Deleting";
         /** @description The database and the files of an organization. */
-        OrganizationStorage: {
+        OrganizationStorageDto: {
             /** @description The name of its database. */
             databaseName: string;
             /**
@@ -6144,7 +6132,7 @@ export interface components {
             fileCount: number;
         };
         /** @description An organization the signed-in user may open (the switcher, the labels of lists gathered from several organizations). */
-        OrganizationSummary: {
+        OrganizationSummaryDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -6158,7 +6146,7 @@ export interface components {
             shortName: null | string;
             /**
              * @description Why the user may act there: `Member` (works there), `Guest` (signs or chats there),
-             *         `Platform` (a platform administrator).
+             *                 `Platform` (a platform administrator).
              */
             access: components["schemas"]["OrganizationAccess"];
         };
@@ -6202,9 +6190,9 @@ export interface components {
             lastItemIndex?: number;
         };
         /** @description A single page of items with the information needed to render pagination. */
-        PagedResultOfDocumentListItem: {
+        PagedResultOfDocumentListItemDto: {
             /** @description The items of the current page. */
-            items: components["schemas"]["DocumentListItem"][];
+            items: components["schemas"]["DocumentListItemDto"][];
             /**
              * Format: int32
              * @description The 1-based page number.
@@ -6241,9 +6229,9 @@ export interface components {
             lastItemIndex?: number;
         };
         /** @description A single page of items with the information needed to render pagination. */
-        PagedResultOfNewsListItem: {
+        PagedResultOfNewsListItemDto: {
             /** @description The items of the current page. */
-            items: components["schemas"]["NewsListItem"][];
+            items: components["schemas"]["NewsListItemDto"][];
             /**
              * Format: int32
              * @description The 1-based page number.
@@ -6319,9 +6307,9 @@ export interface components {
             lastItemIndex?: number;
         };
         /** @description A single page of items with the information needed to render pagination. */
-        PagedResultOfRoleListItem: {
+        PagedResultOfRoleListItemDto: {
             /** @description The items of the current page. */
-            items: components["schemas"]["RoleListItem"][];
+            items: components["schemas"]["RoleListItemDto"][];
             /**
              * Format: int32
              * @description The 1-based page number.
@@ -6358,9 +6346,9 @@ export interface components {
             lastItemIndex?: number;
         };
         /** @description A single page of items with the information needed to render pagination. */
-        PagedResultOfTicketListItem: {
+        PagedResultOfTicketListItemDto: {
             /** @description The items of the current page. */
-            items: components["schemas"]["TicketListItem"][];
+            items: components["schemas"]["TicketListItemDto"][];
             /**
              * Format: int32
              * @description The 1-based page number.
@@ -6397,9 +6385,9 @@ export interface components {
             lastItemIndex?: number;
         };
         /** @description A single page of items with the information needed to render pagination. */
-        PagedResultOfUnitListItem: {
+        PagedResultOfUnitListItemDto: {
             /** @description The items of the current page. */
-            items: components["schemas"]["UnitListItem"][];
+            items: components["schemas"]["UnitListItemDto"][];
             /**
              * Format: int32
              * @description The 1-based page number.
@@ -6436,9 +6424,9 @@ export interface components {
             lastItemIndex?: number;
         };
         /** @description A single page of items with the information needed to render pagination. */
-        PagedResultOfUnitStaffItem: {
+        PagedResultOfUnitStaffItemDto: {
             /** @description The items of the current page. */
-            items: components["schemas"]["UnitStaffItem"][];
+            items: components["schemas"]["UnitStaffItemDto"][];
             /**
              * Format: int32
              * @description The 1-based page number.
@@ -6475,9 +6463,9 @@ export interface components {
             lastItemIndex?: number;
         };
         /** @description A single page of items with the information needed to render pagination. */
-        PagedResultOfUserListItem: {
+        PagedResultOfUserListItemDto: {
             /** @description The items of the current page. */
-            items: components["schemas"]["UserListItem"][];
+            items: components["schemas"]["UserListItemDto"][];
             /**
              * Format: int32
              * @description The 1-based page number.
@@ -6514,23 +6502,23 @@ export interface components {
             lastItemIndex?: number;
         };
         /** @description A sign-in that passed the password step and waits for the second factor. */
-        PendingSignInResponse: {
+        PendingSignInResponseDto: {
             /** @description Whether an authenticator is enrolled (otherwise it is enrolled now). */
             twoFactorEnabled: boolean;
         };
-        /** @description Describes a single permission of the system. */
-        PermissionDefinition: {
-            /** @description The stable machine-readable code (e.g. `documents.sign`). */
+        /** @description A permission as the API shows it: its code, module and the title and description in the reader's language. */
+        PermissionDto: {
+            /** @description The stable code (`documents.sign`). */
             code: string;
-            /** @description The module the permission belongs to. */
+            /** @description The module it belongs to. */
             module: components["schemas"]["AppModule"];
-            /** @description Gets the short user-facing title in the current interface language. */
-            title?: string;
-            /** @description Gets the user-facing explanation of what the permission allows, in the current interface language. */
-            description?: string;
+            /** @description The title. */
+            title: string;
+            /** @description What it allows. */
+            description: string;
         };
         /** @description The square of a photo chosen in the cropper, as fractions of the image (invariant culture). */
-        PhotoCropForm: {
+        PhotoCropFormDto: {
             /** @description Gets or sets the left edge. */
             cropLeft?: null | string;
             /** @description Gets or sets the top edge. */
@@ -6564,7 +6552,7 @@ export interface components {
             displayTitle?: string;
         };
         /** @description A position to assign to a user. */
-        PositionInput: {
+        PositionInputDto: {
             /**
              * Format: uuid
              * @description The unit identifier.
@@ -6604,7 +6592,7 @@ export interface components {
             /** @description The modules available to the user. */
             modules: components["schemas"]["AppModule"][];
             /** @description The effective permissions. */
-            permissions: components["schemas"]["PermissionDefinition"][];
+            permissions: components["schemas"]["PermissionDto"][];
             /** @description Whether the authenticator is enrolled. */
             twoFactorEnabled: boolean;
             /**
@@ -6631,7 +6619,7 @@ export interface components {
             photoId: null | string;
             /**
              * @description Whether the user may change own name and e-mail: an administrator of users whose
-             *         scope covers the whole account (a system administrator always); the others ask their administrator or HR.
+             *                 scope covers the whole account (a system administrator always); the others ask their administrator or HR.
              */
             canEditPersonalData: boolean;
         };
@@ -6639,7 +6627,7 @@ export interface components {
          * @description Body of `PATCH /api/v1/profile`. The name and the e-mail are optional: only users who administer their whole
          *     account may change them (omitted values stay as they are).
          */
-        ProfileUpdateRequest: {
+        ProfileUpdateRequestDto: {
             /** @description The last name. */
             lastName: null | string;
             /** @description The first name. */
@@ -6654,7 +6642,7 @@ export interface components {
             authenticatorCode?: null | string;
         };
         /** @description How many readers chose an emotion. */
-        ReactionCount: {
+        ReactionCountDto: {
             /** @description The emotion. */
             kind: components["schemas"]["ReactionKind"];
             /**
@@ -6670,9 +6658,9 @@ export interface components {
          */
         ReactionKind: "Like" | "Dislike" | "Love" | "Clap" | "Celebrate" | "Laugh" | "Wow" | "Thinking" | "Sad" | "Angry";
         /** @description The reactions to an article or a comment. */
-        ReactionSummary: {
+        ReactionSummaryDto: {
             /** @description The number of each emotion, most frequent first (emotions nobody chose are absent). */
-            counts: components["schemas"]["ReactionCount"][];
+            counts: components["schemas"]["ReactionCountDto"][];
             mine: null | components["schemas"]["ReactionKind"];
             /**
              * Format: int32
@@ -6680,18 +6668,30 @@ export interface components {
              */
             total?: number;
         };
+        /**
+         * @description What the file signing tool reports after signing files in the browser: names and parameters only, never the content
+         *     and never the certificate (the server cannot check what the browser says about it, so the journal does not record it).
+         */
+        RecordFilesSignedCommand: {
+            /** @description The names of the signed files. */
+            fileNames: string[];
+            /** @description The signature format. */
+            format: components["schemas"]["SignatureFormat"];
+            /** @description The signature level: `B-B`, `B-T`, `B-LT` or `B-LTA`. */
+            level: null | string;
+        };
         /** @description Recovery codes, shown once. */
-        RecoveryCodesResponse: {
+        RecoveryCodesResponseDto: {
             /** @description The codes. */
             codes: string[];
         };
         /** @description Body of `POST /api/v1/documents/{id}/rejections`. */
-        RejectionRequest: {
+        RejectionRequestDto: {
             /** @description The reason of the rejection. */
             reason: string;
         };
         /** @description Full information about a role. */
-        RoleDetails: {
+        RoleDetailsDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -6717,8 +6717,21 @@ export interface components {
              */
             userCount: number;
         };
+        /** @description Creates or updates a role. */
+        RoleFormDto: {
+            /** @description The code (ignored when updating). */
+            code: string;
+            /** @description The name. */
+            name: string;
+            /** @description The description. */
+            description: null | string;
+            /** @description The granted permission codes. */
+            permissions: string[];
+            /** @description Whether the role is a leadership position (its holders are listed first in a unit). */
+            isLeadership: boolean;
+        };
         /** @description A row of the role grid. */
-        RoleListItem: {
+        RoleListItemDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -6746,7 +6759,7 @@ export interface components {
             userCount: number;
         };
         /** @description A role option for select inputs. */
-        RoleOption: {
+        RoleOptionDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -6757,84 +6770,8 @@ export interface components {
             /** @description The name. */
             name: string;
         };
-        /** @description Creates or updates a role. */
-        SaveRoleCommand: {
-            /** @description The code (ignored when updating). */
-            code: string;
-            /** @description The name. */
-            name: string;
-            /** @description The description. */
-            description: null | string;
-            /** @description The granted permission codes. */
-            permissions: string[];
-            /** @description Whether the role is a leadership position (its holders are listed first in a unit). */
-            isLeadership: boolean;
-        };
-        /** @description Creates or updates an organization or a unit. */
-        SaveUnitCommand: {
-            /** @description The unique code. */
-            code: string;
-            /** @description The name. */
-            name: string;
-            /** @description The abbreviation. */
-            shortName: null | string;
-            /**
-             * Format: uuid
-             * @description The unit type identifier.
-             */
-            typeId: string;
-            /**
-             * Format: uuid
-             * @description The parent unit, `null` for a top-level organization.
-             */
-            parentId: null | string;
-            /**
-             * Format: int32
-             * @description The display order among siblings.
-             */
-            sortOrder: number;
-            /** @description Whether the unit is active. */
-            isActive: boolean;
-        };
-        /** @description Creates or updates a unit type. */
-        SaveUnitTypeCommand: {
-            /** @description The unique code. */
-            code: string;
-            /** @description The name. */
-            name: string;
-            /** @description The description. */
-            description: null | string;
-            /** @description The icon name. */
-            icon: null | string;
-            /** @description Whether units of this type are organizations. */
-            isOrganization: boolean;
-            /**
-             * Format: int32
-             * @description The display order.
-             */
-            sortOrder: number;
-        };
-        /** @description Creates or updates a user account. */
-        SaveUserCommand: {
-            /** @description The e-mail address (login). */
-            email: string;
-            /** @description The last name. */
-            lastName: string;
-            /** @description The first name. */
-            firstName: string;
-            /** @description The patronymic. */
-            middleName: null | string;
-            /** @description The phone number. */
-            phoneNumber: null | string;
-            /** @description The positions. */
-            positions: components["schemas"]["PositionInput"][];
-            /** @description Individually granted permissions (applied only for role administrators). */
-            grantedPermissions: string[];
-            /** @description Individually denied permissions (applied only for role administrators). */
-            deniedPermissions: string[];
-        };
         /** @description Multipart form of `POST /api/v1/chats/{id}/messages`. */
-        SendChatMessageForm: {
+        SendChatMessageFormDto: {
             /**
              * Format: uuid
              * @description Gets or sets the identifier the browser gave the message (a resend with it lands only once).
@@ -6859,7 +6796,7 @@ export interface components {
          */
         SignaturePackaging: "Detached" | "Enveloped";
         /** @description Multipart form of `POST /api/v1/documents/{id}/signatures`: a signature created in the browser by the IIT library. */
-        SignatureUploadForm: {
+        SignatureUploadFormDto: {
             /** @description Gets or sets the signature format. */
             format?: components["schemas"]["SignatureFormat"];
             /** @description Gets or sets the packaging. */
@@ -6874,26 +6811,26 @@ export interface components {
              */
             baseSignatureId?: null | string;
         };
-        /** @description Data of the qualified public key certificate that was used to create a signature. */
-        SignerCertificate: {
-            /** @description The signer's full name (certificate subject common name). */
+        /** @description The certificate a signature was made with, as the document card shows it. */
+        SignerCertificateDto: {
+            /** @description The signer's full name. */
             subjectFullName: string;
-            /** @description The organization from the certificate, if any. */
+            /** @description The signer's organization, if the certificate names one. */
             subjectOrganization: null | string;
-            /** @description The signer's taxpayer number (DRFO) or EDRPOU code, if present. */
+            /** @description The signer's tax number, if the certificate carries it. */
             subjectTaxId: null | string;
-            /** @description The common name of the qualified trust service provider. */
+            /** @description The certification authority. */
             issuerName: string;
-            /** @description The certificate serial number (hex). */
+            /** @description The certificate's serial number. */
             serialNumber: string;
             /**
              * Format: date-time
-             * @description The start of the certificate validity period.
+             * @description The start of its validity.
              */
             validFrom: null | string;
             /**
              * Format: date-time
-             * @description The end of the certificate validity period.
+             * @description The end of its validity.
              */
             validTo: null | string;
         };
@@ -6908,7 +6845,7 @@ export interface components {
          */
         SigningMode: "Parallel" | "Sequential";
         /** @description What a signer needs to add the next signature: the version to add it to and how long the turn is held. */
-        SigningSession: {
+        SigningSessionDto: {
             /**
              * Format: uuid
              * @description The newest signature to add the new one to (cumulative formats), or `null`.
@@ -6935,12 +6872,12 @@ export interface components {
          */
         SpreadsheetFormat: "Xlsx" | "Csv";
         /** @description A code of the authenticator app that confirms a sensitive action (step-up authentication). */
-        StepUpRequest: {
+        StepUpRequestDto: {
             /** @description The current authenticator code. */
             code: string;
         };
         /** @description Multipart form of `POST /api/v1/tickets`. */
-        SubmitTicketForm: {
+        SubmitTicketFormDto: {
             /** @description Gets or sets what the request is about. */
             category: components["schemas"]["TicketCategory"];
             /** @description Gets or sets how urgent it is. */
@@ -6950,21 +6887,21 @@ export interface components {
             /** @description Gets or sets the description. */
             description: string;
         };
-        /** @description Describes a predefined role that is created on the first start of the system. */
-        SystemRoleDefinition: {
-            /** @description The stable role code. */
+        /** @description A standard role as the API shows it, a template for the role editor. */
+        SystemRoleDto: {
+            /** @description The stable code. */
             code: string;
-            /** @description The default permissions of the role. */
+            /** @description The name in the reader's language. */
+            name: string;
+            /** @description The description in the reader's language. */
+            description: string;
+            /** @description The codes of its permissions. */
             permissions: string[];
-            /** @description Whether the role is a leadership position. */
+            /** @description Whether it is a leadership role. */
             isLeadership: boolean;
-            /** @description Gets the user-facing role name in the current interface language. */
-            name?: string;
-            /** @description Gets the user-facing role description in the current interface language. */
-            description?: string;
         };
         /** @description Body of `PUT /api/v1/tickets/{id}/assignee`. */
-        TicketAssigneeRequest: {
+        TicketAssigneeRequestDto: {
             /**
              * Format: uuid
              * @description The handler, or `null` to release the request.
@@ -7010,14 +6947,14 @@ export interface components {
          */
         TicketCategory: "Bug" | "Suggestion" | "Question" | "Access" | "Other";
         /** @description Body of `PUT /api/v1/tickets/{id}/classification`. */
-        TicketClassificationRequest: {
+        TicketClassificationRequestDto: {
             /** @description What the request is about. */
             category: components["schemas"]["TicketCategory"];
             /** @description How urgent it is. */
             priority: components["schemas"]["TicketPriority"];
         };
         /** @description A request with its whole history and what the current user may do with it. */
-        TicketDetails: {
+        TicketDetailsDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -7037,12 +6974,12 @@ export interface components {
             /** @description The state. */
             status: components["schemas"]["TicketStatus"];
             /** @description The author. */
-            author: components["schemas"]["UserRef"];
+            author: components["schemas"]["UserRefDto"];
             /** @description The main position of the author (for the handlers). */
             authorPosition: null | string;
             /** @description The e-mail of the author (for the handlers). */
             authorEmail: null | string;
-            assignee: null | components["schemas"]["UserRef"];
+            assignee: null | components["schemas"]["UserRefDto"];
             /**
              * Format: date-time
              * @description The moment it was submitted.
@@ -7065,7 +7002,7 @@ export interface components {
             canClose: boolean;
         };
         /** @description The request a call created. */
-        TicketIdResponse: {
+        TicketIdResponseDto: {
             /**
              * Format: uuid
              * @description The request identifier.
@@ -7073,7 +7010,7 @@ export interface components {
             id: string;
         };
         /** @description A request in a list. */
-        TicketListItem: {
+        TicketListItemDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -7093,8 +7030,8 @@ export interface components {
             /** @description The state. */
             status: components["schemas"]["TicketStatus"];
             /** @description The author. */
-            author: components["schemas"]["UserRef"];
-            assignee: null | components["schemas"]["UserRef"];
+            author: components["schemas"]["UserRefDto"];
+            assignee: null | components["schemas"]["UserRefDto"];
             /**
              * Format: date-time
              * @description The moment it was submitted.
@@ -7123,7 +7060,7 @@ export interface components {
             /** @description The kind. */
             kind: components["schemas"]["TicketMessageKind"];
             /** @description The writer (for a note, who made the change). */
-            author: components["schemas"]["UserRef"];
+            author: components["schemas"]["UserRefDto"];
             /** @description Whether the author of the request wrote it (otherwise a handler). */
             fromAuthor: boolean;
             /** @description The plain text (the name of the new handler for an assignment note). */
@@ -7138,7 +7075,7 @@ export interface components {
             attachments: components["schemas"]["TicketAttachmentDto"][];
         };
         /** @description Multipart form of `POST /api/v1/tickets/{id}/messages`. */
-        TicketMessageForm: {
+        TicketMessageFormDto: {
             /** @description Gets or sets the text. */
             body?: null | string;
         };
@@ -7158,12 +7095,12 @@ export interface components {
          */
         TicketStatus: "New" | "InProgress" | "WaitingForAuthor" | "Resolved" | "Closed";
         /** @description Body of `PUT /api/v1/tickets/{id}/status`. */
-        TicketStatusRequest: {
+        TicketStatusRequestDto: {
             /** @description The new state. */
             status: components["schemas"]["TicketStatus"];
         };
         /** @description Full information about an organization unit. */
-        UnitDetails: {
+        UnitDetailsDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -7176,7 +7113,7 @@ export interface components {
             /** @description The abbreviation. */
             shortName: null | string;
             /** @description The type. */
-            type: components["schemas"]["UnitTypeRef"];
+            type: components["schemas"]["UnitTypeRefDto"];
             /** @description Whether the unit is active. */
             isActive: boolean;
             /**
@@ -7190,11 +7127,11 @@ export interface components {
              */
             sortOrder: number;
             /** @description The units from the top-level organization to this one (breadcrumbs). */
-            path: components["schemas"]["UnitRef"][];
+            path: components["schemas"]["UnitRefDto"][];
             /** @description The nearest organization the unit belongs to (the unit itself for an organization). */
-            organization: components["schemas"]["UnitRef"];
+            organization: components["schemas"]["UnitRefDto"];
             /** @description The direct child units. */
-            children: components["schemas"]["UnitTreeNode"][];
+            children: components["schemas"]["UnitTreeNodeDto"][];
             /**
              * Format: int32
              * @description The number of positions in the unit.
@@ -7203,8 +7140,34 @@ export interface components {
             /** @description Whether the current user may edit the unit and add units under it (it is in their organizations). */
             canManage: boolean;
         };
+        /** @description Creates or updates an organization or a unit. */
+        UnitFormDto: {
+            /** @description The unique code. */
+            code: string;
+            /** @description The name. */
+            name: string;
+            /** @description The abbreviation. */
+            shortName: null | string;
+            /**
+             * Format: uuid
+             * @description The unit type identifier.
+             */
+            typeId: string;
+            /**
+             * Format: uuid
+             * @description The parent unit, `null` for a top-level organization.
+             */
+            parentId: null | string;
+            /**
+             * Format: int32
+             * @description The display order among siblings.
+             */
+            sortOrder: number;
+            /** @description Whether the unit is active. */
+            isActive: boolean;
+        };
         /** @description A row of the unit management grid. */
-        UnitListItem: {
+        UnitListItemDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -7215,7 +7178,7 @@ export interface components {
             /** @description The name. */
             name: string;
             /** @description The type. */
-            type: components["schemas"]["UnitTypeRef"];
+            type: components["schemas"]["UnitTypeRefDto"];
             /** @description The parent unit name. */
             parentName: null | string;
             /** @description Whether the unit is active. */
@@ -7227,7 +7190,7 @@ export interface components {
             staffCount: number;
         };
         /** @description An organization unit option for hierarchical select lists. */
-        UnitOption: {
+        UnitOptionDto: {
             /**
              * Format: uuid
              * @description The unit identifier.
@@ -7246,7 +7209,7 @@ export interface components {
             depth: number;
         };
         /** @description A lightweight reference to an organization unit. */
-        UnitRef: {
+        UnitRefDto: {
             /**
              * Format: uuid
              * @description The unit identifier.
@@ -7256,7 +7219,7 @@ export interface components {
             name: string;
         };
         /** @description A staff member of a unit. */
-        UnitStaffItem: {
+        UnitStaffItemDto: {
             /**
              * Format: uuid
              * @description The user identifier.
@@ -7281,7 +7244,7 @@ export interface components {
             photoId: null | string;
         };
         /** @description A node of the organization tree. */
-        UnitTreeNode: {
+        UnitTreeNodeDto: {
             /**
              * Format: uuid
              * @description The unit identifier.
@@ -7294,7 +7257,7 @@ export interface components {
             /** @description The abbreviation. */
             shortName: null | string;
             /** @description The unit type. */
-            type: components["schemas"]["UnitTypeRef"];
+            type: components["schemas"]["UnitTypeRefDto"];
             /** @description Whether the unit is active. */
             isActive: boolean;
             /**
@@ -7303,10 +7266,28 @@ export interface components {
              */
             staffCount: number;
             /** @description The child nodes. */
-            children: components["schemas"]["UnitTreeNode"][];
+            children: components["schemas"]["UnitTreeNodeDto"][];
+        };
+        /** @description Creates or updates a unit type. */
+        UnitTypeFormDto: {
+            /** @description The unique code. */
+            code: string;
+            /** @description The name. */
+            name: string;
+            /** @description The description. */
+            description: null | string;
+            /** @description The icon name. */
+            icon: null | string;
+            /** @description Whether units of this type are organizations. */
+            isOrganization: boolean;
+            /**
+             * Format: int32
+             * @description The display order.
+             */
+            sortOrder: number;
         };
         /** @description A unit type with its usage. */
-        UnitTypeItem: {
+        UnitTypeItemDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -7334,7 +7315,7 @@ export interface components {
             unitCount: number;
         };
         /** @description A lightweight reference to a unit type. */
-        UnitTypeRef: {
+        UnitTypeRefDto: {
             /**
              * Format: uuid
              * @description The type identifier.
@@ -7348,7 +7329,7 @@ export interface components {
             isOrganization: boolean;
         };
         /** @description Answer of `GET /api/v1/notifications/unread-count`. */
-        UnreadCountResponse: {
+        UnreadCountResponseDto: {
             /**
              * Format: int32
              * @description The number of unread notifications.
@@ -7356,7 +7337,7 @@ export interface components {
             count: number;
         };
         /** @description Multipart form that changes a draft or rejected document. Without File the current file is kept. */
-        UpdateDocumentForm: {
+        UpdateDocumentFormDto: {
             /** @description Gets or sets the title. */
             title: string;
             /** @description Gets or sets the description. */
@@ -7376,7 +7357,7 @@ export interface components {
             submit?: boolean;
         };
         /** @description Full information about a user account. */
-        UserDetails: {
+        UserDetailsDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -7432,8 +7413,27 @@ export interface components {
              */
             photoId: null | string;
         };
+        /** @description Creates or updates a user account. */
+        UserFormDto: {
+            /** @description The e-mail address (login). */
+            email: string;
+            /** @description The last name. */
+            lastName: string;
+            /** @description The first name. */
+            firstName: string;
+            /** @description The patronymic. */
+            middleName: null | string;
+            /** @description The phone number. */
+            phoneNumber: null | string;
+            /** @description The positions. */
+            positions: components["schemas"]["PositionInputDto"][];
+            /** @description Individually granted permissions (applied only for role administrators). */
+            grantedPermissions: string[];
+            /** @description Individually denied permissions (applied only for role administrators). */
+            deniedPermissions: string[];
+        };
         /** @description The identifier of a created user. */
-        UserIdResponse: {
+        UserIdResponseDto: {
             /**
              * Format: uuid
              * @description The user identifier.
@@ -7441,7 +7441,7 @@ export interface components {
             id: string;
         };
         /** @description The outcome of a user import (or of its dry run). */
-        UserImportReport: {
+        UserImportReportDto: {
             /**
              * Format: int32
              * @description The number of data rows.
@@ -7460,7 +7460,7 @@ export interface components {
             /** @description Whether the changes were saved. */
             applied: boolean;
             /** @description The validation problems; the import is applied only when there are none. */
-            errors: components["schemas"]["ImportRowError"][];
+            errors: components["schemas"]["ImportRowErrorDto"][];
             /**
              * Format: int32
              * @description How many new accounts were sent the invitation to activate them.
@@ -7468,7 +7468,7 @@ export interface components {
             invitationsSent: number;
         };
         /** @description A row of the user grid. */
-        UserListItem: {
+        UserListItemDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -7502,7 +7502,7 @@ export interface components {
             photoId: null | string;
         };
         /** @description A user suggestion for pickers (e.g. adding signers). */
-        UserLookupItem: {
+        UserLookupItemDto: {
             /**
              * Format: uuid
              * @description The user identifier.
@@ -7530,7 +7530,7 @@ export interface components {
             /** @description The unit name. */
             unitName: string;
             /** @description The organization of the unit. */
-            organization: components["schemas"]["UnitRef"];
+            organization: components["schemas"]["UnitRefDto"];
             /**
              * Format: uuid
              * @description The role identifier.
@@ -7546,7 +7546,7 @@ export interface components {
             isManaged: boolean;
         };
         /** @description A reference to a user for display. */
-        UserRef: {
+        UserRefDto: {
             /**
              * Format: uuid
              * @description The identifier.
@@ -7563,7 +7563,7 @@ export interface components {
         /** @enum {unknown} */
         UserStatusFilter: "All" | "Active" | "Blocked" | "AwaitingActivation";
         /** @description Body of `PUT /api/v1/users/{id}/status`. */
-        UserStatusRequest: {
+        UserStatusRequestDto: {
             /** @description `true` to activate, `false` to block the account. */
             isActive: boolean;
         };
@@ -7574,159 +7574,159 @@ export interface components {
     headers: never;
     pathItems: never;
 }
-export type ActivationCodeRequest = components['schemas']['ActivationCodeRequest'];
+export type ActivationCodeRequestDto = components['schemas']['ActivationCodeRequestDto'];
 export type ActivationStage = components['schemas']['ActivationStage'];
-export type ActivationStartRequest = components['schemas']['ActivationStartRequest'];
-export type ActivationStatusResponse = components['schemas']['ActivationStatusResponse'];
-export type ActivationVerifiedResponse = components['schemas']['ActivationVerifiedResponse'];
-export type AnnulledSignatureItem = components['schemas']['AnnulledSignatureItem'];
+export type ActivationStartRequestDto = components['schemas']['ActivationStartRequestDto'];
+export type ActivationStatusResponseDto = components['schemas']['ActivationStatusResponseDto'];
+export type ActivationVerifiedResponseDto = components['schemas']['ActivationVerifiedResponseDto'];
+export type AnnulledSignatureItemDto = components['schemas']['AnnulledSignatureItemDto'];
 export type AnnulmentReason = components['schemas']['AnnulmentReason'];
 export type AppModule = components['schemas']['AppModule'];
 export type AuditEntryDto = components['schemas']['AuditEntryDto'];
-export type AuthContextResponse = components['schemas']['AuthContextResponse'];
-export type AuthenticatorSetupResponse = components['schemas']['AuthenticatorSetupResponse'];
-export type ChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
+export type AuthContextResponseDto = components['schemas']['AuthContextResponseDto'];
+export type AuthenticatorSetupResponseDto = components['schemas']['AuthenticatorSetupResponseDto'];
+export type ChangePasswordRequestDto = components['schemas']['ChangePasswordRequestDto'];
 export type ChatAttachmentDto = components['schemas']['ChatAttachmentDto'];
 export type ChatAttachmentKind = components['schemas']['ChatAttachmentKind'];
-export type ChatDetails = components['schemas']['ChatDetails'];
+export type ChatDetailsDto = components['schemas']['ChatDetailsDto'];
 export type ChatEvent = components['schemas']['ChatEvent'];
-export type ChatIdResponse = components['schemas']['ChatIdResponse'];
+export type ChatIdResponseDto = components['schemas']['ChatIdResponseDto'];
 export type ChatKind = components['schemas']['ChatKind'];
 export type ChatMemberDto = components['schemas']['ChatMemberDto'];
 export type ChatMemberRole = components['schemas']['ChatMemberRole'];
-export type ChatMembersRequest = components['schemas']['ChatMembersRequest'];
+export type ChatMembersRequestDto = components['schemas']['ChatMembersRequestDto'];
 export type ChatMessageDto = components['schemas']['ChatMessageDto'];
 export type ChatMessageKind = components['schemas']['ChatMessageKind'];
-export type ChatMessagePage = components['schemas']['ChatMessagePage'];
-export type ChatMessageRequest = components['schemas']['ChatMessageRequest'];
-export type ChatPreview = components['schemas']['ChatPreview'];
+export type ChatMessagePageDto = components['schemas']['ChatMessagePageDto'];
+export type ChatMessageRequestDto = components['schemas']['ChatMessageRequestDto'];
+export type ChatPreviewDto = components['schemas']['ChatPreviewDto'];
 export type ChatReactionDto = components['schemas']['ChatReactionDto'];
-export type ChatReadRequest = components['schemas']['ChatReadRequest'];
-export type ChatSummary = components['schemas']['ChatSummary'];
-export type ChatTitleRequest = components['schemas']['ChatTitleRequest'];
-export type CodeRequest = components['schemas']['CodeRequest'];
-export type CommentRequest = components['schemas']['CommentRequest'];
+export type ChatReadRequestDto = components['schemas']['ChatReadRequestDto'];
+export type ChatSummaryDto = components['schemas']['ChatSummaryDto'];
+export type ChatTitleRequestDto = components['schemas']['ChatTitleRequestDto'];
+export type CodeRequestDto = components['schemas']['CodeRequestDto'];
+export type CommentRequestDto = components['schemas']['CommentRequestDto'];
 export type CommentSort = components['schemas']['CommentSort'];
-export type CreatedId = components['schemas']['CreatedId'];
-export type CreateDocumentForm = components['schemas']['CreateDocumentForm'];
-export type CreateGroupChatRequest = components['schemas']['CreateGroupChatRequest'];
-export type CurrentUserResponse = components['schemas']['CurrentUserResponse'];
-export type DashboardDocument = components['schemas']['DashboardDocument'];
-export type DashboardSummary = components['schemas']['DashboardSummary'];
-export type DocumentActions = components['schemas']['DocumentActions'];
-export type DocumentDetails = components['schemas']['DocumentDetails'];
-export type DocumentEditModel = components['schemas']['DocumentEditModel'];
-export type DocumentFileInfo = components['schemas']['DocumentFileInfo'];
+export type CreatedIdDto = components['schemas']['CreatedIdDto'];
+export type CreateDocumentFormDto = components['schemas']['CreateDocumentFormDto'];
+export type CreateGroupChatRequestDto = components['schemas']['CreateGroupChatRequestDto'];
+export type CurrentUserResponseDto = components['schemas']['CurrentUserResponseDto'];
+export type DashboardDocumentDto = components['schemas']['DashboardDocumentDto'];
+export type DashboardSummaryDto = components['schemas']['DashboardSummaryDto'];
+export type DocumentActionsDto = components['schemas']['DocumentActionsDto'];
+export type DocumentDetailsDto = components['schemas']['DocumentDetailsDto'];
+export type DocumentEditModelDto = components['schemas']['DocumentEditModelDto'];
+export type DocumentFileInfoDto = components['schemas']['DocumentFileInfoDto'];
 export type DocumentKind = components['schemas']['DocumentKind'];
-export type DocumentListItem = components['schemas']['DocumentListItem'];
+export type DocumentListItemDto = components['schemas']['DocumentListItemDto'];
 export type DocumentScope = components['schemas']['DocumentScope'];
-export type DocumentSignatureItem = components['schemas']['DocumentSignatureItem'];
-export type DocumentSignerItem = components['schemas']['DocumentSignerItem'];
+export type DocumentSignatureItemDto = components['schemas']['DocumentSignatureItemDto'];
+export type DocumentSignerItemDto = components['schemas']['DocumentSignerItemDto'];
 export type DocumentStatus = components['schemas']['DocumentStatus'];
-export type DocumentStatusRequest = components['schemas']['DocumentStatusRequest'];
-export type FileSigningRecord = components['schemas']['FileSigningRecord'];
-export type ForwardChatMessagesRequest = components['schemas']['ForwardChatMessagesRequest'];
+export type DocumentStatusRequestDto = components['schemas']['DocumentStatusRequestDto'];
+export type ForwardChatMessagesRequestDto = components['schemas']['ForwardChatMessagesRequestDto'];
 export type IFormFile = components['schemas']['IFormFile'];
 export type IFormFileCollection = components['schemas']['IFormFileCollection'];
-export type ImportRowError = components['schemas']['ImportRowError'];
+export type ImportRowErrorDto = components['schemas']['ImportRowErrorDto'];
 export type KeyMediaType = components['schemas']['KeyMediaType'];
-export type LanguageRequest = components['schemas']['LanguageRequest'];
-export type LoginRequest = components['schemas']['LoginRequest'];
-export type LoginResponse = components['schemas']['LoginResponse'];
+export type LanguageRequestDto = components['schemas']['LanguageRequestDto'];
+export type LoginRequestDto = components['schemas']['LoginRequestDto'];
+export type LoginResponseDto = components['schemas']['LoginResponseDto'];
 export type MediaDto = components['schemas']['MediaDto'];
-export type NewPasswordRequest = components['schemas']['NewPasswordRequest'];
+export type NewPasswordRequestDto = components['schemas']['NewPasswordRequestDto'];
 export type NewsArticleDto = components['schemas']['NewsArticleDto'];
 export type NewsBodyFormat = components['schemas']['NewsBodyFormat'];
 export type NewsCategory = components['schemas']['NewsCategory'];
 export type NewsCommentDto = components['schemas']['NewsCommentDto'];
-export type NewsDiscussion = components['schemas']['NewsDiscussion'];
-export type NewsListItem = components['schemas']['NewsListItem'];
-export type NewsOrganizationsResponse = components['schemas']['NewsOrganizationsResponse'];
-export type NewsRequest = components['schemas']['NewsRequest'];
+export type NewsDiscussionDto = components['schemas']['NewsDiscussionDto'];
+export type NewsListItemDto = components['schemas']['NewsListItemDto'];
+export type NewsOrganizationsResponseDto = components['schemas']['NewsOrganizationsResponseDto'];
+export type NewsRequestDto = components['schemas']['NewsRequestDto'];
 export type NotificationDto = components['schemas']['NotificationDto'];
 export type NotificationKind = components['schemas']['NotificationKind'];
-export type OpenDirectChatRequest = components['schemas']['OpenDirectChatRequest'];
+export type OpenDirectChatRequestDto = components['schemas']['OpenDirectChatRequestDto'];
 export type OrganizationAccess = components['schemas']['OrganizationAccess'];
-export type OrganizationContent = components['schemas']['OrganizationContent'];
-export type OrganizationDetails = components['schemas']['OrganizationDetails'];
-export type OrganizationEvent = components['schemas']['OrganizationEvent'];
-export type OrganizationListItem = components['schemas']['OrganizationListItem'];
-export type OrganizationPerson = components['schemas']['OrganizationPerson'];
+export type OrganizationContentDto = components['schemas']['OrganizationContentDto'];
+export type OrganizationDetailsDto = components['schemas']['OrganizationDetailsDto'];
+export type OrganizationEventDto = components['schemas']['OrganizationEventDto'];
+export type OrganizationListItemDto = components['schemas']['OrganizationListItemDto'];
+export type OrganizationPersonDto = components['schemas']['OrganizationPersonDto'];
 export type OrganizationState = components['schemas']['OrganizationState'];
-export type OrganizationStorage = components['schemas']['OrganizationStorage'];
-export type OrganizationSummary = components['schemas']['OrganizationSummary'];
+export type OrganizationStorageDto = components['schemas']['OrganizationStorageDto'];
+export type OrganizationSummaryDto = components['schemas']['OrganizationSummaryDto'];
 export type PagedResultOfAuditEntryDto = components['schemas']['PagedResultOfAuditEntryDto'];
-export type PagedResultOfDocumentListItem = components['schemas']['PagedResultOfDocumentListItem'];
-export type PagedResultOfNewsListItem = components['schemas']['PagedResultOfNewsListItem'];
+export type PagedResultOfDocumentListItemDto = components['schemas']['PagedResultOfDocumentListItemDto'];
+export type PagedResultOfNewsListItemDto = components['schemas']['PagedResultOfNewsListItemDto'];
 export type PagedResultOfNotificationDto = components['schemas']['PagedResultOfNotificationDto'];
-export type PagedResultOfRoleListItem = components['schemas']['PagedResultOfRoleListItem'];
-export type PagedResultOfTicketListItem = components['schemas']['PagedResultOfTicketListItem'];
-export type PagedResultOfUnitListItem = components['schemas']['PagedResultOfUnitListItem'];
-export type PagedResultOfUnitStaffItem = components['schemas']['PagedResultOfUnitStaffItem'];
-export type PagedResultOfUserListItem = components['schemas']['PagedResultOfUserListItem'];
-export type PendingSignInResponse = components['schemas']['PendingSignInResponse'];
-export type PermissionDefinition = components['schemas']['PermissionDefinition'];
-export type PhotoCropForm = components['schemas']['PhotoCropForm'];
+export type PagedResultOfRoleListItemDto = components['schemas']['PagedResultOfRoleListItemDto'];
+export type PagedResultOfTicketListItemDto = components['schemas']['PagedResultOfTicketListItemDto'];
+export type PagedResultOfUnitListItemDto = components['schemas']['PagedResultOfUnitListItemDto'];
+export type PagedResultOfUnitStaffItemDto = components['schemas']['PagedResultOfUnitStaffItemDto'];
+export type PagedResultOfUserListItemDto = components['schemas']['PagedResultOfUserListItemDto'];
+export type PendingSignInResponseDto = components['schemas']['PendingSignInResponseDto'];
+export type PermissionDto = components['schemas']['PermissionDto'];
+export type PhotoCropFormDto = components['schemas']['PhotoCropFormDto'];
 export type PositionDto = components['schemas']['PositionDto'];
-export type PositionInput = components['schemas']['PositionInput'];
+export type PositionInputDto = components['schemas']['PositionInputDto'];
 export type ProfileDto = components['schemas']['ProfileDto'];
-export type ProfileUpdateRequest = components['schemas']['ProfileUpdateRequest'];
-export type ReactionCount = components['schemas']['ReactionCount'];
+export type ProfileUpdateRequestDto = components['schemas']['ProfileUpdateRequestDto'];
+export type ReactionCountDto = components['schemas']['ReactionCountDto'];
 export type ReactionKind = components['schemas']['ReactionKind'];
-export type ReactionSummary = components['schemas']['ReactionSummary'];
-export type RecoveryCodesResponse = components['schemas']['RecoveryCodesResponse'];
-export type RejectionRequest = components['schemas']['RejectionRequest'];
-export type RoleDetails = components['schemas']['RoleDetails'];
-export type RoleListItem = components['schemas']['RoleListItem'];
-export type RoleOption = components['schemas']['RoleOption'];
-export type SaveRoleCommand = components['schemas']['SaveRoleCommand'];
-export type SaveUnitCommand = components['schemas']['SaveUnitCommand'];
-export type SaveUnitTypeCommand = components['schemas']['SaveUnitTypeCommand'];
-export type SaveUserCommand = components['schemas']['SaveUserCommand'];
-export type SendChatMessageForm = components['schemas']['SendChatMessageForm'];
+export type ReactionSummaryDto = components['schemas']['ReactionSummaryDto'];
+export type RecordFilesSignedCommand = components['schemas']['RecordFilesSignedCommand'];
+export type RecoveryCodesResponseDto = components['schemas']['RecoveryCodesResponseDto'];
+export type RejectionRequestDto = components['schemas']['RejectionRequestDto'];
+export type RoleDetailsDto = components['schemas']['RoleDetailsDto'];
+export type RoleFormDto = components['schemas']['RoleFormDto'];
+export type RoleListItemDto = components['schemas']['RoleListItemDto'];
+export type RoleOptionDto = components['schemas']['RoleOptionDto'];
+export type SendChatMessageFormDto = components['schemas']['SendChatMessageFormDto'];
 export type SignatureCheck = components['schemas']['SignatureCheck'];
 export type SignatureFormat = components['schemas']['SignatureFormat'];
 export type SignaturePackaging = components['schemas']['SignaturePackaging'];
-export type SignatureUploadForm = components['schemas']['SignatureUploadForm'];
-export type SignerCertificate = components['schemas']['SignerCertificate'];
+export type SignatureUploadFormDto = components['schemas']['SignatureUploadFormDto'];
+export type SignerCertificateDto = components['schemas']['SignerCertificateDto'];
 export type SignerStatus = components['schemas']['SignerStatus'];
 export type SigningMode = components['schemas']['SigningMode'];
-export type SigningSession = components['schemas']['SigningSession'];
+export type SigningSessionDto = components['schemas']['SigningSessionDto'];
 export type SpreadsheetFormat = components['schemas']['SpreadsheetFormat'];
-export type StepUpRequest = components['schemas']['StepUpRequest'];
-export type SubmitTicketForm = components['schemas']['SubmitTicketForm'];
-export type SystemRoleDefinition = components['schemas']['SystemRoleDefinition'];
-export type TicketAssigneeRequest = components['schemas']['TicketAssigneeRequest'];
+export type StepUpRequestDto = components['schemas']['StepUpRequestDto'];
+export type SubmitTicketFormDto = components['schemas']['SubmitTicketFormDto'];
+export type SystemRoleDto = components['schemas']['SystemRoleDto'];
+export type TicketAssigneeRequestDto = components['schemas']['TicketAssigneeRequestDto'];
 export type TicketAttachmentDto = components['schemas']['TicketAttachmentDto'];
 export type TicketCategory = components['schemas']['TicketCategory'];
-export type TicketClassificationRequest = components['schemas']['TicketClassificationRequest'];
-export type TicketDetails = components['schemas']['TicketDetails'];
-export type TicketIdResponse = components['schemas']['TicketIdResponse'];
-export type TicketListItem = components['schemas']['TicketListItem'];
+export type TicketClassificationRequestDto = components['schemas']['TicketClassificationRequestDto'];
+export type TicketDetailsDto = components['schemas']['TicketDetailsDto'];
+export type TicketIdResponseDto = components['schemas']['TicketIdResponseDto'];
+export type TicketListItemDto = components['schemas']['TicketListItemDto'];
 export type TicketMessageDto = components['schemas']['TicketMessageDto'];
-export type TicketMessageForm = components['schemas']['TicketMessageForm'];
+export type TicketMessageFormDto = components['schemas']['TicketMessageFormDto'];
 export type TicketMessageKind = components['schemas']['TicketMessageKind'];
 export type TicketPriority = components['schemas']['TicketPriority'];
 export type TicketStatus = components['schemas']['TicketStatus'];
-export type TicketStatusRequest = components['schemas']['TicketStatusRequest'];
-export type UnitDetails = components['schemas']['UnitDetails'];
-export type UnitListItem = components['schemas']['UnitListItem'];
-export type UnitOption = components['schemas']['UnitOption'];
-export type UnitRef = components['schemas']['UnitRef'];
-export type UnitStaffItem = components['schemas']['UnitStaffItem'];
-export type UnitTreeNode = components['schemas']['UnitTreeNode'];
-export type UnitTypeItem = components['schemas']['UnitTypeItem'];
-export type UnitTypeRef = components['schemas']['UnitTypeRef'];
-export type UnreadCountResponse = components['schemas']['UnreadCountResponse'];
-export type UpdateDocumentForm = components['schemas']['UpdateDocumentForm'];
-export type UserDetails = components['schemas']['UserDetails'];
-export type UserIdResponse = components['schemas']['UserIdResponse'];
-export type UserImportReport = components['schemas']['UserImportReport'];
-export type UserListItem = components['schemas']['UserListItem'];
-export type UserLookupItem = components['schemas']['UserLookupItem'];
+export type TicketStatusRequestDto = components['schemas']['TicketStatusRequestDto'];
+export type UnitDetailsDto = components['schemas']['UnitDetailsDto'];
+export type UnitFormDto = components['schemas']['UnitFormDto'];
+export type UnitListItemDto = components['schemas']['UnitListItemDto'];
+export type UnitOptionDto = components['schemas']['UnitOptionDto'];
+export type UnitRefDto = components['schemas']['UnitRefDto'];
+export type UnitStaffItemDto = components['schemas']['UnitStaffItemDto'];
+export type UnitTreeNodeDto = components['schemas']['UnitTreeNodeDto'];
+export type UnitTypeFormDto = components['schemas']['UnitTypeFormDto'];
+export type UnitTypeItemDto = components['schemas']['UnitTypeItemDto'];
+export type UnitTypeRefDto = components['schemas']['UnitTypeRefDto'];
+export type UnreadCountResponseDto = components['schemas']['UnreadCountResponseDto'];
+export type UpdateDocumentFormDto = components['schemas']['UpdateDocumentFormDto'];
+export type UserDetailsDto = components['schemas']['UserDetailsDto'];
+export type UserFormDto = components['schemas']['UserFormDto'];
+export type UserIdResponseDto = components['schemas']['UserIdResponseDto'];
+export type UserImportReportDto = components['schemas']['UserImportReportDto'];
+export type UserListItemDto = components['schemas']['UserListItemDto'];
+export type UserLookupItemDto = components['schemas']['UserLookupItemDto'];
 export type UserPositionDto = components['schemas']['UserPositionDto'];
-export type UserRef = components['schemas']['UserRef'];
+export type UserRefDto = components['schemas']['UserRefDto'];
 export type UserStatusFilter = components['schemas']['UserStatusFilter'];
-export type UserStatusRequest = components['schemas']['UserStatusRequest'];
+export type UserStatusRequestDto = components['schemas']['UserStatusRequestDto'];
 export type $defs = Record<string, never>;
 export type operations = Record<string, never>;

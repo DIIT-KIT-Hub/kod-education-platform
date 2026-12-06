@@ -1,3 +1,5 @@
+using ODC.Modules.Notifications.Dtos;
+
 namespace ODC.Modules.Notifications;
 
 /// <summary>

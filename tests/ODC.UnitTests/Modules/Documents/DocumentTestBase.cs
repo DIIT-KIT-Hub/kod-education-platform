@@ -1,8 +1,8 @@
 using System.Text;
-using ODC.Modules.Documents;
 using ODC.Modules.Documents.Commands.AddSignature;
 using ODC.Modules.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Dtos;
 using ODC.Modules.Documents.Queries.GetDocument;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
@@ -121,6 +121,6 @@ public abstract class DocumentTestBase : IDisposable
     /// <param name="user">The user.</param>
     /// <param name="documentId">The document.</param>
     /// <returns>The details.</returns>
-    internal async Task<DocumentDetails> GetAsync(User user, Guid documentId)
+    internal async Task<DocumentDetailsDto> GetAsync(User user, Guid documentId)
         => (await World.As(user).SendAsync(new GetDocumentQuery(documentId))).Ok();
 }

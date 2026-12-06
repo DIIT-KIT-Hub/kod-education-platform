@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { describeError } from "@/shared/api/problem";
-import type { UserLookupItem } from "@/shared/api/schema";
+import type { UserLookupItemDto } from "@/shared/api/schema";
 import { Button } from "@/shared/ui/Button";
 import { Dialog } from "@/shared/ui/Dialog";
 import { Field } from "@/shared/ui/Field";
@@ -22,7 +22,7 @@ export interface NewChatDialogProps {
     /** Closes the dialog. */
     readonly onClose: () => void;
     /** People chosen in advance (adding people to a one-to-one chat starts a group with the other person). */
-    readonly initial?: readonly UserLookupItem[];
+    readonly initial?: readonly UserLookupItemDto[];
 }
 
 /**
@@ -35,7 +35,7 @@ export function NewChatDialog({ open, onClose, initial = [] }: NewChatDialogProp
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const navigate = useNavigate();
-    const [people, setPeople] = useState<readonly UserLookupItem[]>(initial);
+    const [people, setPeople] = useState<readonly UserLookupItemDto[]>(initial);
     const [title, setTitle] = useState("");
     const [busy, setBusy] = useState(false);
 

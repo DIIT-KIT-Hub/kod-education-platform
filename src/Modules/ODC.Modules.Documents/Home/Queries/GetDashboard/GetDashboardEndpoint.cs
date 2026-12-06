@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Documents.Home.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 
@@ -19,6 +20,6 @@ internal sealed class GetDashboardEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The summary.</returns>
-    private static async Task<Ok<DashboardSummary>> HandleAsync(IRequestHandler<GetDashboardQuery, DashboardSummary> handler, CancellationToken cancellationToken)
+    private static async Task<Ok<DashboardSummaryDto>> HandleAsync(IRequestHandler<GetDashboardQuery, DashboardSummaryDto> handler, CancellationToken cancellationToken)
         => TypedResults.Ok(await handler.HandleAsync(new GetDashboardQuery(), cancellationToken));
 }

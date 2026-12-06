@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.People.Structure.UnitTypes.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -20,8 +21,8 @@ internal sealed class CreateUnitTypeEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>201 with the new identifier.</returns>
-    private static async Task<Results<Created<CreatedId>, ProblemHttpResult>> HandleAsync(
-        SaveUnitTypeCommand type,
+    private static async Task<Results<Created<CreatedIdDto>, ProblemHttpResult>> HandleAsync(
+        UnitTypeFormDto type,
         IRequestHandler<CreateUnitTypeCommand, Result<Guid>> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(new CreateUnitTypeCommand(type), cancellationToken)).ToCreated(static id => $"{ApiEndpoints.Base}/unit-types/{id}");

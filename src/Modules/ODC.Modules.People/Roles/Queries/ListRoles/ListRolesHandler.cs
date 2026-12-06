@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.People.Roles.Dtos;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.Platform.Messaging;
@@ -14,10 +15,10 @@ namespace ODC.Modules.People.Roles.Queries.ListRoles;
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="across">Reads every organization (positions with the role).</param>
-internal sealed class ListRolesHandler(MasterDbContext db, IAcrossOrganizations across) : IRequestHandler<ListRolesQuery, Result<PagedResult<RoleListItem>>>
+internal sealed class ListRolesHandler(MasterDbContext db, IAcrossOrganizations across) : IRequestHandler<ListRolesQuery, Result<PagedResult<RoleListItemDto>>>
 {
     /// <inheritdoc />
-    public async Task<Result<PagedResult<RoleListItem>>> HandleAsync(ListRolesQuery request, CancellationToken cancellationToken)
+    public async Task<Result<PagedResult<RoleListItemDto>>> HandleAsync(ListRolesQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var roles = db.Roles.AsNoTracking();
@@ -35,7 +36,7 @@ internal sealed class ListRolesHandler(MasterDbContext db, IAcrossOrganizations 
         }).ThenById();
 
         var page = await roles
-            .Select(r => new RoleListItem(
+            .Select(r => new RoleListItemDto(
                 r.Id,
                 r.Code,
                 StoredText.Display(r.Name),

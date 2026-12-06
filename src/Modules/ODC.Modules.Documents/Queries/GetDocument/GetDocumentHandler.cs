@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Dtos;
 using ODC.Modules.Documents.Persistence;
 using ODC.Modules.Notifications.Contracts;
 using ODC.Platform.Infrastructure.Persistence;
@@ -20,10 +21,10 @@ namespace ODC.Modules.Documents.Queries.GetDocument;
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
 /// <param name="domainEvents">Raises what the user has seen (their notifications about it are done).</param>
-internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirectory directory, ICurrentUser currentUser, DocumentDesk desk, DomainEvents domainEvents) : IRequestHandler<GetDocumentQuery, Result<DocumentDetails>>
+internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirectory directory, ICurrentUser currentUser, DocumentDesk desk, DomainEvents domainEvents) : IRequestHandler<GetDocumentQuery, Result<DocumentDetailsDto>>
 {
     /// <inheritdoc />
-    public async Task<Result<DocumentDetails>> HandleAsync(GetDocumentQuery request, CancellationToken cancellationToken)
+    public async Task<Result<DocumentDetailsDto>> HandleAsync(GetDocumentQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var id = request.Id;
@@ -57,7 +58,7 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
         var canManage = currentUser.Has(Permissions.Documents.Manage);
         var awaitingMe = document.IsAwaitingSignatureFrom(me) && currentUser.Has(Permissions.Documents.Sign);
         var hasSignatures = document.Signatures.Count > 0;
-        var actions = new DocumentActions(
+        var actions = new DocumentActionsDto(
             CanEdit: isAuthor && document.IsEditable && currentUser.Has(Permissions.Documents.Create),
             CanSubmit: isAuthor && document.IsEditable && document.Signers.Count > 0,
             CanWithdraw: isAuthor && document.Status == DocumentStatus.InSigning && !hasSignatures,
@@ -66,7 +67,7 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
             CanArchive: (isAuthor || canManage) && document.Status is DocumentStatus.Signed or DocumentStatus.Rejected,
             CanDelete: (isAuthor || canManage) && !hasSignatures && document.Status != DocumentStatus.Archived);
 
-        return new DocumentDetails(
+        return new DocumentDetailsDto(
             document.Id,
             document.RegistrationNumber,
             document.Title,
@@ -74,26 +75,26 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
             document.Kind,
             document.Status,
             document.SigningMode,
-            new UserRef(document.AuthorId, document.Author!.FullName, document.Author.PhotoId),
-            new UnitRef(document.OrganizationUnitId, document.OrganizationUnit!.Name),
-            new DocumentFileInfo(document.File.FileName, document.File.ContentType, document.File.Size, document.File.Sha256, document.File.IsPdf),
+            new UserRefDto(document.AuthorId, document.Author!.FullName, document.Author.PhotoId),
+            new UnitRefDto(document.OrganizationUnitId, document.OrganizationUnit!.Name),
+            new DocumentFileInfoDto(document.File.FileName, document.File.ContentType, document.File.Size, document.File.Sha256, document.File.IsPdf),
             document.CreatedAt,
             document.SubmittedAt,
             document.CompletedAt,
             document.Signers
                 .OrderBy(static s => s.Order)
-                .Select(s => new DocumentSignerItem(s.UserId, s.User!.FullName, positions.GetValueOrDefault(s.UserId), s.Order, s.Status, s.DecidedAt, s.Comment, s.User.PhotoId))
+                .Select(s => new DocumentSignerItemDto(s.UserId, s.User!.FullName, positions.GetValueOrDefault(s.UserId), s.Order, s.Status, s.DecidedAt, s.Comment, s.User.PhotoId))
                 .ToList(),
             document.Signatures
                 .OrderBy(static s => s.SignedAt)
-                .Select(s => new DocumentSignatureItem(s.Id, s.UserId, s.User!.FullName, s.Format, s.Packaging, s.Level, s.KeyMedia, s.Certificate, s.SignedAt, SignedFileName.For(document.File.FileName, s.Format), s.File.Size, s.Check))
+                .Select(s => new DocumentSignatureItemDto(s.Id, s.UserId, s.User!.FullName, s.Format, s.Packaging, s.Level, s.KeyMedia, SignerCertificateDto.From(s.Certificate), s.SignedAt, SignedFileName.For(document.File.FileName, s.Format), s.File.Size, s.Check))
                 .ToList(),
             actions,
             document.FirstSignature is { } first && SignatureChain.IsCumulative(first.Format) ? document.LatestSignature?.Id : null,
             document.AnnulledSignatures
                 .OrderByDescending(static s => s.AnnulledAt)
                 .ThenBy(static s => s.SignedAt)
-                .Select(static s => new AnnulledSignatureItem(s.Id, s.UserId, s.User!.FullName, s.Format, s.Level, s.Certificate, s.SignedAt, s.Check, s.SignedFile.FileName, s.Reason, s.AnnulledAt))
+                .Select(static s => new AnnulledSignatureItemDto(s.Id, s.UserId, s.User!.FullName, s.Format, s.Level, SignerCertificateDto.From(s.Certificate), s.SignedAt, s.Check, s.SignedFile.FileName, s.Reason, s.AnnulledAt))
                 .ToList());
     }
 }

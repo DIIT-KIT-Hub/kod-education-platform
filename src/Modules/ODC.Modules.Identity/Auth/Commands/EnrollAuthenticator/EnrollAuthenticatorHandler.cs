@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
+using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Platform.Infrastructure.Identity;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -26,10 +27,10 @@ internal sealed class EnrollAuthenticatorHandler(
     SignInFlow flow,
     IAuditLogger audit,
     IHttpContextAccessor httpContextAccessor,
-    TimeProvider timeProvider) : IRequestHandler<EnrollAuthenticatorCommand, Result<RecoveryCodesResponse>>
+    TimeProvider timeProvider) : IRequestHandler<EnrollAuthenticatorCommand, Result<RecoveryCodesResponseDto>>
 {
     /// <inheritdoc />
-    public async Task<Result<RecoveryCodesResponse>> HandleAsync(EnrollAuthenticatorCommand request, CancellationToken cancellationToken)
+    public async Task<Result<RecoveryCodesResponseDto>> HandleAsync(EnrollAuthenticatorCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (await flow.PendingUserAsync() is not { TwoFactorEnabled: false } user)
@@ -75,6 +76,6 @@ internal sealed class EnrollAuthenticatorHandler(
 
         await audit.WriteAsync(AuditActions.AuthenticatorEnrolled, user.Id, user.FullName, null, cancellationToken);
         await audit.WriteAsync(AuditActions.SignIn, user.Id, user.FullName, "Пароль + новий автентифікатор", cancellationToken);
-        return new RecoveryCodesResponse([.. codes]);
+        return new RecoveryCodesResponseDto([.. codes]);
     }
 }

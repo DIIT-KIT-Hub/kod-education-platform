@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { ChevronRight } from "lucide-react";
 import { Link } from "react-router";
-import type { UnitTreeNode } from "@/shared/api/schema";
+import type { UnitTreeNodeDto } from "@/shared/api/schema";
 import { unitTypeIcon } from "@/shared/lib/unitTypeIcons";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
@@ -13,7 +13,7 @@ import styles from "./UnitTree.module.css";
  */
 export interface UnitTreeProps {
     /** The top-level nodes. */
-    readonly nodes: readonly UnitTreeNode[];
+    readonly nodes: readonly UnitTreeNodeDto[];
     /** Opens every branch (the tree shows search results). */
     readonly expanded: boolean;
 }
@@ -38,7 +38,7 @@ export function UnitTree({ nodes, expanded }: UnitTreeProps) {
  */
 interface BranchProps {
     /** The node. */
-    readonly node: UnitTreeNode;
+    readonly node: UnitTreeNodeDto;
     /** Whether the branch starts open. */
     readonly open: boolean;
     /** Opens every branch. */
@@ -84,7 +84,7 @@ function Branch({ node, open, expanded }: BranchProps) {
  * @param props The node.
  * @returns The label.
  */
-function NodeLabel({ node }: { readonly node: UnitTreeNode }) {
+function NodeLabel({ node }: { readonly node: UnitTreeNodeDto }) {
     const { t } = useLingui();
     return (
         <>
@@ -109,7 +109,7 @@ function NodeLabel({ node }: { readonly node: UnitTreeNode }) {
  * @param text The search text (already lower-cased and trimmed).
  * @returns The matching part of the tree.
  */
-export function filterTree(nodes: readonly UnitTreeNode[], text: string): UnitTreeNode[] {
+export function filterTree(nodes: readonly UnitTreeNodeDto[], text: string): UnitTreeNodeDto[] {
     if (!text) {
         return [...nodes];
     }

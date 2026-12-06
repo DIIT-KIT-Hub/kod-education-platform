@@ -1,3 +1,4 @@
+using ODC.Modules.People.Structure.Units.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -11,4 +12,4 @@ namespace ODC.Modules.People.Structure.Units.Commands.UpdateUnit;
 /// <param name="Id">The unit.</param>
 /// <param name="Unit">The new data.</param>
 [RequirePermission(Permissions.Structure.Manage)]
-public sealed record UpdateUnitCommand(Guid Id, SaveUnitCommand Unit) : ICommand<Result>;
+public sealed record UpdateUnitCommand(Guid Id, UnitFormDto Unit) : ICommand<Result>;

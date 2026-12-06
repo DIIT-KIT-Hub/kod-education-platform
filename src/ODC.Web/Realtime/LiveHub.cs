@@ -82,6 +82,6 @@ public sealed class LiveHub(IServiceProvider services) : Hub
         }
 
         var others = members.Where(id => id != me).Select(static id => id.ToString()).ToList();
-        await Clients.Users(others).SendAsync("ChatTyping", chatId, new UserRef(me, user.FullName, user.PhotoId), Context.ConnectionAborted);
+        await Clients.Users(others).SendAsync("ChatTyping", chatId, new UserRefDto(me, user.FullName, user.PhotoId), Context.ConnectionAborted);
     }
 }

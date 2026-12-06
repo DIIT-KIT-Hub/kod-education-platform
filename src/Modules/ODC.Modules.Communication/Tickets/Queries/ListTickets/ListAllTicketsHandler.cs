@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.Modules.Communication.Tickets.Persistence;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
@@ -15,10 +16,10 @@ namespace ODC.Modules.Communication.Tickets.Queries.ListTickets;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared request rules.</param>
-internal sealed class ListAllTicketsHandler(MasterDbContext db, ICurrentUser currentUser, TicketDesk desk) : IRequestHandler<ListAllTicketsQuery, Result<PagedResult<TicketListItem>>>
+internal sealed class ListAllTicketsHandler(MasterDbContext db, ICurrentUser currentUser, TicketDesk desk) : IRequestHandler<ListAllTicketsQuery, Result<PagedResult<TicketListItemDto>>>
 {
     /// <inheritdoc />
-    public async Task<Result<PagedResult<TicketListItem>>> HandleAsync(ListAllTicketsQuery request, CancellationToken cancellationToken)
+    public async Task<Result<PagedResult<TicketListItemDto>>> HandleAsync(ListAllTicketsQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (currentUser.Id is not { } me)

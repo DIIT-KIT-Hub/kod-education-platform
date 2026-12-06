@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -24,7 +25,7 @@ internal sealed class ClassifyTicketEndpoint : IEndpoint
     /// <returns>204 on success.</returns>
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         Guid id,
-        TicketClassificationRequest classification,
+        TicketClassificationRequestDto classification,
         IRequestHandler<ClassifyTicketCommand, Result> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(new ClassifyTicketCommand(id, classification.Category, classification.Priority), cancellationToken)).ToNoContent();

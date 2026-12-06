@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { UserRef } from "@/shared/api/schema";
+import type { UserRefDto } from "@/shared/api/schema";
 
 /**
  * How long a "typing" signal is shown (the server lets a page send one every two seconds while the person types).
@@ -9,7 +9,7 @@ const showFor = 4500;
 /**
  * Who is typing in which chat, until when.
  */
-const typing = new Map<string, Map<string, { readonly user: UserRef; readonly until: number }>>();
+const typing = new Map<string, Map<string, { readonly user: UserRefDto; readonly until: number }>>();
 
 /**
  * The components that show typing people.
@@ -19,7 +19,7 @@ const listeners = new Set<() => void>();
 /**
  * The snapshots per chat (stable while nothing changes, as useSyncExternalStore needs).
  */
-const snapshots = new Map<string, readonly UserRef[]>();
+const snapshots = new Map<string, readonly UserRefDto[]>();
 
 /**
  * The timer that hides expired signals.
@@ -61,8 +61,8 @@ function publish(): void {
  * @param chatId The chat.
  * @param user The person.
  */
-export function noteTyping(chatId: string, user: UserRef): void {
-    const people = typing.get(chatId) ?? new Map<string, { readonly user: UserRef; readonly until: number }>();
+export function noteTyping(chatId: string, user: UserRefDto): void {
+    const people = typing.get(chatId) ?? new Map<string, { readonly user: UserRefDto; readonly until: number }>();
     people.set(user.id, { user, until: Date.now() + showFor });
     typing.set(chatId, people);
     publish();
@@ -82,14 +82,14 @@ export function clearTyping(chatId: string, userId: string): void {
 /**
  * The empty list (a stable snapshot).
  */
-const nobody: readonly UserRef[] = [];
+const nobody: readonly UserRefDto[] = [];
 
 /**
  * The people typing in a chat now.
  * @param chatId The chat.
  * @returns The people.
  */
-export function useTyping(chatId: string): readonly UserRef[] {
+export function useTyping(chatId: string): readonly UserRefDto[] {
     return useSyncExternalStore(
         (listener) => {
             listeners.add(listener);

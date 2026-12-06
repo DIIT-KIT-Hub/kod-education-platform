@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Communication.News.Discussion.Dtos;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Persistence;
 using ODC.Platform.Infrastructure.Persistence;
@@ -18,10 +19,10 @@ namespace ODC.Modules.Communication.News.Discussion.Commands.ReactToNews;
 /// <param name="access">The discussion rights.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class ReactToNewsHandler(OrganizationDbContext db, ICurrentUser currentUser, DiscussionAccess access, TimeProvider timeProvider)
-    : IRequestHandler<ReactToNewsCommand, Result<ReactionSummary>>
+    : IRequestHandler<ReactToNewsCommand, Result<ReactionSummaryDto>>
 {
     /// <inheritdoc />
-    public async Task<Result<ReactionSummary>> HandleAsync(ReactToNewsCommand request, CancellationToken cancellationToken)
+    public async Task<Result<ReactionSummaryDto>> HandleAsync(ReactToNewsCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var (articleId, commentId, kind) = (request.ArticleId, request.CommentId, request.Kind);
@@ -69,12 +70,12 @@ internal sealed class ReactToNewsHandler(OrganizationDbContext db, ICurrentUser 
         var counts = await db.NewsReactions
             .Where(r => r.ArticleId == articleId && r.CommentId == commentId)
             .GroupBy(static r => r.Kind)
-            .Select(static g => new ReactionCount(g.Key, g.Count()))
+            .Select(static g => new ReactionCountDto(g.Key, g.Count()))
             .ToListAsync(cancellationToken);
         var mine = await db.NewsReactions
             .Where(r => r.ArticleId == articleId && r.CommentId == commentId && r.UserId == me)
             .Select(static r => (ReactionKind?)r.Kind)
             .FirstOrDefaultAsync(cancellationToken);
-        return ReactionSummary.From(counts, mine);
+        return ReactionSummaryDto.From(counts, mine);
     }
 }

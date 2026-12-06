@@ -11,7 +11,7 @@ export const me = makeUser();
 /**
  * The signed-in user as a reference.
  */
-export const meRef: Schemas["UserRef"] = { id: me.id, fullName: me.fullName, photoId: me.photoId };
+export const meRef: Schemas["UserRefDto"] = { id: me.id, fullName: me.fullName, photoId: me.photoId };
 
 /**
  * The other person of most tests.
@@ -67,7 +67,7 @@ export function makeMessage(sequence: number, overrides: Partial<Schemas["ChatMe
  * @param hasMore Whether more exist in the requested direction.
  * @returns The page.
  */
-export function makeMessagePage(messages: readonly Schemas["ChatMessageDto"][], hasMore = false): Schemas["ChatMessagePage"] {
+export function makeMessagePage(messages: readonly Schemas["ChatMessageDto"][], hasMore = false): Schemas["ChatMessagePageDto"] {
     return { messages: [...messages], hasMore, lastSequence: messages.at(-1)?.sequence ?? 0 };
 }
 
@@ -76,7 +76,7 @@ export function makeMessagePage(messages: readonly Schemas["ChatMessageDto"][], 
  * @param overrides Changed fields.
  * @returns The chat.
  */
-export function makeSummary(overrides: Partial<Schemas["ChatSummary"]> = {}): Schemas["ChatSummary"] {
+export function makeSummary(overrides: Partial<Schemas["ChatSummaryDto"]> = {}): Schemas["ChatSummaryDto"] {
     return {
         id: chatId,
         kind: "Direct",
@@ -100,7 +100,7 @@ export function makeSummary(overrides: Partial<Schemas["ChatSummary"]> = {}): Sc
  * @param overrides Changed fields.
  * @returns The member.
  */
-export function makeMember(user: Schemas["UserRef"], overrides: Partial<Schemas["ChatMemberDto"]> = {}): Schemas["ChatMemberDto"] {
+export function makeMember(user: Schemas["UserRefDto"], overrides: Partial<Schemas["ChatMemberDto"]> = {}): Schemas["ChatMemberDto"] {
     return { user, role: "Member", position: null, lastReadSequence: 0, isActive: true, ...overrides };
 }
 
@@ -109,7 +109,7 @@ export function makeMember(user: Schemas["UserRef"], overrides: Partial<Schemas[
  * @param overrides Changed fields.
  * @returns The chat.
  */
-export function makeDetails(overrides: Partial<Schemas["ChatDetails"]> = {}): Schemas["ChatDetails"] {
+export function makeDetails(overrides: Partial<Schemas["ChatDetailsDto"]> = {}): Schemas["ChatDetailsDto"] {
     return {
         id: chatId,
         kind: "Direct",
@@ -127,7 +127,10 @@ export function makeDetails(overrides: Partial<Schemas["ChatDetails"]> = {}): Sc
  * @param overrides Changed fields.
  * @returns The search result.
  */
-export function makePerson(user: Schemas["UserRef"], overrides: Partial<Schemas["UserLookupItem"]> = {}): Schemas["UserLookupItem"] {
+export function makePerson(
+    user: Schemas["UserRefDto"],
+    overrides: Partial<Schemas["UserLookupItemDto"]> = {},
+): Schemas["UserLookupItemDto"] {
     return { id: user.id, fullName: user.fullName, email: `${user.id.slice(-1)}@odc.local`, position: null, photoId: null, ...overrides };
 }
 

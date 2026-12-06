@@ -13,7 +13,7 @@ clearToastsAfterEach();
  * @param overrides The fields to change.
  * @returns The person.
  */
-function makePerson(overrides: Partial<Schemas["OrganizationPerson"]> = {}): Schemas["OrganizationPerson"] {
+function makePerson(overrides: Partial<Schemas["OrganizationPersonDto"]> = {}): Schemas["OrganizationPersonDto"] {
     return {
         id: "u-1",
         fullName: "Поліщук Оксана Василівна",
@@ -33,7 +33,7 @@ function makePerson(overrides: Partial<Schemas["OrganizationPerson"]> = {}): Sch
  * @param overrides The fields to change.
  * @returns The organization.
  */
-function makeDetails(overrides: Partial<Schemas["OrganizationDetails"]> = {}): Schemas["OrganizationDetails"] {
+function makeDetails(overrides: Partial<Schemas["OrganizationDetailsDto"]> = {}): Schemas["OrganizationDetailsDto"] {
     const hr = makePerson();
     return {
         id: "o-1",
@@ -201,8 +201,8 @@ describe("OrganizationPage — states and details", () => {
      * @returns The details.
      */
     function withStorage(
-        storage: Partial<Schemas["OrganizationDetails"]["storage"]>,
-        overrides: Partial<Schemas["OrganizationDetails"]> = {},
+        storage: Partial<Schemas["OrganizationDetailsDto"]["storage"]>,
+        overrides: Partial<Schemas["OrganizationDetailsDto"]> = {},
     ) {
         const details = makeDetails();
         return makeDetails({ storage: { ...details.storage, ...storage }, ...overrides });

@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using ODC.Modules.Identity.Auth;
+using ODC.Modules.Identity.Auth.Dtos;
 
 namespace ODC.IntegrationTests.Clients;
 
@@ -43,7 +43,7 @@ public sealed class ApiClient(HttpClient http, CookieContainer cookies, string a
     /// <summary>
     /// Gets the auth context of the last <see cref="RefreshContextAsync"/>.
     /// </summary>
-    public AuthContextResponse? Context { get; private set; }
+    public AuthContextResponseDto? Context { get; private set; }
 
     /// <summary>
     /// Checks the status of a response and reads its JSON body.
@@ -91,9 +91,9 @@ public sealed class ApiClient(HttpClient http, CookieContainer cookies, string a
     /// the identity (sign-in steps, photo, sign-out), because the token is bound to the identity.
     /// </summary>
     /// <returns>The context.</returns>
-    public async Task<AuthContextResponse> RefreshContextAsync()
+    public async Task<AuthContextResponseDto> RefreshContextAsync()
     {
-        Context = await GetAsync<AuthContextResponse>("/api/v1/auth/context");
+        Context = await GetAsync<AuthContextResponseDto>("/api/v1/auth/context");
         _antiforgeryToken = Context.AntiforgeryToken;
         return Context;
     }

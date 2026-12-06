@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
+using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Users;
@@ -27,7 +28,7 @@ internal sealed class ChangePasswordEndpoint : IEndpoint
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>204 when changed.</returns>
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
-        ChangePasswordRequest passwords,
+        ChangePasswordRequestDto passwords,
         IRequestHandler<ChangePasswordCommand, Result> handler,
         ClaimsPrincipal principal,
         UserManager<User> userManager,

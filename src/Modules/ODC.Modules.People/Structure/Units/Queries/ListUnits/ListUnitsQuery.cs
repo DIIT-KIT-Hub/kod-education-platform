@@ -1,3 +1,4 @@
+using ODC.Modules.People.Structure.Units.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -10,7 +11,7 @@ namespace ODC.Modules.People.Structure.Units.Queries.ListUnits;
 /// Paging and filter parameters of the unit list.
 /// </summary>
 [RequirePermission(Permissions.Structure.Manage)]
-public sealed record ListUnitsQuery : PageRequest, IQuery<Result<PagedResult<UnitListItem>>>
+public sealed record ListUnitsQuery : PageRequest, IQuery<Result<PagedResult<UnitListItemDto>>>
 {
     /// <summary>
     /// Gets the unit type filter.

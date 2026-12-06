@@ -22,7 +22,7 @@ import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
-import type { DocumentEditModel, DocumentKind, UnitOption, UserLookupItem } from "@/shared/api/schema";
+import type { DocumentEditModelDto, DocumentKind, UnitOptionDto, UserLookupItemDto } from "@/shared/api/schema";
 import { documentKindNames, signingModeNames } from "@/shared/i18n/display";
 import { formatFileSize } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
@@ -104,9 +104,9 @@ export function DocumentEditorPage() {
  */
 interface DocumentFormProps {
     /** The document being changed, or null for a new one. */
-    readonly existing: DocumentEditModel | null;
+    readonly existing: DocumentEditModelDto | null;
     /** The units the user may register documents in. */
-    readonly units: readonly UnitOption[];
+    readonly units: readonly UnitOptionDto[];
 }
 
 /**
@@ -119,7 +119,7 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const [file, setFile] = useState<File | null>(null);
-    const [signers, setSigners] = useState<readonly UserLookupItem[]>(existing?.signers ?? []);
+    const [signers, setSigners] = useState<readonly UserLookupItemDto[]>(existing?.signers ?? []);
     const [term, setTerm] = useState("");
     const [submitting, setSubmitting] = useState<"submit" | "draft" | null>(null);
     const suggestions = useQuery(signerSearchQuery(term));

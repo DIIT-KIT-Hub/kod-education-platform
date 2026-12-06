@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -24,8 +25,8 @@ internal sealed class SubmitTicketEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>201 with the request.</returns>
-    private static async Task<Results<Created<TicketIdResponse>, ProblemHttpResult>> HandleAsync(
-        [FromForm] SubmitTicketForm form,
+    private static async Task<Results<Created<TicketIdResponseDto>, ProblemHttpResult>> HandleAsync(
+        [FromForm] SubmitTicketFormDto form,
         IFormFileCollection? files,
         IRequestHandler<SubmitTicketCommand, Result<Guid>> handler,
         CancellationToken cancellationToken)
@@ -34,7 +35,7 @@ internal sealed class SubmitTicketEndpoint : IEndpoint
             new SubmitTicketCommand(form.Category, form.Priority, form.Subject, form.Description, uploads),
             cancellationToken));
         return result.IsSuccess
-            ? TypedResults.Created($"{ApiEndpoints.Base}/tickets/{result.Value}", new TicketIdResponse(result.Value))
+            ? TypedResults.Created($"{ApiEndpoints.Base}/tickets/{result.Value}", new TicketIdResponseDto(result.Value))
             : result.Error.ToProblem();
     }
 }

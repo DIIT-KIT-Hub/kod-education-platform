@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
@@ -94,7 +95,7 @@ internal sealed class CreateUserHandler(
     /// <param name="member">The member.</param>
     /// <param name="positions">The positions.</param>
     /// <param name="permissions">The command with the individual permissions, or null to keep none.</param>
-    private static void Apply(Member member, List<(Guid UnitId, Guid RoleId, string? Title, bool IsPrimary)> positions, SaveUserCommand? permissions)
+    private static void Apply(Member member, List<(Guid UnitId, Guid RoleId, string? Title, bool IsPrimary)> positions, UserFormDto? permissions)
     {
         member.SetPositions(positions);
         if (permissions is not null)

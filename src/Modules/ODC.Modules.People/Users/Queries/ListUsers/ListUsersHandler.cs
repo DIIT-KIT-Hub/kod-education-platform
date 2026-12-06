@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
@@ -20,10 +21,10 @@ namespace ODC.Modules.People.Users.Queries.ListUsers;
 /// <param name="directory">The user administration rules.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class ListUsersHandler(MasterDbContext db, OrganizationDbContext organization, Catalog catalog, IAccessScope accessScope, UserDirectory directory, TimeProvider timeProvider)
-    : IRequestHandler<ListUsersQuery, Result<PagedResult<UserListItem>>>
+    : IRequestHandler<ListUsersQuery, Result<PagedResult<UserListItemDto>>>
 {
     /// <inheritdoc />
-    public async Task<Result<PagedResult<UserListItem>>> HandleAsync(ListUsersQuery request, CancellationToken cancellationToken)
+    public async Task<Result<PagedResult<UserListItemDto>>> HandleAsync(ListUsersQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.View, cancellationToken);
@@ -62,9 +63,9 @@ internal sealed class ListUsersHandler(MasterDbContext db, OrganizationDbContext
             .Select(static u => new { u.Id, u.TwoFactorEnabled, u.LockoutEnd })
             .ToDictionaryAsync(static u => u.Id, cancellationToken);
         var roles = await catalog.RolesAsync(cancellationToken);
-        return new PagedResult<UserListItem>(
+        return new PagedResult<UserListItemDto>(
             [
-                .. page.Items.Select(u => new UserListItem(
+                .. page.Items.Select(u => new UserListItemDto(
                     u.Id,
                     u.Name,
                     u.Email,

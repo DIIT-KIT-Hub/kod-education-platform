@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setAntiforgeryToken } from "@/shared/api/client";
-import type { ChatSummary } from "@/shared/api/schema";
+import type { ChatSummaryDto } from "@/shared/api/schema";
 import * as attachments from "@/shared/lib/attachments";
 import { createTestQueryClient } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
@@ -42,7 +42,7 @@ describe("sendDraft", () => {
             seenWhileSending = threadOf(queryClient);
             return Response.json(makeMessage(2, { clientId: "client-1", author: meRef, text: "Привіт" }));
         });
-        queryClient.setQueryData<ChatSummary[]>(chatKeys.list, [makeSummary({ lastSequence: 1 })]);
+        queryClient.setQueryData<ChatSummaryDto[]>(chatKeys.list, [makeSummary({ lastSequence: 1 })]);
 
         await expect(sendDraft(queryClient, chatId, meRef, draft())).resolves.toBe(true);
 
@@ -58,14 +58,14 @@ describe("sendDraft", () => {
             [1, false],
             [2, false],
         ]);
-        expect(queryClient.getQueryData<ChatSummary[]>(chatKeys.list)?.[0]).toMatchObject({ lastSequence: 2, unreadCount: 0 });
+        expect(queryClient.getQueryData<ChatSummaryDto[]>(chatKeys.list)?.[0]).toMatchObject({ lastSequence: 2, unreadCount: 0 });
         expect((calls[0]?.body as FormData).get("clientId")).toBe("client-1");
         expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
     });
 
     it("reloads the chat list when the chat is not in it", async () => {
         mockApi("post", "/api/v1/chats/{id}/messages", makeMessage(2, { clientId: "client-1", author: meRef }));
-        queryClient.setQueryData<ChatSummary[]>(chatKeys.list, []);
+        queryClient.setQueryData<ChatSummaryDto[]>(chatKeys.list, []);
 
         await sendDraft(queryClient, chatId, meRef, draft());
 

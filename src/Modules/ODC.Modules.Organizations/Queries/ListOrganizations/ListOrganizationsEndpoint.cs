@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Organizations.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -19,8 +20,8 @@ internal sealed class ListOrganizationsEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The organizations.</returns>
-    private static async Task<Results<Ok<List<OrganizationListItem>>, ProblemHttpResult>> HandleAsync(
-        IRequestHandler<ListOrganizationsQuery, Result<List<OrganizationListItem>>> handler,
+    private static async Task<Results<Ok<List<OrganizationListItemDto>>, ProblemHttpResult>> HandleAsync(
+        IRequestHandler<ListOrganizationsQuery, Result<List<OrganizationListItemDto>>> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(new ListOrganizationsQuery(), cancellationToken)).ToOk();
 }

@@ -5,9 +5,9 @@ using ODC.Modules.Communication.News.Commands.DeleteNewsArticle;
 using ODC.Modules.Communication.News.Commands.UpdateNewsArticle;
 using ODC.Modules.Communication.News.Queries.GetNewsArticle;
 using ODC.Modules.People.Contracts;
-using ODC.Modules.People.Structure.Units;
 using ODC.Modules.People.Structure.Units.Commands.CreateUnit;
 using ODC.Modules.People.Structure.Units.Commands.UpdateUnit;
+using ODC.Modules.People.Structure.Units.Dtos;
 using ODC.Modules.People.Structure.Units.Queries.GetUnit;
 using ODC.Modules.People.Structure.Units.Queries.ListUnits;
 using ODC.Modules.People.Users;
@@ -16,6 +16,7 @@ using ODC.Modules.People.Users.Commands.ImportUsers;
 using ODC.Modules.People.Users.Commands.ResetUserPassword;
 using ODC.Modules.People.Users.Commands.SetUserStatus;
 using ODC.Modules.People.Users.Commands.UpdateUser;
+using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Queries.GetUser;
 using ODC.Modules.People.Users.Queries.ListUsers;
 using ODC.Platform.Shared.Access;
@@ -134,7 +135,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
         var users = _world.As(_world.HrA);
 
         var details = await users.SendAsync(new GetUserQuery(_world.EmployeeB.Id));
-        var update = await users.SendAsync(new UpdateUserCommand(_world.EmployeeB.Id, Command(_world.EmployeeB, new PositionInput(_world.BProj.Id, _world.Employee.Id, "Змінено", true))));
+        var update = await users.SendAsync(new UpdateUserCommand(_world.EmployeeB.Id, Command(_world.EmployeeB, new PositionInputDto(_world.BProj.Id, _world.Employee.Id, "Змінено", true))));
         var block = await users.SendAsync(new SetUserStatusCommand(_world.EmployeeB.Id, false));
         var password = await users.SendAsync(new ResetUserPasswordCommand(_world.EmployeeB.Id));
 
@@ -149,9 +150,9 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     {
         var users = _world.As(_world.HrA);
 
-        var foreign = await users.SendAsync(new CreateUserCommand(NewUser("new.b@example.com", new PositionInput(_world.BProj.Id, _world.Employee.Id, null, true))));
+        var foreign = await users.SendAsync(new CreateUserCommand(NewUser("new.b@example.com", new PositionInputDto(_world.BProj.Id, _world.Employee.Id, null, true))));
         var none = await users.SendAsync(new CreateUserCommand(NewUser("new.none@example.com")));
-        var own = await users.SendAsync(new CreateUserCommand(NewUser("new.s@example.com", new PositionInput(_world.SDev.Id, _world.Employee.Id, null, true))));
+        var own = await users.SendAsync(new CreateUserCommand(NewUser("new.s@example.com", new PositionInputDto(_world.SDev.Id, _world.Employee.Id, null, true))));
 
         Assert.Equal(ErrorType.Forbidden, foreign.Failure());
         Assert.Equal(ErrorType.Validation, none.Failure());
@@ -179,8 +180,8 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
         var users = _world.As(_world.HrA);
         var positions = new[]
         {
-            new PositionInput(_world.AHr.Id, _world.Employee.Id, "Інспектор", false),
-            new PositionInput(_world.BProj.Id, _world.Employee.Id, null, true),
+            new PositionInputDto(_world.AHr.Id, _world.Employee.Id, "Інспектор", false),
+            new PositionInputDto(_world.BProj.Id, _world.Employee.Id, null, true),
         };
 
         var renamed = await users.SendAsync(new UpdateUserCommand(_world.Shared.Id, Command(_world.Shared, positions) with { LastName = "Інше" }));
@@ -199,7 +200,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     {
         var result = await _world.As(_world.HrA).SendAsync(new UpdateUserCommand(
             _world.EmployeeA.Id,
-            Command(_world.EmployeeA, new PositionInput(_world.AHr.Id, _world.Employee.Id, null, true), new PositionInput(_world.BProj.Id, _world.Employee.Id, null, false))));
+            Command(_world.EmployeeA, new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true), new PositionInputDto(_world.BProj.Id, _world.Employee.Id, null, false))));
 
         Assert.Equal(ErrorType.Forbidden, result.Failure());
     }
@@ -317,7 +318,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     /// <param name="user">The account.</param>
     /// <param name="positions">The positions.</param>
     /// <returns>The command.</returns>
-    private static SaveUserCommand Command(User user, params PositionInput[] positions)
+    private static UserFormDto Command(User user, params PositionInputDto[] positions)
         => new(user.Email!, user.LastName, user.FirstName, user.MiddleName, user.PhoneNumber, positions, [], []);
 
     /// <summary>
@@ -326,7 +327,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     /// <param name="email">The e-mail.</param>
     /// <param name="positions">The positions.</param>
     /// <returns>The command.</returns>
-    private static SaveUserCommand NewUser(string email, params PositionInput[] positions)
+    private static UserFormDto NewUser(string email, params PositionInputDto[] positions)
         => new(email, "Новий", "Користувач", null, null, positions, [], []);
 
     /// <summary>
@@ -336,7 +337,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     /// <param name="typeId">The type.</param>
     /// <param name="parentId">The parent.</param>
     /// <returns>The command.</returns>
-    private static SaveUnitCommand Unit(string code, Guid typeId, Guid? parentId)
+    private static UnitFormDto Unit(string code, Guid typeId, Guid? parentId)
         => new(code, $"Підрозділ {code}", null, typeId, parentId, 0, IsActive: true);
 
     /// <summary>

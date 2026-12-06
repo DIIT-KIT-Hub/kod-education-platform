@@ -68,7 +68,7 @@ As with the unit tests, a failed build keeps the old DLL and `--no-build` runs t
   each file out once; `WaitForCodeAsync` takes the six-digit code; `HasMailTo` checks that nothing was sent.
   `app.MailSettledAsync()` waits until everything queued so far has gone out (instead of a pause).
 - `app.LiveConnection(client, prefix)`: a SignalR connection of that browser (its cookies and address) over long polling.
-- Request and response types are the server's own contracts (`LoginRequest`, `DocumentDetails`, …), so a contract change
+- Request and response types are the server's own contracts (`LoginRequestDto`, `DocumentDetailsDto`, …), so a contract change
   breaks the build here.
 
 ## Layout

@@ -12,10 +12,10 @@ namespace ODC.Modules.Communication.Chats.Queries.SearchChatPeople;
 /// <param name="room">The shared chat rules.</param>
 /// <param name="directory">The positions of people.</param>
 /// <param name="external">Finds people of other organizations.</param>
-internal sealed class SearchChatPeopleHandler(ChatRoom room, PositionDirectory directory, ExternalParticipants external) : IRequestHandler<SearchChatPeopleQuery, IReadOnlyList<UserLookupItem>>
+internal sealed class SearchChatPeopleHandler(ChatRoom room, PositionDirectory directory, ExternalParticipants external) : IRequestHandler<SearchChatPeopleQuery, IReadOnlyList<UserLookupItemDto>>
 {
     /// <inheritdoc />
-    public async Task<IReadOnlyList<UserLookupItem>> HandleAsync(SearchChatPeopleQuery request, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<UserLookupItemDto>> HandleAsync(SearchChatPeopleQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var term = request.Term;

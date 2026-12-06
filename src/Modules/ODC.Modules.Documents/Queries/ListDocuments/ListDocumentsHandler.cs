@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Dtos;
 using ODC.Modules.Documents.Persistence;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
@@ -16,10 +17,10 @@ namespace ODC.Modules.Documents.Queries.ListDocuments;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="visibility">Which documents the user sees.</param>
-internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentVisibility visibility) : IRequestHandler<ListDocumentsQuery, Result<PagedResult<DocumentListItem>>>
+internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentVisibility visibility) : IRequestHandler<ListDocumentsQuery, Result<PagedResult<DocumentListItemDto>>>
 {
     /// <inheritdoc />
-    public async Task<Result<PagedResult<DocumentListItem>>> HandleAsync(ListDocumentsQuery request, CancellationToken cancellationToken)
+    public async Task<Result<PagedResult<DocumentListItemDto>>> HandleAsync(ListDocumentsQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (currentUser.Id is not { } me)
@@ -67,7 +68,7 @@ internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUse
         }).ThenById();
 
         return await documents
-            .Select(d => new DocumentListItem(
+            .Select(d => new DocumentListItemDto(
                 d.Id,
                 d.RegistrationNumber,
                 d.Title,

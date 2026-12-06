@@ -1,3 +1,4 @@
+using ODC.Modules.People.Structure.UnitTypes.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -10,4 +11,4 @@ namespace ODC.Modules.People.Structure.UnitTypes.Commands.CreateUnitType;
 /// </summary>
 /// <param name="Type">The new type.</param>
 [RequirePermission(Permissions.Structure.Manage)]
-public sealed record CreateUnitTypeCommand(SaveUnitTypeCommand Type) : ICommand<Result<Guid>>;
+public sealed record CreateUnitTypeCommand(UnitTypeFormDto Type) : ICommand<Result<Guid>>;

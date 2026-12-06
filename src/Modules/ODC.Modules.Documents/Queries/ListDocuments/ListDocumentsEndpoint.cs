@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Documents.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -21,9 +22,9 @@ internal sealed class ListDocumentsEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The page.</returns>
-    private static async Task<Results<Ok<PagedResult<DocumentListItem>>, ProblemHttpResult>> HandleAsync(
+    private static async Task<Results<Ok<PagedResult<DocumentListItemDto>>, ProblemHttpResult>> HandleAsync(
         [AsParameters] ListDocumentsQuery query,
-        IRequestHandler<ListDocumentsQuery, Result<PagedResult<DocumentListItem>>> handler,
+        IRequestHandler<ListDocumentsQuery, Result<PagedResult<DocumentListItemDto>>> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(query, cancellationToken)).ToOk();
 }

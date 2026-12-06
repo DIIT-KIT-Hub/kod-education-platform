@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -10,4 +11,4 @@ namespace ODC.Modules.Documents.Queries.GetDocument;
 /// </summary>
 /// <param name="Id">The document.</param>
 [RequirePermission(Permissions.Documents.View)]
-public sealed record GetDocumentQuery(Guid Id) : IQuery<Result<DocumentDetails>>;
+public sealed record GetDocumentQuery(Guid Id) : IQuery<Result<DocumentDetailsDto>>;

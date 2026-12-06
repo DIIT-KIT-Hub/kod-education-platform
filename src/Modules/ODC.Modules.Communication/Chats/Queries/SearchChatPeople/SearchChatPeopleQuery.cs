@@ -10,4 +10,4 @@ namespace ODC.Modules.Communication.Chats.Queries.SearchChatPeople;
 /// </summary>
 /// <param name="Term">The term.</param>
 [RequirePermission(Permissions.Chats.Use)]
-public sealed record SearchChatPeopleQuery(string? Term) : IQuery<IReadOnlyList<UserLookupItem>>;
+public sealed record SearchChatPeopleQuery(string? Term) : IQuery<IReadOnlyList<UserLookupItemDto>>;

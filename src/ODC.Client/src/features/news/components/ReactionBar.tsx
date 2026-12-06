@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { SmilePlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { ReactionKind, ReactionSummary } from "@/shared/api/schema";
+import type { ReactionKind, ReactionSummaryDto } from "@/shared/api/schema";
 import { reactions } from "@/shared/i18n/display";
 import layout from "@/shared/styles/layout.module.css";
 import { Icon } from "@/shared/ui/Icon";
@@ -12,7 +12,7 @@ import styles from "./ReactionBar.module.css";
  */
 export interface ReactionBarProps {
     /** The reactions so far and the user's own. */
-    readonly summary: ReactionSummary;
+    readonly summary: ReactionSummaryDto;
     /** Whether the user may react (the article is published). */
     readonly canReact: boolean;
     /** Sets, changes or (the same emotion again) removes the user's reaction. */

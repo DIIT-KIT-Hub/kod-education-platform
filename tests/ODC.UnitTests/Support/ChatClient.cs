@@ -13,6 +13,7 @@ using ODC.Modules.Communication.Chats.Commands.PostChatMessage;
 using ODC.Modules.Communication.Chats.Commands.ReactToChatMessage;
 using ODC.Modules.Communication.Chats.Commands.RemoveChatMember;
 using ODC.Modules.Communication.Chats.Commands.RenameChat;
+using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Queries.DownloadChatAttachment;
 using ODC.Modules.Communication.Chats.Queries.GetChat;
 using ODC.Modules.Communication.Chats.Queries.GetChatMessages;
@@ -35,19 +36,19 @@ internal sealed class ChatClient(TwoOrganizations.Services services)
     /// <summary>Lists the user's chats.</summary>
     /// <param name="cancellationToken">Ignored (the tests use none).</param>
     /// <returns>The chats.</returns>
-    public Task<IReadOnlyList<ChatSummary>> ListAsync(CancellationToken cancellationToken) => services.SendAsync(new ListChatsQuery());
+    public Task<IReadOnlyList<ChatSummaryDto>> ListAsync(CancellationToken cancellationToken) => services.SendAsync(new ListChatsQuery());
 
     /// <summary>Finds people to write to.</summary>
     /// <param name="term">The search text.</param>
     /// <param name="cancellationToken">Ignored.</param>
     /// <returns>The people.</returns>
-    public Task<IReadOnlyList<UserLookupItem>> SearchPeopleAsync(string? term, CancellationToken cancellationToken) => services.SendAsync(new SearchChatPeopleQuery(term));
+    public Task<IReadOnlyList<UserLookupItemDto>> SearchPeopleAsync(string? term, CancellationToken cancellationToken) => services.SendAsync(new SearchChatPeopleQuery(term));
 
     /// <summary>Gets a chat.</summary>
     /// <param name="chatId">The chat.</param>
     /// <param name="cancellationToken">Ignored.</param>
     /// <returns>The chat with its members.</returns>
-    public Task<Result<ChatDetails>> GetAsync(Guid chatId, CancellationToken cancellationToken) => services.SendAsync(new GetChatQuery(chatId));
+    public Task<Result<ChatDetailsDto>> GetAsync(Guid chatId, CancellationToken cancellationToken) => services.SendAsync(new GetChatQuery(chatId));
 
     /// <summary>Gets a page of messages.</summary>
     /// <param name="chatId">The chat.</param>
@@ -56,7 +57,7 @@ internal sealed class ChatClient(TwoOrganizations.Services services)
     /// <param name="limit">The page size.</param>
     /// <param name="cancellationToken">Ignored.</param>
     /// <returns>The page.</returns>
-    public Task<Result<ChatMessagePage>> GetMessagesAsync(Guid chatId, long? before, long? after, int limit, CancellationToken cancellationToken)
+    public Task<Result<ChatMessagePageDto>> GetMessagesAsync(Guid chatId, long? before, long? after, int limit, CancellationToken cancellationToken)
         => services.SendAsync(new GetChatMessagesQuery(chatId, before, after, limit));
 
     /// <summary>Opens a one-to-one chat.</summary>

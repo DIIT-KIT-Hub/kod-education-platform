@@ -1,5 +1,5 @@
 using System.Net;
-using ODC.Modules.Identity.Auth;
+using ODC.Modules.Identity.Auth.Dtos;
 
 namespace ODC.IntegrationTests.Modules.Identity;
 
@@ -19,8 +19,8 @@ public sealed class SignInTests(OdcApplication app)
         Assert.NotNull(first.Context?.User?.PhotoId);
 
         using var second = app.CreateApiClient();
-        var login = await second.PostAsync<LoginResponse>("/api/v1/auth/login", new LoginRequest(Demo.Engineer, app.DemoPassword, RememberMe: false));
-        Assert.Equal(LoginResponse.TwoFactor, login.Next);
+        var login = await second.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(Demo.Engineer, app.DemoPassword, RememberMe: false));
+        Assert.Equal(LoginResponseDto.TwoFactor, login.Next);
         await app.Accounts.CompleteSecondFactorAsync(second, Demo.Engineer, login.Next);
         Assert.Equal(Demo.Engineer, second.Context?.User?.Email);
     }
@@ -31,8 +31,8 @@ public sealed class SignInTests(OdcApplication app)
         using var first = await app.Accounts.SignInAsync(Demo.HeadOfIt);
 
         using var second = app.CreateApiClient();
-        await second.PostAsync<LoginResponse>("/api/v1/auth/login", new LoginRequest(Demo.HeadOfIt, app.DemoPassword, RememberMe: false));
-        using var replayed = await second.PostAsync("/api/v1/auth/login/two-factor", new CodeRequest(app.Accounts.LastCode(Demo.HeadOfIt), RememberMe: false));
+        await second.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(Demo.HeadOfIt, app.DemoPassword, RememberMe: false));
+        using var replayed = await second.PostAsync("/api/v1/auth/login/two-factor", new CodeRequestDto(app.Accounts.LastCode(Demo.HeadOfIt), RememberMe: false));
 
         Assert.Equal(HttpStatusCode.BadRequest, replayed.StatusCode);
         Assert.Null((await second.RefreshContextAsync()).User);
@@ -43,8 +43,8 @@ public sealed class SignInTests(OdcApplication app)
     {
         using var client = app.CreateApiClient();
 
-        using var wrong = await client.PostAsync("/api/v1/auth/login", new LoginRequest(Demo.Clerk, "Not-The-Password-1", RememberMe: false));
-        using var unknown = await client.PostAsync("/api/v1/auth/login", new LoginRequest("nobody@odc.local", "Not-The-Password-1", RememberMe: false));
+        using var wrong = await client.PostAsync("/api/v1/auth/login", new LoginRequestDto(Demo.Clerk, "Not-The-Password-1", RememberMe: false));
+        using var unknown = await client.PostAsync("/api/v1/auth/login", new LoginRequestDto("nobody@odc.local", "Not-The-Password-1", RememberMe: false));
 
         Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
@@ -55,7 +55,7 @@ public sealed class SignInTests(OdcApplication app)
     public async Task A_NUL_character_is_refused_with_400_before_it_reaches_the_database()
     {
         using var anonymous = app.CreateApiClient();
-        using var login = await anonymous.PostAsync("/api/v1/auth/login", new LoginRequest("nobody\0@example.com", "Not-The-Password-1", RememberMe: false));
+        using var login = await anonymous.PostAsync("/api/v1/auth/login", new LoginRequestDto("nobody\0@example.com", "Not-The-Password-1", RememberMe: false));
         Assert.Equal(HttpStatusCode.BadRequest, login.StatusCode);
         Assert.Equal("invalid_characters", await ApiClient.ProblemCodeAsync(login));
 
@@ -86,12 +86,12 @@ public sealed class SignInTests(OdcApplication app)
         using var guesser = app.CreateApiClient();
         for (var attempt = 0; attempt < 5; attempt++)
         {
-            using var wrong = await guesser.PostAsync("/api/v1/auth/login", new LoginRequest(Demo.LockedOut, "Not-The-Password-1", RememberMe: false));
+            using var wrong = await guesser.PostAsync("/api/v1/auth/login", new LoginRequestDto(Demo.LockedOut, "Not-The-Password-1", RememberMe: false));
             Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
         }
 
         // That client now waits, even with the right password; the owner, from another address, signs in as usual.
-        using var delayed = await guesser.PostAsync("/api/v1/auth/login", new LoginRequest(Demo.LockedOut, app.DemoPassword, RememberMe: false));
+        using var delayed = await guesser.PostAsync("/api/v1/auth/login", new LoginRequestDto(Demo.LockedOut, app.DemoPassword, RememberMe: false));
         Assert.Equal(HttpStatusCode.TooManyRequests, delayed.StatusCode);
         Assert.Equal("sign_in_delayed", await ApiClient.ProblemCodeAsync(delayed));
         Assert.Null((await guesser.RefreshContextAsync()).User);

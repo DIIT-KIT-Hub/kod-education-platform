@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.People.Structure.UnitTypes.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -19,8 +20,8 @@ internal sealed class ListUnitTypesEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The types in display order.</returns>
-    private static async Task<Results<Ok<IReadOnlyList<UnitTypeItem>>, ProblemHttpResult>> HandleAsync(
-        IRequestHandler<ListUnitTypesQuery, Result<IReadOnlyList<UnitTypeItem>>> handler,
+    private static async Task<Results<Ok<IReadOnlyList<UnitTypeItemDto>>, ProblemHttpResult>> HandleAsync(
+        IRequestHandler<ListUnitTypesQuery, Result<IReadOnlyList<UnitTypeItemDto>>> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(new ListUnitTypesQuery(), cancellationToken)).ToOk();
 }

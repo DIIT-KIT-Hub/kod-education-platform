@@ -1,3 +1,4 @@
+using ODC.Modules.People.Structure.UnitTypes.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -10,4 +11,4 @@ namespace ODC.Modules.People.Structure.UnitTypes.Queries.GetUnitType;
 /// </summary>
 /// <param name="Id">The type.</param>
 [RequirePermission(Permissions.Structure.Manage)]
-public sealed record GetUnitTypeQuery(Guid Id) : IQuery<Result<UnitTypeItem>>;
+public sealed record GetUnitTypeQuery(Guid Id) : IQuery<Result<UnitTypeItemDto>>;

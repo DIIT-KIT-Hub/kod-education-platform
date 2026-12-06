@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { CircleCheck } from "lucide-react";
 import { Fragment } from "react";
-import type { AppModule, PermissionDefinition } from "@/shared/api/schema";
+import type { AppModule, PermissionDto } from "@/shared/api/schema";
 import { moduleNames } from "@/shared/i18n/display";
 import { moduleIcons } from "@/shared/lib/moduleIcons";
 import { Icon } from "@/shared/ui/Icon";
@@ -23,7 +23,7 @@ export function PermissionReference() {
         return <SkeletonText lines={8} />;
     }
 
-    const modules = new Map<AppModule, PermissionDefinition[]>();
+    const modules = new Map<AppModule, PermissionDto[]>();
     for (const permission of permissions.data) {
         modules.set(permission.module, [...(modules.get(permission.module) ?? []), permission]);
     }

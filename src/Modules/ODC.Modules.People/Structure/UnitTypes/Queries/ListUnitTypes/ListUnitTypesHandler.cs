@@ -1,3 +1,4 @@
+using ODC.Modules.People.Structure.UnitTypes.Dtos;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.Platform.Messaging;
@@ -11,12 +12,12 @@ namespace ODC.Modules.People.Structure.UnitTypes.Queries.ListUnitTypes;
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="across">Reads every organization (the units of the type).</param>
-internal sealed class ListUnitTypesHandler(MasterDbContext db, IAcrossOrganizations across) : IRequestHandler<ListUnitTypesQuery, Result<IReadOnlyList<UnitTypeItem>>>
+internal sealed class ListUnitTypesHandler(MasterDbContext db, IAcrossOrganizations across) : IRequestHandler<ListUnitTypesQuery, Result<IReadOnlyList<UnitTypeItemDto>>>
 {
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<UnitTypeItem>>> HandleAsync(ListUnitTypesQuery request, CancellationToken cancellationToken)
+    public async Task<Result<IReadOnlyList<UnitTypeItemDto>>> HandleAsync(ListUnitTypesQuery request, CancellationToken cancellationToken)
     {
         var types = await UnitTypeCatalog.ItemsAsync(db, across, null, cancellationToken);
-        return Result<IReadOnlyList<UnitTypeItem>>.Success([.. types.Select(static t => t with { Name = StoredText.Display(t.Name), Description = StoredText.Display(t.Description) })]);
+        return Result<IReadOnlyList<UnitTypeItemDto>>.Success([.. types.Select(static t => t with { Name = StoredText.Display(t.Name), Description = StoredText.Display(t.Description) })]);
     }
 }

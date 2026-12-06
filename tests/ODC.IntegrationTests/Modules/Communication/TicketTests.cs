@@ -1,7 +1,7 @@
 using System.Net;
 using ODC.Modules.Communication.Contracts;
-using ODC.Modules.Communication.Tickets;
 using ODC.Modules.Communication.Tickets.Domain;
+using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.SharedKernel.Paging;
 
 namespace ODC.IntegrationTests.Modules.Communication;
@@ -29,17 +29,17 @@ public sealed class TicketTests(OdcApplication app)
                 ("Subject", "Немає доступу до архіву"),
                 ("Description", "Після оновлення не відкривається архів документів."),
             ]);
-        var id = (await ApiClient.ReadAsync<TicketIdResponse>(submitted)).Id;
+        var id = (await ApiClient.ReadAsync<TicketIdResponseDto>(submitted)).Id;
 
-        var all = await admin.GetAsync<PagedResult<TicketListItem>>("/api/v1/tickets?pageSize=100");
+        var all = await admin.GetAsync<PagedResult<TicketListItemDto>>("/api/v1/tickets?pageSize=100");
         Assert.Contains(all.Items, t => t.Id == id && t.Status == TicketStatus.New);
         using var answered = await admin.SendFormAsync(HttpMethod.Post, $"/api/v1/tickets/{id}/messages", [("Body", "Доступ відновлено, перевірте, будь ласка.")]);
         await ApiClient.ExpectAsync(answered, HttpStatusCode.NoContent);
 
-        var details = await engineer.GetAsync<TicketDetails>($"/api/v1/tickets/{id}");
+        var details = await engineer.GetAsync<TicketDetailsDto>($"/api/v1/tickets/{id}");
         Assert.Equal(TicketStatus.InProgress, details.Status);
         Assert.Contains(details.Messages, m => !m.FromAuthor && m.Body.Contains("Доступ відновлено", StringComparison.Ordinal));
-        var mine = await engineer.GetAsync<PagedResult<TicketListItem>>("/api/v1/tickets/mine?pageSize=100");
+        var mine = await engineer.GetAsync<PagedResult<TicketListItemDto>>("/api/v1/tickets/mine?pageSize=100");
         Assert.Contains(mine.Items, t => t.Id == id);
 
         using var foreign = await fundHead.GetAsync($"/api/v1/tickets/{id}");

@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -10,4 +11,4 @@ namespace ODC.Modules.Documents.Queries.GetDocumentForEdit;
 /// </summary>
 /// <param name="Id">The document.</param>
 [RequirePermission(Permissions.Documents.Create)]
-public sealed record GetDocumentForEditQuery(Guid Id) : IQuery<Result<DocumentEditModel>>;
+public sealed record GetDocumentForEditQuery(Guid Id) : IQuery<Result<DocumentEditModelDto>>;

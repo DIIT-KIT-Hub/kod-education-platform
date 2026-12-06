@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Persistence;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
@@ -13,10 +14,10 @@ namespace ODC.Modules.Communication.Chats.Queries.GetChat;
 /// <param name="db">The database context.</param>
 /// <param name="room">The shared chat rules.</param>
 /// <param name="directory">The positions of people.</param>
-internal sealed class GetChatHandler(OrganizationDbContext db, ChatRoom room, PositionDirectory directory) : IRequestHandler<GetChatQuery, Result<ChatDetails>>
+internal sealed class GetChatHandler(OrganizationDbContext db, ChatRoom room, PositionDirectory directory) : IRequestHandler<GetChatQuery, Result<ChatDetailsDto>>
 {
     /// <inheritdoc />
-    public async Task<Result<ChatDetails>> HandleAsync(GetChatQuery request, CancellationToken cancellationToken)
+    public async Task<Result<ChatDetailsDto>> HandleAsync(GetChatQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var chatId = request.ChatId;
@@ -55,6 +56,6 @@ internal sealed class GetChatHandler(OrganizationDbContext db, ChatRoom room, Po
             .Select(m => new ChatMemberDto(m.Person.ToRef(), m.Role, positions.GetValueOrDefault(m.Person.Id)?.InUnit, m.LastReadSequence, m.IsActive))
             .ToList();
         var myRole = members.First(m => m.Person.Id == me).Role;
-        return new ChatDetails(chat.Id, chat.Kind, chat.Title, list, chat.LastSequence, myRole);
+        return new ChatDetailsDto(chat.Id, chat.Kind, chat.Title, list, chat.LastSequence, myRole);
     }
 }

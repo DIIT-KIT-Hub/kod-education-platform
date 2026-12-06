@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -20,6 +21,6 @@ internal sealed class GetUserEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The account.</returns>
-    private static async Task<Results<Ok<UserDetails>, ProblemHttpResult>> HandleAsync(Guid id, IRequestHandler<GetUserQuery, Result<UserDetails>> handler, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<UserDetailsDto>, ProblemHttpResult>> HandleAsync(Guid id, IRequestHandler<GetUserQuery, Result<UserDetailsDto>> handler, CancellationToken cancellationToken)
         => (await handler.HandleAsync(new GetUserQuery(id), cancellationToken)).ToOk();
 }

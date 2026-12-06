@@ -55,11 +55,11 @@ public static class ResultHttpExtensions
     /// <param name="result">The result with the new identifier.</param>
     /// <param name="location">Builds the address of the created record from its identifier.</param>
     /// <returns>The answer.</returns>
-    public static Results<Created<CreatedId>, ProblemHttpResult> ToCreated(this Result<Guid> result, Func<Guid, string> location)
+    public static Results<Created<CreatedIdDto>, ProblemHttpResult> ToCreated(this Result<Guid> result, Func<Guid, string> location)
     {
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(location);
-        return result.IsSuccess ? TypedResults.Created(location(result.Value), new CreatedId(result.Value)) : result.Error.ToProblem();
+        return result.IsSuccess ? TypedResults.Created(location(result.Value), new CreatedIdDto(result.Value)) : result.Error.ToProblem();
     }
 
     /// <summary>

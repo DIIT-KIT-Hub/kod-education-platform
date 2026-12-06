@@ -1,8 +1,8 @@
 using ODC.Modules.People.Audit.Queries.ListAuditEntries;
-using ODC.Modules.People.Roles;
 using ODC.Modules.People.Roles.Commands.CreateRole;
 using ODC.Modules.People.Roles.Commands.DeleteRole;
 using ODC.Modules.People.Roles.Commands.UpdateRole;
+using ODC.Modules.People.Roles.Dtos;
 using ODC.Modules.People.Roles.Queries.GetRole;
 using ODC.Modules.People.Roles.Queries.ListRoleOptions;
 using ODC.Modules.People.Roles.Queries.ListRoles;
@@ -93,7 +93,7 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
         var admin = _world.As(_world.Admin);
         var id = (await admin.SendAsync(new CreateRoleCommand(Save("clerk", "Діловод", Permissions.Documents.View)))).Ok();
 
-        var result = await admin.SendAsync(new UpdateRoleCommand(id, new SaveRoleCommand("ignored", "Старший діловод", "Опис", [Permissions.Documents.Create], IsLeadership: true)));
+        var result = await admin.SendAsync(new UpdateRoleCommand(id, new RoleFormDto("ignored", "Старший діловод", "Опис", [Permissions.Documents.Create], IsLeadership: true)));
 
         Assert.True(result.IsSuccess);
         var role = (await admin.SendAsync(new GetRoleQuery(id))).Ok();
@@ -112,13 +112,13 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
         var help = _world.HelpDesk;
 
         // Changing the name or adding permissions keeps everyone signed in.
-        Assert.True((await admin.SendAsync(new UpdateRoleCommand(help.Id, new SaveRoleCommand(help.Code, "Підтримка", null, [Permissions.Tickets.Manage, Permissions.Documents.View, Permissions.News.View], IsLeadership: false)))).IsSuccess);
+        Assert.True((await admin.SendAsync(new UpdateRoleCommand(help.Id, new RoleFormDto(help.Code, "Підтримка", null, [Permissions.Tickets.Manage, Permissions.Documents.View, Permissions.News.View], IsLeadership: false)))).IsSuccess);
         Assert.Empty(identity.Calls);
 
         // Taking an organization's permission away is applied at the next request; a platform-wide one ends the sessions.
-        Assert.True((await admin.SendAsync(new UpdateRoleCommand(help.Id, new SaveRoleCommand(help.Code, "Підтримка", null, [Permissions.Tickets.Manage, Permissions.News.View], IsLeadership: false)))).IsSuccess);
+        Assert.True((await admin.SendAsync(new UpdateRoleCommand(help.Id, new RoleFormDto(help.Code, "Підтримка", null, [Permissions.Tickets.Manage, Permissions.News.View], IsLeadership: false)))).IsSuccess);
         Assert.Empty(identity.Calls);
-        Assert.True((await admin.SendAsync(new UpdateRoleCommand(help.Id, new SaveRoleCommand(help.Code, "Підтримка", null, [Permissions.News.View], IsLeadership: false)))).IsSuccess);
+        Assert.True((await admin.SendAsync(new UpdateRoleCommand(help.Id, new RoleFormDto(help.Code, "Підтримка", null, [Permissions.News.View], IsLeadership: false)))).IsSuccess);
         Assert.Equal([$"InvalidateSessions {_world.HelpDeskB.Email}"], identity.Calls);
     }
 
@@ -128,8 +128,8 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
         var admin = _world.As(_world.Admin);
         var id = (await admin.SendAsync(new CreateRoleCommand(Save("clerk", "Діловод", Permissions.Documents.View)))).Ok();
 
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateRoleCommand(id, new SaveRoleCommand("clerk", "Діловод", null, ["documents.everything"], IsLeadership: true)))).Failure());
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateRoleCommand(id, new SaveRoleCommand("clerk", " ", null, [], IsLeadership: true)))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateRoleCommand(id, new RoleFormDto("clerk", "Діловод", null, ["documents.everything"], IsLeadership: true)))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateRoleCommand(id, new RoleFormDto("clerk", " ", null, [], IsLeadership: true)))).Failure());
 
         var role = (await _world.As(_world.Admin).SendAsync(new GetRoleQuery(id))).Ok();
         Assert.Equal(("Діловод", false), (role.Name, role.IsLeadership));
@@ -273,7 +273,7 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     /// <param name="name">The name.</param>
     /// <param name="permissions">The permissions.</param>
     /// <returns>The data.</returns>
-    private static SaveRoleCommand Save(string code, string name, params string[] permissions) => new(code, name, null, permissions, IsLeadership: false);
+    private static RoleFormDto Save(string code, string name, params string[] permissions) => new(code, name, null, permissions, IsLeadership: false);
 
     /// <summary>
     /// Adds an entry to the audit log.

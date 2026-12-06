@@ -1,7 +1,7 @@
-using ODC.Modules.People.Structure.UnitTypes;
 using ODC.Modules.People.Structure.UnitTypes.Commands.CreateUnitType;
 using ODC.Modules.People.Structure.UnitTypes.Commands.DeleteUnitType;
 using ODC.Modules.People.Structure.UnitTypes.Commands.UpdateUnitType;
+using ODC.Modules.People.Structure.UnitTypes.Dtos;
 using ODC.Modules.People.Structure.UnitTypes.Queries.GetUnitType;
 using ODC.Modules.People.Structure.UnitTypes.Queries.ListUnitTypes;
 using ODC.SharedKernel;
@@ -135,6 +135,6 @@ public sealed class UnitTypeTests : IClassFixture<PostgresDatabase>, IDisposable
     /// <param name="isOrganization">Whether units of this type are organizations.</param>
     /// <param name="sortOrder">The position in lists.</param>
     /// <returns>The data.</returns>
-    private static SaveUnitTypeCommand Save(string code, string name, string? icon = null, bool isOrganization = false, int sortOrder = 10)
+    private static UnitTypeFormDto Save(string code, string name, string? icon = null, bool isOrganization = false, int sortOrder = 10)
         => new(code, name, null, icon, isOrganization, sortOrder);
 }

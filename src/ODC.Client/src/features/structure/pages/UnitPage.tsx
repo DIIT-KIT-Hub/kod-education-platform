@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Network, Pencil, Plus, Users } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { isRefusal } from "@/shared/api/loadErrors";
-import type { UnitDetails, UnitStaffItem } from "@/shared/api/schema";
+import type { UnitDetailsDto, UnitStaffItemDto } from "@/shared/api/schema";
 import { unitTypeIcon } from "@/shared/lib/unitTypeIcons";
 import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
@@ -56,7 +56,7 @@ export function UnitPage() {
  * @param props The unit.
  * @returns The page content.
  */
-function UnitView({ unit }: { readonly unit: UnitDetails }) {
+function UnitView({ unit }: { readonly unit: UnitDetailsDto }) {
     const { t } = useLingui();
     const user = useCurrentUser();
     const canManage = hasPermission(user, Permissions.structureManage) && unit.canManage;
@@ -138,7 +138,7 @@ function Staff({ unitId }: { readonly unitId: string }) {
     const pageSize = Number(params.get("pageSize")) || 20;
     const staff = useQuery(unitStaffQuery(unitId, { search, page, pageSize }));
 
-    const columns: GridColumn<UnitStaffItem>[] = [
+    const columns: GridColumn<UnitStaffItemDto>[] = [
         {
             key: "name",
             title: t`Працівник`,

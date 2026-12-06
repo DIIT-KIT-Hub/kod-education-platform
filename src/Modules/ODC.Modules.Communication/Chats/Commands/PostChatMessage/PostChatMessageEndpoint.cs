@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -29,7 +30,7 @@ internal sealed class PostChatMessageEndpoint : IEndpoint
     /// <returns>The message as the members see it.</returns>
     private static async Task<Results<Ok<ChatMessageDto>, ProblemHttpResult>> HandleAsync(
         Guid id,
-        [FromForm] SendChatMessageForm form,
+        [FromForm] SendChatMessageFormDto form,
         IFormFileCollection? files,
         IRequestHandler<PostChatMessageCommand, Result<ChatMessageDto>> handler,
         CancellationToken cancellationToken)

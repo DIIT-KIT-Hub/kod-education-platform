@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.People.Structure.Units.Dtos;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
@@ -14,10 +15,10 @@ namespace ODC.Modules.People.Structure.Units.Queries.ListUnitStaff;
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="catalog">The shared catalogs (roles).</param>
-internal sealed class ListUnitStaffHandler(OrganizationDbContext db, Catalog catalog) : IRequestHandler<ListUnitStaffQuery, Result<PagedResult<UnitStaffItem>>>
+internal sealed class ListUnitStaffHandler(OrganizationDbContext db, Catalog catalog) : IRequestHandler<ListUnitStaffQuery, Result<PagedResult<UnitStaffItemDto>>>
 {
     /// <inheritdoc />
-    public async Task<Result<PagedResult<UnitStaffItem>>> HandleAsync(ListUnitStaffQuery request, CancellationToken cancellationToken)
+    public async Task<Result<PagedResult<UnitStaffItemDto>>> HandleAsync(ListUnitStaffQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -53,9 +54,9 @@ internal sealed class ListUnitStaffHandler(OrganizationDbContext db, Catalog cat
                 p.Member.PhotoId,
             })
             .ToPagedResultAsync(request.Paging, cancellationToken);
-        return new PagedResult<UnitStaffItem>(
+        return new PagedResult<UnitStaffItemDto>(
             [
-                .. page.Items.Select(p => new UnitStaffItem(
+                .. page.Items.Select(p => new UnitStaffItemDto(
                     p.UserId,
                     p.Name,
                     StoredText.PositionTitle(p.Title, roles.GetValueOrDefault(p.RoleId)?.Name) ?? string.Empty,

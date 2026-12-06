@@ -22,7 +22,7 @@ export interface RenderOptions {
     /** The address opened first (`/documents/42`). */
     readonly url?: string;
     /** The signed-in user; null for a visitor. Defaults to a user with every permission. */
-    readonly user?: Schemas["CurrentUserResponse"] | null;
+    readonly user?: Schemas["CurrentUserResponseDto"] | null;
     /** Extra routes (e.g. the page a form leads to). */
     readonly routes?: readonly RouteObject[];
     /** The history state of the first entry (the list views keep their filters there). */

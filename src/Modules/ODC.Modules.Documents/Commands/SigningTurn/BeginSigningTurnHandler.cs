@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Dtos;
 using ODC.Modules.Documents.Persistence;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
@@ -16,7 +17,7 @@ namespace ODC.Modules.Documents.Commands.SigningTurn;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrentUser currentUser, TimeProvider timeProvider) : IRequestHandler<BeginSigningTurnCommand, Result<SigningSession>>
+internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrentUser currentUser, TimeProvider timeProvider) : IRequestHandler<BeginSigningTurnCommand, Result<SigningSessionDto>>
 {
     /// <summary>
     /// The error code of "another signer holds the signing turn" (the browser waits and asks again).
@@ -24,7 +25,7 @@ internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrent
     private const string SigningTurnErrorCode = "signing_turn";
 
     /// <inheritdoc />
-    public async Task<Result<SigningSession>> HandleAsync(BeginSigningTurnCommand request, CancellationToken cancellationToken)
+    public async Task<Result<SigningSessionDto>> HandleAsync(BeginSigningTurnCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (currentUser.Id is not { } me)
@@ -70,7 +71,7 @@ internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrent
 
                 var first = document.FirstSignature;
                 var latest = first is not null && SignatureChain.IsCumulative(first.Format) ? document.LatestSignature : null;
-                return new SigningSession(latest?.Id, latest?.File.Sha256, first?.Format, first?.Packaging, latest is null ? 0 : document.Signatures.Count, expiresAt);
+                return new SigningSessionDto(latest?.Id, latest?.File.Sha256, first?.Format, first?.Packaging, latest is null ? 0 : document.Signatures.Count, expiresAt);
             }
             catch (DbUpdateConcurrencyException) when (attempt < DocumentDesk.MaxSaveAttempts)
             {

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -25,7 +26,7 @@ internal sealed class ExportUsersEndpoint : IEndpoint
     /// <param name="format">The file format.</param>
     /// <returns>The file.</returns>
     private static async Task<Results<FileStreamHttpResult, ProblemHttpResult>> HandleAsync(
-        [AsParameters] UserQuery filter,
+        [AsParameters] UserFilterDto filter,
         IRequestHandler<ExportUsersQuery, Result<DownloadableFile>> handler,
         CancellationToken cancellationToken,
         SpreadsheetFormat format = SpreadsheetFormat.Xlsx)

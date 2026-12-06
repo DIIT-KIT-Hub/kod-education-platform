@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Communication.News.Discussion.Dtos;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Persistence;
 using ODC.Platform.Infrastructure.Persistence;
@@ -17,10 +18,10 @@ namespace ODC.Modules.Communication.News.Discussion.Queries.GetNewsDiscussion;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="access">The discussion rights.</param>
-internal sealed class GetNewsDiscussionHandler(OrganizationDbContext db, ICurrentUser currentUser, DiscussionAccess access) : IRequestHandler<GetNewsDiscussionQuery, Result<NewsDiscussion>>
+internal sealed class GetNewsDiscussionHandler(OrganizationDbContext db, ICurrentUser currentUser, DiscussionAccess access) : IRequestHandler<GetNewsDiscussionQuery, Result<NewsDiscussionDto>>
 {
     /// <inheritdoc />
-    public async Task<Result<NewsDiscussion>> HandleAsync(GetNewsDiscussionQuery request, CancellationToken cancellationToken)
+    public async Task<Result<NewsDiscussionDto>> HandleAsync(GetNewsDiscussionQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var articleId = request.ArticleId;
@@ -71,12 +72,12 @@ internal sealed class GetNewsDiscussionHandler(OrganizationDbContext db, ICurren
                 .ToDictionaryAsync(static r => r.CommentId ?? Guid.Empty, static r => (ReactionKind?)r.Kind, cancellationToken)
             : [];
 
-        ReactionSummary SummaryOf(Guid? target) => ReactionSummary.From(
-            counts.Where(c => c.CommentId == target).Select(static c => new ReactionCount(c.Kind, c.Count)),
+        ReactionSummaryDto SummaryOf(Guid? target) => ReactionSummaryDto.From(
+            counts.Where(c => c.CommentId == target).Select(static c => new ReactionCountDto(c.Kind, c.Count)),
             mine.GetValueOrDefault(target ?? Guid.Empty));
 
         var children = replies.ToLookup(static r => r.ParentId);
-        var authors = roots.Concat(replies).ToDictionary(static r => r.Id, static r => new UserRef(r.AuthorId, FullName(r), r.PhotoId));
+        var authors = roots.Concat(replies).ToDictionary(static r => r.Id, static r => new UserRefDto(r.AuthorId, FullName(r), r.PhotoId));
 
         // Builds a branch; a deleted comment is kept only while replies under it remain.
         NewsCommentDto? Build(NewsCommentRow row)
@@ -106,7 +107,7 @@ internal sealed class GetNewsDiscussionHandler(OrganizationDbContext db, ICurren
 
         var comments = roots.Select(Build).OfType<NewsCommentDto>().ToList();
         var commentCount = await db.NewsComments.CountAsync(c => c.ArticleId == articleId && !c.IsDeleted, cancellationToken);
-        return new NewsDiscussion(SummaryOf(null), comments, commentCount, threadCount, page, pageSize, request.Sort, rights.CanReact, rights.CanComment);
+        return new NewsDiscussionDto(SummaryOf(null), comments, commentCount, threadCount, page, pageSize, request.Sort, rights.CanReact, rights.CanComment);
     }
 
     /// <summary>

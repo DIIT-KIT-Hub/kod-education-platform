@@ -22,9 +22,9 @@ internal sealed class ListNewsEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The page.</returns>
-    private static async Task<Results<Ok<PagedResult<NewsListItem>>, ProblemHttpResult>> HandleAsync(
+    private static async Task<Results<Ok<PagedResult<NewsListItemDto>>, ProblemHttpResult>> HandleAsync(
         [AsParameters] ListNewsQuery query,
-        IRequestHandler<ListNewsQuery, Result<PagedResult<NewsListItem>>> handler,
+        IRequestHandler<ListNewsQuery, Result<PagedResult<NewsListItemDto>>> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(query, cancellationToken)).ToOk();
 }

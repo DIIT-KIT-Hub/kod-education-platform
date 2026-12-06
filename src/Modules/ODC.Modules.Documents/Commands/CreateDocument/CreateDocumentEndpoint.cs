@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using ODC.Modules.Documents.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -28,8 +29,8 @@ internal sealed class CreateDocumentEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>201 with the new identifier.</returns>
-    private static async Task<Results<Created<CreatedId>, ProblemHttpResult>> HandleAsync(
-        [FromForm] CreateDocumentForm form,
+    private static async Task<Results<Created<CreatedIdDto>, ProblemHttpResult>> HandleAsync(
+        [FromForm] CreateDocumentFormDto form,
         IFormFile file,
         IRequestHandler<CreateDocumentCommand, Result<Guid>> handler,
         CancellationToken cancellationToken)

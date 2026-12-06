@@ -15,7 +15,7 @@ clearToastsAfterEach();
  * @param overrides Changed fields.
  * @returns The report.
  */
-function makeReport(overrides: Partial<Schemas["UserImportReport"]> = {}): Schemas["UserImportReport"] {
+function makeReport(overrides: Partial<Schemas["UserImportReportDto"]> = {}): Schemas["UserImportReportDto"] {
     return { totalRows: 12, usersToCreate: 3, usersToUpdate: 5, applied: false, errors: [], invitationsSent: 0, ...overrides };
 }
 

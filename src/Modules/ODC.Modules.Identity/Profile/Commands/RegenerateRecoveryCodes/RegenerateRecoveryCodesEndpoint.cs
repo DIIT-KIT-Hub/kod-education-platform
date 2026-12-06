@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using ODC.Modules.Identity.Auth;
+using ODC.Modules.Identity.Auth.Dtos;
+using ODC.Modules.Identity.Profile.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -21,12 +22,12 @@ internal sealed class RegenerateRecoveryCodesEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The new codes (shown once).</returns>
-    private static async Task<Results<Ok<RecoveryCodesResponse>, ProblemHttpResult>> HandleAsync(
-        StepUpRequest stepUp,
+    private static async Task<Results<Ok<RecoveryCodesResponseDto>, ProblemHttpResult>> HandleAsync(
+        StepUpRequestDto stepUp,
         IRequestHandler<RegenerateRecoveryCodesCommand, Result<IReadOnlyList<string>>> handler,
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(new RegenerateRecoveryCodesCommand(stepUp.Code), cancellationToken);
-        return result.IsSuccess ? TypedResults.Ok(new RecoveryCodesResponse(result.Value)) : result.Error.ToProblem();
+        return result.IsSuccess ? TypedResults.Ok(new RecoveryCodesResponseDto(result.Value)) : result.Error.ToProblem();
     }
 }

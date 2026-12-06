@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.News.Discussion.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -23,9 +24,9 @@ internal sealed class GetNewsDiscussionEndpoint : IEndpoint
     /// <param name="pageSize">The threads per page.</param>
     /// <param name="sort">The order of the threads (as they were written unless the reader chose another).</param>
     /// <returns>The discussion.</returns>
-    private static async Task<Results<Ok<NewsDiscussion>, ProblemHttpResult>> HandleAsync(
+    private static async Task<Results<Ok<NewsDiscussionDto>, ProblemHttpResult>> HandleAsync(
         Guid articleId,
-        IRequestHandler<GetNewsDiscussionQuery, Result<NewsDiscussion>> handler,
+        IRequestHandler<GetNewsDiscussionQuery, Result<NewsDiscussionDto>> handler,
         CancellationToken cancellationToken,
         int page = 1,
         int pageSize = DiscussionAccess.PageSize,

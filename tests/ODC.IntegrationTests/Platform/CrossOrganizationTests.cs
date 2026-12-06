@@ -1,11 +1,11 @@
 using System.Net;
 using System.Text.Json;
-using ODC.Modules.Communication.Chats;
+using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Contracts;
-using ODC.Modules.Communication.Media;
-using ODC.Modules.Documents.Home;
-using ODC.Modules.Notifications;
-using ODC.Modules.People.Audit;
+using ODC.Modules.Communication.Media.Dtos;
+using ODC.Modules.Documents.Home.Dtos;
+using ODC.Modules.Notifications.Dtos;
+using ODC.Modules.People.Audit.Dtos;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.SharedKernel.Models;
 using ODC.SharedKernel.Paging;
@@ -33,7 +33,7 @@ public sealed class CrossOrganizationTests(OdcApplication app)
 
         // The administrator works in the first organization (a member there) and uses the platform's powers in the fund.
         Assert.Equal(OrganizationAccess.Member, (await admin.RefreshContextAsync()).Organization?.Access);
-        var fund = await admin.GetAsync<ODC.Modules.Identity.Auth.AuthContextResponse>("/o/FUND/api/v1/auth/context");
+        var fund = await admin.GetAsync<ODC.Modules.Identity.Auth.Dtos.AuthContextResponseDto>("/o/FUND/api/v1/auth/context");
         Assert.Equal("FUND", fund.Organization?.Code);
         Assert.Equal(OrganizationAccess.Platform, fund.Organization?.Access);
         Assert.Contains(fund.Organizations, o => o.Code == "ORG" && o.Access == OrganizationAccess.Member);
@@ -47,13 +47,13 @@ public sealed class CrossOrganizationTests(OdcApplication app)
         var id = await DocumentRegistry.SubmitAsync(engineer, "Спільний план заходів", "План", fundHead.Context!.User!.Id);
 
         // At home (the fund) the head sees what waits in the first organization.
-        var home = await fundHead.GetAsync<DashboardSummary>("/api/v1/dashboard");
+        var home = await fundHead.GetAsync<DashboardSummaryDto>("/api/v1/dashboard");
         Assert.Contains(home.Awaiting, d => d.Document.Id == id && d.OrganizationCode == "ORG");
 
         var notifications = await fundHead.GetAsync<PagedResult<NotificationDto>>("/api/v1/notifications?UnreadOnly=true");
         var notification = Assert.Single(notifications.Items, n => n.EntityId == id);
         Assert.Equal("ORG", notification.OrganizationCode);
-        var unread = await fundHead.GetAsync<UnreadCountResponse>("/api/v1/notifications/unread-count");
+        var unread = await fundHead.GetAsync<UnreadCountResponseDto>("/api/v1/notifications/unread-count");
         Assert.True(unread.Count >= 1);
 
         // The guest's organizations now include the first one, where it is read.
@@ -70,15 +70,15 @@ public sealed class CrossOrganizationTests(OdcApplication app)
     {
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
         using var fundEmployee = await app.Accounts.SignInAsync(Demo.FundEmployee);
-        var chat = await engineer.PostAsync<ChatIdResponse>("/api/v1/chats/direct", new OpenDirectChatRequest(fundEmployee.Context!.User!.Id));
+        var chat = await engineer.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(fundEmployee.Context!.User!.Id));
         using var sent = await engineer.SendFormAsync(HttpMethod.Post, $"/api/v1/chats/{chat.Id}/messages", [("ClientId", Guid.NewGuid().ToString()), ("Body", "<p>Вітаю!</p>")]);
         await ApiClient.ExpectAsync(sent, HttpStatusCode.OK, HttpStatusCode.Created);
 
-        var theirs = await fundEmployee.GetAsync<List<ChatSummary>>("/api/v1/chats");
+        var theirs = await fundEmployee.GetAsync<List<ChatSummaryDto>>("/api/v1/chats");
         var summary = Assert.Single(theirs, c => c.Id == chat.Id);
         Assert.Equal("ORG", summary.OrganizationCode);
         Assert.True(summary.UnreadCount >= 1);
-        Assert.Contains(await engineer.GetAsync<List<ChatSummary>>("/api/v1/chats"), c => c.Id == chat.Id && c.OrganizationCode == "ORG");
+        Assert.Contains(await engineer.GetAsync<List<ChatSummaryDto>>("/api/v1/chats"), c => c.Id == chat.Id && c.OrganizationCode == "ORG");
     }
 
     [Fact]
@@ -88,11 +88,11 @@ public sealed class CrossOrganizationTests(OdcApplication app)
         using var fundHead = await app.Accounts.SignInAsync(Demo.FundHead);
         var fundHeadId = fundHead.Context!.User!.Id;
 
-        var signers = await engineer.GetAsync<List<UserLookupItem>>($"/api/v1/documents/signers?term={Uri.EscapeDataString(Demo.FundHead)}");
+        var signers = await engineer.GetAsync<List<UserLookupItemDto>>($"/api/v1/documents/signers?term={Uri.EscapeDataString(Demo.FundHead)}");
         var signer = Assert.Single(signers, p => p.Id == fundHeadId);
         Assert.False(string.IsNullOrEmpty(signer.Position));
 
-        var people = await engineer.GetAsync<List<UserLookupItem>>($"/api/v1/chats/people?term={Uri.EscapeDataString(Demo.FundHead)}");
+        var people = await engineer.GetAsync<List<UserLookupItemDto>>($"/api/v1/chats/people?term={Uri.EscapeDataString(Demo.FundHead)}");
         Assert.Contains(people, p => p.Id == fundHeadId);
     }
 
@@ -105,10 +105,10 @@ public sealed class CrossOrganizationTests(OdcApplication app)
         var fundHrId = fundHr.Context!.User!.Id;
 
         // A part of the address or the name finds nobody of another organization: their staff cannot be listed.
-        Assert.DoesNotContain(await engineer.GetAsync<List<UserLookupItem>>("/api/v1/chats/people?term=hr.fund"), p => p.Id == fundHrId);
-        Assert.DoesNotContain(await engineer.GetAsync<List<UserLookupItem>>("/api/v1/documents/signers?term=hr.fund%40odc"), p => p.Id == fundHrId);
+        Assert.DoesNotContain(await engineer.GetAsync<List<UserLookupItemDto>>("/api/v1/chats/people?term=hr.fund"), p => p.Id == fundHrId);
+        Assert.DoesNotContain(await engineer.GetAsync<List<UserLookupItemDto>>("/api/v1/documents/signers?term=hr.fund%40odc"), p => p.Id == fundHrId);
 
-        var found = await engineer.GetAsync<List<UserLookupItem>>($"/api/v1/chats/people?term={Uri.EscapeDataString(Demo.FundHr)}");
+        var found = await engineer.GetAsync<List<UserLookupItemDto>>($"/api/v1/chats/people?term={Uri.EscapeDataString(Demo.FundHr)}");
         Assert.Equal(string.Empty, Assert.Single(found, p => p.Id == fundHrId).Email);
     }
 
@@ -148,7 +148,7 @@ public sealed class CrossOrganizationTests(OdcApplication app)
     {
         using var fundHead = await app.Accounts.SignInAsync(Demo.FundHead);
 
-        var news = await fundHead.GetAsync<PagedResult<NewsListItem>>("/api/v1/news?PageSize=50");
+        var news = await fundHead.GetAsync<PagedResult<NewsListItemDto>>("/api/v1/news?PageSize=50");
         var general = Assert.Single(news.Items, a => a.Slug == "zapusk-kabinetu-orhanizatsiinykh-dokumentiv");
         Assert.Equal("ORG", general.OrganizationCode);
         Assert.DoesNotContain(news.Items, a => a.Slug == "novyi-poriadok-pohodzhennia-dohovoriv");

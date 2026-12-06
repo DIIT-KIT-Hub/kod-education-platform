@@ -77,7 +77,7 @@ internal sealed class TicketNotifications(ITicketFacts facts, IAcrossOrganizatio
     /// <param name="ticket">The request.</param>
     /// <param name="preview">The start of the text.</param>
     /// <returns>The draft.</returns>
-    private static NotificationDraft Draft(NotificationKind kind, Guid actorId, TicketFacts ticket, string? preview)
+    private static NotificationDraft Draft(NotificationKind kind, Guid actorId, TicketFactsDto ticket, string? preview)
         => new(kind, actorId, ticket.Id, $"№ {ticket.Number} · {ticket.Subject}", preview, $"/requests/{ticket.Id}");
 
     /// <summary>
@@ -86,7 +86,7 @@ internal sealed class TicketNotifications(ITicketFacts facts, IAcrossOrganizatio
     /// <param name="ticket">The request, read for the one who acted.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The people.</returns>
-    private async Task<IReadOnlyCollection<Guid>> CounterpartsAsync(TicketFacts ticket, CancellationToken cancellationToken)
+    private async Task<IReadOnlyCollection<Guid>> CounterpartsAsync(TicketFactsDto ticket, CancellationToken cancellationToken)
         => ticket.Counterparts ?? await HandlersAsync(cancellationToken);
 
     /// <summary>

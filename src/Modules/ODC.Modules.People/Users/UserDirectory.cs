@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Infrastructure.Tenancy;
@@ -177,7 +178,7 @@ internal sealed class UserDirectory(
     /// <param name="filter">The filters.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The filtered query.</returns>
-    public async Task<IQueryable<Member>> FilterAsync(IQueryable<Member> users, UserQuery filter, CancellationToken cancellationToken)
+    public async Task<IQueryable<Member>> FilterAsync(IQueryable<Member> users, UserFilterDto filter, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(filter);
         users = await PeopleOfThisOrganizationAsync(users, cancellationToken);
@@ -232,7 +233,7 @@ internal sealed class UserDirectory(
     /// <param name="positions">The positions.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>An error or <see langword="null"/>.</returns>
-    public async Task<Error?> ValidatePositionsAsync(IReadOnlyList<PositionInput> positions, CancellationToken cancellationToken)
+    public async Task<Error?> ValidatePositionsAsync(IReadOnlyList<PositionInputDto> positions, CancellationToken cancellationToken)
     {
         var unitIds = positions.Select(static p => p.UnitId).Distinct().ToList();
         var roleIds = positions.Select(static p => p.RoleId).Distinct().ToList();
@@ -263,7 +264,7 @@ internal sealed class UserDirectory(
     /// <param name="email">The normalized requested e-mail.</param>
     /// <param name="command">The command.</param>
     /// <returns><see langword="true"/> when only the positions may change.</returns>
-    public bool IsAccountUnchanged(User user, Member member, string email, SaveUserCommand command)
+    public bool IsAccountUnchanged(User user, Member member, string email, UserFormDto command)
         => string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase)
             && Same(user.LastName, command.LastName)
             && Same(user.FirstName, command.FirstName)

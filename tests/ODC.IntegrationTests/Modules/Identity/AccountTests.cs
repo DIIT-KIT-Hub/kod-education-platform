@@ -1,6 +1,6 @@
 using System.Net;
-using ODC.Modules.Identity.Auth;
-using ODC.Modules.Identity.Auth.Activation;
+using ODC.Modules.Identity.Auth.Activation.Dtos;
+using ODC.Modules.Identity.Auth.Dtos;
 
 namespace ODC.IntegrationTests.Modules.Identity;
 
@@ -22,34 +22,34 @@ public sealed class AccountTests(OdcApplication app)
         using var first = app.CreateApiClient();
         Assert.Equal("no_pending_sign_in", await ApiClient.ProblemCodeAsync(await first.GetAsync("/api/v1/auth/login/pending")));
         var login = await StartActivationAsync(first, email, password);
-        Assert.Equal(LoginResponse.Setup, login.Next);
-        Assert.False((await first.GetAsync<PendingSignInResponse>("/api/v1/auth/login/pending")).TwoFactorEnabled);
+        Assert.Equal(LoginResponseDto.Setup, login.Next);
+        Assert.False((await first.GetAsync<PendingSignInResponseDto>("/api/v1/auth/login/pending")).TwoFactorEnabled);
 
         // A code before the key was shown has nothing to enroll; a wrong one keeps the key a draft, and the same key
         // with the right code is enrolled.
-        using var withoutKey = await first.PostAsync("/api/v1/auth/login/authenticator", new CodeRequest("000000", RememberMe: false));
+        using var withoutKey = await first.PostAsync("/api/v1/auth/login/authenticator", new CodeRequestDto("000000", RememberMe: false));
         Assert.Equal("no_pending_sign_in", await ApiClient.ProblemCodeAsync(withoutKey));
-        var key = (await first.GetAsync<AuthenticatorSetupResponse>("/api/v1/auth/login/authenticator")).SharedKey;
-        using var wrongEnrolment = await first.PostAsync("/api/v1/auth/login/authenticator", new CodeRequest("000000", RememberMe: false));
+        var key = (await first.GetAsync<AuthenticatorSetupResponseDto>("/api/v1/auth/login/authenticator")).SharedKey;
+        using var wrongEnrolment = await first.PostAsync("/api/v1/auth/login/authenticator", new CodeRequestDto("000000", RememberMe: false));
         Assert.Equal(HttpStatusCode.BadRequest, wrongEnrolment.StatusCode);
-        Assert.Equal(key, (await first.GetAsync<AuthenticatorSetupResponse>("/api/v1/auth/login/authenticator")).SharedKey);
+        Assert.Equal(key, (await first.GetAsync<AuthenticatorSetupResponseDto>("/api/v1/auth/login/authenticator")).SharedKey);
         var codes = await app.Accounts.EnrollAsync(first, email);
         Assert.NotEmpty(codes);
 
         using var second = app.CreateApiClient();
-        Assert.Equal(LoginResponse.TwoFactor, (await second.PostAsync<LoginResponse>("/api/v1/auth/login", new LoginRequest(email, password, RememberMe: false))).Next);
-        Assert.True((await second.GetAsync<PendingSignInResponse>("/api/v1/auth/login/pending")).TwoFactorEnabled);
-        using var wrong = await second.PostAsync("/api/v1/auth/login/recovery", new CodeRequest("NOT-A-CODE", RememberMe: false));
+        Assert.Equal(LoginResponseDto.TwoFactor, (await second.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(email, password, RememberMe: false))).Next);
+        Assert.True((await second.GetAsync<PendingSignInResponseDto>("/api/v1/auth/login/pending")).TwoFactorEnabled);
+        using var wrong = await second.PostAsync("/api/v1/auth/login/recovery", new CodeRequestDto("NOT-A-CODE", RememberMe: false));
         Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
         Assert.Null((await second.RefreshContextAsync()).User);
 
-        using var right = await second.PostAsync("/api/v1/auth/login/recovery", new CodeRequest(codes[0].Insert(2, " "), RememberMe: false));
+        using var right = await second.PostAsync("/api/v1/auth/login/recovery", new CodeRequestDto(codes[0].Insert(2, " "), RememberMe: false));
         Assert.Equal(HttpStatusCode.NoContent, right.StatusCode);
         Assert.Equal(email, (await second.RefreshContextAsync()).User?.Email);
 
         using var third = app.CreateApiClient();
-        await third.PostAsync<LoginResponse>("/api/v1/auth/login", new LoginRequest(email, password, RememberMe: false));
-        using var reused = await third.PostAsync("/api/v1/auth/login/recovery", new CodeRequest(codes[0], RememberMe: false));
+        await third.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(email, password, RememberMe: false));
+        using var reused = await third.PostAsync("/api/v1/auth/login/recovery", new CodeRequestDto(codes[0], RememberMe: false));
         Assert.Equal(HttpStatusCode.BadRequest, reused.StatusCode);
         Assert.Null((await third.RefreshContextAsync()).User);
     }
@@ -59,16 +59,16 @@ public sealed class AccountTests(OdcApplication app)
     {
         using var visitor = app.CreateApiClient();
         Assert.Equal("uk", (await visitor.RefreshContextAsync()).Language);
-        using var unsupported = await visitor.PutAsync("/api/v1/auth/language", new LanguageRequest("xx"));
+        using var unsupported = await visitor.PutAsync("/api/v1/auth/language", new LanguageRequestDto("xx"));
         Assert.Equal(HttpStatusCode.BadRequest, unsupported.StatusCode);
-        await ApiClient.ExpectAsync(await visitor.PutAsync("/api/v1/auth/language", new LanguageRequest("en")), HttpStatusCode.NoContent);
+        await ApiClient.ExpectAsync(await visitor.PutAsync("/api/v1/auth/language", new LanguageRequestDto("en")), HttpStatusCode.NoContent);
         Assert.Equal("en", (await visitor.RefreshContextAsync()).Language);
 
         const string email = "language.choice@odc.local";
         await CreateAccountAsync(email);
         using (var user = await app.Accounts.ActivateAsync(email, "Language-Choice-2026"))
         {
-            await ApiClient.ExpectAsync(await user.PutAsync("/api/v1/auth/language", new LanguageRequest("EN")), HttpStatusCode.NoContent);
+            await ApiClient.ExpectAsync(await user.PutAsync("/api/v1/auth/language", new LanguageRequestDto("EN")), HttpStatusCode.NoContent);
             Assert.Equal("en", (await user.RefreshContextAsync()).Language);
         }
 
@@ -87,17 +87,17 @@ public sealed class AccountTests(OdcApplication app)
         await CreateAccountAsync(email);
         using var user = await app.Accounts.ActivateAsync(email, "Password-Before-2026");
 
-        using var wrong = await user.PostAsync("/api/v1/auth/password", new ChangePasswordRequest("Not-The-Password-1", "Password-After-2026"));
+        using var wrong = await user.PostAsync("/api/v1/auth/password", new ChangePasswordRequestDto("Not-The-Password-1", "Password-After-2026"));
         Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
-        using var weak = await user.PostAsync("/api/v1/auth/password", new ChangePasswordRequest("Password-Before-2026", "short"));
+        using var weak = await user.PostAsync("/api/v1/auth/password", new ChangePasswordRequestDto("Password-Before-2026", "short"));
         Assert.Equal(HttpStatusCode.BadRequest, weak.StatusCode);
-        await ApiClient.ExpectAsync(await user.PostAsync("/api/v1/auth/password", new ChangePasswordRequest("Password-Before-2026", "Password-After-2026")), HttpStatusCode.NoContent);
+        await ApiClient.ExpectAsync(await user.PostAsync("/api/v1/auth/password", new ChangePasswordRequestDto("Password-Before-2026", "Password-After-2026")), HttpStatusCode.NoContent);
 
         // This browser stays signed in and may still change things (its tokens were issued again).
         Assert.Equal(email, (await user.RefreshContextAsync()).User?.Email);
-        await ApiClient.ExpectAsync(await user.PutAsync("/api/v1/auth/language", new LanguageRequest("uk")), HttpStatusCode.NoContent);
+        await ApiClient.ExpectAsync(await user.PutAsync("/api/v1/auth/language", new LanguageRequestDto("uk")), HttpStatusCode.NoContent);
 
-        using var old = await app.CreateApiClient().PostAsync("/api/v1/auth/login", new LoginRequest(email, "Password-Before-2026", RememberMe: false));
+        using var old = await app.CreateApiClient().PostAsync("/api/v1/auth/login", new LoginRequestDto(email, "Password-Before-2026", RememberMe: false));
         Assert.Equal(HttpStatusCode.BadRequest, old.StatusCode);
         using var signedIn = await app.Accounts.SignInAsync(email, "Password-After-2026");
         Assert.Equal(email, signedIn.Context?.User?.Email);
@@ -122,11 +122,11 @@ public sealed class AccountTests(OdcApplication app)
     /// <param name="email">The e-mail.</param>
     /// <param name="password">The new password.</param>
     /// <returns>The step the server asks for next.</returns>
-    private async Task<LoginResponse> StartActivationAsync(ApiClient client, string email, string password)
+    private async Task<LoginResponseDto> StartActivationAsync(ApiClient client, string email, string password)
     {
-        await ApiClient.ExpectAsync(await client.PostAsync("/api/v1/auth/activation", new ActivationStartRequest(email)), HttpStatusCode.OK, HttpStatusCode.NoContent);
+        await ApiClient.ExpectAsync(await client.PostAsync("/api/v1/auth/activation", new ActivationStartRequestDto(email)), HttpStatusCode.OK, HttpStatusCode.NoContent);
         var code = await app.Mailbox.WaitForCodeAsync(email);
-        await client.PostAsync<ActivationVerifiedResponse>("/api/v1/auth/activation/code", new ActivationCodeRequest(code));
-        return await client.PostAsync<LoginResponse>("/api/v1/auth/activation/password", new NewPasswordRequest(password));
+        await client.PostAsync<ActivationVerifiedResponseDto>("/api/v1/auth/activation/code", new ActivationCodeRequestDto(code));
+        return await client.PostAsync<LoginResponseDto>("/api/v1/auth/activation/password", new NewPasswordRequestDto(password));
     }
 }

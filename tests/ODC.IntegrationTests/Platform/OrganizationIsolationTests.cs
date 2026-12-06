@@ -60,7 +60,7 @@ public sealed class OrganizationIsolationTests(OdcApplication app)
         // A guest only signs and chats there: registering documents is not theirs to do.
         using var units = await engineer.GetAsync("/o/FUND/api/v1/documents/author-units");
         Assert.Equal(HttpStatusCode.Forbidden, units.StatusCode);
-        var mine = await engineer.GetAsync<List<UnitOption>>("/api/v1/documents/author-units");
+        var mine = await engineer.GetAsync<List<UnitOptionDto>>("/api/v1/documents/author-units");
         Assert.NotEmpty(mine);
     }
 }

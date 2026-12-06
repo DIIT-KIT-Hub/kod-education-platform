@@ -20,7 +20,18 @@ const features = readdirSync(new URL("./src/features", import.meta.url), { withF
 const aliasAcrossFolders = { group: ["../*"], message: "Use the @/ alias across folders." };
 
 export default tseslint.config(
-    { ignores: ["dist", "coverage", "test-results", "playwright-report", "e2e/.state", "node_modules", "src/locales/**/*.ts", "src/shared/api/schema.d.ts"] },
+    {
+        ignores: [
+            "dist",
+            "coverage",
+            "test-results",
+            "playwright-report",
+            "e2e/.state",
+            "node_modules",
+            "src/locales/**/*.ts",
+            "src/shared/api/schema.d.ts",
+        ],
+    },
     js.configs.recommended,
     tseslint.configs.strict,
     reactHooks.configs.flat.recommended,

@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import type { AppModule, PermissionDefinition } from "@/shared/api/schema";
+import type { AppModule, PermissionDto } from "@/shared/api/schema";
 import { moduleNames } from "@/shared/i18n/display";
 import { moduleIcons } from "@/shared/lib/moduleIcons";
 import { Icon } from "@/shared/ui/Icon";
@@ -11,9 +11,9 @@ import styles from "@/features/admin/pages/admin.module.css";
  */
 export interface PermissionModulesProps {
     /** The permission catalog. */
-    readonly permissions: readonly PermissionDefinition[];
+    readonly permissions: readonly PermissionDto[];
     /** Renders the control of a permission. */
-    readonly children: (permission: PermissionDefinition) => ReactNode;
+    readonly children: (permission: PermissionDto) => ReactNode;
 }
 
 /**
@@ -23,7 +23,7 @@ export interface PermissionModulesProps {
  */
 export function PermissionModules({ permissions, children }: PermissionModulesProps) {
     const { t } = useLingui();
-    const modules = new Map<AppModule, PermissionDefinition[]>();
+    const modules = new Map<AppModule, PermissionDto[]>();
     for (const permission of permissions) {
         modules.set(permission.module, [...(modules.get(permission.module) ?? []), permission]);
     }

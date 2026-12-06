@@ -22,7 +22,7 @@ import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { describeError } from "@/shared/api/problem";
-import type { PermissionDefinition, RoleOption, UnitOption, UserDetails } from "@/shared/api/schema";
+import type { PermissionDto, RoleOptionDto, UnitOptionDto, UserDetailsDto } from "@/shared/api/schema";
 import { formatDateTime } from "@/shared/i18n/format";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
@@ -111,11 +111,11 @@ type Override = "inherit" | "grant" | "deny";
  * Props of {@link UserForm}.
  */
 interface UserFormProps {
-    readonly existing: UserDetails | null;
-    readonly units: readonly UnitOption[];
-    readonly roles: readonly RoleOption[];
+    readonly existing: UserDetailsDto | null;
+    readonly units: readonly UnitOptionDto[];
+    readonly roles: readonly RoleOptionDto[];
     /** The permission catalog; empty when the administrator may not set individual permissions. */
-    readonly catalog: readonly PermissionDefinition[];
+    readonly catalog: readonly PermissionDto[];
 }
 
 /**
@@ -123,7 +123,7 @@ interface UserFormProps {
  * @param details The account.
  * @returns The rows.
  */
-function positionRows(details: UserDetails | null): PositionRow[] {
+function positionRows(details: UserDetailsDto | null): PositionRow[] {
     return (details?.positions ?? []).map((position, index) => ({
         key: `${index}:${position.unitId}:${position.roleId}`,
         unitId: position.unitId,
@@ -140,7 +140,7 @@ function positionRows(details: UserDetails | null): PositionRow[] {
  * @param details The account.
  * @returns The settings by permission code.
  */
-function overridesOf(details: UserDetails | null): ReadonlyMap<string, Override> {
+function overridesOf(details: UserDetailsDto | null): ReadonlyMap<string, Override> {
     return new Map<string, Override>([
         ...(details?.grantedPermissions ?? []).map((code) => [code, "grant"] as const),
         ...(details?.deniedPermissions ?? []).map((code) => [code, "deny"] as const),
@@ -595,7 +595,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                     {(permission) => (
                                         <Field
                                             key={permission.code}
-                                            label={permission.title ?? permission.code}
+                                            label={permission.title || permission.code}
                                             hint={effective.has(permission.code) ? t`діє зараз` : undefined}
                                         >
                                             {(ids) => (

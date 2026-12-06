@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Dtos;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
@@ -16,7 +17,7 @@ namespace ODC.Modules.Documents.Commands.AddSignature;
 /// <param name="Level">The signature level reported by the library.</param>
 /// <param name="KeyMedia">The key storage type.</param>
 /// <param name="Signature">The signature file.</param>
-/// <param name="BaseSignatureId">The signature whose file the new one was added to (see <see cref="SigningSession"/>).</param>
+/// <param name="BaseSignatureId">The signature whose file the new one was added to (see <see cref="SigningSessionDto"/>).</param>
 [RequirePermission(Permissions.Documents.Sign)]
 public sealed record AddSignatureCommand(
     Guid DocumentId,

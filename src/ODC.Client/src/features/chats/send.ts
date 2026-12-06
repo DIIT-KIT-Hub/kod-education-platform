@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { UserRef } from "@/shared/api/schema";
+import type { UserRefDto } from "@/shared/api/schema";
 import { chatApi, chatKeys, mergeMessages, receiveMessage, touchList, type ChatMessage, type ChatThread } from "./api";
 
 export { fileAccept, isAllowedFile, maxFiles, maxFileSize, maxTotalSize } from "@/shared/lib/attachments";
@@ -27,7 +27,7 @@ export interface Draft {
  * @param draft The message.
  * @returns Resolves with whether the message was sent.
  */
-export async function sendDraft(queryClient: QueryClient, chatId: string, author: UserRef, draft: Draft): Promise<boolean> {
+export async function sendDraft(queryClient: QueryClient, chatId: string, author: UserRefDto, draft: Draft): Promise<boolean> {
     const pending = (failed: boolean): ChatMessage => ({
         id: `local:${draft.clientId}`,
         chatId,

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLingui } from "@lingui/react/macro";
 import { useMatch, useNavigate } from "react-router";
-import type { ChatMessageDto, UserRef } from "@/shared/api/schema";
+import type { ChatMessageDto, UserRefDto } from "@/shared/api/schema";
 import { useLiveEvent } from "@/shared/realtime/live";
 import { useCurrentUser } from "@/shared/session/session";
 import { toast } from "@/shared/ui/Toast";
@@ -66,7 +66,7 @@ export function ChatSync() {
         void queryClient.invalidateQueries({ queryKey: chatKeys.list });
     });
     useLiveEvent("ChatRead", (chatId: string, userId: string, sequence: number) => applyRead(queryClient, chatId, userId, sequence, me));
-    useLiveEvent("ChatTyping", (chatId: string, user: UserRef) => noteTyping(chatId, user));
+    useLiveEvent("ChatTyping", (chatId: string, user: UserRefDto) => noteTyping(chatId, user));
 
     return null;
 }

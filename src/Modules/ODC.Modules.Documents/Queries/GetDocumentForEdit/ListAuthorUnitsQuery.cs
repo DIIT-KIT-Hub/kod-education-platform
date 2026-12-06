@@ -9,4 +9,4 @@ namespace ODC.Modules.Documents.Queries.GetDocumentForEdit;
 /// The units the current user may register documents in.
 /// </summary>
 [RequirePermission(Permissions.Documents.Create)]
-public sealed record ListAuthorUnitsQuery : IQuery<IReadOnlyList<UnitOption>>;
+public sealed record ListAuthorUnitsQuery : IQuery<IReadOnlyList<UnitOptionDto>>;

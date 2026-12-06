@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -24,6 +25,6 @@ internal sealed class MarkChatReadEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>204 on success.</returns>
-    private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(Guid id, ChatReadRequest read, IRequestHandler<MarkChatReadCommand, Result> handler, CancellationToken cancellationToken)
+    private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(Guid id, ChatReadRequestDto read, IRequestHandler<MarkChatReadCommand, Result> handler, CancellationToken cancellationToken)
         => (await handler.HandleAsync(new MarkChatReadCommand(id, read.Sequence), cancellationToken)).ToNoContent();
 }

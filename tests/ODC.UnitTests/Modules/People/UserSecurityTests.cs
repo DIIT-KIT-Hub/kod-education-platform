@@ -3,6 +3,7 @@ using ODC.Modules.People.Users;
 using ODC.Modules.People.Users.Commands.ResetUserAuthenticator;
 using ODC.Modules.People.Users.Commands.RevokeUserSessions;
 using ODC.Modules.People.Users.Commands.SendUserInvitation;
+using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Queries.ExportUsers;
 using ODC.Modules.People.Users.Queries.GetUserImportTemplate;
 using ODC.Platform.Shared.Domain.Audit;
@@ -152,7 +153,7 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
     [Fact]
     public async Task The_export_lists_only_the_people_and_positions_of_the_administrators_organizations()
     {
-        var file = (await As(_world.HrA).SendAsync(new ExportUsersQuery(new UserQuery(), SpreadsheetFormat.Csv))).Ok();
+        var file = (await As(_world.HrA).SendAsync(new ExportUsersQuery(new UserFilterDto(), SpreadsheetFormat.Csv))).Ok();
 
         var (rows, format) = _world.Written!.Value;
         Assert.Equal(SpreadsheetFormat.Csv, format);
@@ -171,7 +172,7 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
         _world.EmployeeA.SetActive(false);
         _world.Master.SaveChanges();
 
-        await As(_world.HrA).SendAsync(new ExportUsersQuery(new UserQuery { Search = "employee.a" }, SpreadsheetFormat.Xlsx));
+        await As(_world.HrA).SendAsync(new ExportUsersQuery(new UserFilterDto { Search = "employee.a" }, SpreadsheetFormat.Xlsx));
 
         var row = Assert.Single(_world.Written!.Value.Rows);
         Assert.Equal(_world.EmployeeA.Email, row.Email);
@@ -181,7 +182,7 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
     [Fact]
     public async Task A_cabinet_wide_export_includes_everyone()
     {
-        await As(_world.Admin).SendAsync(new ExportUsersQuery(new UserQuery(), SpreadsheetFormat.Xlsx));
+        await As(_world.Admin).SendAsync(new ExportUsersQuery(new UserFilterDto(), SpreadsheetFormat.Xlsx));
 
         Assert.Contains(_world.Written!.Value.Rows, r => r.Email == _world.EmployeeB.Email);
     }
@@ -189,7 +190,7 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
     [Fact]
     public async Task Only_holders_of_the_export_permission_export()
     {
-        Assert.Equal(ErrorType.Forbidden, (await As(_world.EmployeeA).SendAsync(new ExportUsersQuery(new UserQuery(), SpreadsheetFormat.Csv))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await As(_world.EmployeeA).SendAsync(new ExportUsersQuery(new UserFilterDto(), SpreadsheetFormat.Csv))).Failure());
         Assert.Null(_world.Written);
     }
 

@@ -24,6 +24,6 @@ internal sealed class SearchChatPeopleEndpoint : IEndpoint
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <param name="term">The search text.</param>
     /// <returns>The people.</returns>
-    private static async Task<Ok<IReadOnlyList<UserLookupItem>>> HandleAsync(IRequestHandler<SearchChatPeopleQuery, IReadOnlyList<UserLookupItem>> handler, CancellationToken cancellationToken, string? term = null)
+    private static async Task<Ok<IReadOnlyList<UserLookupItemDto>>> HandleAsync(IRequestHandler<SearchChatPeopleQuery, IReadOnlyList<UserLookupItemDto>> handler, CancellationToken cancellationToken, string? term = null)
         => TypedResults.Ok(await handler.HandleAsync(new SearchChatPeopleQuery(term), cancellationToken));
 }

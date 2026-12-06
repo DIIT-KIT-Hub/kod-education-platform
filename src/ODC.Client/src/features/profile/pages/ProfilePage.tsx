@@ -162,7 +162,7 @@ function Modules({ profile }: ProfileCardProps) {
                         <ListItem
                             key={permission.code}
                             start={<Icon icon={Check} size="sm" />}
-                            title={permission.title ?? permission.code}
+                            title={permission.title || permission.code}
                             meta={permission.description}
                         />
                     ))}

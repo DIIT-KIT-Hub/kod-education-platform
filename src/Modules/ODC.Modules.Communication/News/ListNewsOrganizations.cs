@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.People.Contracts;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
@@ -30,13 +31,13 @@ public static class ListNewsOrganizations
         /// <param name="principal">The signed-in user.</param>
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>The organizations.</returns>
-        private static async Task<Ok<NewsOrganizationsResponse>> HandleAsync(
-            IRequestHandler<ListUnitOptionsQuery, IReadOnlyList<UnitOption>> unitOptions,
+        private static async Task<Ok<NewsOrganizationsResponseDto>> HandleAsync(
+            IRequestHandler<ListUnitOptionsQuery, IReadOnlyList<UnitOptionDto>> unitOptions,
             ClaimsPrincipal principal,
             CancellationToken cancellationToken)
         {
             var options = await unitOptions.HandleAsync(new ListUnitOptionsQuery(Permissions.News.Manage), cancellationToken);
-            return TypedResults.Ok(new NewsOrganizationsResponse([.. options.Where(static unit => unit.IsOrganization)], principal.HasPermission(Permissions.Administration.AllOrganizations)));
+            return TypedResults.Ok(new NewsOrganizationsResponseDto([.. options.Where(static unit => unit.IsOrganization)], principal.HasPermission(Permissions.Administration.AllOrganizations)));
         }
     }
 }

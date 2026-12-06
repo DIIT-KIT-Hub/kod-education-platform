@@ -1,5 +1,5 @@
 using ODC.Modules.Documents.Domain;
-using ODC.Modules.Documents.Signing.Queries.RecordFilesSigned;
+using ODC.Modules.Documents.Signing.Commands.RecordFilesSigned;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel;

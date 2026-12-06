@@ -1,3 +1,4 @@
+using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Platform.Shared.Realtime;
 
 namespace ODC.Modules.Communication.Chats;

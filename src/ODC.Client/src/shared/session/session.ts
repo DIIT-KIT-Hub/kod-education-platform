@@ -2,14 +2,14 @@ import { queryOptions, useSuspenseQuery, type QueryClient } from "@tanstack/reac
 import { createContext, use } from "react";
 import { api, setAntiforgeryToken } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
-import type { AuthContextResponse, CurrentUserResponse } from "@/shared/api/schema";
+import type { AuthContextResponseDto, CurrentUserResponseDto } from "@/shared/api/schema";
 import { activateLocale, toLocale } from "@/shared/i18n/i18n";
 import { forgetLastPage } from "@/shared/lib/lastPage";
 
 /**
  * The signed-in user as the application sees it.
  */
-export type CurrentUser = CurrentUserResponse;
+export type CurrentUser = CurrentUserResponseDto;
 
 /**
  * The start context: language, antiforgery token and the signed-in user (null when signed out). Loaded once by the
@@ -17,7 +17,7 @@ export type CurrentUser = CurrentUserResponse;
  */
 export const authContextQuery = queryOptions({
     queryKey: ["auth", "context"],
-    queryFn: async ({ signal }): Promise<AuthContextResponse> => {
+    queryFn: async ({ signal }): Promise<AuthContextResponseDto> => {
         const context = await unwrap(api.GET("/api/v1/auth/context", { signal }));
         setAntiforgeryToken(context.antiforgeryToken);
         await activateLocale(toLocale(context.language));
@@ -33,7 +33,7 @@ export const authContextQuery = queryOptions({
  * @param queryClient The query client.
  * @returns The new context.
  */
-export async function reloadAuthContext(queryClient: QueryClient): Promise<AuthContextResponse> {
+export async function reloadAuthContext(queryClient: QueryClient): Promise<AuthContextResponseDto> {
     await queryClient.invalidateQueries({ queryKey: authContextQuery.queryKey, refetchType: "none" });
     return queryClient.fetchQuery(authContextQuery);
 }
@@ -53,7 +53,7 @@ export function forgetSignedOut(queryClient: QueryClient): void {
  * The start context (the root route loads it before anything renders).
  * @returns The context.
  */
-export function useAuthContext(): AuthContextResponse {
+export function useAuthContext(): AuthContextResponseDto {
     return useSuspenseQuery(authContextQuery).data;
 }
 
@@ -61,7 +61,7 @@ export function useAuthContext(): AuthContextResponse {
  * The organization the page works in (null before signing in or without one).
  * @returns The organization.
  */
-export function useOrganization(): AuthContextResponse["organization"] {
+export function useOrganization(): AuthContextResponseDto["organization"] {
     return useAuthContext().organization;
 }
 

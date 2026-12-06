@@ -123,7 +123,7 @@ internal sealed class DocumentDesk(
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The units.</returns>
-    public async Task<IReadOnlyList<UnitOption>> GetAuthorUnitsAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<UnitOptionDto>> GetAuthorUnitsAsync(CancellationToken cancellationToken)
     {
         var organizationTypes = await catalog.OrganizationTypeIdsAsync(cancellationToken);
         var units = await db.OrganizationUnits
@@ -139,14 +139,14 @@ internal sealed class DocumentDesk(
                 : await accessScope.GetUnitScopeAsync(cancellationToken);
 
         var children = units.ToLookup(static u => u.ParentId);
-        var result = new List<UnitOption>(units.Count);
+        var result = new List<UnitOptionDto>(units.Count);
         void Walk(Guid? parentId, int depth)
         {
             foreach (var unit in children[parentId].OrderBy(static u => u.SortOrder).ThenBy(static u => u.Name, StringComparer.CurrentCulture))
             {
                 if (allowed is null || allowed.Contains(unit.Id))
                 {
-                    result.Add(new UnitOption(unit.Id, unit.Name, unit.Code, unit.IsOrganization, depth));
+                    result.Add(new UnitOptionDto(unit.Id, unit.Name, unit.Code, unit.IsOrganization, depth));
                 }
 
                 Walk(unit.Id, depth + 1);

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -20,6 +21,6 @@ internal sealed class GetTicketEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The request with its history.</returns>
-    private static async Task<Results<Ok<TicketDetails>, ProblemHttpResult>> HandleAsync(Guid id, IRequestHandler<GetTicketQuery, Result<TicketDetails>> handler, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<TicketDetailsDto>, ProblemHttpResult>> HandleAsync(Guid id, IRequestHandler<GetTicketQuery, Result<TicketDetailsDto>> handler, CancellationToken cancellationToken)
         => (await handler.HandleAsync(new GetTicketQuery(id), cancellationToken)).ToOk();
 }

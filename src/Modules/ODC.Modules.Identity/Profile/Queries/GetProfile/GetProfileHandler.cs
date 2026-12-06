@@ -1,3 +1,4 @@
+using ODC.Modules.Identity.Profile.Dtos;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Identity;
@@ -40,7 +41,7 @@ internal sealed class GetProfileHandler(ProfileAccount account, IIdentityService
                 .Select(static p => new PositionDto(p.UnitId, p.UnitName, p.RoleId, StoredText.Display(p.RoleName) ?? p.RoleName, p.Title, p.IsPrimary))
                 .ToList(),
             [.. definitions.Select(static d => d.Module).Distinct().Order()],
-            definitions,
+            [.. definitions.Select(PermissionDto.From)],
             user.TwoFactorEnabled,
             await identity.CountRecoveryCodesAsync(user),
             user.CreatedAt,

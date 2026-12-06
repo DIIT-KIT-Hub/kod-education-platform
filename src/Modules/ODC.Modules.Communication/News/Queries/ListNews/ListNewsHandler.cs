@@ -22,10 +22,10 @@ namespace ODC.Modules.Communication.News.Queries.ListNews;
 /// <param name="desk">The shared news rules.</param>
 /// <param name="general">Reads the news of the whole cabinet held by other organizations.</param>
 /// <param name="organization">The organization of the request (a guest sees only its news of the whole cabinet).</param>
-internal sealed class ListNewsHandler(OrganizationDbContext db, ICurrentUser currentUser, NewsDesk desk, GeneralNews general, OrganizationContext organization) : IRequestHandler<ListNewsQuery, Result<PagedResult<NewsListItem>>>
+internal sealed class ListNewsHandler(OrganizationDbContext db, ICurrentUser currentUser, NewsDesk desk, GeneralNews general, OrganizationContext organization) : IRequestHandler<ListNewsQuery, Result<PagedResult<NewsListItemDto>>>
 {
     /// <inheritdoc />
-    public async Task<Result<PagedResult<NewsListItem>>> HandleAsync(ListNewsQuery request, CancellationToken cancellationToken)
+    public async Task<Result<PagedResult<NewsListItemDto>>> HandleAsync(ListNewsQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var drafts = request.IncludeDrafts == true && currentUser.Has(Permissions.News.Manage);
@@ -66,7 +66,7 @@ internal sealed class ListNewsHandler(OrganizationDbContext db, ICurrentUser cur
         }
 
         var page = Order(candidates.AsQueryable(), request).Skip((request.CurrentPage - 1) * request.CurrentPageSize).Take(request.CurrentPageSize).ToList();
-        return new PagedResult<NewsListItem>(page, request.CurrentPage, request.CurrentPageSize, total);
+        return new PagedResult<NewsListItemDto>(page, request.CurrentPage, request.CurrentPageSize, total);
     }
 
     /// <summary>
@@ -116,7 +116,7 @@ internal sealed class ListNewsHandler(OrganizationDbContext db, ICurrentUser cur
     /// <param name="items">The items.</param>
     /// <param name="request">The sorting.</param>
     /// <returns>The ordered items.</returns>
-    private static IQueryable<NewsListItem> Order(IQueryable<NewsListItem> items, ListNewsQuery request) => (request.SortBy switch
+    private static IQueryable<NewsListItemDto> Order(IQueryable<NewsListItemDto> items, ListNewsQuery request) => (request.SortBy switch
     {
         "title" => items.OrderByDirection(static a => a.Title, request.IsDescending),
         "updated" => items.OrderByDirection(static a => a.UpdatedAt, request.IsDescending),
@@ -129,9 +129,9 @@ internal sealed class ListNewsHandler(OrganizationDbContext db, ICurrentUser cur
     /// <param name="articles">The ordered articles.</param>
     /// <param name="db">Their organization's database (comments, reactions, views).</param>
     /// <returns>The items.</returns>
-    private static IQueryable<NewsListItem> Project(IQueryable<NewsArticle> articles, OrganizationDbContext db)
+    private static IQueryable<NewsListItemDto> Project(IQueryable<NewsArticle> articles, OrganizationDbContext db)
         => articles
-            .Select(a => new NewsListItem(
+            .Select(a => new NewsListItemDto(
                 a.Id,
                 a.Slug,
                 a.Title,
@@ -143,7 +143,7 @@ internal sealed class ListNewsHandler(OrganizationDbContext db, ICurrentUser cur
                 a.Author!.LastName + " " + a.Author.FirstName,
                 a.Author.PhotoId,
                 a.UpdatedAt ?? a.CreatedAt,
-                a.Organization != null ? new UnitRef(a.Organization.Id, a.Organization.Name) : null,
+                a.Organization != null ? new UnitRefDto(a.Organization.Id, a.Organization.Name) : null,
                 db.Set<NewsComment>().Count(c => c.ArticleId == a.Id && !c.IsDeleted),
                 db.Set<NewsReaction>().Count(r => r.ArticleId == a.Id && r.CommentId == null),
                 db.Set<NewsView>().Count(v => v.ArticleId == a.Id)));

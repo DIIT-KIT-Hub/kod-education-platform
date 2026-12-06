@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.News.Discussion.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -25,7 +26,7 @@ internal sealed class EditNewsCommentEndpoint : IEndpoint
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         Guid articleId,
         Guid commentId,
-        CommentRequest comment,
+        CommentRequestDto comment,
         IRequestHandler<EditNewsCommentCommand, Result> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(new EditNewsCommentCommand(articleId, commentId, comment.Body), cancellationToken)).ToNoContent();

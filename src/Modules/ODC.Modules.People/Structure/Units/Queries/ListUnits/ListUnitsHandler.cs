@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.People.Structure.Units.Dtos;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
@@ -18,10 +19,10 @@ namespace ODC.Modules.People.Structure.Units.Queries.ListUnits;
 /// <param name="db">The database context.</param>
 /// <param name="catalog">The shared catalogs (unit types).</param>
 /// <param name="accessScope">The administration scopes.</param>
-internal sealed class ListUnitsHandler(OrganizationDbContext db, Catalog catalog, IAccessScope accessScope) : IRequestHandler<ListUnitsQuery, Result<PagedResult<UnitListItem>>>
+internal sealed class ListUnitsHandler(OrganizationDbContext db, Catalog catalog, IAccessScope accessScope) : IRequestHandler<ListUnitsQuery, Result<PagedResult<UnitListItemDto>>>
 {
     /// <inheritdoc />
-    public async Task<Result<PagedResult<UnitListItem>>> HandleAsync(ListUnitsQuery request, CancellationToken cancellationToken)
+    public async Task<Result<PagedResult<UnitListItemDto>>> HandleAsync(ListUnitsQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Structure.Manage, cancellationToken);
@@ -70,8 +71,8 @@ internal sealed class ListUnitsHandler(OrganizationDbContext db, Catalog catalog
                 StaffCount = db.StaffPositions.Count(p => p.OrganizationUnitId == u.Id),
             })
             .ToPagedResultAsync(request, cancellationToken);
-        return new PagedResult<UnitListItem>(
-            [.. page.Items.Select(u => new UnitListItem(u.Id, u.Code, u.Name, CatalogUnitType.RefOf(types, u.TypeId), u.Parent, u.IsActive, u.StaffCount))],
+        return new PagedResult<UnitListItemDto>(
+            [.. page.Items.Select(u => new UnitListItemDto(u.Id, u.Code, u.Name, CatalogUnitType.RefOf(types, u.TypeId), u.Parent, u.IsActive, u.StaffCount))],
             page.Page,
             page.PageSize,
             page.TotalCount);

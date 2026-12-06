@@ -10,4 +10,4 @@ namespace ODC.Modules.Documents.Queries.GetDocumentForEdit;
 /// </summary>
 /// <param name="Term">The search text.</param>
 [RequirePermission(Permissions.Documents.Create)]
-public sealed record ListSignerOptionsQuery(string Term) : IQuery<IReadOnlyList<UserLookupItem>>;
+public sealed record ListSignerOptionsQuery(string Term) : IQuery<IReadOnlyList<UserLookupItemDto>>;

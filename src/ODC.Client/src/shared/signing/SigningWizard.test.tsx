@@ -34,7 +34,7 @@ async function hashOf(value: string): Promise<string> {
  * @param overrides The fields to change.
  * @returns The session.
  */
-function makeSession(overrides: Partial<Schemas["SigningSession"]> = {}): Schemas["SigningSession"] {
+function makeSession(overrides: Partial<Schemas["SigningSessionDto"]> = {}): Schemas["SigningSessionDto"] {
     return {
         baseSignatureId: null,
         baseSha256: null,

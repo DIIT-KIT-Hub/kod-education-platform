@@ -74,7 +74,7 @@ internal sealed class RenameChatEndpoint : IEndpoint              // RenameChatE
   pages. A list merged from several databases (audit, news, notifications) reads every row up to the end of the page in
   each, so a page past `PageRequest.MaxMergedRows` is refused (`TooFarForMerge`, 400 `page_too_far`). Every public
   property of an `[AsParameters]`/`[FromForm]` type is bound and shows up in the OpenAPI document, so computed values
-  are methods (`PhotoCropForm.ToCrop()`). Files are separate
+  are methods (`PhotoCropFormDto.ToCrop()`). Files are separate
   `IFormFile`/`IFormFileCollection?` parameters; `RequestSizeLimitAttribute` goes through `WithMetadata`.
 - Results: return `Result`/`Result<T>` from handlers (never throw for expected failures) and turn them into HTTP with
   `ToOk`/`ToCreated`/`ToNoContent`/`ToProblem`. Problem details carry `code` (= error code); the client switches on it,

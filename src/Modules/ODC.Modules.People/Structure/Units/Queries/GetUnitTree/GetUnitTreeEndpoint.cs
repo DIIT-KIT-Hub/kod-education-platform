@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.People.Structure.Units.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -20,8 +21,8 @@ internal sealed class GetUnitTreeEndpoint : IEndpoint
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <param name="includeInactive">Whether inactive units are included.</param>
     /// <returns>The top-level organizations with their subtrees.</returns>
-    private static async Task<Results<Ok<IReadOnlyList<UnitTreeNode>>, ProblemHttpResult>> HandleAsync(
-        IRequestHandler<GetUnitTreeQuery, Result<IReadOnlyList<UnitTreeNode>>> handler,
+    private static async Task<Results<Ok<IReadOnlyList<UnitTreeNodeDto>>, ProblemHttpResult>> HandleAsync(
+        IRequestHandler<GetUnitTreeQuery, Result<IReadOnlyList<UnitTreeNodeDto>>> handler,
         CancellationToken cancellationToken,
         bool includeInactive = false)
         => (await handler.HandleAsync(new GetUnitTreeQuery(includeInactive), cancellationToken)).ToOk();

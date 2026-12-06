@@ -27,7 +27,7 @@ export const ids = {
  * @param permissions The permissions.
  * @returns The user of the auth context.
  */
-export function userWith(...permissions: string[]): Schemas["CurrentUserResponse"] {
+export function userWith(...permissions: string[]): Schemas["CurrentUserResponseDto"] {
     return makeUser({ permissions });
 }
 
@@ -138,15 +138,15 @@ export async function loaded(): Promise<void> {
 }
 
 /**
- * The permission catalog of the tests: two modules, one permission without a title.
+ * The permission catalog of the tests: two modules, one permission with an empty title.
  * @returns The catalog.
  */
-export function makeCatalog(): Schemas["PermissionDefinition"][] {
+export function makeCatalog(): Schemas["PermissionDto"][] {
     return [
         { code: "documents.view", module: "Documents", title: "Перегляд документів", description: "Відкривати документи." },
         { code: "documents.create", module: "Documents", title: "Створення документів", description: "Реєструвати нові." },
         { code: "users.view", module: "Users", title: "Перегляд користувачів", description: "Бачити облікові записи." },
-        { code: "users.manage", module: "Users" },
+        { code: "users.manage", module: "Users", title: "", description: "" },
     ];
 }
 
@@ -155,7 +155,7 @@ export function makeCatalog(): Schemas["PermissionDefinition"][] {
  * @param overrides Changed fields.
  * @returns The row.
  */
-export function makeUserListItem(overrides: Partial<Schemas["UserListItem"]> = {}): Schemas["UserListItem"] {
+export function makeUserListItem(overrides: Partial<Schemas["UserListItemDto"]> = {}): Schemas["UserListItemDto"] {
     return {
         id: ids.user,
         fullName: "Коваленко Марія Андріївна",
@@ -196,7 +196,7 @@ export function makePosition(overrides: Partial<Schemas["UserPositionDto"]> = {}
  * @param overrides Changed fields.
  * @returns The account.
  */
-export function makeUserDetails(overrides: Partial<Schemas["UserDetails"]> = {}): Schemas["UserDetails"] {
+export function makeUserDetails(overrides: Partial<Schemas["UserDetailsDto"]> = {}): Schemas["UserDetailsDto"] {
     return {
         id: ids.user,
         email: "maria@odc.local",
@@ -227,7 +227,7 @@ export function makeUserDetails(overrides: Partial<Schemas["UserDetails"]> = {})
  * The units of the user filters and the position editor.
  * @returns The units in tree order.
  */
-export function makeUnitOptions(): Schemas["UnitOption"][] {
+export function makeUnitOptions(): Schemas["UnitOptionDto"][] {
     return [
         { id: ids.organization, name: "Університет", code: "UNI", isOrganization: true, depth: 0 },
         { id: ids.department, name: "Кафедра права", code: "LAW", isOrganization: false, depth: 1 },
@@ -239,7 +239,7 @@ export function makeUnitOptions(): Schemas["UnitOption"][] {
  * The roles of the user filters and the position editor.
  * @returns The roles.
  */
-export function makeRoleOptions(): Schemas["RoleOption"][] {
+export function makeRoleOptions(): Schemas["RoleOptionDto"][] {
     return [
         { id: ids.role, code: "employee", name: "Працівник" },
         { id: ids.otherRole, code: "head", name: "Керівник" },
@@ -251,7 +251,7 @@ export function makeRoleOptions(): Schemas["RoleOption"][] {
  * @param overrides Changed fields.
  * @returns The row.
  */
-export function makeRoleListItem(overrides: Partial<Schemas["RoleListItem"]> = {}): Schemas["RoleListItem"] {
+export function makeRoleListItem(overrides: Partial<Schemas["RoleListItemDto"]> = {}): Schemas["RoleListItemDto"] {
     return {
         id: ids.role,
         code: "employee",
@@ -270,7 +270,7 @@ export function makeRoleListItem(overrides: Partial<Schemas["RoleListItem"]> = {
  * @param overrides Changed fields.
  * @returns The role.
  */
-export function makeRoleDetails(overrides: Partial<Schemas["RoleDetails"]> = {}): Schemas["RoleDetails"] {
+export function makeRoleDetails(overrides: Partial<Schemas["RoleDetailsDto"]> = {}): Schemas["RoleDetailsDto"] {
     return {
         id: ids.role,
         code: "employee",
@@ -290,7 +290,7 @@ export function makeRoleDetails(overrides: Partial<Schemas["RoleDetails"]> = {})
  * @param overrides Changed fields.
  * @returns The type.
  */
-export function makeUnitType(overrides: Partial<Schemas["UnitTypeItem"]> = {}): Schemas["UnitTypeItem"] {
+export function makeUnitType(overrides: Partial<Schemas["UnitTypeItemDto"]> = {}): Schemas["UnitTypeItemDto"] {
     return {
         id: ids.departmentType,
         code: "DEPARTMENT",
@@ -308,7 +308,7 @@ export function makeUnitType(overrides: Partial<Schemas["UnitTypeItem"]> = {}): 
  * The unit types of the tests: a department level first, then an organization.
  * @returns The types.
  */
-export function makeUnitTypes(): Schemas["UnitTypeItem"][] {
+export function makeUnitTypes(): Schemas["UnitTypeItemDto"][] {
     return [
         makeUnitType({ unitCount: 4 }),
         makeUnitType({
@@ -329,7 +329,7 @@ export function makeUnitTypes(): Schemas["UnitTypeItem"][] {
  * @param overrides Changed fields.
  * @returns The row.
  */
-export function makeUnitListItem(overrides: Partial<Schemas["UnitListItem"]> = {}): Schemas["UnitListItem"] {
+export function makeUnitListItem(overrides: Partial<Schemas["UnitListItemDto"]> = {}): Schemas["UnitListItemDto"] {
     return {
         id: ids.department,
         code: "LAW",
@@ -347,7 +347,7 @@ export function makeUnitListItem(overrides: Partial<Schemas["UnitListItem"]> = {
  * @param overrides Changed fields.
  * @returns The unit.
  */
-export function makeUnitDetails(overrides: Partial<Schemas["UnitDetails"]> = {}): Schemas["UnitDetails"] {
+export function makeUnitDetails(overrides: Partial<Schemas["UnitDetailsDto"]> = {}): Schemas["UnitDetailsDto"] {
     return {
         id: ids.department,
         code: "LAW",

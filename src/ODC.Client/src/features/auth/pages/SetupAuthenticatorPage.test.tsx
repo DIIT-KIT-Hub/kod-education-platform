@@ -6,7 +6,7 @@ import { mockApi, problem } from "@/test/server";
 import { SetupAuthenticatorPage } from "./SetupAuthenticatorPage";
 
 /** The authenticator key the server returns. */
-const key: Schemas["AuthenticatorSetupResponse"] = {
+const key: Schemas["AuthenticatorSetupResponseDto"] = {
     sharedKey: "JBSWY3DPEHPK3PXP",
     formattedKey: "jbsw y3dp ehpk 3pxp",
     qrCodeSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>',

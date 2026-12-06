@@ -7,7 +7,7 @@ import { Controller, useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { describeError } from "@/shared/api/problem";
-import type { UnitTypeItem } from "@/shared/api/schema";
+import type { UnitTypeItemDto } from "@/shared/api/schema";
 import { unitTypeIcons } from "@/shared/lib/unitTypeIcons";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
@@ -62,7 +62,7 @@ export function UnitTypeEditorPage() {
  * @param props The type being changed, or null for a new one.
  * @returns The form.
  */
-function UnitTypeForm({ existing }: { readonly existing: UnitTypeItem | null }) {
+function UnitTypeForm({ existing }: { readonly existing: UnitTypeItemDto | null }) {
     const { t } = useLingui();
     const navigate = useNavigate();
     const queryClient = useQueryClient();

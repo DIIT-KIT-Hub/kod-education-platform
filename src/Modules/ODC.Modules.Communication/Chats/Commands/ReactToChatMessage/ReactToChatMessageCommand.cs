@@ -1,3 +1,4 @@
+using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Platform.Shared.Domain.Reactions;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;

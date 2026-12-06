@@ -85,7 +85,7 @@ describe("UsersPage", () => {
     });
 
     it("marks blocked, locked out, awaiting and active accounts and the missing authenticator", async () => {
-        const users: Schemas["UserListItem"][] = [
+        const users: Schemas["UserListItemDto"][] = [
             makeUserListItem({ id: "a", fullName: "Заблокований", isActive: false, isLockedOut: true }),
             makeUserListItem({ id: "b", fullName: "Тимчасовий", isLockedOut: true }),
             makeUserListItem({ id: "c", fullName: "Новенький", awaitsActivation: true, twoFactorEnabled: false }),

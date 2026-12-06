@@ -1,5 +1,5 @@
-using ODC.Modules.People.Roles;
-using ODC.Modules.People.Users;
+using ODC.Modules.People.Roles.Dtos;
+using ODC.Modules.People.Users.Dtos;
 using ODC.SharedKernel.Models;
 using ODC.SharedKernel.Paging;
 
@@ -22,14 +22,14 @@ public static class UserAdministration
     public static async Task<Guid> CreateUserAsync(ApiClient admin, string email, string unitCode, string roleCode, string? organization = null)
     {
         ArgumentNullException.ThrowIfNull(admin);
-        var units = await admin.GetAsync<List<UnitOption>>(In(organization, "/api/v1/users/units"));
-        var roles = await admin.GetAsync<List<RoleOption>>(In(organization, "/api/v1/users/roles"));
+        var units = await admin.GetAsync<List<UnitOptionDto>>(In(organization, "/api/v1/users/units"));
+        var roles = await admin.GetAsync<List<RoleOptionDto>>(In(organization, "/api/v1/users/roles"));
         var unit = units.Single(u => u.Code == unitCode);
         var role = roles.Single(r => r.Code == roleCode);
 
-        var created = await admin.PostAsync<UserIdResponse>(
+        var created = await admin.PostAsync<UserIdResponseDto>(
             In(organization, "/api/v1/users"),
-            new SaveUserCommand(email, "Тестовий", "Користувач", null, null, [new PositionInput(unit.Id, role.Id, "Працівник", IsPrimary: true)], [], []));
+            new UserFormDto(email, "Тестовий", "Користувач", null, null, [new PositionInputDto(unit.Id, role.Id, "Працівник", IsPrimary: true)], [], []));
         return created.Id;
     }
 
@@ -40,10 +40,10 @@ public static class UserAdministration
     /// <param name="email">The e-mail.</param>
     /// <param name="organization">The code of the organization to look in, or null for the client's default one.</param>
     /// <returns>The list item, or null when the client does not see the user.</returns>
-    public static async Task<UserListItem?> FindAsync(ApiClient client, string email, string? organization = null)
+    public static async Task<UserListItemDto?> FindAsync(ApiClient client, string email, string? organization = null)
     {
         ArgumentNullException.ThrowIfNull(client);
-        var page = await client.GetAsync<PagedResult<UserListItem>>(In(organization, $"/api/v1/users?search={Uri.EscapeDataString(email)}"));
+        var page = await client.GetAsync<PagedResult<UserListItemDto>>(In(organization, $"/api/v1/users?search={Uri.EscapeDataString(email)}"));
         return page.Items.SingleOrDefault(u => string.Equals(u.Email, email, StringComparison.OrdinalIgnoreCase));
     }
 

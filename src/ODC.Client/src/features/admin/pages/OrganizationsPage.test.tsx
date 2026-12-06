@@ -13,7 +13,7 @@ clearToastsAfterEach();
  * @param overrides The fields to change.
  * @returns The organization.
  */
-function makeOrganization(overrides: Partial<Schemas["OrganizationListItem"]> = {}): Schemas["OrganizationListItem"] {
+function makeOrganization(overrides: Partial<Schemas["OrganizationListItemDto"]> = {}): Schemas["OrganizationListItemDto"] {
     return {
         id: "o-1",
         code: "ORG",

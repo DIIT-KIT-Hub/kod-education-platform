@@ -16,7 +16,7 @@ const author = makeUserRef({ id: "author-1", fullName: "Коваленко Ма�
  * @param overrides Changed fields.
  * @returns The request.
  */
-function makeTicket(overrides: Partial<Schemas["TicketDetails"]> = {}): Schemas["TicketDetails"] {
+function makeTicket(overrides: Partial<Schemas["TicketDetailsDto"]> = {}): Schemas["TicketDetailsDto"] {
     return {
         id: "ticket-1",
         number: 17,
@@ -75,7 +75,7 @@ function makeTicket(overrides: Partial<Schemas["TicketDetails"]> = {}): Schemas[
  * @param ticket The request.
  * @returns The rendered page.
  */
-function renderTicket(ticket: Schemas["TicketDetails"] = makeTicket()) {
+function renderTicket(ticket: Schemas["TicketDetailsDto"] = makeTicket()) {
     mockApi("get", "/api/v1/tickets/{id}", ticket);
     mockApi("get", "/api/v1/tickets/handlers", [
         makeUserRef({ id: me.id, fullName: me.fullName }),

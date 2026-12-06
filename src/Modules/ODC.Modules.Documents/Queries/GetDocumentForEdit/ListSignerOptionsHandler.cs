@@ -15,10 +15,10 @@ namespace ODC.Modules.Documents.Queries.GetDocumentForEdit;
 /// <param name="directory">The positions of people.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="external">Finds signers of other organizations.</param>
-internal sealed class ListSignerOptionsHandler(OrganizationDbContext db, PositionDirectory directory, ICurrentUser currentUser, ExternalParticipants external) : IRequestHandler<ListSignerOptionsQuery, IReadOnlyList<UserLookupItem>>
+internal sealed class ListSignerOptionsHandler(OrganizationDbContext db, PositionDirectory directory, ICurrentUser currentUser, ExternalParticipants external) : IRequestHandler<ListSignerOptionsQuery, IReadOnlyList<UserLookupItemDto>>
 {
     /// <inheritdoc />
-    public async Task<IReadOnlyList<UserLookupItem>> HandleAsync(ListSignerOptionsQuery request, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<UserLookupItemDto>> HandleAsync(ListSignerOptionsQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var term = request.Term;

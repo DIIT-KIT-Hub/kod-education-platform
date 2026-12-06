@@ -1,3 +1,4 @@
+using ODC.Modules.People.Roles.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -10,4 +11,4 @@ namespace ODC.Modules.People.Roles.Commands.CreateRole;
 /// </summary>
 /// <param name="Role">The new role.</param>
 [RequirePermission(Permissions.Roles.Manage)]
-public sealed record CreateRoleCommand(SaveRoleCommand Role) : ICommand<Result<Guid>>;
+public sealed record CreateRoleCommand(RoleFormDto Role) : ICommand<Result<Guid>>;

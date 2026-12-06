@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -23,9 +24,9 @@ internal sealed class CreateGroupChatEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>201 with the chat.</returns>
-    private static async Task<Results<Created<ChatIdResponse>, ProblemHttpResult>> HandleAsync(CreateGroupChatRequest group, IRequestHandler<CreateGroupChatCommand, Result<Guid>> handler, CancellationToken cancellationToken)
+    private static async Task<Results<Created<ChatIdResponseDto>, ProblemHttpResult>> HandleAsync(CreateGroupChatRequestDto group, IRequestHandler<CreateGroupChatCommand, Result<Guid>> handler, CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(new CreateGroupChatCommand(group.Title, group.MemberIds), cancellationToken);
-        return result.IsSuccess ? TypedResults.Created($"{ApiEndpoints.Base}/chats/{result.Value}", new ChatIdResponse(result.Value)) : result.Error.ToProblem();
+        return result.IsSuccess ? TypedResults.Created($"{ApiEndpoints.Base}/chats/{result.Value}", new ChatIdResponseDto(result.Value)) : result.Error.ToProblem();
     }
 }

@@ -1,3 +1,4 @@
+using ODC.Modules.People.Users.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -10,4 +11,4 @@ namespace ODC.Modules.People.Users.Commands.CreateUser;
 /// </summary>
 /// <param name="User">The new account.</param>
 [RequirePermission(Permissions.Users.Manage)]
-public sealed record CreateUserCommand(SaveUserCommand User) : ICommand<Result<Guid>>;
+public sealed record CreateUserCommand(UserFormDto User) : ICommand<Result<Guid>>;

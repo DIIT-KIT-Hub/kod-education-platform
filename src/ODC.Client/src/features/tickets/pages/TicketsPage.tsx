@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { LifeBuoy, Plus } from "lucide-react";
 import { Link } from "react-router";
-import type { TicketListItem } from "@/shared/api/schema";
+import type { TicketListItemDto } from "@/shared/api/schema";
 import { ticketCategoryNames, ticketStatusNames } from "@/shared/i18n/display";
 import { formatAgo, formatDateTime } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
@@ -26,7 +26,7 @@ export function TicketsPage() {
     const { filters, setFilter } = useTicketFilters();
     const tickets = useQuery(myTicketsQuery(filters));
 
-    const columns: GridColumn<TicketListItem>[] = [
+    const columns: GridColumn<TicketListItemDto>[] = [
         {
             key: "subject",
             title: t`Звернення`,

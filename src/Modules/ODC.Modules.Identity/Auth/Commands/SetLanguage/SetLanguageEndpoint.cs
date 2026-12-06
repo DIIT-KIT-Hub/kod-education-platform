@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
+using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Security;
@@ -30,7 +31,7 @@ internal sealed class SetLanguageEndpoint : IEndpoint
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>204.</returns>
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
-        LanguageRequest language,
+        LanguageRequestDto language,
         IRequestHandler<SetLanguageCommand, Result> handler,
         HttpContext context,
         UserManager<User> userManager,

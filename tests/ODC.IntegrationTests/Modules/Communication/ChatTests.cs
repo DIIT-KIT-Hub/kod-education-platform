@@ -1,5 +1,5 @@
 using System.Net;
-using ODC.Modules.Communication.Chats;
+using ODC.Modules.Communication.Chats.Dtos;
 
 namespace ODC.IntegrationTests.Modules.Communication;
 
@@ -18,7 +18,7 @@ public sealed class ChatTests(OdcApplication app)
         using var fundEmployee = await app.Accounts.SignInAsync(Demo.FundEmployee);
         using var clerk = await app.Accounts.SignInAsync(Demo.Clerk);
 
-        var chat = await engineer.PostAsync<ChatIdResponse>("/api/v1/chats/direct", new OpenDirectChatRequest(fundEmployee.Context!.User!.Id));
+        var chat = await engineer.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(fundEmployee.Context!.User!.Id));
         using var sent = await engineer.SendFormAsync(
             HttpMethod.Post,
             $"/api/v1/chats/{chat.Id}/messages",
@@ -26,9 +26,9 @@ public sealed class ChatTests(OdcApplication app)
         var message = await ApiClient.ReadAsync<ChatMessageDto>(sent);
 
         // The chat lives in the engineer's organization: the fund's employee takes part there as a guest.
-        var again = await fundEmployee.PostAsync<ChatIdResponse>("/o/ORG/api/v1/chats/direct", new OpenDirectChatRequest(engineer.Context!.User!.Id));
+        var again = await fundEmployee.PostAsync<ChatIdResponseDto>("/o/ORG/api/v1/chats/direct", new OpenDirectChatRequestDto(engineer.Context!.User!.Id));
         Assert.Equal(chat.Id, again.Id);
-        var page = await fundEmployee.GetAsync<ChatMessagePage>($"/o/ORG/api/v1/chats/{chat.Id}/messages");
+        var page = await fundEmployee.GetAsync<ChatMessagePageDto>($"/o/ORG/api/v1/chats/{chat.Id}/messages");
         Assert.Contains(page.Messages, m => m.Id == message.Id && m.Text.Contains("Надсилаю договір", StringComparison.Ordinal));
 
         using var foreign = await clerk.GetAsync($"/api/v1/chats/{chat.Id}/messages");
@@ -42,7 +42,7 @@ public sealed class ChatTests(OdcApplication app)
     {
         using var director = await app.Accounts.SignInAsync(Demo.Director);
         using var deputy = await app.Accounts.SignInAsync(Demo.Deputy);
-        var chat = await director.PostAsync<ChatIdResponse>("/api/v1/chats/direct", new OpenDirectChatRequest(deputy.Context!.User!.Id));
+        var chat = await director.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(deputy.Context!.User!.Id));
         var clientId = Guid.NewGuid().ToString();
 
         using var first = await director.SendFormAsync(HttpMethod.Post, $"/api/v1/chats/{chat.Id}/messages", [("ClientId", clientId), ("Body", "<p>Нарада о 10:00</p>")]);
@@ -51,7 +51,7 @@ public sealed class ChatTests(OdcApplication app)
         var one = await ApiClient.ReadAsync<ChatMessageDto>(first);
         var two = await ApiClient.ReadAsync<ChatMessageDto>(second);
         Assert.Equal(one.Id, two.Id);
-        var page = await deputy.GetAsync<ChatMessagePage>($"/api/v1/chats/{chat.Id}/messages");
+        var page = await deputy.GetAsync<ChatMessagePageDto>($"/api/v1/chats/{chat.Id}/messages");
         Assert.Single(page.Messages, m => m.ClientId == Guid.Parse(clientId));
     }
 }

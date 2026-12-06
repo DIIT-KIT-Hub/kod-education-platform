@@ -1,7 +1,8 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.People.Contracts;
-using ODC.Modules.People.Roles;
+using ODC.Modules.People.Roles.Dtos;
 using ODC.Modules.People.Roles.Queries.ListRoleOptions;
+using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -32,9 +33,9 @@ internal sealed class ListUsersEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The page.</returns>
-    private static async Task<Results<Ok<PagedResult<UserListItem>>, ProblemHttpResult>> HandleAsync(
+    private static async Task<Results<Ok<PagedResult<UserListItemDto>>, ProblemHttpResult>> HandleAsync(
         [AsParameters] ListUsersQuery query,
-        IRequestHandler<ListUsersQuery, Result<PagedResult<UserListItem>>> handler,
+        IRequestHandler<ListUsersQuery, Result<PagedResult<UserListItemDto>>> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(query, cancellationToken)).ToOk();
 
@@ -46,8 +47,8 @@ internal sealed class ListUsersEndpoint : IEndpoint
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <param name="manage">Whether the units of the position editor are listed.</param>
     /// <returns>The units.</returns>
-    private static async Task<Ok<IReadOnlyList<UnitOption>>> UnitsAsync(
-        IRequestHandler<ListUnitOptionsQuery, IReadOnlyList<UnitOption>> units,
+    private static async Task<Ok<IReadOnlyList<UnitOptionDto>>> UnitsAsync(
+        IRequestHandler<ListUnitOptionsQuery, IReadOnlyList<UnitOptionDto>> units,
         CancellationToken cancellationToken,
         bool manage = false)
         => TypedResults.Ok(await units.HandleAsync(new ListUnitOptionsQuery(manage ? Permissions.Users.Manage : Permissions.Users.View), cancellationToken));
@@ -58,6 +59,6 @@ internal sealed class ListUsersEndpoint : IEndpoint
     /// <param name="roles">Lists the roles.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The roles.</returns>
-    private static async Task<Ok<IReadOnlyList<RoleOption>>> RolesAsync(IRequestHandler<ListRoleOptionsQuery, IReadOnlyList<RoleOption>> roles, CancellationToken cancellationToken)
+    private static async Task<Ok<IReadOnlyList<RoleOptionDto>>> RolesAsync(IRequestHandler<ListRoleOptionsQuery, IReadOnlyList<RoleOptionDto>> roles, CancellationToken cancellationToken)
         => TypedResults.Ok(await roles.HandleAsync(new ListRoleOptionsQuery(), cancellationToken));
 }

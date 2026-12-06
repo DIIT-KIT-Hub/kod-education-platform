@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Modules.People.Structure.Units;
 using ODC.Modules.People.Structure.Units.Commands.UpdateUnit;
+using ODC.Modules.People.Structure.Units.Dtos;
 using ODC.Modules.People.Structure.Units.Queries.ListUnits;
 using ODC.SharedKernel;
 
@@ -88,7 +88,7 @@ public sealed class UnitAdministrationTests : IClassFixture<PostgresDatabase>, I
     /// <param name="services">The services of the user.</param>
     /// <param name="query">The query.</param>
     /// <returns>The items.</returns>
-    private static async Task<IReadOnlyList<UnitListItem>> ListAsync(TwoOrganizations.Services services, ListUnitsQuery query)
+    private static async Task<IReadOnlyList<UnitListItemDto>> ListAsync(TwoOrganizations.Services services, ListUnitsQuery query)
         => (await services.SendAsync(query)).Ok().Items;
 
     /// <summary>
@@ -98,6 +98,6 @@ public sealed class UnitAdministrationTests : IClassFixture<PostgresDatabase>, I
     /// <param name="typeId">The type.</param>
     /// <param name="parentId">The parent.</param>
     /// <returns>The data.</returns>
-    private static SaveUnitCommand Unit(string code, Guid typeId, Guid? parentId)
+    private static UnitFormDto Unit(string code, Guid typeId, Guid? parentId)
         => new(code, $"Підрозділ {code}", null, typeId, parentId, 0, IsActive: true);
 }

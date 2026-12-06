@@ -1,3 +1,4 @@
+using ODC.Modules.People.Users.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -10,4 +11,4 @@ namespace ODC.Modules.People.Users.Queries.ListUsers;
 /// The filters and paging.
 /// </summary>
 [RequirePermission(Permissions.Users.View)]
-public sealed record ListUsersQuery : UserQuery, IQuery<Result<PagedResult<UserListItem>>>;
+public sealed record ListUsersQuery : UserFilterDto, IQuery<Result<PagedResult<UserListItemDto>>>;

@@ -24,7 +24,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
-import type { DocumentDetails, DocumentSignerItem } from "@/shared/api/schema";
+import type { DocumentDetailsDto, DocumentSignerItemDto } from "@/shared/api/schema";
 import {
     annulmentReasonNames,
     documentKindNames,
@@ -102,7 +102,7 @@ export function DocumentPage() {
  * @param props The document.
  * @returns The view.
  */
-function DocumentView({ document }: { readonly document: DocumentDetails }) {
+function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
     const { t } = useLingui();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
@@ -158,7 +158,7 @@ function DocumentView({ document }: { readonly document: DocumentDetails }) {
      * @param signer The signer.
      * @returns The state.
      */
-    const stateOf = (signer: DocumentSignerItem): TimelineState =>
+    const stateOf = (signer: DocumentSignerItemDto): TimelineState =>
         signer.status === "Signed"
             ? "done"
             : signer.status === "Rejected"

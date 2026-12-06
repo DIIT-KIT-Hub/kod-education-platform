@@ -1,3 +1,4 @@
+using ODC.Modules.People.Structure.Units.Dtos;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
@@ -15,10 +16,10 @@ namespace ODC.Modules.People.Structure.Units.Queries.GetUnit;
 /// <param name="catalog">The shared catalogs (unit types).</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="accessScope">The administration scopes.</param>
-internal sealed class GetUnitHandler(OrganizationDbContext db, Catalog catalog, ICurrentUser currentUser, IAccessScope accessScope) : IRequestHandler<GetUnitQuery, Result<UnitDetails>>
+internal sealed class GetUnitHandler(OrganizationDbContext db, Catalog catalog, ICurrentUser currentUser, IAccessScope accessScope) : IRequestHandler<GetUnitQuery, Result<UnitDetailsDto>>
 {
     /// <inheritdoc />
-    public async Task<Result<UnitDetails>> HandleAsync(GetUnitQuery request, CancellationToken cancellationToken)
+    public async Task<Result<UnitDetailsDto>> HandleAsync(GetUnitQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var id = request.Id;
@@ -33,12 +34,12 @@ internal sealed class GetUnitHandler(OrganizationDbContext db, Catalog catalog, 
         var parents = units.ToDictionary(static u => u.Id, static u => u.ParentId);
         var organizations = units.Where(static u => u.Type.IsOrganization).Select(static u => u.Id).ToHashSet();
         var path = OrganizationTree.PathTo(parents, id)
-            .Select(pid => new UnitRef(pid, byId[pid].Name))
+            .Select(pid => new UnitRefDto(pid, byId[pid].Name))
             .ToList();
         var organization = byId[OrganizationTree.OrganizationOf(parents, organizations, id)];
         var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Structure.Manage, cancellationToken);
 
-        return new UnitDetails(
+        return new UnitDetailsDto(
             unit.Id,
             unit.Code,
             unit.Name,
@@ -48,7 +49,7 @@ internal sealed class GetUnitHandler(OrganizationDbContext db, Catalog catalog, 
             unit.ParentId,
             unit.SortOrder,
             path,
-            new UnitRef(organization.Id, organization.Name),
+            new UnitRefDto(organization.Id, organization.Name),
             UnitTree.Build(units, id, includeInactive: true),
             unit.StaffCount,
             currentUser.Has(Permissions.Structure.Manage) && scope.Contains(id));

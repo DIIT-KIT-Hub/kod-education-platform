@@ -1,3 +1,5 @@
+using ODC.Modules.Communication.Chats.Dtos;
+
 namespace ODC.Modules.Communication.Chats;
 
 /// <summary>

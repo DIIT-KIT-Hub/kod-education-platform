@@ -78,7 +78,7 @@ public sealed class PositionDirectory(OrganizationDbContext db, Catalog catalog)
     /// <param name="members">The people, already filtered, ordered and limited.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The items.</returns>
-    public async Task<List<UserLookupItem>> LookupAsync(IQueryable<Member> members, CancellationToken cancellationToken)
+    public async Task<List<UserLookupItemDto>> LookupAsync(IQueryable<Member> members, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(members);
         var people = await members
@@ -92,7 +92,7 @@ public sealed class PositionDirectory(OrganizationDbContext db, Catalog catalog)
             })
             .ToListAsync(cancellationToken);
         var positions = await PrimaryAsync(people.Select(static p => p.Id), cancellationToken);
-        return [.. people.Select(p => new UserLookupItem(p.Id, p.Name, p.Email, positions.GetValueOrDefault(p.Id)?.InUnit, p.PhotoId))];
+        return [.. people.Select(p => new UserLookupItemDto(p.Id, p.Name, p.Email, positions.GetValueOrDefault(p.Id)?.InUnit, p.PhotoId))];
     }
 
     /// <summary>

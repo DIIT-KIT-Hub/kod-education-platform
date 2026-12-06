@@ -1,3 +1,4 @@
+using ODC.Modules.Communication.Chats.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -13,4 +14,4 @@ namespace ODC.Modules.Communication.Chats.Queries.GetChatMessages;
 /// <param name="After">The after.</param>
 /// <param name="Limit">The limit.</param>
 [RequirePermission(Permissions.Chats.Use)]
-public sealed record GetChatMessagesQuery(Guid ChatId, long? Before, long? After, int Limit) : IQuery<Result<ChatMessagePage>>;
+public sealed record GetChatMessagesQuery(Guid ChatId, long? Before, long? After, int Limit) : IQuery<Result<ChatMessagePageDto>>;

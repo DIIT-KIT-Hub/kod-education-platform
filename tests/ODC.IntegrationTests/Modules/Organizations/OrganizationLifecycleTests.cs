@@ -4,8 +4,8 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using ODC.Modules.Organizations;
-using ODC.Modules.People.Audit;
+using ODC.Modules.Organizations.Dtos;
+using ODC.Modules.People.Audit.Dtos;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.Platform.Shared.Domain.Access;
@@ -100,7 +100,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
                 "/api/v1/organization-units",
                 new { code, name = $"Тестова організація {code}", shortName = (string?)null, typeId = type.GetProperty("id").GetGuid(), parentId = (Guid?)null, sortOrder = 90 });
             Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
-            Assert.DoesNotContain(await admin.GetAsync<List<OrganizationListItem>>("/api/v1/organizations"), o => o.Code == code);
+            Assert.DoesNotContain(await admin.GetAsync<List<OrganizationListItemDto>>("/api/v1/organizations"), o => o.Code == code);
             Assert.Equal(1L, await ScalarAsync<long>(connection, "SELECT count(*) FROM pg_roles WHERE rolname = @a", owner));
         }
         finally
@@ -135,7 +135,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
     {
         using var admin = await app.Accounts.AdminAsync();
         var (id, code) = await CreateOrganizationAsync(admin);
-        var created = Assert.Single(await admin.GetAsync<List<OrganizationListItem>>("/api/v1/organizations"), o => o.Id == id);
+        var created = Assert.Single(await admin.GetAsync<List<OrganizationListItemDto>>("/api/v1/organizations"), o => o.Id == id);
         Assert.Equal(OrganizationState.Active, created.State);
         Assert.True(created.IsCurrent);
         Assert.True(created.OwnRoles);
@@ -175,7 +175,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         }
 
         await ExpectNoContentAsync(await admin.DeleteAsync($"/api/v1/organizations/{id}?confirmation={code}"));
-        Assert.DoesNotContain(await admin.GetAsync<List<OrganizationListItem>>("/api/v1/organizations"), o => o.Id == id);
+        Assert.DoesNotContain(await admin.GetAsync<List<OrganizationListItemDto>>("/api/v1/organizations"), o => o.Id == id);
         await using var connection = new NpgsqlConnection(app.AdministrationConnectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         Assert.Equal(0L, await ScalarAsync<long>(connection, "SELECT count(*) FROM pg_database WHERE datname = @a", created.DatabaseName));
@@ -190,10 +190,10 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         // A new employee, who has not activated the account yet.
         var email = $"detail-{Guid.NewGuid():N}@odc.local";
         await UserAdministration.CreateUserAsync(admin, email, "ORG", SystemRoles.Employee);
-        var org = Assert.Single(await admin.GetAsync<List<OrganizationListItem>>("/api/v1/organizations"), o => o.Code == "ORG");
+        var org = Assert.Single(await admin.GetAsync<List<OrganizationListItemDto>>("/api/v1/organizations"), o => o.Code == "ORG");
 
         // An active organization: its own database gives the counts, the positions, the administrators and the events.
-        var details = await admin.GetAsync<OrganizationDetails>("/api/v1/organizations/org");
+        var details = await admin.GetAsync<OrganizationDetailsDto>("/api/v1/organizations/org");
         Assert.Equal("ORG", details.Code);
         Assert.NotNull(details.Content);
         Assert.True(details.Content.Units > 0);
@@ -211,7 +211,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         // A suspended one: its database is closed, so the people come from their accounts and the events from the platform's trail.
         var (id, code) = await CreateOrganizationAsync(admin);
         await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/suspend", null));
-        var suspended = await admin.GetAsync<OrganizationDetails>($"/api/v1/organizations/{code}");
+        var suspended = await admin.GetAsync<OrganizationDetailsDto>($"/api/v1/organizations/{code}");
         Assert.Equal(OrganizationState.Suspended, suspended.State);
         Assert.Null(suspended.Content);
         Assert.Empty(suspended.Administrators);
@@ -383,7 +383,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
             "/api/v1/organization-units",
             new { code, name = $"Тестова організація {code}", shortName = (string?)null, typeId = type.GetProperty("id").GetGuid(), parentId = (Guid?)null, sortOrder = 90 });
         await ApiClient.ExpectAsync(created, HttpStatusCode.Created);
-        var listed = Assert.Single(await admin.GetAsync<List<OrganizationListItem>>("/api/v1/organizations"), o => o.Code == code);
+        var listed = Assert.Single(await admin.GetAsync<List<OrganizationListItemDto>>("/api/v1/organizations"), o => o.Code == code);
         return (listed.Id, code);
     }
 

@@ -9,10 +9,10 @@ import { StructurePage } from "./pages/StructurePage";
 import { UnitPage } from "./pages/UnitPage";
 
 /** The type of organizations. */
-const organization: Schemas["UnitTypeRef"] = { id: "t-org", name: "Організація", icon: "Building2", isOrganization: true };
+const organization: Schemas["UnitTypeRefDto"] = { id: "t-org", name: "Організація", icon: "Building2", isOrganization: true };
 
 /** The type of divisions. */
-const division: Schemas["UnitTypeRef"] = { id: "t-div", name: "Відділ", icon: "Users", isOrganization: false };
+const division: Schemas["UnitTypeRefDto"] = { id: "t-div", name: "Відділ", icon: "Users", isOrganization: false };
 
 /**
  * A node of the unit tree.
@@ -25,9 +25,9 @@ const division: Schemas["UnitTypeRef"] = { id: "t-div", name: "Відділ", ic
 function node(
     id: string,
     name: string,
-    children: Schemas["UnitTreeNode"][] = [],
-    overrides: Partial<Schemas["UnitTreeNode"]> = {},
-): Schemas["UnitTreeNode"] {
+    children: Schemas["UnitTreeNodeDto"][] = [],
+    overrides: Partial<Schemas["UnitTreeNodeDto"]> = {},
+): Schemas["UnitTreeNodeDto"] {
     return {
         id,
         code: id.toUpperCase(),
@@ -133,7 +133,7 @@ describe("UnitPage", () => {
      * @param overrides Changed fields.
      * @returns The unit.
      */
-    function makeUnit(overrides: Partial<Schemas["UnitDetails"]> = {}): Schemas["UnitDetails"] {
+    function makeUnit(overrides: Partial<Schemas["UnitDetailsDto"]> = {}): Schemas["UnitDetailsDto"] {
         return {
             id: "hr",
             code: "HR",
@@ -160,7 +160,7 @@ describe("UnitPage", () => {
      * @param overrides Changed fields.
      * @returns The row.
      */
-    function makeStaff(overrides: Partial<Schemas["UnitStaffItem"]> = {}): Schemas["UnitStaffItem"] {
+    function makeStaff(overrides: Partial<Schemas["UnitStaffItemDto"]> = {}): Schemas["UnitStaffItemDto"] {
         return {
             userId: "u-1",
             fullName: "Коваленко Марія",

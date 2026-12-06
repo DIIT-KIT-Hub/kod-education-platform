@@ -11,7 +11,7 @@ import { TicketsPage } from "./TicketsPage";
  * @param overrides Changed fields.
  * @returns The row.
  */
-function makeRow(overrides: Partial<Schemas["TicketListItem"]> = {}): Schemas["TicketListItem"] {
+function makeRow(overrides: Partial<Schemas["TicketListItemDto"]> = {}): Schemas["TicketListItemDto"] {
     return {
         id: "ticket-1",
         number: 17,

@@ -1,3 +1,4 @@
+using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
@@ -12,4 +13,4 @@ namespace ODC.Modules.People.Users.Queries.ExportUsers;
 /// <param name="Filter">The grid filters.</param>
 /// <param name="Format">The file format.</param>
 [RequirePermission(Permissions.Users.Export)]
-public sealed record ExportUsersQuery(UserQuery Filter, SpreadsheetFormat Format) : IQuery<Result<DownloadableFile>>;
+public sealed record ExportUsersQuery(UserFilterDto Filter, SpreadsheetFormat Format) : IQuery<Result<DownloadableFile>>;

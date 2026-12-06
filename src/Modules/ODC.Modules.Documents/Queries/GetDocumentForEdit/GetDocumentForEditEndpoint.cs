@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Documents.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.Platform.Messaging;
@@ -29,7 +30,7 @@ internal sealed class GetDocumentForEditEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The editor's data.</returns>
-    private static async Task<Results<Ok<DocumentEditModel>, ProblemHttpResult>> HandleAsync(Guid id, IRequestHandler<GetDocumentForEditQuery, Result<DocumentEditModel>> handler, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<DocumentEditModelDto>, ProblemHttpResult>> HandleAsync(Guid id, IRequestHandler<GetDocumentForEditQuery, Result<DocumentEditModelDto>> handler, CancellationToken cancellationToken)
         => (await handler.HandleAsync(new GetDocumentForEditQuery(id), cancellationToken)).ToOk();
 
     /// <summary>
@@ -38,7 +39,7 @@ internal sealed class GetDocumentForEditEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The units.</returns>
-    private static async Task<Ok<IReadOnlyList<UnitOption>>> AuthorUnitsAsync(IRequestHandler<ListAuthorUnitsQuery, IReadOnlyList<UnitOption>> handler, CancellationToken cancellationToken)
+    private static async Task<Ok<IReadOnlyList<UnitOptionDto>>> AuthorUnitsAsync(IRequestHandler<ListAuthorUnitsQuery, IReadOnlyList<UnitOptionDto>> handler, CancellationToken cancellationToken)
         => TypedResults.Ok(await handler.HandleAsync(new ListAuthorUnitsQuery(), cancellationToken));
 
     /// <summary>
@@ -48,8 +49,8 @@ internal sealed class GetDocumentForEditEndpoint : IEndpoint
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <param name="term">The search text.</param>
     /// <returns>The people.</returns>
-    private static async Task<Ok<IReadOnlyList<UserLookupItem>>> SignersAsync(
-        IRequestHandler<ListSignerOptionsQuery, IReadOnlyList<UserLookupItem>> handler,
+    private static async Task<Ok<IReadOnlyList<UserLookupItemDto>>> SignersAsync(
+        IRequestHandler<ListSignerOptionsQuery, IReadOnlyList<UserLookupItemDto>> handler,
         CancellationToken cancellationToken,
         string? term = null)
         => TypedResults.Ok(await handler.HandleAsync(new ListSignerOptionsQuery(term ?? string.Empty), cancellationToken));

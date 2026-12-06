@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Documents.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -24,7 +25,7 @@ internal sealed class RejectDocumentEndpoint : IEndpoint
     /// <returns>201 on success.</returns>
     private static async Task<Results<Created, ProblemHttpResult>> HandleAsync(
         Guid id,
-        RejectionRequest rejection,
+        RejectionRequestDto rejection,
         IRequestHandler<RejectDocumentCommand, Result> handler,
         CancellationToken cancellationToken)
     {

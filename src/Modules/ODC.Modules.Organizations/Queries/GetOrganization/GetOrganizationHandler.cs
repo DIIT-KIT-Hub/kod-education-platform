@@ -1,6 +1,7 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Organizations.Contracts;
+using ODC.Modules.Organizations.Dtos;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Infrastructure.Tenancy;
@@ -30,7 +31,7 @@ internal sealed partial class GetOrganizationHandler(
     OrganizationScopes scopes,
     StorageUsage usage,
     TimeProvider timeProvider,
-    ILogger<GetOrganizationHandler> logger) : IRequestHandler<GetOrganizationQuery, Result<OrganizationDetails>>
+    ILogger<GetOrganizationHandler> logger) : IRequestHandler<GetOrganizationQuery, Result<OrganizationDetailsDto>>
 {
     /// <summary>
     /// The most people the answer lists (the users page of the organization has them all).
@@ -43,7 +44,7 @@ internal sealed partial class GetOrganizationHandler(
     private const int EventCount = 12;
 
     /// <inheritdoc />
-    public async Task<Result<OrganizationDetails>> HandleAsync(GetOrganizationQuery request, CancellationToken cancellationToken)
+    public async Task<Result<OrganizationDetailsDto>> HandleAsync(GetOrganizationQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var code = request.Code.Trim().ToUpperInvariant();
@@ -57,7 +58,7 @@ internal sealed partial class GetOrganizationHandler(
         var guests = await db.Participations.AsNoTracking().CountAsync(p => p.OrganizationId == organization.Id, cancellationToken);
         var (fileSize, fileCount) = usage.Of(organization.Id);
         var current = schema.IsCurrent(organization);
-        var stored = new OrganizationStorage(
+        var stored = new OrganizationStorageDto(
             organization.DatabaseName,
             await DatabaseSizeAsync(organization.DatabaseName, cancellationToken),
             organization.SchemaVersion,
@@ -87,7 +88,7 @@ internal sealed partial class GetOrganizationHandler(
             .OrderByDescending(static e => e.OccurredAt)
             .Take(EventCount)
             .ToList();
-        return new OrganizationDetails(
+        return new OrganizationDetailsDto(
             organization.Id,
             organization.Code,
             organization.Name,
@@ -135,7 +136,7 @@ internal sealed partial class GetOrganizationHandler(
         var held = await positions.PrimaryAsync(rows.Select(static r => r.Id).Concat(administrators.Select(static a => a.Id)).Distinct(), cancellationToken);
 
         // The modules count what they keep here (documents, news, chats).
-        var counts = new Dictionary<string, ContentCount>(StringComparer.Ordinal);
+        var counts = new Dictionary<string, ContentCountDto>(StringComparer.Ordinal);
         foreach (var source in services.GetServices<IOrganizationContent>())
         {
             foreach (var count in await source.CountAsync(cancellationToken))
@@ -145,7 +146,7 @@ internal sealed partial class GetOrganizationHandler(
         }
 
         var documents = counts.GetValueOrDefault(ContentKinds.Documents);
-        var content = new OrganizationContent(
+        var content = new OrganizationContentDto(
             await organization.OrganizationUnits.CountAsync(cancellationToken),
             documents?.Count ?? 0,
             documents?.ByState?.ToDictionary(StringComparer.Ordinal) ?? [],
@@ -167,7 +168,7 @@ internal sealed partial class GetOrganizationHandler(
             .Select(static m => new { m.Id, m.PhotoId })
             .ToDictionaryAsync(static m => m.Id, static m => m.PhotoId, cancellationToken);
         var events = entries
-            .Select(e => new OrganizationEvent(e.Id, e.OccurredAt, e.Action, e.UserName, e.UserId is { } id ? photos.GetValueOrDefault(id) : null, e.Details))
+            .Select(e => new OrganizationEventDto(e.Id, e.OccurredAt, e.Action, e.UserName, e.UserId is { } id ? photos.GetValueOrDefault(id) : null, e.Details))
             .ToList();
 
         return new Inside(content, [.. administrators.Select(a => a.ToPerson(held))], [.. rows.Select(r => r.ToPerson(held))], events);
@@ -189,7 +190,7 @@ internal sealed partial class GetOrganizationHandler(
     /// <param name="organization">The organization.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The newest entries.</returns>
-    private async Task<List<OrganizationEvent>> PlatformEventsAsync(Organization organization, CancellationToken cancellationToken)
+    private async Task<List<OrganizationEventDto>> PlatformEventsAsync(Organization organization, CancellationToken cancellationToken)
     {
         var id = organization.Id.ToString();
         var marker = $"[{organization.Code}]";
@@ -204,7 +205,7 @@ internal sealed partial class GetOrganizationHandler(
             .Where(u => actors.Contains(u.Id))
             .Select(static u => new { u.Id, u.PhotoId })
             .ToDictionaryAsync(static u => u.Id, static u => u.PhotoId, cancellationToken);
-        return [.. entries.Select(e => new OrganizationEvent(e.Id, e.OccurredAt, e.Action, e.UserName, e.UserId is { } user ? photos.GetValueOrDefault(user) : null, e.Details))];
+        return [.. entries.Select(e => new OrganizationEventDto(e.Id, e.OccurredAt, e.Action, e.UserName, e.UserId is { } user ? photos.GetValueOrDefault(user) : null, e.Details))];
     }
 
     /// <summary>
@@ -213,7 +214,7 @@ internal sealed partial class GetOrganizationHandler(
     /// <param name="userIds">Its members.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The people by name.</returns>
-    private async Task<List<OrganizationPerson>> PeopleFromAccountsAsync(List<Guid> userIds, CancellationToken cancellationToken)
+    private async Task<List<OrganizationPersonDto>> PeopleFromAccountsAsync(List<Guid> userIds, CancellationToken cancellationToken)
     {
         var rows = await db.Users.AsNoTracking()
             .Where(u => userIds.Contains(u.Id))
@@ -254,7 +255,7 @@ internal sealed partial class GetOrganizationHandler(
     /// <param name="Administrators">The administrators.</param>
     /// <param name="People">The people.</param>
     /// <param name="Events">The latest events.</param>
-    private sealed record Inside(OrganizationContent Content, List<OrganizationPerson> Administrators, List<OrganizationPerson> People, List<OrganizationEvent> Events);
+    private sealed record Inside(OrganizationContentDto Content, List<OrganizationPersonDto> Administrators, List<OrganizationPersonDto> People, List<OrganizationEventDto> Events);
 
     /// <summary>
     /// A person as read from a database.
@@ -275,10 +276,10 @@ internal sealed partial class GetOrganizationHandler(
         /// </summary>
         /// <param name="held">The primary positions (null: unknown).</param>
         /// <returns>The person.</returns>
-        public OrganizationPerson ToPerson(Dictionary<Guid, HeldPosition>? held)
+        public OrganizationPersonDto ToPerson(Dictionary<Guid, HeldPosition>? held)
         {
             var position = held?.GetValueOrDefault(Id);
-            return new OrganizationPerson(
+            return new OrganizationPersonDto(
                 Id,
                 PersonName.Full(LastName, FirstName, MiddleName),
                 Email,

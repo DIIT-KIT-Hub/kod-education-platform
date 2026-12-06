@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Chats.Persistence;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
@@ -11,10 +12,10 @@ namespace ODC.Modules.Communication.Chats.Queries.GetChatMessages;
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="room">The shared chat rules.</param>
-internal sealed class GetChatMessagesHandler(OrganizationDbContext db, ChatRoom room) : IRequestHandler<GetChatMessagesQuery, Result<ChatMessagePage>>
+internal sealed class GetChatMessagesHandler(OrganizationDbContext db, ChatRoom room) : IRequestHandler<GetChatMessagesQuery, Result<ChatMessagePageDto>>
 {
     /// <inheritdoc />
-    public async Task<Result<ChatMessagePage>> HandleAsync(GetChatMessagesQuery request, CancellationToken cancellationToken)
+    public async Task<Result<ChatMessagePageDto>> HandleAsync(GetChatMessagesQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var chatId = request.ChatId;
@@ -58,6 +59,6 @@ internal sealed class GetChatMessagesHandler(OrganizationDbContext db, ChatRoom 
             ordered.RemoveAt(before is null && after is not null ? ordered.Count - 1 : 0);
         }
 
-        return new ChatMessagePage(ordered, hasMore, chat.LastSequence);
+        return new ChatMessagePageDto(ordered, hasMore, chat.LastSequence);
     }
 }

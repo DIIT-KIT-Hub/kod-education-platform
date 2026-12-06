@@ -4,7 +4,7 @@ import { Eraser, LogOut, Trash2, UserMinus, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { describeError } from "@/shared/api/problem";
-import type { ChatDetails, UserLookupItem } from "@/shared/api/schema";
+import type { ChatDetailsDto, UserLookupItemDto } from "@/shared/api/schema";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { confirm, confirmWithOption } from "@/shared/ui/ConfirmHost";
@@ -27,7 +27,7 @@ export interface MembersDialogProps {
     /** Closes the dialog. */
     readonly onClose: () => void;
     /** The chat. */
-    readonly chat: ChatDetails;
+    readonly chat: ChatDetailsDto;
     /** The current user. */
     readonly me: string;
 }
@@ -45,7 +45,7 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
     const queryClient = useQueryClient();
     const navigate = useNavigate();
     const [title, setTitle] = useState(chat.title ?? "");
-    const [adding, setAdding] = useState<readonly UserLookupItem[]>([]);
+    const [adding, setAdding] = useState<readonly UserLookupItemDto[]>([]);
     const [busy, setBusy] = useState(false);
     const [groupFromDirect, setGroupFromDirect] = useState(false);
     const isGroup = chat.kind === "Group";

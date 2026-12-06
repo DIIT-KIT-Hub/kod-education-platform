@@ -9,7 +9,7 @@ import { makeUserRef, type Schemas } from "@/test/factories";
  * @param overrides Changed fields.
  * @returns The list item.
  */
-export function makeNewsItem(overrides: Partial<Schemas["NewsListItem"]> = {}): Schemas["NewsListItem"] {
+export function makeNewsItem(overrides: Partial<Schemas["NewsListItemDto"]> = {}): Schemas["NewsListItemDto"] {
     return {
         id: "10000000-0000-7000-8000-000000000001",
         slug: "new-building",
@@ -64,7 +64,7 @@ export function makeArticle(overrides: Partial<Schemas["NewsArticleDto"]> = {}):
  * @param overrides Changed fields.
  * @returns The summary.
  */
-export function makeReactions(overrides: Partial<Schemas["ReactionSummary"]> = {}): Schemas["ReactionSummary"] {
+export function makeReactions(overrides: Partial<Schemas["ReactionSummaryDto"]> = {}): Schemas["ReactionSummaryDto"] {
     return { counts: [], mine: null, ...overrides };
 }
 
@@ -103,7 +103,7 @@ export function makeComment(overrides: Partial<Schemas["NewsCommentDto"]> = {}):
  * @param overrides Changed fields.
  * @returns The discussion.
  */
-export function makeDiscussion(overrides: Partial<Schemas["NewsDiscussion"]> = {}): Schemas["NewsDiscussion"] {
+export function makeDiscussion(overrides: Partial<Schemas["NewsDiscussionDto"]> = {}): Schemas["NewsDiscussionDto"] {
     const comments = overrides.comments ?? [];
     return {
         reactions: makeReactions(),

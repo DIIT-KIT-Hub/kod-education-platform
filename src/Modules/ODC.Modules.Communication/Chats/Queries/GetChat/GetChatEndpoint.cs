@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -23,6 +24,6 @@ internal sealed class GetChatEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The chat or the problem.</returns>
-    private static async Task<Results<Ok<ChatDetails>, ProblemHttpResult>> HandleAsync(Guid id, IRequestHandler<GetChatQuery, Result<ChatDetails>> handler, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<ChatDetailsDto>, ProblemHttpResult>> HandleAsync(Guid id, IRequestHandler<GetChatQuery, Result<ChatDetailsDto>> handler, CancellationToken cancellationToken)
         => (await handler.HandleAsync(new GetChatQuery(id), cancellationToken)).ToOk();
 }

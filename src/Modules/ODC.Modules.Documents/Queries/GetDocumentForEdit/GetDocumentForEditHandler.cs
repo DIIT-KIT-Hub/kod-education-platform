@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Dtos;
 using ODC.Modules.Documents.Persistence;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
@@ -19,10 +20,10 @@ namespace ODC.Modules.Documents.Queries.GetDocumentForEdit;
 /// <param name="directory">The positions of people.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
-internal sealed class GetDocumentForEditHandler(OrganizationDbContext db, Catalog catalog, PositionDirectory directory, ICurrentUser currentUser, DocumentDesk desk) : IRequestHandler<GetDocumentForEditQuery, Result<DocumentEditModel>>
+internal sealed class GetDocumentForEditHandler(OrganizationDbContext db, Catalog catalog, PositionDirectory directory, ICurrentUser currentUser, DocumentDesk desk) : IRequestHandler<GetDocumentForEditQuery, Result<DocumentEditModelDto>>
 {
     /// <inheritdoc />
-    public async Task<Result<DocumentEditModel>> HandleAsync(GetDocumentForEditQuery request, CancellationToken cancellationToken)
+    public async Task<Result<DocumentEditModelDto>> HandleAsync(GetDocumentForEditQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var id = request.Id;
@@ -57,10 +58,10 @@ internal sealed class GetDocumentForEditHandler(OrganizationDbContext db, Catalo
         var unit = await db.OrganizationUnits
             .AsNoTracking()
             .Where(u => u.Id == document.OrganizationUnitId)
-            .Select(u => new UnitOption(u.Id, u.Name, u.Code, organizationTypes.Contains(u.TypeId), 0))
+            .Select(u => new UnitOptionDto(u.Id, u.Name, u.Code, organizationTypes.Contains(u.TypeId), 0))
             .FirstAsync(cancellationToken);
 
-        return new DocumentEditModel(
+        return new DocumentEditModelDto(
             document.Id,
             document.RegistrationNumber,
             document.Title,
@@ -70,7 +71,7 @@ internal sealed class GetDocumentForEditHandler(OrganizationDbContext db, Catalo
             unit,
             document.SigningMode,
             [.. signerIds.Where(people.ContainsKey).Select(signerId => people[signerId])],
-            new DocumentFileInfo(document.File.FileName, document.File.ContentType, document.File.Size, document.File.Sha256, document.File.IsPdf),
+            new DocumentFileInfoDto(document.File.FileName, document.File.ContentType, document.File.Size, document.File.Sha256, document.File.IsPdf),
             [.. document.Signatures.Select(static s => s.UserId).Distinct()]);
     }
 }

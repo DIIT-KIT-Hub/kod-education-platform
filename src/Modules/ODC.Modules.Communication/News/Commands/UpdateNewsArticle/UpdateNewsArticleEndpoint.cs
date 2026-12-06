@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Communication.News.Queries.GetNewsArticle;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
@@ -34,7 +35,7 @@ internal sealed class UpdateNewsArticleEndpoint : IEndpoint
     /// <returns>204 on success.</returns>
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         Guid id,
-        NewsRequest article,
+        NewsRequestDto article,
         IRequestHandler<UpdateNewsArticleCommand, Result> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(new UpdateNewsArticleCommand(id, article.ToCommand()), cancellationToken)).ToNoContent();

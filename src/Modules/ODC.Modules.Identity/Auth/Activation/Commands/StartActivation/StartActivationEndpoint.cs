@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Identity.Auth.Activation.Dtos;
+using ODC.Modules.Identity.Auth.Activation.Queries.GetActivationStatus;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -27,7 +29,7 @@ internal sealed class StartActivationEndpoint : IEndpoint
     /// <param name="request">The HTTP request.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The state.</returns>
-    private static async Task<Results<Ok<ActivationStatusResponse>, ProblemHttpResult>> StatusAsync(
+    private static async Task<Results<Ok<ActivationStatusResponseDto>, ProblemHttpResult>> StatusAsync(
         AccountActivationService activation,
         IRequestHandler<GetActivationStatusQuery, ActivationStatus> handler,
         HttpRequest request,
@@ -50,8 +52,8 @@ internal sealed class StartActivationEndpoint : IEndpoint
     /// <param name="response">The HTTP response (the activation cookie).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The state.</returns>
-    private static async Task<Results<Ok<ActivationStatusResponse>, ProblemHttpResult>> StartAsync(
-        ActivationStartRequest start,
+    private static async Task<Results<Ok<ActivationStatusResponseDto>, ProblemHttpResult>> StartAsync(
+        ActivationStartRequestDto start,
         IRequestHandler<StartActivationCommand, Result<ActivationStart>> handler,
         HttpResponse response,
         CancellationToken cancellationToken)

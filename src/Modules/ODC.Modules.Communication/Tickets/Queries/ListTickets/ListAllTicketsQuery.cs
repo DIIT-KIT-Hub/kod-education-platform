@@ -1,3 +1,4 @@
+using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -10,4 +11,4 @@ namespace ODC.Modules.Communication.Tickets.Queries.ListTickets;
 /// All requests (handlers only).
 /// </summary>
 [RequirePermission(Permissions.Tickets.Manage)]
-public sealed record ListAllTicketsQuery : TicketQuery, IQuery<Result<PagedResult<TicketListItem>>>;
+public sealed record ListAllTicketsQuery : TicketQuery, IQuery<Result<PagedResult<TicketListItemDto>>>;

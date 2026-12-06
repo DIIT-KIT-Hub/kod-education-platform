@@ -245,7 +245,7 @@ rule that keeps features apart):
   whole response (`problem(status, code, detail)`: the server's problem details, sent for every call) or a function.
   **Every request needs a handler**: an unmocked call fails the test.
 - `makeUser`, `makeAuthContext`, `makeUserRef`, `makePage` (`@/test/factories`); type other fixtures with
-  `Schemas["DocumentDetails"]` so a contract change breaks the test at compile time.
+  `Schemas["DocumentDetailsDto"]` so a contract change breaks the test at compile time.
 - `src/test/architecture.test.ts` checks the sources: every `queryFn` passes the abort signal, no hand-written
   `fetch("/api/…")`.
 - Query by role and visible Ukrainian text (`getByRole("button", { name: "Зберегти" })`, `getByLabelText`), not by CSS

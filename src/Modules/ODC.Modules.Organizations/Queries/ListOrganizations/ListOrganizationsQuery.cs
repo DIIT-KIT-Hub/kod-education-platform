@@ -1,3 +1,4 @@
+using ODC.Modules.Organizations.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -9,4 +10,4 @@ namespace ODC.Modules.Organizations.Queries.ListOrganizations;
 /// The request.
 /// </summary>
 [RequirePermission(Permissions.Administration.AllOrganizations)]
-public sealed record ListOrganizationsQuery : IQuery<Result<List<OrganizationListItem>>>;
+public sealed record ListOrganizationsQuery : IQuery<Result<List<OrganizationListItemDto>>>;

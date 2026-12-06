@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using ODC.Modules.Notifications.Domain;
+using ODC.Modules.Notifications.Dtos;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.SharedKernel.Models;
 
@@ -18,7 +19,7 @@ internal static class NotificationRows
         n.Kind,
         n.ActorId == null
             ? null
-            : new UserRef(n.Actor!.Id, n.Actor.LastName + " " + n.Actor.FirstName + (n.Actor.MiddleName != null ? " " + n.Actor.MiddleName : string.Empty), n.Actor.PhotoId),
+            : new UserRefDto(n.Actor!.Id, n.Actor.LastName + " " + n.Actor.FirstName + (n.Actor.MiddleName != null ? " " + n.Actor.MiddleName : string.Empty), n.Actor.PhotoId),
         n.EntityId,
         n.Subject,
         n.Preview,

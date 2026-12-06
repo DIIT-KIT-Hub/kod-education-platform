@@ -31,7 +31,7 @@ export function HelpLayout() {
     const [searching, setSearching] = useState(false);
     const menuOpen = menu === location.pathname;
 
-    const permissionTitles = new Map((permissions.data ?? []).map((permission) => [permission.code, permission.title ?? permission.code]));
+    const permissionTitles = new Map((permissions.data ?? []).map((permission) => [permission.code, permission.title || permission.code]));
     const manual = { permissionTitles, has: (permission: string) => hasPermission(user, permission) };
 
     // Ctrl + K (⌘ + K) or "/" opens the search from anywhere in the manual.

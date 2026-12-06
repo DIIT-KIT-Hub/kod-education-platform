@@ -1,7 +1,8 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
-using ODC.Modules.People.Roles;
+using ODC.Modules.People.Roles.Dtos;
 using ODC.Modules.People.Roles.Queries.ListRoleOptions;
+using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -30,9 +31,9 @@ internal sealed class ImportUsersEndpoint : IEndpoint
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <param name="dryRun">Whether the file is only validated.</param>
     /// <returns>201 with the report when applied, 200 with the report otherwise.</returns>
-    private static async Task<Results<Created<UserImportReport>, Ok<UserImportReport>, ProblemHttpResult>> HandleAsync(
+    private static async Task<Results<Created<UserImportReportDto>, Ok<UserImportReportDto>, ProblemHttpResult>> HandleAsync(
         IFormFile file,
-        IRequestHandler<ImportUsersCommand, Result<UserImportReport>> handler,
+        IRequestHandler<ImportUsersCommand, Result<UserImportReportDto>> handler,
         CancellationToken cancellationToken,
         bool dryRun = false)
     {
@@ -52,6 +53,6 @@ internal sealed class ImportUsersEndpoint : IEndpoint
     /// <param name="roles">Lists the roles.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The roles.</returns>
-    private static async Task<Ok<IReadOnlyList<RoleOption>>> RolesAsync(IRequestHandler<ListRoleOptionsQuery, IReadOnlyList<RoleOption>> roles, CancellationToken cancellationToken)
+    private static async Task<Ok<IReadOnlyList<RoleOptionDto>>> RolesAsync(IRequestHandler<ListRoleOptionsQuery, IReadOnlyList<RoleOptionDto>> roles, CancellationToken cancellationToken)
         => TypedResults.Ok(await roles.HandleAsync(new ListRoleOptionsQuery(), cancellationToken));
 }

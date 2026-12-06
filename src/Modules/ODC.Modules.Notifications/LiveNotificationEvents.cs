@@ -1,3 +1,4 @@
+using ODC.Modules.Notifications.Dtos;
 using ODC.Platform.Shared.Realtime;
 
 namespace ODC.Modules.Notifications;

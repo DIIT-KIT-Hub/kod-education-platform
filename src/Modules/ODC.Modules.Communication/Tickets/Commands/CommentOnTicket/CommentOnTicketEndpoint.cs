@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
@@ -27,7 +28,7 @@ internal sealed class CommentOnTicketEndpoint : IEndpoint
     /// <returns>204 on success.</returns>
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         Guid id,
-        [FromForm] TicketMessageForm form,
+        [FromForm] TicketMessageFormDto form,
         IFormFileCollection? files,
         IRequestHandler<CommentOnTicketCommand, Result> handler,
         CancellationToken cancellationToken)

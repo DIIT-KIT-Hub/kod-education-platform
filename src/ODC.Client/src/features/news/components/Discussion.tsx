@@ -4,7 +4,7 @@ import { ArrowLeft, CornerDownRight, MessageSquare, Minus, Pencil, Plus, Reply, 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { describeError } from "@/shared/api/problem";
-import type { CommentSort, NewsCommentDto, NewsDiscussion, ReactionKind } from "@/shared/api/schema";
+import type { CommentSort, NewsCommentDto, NewsDiscussionDto, ReactionKind } from "@/shared/api/schema";
 import { formatAgo, formatDateTime } from "@/shared/i18n/format";
 import { useViewParams } from "@/shared/lib/viewParams";
 import { useCurrentUser } from "@/shared/session/session";
@@ -37,7 +37,7 @@ const sorts: readonly CommentSort[] = ["Oldest", "Newest", "Best"];
  * What the discussion does with comments, shared by every comment of the tree.
  */
 interface DiscussionActions {
-    readonly discussion: NewsDiscussion;
+    readonly discussion: NewsDiscussionDto;
     readonly replyTo: string | null;
     readonly editing: string | null;
     readonly setReplyTo: (id: string | null) => void;

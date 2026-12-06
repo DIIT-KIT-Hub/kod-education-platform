@@ -16,7 +16,7 @@ const articleId = makeArticle().id;
  * @param state The history state (the discussion view).
  * @returns The rendered page and the discussion calls.
  */
-function renderArticle(article = makeArticle(), discussion: Schemas["NewsDiscussion"] = makeDiscussion(), state?: unknown) {
+function renderArticle(article = makeArticle(), discussion: Schemas["NewsDiscussionDto"] = makeDiscussion(), state?: unknown) {
     mockApi("get", "/api/v1/news/{slug}", article);
     const calls = mockApi("get", "/api/v1/news/{articleId}/discussion", discussion);
     return { ...renderPage(<ArticlePage />, { path: "/news/:slug", url: `/news/${article.slug}`, state }), calls };

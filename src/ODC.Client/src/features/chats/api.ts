@@ -2,7 +2,7 @@ import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { toFormData } from "@/shared/api/formData";
 import { unwrap } from "@/shared/api/problem";
-import type { ChatDetails, ChatMessageDto, ChatSummary, ReactionKind } from "@/shared/api/schema";
+import type { ChatDetailsDto, ChatMessageDto, ChatSummaryDto, ReactionKind } from "@/shared/api/schema";
 
 /**
  * A message as the conversation shows it: from the server, or still being sent from this page.
@@ -275,14 +275,14 @@ export async function loadOlder(queryClient: QueryClient, chatId: string): Promi
  * @returns Whether the chat was in the list (otherwise the list must be loaded again).
  */
 export function touchList(queryClient: QueryClient, message: ChatMessageDto, me: string): boolean {
-    const list = queryClient.getQueryData<ChatSummary[]>(chatKeys.list);
+    const list = queryClient.getQueryData<ChatSummaryDto[]>(chatKeys.list);
     const chat = list?.find((c) => c.id === message.chatId);
     if (!list || !chat || message.sequence <= chat.lastSequence) {
         return Boolean(chat);
     }
 
     const mine = message.author.id === me;
-    const updated: ChatSummary = {
+    const updated: ChatSummaryDto = {
         ...chat,
         lastSequence: message.sequence,
         lastActivityAt: message.createdAt,
@@ -298,7 +298,7 @@ export function touchList(queryClient: QueryClient, message: ChatMessageDto, me:
             createdAt: message.createdAt,
         },
     };
-    queryClient.setQueryData<ChatSummary[]>(chatKeys.list, [updated, ...list.filter((c) => c.id !== chat.id)]);
+    queryClient.setQueryData<ChatSummaryDto[]>(chatKeys.list, [updated, ...list.filter((c) => c.id !== chat.id)]);
     return true;
 }
 
@@ -311,7 +311,7 @@ export function touchList(queryClient: QueryClient, message: ChatMessageDto, me:
  * @param me The current user.
  */
 export function applyRead(queryClient: QueryClient, chatId: string, userId: string, sequence: number, me: string): void {
-    queryClient.setQueryData<ChatDetails>(chatKeys.details(chatId), (details) =>
+    queryClient.setQueryData<ChatDetailsDto>(chatKeys.details(chatId), (details) =>
         details
             ? {
                   ...details,
@@ -325,14 +325,14 @@ export function applyRead(queryClient: QueryClient, chatId: string, userId: stri
         return;
     }
 
-    const list = queryClient.getQueryData<ChatSummary[]>(chatKeys.list);
+    const list = queryClient.getQueryData<ChatSummaryDto[]>(chatKeys.list);
     const chat = list?.find((c) => c.id === chatId);
     if (!list || !chat || chat.lastReadSequence >= sequence) {
         return;
     }
 
     if (sequence >= chat.lastSequence) {
-        queryClient.setQueryData<ChatSummary[]>(
+        queryClient.setQueryData<ChatSummaryDto[]>(
             chatKeys.list,
             list.map((c) => (c.id === chatId ? { ...c, lastReadSequence: sequence, unreadCount: 0 } : c)),
         );

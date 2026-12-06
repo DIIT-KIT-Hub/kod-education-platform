@@ -1,3 +1,4 @@
+using ODC.Modules.People.Structure.UnitTypes.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -11,4 +12,4 @@ namespace ODC.Modules.People.Structure.UnitTypes.Commands.UpdateUnitType;
 /// <param name="Id">The type.</param>
 /// <param name="Type">The new data.</param>
 [RequirePermission(Permissions.Structure.Manage)]
-public sealed record UpdateUnitTypeCommand(Guid Id, SaveUnitTypeCommand Type) : ICommand<Result>;
+public sealed record UpdateUnitTypeCommand(Guid Id, UnitTypeFormDto Type) : ICommand<Result>;

@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -10,4 +11,4 @@ namespace ODC.Modules.Documents.Commands.SigningTurn;
 /// </summary>
 /// <param name="Id">The document.</param>
 [RequirePermission(Permissions.Documents.Sign)]
-public sealed record BeginSigningTurnCommand(Guid Id) : ICommand<Result<SigningSession>>;
+public sealed record BeginSigningTurnCommand(Guid Id) : ICommand<Result<SigningSessionDto>>;

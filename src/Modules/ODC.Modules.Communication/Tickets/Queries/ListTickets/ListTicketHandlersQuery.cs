@@ -10,4 +10,4 @@ namespace ODC.Modules.Communication.Tickets.Queries.ListTickets;
 /// The people who handle requests (assignee choices).
 /// </summary>
 [RequirePermission(Permissions.Tickets.Manage)]
-public sealed record ListTicketHandlersQuery : IQuery<Result<IReadOnlyList<UserRef>>>;
+public sealed record ListTicketHandlersQuery : IQuery<Result<IReadOnlyList<UserRefDto>>>;

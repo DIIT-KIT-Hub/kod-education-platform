@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text;
-using ODC.Modules.Documents;
 using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Dtos;
 using ODC.SharedKernel.Models;
 using ODC.SharedKernel.Paging;
 
@@ -25,7 +25,7 @@ public sealed class DocumentTests(OdcApplication app)
 
         var id = await DocumentRegistry.SubmitAsync(engineer, "Наказ № 1", text, director.Context!.User!.Id);
 
-        var awaiting = await director.GetAsync<PagedResult<DocumentListItem>>("/api/v1/documents?scope=AwaitingMe&pageSize=100");
+        var awaiting = await director.GetAsync<PagedResult<DocumentListItemDto>>("/api/v1/documents?scope=AwaitingMe&pageSize=100");
         var item = Assert.Single(awaiting.Items, d => d.Id == id);
         Assert.True(item.AwaitingMe);
         Assert.Equal(DocumentStatus.InSigning, item.Status);
@@ -38,7 +38,7 @@ public sealed class DocumentTests(OdcApplication app)
         Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
         using var hiddenFile = await outsider.GetAsync($"/api/v1/documents/{id}/file");
         Assert.Equal(HttpStatusCode.NotFound, hiddenFile.StatusCode);
-        var outsiders = await outsider.GetAsync<PagedResult<DocumentListItem>>("/api/v1/documents?pageSize=100");
+        var outsiders = await outsider.GetAsync<PagedResult<DocumentListItemDto>>("/api/v1/documents?pageSize=100");
         Assert.DoesNotContain(outsiders.Items, d => d.Id == id);
     }
 
@@ -49,9 +49,9 @@ public sealed class DocumentTests(OdcApplication app)
         using var headOfIt = await app.Accounts.SignInAsync(Demo.HeadOfIt);
         var id = await DocumentRegistry.SubmitAsync(engineer, "Службова записка", "Прошу закупити ноутбук", headOfIt.Context!.User!.Id);
 
-        await ApiClient.ExpectAsync(await headOfIt.PostAsync($"/api/v1/documents/{id}/rejections", new RejectionRequest("Немає бюджету")), HttpStatusCode.Created);
+        await ApiClient.ExpectAsync(await headOfIt.PostAsync($"/api/v1/documents/{id}/rejections", new RejectionRequestDto("Немає бюджету")), HttpStatusCode.Created);
 
-        var details = await engineer.GetAsync<DocumentDetails>($"/api/v1/documents/{id}");
+        var details = await engineer.GetAsync<DocumentDetailsDto>($"/api/v1/documents/{id}");
         Assert.Equal(DocumentStatus.Rejected, details.Status);
         Assert.Contains(details.Signers, s => s.Comment == "Немає бюджету");
     }
@@ -66,7 +66,7 @@ public sealed class DocumentTests(OdcApplication app)
         var unrelated = await DocumentRegistry.SubmitAsync(engineer, "Внутрішній наказ", "Лише для своїх", director.Context!.User!.Id);
 
         // The document lives in the engineer's organization: the head of the fund signs there as a guest.
-        var details = await fundHead.GetAsync<DocumentDetails>($"/o/ORG/api/v1/documents/{id}");
+        var details = await fundHead.GetAsync<DocumentDetailsDto>($"/o/ORG/api/v1/documents/{id}");
         Assert.True(details.Actions.CanSign);
         using var other = await fundHead.GetAsync($"/o/ORG/api/v1/documents/{unrelated}");
         Assert.Equal(HttpStatusCode.NotFound, other.StatusCode);
@@ -76,7 +76,7 @@ public sealed class DocumentTests(OdcApplication app)
     public async Task A_draft_without_signers_is_saved_from_a_form_that_sends_no_signer_list()
     {
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
-        var unit = (await engineer.GetAsync<List<UnitOption>>("/api/v1/documents/author-units"))[0];
+        var unit = (await engineer.GetAsync<List<UnitOptionDto>>("/api/v1/documents/author-units"))[0];
 
         // The client leaves an empty list out of the form, so the server binds no signer list at all.
         using var response = await engineer.SendFormAsync(
@@ -92,7 +92,7 @@ public sealed class DocumentTests(OdcApplication app)
     public async Task A_document_without_a_supported_file_type_is_refused()
     {
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
-        var unit = (await engineer.GetAsync<List<UnitOption>>("/api/v1/documents/author-units"))[0];
+        var unit = (await engineer.GetAsync<List<UnitOptionDto>>("/api/v1/documents/author-units"))[0];
 
         using var response = await engineer.SendFormAsync(
             HttpMethod.Post,
@@ -107,7 +107,7 @@ public sealed class DocumentTests(OdcApplication app)
     public async Task A_file_whose_content_is_not_its_type_is_refused()
     {
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
-        var unit = (await engineer.GetAsync<List<UnitOption>>("/api/v1/documents/author-units"))[0];
+        var unit = (await engineer.GetAsync<List<UnitOptionDto>>("/api/v1/documents/author-units"))[0];
 
         using var response = await engineer.SendFormAsync(
             HttpMethod.Post,

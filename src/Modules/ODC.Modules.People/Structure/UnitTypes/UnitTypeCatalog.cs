@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.People.Structure.UnitTypes.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Infrastructure.Tenancy;
@@ -48,7 +49,7 @@ internal static class UnitTypeCatalog
     /// <param name="id">The type to load, or <see langword="null"/> for all of them.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The types.</returns>
-    public static async Task<List<UnitTypeItem>> ItemsAsync(MasterDbContext db, IAcrossOrganizations across, Guid? id, CancellationToken cancellationToken)
+    public static async Task<List<UnitTypeItemDto>> ItemsAsync(MasterDbContext db, IAcrossOrganizations across, Guid? id, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(across);
@@ -57,7 +58,7 @@ internal static class UnitTypeCatalog
             .Where(t => id == null || t.Id == id)
             .OrderBy(static t => t.SortOrder)
             .ThenBy(static t => t.Name)
-            .Select(static t => new UnitTypeItem(t.Id, t.Code, t.Name, t.Description, t.Icon, t.IsOrganization, t.SortOrder, 0))
+            .Select(static t => new UnitTypeItemDto(t.Id, t.Code, t.Name, t.Description, t.Icon, t.IsOrganization, t.SortOrder, 0))
             .ToListAsync(cancellationToken);
         var ids = types.Select(static t => t.Id).ToList();
         var counts = await across.EveryAsync(
@@ -79,7 +80,7 @@ internal static class UnitTypeCatalog
     /// <param name="type">The new data.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>An error or <see langword="null"/>.</returns>
-    public static async Task<Error?> ValidateAsync(MasterDbContext db, Guid? id, SaveUnitTypeCommand type, CancellationToken cancellationToken)
+    public static async Task<Error?> ValidateAsync(MasterDbContext db, Guid? id, UnitTypeFormDto type, CancellationToken cancellationToken)
     {
         var code = type.Code?.Trim().ToUpperInvariant() ?? string.Empty;
         if (await db.UnitTypes.AnyAsync(t => t.Code == code && t.Id != id, cancellationToken))

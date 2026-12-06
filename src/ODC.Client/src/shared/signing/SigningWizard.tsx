@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "rea
 import { api } from "@/shared/api/client";
 import { toFormData } from "@/shared/api/formData";
 import { ApiError, describeError, unwrap } from "@/shared/api/problem";
-import type { SigningSession } from "@/shared/api/schema";
+import type { SigningSessionDto } from "@/shared/api/schema";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { saveBlob } from "@/shared/lib/download";
 import layout from "@/shared/styles/layout.module.css";
@@ -156,7 +156,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     const [round, setRound] = useState(0);
     const [files, setFiles] = useState<readonly DataFile[]>([]);
     const [data, setData] = useState<DataState>({ kind: documentMode ? "loading" : "idle" });
-    const [session, setSession] = useState<SigningSession | null>(null);
+    const [session, setSession] = useState<SigningSessionDto | null>(null);
     const previous = useRef<ArrayBuffer | null>(null);
     const attempt = useRef(0);
     // Whether this panel holds the turn to sign on the server (set the moment the server grants it, before the state follows).
@@ -208,7 +208,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         const current = ++attempt.current;
         setSession(null);
         setData({ kind: "loading" });
-        let fresh: SigningSession;
+        let fresh: SigningSessionDto;
         for (;;) {
             try {
                 fresh = await unwrap(api.POST("/api/v1/documents/{id}/signing-session", { params: { path: { id: target.documentId } } }));

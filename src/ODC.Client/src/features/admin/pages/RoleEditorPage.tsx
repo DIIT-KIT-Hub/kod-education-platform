@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { describeError } from "@/shared/api/problem";
-import type { PermissionDefinition, RoleDetails } from "@/shared/api/schema";
+import type { PermissionDto, RoleDetailsDto } from "@/shared/api/schema";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
@@ -59,8 +59,8 @@ export function RoleEditorPage() {
  * Props of {@link RoleForm}.
  */
 interface RoleFormProps {
-    readonly existing: RoleDetails | null;
-    readonly catalog: readonly PermissionDefinition[];
+    readonly existing: RoleDetailsDto | null;
+    readonly catalog: readonly PermissionDto[];
 }
 
 /**
@@ -195,7 +195,7 @@ function RoleForm({ existing, catalog }: RoleFormProps) {
                                         onChange={(event) => toggle(permission.code, event.target.checked)}
                                         hint={permission.description}
                                     >
-                                        {permission.title ?? permission.code}
+                                        {permission.title || permission.code}
                                     </Checkbox>
                                 )}
                             </PermissionModules>

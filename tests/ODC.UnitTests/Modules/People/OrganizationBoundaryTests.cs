@@ -1,12 +1,13 @@
 using ODC.Modules.People.Audit.Queries.ListAuditEntries;
-using ODC.Modules.People.Structure.Units;
 using ODC.Modules.People.Structure.Units.Commands.UpdateUnit;
+using ODC.Modules.People.Structure.Units.Dtos;
 using ODC.Modules.People.Users;
 using ODC.Modules.People.Users.Commands.ImportUsers;
 using ODC.Modules.People.Users.Commands.ResetUserAuthenticator;
 using ODC.Modules.People.Users.Commands.ResetUserPassword;
 using ODC.Modules.People.Users.Commands.SetUserStatus;
 using ODC.Modules.People.Users.Commands.UpdateUser;
+using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
@@ -48,11 +49,11 @@ public sealed class OrganizationBoundaryTests : IClassFixture<PostgresDatabase>,
         _world.WorksElsewhere(person, _world.B.Id);
         var hr = _world.As(_world.HrA);
 
-        var email = await hr.SendAsync(new UpdateUserCommand(person.Id, Command(person, "taken@example.com", new PositionInput(_world.AHr.Id, _world.Employee.Id, null, true))));
+        var email = await hr.SendAsync(new UpdateUserCommand(person.Id, Command(person, "taken@example.com", new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true))));
         var block = await hr.SendAsync(new SetUserStatusCommand(person.Id, false));
         var password = await hr.SendAsync(new ResetUserPasswordCommand(person.Id));
         var authenticator = await hr.SendAsync(new ResetUserAuthenticatorCommand(person.Id));
-        var positions = await hr.SendAsync(new UpdateUserCommand(person.Id, Command(person, person.Email!, new PositionInput(_world.AHr.Id, _world.Employee.Id, "Інша посада", true))));
+        var positions = await hr.SendAsync(new UpdateUserCommand(person.Id, Command(person, person.Email!, new PositionInputDto(_world.AHr.Id, _world.Employee.Id, "Інша посада", true))));
 
         Assert.Equal(ErrorType.Forbidden, email.Failure());
         Assert.Equal(ErrorType.Forbidden, block.Failure());
@@ -108,7 +109,7 @@ public sealed class OrganizationBoundaryTests : IClassFixture<PostgresDatabase>,
         var desk = _world.AddRole("hr-desk", Permissions.Users.View, Permissions.Users.Manage, Permissions.Tickets.Manage, Permissions.Documents.View);
         var manager = _world.AddPerson("desk@example.com", (_world.AHr, desk, true));
 
-        var result = await _world.As(manager).SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, _world.EmployeeA.Email!, new PositionInput(_world.AHr.Id, _world.HelpDesk.Id, null, true))));
+        var result = await _world.As(manager).SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, _world.EmployeeA.Email!, new PositionInputDto(_world.AHr.Id, _world.HelpDesk.Id, null, true))));
 
         Assert.Equal(ErrorType.Forbidden, result.Failure());
     }
@@ -116,7 +117,7 @@ public sealed class OrganizationBoundaryTests : IClassFixture<PostgresDatabase>,
     [Fact]
     public async Task The_last_platform_administrator_keeps_the_administrators_position()
     {
-        var result = await _world.As(_world.Admin).SendAsync(new UpdateUserCommand(_world.Admin.Id, Command(_world.Admin, _world.Admin.Email!, new PositionInput(_world.A.Id, _world.Employee.Id, null, true))));
+        var result = await _world.As(_world.Admin).SendAsync(new UpdateUserCommand(_world.Admin.Id, Command(_world.Admin, _world.Admin.Email!, new PositionInputDto(_world.A.Id, _world.Employee.Id, null, true))));
 
         Assert.Equal(ErrorType.Validation, result.Failure());
         Assert.Contains(_world.PositionsOf(_world.Admin), p => p.RoleId == _world.Administrator.Id);
@@ -144,7 +145,7 @@ public sealed class OrganizationBoundaryTests : IClassFixture<PostgresDatabase>,
     /// <param name="email">The e-mail to save.</param>
     /// <param name="positions">The positions.</param>
     /// <returns>The command.</returns>
-    private static SaveUserCommand Command(User user, string email, params PositionInput[] positions)
+    private static UserFormDto Command(User user, string email, params PositionInputDto[] positions)
         => new(email, user.LastName, user.FirstName, user.MiddleName, user.PhoneNumber, positions, [], []);
 
     /// <summary>
@@ -152,5 +153,5 @@ public sealed class OrganizationBoundaryTests : IClassFixture<PostgresDatabase>,
     /// </summary>
     /// <param name="code">The code.</param>
     /// <returns>The data.</returns>
-    private SaveUnitCommand Unit(string code) => new(code, _world.A.Name, null, _world.OrganizationType.Id, null, 0, IsActive: true);
+    private UnitFormDto Unit(string code) => new(code, _world.A.Name, null, _world.OrganizationType.Id, null, 0, IsActive: true);
 }

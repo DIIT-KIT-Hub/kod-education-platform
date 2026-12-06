@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Documents.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -25,7 +26,7 @@ internal sealed class GetDocumentEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The document or the problem.</returns>
-    private static async Task<Results<Ok<DocumentDetails>, ProblemHttpResult>> HandleAsync(Guid id, IRequestHandler<GetDocumentQuery, Result<DocumentDetails>> handler, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<DocumentDetailsDto>, ProblemHttpResult>> HandleAsync(Guid id, IRequestHandler<GetDocumentQuery, Result<DocumentDetailsDto>> handler, CancellationToken cancellationToken)
         => (await handler.HandleAsync(new GetDocumentQuery(id), cancellationToken)).ToOk();
 
     /// <summary>
@@ -35,9 +36,9 @@ internal sealed class GetDocumentEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The signatures.</returns>
-    private static async Task<Results<Ok<IReadOnlyList<DocumentSignatureItem>>, ProblemHttpResult>> SignaturesAsync(
+    private static async Task<Results<Ok<IReadOnlyList<DocumentSignatureItemDto>>, ProblemHttpResult>> SignaturesAsync(
         Guid id,
-        IRequestHandler<GetDocumentQuery, Result<DocumentDetails>> handler,
+        IRequestHandler<GetDocumentQuery, Result<DocumentDetailsDto>> handler,
         CancellationToken cancellationToken)
     {
         var document = await handler.HandleAsync(new GetDocumentQuery(id), cancellationToken);

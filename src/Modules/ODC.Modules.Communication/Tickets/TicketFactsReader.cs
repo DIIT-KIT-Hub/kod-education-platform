@@ -12,9 +12,9 @@ namespace ODC.Modules.Communication.Tickets;
 internal sealed class TicketFactsReader(MasterDbContext master) : ITicketFacts
 {
     /// <inheritdoc />
-    public async Task<TicketFacts?> TicketAsync(Guid ticketId, Guid actorId, CancellationToken cancellationToken)
+    public async Task<TicketFactsDto?> TicketAsync(Guid ticketId, Guid actorId, CancellationToken cancellationToken)
     {
         var ticket = await master.Tickets.AsNoTracking().FirstOrDefaultAsync(t => t.Id == ticketId, cancellationToken);
-        return ticket is null ? null : new TicketFacts(ticket.Id, ticket.Number, ticket.Subject, ticket.CounterpartsOf(actorId));
+        return ticket is null ? null : new TicketFactsDto(ticket.Id, ticket.Number, ticket.Subject, ticket.CounterpartsOf(actorId));
     }
 }

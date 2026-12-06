@@ -8,14 +8,14 @@ import { ManualContext } from "./manualContext";
 import { AdministratorRoleName, PermissionReference, SystemRoleReference } from "./RoleReference";
 
 /** The permissions of the catalog, two modules. */
-const permissions: Schemas["PermissionDefinition"][] = [
+const permissions: Schemas["PermissionDto"][] = [
     { code: "documents.view", module: "Documents", title: "Перегляд документів", description: "Бачити документи підрозділу" },
     { code: "documents.create", module: "Documents", title: "Створення документів", description: "Реєструвати документи" },
     { code: "chats.use", module: "Chats", title: "Чати", description: "Листуватися" },
 ];
 
 /** The standard roles. */
-const roles: Schemas["SystemRoleDefinition"][] = [
+const roles: Schemas["SystemRoleDto"][] = [
     { code: "system-admin", name: "Системний адміністратор", description: "Усе", permissions: ["administration.all"], isLeadership: false },
     {
         code: "employee",
@@ -32,7 +32,7 @@ const roles: Schemas["SystemRoleDefinition"][] = [
  * @returns The page.
  */
 function renderManual(element: ReactNode) {
-    const titles = new Map(permissions.map((permission) => [permission.code, permission.title ?? ""]));
+    const titles = new Map(permissions.map((permission) => [permission.code, permission.title]));
     return renderPage(
         <ManualContext value={{ permissionTitles: titles, has: (code) => code === "documents.view" }}>{element}</ManualContext>,
     );

@@ -1,3 +1,4 @@
+using ODC.Modules.People.Roles.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -10,4 +11,4 @@ namespace ODC.Modules.People.Roles.Queries.ListRoles;
 /// The search, sorting and paging.
 /// </summary>
 [RequirePermission(Permissions.Roles.Manage)]
-public sealed record ListRolesQuery : PageRequest, IQuery<Result<PagedResult<RoleListItem>>>;
+public sealed record ListRolesQuery : PageRequest, IQuery<Result<PagedResult<RoleListItemDto>>>;

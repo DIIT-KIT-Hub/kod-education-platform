@@ -11,7 +11,7 @@ the root, `.Messaging`, `.Security`, `.Access`, `.Localization`, `.Models`, `.Pa
 | `Security/` | `[RequirePermission]` (an `AuthorizeAttribute` with the policy prefix `perm:`) and `[NoPermission("why")]`: every request type carries one |
 | `Access/` | the permission catalog (`Permissions` with a class per `AppModule`, `PermissionDefinition`): contracts name permissions, the platform checks them |
 | `Localization/` | `Texts` (the lookup of the interface translations: it reads the `odc-i18n:` resources of every loaded assembly) and `Languages`; the catalogs (`src/ODC.Platform/Shared/Localization/en/*.json`) and the culture provider are the platform's |
-| `Models/`, `Paging/`, `Media/` | small records several modules' contracts carry (`UserRef`, `UnitRef`, `UnitOption`, `PositionDto`, …), `PageRequest` / `PagedResult<T>`, `MediaUrls` (the `/media/{id}` addresses) |
+| `Models/`, `Paging/`, `Media/` | small records several modules' contracts carry (`UserRefDto`, `UnitRefDto`, `UnitOptionDto`, `PositionDto`, …), `PageRequest` / `PagedResult<T>`, `MediaUrls` (the `/media/{id}` addresses) |
 
 Rules:
 

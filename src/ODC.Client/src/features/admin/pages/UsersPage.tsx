@@ -3,7 +3,7 @@ import { apiUrl } from "@/shared/api/organization";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Ban, MailQuestion, Timer, Upload, UserPlus, Users } from "lucide-react";
 import { Link } from "react-router";
-import type { SpreadsheetFormat, UserListItem, UserStatusFilter } from "@/shared/api/schema";
+import type { SpreadsheetFormat, UserListItemDto, UserStatusFilter } from "@/shared/api/schema";
 import { userStatusNames } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
@@ -63,7 +63,7 @@ export function UsersPage() {
     const units = useQuery(userUnitsQuery(false));
     const roles = useQuery(userRolesQuery);
 
-    const columns: GridColumn<UserListItem>[] = [
+    const columns: GridColumn<UserListItemDto>[] = [
         {
             key: "name",
             title: t`Користувач`,

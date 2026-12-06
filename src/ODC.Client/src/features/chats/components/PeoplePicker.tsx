@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
 import { useState } from "react";
-import type { UserLookupItem } from "@/shared/api/schema";
+import type { UserLookupItemDto } from "@/shared/api/schema";
 import { Avatar } from "@/shared/ui/Avatar";
 import { Icon } from "@/shared/ui/Icon";
 import { SearchInput } from "@/shared/ui/SearchInput";
@@ -16,9 +16,9 @@ import styles from "./chats.module.css";
  */
 export interface PeoplePickerProps {
     /** The chosen people. */
-    readonly selected: readonly UserLookupItem[];
+    readonly selected: readonly UserLookupItemDto[];
     /** Called with the new choice. */
-    readonly onChange: (selected: readonly UserLookupItem[]) => void;
+    readonly onChange: (selected: readonly UserLookupItemDto[]) => void;
     /** People who cannot be chosen (already in the chat). */
     readonly exclude?: readonly string[];
     /** Chooses one person at a time (the choice replaces the previous one). */
@@ -41,7 +41,7 @@ export function PeoplePicker({ selected, onChange, exclude = [], single }: Peopl
      * Adds or removes a person.
      * @param person The person.
      */
-    function toggle(person: UserLookupItem): void {
+    function toggle(person: UserLookupItemDto): void {
         if (chosen.has(person.id)) {
             onChange(selected.filter((p) => p.id !== person.id));
         } else {

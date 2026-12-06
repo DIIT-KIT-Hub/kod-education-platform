@@ -54,7 +54,7 @@ public sealed class EndpointHelpersTests
     {
         var id = Guid.NewGuid();
 
-        var created = Assert.IsType<Created<CreatedId>>(Result<Guid>.Success(id).ToCreated(static i => $"/api/v1/documents/{i}").Result);
+        var created = Assert.IsType<Created<CreatedIdDto>>(Result<Guid>.Success(id).ToCreated(static i => $"/api/v1/documents/{i}").Result);
 
         Assert.Equal($"/api/v1/documents/{id}", created.Location);
         Assert.Equal(id, created.Value!.Id);

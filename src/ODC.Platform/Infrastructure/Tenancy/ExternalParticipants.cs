@@ -81,7 +81,7 @@ public sealed class ExternalParticipants(
     /// <param name="people">The people found.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The people, guests described.</returns>
-    public async Task<List<UserLookupItem>> DescribeGuestsAsync(List<UserLookupItem> people, CancellationToken cancellationToken)
+    public async Task<List<UserLookupItemDto>> DescribeGuestsAsync(List<UserLookupItemDto> people, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(people);
         var guests = people.Where(static p => string.IsNullOrEmpty(p.Position)).Select(static p => p.Id).ToList();
@@ -98,7 +98,7 @@ public sealed class ExternalParticipants(
                 .ToListAsync(cancellationToken))
             .GroupBy(static m => m.UserId)
             .ToDictionary(static g => g.Key, static g => g.Select(static m => m.OrganizationId).ToList());
-        var result = new List<UserLookupItem>(people.Count);
+        var result = new List<UserLookupItemDto>(people.Count);
         foreach (var person in people)
         {
             result.Add(homes.TryGetValue(person.Id, out var organizations) ? person with { Position = await NamesAsync(organizations, cancellationToken) } : person);
@@ -118,7 +118,7 @@ public sealed class ExternalParticipants(
     /// <param name="exclude">A person to leave out (the one who searches).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The person, or nobody.</returns>
-    public async Task<List<UserLookupItem>> SearchAsync(string? search, string permission, Guid? exclude, CancellationToken cancellationToken)
+    public async Task<List<UserLookupItemDto>> SearchAsync(string? search, string permission, Guid? exclude, CancellationToken cancellationToken)
     {
         if (EmailAddress.Normalize(search?.Trim()) is not { } email)
         {
@@ -144,7 +144,7 @@ public sealed class ExternalParticipants(
 
         return found is null || !await HoldsAsync(found.Id, permission, cancellationToken)
             ? []
-            : [new UserLookupItem(found.Id, found.Name, string.Empty, await NamesAsync(found.Organizations, cancellationToken), found.PhotoId)];
+            : [new UserLookupItemDto(found.Id, found.Name, string.Empty, await NamesAsync(found.Organizations, cancellationToken), found.PhotoId)];
     }
 
     /// <summary>

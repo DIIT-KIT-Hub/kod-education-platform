@@ -6,18 +6,18 @@ using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
-using ODC.Modules.Communication.Chats;
+using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Modules.Communication.Contracts;
-using ODC.Modules.Communication.Media;
-using ODC.Modules.Communication.News;
-using ODC.Modules.Communication.News.Discussion;
-using ODC.Modules.Communication.Tickets;
+using ODC.Modules.Communication.Media.Dtos;
+using ODC.Modules.Communication.News.Discussion.Dtos;
+using ODC.Modules.Communication.News.Dtos;
 using ODC.Modules.Communication.Tickets.Domain;
-using ODC.Modules.Documents;
+using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.Modules.Documents.Domain;
-using ODC.Modules.Notifications;
-using ODC.Modules.People.Structure.Units;
-using ODC.Modules.People.Users;
+using ODC.Modules.Documents.Dtos;
+using ODC.Modules.Notifications.Dtos;
+using ODC.Modules.People.Structure.Units.Dtos;
+using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.Platform.Shared.Domain.Reactions;
@@ -139,7 +139,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         await using var listener = app.LiveConnection(employee);
         var typists = new List<Guid>();
         var first = new TaskCompletionSource<Guid>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var subscription = listener.On<Guid, UserRef>("ChatTyping", (chatId, user) =>
+        using var subscription = listener.On<Guid, UserRefDto>("ChatTyping", (chatId, user) =>
         {
             lock (typists)
             {
@@ -323,27 +323,27 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("PUT", "/api/v1/documents/{id}") => Form(
                 [("Title", Taken), ("Kind", nameof(DocumentKind.Order)), ("OrganizationUnitId", fund.UnitId.ToString()), ("SigningMode", nameof(SigningMode.Parallel)), ("SignerIds", fund.EmployeeId.ToString()), ("Submit", "true")],
                 new UploadedFile("file", "taken.txt", "Захоплений текст"u8.ToArray(), "text/plain")),
-            ("PUT", "/api/v1/documents/{id}/status") => Json(new DocumentStatusRequest(DocumentStatus.Archived)),
-            ("POST", "/api/v1/documents/{id}/rejections") => Json(new RejectionRequest(Taken)),
+            ("PUT", "/api/v1/documents/{id}/status") => Json(new DocumentStatusRequestDto(DocumentStatus.Archived)),
+            ("POST", "/api/v1/documents/{id}/rejections") => Json(new RejectionRequestDto(Taken)),
             ("POST", "/api/v1/documents/{id}/signatures") => Form(
                 [("Format", nameof(SignatureFormat.CAdES)), ("Packaging", nameof(SignaturePackaging.Detached)), ("KeyMedia", nameof(KeyMediaType.File))],
                 new UploadedFile("signature", "taken.p7s", [0x30, 0x03, 0x02, 0x01, 0x00], "application/pkcs7-signature")),
             ("POST", "/api/v1/chats/{id}/messages") => Form([("ClientId", Guid.NewGuid().ToString()), ("Body", $"<p>{Taken}</p>")]),
-            ("PUT", "/api/v1/chats/{id}/messages/{messageId}") => Json(new ChatMessageRequest($"<p>{Taken}</p>")),
-            ("POST", "/api/v1/chats/{id}/members") => Json(new ChatMembersRequest([fund.EmployeeId])),
-            ("POST", "/api/v1/chats/{id}/forward") => Json(new ForwardChatMessagesRequest(fund.ChatId, [fund.MessageId])),
-            ("PUT", "/api/v1/chats/{id}/read") => Json(new ChatReadRequest(1)),
-            ("PUT", "/api/v1/chats/{id}/title") => Json(new ChatTitleRequest(Taken)),
-            ("PUT", "/api/v1/news/{id}") => Json(new NewsRequest(Taken, Taken, $"<p>{Taken}</p>", NewsCategory.News, false, true, false, fund.RootId)),
+            ("PUT", "/api/v1/chats/{id}/messages/{messageId}") => Json(new ChatMessageRequestDto($"<p>{Taken}</p>")),
+            ("POST", "/api/v1/chats/{id}/members") => Json(new ChatMembersRequestDto([fund.EmployeeId])),
+            ("POST", "/api/v1/chats/{id}/forward") => Json(new ForwardChatMessagesRequestDto(fund.ChatId, [fund.MessageId])),
+            ("PUT", "/api/v1/chats/{id}/read") => Json(new ChatReadRequestDto(1)),
+            ("PUT", "/api/v1/chats/{id}/title") => Json(new ChatTitleRequestDto(Taken)),
+            ("PUT", "/api/v1/news/{id}") => Json(new NewsRequestDto(Taken, Taken, $"<p>{Taken}</p>", NewsCategory.News, false, true, false, fund.RootId)),
             ("PUT", "/api/v1/news/{id}/cover") => Form([], new UploadedFile("file", "cover.png", TestFiles.Png(), "image/png")),
-            ("POST", "/api/v1/news/{articleId}/comments") => Json(new CommentRequest(Taken)),
-            ("PUT", "/api/v1/news/{articleId}/comments/{commentId}") => Json(new CommentRequest(Taken)),
-            ("PUT", "/api/v1/organization-units/{id}") => Json(new SaveUnitCommand("FUND-PROJ", Taken, null, fund.UnitTypeId, fund.RootId, 1, true)),
-            ("PUT", "/api/v1/users/{id}") => Json(new SaveUserCommand("taken@odc.local", Taken, Taken, null, null, [new PositionInput(fund.UnitId, fund.RoleId, null, true)], [], [])),
-            ("PUT", "/api/v1/users/{id}/status") => Json(new UserStatusRequest(false)),
-            ("PUT", "/api/v1/tickets/{id}/assignee") => Json(new TicketAssigneeRequest(null)),
-            ("PUT", "/api/v1/tickets/{id}/status") => Json(new TicketStatusRequest(TicketStatus.Closed)),
-            ("PUT", "/api/v1/tickets/{id}/classification") => Json(new TicketClassificationRequest(TicketCategory.Other, TicketPriority.Low)),
+            ("POST", "/api/v1/news/{articleId}/comments") => Json(new CommentRequestDto(Taken)),
+            ("PUT", "/api/v1/news/{articleId}/comments/{commentId}") => Json(new CommentRequestDto(Taken)),
+            ("PUT", "/api/v1/organization-units/{id}") => Json(new UnitFormDto("FUND-PROJ", Taken, null, fund.UnitTypeId, fund.RootId, 1, true)),
+            ("PUT", "/api/v1/users/{id}") => Json(new UserFormDto("taken@odc.local", Taken, Taken, null, null, [new PositionInputDto(fund.UnitId, fund.RoleId, null, true)], [], [])),
+            ("PUT", "/api/v1/users/{id}/status") => Json(new UserStatusRequestDto(false)),
+            ("PUT", "/api/v1/tickets/{id}/assignee") => Json(new TicketAssigneeRequestDto(null)),
+            ("PUT", "/api/v1/tickets/{id}/status") => Json(new TicketStatusRequestDto(TicketStatus.Closed)),
+            ("PUT", "/api/v1/tickets/{id}/classification") => Json(new TicketClassificationRequestDto(TicketCategory.Other, TicketPriority.Low)),
             ("POST", "/api/v1/tickets/{id}/messages") => Form([("Body", Taken)]),
             _ => null,
         };
@@ -428,7 +428,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         using var admin = await app.Accounts.AdminAsync();
         var employeeId = employee.Context!.User!.Id;
         var document = await DocumentRegistry.SubmitAsync(head, SecretDocument, SecretDocument, employeeId);
-        var chat = await head.PostAsync<ChatIdResponse>("/api/v1/chats/direct", new OpenDirectChatRequest(employeeId));
+        var chat = await head.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(employeeId));
         using var sent = await head.SendFormAsync(HttpMethod.Post, $"/api/v1/chats/{chat.Id}/messages", [("ClientId", Guid.NewGuid().ToString()), ("Body", $"<p>{SecretMessage}</p>")]);
         var message = await ApiClient.ReadAsync<ChatMessageDto>(sent);
 
@@ -441,17 +441,17 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
 
         using var uploaded = await admin.SendFormAsync(HttpMethod.Post, "/o/FUND/api/v1/media", [], new UploadedFile("file", "photo.png", TestFiles.Png(), "image/png"));
         var image = await ApiClient.ReadAsync<MediaDto>(uploaded);
-        var article = await admin.PostAsync<CreatedId>(
+        var article = await admin.PostAsync<CreatedIdDto>(
             "/o/FUND/api/v1/news",
-            new NewsRequest(SecretArticle, SecretArticle, $"<p>{SecretArticle}</p><p><img src=\"{image.Url}\"></p>", NewsCategory.News, false, true, false, root));
+            new NewsRequestDto(SecretArticle, SecretArticle, $"<p>{SecretArticle}</p><p><img src=\"{image.Url}\"></p>", NewsCategory.News, false, true, false, root));
         var slug = (await admin.GetAsync<NewsArticleDto>($"/o/FUND/api/v1/news/{article.Id}")).Slug;
-        var comment = await head.PostAsync<CreatedId>($"/api/v1/news/{article.Id}/comments", new CommentRequest("Дякуємо!"));
+        var comment = await head.PostAsync<CreatedIdDto>($"/api/v1/news/{article.Id}/comments", new CommentRequestDto("Дякуємо!"));
 
         using var submitted = await employee.SendFormAsync(
             HttpMethod.Post,
             "/api/v1/tickets",
             [("Category", nameof(TicketCategory.Access)), ("Priority", nameof(TicketPriority.Normal)), ("Subject", "Доступ до кошторису"), ("Description", SecretDocument)]);
-        var ticket = (await ApiClient.ReadAsync<TicketIdResponse>(submitted)).Id;
+        var ticket = (await ApiClient.ReadAsync<TicketIdResponseDto>(submitted)).Id;
 
         return new FundWork(
             document,

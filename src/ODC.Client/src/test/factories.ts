@@ -16,7 +16,7 @@ export const allPermissions: readonly string[] = Object.values(Permissions);
  * @param overrides Changed fields (e.g. fewer permissions).
  * @returns The user of the auth context.
  */
-export function makeUser(overrides: Partial<Schemas["CurrentUserResponse"]> = {}): Schemas["CurrentUserResponse"] {
+export function makeUser(overrides: Partial<Schemas["CurrentUserResponseDto"]> = {}): Schemas["CurrentUserResponseDto"] {
     return {
         id: "00000000-0000-7000-8000-000000000001",
         email: "admin@odc.local",
@@ -34,7 +34,10 @@ export function makeUser(overrides: Partial<Schemas["CurrentUserResponse"]> = {}
  * @param language The interface language.
  * @returns The context.
  */
-export function makeAuthContext(user: Schemas["CurrentUserResponse"] | null = makeUser(), language = "uk"): Schemas["AuthContextResponse"] {
+export function makeAuthContext(
+    user: Schemas["CurrentUserResponseDto"] | null = makeUser(),
+    language = "uk",
+): Schemas["AuthContextResponseDto"] {
     const organization = makeOrganization();
     return {
         language,
@@ -50,7 +53,7 @@ export function makeAuthContext(user: Schemas["CurrentUserResponse"] | null = ma
  * @param overrides Changed fields.
  * @returns The organization.
  */
-export function makeOrganization(overrides: Partial<Schemas["OrganizationSummary"]> = {}): Schemas["OrganizationSummary"] {
+export function makeOrganization(overrides: Partial<Schemas["OrganizationSummaryDto"]> = {}): Schemas["OrganizationSummaryDto"] {
     return {
         id: "00000000-0000-7000-8000-0000000000f1",
         code: "ORG",
@@ -66,7 +69,7 @@ export function makeOrganization(overrides: Partial<Schemas["OrganizationSummary
  * @param overrides Changed fields.
  * @returns The reference.
  */
-export function makeUserRef(overrides: Partial<Schemas["UserRef"]> = {}): Schemas["UserRef"] {
+export function makeUserRef(overrides: Partial<Schemas["UserRefDto"]> = {}): Schemas["UserRefDto"] {
     return { id: "00000000-0000-7000-8000-000000000002", fullName: "Коваленко Марія Андріївна", photoId: null, ...overrides };
 }
 

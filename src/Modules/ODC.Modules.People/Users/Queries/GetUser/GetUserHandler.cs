@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
@@ -30,10 +31,10 @@ internal sealed class GetUserHandler(
     ICurrentUser currentUser,
     IPermissionResolver permissions,
     IAccessScope accessScope,
-    TimeProvider timeProvider) : IRequestHandler<GetUserQuery, Result<UserDetails>>
+    TimeProvider timeProvider) : IRequestHandler<GetUserQuery, Result<UserDetailsDto>>
 {
     /// <inheritdoc />
-    public async Task<Result<UserDetails>> HandleAsync(GetUserQuery request, CancellationToken cancellationToken)
+    public async Task<Result<UserDetailsDto>> HandleAsync(GetUserQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var id = request.Id;
@@ -54,7 +55,7 @@ internal sealed class GetUserHandler(
         var units = positions.Select(static p => p.UnitId).ToList();
         var withinHierarchy = id == currentUser.Id || effective.All(currentUser.Has);
 
-        return new UserDetails(
+        return new UserDetailsDto(
             user.Id,
             user.Email!,
             user.LastName,
@@ -75,7 +76,7 @@ internal sealed class GetUserHandler(
                     return new UserPositionDto(
                         p.UnitId,
                         p.UnitName,
-                        new UnitRef(owner, hierarchy.Names.GetValueOrDefault(owner, string.Empty)),
+                        new UnitRefDto(owner, hierarchy.Names.GetValueOrDefault(owner, string.Empty)),
                         p.RoleId,
                         StoredText.Display(p.RoleName) ?? p.RoleName,
                         p.Title,

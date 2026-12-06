@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.Tickets.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -29,9 +30,9 @@ internal sealed class ListTicketsEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The page.</returns>
-    private static async Task<Ok<PagedResult<TicketListItem>>> MineAsync(
+    private static async Task<Ok<PagedResult<TicketListItemDto>>> MineAsync(
         [AsParameters] ListMyTicketsQuery query,
-        IRequestHandler<ListMyTicketsQuery, PagedResult<TicketListItem>> handler,
+        IRequestHandler<ListMyTicketsQuery, PagedResult<TicketListItemDto>> handler,
         CancellationToken cancellationToken)
         => TypedResults.Ok(await handler.HandleAsync(query, cancellationToken));
 
@@ -42,9 +43,9 @@ internal sealed class ListTicketsEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The page.</returns>
-    private static async Task<Results<Ok<PagedResult<TicketListItem>>, ProblemHttpResult>> AllAsync(
+    private static async Task<Results<Ok<PagedResult<TicketListItemDto>>, ProblemHttpResult>> AllAsync(
         [AsParameters] ListAllTicketsQuery query,
-        IRequestHandler<ListAllTicketsQuery, Result<PagedResult<TicketListItem>>> handler,
+        IRequestHandler<ListAllTicketsQuery, Result<PagedResult<TicketListItemDto>>> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(query, cancellationToken)).ToOk();
 
@@ -54,8 +55,8 @@ internal sealed class ListTicketsEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The people.</returns>
-    private static async Task<Results<Ok<IReadOnlyList<UserRef>>, ProblemHttpResult>> HandlersAsync(
-        IRequestHandler<ListTicketHandlersQuery, Result<IReadOnlyList<UserRef>>> handler,
+    private static async Task<Results<Ok<IReadOnlyList<UserRefDto>>, ProblemHttpResult>> HandlersAsync(
+        IRequestHandler<ListTicketHandlersQuery, Result<IReadOnlyList<UserRefDto>>> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(new ListTicketHandlersQuery(), cancellationToken)).ToOk();
 }

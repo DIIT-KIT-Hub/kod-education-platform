@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Contracts;
 using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Dtos;
+using ODC.Modules.Documents.Home.Dtos;
 using ODC.Modules.Documents.Persistence;
 using ODC.Modules.Documents.Queries.ListDocuments;
 using ODC.Platform.Infrastructure.Persistence;
@@ -24,13 +26,13 @@ namespace ODC.Modules.Documents.Home.Queries.GetDashboard;
 internal sealed class GetDashboardHandler(
     IAcrossOrganizations across,
     ICurrentUser currentUser,
-    IRequestHandler<ListNewsQuery, Result<PagedResult<NewsListItem>>> news,
-    TimeProvider timeProvider) : IRequestHandler<GetDashboardQuery, DashboardSummary>
+    IRequestHandler<ListNewsQuery, Result<PagedResult<NewsListItemDto>>> news,
+    TimeProvider timeProvider) : IRequestHandler<GetDashboardQuery, DashboardSummaryDto>
 {
     /// <inheritdoc />
-    public async Task<DashboardSummary> HandleAsync(GetDashboardQuery request, CancellationToken cancellationToken)
+    public async Task<DashboardSummaryDto> HandleAsync(GetDashboardQuery request, CancellationToken cancellationToken)
     {
-        var awaiting = new List<DashboardDocument>();
+        var awaiting = new List<DashboardDocumentDto>();
         int awaitingCount = 0, drafts = 0, inSigning = 0, signedThisMonth = 0;
 
         if (currentUser.Id is { } me && currentUser.Has(Permissions.Documents.View))
@@ -42,7 +44,7 @@ internal sealed class GetDashboardHandler(
                 me,
                 async services =>
                 {
-                    var documents = services.GetRequiredService<IRequestHandler<ListDocumentsQuery, Result<PagedResult<DocumentListItem>>>>();
+                    var documents = services.GetRequiredService<IRequestHandler<ListDocumentsQuery, Result<PagedResult<DocumentListItemDto>>>>();
                     var page = await documents.HandleAsync(new ListDocumentsQuery { Scope = DocumentScope.AwaitingMe, PageSize = 5 }, cancellationToken);
                     var db = services.GetRequiredService<OrganizationDbContext>();
                     var mine = db.Documents.AsNoTracking().Where(d => d.AuthorId == me);
@@ -57,7 +59,7 @@ internal sealed class GetDashboardHandler(
                 cancellationToken);
 
             awaiting.AddRange(parts
-                .SelectMany(static p => p.Value.Awaiting.Select(d => new DashboardDocument(d, p.Organization.Id, p.Organization.Code)))
+                .SelectMany(static p => p.Value.Awaiting.Select(d => new DashboardDocumentDto(d, p.Organization.Id, p.Organization.Code)))
                 .OrderByDescending(static d => d.Document.CreatedAt)
                 .Take(5));
             awaitingCount = parts.Sum(static p => p.Value.AwaitingCount);
@@ -70,7 +72,7 @@ internal sealed class GetDashboardHandler(
             ? await news.HandleAsync(new ListNewsQuery { PageSize = 3 }, cancellationToken)
             : null;
 
-        return new DashboardSummary(
+        return new DashboardSummaryDto(
             awaitingCount,
             drafts,
             inSigning,

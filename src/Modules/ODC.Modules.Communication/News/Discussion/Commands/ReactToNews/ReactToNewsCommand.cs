@@ -1,3 +1,4 @@
+using ODC.Modules.Communication.News.Discussion.Dtos;
 using ODC.Platform.Shared.Domain.Reactions;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Access;
@@ -13,4 +14,4 @@ namespace ODC.Modules.Communication.News.Discussion.Commands.ReactToNews;
 /// <param name="CommentId">The comment, or <see langword="null"/> for the article itself.</param>
 /// <param name="Kind">The reaction.</param>
 [RequirePermission(Permissions.News.View)]
-public sealed record ReactToNewsCommand(Guid ArticleId, Guid? CommentId, ReactionKind Kind) : ICommand<Result<ReactionSummary>>;
+public sealed record ReactToNewsCommand(Guid ArticleId, Guid? CommentId, ReactionKind Kind) : ICommand<Result<ReactionSummaryDto>>;

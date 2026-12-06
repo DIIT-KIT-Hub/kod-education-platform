@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.People.Structure.Units.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Shared.Access;
@@ -46,16 +47,16 @@ internal static class UnitTree
     /// <param name="parentId">The parent, <see langword="null"/> for the top-level organizations.</param>
     /// <param name="includeInactive">Whether inactive units are included.</param>
     /// <returns>The child nodes.</returns>
-    public static List<UnitTreeNode> Build(List<UnitRow> units, Guid? parentId, bool includeInactive)
+    public static List<UnitTreeNodeDto> Build(List<UnitRow> units, Guid? parentId, bool includeInactive)
     {
         var children = units.ToLookup(static u => u.ParentId);
-        List<UnitTreeNode> Nodes(Guid? id) =>
+        List<UnitTreeNodeDto> Nodes(Guid? id) =>
         [
             .. children[id]
                 .Where(u => includeInactive || u.IsActive)
                 .OrderBy(static u => u.SortOrder)
                 .ThenBy(static u => u.Name, StringComparer.CurrentCulture)
-                .Select(u => new UnitTreeNode(u.Id, u.Code, u.Name, u.ShortName, u.Type, u.IsActive, u.StaffCount, Nodes(u.Id))),
+                .Select(u => new UnitTreeNodeDto(u.Id, u.Code, u.Name, u.ShortName, u.Type, u.IsActive, u.StaffCount, Nodes(u.Id))),
         ];
 
         return Nodes(parentId);
@@ -99,7 +100,7 @@ internal static class UnitTree
     /// <param name="unit">The new data.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>An error or <see langword="null"/>.</returns>
-    public static async Task<Error?> ValidateAsync(OrganizationDbContext db, Catalog catalog, Guid? id, SaveUnitCommand unit, CancellationToken cancellationToken)
+    public static async Task<Error?> ValidateAsync(OrganizationDbContext db, Catalog catalog, Guid? id, UnitFormDto unit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         var code = unit.Code?.Trim().ToUpperInvariant() ?? string.Empty;
@@ -145,7 +146,7 @@ internal static class UnitTree
         string Code,
         string Name,
         string? ShortName,
-        UnitTypeRef Type,
+        UnitTypeRefDto Type,
         bool IsActive,
         int SortOrder,
         int StaffCount);

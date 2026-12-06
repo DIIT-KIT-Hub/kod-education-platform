@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
@@ -33,7 +34,7 @@ internal sealed class ImportUsersHandler(
     IAccessScope accessScope,
     IUserSpreadsheet spreadsheet,
     UserDirectory directory,
-    IAuditLogger audit) : IRequestHandler<ImportUsersCommand, Result<UserImportReport>>
+    IAuditLogger audit) : IRequestHandler<ImportUsersCommand, Result<UserImportReportDto>>
 {
     /// <summary>
     /// Accepted values of the «Статус» column meaning a blocked account.
@@ -41,7 +42,7 @@ internal sealed class ImportUsersHandler(
     private static readonly string[] BlockedStatuses = ["заблокований", "заблоковано", "blocked", "inactive", "0", "ні", "no"];
 
     /// <inheritdoc />
-    public async Task<Result<UserImportReport>> HandleAsync(ImportUsersCommand request, CancellationToken cancellationToken)
+    public async Task<Result<UserImportReportDto>> HandleAsync(ImportUsersCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var file = request.File;
@@ -74,7 +75,7 @@ internal sealed class ImportUsersHandler(
         var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.Import, cancellationToken);
         var units = await organization.OrganizationUnits.AsNoTracking().Select(static u => new { u.Id, u.Code }).ToDictionaryAsync(static u => u.Code, static u => u.Id, StringComparer.OrdinalIgnoreCase, cancellationToken);
         var roles = await db.Roles.AsNoTracking().Include(static r => r.Permissions).ToDictionaryAsync(static r => r.Code, StringComparer.OrdinalIgnoreCase, cancellationToken);
-        var errors = new List<ImportRowError>();
+        var errors = new List<ImportRowErrorDto>();
         var plans = new List<UserImportPlan>();
 
         foreach (var group in rows.GroupBy(static r => r.Email.Trim().ToLowerInvariant()))
@@ -83,45 +84,45 @@ internal sealed class ImportUsersHandler(
             var email = EmailAddress.Normalize(first.Email);
             if (email is null)
             {
-                errors.Add(new ImportRowError(first.RowNumber, first.Email, Texts.T("Некоректна електронна пошта.")));
+                errors.Add(new ImportRowErrorDto(first.RowNumber, first.Email, Texts.T("Некоректна електронна пошта.")));
                 continue;
             }
 
             if (string.IsNullOrWhiteSpace(first.LastName) || string.IsNullOrWhiteSpace(first.FirstName))
             {
-                errors.Add(new ImportRowError(first.RowNumber, email, Texts.T("Прізвище та ім'я є обов'язковими.")));
+                errors.Add(new ImportRowErrorDto(first.RowNumber, email, Texts.T("Прізвище та ім'я є обов'язковими.")));
                 continue;
             }
 
-            var positions = new List<PositionInput>();
+            var positions = new List<PositionInputDto>();
             var positionRows = group.Where(static r => !string.IsNullOrWhiteSpace(r.UnitCode) || !string.IsNullOrWhiteSpace(r.RoleCode)).ToList();
             foreach (var row in positionRows)
             {
                 if (!units.TryGetValue(row.UnitCode?.Trim() ?? string.Empty, out var unitId))
                 {
-                    errors.Add(new ImportRowError(row.RowNumber, email, Texts.T("Підрозділ із кодом «{0}» не знайдено.", row.UnitCode)));
+                    errors.Add(new ImportRowErrorDto(row.RowNumber, email, Texts.T("Підрозділ із кодом «{0}» не знайдено.", row.UnitCode)));
                     continue;
                 }
 
                 if (!scope.Contains(unitId))
                 {
-                    errors.Add(new ImportRowError(row.RowNumber, email, Texts.T("Підрозділ «{0}» належить організації, якою Ви не керуєте: імпорт призначає посади лише у Ваших організаціях.", row.UnitCode)));
+                    errors.Add(new ImportRowErrorDto(row.RowNumber, email, Texts.T("Підрозділ «{0}» належить організації, якою Ви не керуєте: імпорт призначає посади лише у Ваших організаціях.", row.UnitCode)));
                     continue;
                 }
 
                 if (!roles.TryGetValue(row.RoleCode?.Trim() ?? string.Empty, out var role))
                 {
-                    errors.Add(new ImportRowError(row.RowNumber, email, Texts.T("Роль із кодом «{0}» не знайдено.", row.RoleCode)));
+                    errors.Add(new ImportRowErrorDto(row.RowNumber, email, Texts.T("Роль із кодом «{0}» не знайдено.", row.RoleCode)));
                     continue;
                 }
 
                 if (!directory.CanAssign(role))
                 {
-                    errors.Add(new ImportRowError(row.RowNumber, email, Texts.T("Ви не можете призначати роль «{0}».", Texts.T(role.Name))));
+                    errors.Add(new ImportRowErrorDto(row.RowNumber, email, Texts.T("Ви не можете призначати роль «{0}».", Texts.T(role.Name))));
                     continue;
                 }
 
-                positions.Add(new PositionInput(unitId, role.Id, row.PositionTitle, positions.Count == 0));
+                positions.Add(new PositionInputDto(unitId, role.Id, row.PositionTitle, positions.Count == 0));
             }
 
             var isActive = !BlockedStatuses.Contains(first.Status?.Trim().ToLowerInvariant());
@@ -145,7 +146,7 @@ internal sealed class ImportUsersHandler(
             {
                 if (!scope.IsCabinetWide && !plan.HasPositionRows)
                 {
-                    errors.Add(new ImportRowError(plan.Row, plan.Email, Texts.T("Вкажіть код підрозділу й код ролі: обліковий запис без посад бачить лише адміністратор усіх організацій.")));
+                    errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T("Вкажіть код підрозділу й код ролі: обліковий запис без посад бачить лише адміністратор усіх організацій.")));
                 }
 
                 continue;
@@ -155,7 +156,7 @@ internal sealed class ImportUsersHandler(
             // the importer's organizations.
             if (!scope.Covers(existingUnits.GetValueOrDefault(user.Id) ?? []) || elsewhere.Contains(user.Id))
             {
-                errors.Add(new ImportRowError(plan.Row, plan.Email, Texts.T("Обліковий запис із цією поштою вже існує й має посади в організаціях, якими Ви не керуєте, тому імпорт не може його змінювати.")));
+                errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T("Обліковий запис із цією поштою вже існує й має посади в організаціях, якими Ви не керуєте, тому імпорт не може його змінювати.")));
                 continue;
             }
 
@@ -163,7 +164,7 @@ internal sealed class ImportUsersHandler(
             {
                 if (!plan.IsActive)
                 {
-                    errors.Add(new ImportRowError(plan.Row, plan.Email, Texts.T("Ви не можете заблокувати власний обліковий запис.")));
+                    errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T("Ви не можете заблокувати власний обліковий запис.")));
                 }
 
                 continue;
@@ -172,7 +173,7 @@ internal sealed class ImportUsersHandler(
             // The same hierarchy rule as for manual editing: only accounts whose permissions the importer also has.
             if (permissionsOf[user.Id].Any(p => !currentUser.Has(p)))
             {
-                errors.Add(new ImportRowError(plan.Row, plan.Email, Texts.T("Цей обліковий запис має більше прав, ніж Ви, тому імпорт не може його змінювати.")));
+                errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T("Цей обліковий запис має більше прав, ніж Ви, тому імпорт не може його змінювати.")));
             }
         }
 
@@ -180,12 +181,12 @@ internal sealed class ImportUsersHandler(
         var toUpdate = plans.Count - toCreate;
         if (errors.Count > 0 || request.DryRun)
         {
-            return new UserImportReport(rows.Count, toCreate, toUpdate, Applied: false, [.. errors.OrderBy(static e => e.Row)], 0);
+            return new UserImportReportDto(rows.Count, toCreate, toUpdate, Applied: false, [.. errors.OrderBy(static e => e.Row)], 0);
         }
 
         try
         {
-            var assigned = new List<(User User, IReadOnlyList<PositionInput> Positions)>();
+            var assigned = new List<(User User, IReadOnlyList<PositionInputDto> Positions)>();
             var attempt = 0;
             var invited = await db.InTransactionAsync<List<User>>(
                 async ct =>
@@ -273,7 +274,7 @@ internal sealed class ImportUsersHandler(
                 directory.Invite(user);
             }
 
-            return new UserImportReport(rows.Count, toCreate, toUpdate, Applied: true, [], directory.CanSendEmail ? invited.Count(static u => u.IsActive) : 0);
+            return new UserImportReportDto(rows.Count, toCreate, toUpdate, Applied: true, [], directory.CanSendEmail ? invited.Count(static u => u.IsActive) : 0);
         }
         catch (DomainException exception)
         {

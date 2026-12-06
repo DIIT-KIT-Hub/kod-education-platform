@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ChatPreview } from "@/shared/api/schema";
+import type { ChatPreviewDto } from "@/shared/api/schema";
 import { chatTitle, eventText, isMine, previewText, shortName } from "./display";
 import { makeMessage, maria, me, meRef, olena, petro } from "./testing";
 
@@ -8,7 +8,7 @@ import { makeMessage, maria, me, meRef, olena, petro } from "./testing";
  * @param overrides Changed fields.
  * @returns The preview.
  */
-function preview(overrides: Partial<ChatPreview> = {}): ChatPreview {
+function preview(overrides: Partial<ChatPreviewDto> = {}): ChatPreviewDto {
     return {
         author: maria,
         kind: "Text",

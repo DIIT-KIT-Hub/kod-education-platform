@@ -1,6 +1,7 @@
 using System.Net;
 using ODC.Modules.Identity.Auth.Activation;
-using ODC.Modules.People.Users;
+using ODC.Modules.Identity.Auth.Activation.Dtos;
+using ODC.Modules.People.Users.Dtos;
 
 namespace ODC.IntegrationTests.Modules.Identity;
 
@@ -29,15 +30,15 @@ public sealed class ActivationTests(OdcApplication app)
         await CreateAccountAsync(email);
 
         using var client = app.CreateApiClient();
-        await ApiClient.ExpectAsync(await client.PostAsync("/api/v1/auth/activation", new ActivationStartRequest(email)), HttpStatusCode.OK, HttpStatusCode.NoContent);
+        await ApiClient.ExpectAsync(await client.PostAsync("/api/v1/auth/activation", new ActivationStartRequestDto(email)), HttpStatusCode.OK, HttpStatusCode.NoContent);
         var code = await app.Mailbox.WaitForCodeAsync(email);
         var wrong = code == "000000" ? "111111" : "000000";
 
-        using var refused = await client.PostAsync("/api/v1/auth/activation/code", new ActivationCodeRequest(wrong));
+        using var refused = await client.PostAsync("/api/v1/auth/activation/code", new ActivationCodeRequestDto(wrong));
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         Assert.Equal("activation_invalid", await ApiClient.ProblemCodeAsync(refused));
 
-        using var accepted = await client.PostAsync("/api/v1/auth/activation/code", new ActivationCodeRequest(code));
+        using var accepted = await client.PostAsync("/api/v1/auth/activation/code", new ActivationCodeRequestDto(code));
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
     }
 
@@ -46,8 +47,8 @@ public sealed class ActivationTests(OdcApplication app)
     {
         using var client = app.CreateApiClient();
 
-        using var unknown = await client.PostAsync("/api/v1/auth/activation", new ActivationStartRequest("ghost@odc.local"));
-        using var active = await app.CreateApiClient().PostAsync("/api/v1/auth/activation", new ActivationStartRequest(Demo.Engineer));
+        using var unknown = await client.PostAsync("/api/v1/auth/activation", new ActivationStartRequestDto("ghost@odc.local"));
+        using var active = await app.CreateApiClient().PostAsync("/api/v1/auth/activation", new ActivationStartRequestDto(Demo.Engineer));
 
         Assert.Equal(active.StatusCode, unknown.StatusCode);
         Assert.Equal(
@@ -67,9 +68,9 @@ public sealed class ActivationTests(OdcApplication app)
         using var none = await client.GetAsync("/api/v1/auth/activation");
         Assert.Equal("no_activation", await ApiClient.ProblemCodeAsync(none));
 
-        var started = await client.PostAsync<ActivationStatusResponse>("/api/v1/auth/activation", new ActivationStartRequest(email));
+        var started = await client.PostAsync<ActivationStatusResponseDto>("/api/v1/auth/activation", new ActivationStartRequestDto(email));
         await app.Mailbox.WaitForCodeAsync(email);
-        var status = await client.GetAsync<ActivationStatusResponse>("/api/v1/auth/activation");
+        var status = await client.GetAsync<ActivationStatusResponseDto>("/api/v1/auth/activation");
 
         Assert.Equal((ActivationStage.Code, email), (started.Stage, started.Email));
         Assert.Equal((ActivationStage.Code, email), (status.Stage, status.Email));
@@ -77,7 +78,7 @@ public sealed class ActivationTests(OdcApplication app)
         await ApiClient.ExpectAsync(await client.DeleteAsync("/api/v1/auth/activation"), HttpStatusCode.NoContent);
         using var gone = await client.GetAsync("/api/v1/auth/activation");
         Assert.Equal("no_activation", await ApiClient.ProblemCodeAsync(gone));
-        using var invalid = await client.PostAsync("/api/v1/auth/activation", new ActivationStartRequest("not an address"));
+        using var invalid = await client.PostAsync("/api/v1/auth/activation", new ActivationStartRequestDto("not an address"));
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
     }
 
@@ -89,7 +90,7 @@ public sealed class ActivationTests(OdcApplication app)
         const string email = "activation.nowhere@odc.local";
         using (var admin = await app.Accounts.AdminAsync())
         {
-            await admin.PostAsync<UserIdResponse>("/api/v1/users", new SaveUserCommand(email, "Без", "Посади", null, null, [], [], []));
+            await admin.PostAsync<UserIdResponseDto>("/api/v1/users", new UserFormDto(email, "Без", "Посади", null, null, [], [], []));
         }
 
         await app.Mailbox.WaitForAsync(email);

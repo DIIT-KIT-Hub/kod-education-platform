@@ -21,15 +21,15 @@ public sealed record CatalogUnitType(Guid Id, string Code, string Name, string I
     /// <param name="types">The catalog.</param>
     /// <param name="typeId">The type.</param>
     /// <returns>The reference.</returns>
-    public static UnitTypeRef RefOf(IReadOnlyDictionary<Guid, CatalogUnitType> types, Guid typeId)
+    public static UnitTypeRefDto RefOf(IReadOnlyDictionary<Guid, CatalogUnitType> types, Guid typeId)
     {
         ArgumentNullException.ThrowIfNull(types);
-        return types.TryGetValue(typeId, out var type) ? type.ToRef() : new UnitTypeRef(typeId, string.Empty, UnitType.DefaultIcon, IsOrganization: false);
+        return types.TryGetValue(typeId, out var type) ? type.ToRef() : new UnitTypeRefDto(typeId, string.Empty, UnitType.DefaultIcon, IsOrganization: false);
     }
 
     /// <summary>
     /// The reference shown with a unit (the name translated).
     /// </summary>
     /// <returns>The reference.</returns>
-    public UnitTypeRef ToRef() => new(Id, StoredText.Display(Name) ?? Name, Icon, IsOrganization);
+    public UnitTypeRefDto ToRef() => new(Id, StoredText.Display(Name) ?? Name, Icon, IsOrganization);
 }

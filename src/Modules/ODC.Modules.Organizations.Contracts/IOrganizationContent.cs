@@ -12,5 +12,5 @@ public interface IOrganizationContent
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The counts, one per kind (<see cref="ContentKinds"/>).</returns>
-    Task<IReadOnlyList<ContentCount>> CountAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<ContentCountDto>> CountAsync(CancellationToken cancellationToken);
 }

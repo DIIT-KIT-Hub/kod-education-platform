@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Identity;
 using ODC.Platform.Infrastructure.Tenancy;
@@ -35,7 +36,7 @@ public static class GetAuthContext
         /// <param name="workplaces">The organizations of people.</param>
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>The context.</returns>
-        private static async Task<Ok<AuthContextResponse>> HandleAsync(
+        private static async Task<Ok<AuthContextResponseDto>> HandleAsync(
             HttpContext context,
             IAntiforgery antiforgery,
             OrganizationContext organization,
@@ -44,7 +45,7 @@ public static class GetAuthContext
         {
             var principal = context.User;
             var user = principal.UserId is { } id
-                ? new CurrentUserResponse(
+                ? new CurrentUserResponseDto(
                     id,
                     principal.FindFirstValue(AppClaimTypes.Email) ?? string.Empty,
                     principal.FullName,
@@ -53,7 +54,7 @@ public static class GetAuthContext
                     [.. principal.FindAll(AppClaimTypes.Permission).Select(static c => c.Value)])
                 : null;
 
-            List<OrganizationSummary> organizations = [];
+            List<OrganizationSummaryDto> organizations = [];
             if (user is not null)
             {
                 var platform = principal.HasPermission(Permissions.Administration.AllOrganizations);
@@ -64,7 +65,7 @@ public static class GetAuthContext
             }
 
             var current = user is not null && organization.Current is { } chosen ? Summary(chosen, organization.Access) : null;
-            return TypedResults.Ok(new AuthContextResponse(
+            return TypedResults.Ok(new AuthContextResponseDto(
                 Languages.Current,
                 antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty,
                 user,
@@ -78,7 +79,7 @@ public static class GetAuthContext
         /// <param name="organization">The organization.</param>
         /// <param name="access">Why the user may act there.</param>
         /// <returns>The summary.</returns>
-        private static OrganizationSummary Summary(ODC.Platform.Shared.Domain.Tenancy.Organization organization, OrganizationAccess access)
+        private static OrganizationSummaryDto Summary(ODC.Platform.Shared.Domain.Tenancy.Organization organization, OrganizationAccess access)
             => new(organization.Id, organization.Code, organization.Name, organization.ShortName, access);
     }
 }

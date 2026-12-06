@@ -51,7 +51,7 @@ afterEach(() => {
 });
 
 /** No action allowed. */
-const noActions: Schemas["DocumentActions"] = {
+const noActions: Schemas["DocumentActionsDto"] = {
     canEdit: false,
     canSubmit: false,
     canWithdraw: false,
@@ -66,7 +66,7 @@ const noActions: Schemas["DocumentActions"] = {
  * @param overrides Changed fields.
  * @returns The signature.
  */
-function makeSignature(overrides: Partial<Schemas["DocumentSignatureItem"]> = {}): Schemas["DocumentSignatureItem"] {
+function makeSignature(overrides: Partial<Schemas["DocumentSignatureItemDto"]> = {}): Schemas["DocumentSignatureItemDto"] {
     return {
         id: "sig-1",
         userId: "user-2",
@@ -97,7 +97,7 @@ function makeSignature(overrides: Partial<Schemas["DocumentSignatureItem"]> = {}
  * @param overrides Changed fields.
  * @returns The signer.
  */
-function makeSigner(overrides: Partial<Schemas["DocumentSignerItem"]> = {}): Schemas["DocumentSignerItem"] {
+function makeSigner(overrides: Partial<Schemas["DocumentSignerItemDto"]> = {}): Schemas["DocumentSignerItemDto"] {
     return {
         userId: "user-2",
         fullName: "Коваленко Марія Андріївна",
@@ -116,7 +116,7 @@ function makeSigner(overrides: Partial<Schemas["DocumentSignerItem"]> = {}): Sch
  * @param overrides Changed fields.
  * @returns The document.
  */
-function makeDocument(overrides: Partial<Schemas["DocumentDetails"]> = {}): Schemas["DocumentDetails"] {
+function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): Schemas["DocumentDetailsDto"] {
     return {
         id: "doc-1",
         registrationNumber: "2026/0001",
@@ -145,7 +145,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetails"]> = {}): Sche
  * @param document The document (or a function answering every load).
  * @returns The recorded calls.
  */
-function mockDocument(document: Schemas["DocumentDetails"]) {
+function mockDocument(document: Schemas["DocumentDetailsDto"]) {
     return mockApi("get", "/api/v1/documents/{id}", document);
 }
 

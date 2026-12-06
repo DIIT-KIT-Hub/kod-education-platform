@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.News.Discussion.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Reactions;
@@ -27,10 +28,10 @@ internal sealed class ReactToNewsEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The reactions to the article.</returns>
-    private static async Task<Results<Ok<ReactionSummary>, ProblemHttpResult>> ArticleAsync(
+    private static async Task<Results<Ok<ReactionSummaryDto>, ProblemHttpResult>> ArticleAsync(
         Guid articleId,
         ReactionKind kind,
-        IRequestHandler<ReactToNewsCommand, Result<ReactionSummary>> handler,
+        IRequestHandler<ReactToNewsCommand, Result<ReactionSummaryDto>> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(new ReactToNewsCommand(articleId, null, kind), cancellationToken)).ToOk();
 
@@ -43,11 +44,11 @@ internal sealed class ReactToNewsEndpoint : IEndpoint
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The reactions to the comment.</returns>
-    private static async Task<Results<Ok<ReactionSummary>, ProblemHttpResult>> CommentAsync(
+    private static async Task<Results<Ok<ReactionSummaryDto>, ProblemHttpResult>> CommentAsync(
         Guid articleId,
         Guid commentId,
         ReactionKind kind,
-        IRequestHandler<ReactToNewsCommand, Result<ReactionSummary>> handler,
+        IRequestHandler<ReactToNewsCommand, Result<ReactionSummaryDto>> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(new ReactToNewsCommand(articleId, commentId, kind), cancellationToken)).ToOk();
 }

@@ -1,3 +1,4 @@
+using ODC.Modules.Identity.Auth.Activation.Dtos;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Localization;
 
@@ -44,7 +45,7 @@ internal static class ActivationApi
     /// </summary>
     /// <param name="status">The state.</param>
     /// <returns>The response.</returns>
-    public static ActivationStatusResponse ToResponse(ActivationStatus status) => new(status.Stage, status.Email, status.ResendAfterSeconds);
+    public static ActivationStatusResponseDto ToResponse(ActivationStatus status) => new(status.Stage, status.Email, status.ResendAfterSeconds);
 
     /// <summary>
     /// Reads the activation of this browser.

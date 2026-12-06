@@ -15,7 +15,7 @@ namespace ODC.Modules.Documents;
 internal sealed class DocumentFacts(OrganizationDbContext db) : IDocumentFacts, IOrganizationContent
 {
     /// <inheritdoc />
-    public async Task<DocumentSigningFacts?> SigningAsync(Guid documentId, CancellationToken cancellationToken)
+    public async Task<DocumentSigningFactsDto?> SigningAsync(Guid documentId, CancellationToken cancellationToken)
     {
         var document = await db.Documents.AsNoTracking().Include(static d => d.Signers).FirstOrDefaultAsync(d => d.Id == documentId, cancellationToken);
         if (document is null)
@@ -34,16 +34,16 @@ internal sealed class DocumentFacts(OrganizationDbContext db) : IDocumentFacts, 
         var rejection = document.Status == DocumentStatus.Rejected
             ? document.Signers.Where(static s => s.Status == SignerStatus.Rejected).MaxBy(static s => s.DecidedAt)?.Comment
             : null;
-        return new DocumentSigningFacts(document.Id, document.RegistrationNumber, document.Title, document.Description, stage, document.AuthorId, awaiting, document.SubmittedAt, document.CompletedAt, rejection);
+        return new DocumentSigningFactsDto(document.Id, document.RegistrationNumber, document.Title, document.Description, stage, document.AuthorId, awaiting, document.SubmittedAt, document.CompletedAt, rejection);
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ContentCount>> CountAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ContentCountDto>> CountAsync(CancellationToken cancellationToken)
     {
         var byStatus = await db.Documents.AsNoTracking()
             .GroupBy(static d => d.Status)
             .Select(static g => new { g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
-        return [new ContentCount(ContentKinds.Documents, byStatus.Sum(static s => s.Count), byStatus.ToDictionary(static s => s.Key.ToString(), static s => s.Count))];
+        return [new ContentCountDto(ContentKinds.Documents, byStatus.Sum(static s => s.Count), byStatus.ToDictionary(static s => s.Key.ToString(), static s => s.Count))];
     }
 }

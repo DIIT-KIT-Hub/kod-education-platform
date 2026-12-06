@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.Chats.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel;
@@ -26,7 +27,7 @@ internal sealed class ForwardChatMessagesEndpoint : IEndpoint
     /// <returns>The new messages.</returns>
     private static async Task<Results<Ok<IReadOnlyList<ChatMessageDto>>, ProblemHttpResult>> HandleAsync(
         Guid id,
-        ForwardChatMessagesRequest forward,
+        ForwardChatMessagesRequestDto forward,
         IRequestHandler<ForwardChatMessagesCommand, Result<IReadOnlyList<ChatMessageDto>>> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(new ForwardChatMessagesCommand(id, forward.SourceChatId, forward.MessageIds), cancellationToken)).ToOk();
