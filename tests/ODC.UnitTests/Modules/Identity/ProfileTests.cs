@@ -1,4 +1,9 @@
 using ODC.Modules.Identity.Profile;
+using ODC.Modules.Identity.Profile.Commands.RegenerateRecoveryCodes;
+using ODC.Modules.Identity.Profile.Commands.SetProfilePhoto;
+using ODC.Modules.Identity.Profile.Commands.SignOutEverywhere;
+using ODC.Modules.Identity.Profile.Commands.UpdateProfile;
+using ODC.Modules.Identity.Profile.Queries.GetProfile;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
@@ -46,7 +51,7 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     [Fact]
     public async Task The_profile_shows_the_positions_main_first_the_modules_and_the_permissions()
     {
-        var profile = (await As(_world.HrA).SendAsync(new GetProfile.Query())).Ok();
+        var profile = (await As(_world.HrA).SendAsync(new GetProfileQuery())).Ok();
 
         Assert.Equal(_world.HrA.Email, profile.Email);
         Assert.Equal(2, profile.Positions.Count);
@@ -61,17 +66,17 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     [Fact]
     public async Task Only_an_administrator_whose_scope_covers_all_positions_edits_their_own_names()
     {
-        Assert.False((await As(_world.EmployeeA).SendAsync(new GetProfile.Query())).Ok().CanEditPersonalData);
+        Assert.False((await As(_world.EmployeeA).SendAsync(new GetProfileQuery())).Ok().CanEditPersonalData);
 
         // The HR specialist of A also works in B, where users.manage does not apply.
-        Assert.False((await As(_world.HrA).SendAsync(new GetProfile.Query())).Ok().CanEditPersonalData);
-        Assert.True((await As(_world.Admin).SendAsync(new GetProfile.Query())).Ok().CanEditPersonalData);
+        Assert.False((await As(_world.HrA).SendAsync(new GetProfileQuery())).Ok().CanEditPersonalData);
+        Assert.True((await As(_world.Admin).SendAsync(new GetProfileQuery())).Ok().CanEditPersonalData);
     }
 
     [Fact]
     public async Task Everyone_changes_their_phone()
     {
-        var result = await As(_world.EmployeeA).SendAsync(new UpdateProfile.Command(new ProfileUpdateRequest(null, null, null, null, "+380501112233")));
+        var result = await As(_world.EmployeeA).SendAsync(new UpdateProfileCommand(new ProfileUpdateRequest(null, null, null, null, "+380501112233")));
 
         Assert.True(result.IsSuccess);
         Assert.Equal("+380501112233", Reload(_world.EmployeeA).PhoneNumber);
@@ -83,15 +88,15 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         var employee = As(_world.EmployeeA);
 
-        Assert.Equal(ErrorType.Forbidden, (await employee.SendAsync(new UpdateProfile.Command(new ProfileUpdateRequest("Нове", null, null, null, null)))).Failure());
-        Assert.Equal(ErrorType.Forbidden, (await employee.SendAsync(new UpdateProfile.Command(new ProfileUpdateRequest(null, null, null, "new@example.com", null)))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await employee.SendAsync(new UpdateProfileCommand(new ProfileUpdateRequest("Нове", null, null, null, null)))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await employee.SendAsync(new UpdateProfileCommand(new ProfileUpdateRequest(null, null, null, "new@example.com", null)))).Failure());
     }
 
     [Fact]
     public async Task Sending_the_same_names_changes_nothing_but_the_phone()
     {
         var current = Reload(_world.EmployeeA);
-        var result = await As(_world.EmployeeA).SendAsync(new UpdateProfile.Command(new ProfileUpdateRequest(current.LastName, current.FirstName, current.MiddleName, current.Email!.ToUpperInvariant(), null)));
+        var result = await As(_world.EmployeeA).SendAsync(new UpdateProfileCommand(new ProfileUpdateRequest(current.LastName, current.FirstName, current.MiddleName, current.Email!.ToUpperInvariant(), null)));
 
         Assert.True(result.IsSuccess);
     }
@@ -99,8 +104,8 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     [Fact]
     public async Task An_administrator_changes_their_names_and_e_mail()
     {
-        var withoutCode = await As(_world.Admin).SendAsync(new UpdateProfile.Command(new ProfileUpdateRequest(" Петренко ", "Петро", " ", "Petro@Example.com ", null)));
-        var result = await As(_world.Admin).SendAsync(new UpdateProfile.Command(new ProfileUpdateRequest(" Петренко ", "Петро", " ", "Petro@Example.com ", null, _identity.ValidCode)));
+        var withoutCode = await As(_world.Admin).SendAsync(new UpdateProfileCommand(new ProfileUpdateRequest(" Петренко ", "Петро", " ", "Petro@Example.com ", null)));
+        var result = await As(_world.Admin).SendAsync(new UpdateProfileCommand(new ProfileUpdateRequest(" Петренко ", "Петро", " ", "Petro@Example.com ", null, _identity.ValidCode)));
 
         Assert.Equal(ErrorType.Validation, withoutCode.Failure());
         Assert.True(result.IsSuccess);
@@ -117,8 +122,8 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         var admin = As(_world.Admin);
 
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateProfile.Command(new ProfileUpdateRequest(null, null, null, "not an e-mail", null)))).Failure());
-        Assert.Equal(ErrorType.Conflict, (await admin.SendAsync(new UpdateProfile.Command(new ProfileUpdateRequest(null, null, null, _world.EmployeeB.Email, null)))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateProfileCommand(new ProfileUpdateRequest(null, null, null, "not an e-mail", null)))).Failure());
+        Assert.Equal(ErrorType.Conflict, (await admin.SendAsync(new UpdateProfileCommand(new ProfileUpdateRequest(null, null, null, _world.EmployeeB.Email, null)))).Failure());
     }
 
     [Fact]
@@ -126,7 +131,7 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         _identity.Outcome = Error.Validation("Недопустима пошта.");
 
-        var result = await As(_world.Admin).SendAsync(new UpdateProfile.Command(new ProfileUpdateRequest(null, "Нове", null, null, null)));
+        var result = await As(_world.Admin).SendAsync(new UpdateProfileCommand(new ProfileUpdateRequest(null, "Нове", null, null, null)));
 
         Assert.Equal(ErrorType.Validation, result.Failure());
     }
@@ -134,7 +139,7 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     [Fact]
     public async Task An_empty_first_name_is_refused()
     {
-        var result = await As(_world.Admin).SendAsync(new UpdateProfile.Command(new ProfileUpdateRequest(null, " ", null, null, null)));
+        var result = await As(_world.Admin).SendAsync(new UpdateProfileCommand(new ProfileUpdateRequest(null, " ", null, null, null)));
 
         Assert.Equal(ErrorType.Validation, result.Failure());
     }
@@ -142,14 +147,14 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     [Fact]
     public async Task New_recovery_codes_need_an_enrolled_authenticator_and_its_current_code()
     {
-        Assert.Equal(ErrorType.Validation, (await As(_world.EmployeeA).SendAsync(new RegenerateRecoveryCodes.Command("123456"))).Failure());
+        Assert.Equal(ErrorType.Validation, (await As(_world.EmployeeA).SendAsync(new RegenerateRecoveryCodesCommand("123456"))).Failure());
 
         _world.EmployeeA.TwoFactorEnabled = true;
         _world.Db.SaveChanges();
-        Assert.Equal(ErrorType.Validation, (await As(_world.EmployeeA).SendAsync(new RegenerateRecoveryCodes.Command("000000"))).Failure());
+        Assert.Equal(ErrorType.Validation, (await As(_world.EmployeeA).SendAsync(new RegenerateRecoveryCodesCommand("000000"))).Failure());
         Assert.Contains(AuditActions.SignInFailed, _audit.Actions());
 
-        var codes = (await As(_world.EmployeeA).SendAsync(new RegenerateRecoveryCodes.Command("123456"))).Ok();
+        var codes = (await As(_world.EmployeeA).SendAsync(new RegenerateRecoveryCodesCommand("123456"))).Ok();
         Assert.Equal(2, codes.Count);
         Assert.Contains(AuditActions.RecoveryCodesGenerated, _audit.Actions());
     }
@@ -157,7 +162,7 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     [Fact]
     public async Task Signing_out_elsewhere_ends_the_other_sessions_and_is_audited()
     {
-        Assert.True((await As(_world.EmployeeA).SendAsync(new SignOutEverywhere.Command())).IsSuccess);
+        Assert.True((await As(_world.EmployeeA).SendAsync(new SignOutEverywhereCommand())).IsSuccess);
 
         Assert.Contains($"InvalidateSessions {_world.EmployeeA.Email}", _identity.Calls);
         Assert.Contains(AuditActions.SessionRevoked, _audit.Actions());
@@ -166,8 +171,8 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     [Fact]
     public async Task A_new_photo_replaces_the_previous_one()
     {
-        var first = (await As(_world.EmployeeA).SendAsync(new SetProfilePhoto.Command(Photo(), null))).Ok();
-        var second = (await As(_world.EmployeeA).SendAsync(new SetProfilePhoto.Command(Photo(), new ImageCrop(0.1, 0.1, 0.5, 0.5)))).Ok();
+        var first = (await As(_world.EmployeeA).SendAsync(new SetProfilePhotoCommand(Photo(), null))).Ok();
+        var second = (await As(_world.EmployeeA).SendAsync(new SetProfilePhotoCommand(Photo(), new ImageCrop(0.1, 0.1, 0.5, 0.5)))).Ok();
 
         Assert.NotEqual(first, second);
         Assert.Equal(second, Reload(_world.EmployeeA).PhotoId);
@@ -179,7 +184,7 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     [Fact]
     public async Task A_file_the_image_processor_cannot_read_is_refused()
     {
-        var result = await As(_world.EmployeeA).SendAsync(new SetProfilePhoto.Command(new FileUpload(new MemoryStream([0, 1, 2, 3]), "notes.png", "image/png", 4), null));
+        var result = await As(_world.EmployeeA).SendAsync(new SetProfilePhotoCommand(new FileUpload(new MemoryStream([0, 1, 2, 3]), "notes.png", "image/png", 4), null));
 
         Assert.Equal(ErrorType.Validation, result.Failure());
         Assert.Null(Reload(_world.EmployeeA).PhotoId);

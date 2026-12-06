@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 namespace ODC.Platform.Messaging;
 
 /// <summary>
-/// Short, readable names of request types for logs: <c>SubmitTicket.Command</c> instead of the full nested type name.
+/// Short, readable names of request types for logs: <c>SubmitTicketCommand</c> instead of the full nested type name.
 /// </summary>
 internal static class RequestNames
 {

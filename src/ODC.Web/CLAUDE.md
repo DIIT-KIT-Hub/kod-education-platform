@@ -3,8 +3,9 @@
 The host of the server and the guide to its code. The server is several projects (docs/ARCHITECTURE.md): this one
 (`Program`, hosting, the hub, the composition and the migrations), the shared kernel (`src/ODC.SharedKernel`), the
 platform (`src/ODC.Platform`) and a project per module with its contracts (`src/Modules/ODC.Modules.<Module>`,
-`src/Modules/CLAUDE.md`). The code is organized as **vertical slices** everywhere: every use case is one file with its
-request, its handler and its minimal API endpoint. REST API under `/api/v1`, the SignalR hub, JWT authentication,
+`src/Modules/CLAUDE.md`). The code is organized as **vertical slices** with CQRS everywhere: every use case is a folder
+(`<Feature>/Commands/<UseCase>/` or `<Feature>/Queries/<UseCase>/`) with its request (`<UseCase>Command` /
+`<UseCase>Query`), its handler (`<UseCase>Handler`) and its minimal API endpoint (`<UseCase>Endpoint`), a file each. REST API under `/api/v1`, the SignalR hub, JWT authentication,
 security middleware, images, the signing proxy and trust list, and hosting of the React client (`src/ODC.Client`) at
 `/`. No server-rendered pages. The rules below (slices, domain, persistence) hold in every server project; a namespace
 is the project's assembly name followed by its folders. The host sees no project's internals: it composes the modules
@@ -21,7 +22,7 @@ through their public `IModule` and the platform's public types.
 | `Infrastructure/Persistence/Migrations` | the migrations of both databases (`ModelRules.MigrationsAssembly` names this assembly) |
 | `wwwroot/lib/eusign`, `Native/iit` | the vendored IIT signing library (16 MB, do not edit); the vendor's IIT library for the server-side verification of the national algorithms (the build copies the target platform's to `iit/` next to the app) |
 | **`src/Modules/ODC.Modules.<Module>`** | A module (docs/ARCHITECTURE.md): `<Module>Module.cs` (`IModule`: its services, the implementations of its contracts, its entities in `Data`, its extra endpoints) and its features; its contracts are the project `…<Module>.Contracts`; it references the platform and the contracts it uses (`src/Modules/CLAUDE.md`) |
-| `<Feature>/` of a module | The slices of a feature (`Documents/CreateDocument.cs`, `Communication/Chats/PostChatMessage.cs`, …), its contracts (request/response records with the OpenAPI schema names the client uses), a feature helper ("desk": `DocumentDesk`, `TicketDesk`, `ChatRoom`, `NewsDesk`, `UserDirectory`, …), `Domain/` (the feature's own entities and domain events) and `Persistence/` (their EF Core configurations) |
+| `<Feature>/` of a module | The slices of a feature in `Commands/<UseCase>/` and `Queries/<UseCase>/` (`Documents/Commands/CreateDocument/`, `Communication/Chats/Commands/PostChatMessage/`, …), its contracts (request/response records with the OpenAPI schema names the client uses), a feature helper ("desk": `DocumentDesk`, `TicketDesk`, `ChatRoom`, `NewsDesk`, `UserDirectory`, …), `Domain/` (the feature's own entities and domain events) and `Persistence/` (their EF Core configurations) |
 | `ODC.Modules.Notifications/Reactions/` | Event handlers that turn the events of the other modules into notifications |
 | **`src/ODC.SharedKernel`** | `Entity`, `AuditableEntity`, `Guard`, `DomainException`, `Result`/`Result<T>`/`Error`/`IOutcome`, `IDomainEvent`, `IIntegrationEvent`, the request markers, the permission catalog and attributes, `Texts`, `Languages`, models, paging, `MediaUrls` (`src/ODC.SharedKernel/CLAUDE.md`) |
 | **`src/ODC.Platform`** `Shared/Domain/` | The platform's entities, which the infrastructure and every module use: `Users` (`User : IdentityUser`, `Member` — the organization's copy with `StaffPosition`s), `Access` (`Role`, `SystemRoles`), `Organization` (`OrganizationUnit`, `UnitType`), `Tenancy`, `Media`, `Audit` (`AuditEntry`, `AuditActions`), `Reactions` (`ReactionKind`) |
@@ -35,23 +36,26 @@ through their public `IModule` and the platform's public types.
 ## A slice
 
 ```csharp
-public static class RenameChat                                   // ODC.Modules.Communication/Chats/RenameChat.cs
+// ODC.Modules.Communication/Chats/Commands/RenameChat/ (namespace …Chats.Commands.RenameChat), a file per type:
+public sealed record RenameChatCommand(Guid ChatId, string? Title) : ICommand<Result>;   // RenameChatCommand.cs (public)
+
+internal sealed class RenameChatHandler(ChatRoom room)            // RenameChatHandler.cs: rules, EF Core, Result
+    : IRequestHandler<RenameChatCommand, Result> { … }
+
+internal sealed class RenameChatEndpoint : IEndpoint              // RenameChatEndpoint.cs, found by MapApiEndpoints
 {
-    public sealed record Command(Guid ChatId, string? Title) : ICommand<Result>;  // the request (public)
+    public void Map(IEndpointRouteBuilder api) => ChatRoom.MapChats(api).MapPut("{id:guid}/title", HandleAsync);
 
-    internal sealed class Handler(ChatRoom room)                 // the use case: rules, EF Core, Result
-        : IRequestHandler<Command, Result> { … }
-
-    internal sealed class Endpoint : IEndpoint                    // found by MapApiEndpoints
-    {
-        public void Map(IEndpointRouteBuilder api) => ChatRoom.MapChats(api).MapPut("{id:guid}/title", HandleAsync);
-
-        private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
-            Guid id, ChatTitleRequest body, IRequestHandler<Command, Result> handler, CancellationToken ct)
-            => (await handler.HandleAsync(new Command(id, body.Title), ct)).ToNoContent();
-    }
+    private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
+        Guid id, ChatTitleRequest body, IRequestHandler<RenameChatCommand, Result> handler, CancellationToken ct)
+        => (await handler.HandleAsync(new RenameChatCommand(id, body.Title), ct)).ToNoContent();
 }
 ```
+
+- A command changes something (`ICommand<T>`, under `Commands/`), a query only reads (`IQuery<T>`, under `Queries/`).
+  A slice with several requests of one screen keeps them in one folder (`Queries/ListTickets/`: `ListMyTicketsQuery`,
+  `ListAllTicketsQuery`, `ListTicketHandlersQuery`, their handlers and one endpoint class). Constants a slice needs
+  live on its handler (`AddSignatureHandler.AllowedClockSkew`).
 
 - Endpoints inject the handler interface directly (no dispatcher, no `ISender`): the dependency is visible and checked
   at startup. A handler may call another slice's public request the same way (`ListNews` from the home page, the hub's

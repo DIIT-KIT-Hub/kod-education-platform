@@ -1,0 +1,29 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Platform.Endpoints;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Messaging;
+using ODC.SharedKernel.Models;
+
+namespace ODC.Modules.Communication.Chats.Queries.SearchChatPeople;
+
+/// <summary>
+/// The HTTP side of the slice.
+/// </summary>
+internal sealed class SearchChatPeopleEndpoint : IEndpoint
+{
+    /// <inheritdoc />
+    public void Map(IEndpointRouteBuilder api)
+    {
+        ChatRoom.MapChats(api).MapGet("people", HandleAsync).RequireRateLimiting(ExternalParticipants.SearchLimit);
+    }
+
+    /// <summary>
+    /// Finds people to write to.
+    /// </summary>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <param name="term">The search text.</param>
+    /// <returns>The people.</returns>
+    private static async Task<Ok<IReadOnlyList<UserLookupItem>>> HandleAsync(IRequestHandler<SearchChatPeopleQuery, IReadOnlyList<UserLookupItem>> handler, CancellationToken cancellationToken, string? term = null)
+        => TypedResults.Ok(await handler.HandleAsync(new SearchChatPeopleQuery(term), cancellationToken));
+}

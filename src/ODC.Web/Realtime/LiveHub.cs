@@ -75,7 +75,7 @@ public sealed class LiveHub(IServiceProvider services) : Hub
         }
 
         Context.Items[TypingItem] = now;
-        var members = await services.GetRequiredService<IRequestHandler<GetChatMemberIds.Query, IReadOnlyList<Guid>?>>().HandleAsync(new GetChatMemberIds.Query(chatId), Context.ConnectionAborted);
+        var members = await services.GetRequiredService<IRequestHandler<GetChatMemberIdsQuery, IReadOnlyList<Guid>?>>().HandleAsync(new GetChatMemberIdsQuery(chatId), Context.ConnectionAborted);
         if (members is null)
         {
             return;

@@ -1,0 +1,41 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Messaging;
+using ODC.SharedKernel;
+
+namespace ODC.Modules.People.Roles.Queries.GetRole;
+
+/// <summary>
+/// Reads the role.
+/// </summary>
+/// <param name="db">The database context.</param>
+/// <param name="across">Reads every organization (positions with the role).</param>
+internal sealed class GetRoleHandler(MasterDbContext db, IAcrossOrganizations across) : IRequestHandler<GetRoleQuery, Result<RoleDetails>>
+{
+    /// <inheritdoc />
+    public async Task<Result<RoleDetails>> HandleAsync(GetRoleQuery request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var role = await db.Roles.AsNoTracking().Include(static r => r.Permissions).FirstOrDefaultAsync(r => r.Id == request.Id, cancellationToken);
+        if (role is null)
+        {
+            return RoleRules.NotFound();
+        }
+
+        var users = (await across.EveryAsync(organization => organization.StaffPositions.Where(p => p.RoleId == request.Id).Select(static p => p.UserId).Distinct().ToListAsync(cancellationToken), cancellationToken))
+            .SelectMany(static p => p.Value)
+            .Distinct()
+            .Count();
+        return new RoleDetails(
+            role.Id,
+            role.Code,
+            role.Name,
+            role.Description,
+            role.IsSystem,
+            role.IsAdministrator,
+            role.IsLeadership,
+            [.. role.Permissions.Select(static p => p.ClaimValue!)],
+            users);
+    }
+}

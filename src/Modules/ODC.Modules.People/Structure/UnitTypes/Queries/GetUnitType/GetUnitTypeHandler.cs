@@ -1,0 +1,22 @@
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Messaging;
+using ODC.SharedKernel;
+
+namespace ODC.Modules.People.Structure.UnitTypes.Queries.GetUnitType;
+
+/// <summary>
+/// Reads the type.
+/// </summary>
+/// <param name="db">The database context.</param>
+/// <param name="across">Reads every organization (the units of the type).</param>
+internal sealed class GetUnitTypeHandler(MasterDbContext db, IAcrossOrganizations across) : IRequestHandler<GetUnitTypeQuery, Result<UnitTypeItem>>
+{
+    /// <inheritdoc />
+    public async Task<Result<UnitTypeItem>> HandleAsync(GetUnitTypeQuery request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var type = (await UnitTypeCatalog.ItemsAsync(db, across, request.Id, cancellationToken)).FirstOrDefault();
+        return type is null ? UnitTypeCatalog.NotFound() : type;
+    }
+}

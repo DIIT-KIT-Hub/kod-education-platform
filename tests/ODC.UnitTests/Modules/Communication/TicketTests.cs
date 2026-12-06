@@ -1,10 +1,17 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Contracts;
-using ODC.Modules.Communication.Tickets;
+using ODC.Modules.Communication.Tickets.Commands.AssignTicket;
+using ODC.Modules.Communication.Tickets.Commands.ChangeTicketStatus;
+using ODC.Modules.Communication.Tickets.Commands.ClassifyTicket;
+using ODC.Modules.Communication.Tickets.Commands.CommentOnTicket;
+using ODC.Modules.Communication.Tickets.Commands.SubmitTicket;
 using ODC.Modules.Communication.Tickets.Domain;
 using ODC.Modules.Communication.Tickets.Persistence;
-using ODC.Modules.Notifications;
+using ODC.Modules.Communication.Tickets.Queries.DownloadTicketAttachment;
+using ODC.Modules.Communication.Tickets.Queries.GetTicket;
+using ODC.Modules.Communication.Tickets.Queries.ListTickets;
 using ODC.Modules.Notifications.Domain;
+using ODC.Modules.Notifications.Queries.CountUnreadNotifications;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel;
 
@@ -38,15 +45,15 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         var id = await SubmitAsync();
 
-        Assert.Equal(id, (await _world.As(_world.EmployeeA).SendAsync(new GetTicket.Query(id))).Ok().Id);
-        Assert.True((await _world.As(_world.HelpDeskB).SendAsync(new GetTicket.Query(id))).Ok().CanManage);
-        Assert.True((await _world.As(_world.Admin).SendAsync(new GetTicket.Query(id))).IsSuccess);
-        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.EmployeeB).SendAsync(new GetTicket.Query(id))).Failure());
-        Assert.Equal(ErrorType.Forbidden, (await _world.As(_world.EmployeeA).SendAsync(new ListTickets.AllQuery())).Failure());
+        Assert.Equal(id, (await _world.As(_world.EmployeeA).SendAsync(new GetTicketQuery(id))).Ok().Id);
+        Assert.True((await _world.As(_world.HelpDeskB).SendAsync(new GetTicketQuery(id))).Ok().CanManage);
+        Assert.True((await _world.As(_world.Admin).SendAsync(new GetTicketQuery(id))).IsSuccess);
+        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.EmployeeB).SendAsync(new GetTicketQuery(id))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await _world.As(_world.EmployeeA).SendAsync(new ListAllTicketsQuery())).Failure());
 
-        Assert.Single((await _world.As(_world.EmployeeA).SendAsync(new ListTickets.MineQuery())).Items);
-        Assert.Empty((await _world.As(_world.EmployeeB).SendAsync(new ListTickets.MineQuery())).Items);
-        Assert.Single((await _world.As(_world.HelpDeskB).SendAsync(new ListTickets.AllQuery())).Ok().Items);
+        Assert.Single((await _world.As(_world.EmployeeA).SendAsync(new ListMyTicketsQuery())).Items);
+        Assert.Empty((await _world.As(_world.EmployeeB).SendAsync(new ListMyTicketsQuery())).Items);
+        Assert.Single((await _world.As(_world.HelpDeskB).SendAsync(new ListAllTicketsQuery())).Ok().Items);
     }
 
     [Fact]
@@ -87,9 +94,9 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         var id = await SubmitAsync();
 
-        Assert.True((await _world.As(_world.HelpDeskB).SendAsync(new CommentOnTicket.Command(id, "Перевіряємо", []))).IsSuccess);
+        Assert.True((await _world.As(_world.HelpDeskB).SendAsync(new CommentOnTicketCommand(id, "Перевіряємо", []))).IsSuccess);
 
-        var ticket = (await _world.As(_world.EmployeeA).SendAsync(new GetTicket.Query(id))).Ok();
+        var ticket = (await _world.As(_world.EmployeeA).SendAsync(new GetTicketQuery(id))).Ok();
         Assert.Equal(TicketStatus.InProgress, ticket.Status);
         Assert.Equal(_world.HelpDeskB.Id, ticket.Assignee?.Id);
         Assert.Equal(2, ticket.Messages.Count(static m => m.Kind == TicketMessageKind.Comment));
@@ -101,13 +108,13 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         var id = await SubmitAsync();
         var handler = _world.As(_world.HelpDeskB);
-        await handler.SendAsync(new CommentOnTicket.Command(id, "Виправлено", []));
-        Assert.True((await handler.SendAsync(new ChangeTicketStatus.Command(id, TicketStatus.Resolved))).IsSuccess);
+        await handler.SendAsync(new CommentOnTicketCommand(id, "Виправлено", []));
+        Assert.True((await handler.SendAsync(new ChangeTicketStatusCommand(id, TicketStatus.Resolved))).IsSuccess);
         _world.NotificationEvents.Received.Clear();
 
-        Assert.True((await _world.As(_world.EmployeeA).SendAsync(new CommentOnTicket.Command(id, "Помилка повторюється", []))).IsSuccess);
+        Assert.True((await _world.As(_world.EmployeeA).SendAsync(new CommentOnTicketCommand(id, "Помилка повторюється", []))).IsSuccess);
 
-        Assert.Equal(TicketStatus.InProgress, (await handler.SendAsync(new GetTicket.Query(id))).Ok().Status);
+        Assert.Equal(TicketStatus.InProgress, (await handler.SendAsync(new GetTicketQuery(id))).Ok().Status);
         var told = Assert.Single(_world.NotificationEvents.Received);
         Assert.Equal(_world.HelpDeskB.Id, told.UserId);
     }
@@ -118,13 +125,13 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
         var id = await SubmitAsync();
         var author = _world.As(_world.EmployeeA);
 
-        Assert.Equal(ErrorType.Validation, (await author.SendAsync(new ChangeTicketStatus.Command(id, TicketStatus.Resolved))).Failure());
-        Assert.Equal(ErrorType.Forbidden, (await author.SendAsync(new AssignTicket.Command(id, _world.HelpDeskB.Id))).Failure());
-        Assert.True((await author.SendAsync(new ChangeTicketStatus.Command(id, TicketStatus.Closed))).IsSuccess);
+        Assert.Equal(ErrorType.Validation, (await author.SendAsync(new ChangeTicketStatusCommand(id, TicketStatus.Resolved))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await author.SendAsync(new AssignTicketCommand(id, _world.HelpDeskB.Id))).Failure());
+        Assert.True((await author.SendAsync(new ChangeTicketStatusCommand(id, TicketStatus.Closed))).IsSuccess);
 
-        Assert.Equal(ErrorType.Validation, (await author.SendAsync(new CommentOnTicket.Command(id, "Ще одне", []))).Failure());
-        Assert.Equal(ErrorType.Validation, (await _world.As(_world.HelpDeskB).SendAsync(new CommentOnTicket.Command(id, "Відповідь", []))).Failure());
-        Assert.False((await author.SendAsync(new GetTicket.Query(id))).Ok().CanReply);
+        Assert.Equal(ErrorType.Validation, (await author.SendAsync(new CommentOnTicketCommand(id, "Ще одне", []))).Failure());
+        Assert.Equal(ErrorType.Validation, (await _world.As(_world.HelpDeskB).SendAsync(new CommentOnTicketCommand(id, "Відповідь", []))).Failure());
+        Assert.False((await author.SendAsync(new GetTicketQuery(id))).Ok().CanReply);
     }
 
     [Fact]
@@ -133,11 +140,11 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
         var id = await SubmitAsync();
         var admin = _world.As(_world.Admin);
 
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new AssignTicket.Command(id, _world.EmployeeB.Id))).Failure());
-        Assert.True((await admin.SendAsync(new AssignTicket.Command(id, _world.HelpDeskB.Id))).IsSuccess);
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new AssignTicketCommand(id, _world.EmployeeB.Id))).Failure());
+        Assert.True((await admin.SendAsync(new AssignTicketCommand(id, _world.HelpDeskB.Id))).IsSuccess);
 
         Assert.Contains(_world.NotificationEvents.Received, r => r.UserId == _world.HelpDeskB.Id && r.Notification.Kind == NotificationKind.TicketAssigned);
-        Assert.Equal(new[] { _world.Admin.Id, _world.HelpDeskB.Id }.Order(), (await admin.SendAsync(new ListTickets.HandlersQuery())).Ok().Select(static h => h.Id).Order());
+        Assert.Equal(new[] { _world.Admin.Id, _world.HelpDeskB.Id }.Order(), (await admin.SendAsync(new ListTicketHandlersQuery())).Ok().Select(static h => h.Id).Order());
     }
 
     [Fact]
@@ -145,13 +152,13 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         var id = await SubmitAsync();
         var handler = _world.As(_world.HelpDeskB);
-        Assert.Equal(1, await handler.SendAsync(new CountUnreadNotifications.Query()));
+        Assert.Equal(1, await handler.SendAsync(new CountUnreadNotificationsQuery()));
 
-        (await handler.SendAsync(new GetTicket.Query(id))).Ok();
-        Assert.Equal(0, await _world.As(_world.HelpDeskB).SendAsync(new CountUnreadNotifications.Query()));
+        (await handler.SendAsync(new GetTicketQuery(id))).Ok();
+        Assert.Equal(0, await _world.As(_world.HelpDeskB).SendAsync(new CountUnreadNotificationsQuery()));
 
         _world.NotificationEvents.Received.Clear();
-        Assert.Equal(ErrorType.Validation, (await handler.SendAsync(new ChangeTicketStatus.Command(id, TicketStatus.New))).Failure());
+        Assert.Equal(ErrorType.Validation, (await handler.SendAsync(new ChangeTicketStatusCommand(id, TicketStatus.New))).Failure());
         Assert.Empty(_world.NotificationEvents.Received);
     }
 
@@ -163,10 +170,10 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.Empty(_world.Files.Stored);
 
         var id = (await _world.As(_world.EmployeeA).SendAsync(Request(File("log.txt")))).Ok();
-        var file = Assert.Single((await _world.As(_world.EmployeeA).SendAsync(new GetTicket.Query(id))).Ok().Messages[0].Attachments);
+        var file = Assert.Single((await _world.As(_world.EmployeeA).SendAsync(new GetTicketQuery(id))).Ok().Messages[0].Attachments);
 
-        Assert.True((await _world.As(_world.HelpDeskB).SendAsync(new DownloadTicketAttachment.Query(id, file.Id, false))).IsSuccess);
-        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.EmployeeB).SendAsync(new DownloadTicketAttachment.Query(id, file.Id, false))).Failure());
+        Assert.True((await _world.As(_world.HelpDeskB).SendAsync(new DownloadTicketAttachmentQuery(id, file.Id, false))).IsSuccess);
+        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.EmployeeB).SendAsync(new DownloadTicketAttachmentQuery(id, file.Id, false))).Failure());
     }
 
     [Fact]
@@ -174,8 +181,8 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         var id = await SubmitAsync();
 
-        Assert.True((await _world.As(_world.HelpDeskB).SendAsync(new ClassifyTicket.Command(id, TicketCategory.Access, TicketPriority.Critical))).IsSuccess);
-        Assert.True((await _world.As(_world.HelpDeskB).SendAsync(new ClassifyTicket.Command(id, TicketCategory.Access, TicketPriority.Critical))).IsSuccess);
+        Assert.True((await _world.As(_world.HelpDeskB).SendAsync(new ClassifyTicketCommand(id, TicketCategory.Access, TicketPriority.Critical))).IsSuccess);
+        Assert.True((await _world.As(_world.HelpDeskB).SendAsync(new ClassifyTicketCommand(id, TicketCategory.Access, TicketPriority.Critical))).IsSuccess);
 
         var ticket = _world.Master.Tickets.Single(t => t.Id == id);
         Assert.Equal(TicketCategory.Access, ticket.Category);
@@ -188,8 +195,8 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
         var id = await SubmitAsync();
         var handler = _world.As(_world.HelpDeskB);
 
-        Assert.Equal(ErrorType.Validation, (await handler.SendAsync(new ClassifyTicket.Command(id, (TicketCategory)42, TicketPriority.Low))).Failure());
-        Assert.Equal(ErrorType.Validation, (await handler.SendAsync(new ClassifyTicket.Command(id, TicketCategory.Bug, (TicketPriority)(-1)))).Failure());
+        Assert.Equal(ErrorType.Validation, (await handler.SendAsync(new ClassifyTicketCommand(id, (TicketCategory)42, TicketPriority.Low))).Failure());
+        Assert.Equal(ErrorType.Validation, (await handler.SendAsync(new ClassifyTicketCommand(id, TicketCategory.Bug, (TicketPriority)(-1)))).Failure());
         Assert.Equal(TicketPriority.High, _world.Master.Tickets.Single(t => t.Id == id).Priority);
     }
 
@@ -198,8 +205,8 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         var id = await SubmitAsync();
 
-        Assert.Equal(ErrorType.Forbidden, (await _world.As(_world.EmployeeA).SendAsync(new ClassifyTicket.Command(id, TicketCategory.Other, TicketPriority.Low))).Failure());
-        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.HelpDeskB).SendAsync(new ClassifyTicket.Command(Guid.NewGuid(), TicketCategory.Other, TicketPriority.Low))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await _world.As(_world.EmployeeA).SendAsync(new ClassifyTicketCommand(id, TicketCategory.Other, TicketPriority.Low))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.HelpDeskB).SendAsync(new ClassifyTicketCommand(Guid.NewGuid(), TicketCategory.Other, TicketPriority.Low))).Failure());
         Assert.Equal(TicketCategory.Bug, _world.Master.Tickets.Single(t => t.Id == id).Category);
     }
 
@@ -208,7 +215,7 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         var author = _world.As(_world.EmployeeA);
 
-        var blank = await author.SendAsync(new SubmitTicket.Command(TicketCategory.Bug, TicketPriority.High, " ", "Опис", [File("log.txt")]));
+        var blank = await author.SendAsync(new SubmitTicketCommand(TicketCategory.Bug, TicketPriority.High, " ", "Опис", [File("log.txt")]));
         var mixed = await author.SendAsync(Request(File("log.txt"), File("run.exe")));
         var crowd = await author.SendAsync(Request([.. Enumerable.Range(0, TicketMessage.MaxAttachments + 1).Select(static i => File($"{i}.txt"))]));
 
@@ -226,13 +233,13 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
         var author = _world.As(_world.EmployeeA);
         var comments = _world.Master.TicketMessages.Count();
 
-        Assert.True((await author.SendAsync(new CommentOnTicket.Command(id, null, [File("screen.txt")]))).IsSuccess);
+        Assert.True((await author.SendAsync(new CommentOnTicketCommand(id, null, [File("screen.txt")]))).IsSuccess);
         var stored = _world.Files.Stored.Count;
         Assert.Equal(1, stored);
 
-        Assert.Equal(ErrorType.Validation, (await author.SendAsync(new CommentOnTicket.Command(id, " ", []))).Failure());
-        Assert.Equal(ErrorType.Validation, (await author.SendAsync(new CommentOnTicket.Command(id, new string('а', TicketMessage.BodyMaxLength + 1), [File("log.txt")]))).Failure());
-        Assert.Equal(ErrorType.Validation, (await author.SendAsync(new CommentOnTicket.Command(id, "Ось", [File("log.txt"), File("run.exe")]))).Failure());
+        Assert.Equal(ErrorType.Validation, (await author.SendAsync(new CommentOnTicketCommand(id, " ", []))).Failure());
+        Assert.Equal(ErrorType.Validation, (await author.SendAsync(new CommentOnTicketCommand(id, new string('а', TicketMessage.BodyMaxLength + 1), [File("log.txt")]))).Failure());
+        Assert.Equal(ErrorType.Validation, (await author.SendAsync(new CommentOnTicketCommand(id, "Ось", [File("log.txt"), File("run.exe")]))).Failure());
         Assert.Equal(stored, _world.Files.Stored.Count);
         Assert.Equal(comments + 1, _world.Master.TicketMessages.Count());
     }
@@ -242,8 +249,8 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         var id = await SubmitAsync();
 
-        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.EmployeeB).SendAsync(new CommentOnTicket.Command(id, "Я теж", []))).Failure());
-        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.HelpDeskB).SendAsync(new CommentOnTicket.Command(Guid.NewGuid(), "Відповідь", []))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.EmployeeB).SendAsync(new CommentOnTicketCommand(id, "Я теж", []))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.HelpDeskB).SendAsync(new CommentOnTicketCommand(Guid.NewGuid(), "Відповідь", []))).Failure());
         Assert.Equal(TicketStatus.New, _world.Master.Tickets.Single(t => t.Id == id).Status);
     }
 
@@ -252,13 +259,13 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         var bug = await SubmitAsync();
         var colleague = _world.As(_world.EmployeeB);
-        var access = (await colleague.SendAsync(new SubmitTicket.Command(TicketCategory.Access, TicketPriority.Critical, "Немає доступу до звітів", "Опис", []))).Ok();
-        var question = (await colleague.SendAsync(new SubmitTicket.Command(TicketCategory.Question, TicketPriority.Low, "Як додати підписанта", "Опис", []))).Ok();
+        var access = (await colleague.SendAsync(new SubmitTicketCommand(TicketCategory.Access, TicketPriority.Critical, "Немає доступу до звітів", "Опис", []))).Ok();
+        var question = (await colleague.SendAsync(new SubmitTicketCommand(TicketCategory.Question, TicketPriority.Low, "Як додати підписанта", "Опис", []))).Ok();
         var handler = _world.As(_world.HelpDeskB);
-        Assert.True((await handler.SendAsync(new CommentOnTicket.Command(access, "Беру в роботу", []))).IsSuccess);
-        Assert.True((await handler.SendAsync(new ChangeTicketStatus.Command(question, TicketStatus.Resolved))).IsSuccess);
+        Assert.True((await handler.SendAsync(new CommentOnTicketCommand(access, "Беру в роботу", []))).IsSuccess);
+        Assert.True((await handler.SendAsync(new ChangeTicketStatusCommand(question, TicketStatus.Resolved))).IsSuccess);
 
-        async Task<Guid[]> ListAsync(ListTickets.AllQuery query) => [.. (await handler.SendAsync(query)).Ok().Items.Select(static t => t.Id)];
+        async Task<Guid[]> ListAsync(ListAllTicketsQuery query) => [.. (await handler.SendAsync(query)).Ok().Items.Select(static t => t.Id)];
 
         // The filters: the state, the category, the open ones, the ones the handler took.
         Assert.Equal([access], await ListAsync(new() { Status = TicketStatus.InProgress }));
@@ -287,7 +294,7 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
     /// </summary>
     /// <param name="files">The attached files.</param>
     /// <returns>The request.</returns>
-    private static SubmitTicket.Command Request(params FileUpload[] files)
+    private static SubmitTicketCommand Request(params FileUpload[] files)
         => new(TicketCategory.Bug, TicketPriority.High, "Не відкривається документ", "Після натискання нічого не відбувається.", files);
 
     /// <summary>

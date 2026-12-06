@@ -2,6 +2,7 @@ using ODC.Modules.Communication.Chats;
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Persistence;
 using ODC.Modules.People.Users;
+using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Platform.Shared.Domain.Reactions;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel;
@@ -159,7 +160,7 @@ public sealed class ChatTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.True((await _world.As(_world.EmployeeS).Chats.RemoveMemberAsync(alone, _world.EmployeeS.Id, CancellationToken.None)).IsSuccess);
 
         // A platform administrator takes the last position in A away.
-        var removed = await _world.As(_world.Admin).SendAsync(new UpdateUser.Command(leaving.Id, new SaveUserCommand(leaving.Email!, leaving.LastName, leaving.FirstName, leaving.MiddleName, leaving.PhoneNumber, [], [], [])));
+        var removed = await _world.As(_world.Admin).SendAsync(new UpdateUserCommand(leaving.Id, new SaveUserCommand(leaving.Email!, leaving.LastName, leaving.FirstName, leaving.MiddleName, leaving.PhoneNumber, [], [], [])));
 
         Assert.True(removed.IsSuccess);
         Assert.DoesNotContain(_world.Master.Memberships, m => m.UserId == leaving.Id && m.OrganizationId == _world.A.Id);

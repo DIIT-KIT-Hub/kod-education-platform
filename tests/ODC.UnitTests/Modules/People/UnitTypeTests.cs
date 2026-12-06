@@ -1,4 +1,9 @@
 using ODC.Modules.People.Structure.UnitTypes;
+using ODC.Modules.People.Structure.UnitTypes.Commands.CreateUnitType;
+using ODC.Modules.People.Structure.UnitTypes.Commands.DeleteUnitType;
+using ODC.Modules.People.Structure.UnitTypes.Commands.UpdateUnitType;
+using ODC.Modules.People.Structure.UnitTypes.Queries.GetUnitType;
+using ODC.Modules.People.Structure.UnitTypes.Queries.ListUnitTypes;
 using ODC.SharedKernel;
 
 namespace ODC.UnitTests.Modules.People;
@@ -31,25 +36,25 @@ public sealed class UnitTypeTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         var admin = _world.As(_world.Admin);
 
-        var id = (await admin.SendAsync(new CreateUnitType.Command(Save(" faculty ", "Факультет", "graduation-cap", sortOrder: 5)))).Ok();
-        var created = (await admin.SendAsync(new GetUnitType.Query(id))).Ok();
+        var id = (await admin.SendAsync(new CreateUnitTypeCommand(Save(" faculty ", "Факультет", "graduation-cap", sortOrder: 5)))).Ok();
+        var created = (await admin.SendAsync(new GetUnitTypeQuery(id))).Ok();
         Assert.Equal("FACULTY", created.Code);
         Assert.Equal("graduation-cap", created.Icon);
         Assert.Equal(0, created.UnitCount);
 
-        Assert.True((await admin.SendAsync(new UpdateUnitType.Command(id, Save("FACULTY", "Інститут", "landmark", sortOrder: 1)))).IsSuccess);
-        var changed = (await admin.SendAsync(new GetUnitType.Query(id))).Ok();
+        Assert.True((await admin.SendAsync(new UpdateUnitTypeCommand(id, Save("FACULTY", "Інститут", "landmark", sortOrder: 1)))).IsSuccess);
+        var changed = (await admin.SendAsync(new GetUnitTypeQuery(id))).Ok();
         Assert.Equal("Інститут", changed.Name);
         Assert.Equal(1, changed.SortOrder);
 
-        Assert.True((await admin.SendAsync(new DeleteUnitType.Command(id))).IsSuccess);
-        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new GetUnitType.Query(id))).Failure());
+        Assert.True((await admin.SendAsync(new DeleteUnitTypeCommand(id))).IsSuccess);
+        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new GetUnitTypeQuery(id))).Failure());
     }
 
     [Fact]
     public async Task The_list_is_ordered_and_counts_the_units_of_each_type()
     {
-        var types = (await _world.As(_world.Admin).SendAsync(new ListUnitTypes.Query())).Ok();
+        var types = (await _world.As(_world.Admin).SendAsync(new ListUnitTypesQuery())).Ok();
 
         var organization = types.Single(t => t.Id == _world.OrganizationType.Id);
         var division = types.Single(t => t.Id == _world.DivisionType.Id);
@@ -64,9 +69,9 @@ public sealed class UnitTypeTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         var admin = _world.As(_world.Admin);
 
-        Assert.Equal(ErrorType.Conflict, (await admin.SendAsync(new CreateUnitType.Command(Save("division", "Інший")))).Failure());
-        Assert.Equal(ErrorType.Conflict, (await admin.SendAsync(new CreateUnitType.Command(Save("OTHER", _world.DivisionType.Name)))).Failure());
-        Assert.Equal(ErrorType.Conflict, (await admin.SendAsync(new UpdateUnitType.Command(_world.DivisionType.Id, Save("ORGANIZATION", "Відділ")))).Failure());
+        Assert.Equal(ErrorType.Conflict, (await admin.SendAsync(new CreateUnitTypeCommand(Save("division", "Інший")))).Failure());
+        Assert.Equal(ErrorType.Conflict, (await admin.SendAsync(new CreateUnitTypeCommand(Save("OTHER", _world.DivisionType.Name)))).Failure());
+        Assert.Equal(ErrorType.Conflict, (await admin.SendAsync(new UpdateUnitTypeCommand(_world.DivisionType.Id, Save("ORGANIZATION", "Відділ")))).Failure());
     }
 
     [Fact]
@@ -74,14 +79,14 @@ public sealed class UnitTypeTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         var admin = _world.As(_world.Admin);
 
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new CreateUnitType.Command(Save("SECTOR", " ")))).Failure());
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new CreateUnitType.Command(Save(" ", "Сектор")))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new CreateUnitTypeCommand(Save("SECTOR", " ")))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new CreateUnitTypeCommand(Save(" ", "Сектор")))).Failure());
     }
 
     [Fact]
     public async Task A_type_of_existing_units_is_not_deleted()
     {
-        var result = await _world.As(_world.Admin).SendAsync(new DeleteUnitType.Command(_world.DivisionType.Id));
+        var result = await _world.As(_world.Admin).SendAsync(new DeleteUnitTypeCommand(_world.DivisionType.Id));
 
         Assert.Equal(ErrorType.Conflict, result.Failure());
         Assert.Contains("(3)", result.Error?.Message, StringComparison.Ordinal);
@@ -90,7 +95,7 @@ public sealed class UnitTypeTests : IClassFixture<PostgresDatabase>, IDisposable
     [Fact]
     public async Task The_type_of_top_level_organizations_stays_an_organization()
     {
-        var result = await _world.As(_world.Admin).SendAsync(new UpdateUnitType.Command(_world.OrganizationType.Id, Save("ORGANIZATION", "Організація", isOrganization: false)));
+        var result = await _world.As(_world.Admin).SendAsync(new UpdateUnitTypeCommand(_world.OrganizationType.Id, Save("ORGANIZATION", "Організація", isOrganization: false)));
 
         Assert.Equal(ErrorType.Conflict, result.Failure());
     }
@@ -100,8 +105,8 @@ public sealed class UnitTypeTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         var admin = _world.As(_world.Admin);
 
-        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new UpdateUnitType.Command(Guid.NewGuid(), Save("X", "Х")))).Failure());
-        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new DeleteUnitType.Command(Guid.NewGuid()))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new UpdateUnitTypeCommand(Guid.NewGuid(), Save("X", "Х")))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new DeleteUnitTypeCommand(Guid.NewGuid()))).Failure());
     }
 
     [Fact]
@@ -109,16 +114,16 @@ public sealed class UnitTypeTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         var steward = _world.As(_world.StewardA);
 
-        Assert.True((await steward.SendAsync(new ListUnitTypes.Query())).IsSuccess);
-        Assert.Equal(ErrorType.Forbidden, (await steward.SendAsync(new CreateUnitType.Command(Save("SECTOR", "Сектор")))).Failure());
-        Assert.Equal(ErrorType.Forbidden, (await steward.SendAsync(new UpdateUnitType.Command(_world.DivisionType.Id, Save("DIVISION", "Відділ")))).Failure());
-        Assert.Equal(ErrorType.Forbidden, (await steward.SendAsync(new DeleteUnitType.Command(_world.DivisionType.Id))).Failure());
+        Assert.True((await steward.SendAsync(new ListUnitTypesQuery())).IsSuccess);
+        Assert.Equal(ErrorType.Forbidden, (await steward.SendAsync(new CreateUnitTypeCommand(Save("SECTOR", "Сектор")))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await steward.SendAsync(new UpdateUnitTypeCommand(_world.DivisionType.Id, Save("DIVISION", "Відділ")))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await steward.SendAsync(new DeleteUnitTypeCommand(_world.DivisionType.Id))).Failure());
     }
 
     [Fact]
     public async Task An_employee_does_not_reach_the_catalog()
     {
-        Assert.Equal(ErrorType.Forbidden, (await _world.As(_world.EmployeeA).SendAsync(new ListUnitTypes.Query())).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await _world.As(_world.EmployeeA).SendAsync(new ListUnitTypesQuery())).Failure());
     }
 
     /// <summary>

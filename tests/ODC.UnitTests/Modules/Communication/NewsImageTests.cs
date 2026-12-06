@@ -1,4 +1,4 @@
-using ODC.Modules.Communication.Media;
+using ODC.Modules.Communication.Media.Commands.UploadNewsImage;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel;
@@ -36,7 +36,7 @@ public sealed class NewsImageTests : IClassFixture<PostgresDatabase>, IDisposabl
     [Fact]
     public async Task A_news_editor_uploads_an_image_and_gets_its_addresses()
     {
-        var media = (await As(_world.StewardA).SendAsync(new UploadNewsImage.Command(Image()))).Ok();
+        var media = (await As(_world.StewardA).SendAsync(new UploadNewsImageCommand(Image()))).Ok();
 
         Assert.Equal($"/media/{media.Id:N}", media.Url);
         Assert.Equal($"/media/{media.Id:N}/thumb", media.ThumbnailUrl);
@@ -47,7 +47,7 @@ public sealed class NewsImageTests : IClassFixture<PostgresDatabase>, IDisposabl
     [Fact]
     public async Task A_file_the_image_processor_cannot_read_is_not_stored()
     {
-        var result = await As(_world.StewardA).SendAsync(new UploadNewsImage.Command(new FileUpload(new MemoryStream([0, 2, 3]), "photo.png", "image/png", 3)));
+        var result = await As(_world.StewardA).SendAsync(new UploadNewsImageCommand(new FileUpload(new MemoryStream([0, 2, 3]), "photo.png", "image/png", 3)));
 
         Assert.Equal(ErrorType.Validation, result.Failure());
         Assert.Empty(_world.Storage.Stored);
@@ -56,8 +56,8 @@ public sealed class NewsImageTests : IClassFixture<PostgresDatabase>, IDisposabl
     [Fact]
     public async Task An_image_the_server_cannot_process_in_time_is_busy_or_too_complex_and_not_stored()
     {
-        var busy = await As(_world.StewardA).SendAsync(new UploadNewsImage.Command(new FileUpload(new MemoryStream([0xBB, 2, 3]), "photo.png", "image/png", 3)));
-        var slow = await As(_world.StewardA).SendAsync(new UploadNewsImage.Command(new FileUpload(new MemoryStream([0xCC, 2, 3]), "photo.png", "image/png", 3)));
+        var busy = await As(_world.StewardA).SendAsync(new UploadNewsImageCommand(new FileUpload(new MemoryStream([0xBB, 2, 3]), "photo.png", "image/png", 3)));
+        var slow = await As(_world.StewardA).SendAsync(new UploadNewsImageCommand(new FileUpload(new MemoryStream([0xCC, 2, 3]), "photo.png", "image/png", 3)));
 
         Assert.Equal(("image_busy", ErrorType.Unavailable), (busy.Error?.Code, busy.Failure()));
         Assert.Equal(("image_too_complex", ErrorType.Validation), (slow.Error?.Code, slow.Failure()));
@@ -67,7 +67,7 @@ public sealed class NewsImageTests : IClassFixture<PostgresDatabase>, IDisposabl
     [Fact]
     public async Task Only_news_editors_upload_images()
     {
-        Assert.Equal(ErrorType.Forbidden, (await As(_world.EmployeeA).SendAsync(new UploadNewsImage.Command(Image()))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await As(_world.EmployeeA).SendAsync(new UploadNewsImageCommand(Image()))).Failure());
     }
 
     /// <summary>

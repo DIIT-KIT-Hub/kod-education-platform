@@ -105,8 +105,8 @@ Write tool and run them with `node`. `/tmp` in Git Bash is not visible to Window
 
 The server is a **modular monolith** (docs/ARCHITECTURE.md, ADR 0001 and 0002): one process, six modules — business
 capabilities, each an assembly of its own with a contracts assembly —, the platform and the host. Inside every project
-the code is organized by feature (vertical slices): a use case is one file with its request, handler and minimal API
-endpoint, and a feature folder holds its slices, contracts, entities and EF Core configurations. The client is sliced by
+the code is organized by feature (vertical slices with CQRS): a use case is a folder `Commands/<UseCase>/` or
+`Queries/<UseCase>/` with its request, handler and minimal API endpoint, a file each, and a feature folder holds its slices, contracts, entities and EF Core configurations. The client is sliced by
 feature the same way. Details and rules: `src/ODC.Web/CLAUDE.md` and the guide of each project.
 
 ```

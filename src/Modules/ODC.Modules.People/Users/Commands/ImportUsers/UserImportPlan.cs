@@ -1,0 +1,12 @@
+namespace ODC.Modules.People.Users.Commands.ImportUsers;
+
+/// <summary>
+/// A validated import group for a single e-mail.
+/// </summary>
+/// <param name="Row">The first row number.</param>
+/// <param name="Email">The normalized e-mail.</param>
+/// <param name="Data">The first row with the personal data.</param>
+/// <param name="Positions">The valid positions.</param>
+/// <param name="HasPositionRows">Whether the file has any position rows for the e-mail.</param>
+/// <param name="IsActive">The account state.</param>
+internal sealed record UserImportPlan(int Row, string Email, UserSheetRow Data, List<PositionInput> Positions, bool HasPositionRows, bool IsActive);

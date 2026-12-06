@@ -1,0 +1,24 @@
+using ODC.Modules.Communication.Contracts;
+using ODC.Platform.Messaging;
+
+namespace ODC.Modules.Communication.Chats.Queries.GetChatMemberIds;
+
+/// <summary>
+/// Handles the request.
+/// </summary>
+/// <param name="room">The shared chat rules.</param>
+internal sealed class GetChatMemberIdsHandler(ChatRoom room) : IRequestHandler<GetChatMemberIdsQuery, IReadOnlyList<Guid>?>
+{
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>?> HandleAsync(GetChatMemberIdsQuery request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (room.Me is not { } me)
+        {
+            return null;
+        }
+
+        var members = await room.MemberIdsAsync(request.ChatId, cancellationToken);
+        return members.Contains(me) ? members : null;
+    }
+}

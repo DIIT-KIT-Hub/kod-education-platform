@@ -1,0 +1,31 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Platform.Endpoints;
+using ODC.Platform.Messaging;
+using ODC.SharedKernel;
+
+namespace ODC.Modules.Communication.Chats.Commands.OpenDirectChat;
+
+/// <summary>
+/// The HTTP side of the slice.
+/// </summary>
+internal sealed class OpenDirectChatEndpoint : IEndpoint
+{
+    /// <inheritdoc />
+    public void Map(IEndpointRouteBuilder api)
+    {
+        ChatRoom.MapChats(api).MapPost("direct", HandleAsync);
+    }
+
+    /// <summary>
+    /// Opens the one-to-one chat with a person.
+    /// </summary>
+    /// <param name="person">The person.</param>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The chat.</returns>
+    private static async Task<Results<Ok<ChatIdResponse>, ProblemHttpResult>> HandleAsync(OpenDirectChatRequest person, IRequestHandler<OpenDirectChatCommand, Result<Guid>> handler, CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(new OpenDirectChatCommand(person.UserId), cancellationToken);
+        return result.IsSuccess ? TypedResults.Ok(new ChatIdResponse(result.Value)) : result.Error.ToProblem();
+    }
+}

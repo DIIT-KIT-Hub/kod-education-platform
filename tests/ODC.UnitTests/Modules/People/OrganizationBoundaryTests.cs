@@ -1,6 +1,12 @@
-using ODC.Modules.People.Audit;
+using ODC.Modules.People.Audit.Queries.ListAuditEntries;
 using ODC.Modules.People.Structure.Units;
+using ODC.Modules.People.Structure.Units.Commands.UpdateUnit;
 using ODC.Modules.People.Users;
+using ODC.Modules.People.Users.Commands.ImportUsers;
+using ODC.Modules.People.Users.Commands.ResetUserAuthenticator;
+using ODC.Modules.People.Users.Commands.ResetUserPassword;
+using ODC.Modules.People.Users.Commands.SetUserStatus;
+using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
@@ -42,11 +48,11 @@ public sealed class OrganizationBoundaryTests : IClassFixture<PostgresDatabase>,
         _world.WorksElsewhere(person, _world.B.Id);
         var hr = _world.As(_world.HrA);
 
-        var email = await hr.SendAsync(new UpdateUser.Command(person.Id, Command(person, "taken@example.com", new PositionInput(_world.AHr.Id, _world.Employee.Id, null, true))));
-        var block = await hr.SendAsync(new SetUserStatus.Command(person.Id, false));
-        var password = await hr.SendAsync(new ResetUserPassword.Command(person.Id));
-        var authenticator = await hr.SendAsync(new ResetUserAuthenticator.Command(person.Id));
-        var positions = await hr.SendAsync(new UpdateUser.Command(person.Id, Command(person, person.Email!, new PositionInput(_world.AHr.Id, _world.Employee.Id, "Інша посада", true))));
+        var email = await hr.SendAsync(new UpdateUserCommand(person.Id, Command(person, "taken@example.com", new PositionInput(_world.AHr.Id, _world.Employee.Id, null, true))));
+        var block = await hr.SendAsync(new SetUserStatusCommand(person.Id, false));
+        var password = await hr.SendAsync(new ResetUserPasswordCommand(person.Id));
+        var authenticator = await hr.SendAsync(new ResetUserAuthenticatorCommand(person.Id));
+        var positions = await hr.SendAsync(new UpdateUserCommand(person.Id, Command(person, person.Email!, new PositionInput(_world.AHr.Id, _world.Employee.Id, "Інша посада", true))));
 
         Assert.Equal(ErrorType.Forbidden, email.Failure());
         Assert.Equal(ErrorType.Forbidden, block.Failure());
@@ -56,7 +62,7 @@ public sealed class OrganizationBoundaryTests : IClassFixture<PostgresDatabase>,
         Assert.Equal("both@example.com", _world.Master.Users.Single(u => u.Id == person.Id).Email);
 
         var admin = _world.As(_world.Admin);
-        Assert.True((await admin.SendAsync(new SetUserStatus.Command(person.Id, false))).IsSuccess);
+        Assert.True((await admin.SendAsync(new SetUserStatusCommand(person.Id, false))).IsSuccess);
     }
 
     [Fact]
@@ -66,7 +72,7 @@ public sealed class OrganizationBoundaryTests : IClassFixture<PostgresDatabase>,
         _world.WorksElsewhere(person, _world.B.Id);
         _world.SheetRows = [new UserSheetRow(2, "both@example.com", "Чужий", "Акаунт", null, null, "A-HR", _world.Employee.Code, null, null)];
 
-        var report = (await _world.As(_world.HrA).SendAsync(new ImportUsers.Command(new FileUpload(Stream.Null, "users.xlsx", "application/octet-stream", 1), false))).Ok();
+        var report = (await _world.As(_world.HrA).SendAsync(new ImportUsersCommand(new FileUpload(Stream.Null, "users.xlsx", "application/octet-stream", 1), false))).Ok();
 
         Assert.False(report.Applied);
         Assert.Single(report.Errors);
@@ -83,15 +89,15 @@ public sealed class OrganizationBoundaryTests : IClassFixture<PostgresDatabase>,
         _world.Db.SaveChanges();
         var services = _world.As(auditor);
 
-        var own = (await services.SendAsync(new ListAuditEntries.Query())).Ok();
-        var platform = await services.SendAsync(new ListAuditEntries.Query { Trail = ListAuditEntries.PlatformTrail });
-        var other = await services.SendAsync(new ListAuditEntries.Query { Trail = _world.B.Code });
+        var own = (await services.SendAsync(new ListAuditEntriesQuery())).Ok();
+        var platform = await services.SendAsync(new ListAuditEntriesQuery { Trail = ListAuditEntriesHandler.PlatformTrail });
+        var other = await services.SendAsync(new ListAuditEntriesQuery { Trail = _world.B.Code });
 
         Assert.Equal("Документ A", Assert.Single(own.Items).Details);
         Assert.Equal(ErrorType.NotFound, platform.Failure());
         Assert.Equal(ErrorType.NotFound, other.Failure());
 
-        var every = (await _world.As(_world.Admin).SendAsync(new ListAuditEntries.Query())).Ok();
+        var every = (await _world.As(_world.Admin).SendAsync(new ListAuditEntriesQuery())).Ok();
         Assert.Equal(2, every.TotalCount);
     }
 
@@ -102,7 +108,7 @@ public sealed class OrganizationBoundaryTests : IClassFixture<PostgresDatabase>,
         var desk = _world.AddRole("hr-desk", Permissions.Users.View, Permissions.Users.Manage, Permissions.Tickets.Manage, Permissions.Documents.View);
         var manager = _world.AddPerson("desk@example.com", (_world.AHr, desk, true));
 
-        var result = await _world.As(manager).SendAsync(new UpdateUser.Command(_world.EmployeeA.Id, Command(_world.EmployeeA, _world.EmployeeA.Email!, new PositionInput(_world.AHr.Id, _world.HelpDesk.Id, null, true))));
+        var result = await _world.As(manager).SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, _world.EmployeeA.Email!, new PositionInput(_world.AHr.Id, _world.HelpDesk.Id, null, true))));
 
         Assert.Equal(ErrorType.Forbidden, result.Failure());
     }
@@ -110,7 +116,7 @@ public sealed class OrganizationBoundaryTests : IClassFixture<PostgresDatabase>,
     [Fact]
     public async Task The_last_platform_administrator_keeps_the_administrators_position()
     {
-        var result = await _world.As(_world.Admin).SendAsync(new UpdateUser.Command(_world.Admin.Id, Command(_world.Admin, _world.Admin.Email!, new PositionInput(_world.A.Id, _world.Employee.Id, null, true))));
+        var result = await _world.As(_world.Admin).SendAsync(new UpdateUserCommand(_world.Admin.Id, Command(_world.Admin, _world.Admin.Email!, new PositionInput(_world.A.Id, _world.Employee.Id, null, true))));
 
         Assert.Equal(ErrorType.Validation, result.Failure());
         Assert.Contains(_world.PositionsOf(_world.Admin), p => p.RoleId == _world.Administrator.Id);
@@ -122,9 +128,9 @@ public sealed class OrganizationBoundaryTests : IClassFixture<PostgresDatabase>,
         var structure = _world.AddRole("structure-admin", Permissions.Structure.View, Permissions.Structure.Manage);
         var steward = _world.AddPerson("structure@example.com", (_world.AHr, structure, true));
 
-        var recoded = await _world.As(steward).SendAsync(new UpdateUnit.Command(_world.A.Id, Unit("A-NEW")));
-        var renamed = await _world.As(steward).SendAsync(new UpdateUnit.Command(_world.A.Id, Unit("A") with { Name = "Нова назва" }));
-        var byAdmin = await _world.As(_world.Admin).SendAsync(new UpdateUnit.Command(_world.A.Id, Unit("A-NEW")));
+        var recoded = await _world.As(steward).SendAsync(new UpdateUnitCommand(_world.A.Id, Unit("A-NEW")));
+        var renamed = await _world.As(steward).SendAsync(new UpdateUnitCommand(_world.A.Id, Unit("A") with { Name = "Нова назва" }));
+        var byAdmin = await _world.As(_world.Admin).SendAsync(new UpdateUnitCommand(_world.A.Id, Unit("A-NEW")));
 
         Assert.Equal(ErrorType.Forbidden, recoded.Failure());
         Assert.True(renamed.IsSuccess);

@@ -1,4 +1,5 @@
-using ODC.Modules.Identity.Auth;
+using ODC.Modules.Identity.Auth.Commands.ChangePassword;
+using ODC.Modules.Identity.Auth.Commands.SetLanguage;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel;
@@ -43,7 +44,7 @@ public sealed class AccountSettingsTests : IClassFixture<PostgresDatabase>, IDis
     [Fact]
     public async Task The_password_changes_through_the_identity_rules_and_is_audited()
     {
-        var result = await As(_world.EmployeeA).SendAsync(new ChangePassword.Command("Old-password-1", "New-password-2"));
+        var result = await As(_world.EmployeeA).SendAsync(new ChangePasswordCommand("Old-password-1", "New-password-2"));
 
         Assert.True(result.IsSuccess);
         Assert.Contains($"ChangePassword {_world.EmployeeA.Email}", _identity.Calls);
@@ -53,7 +54,7 @@ public sealed class AccountSettingsTests : IClassFixture<PostgresDatabase>, IDis
     [Fact]
     public async Task The_new_password_must_differ_from_the_current_one()
     {
-        var result = await As(_world.EmployeeA).SendAsync(new ChangePassword.Command("Same-password-1", "Same-password-1"));
+        var result = await As(_world.EmployeeA).SendAsync(new ChangePasswordCommand("Same-password-1", "Same-password-1"));
 
         Assert.Equal(ErrorType.Validation, result.Failure());
         Assert.Empty(_identity.Calls);
@@ -64,7 +65,7 @@ public sealed class AccountSettingsTests : IClassFixture<PostgresDatabase>, IDis
     {
         _identity.Outcome = Error.Validation("Неправильний поточний пароль.");
 
-        var result = await As(_world.EmployeeA).SendAsync(new ChangePassword.Command("Wrong-password-1", "New-password-2"));
+        var result = await As(_world.EmployeeA).SendAsync(new ChangePasswordCommand("Wrong-password-1", "New-password-2"));
 
         Assert.Equal(ErrorType.Validation, result.Failure());
         Assert.DoesNotContain(AuditActions.PasswordChanged, _audit.Actions());
@@ -75,7 +76,7 @@ public sealed class AccountSettingsTests : IClassFixture<PostgresDatabase>, IDis
     [InlineData("uk")]
     public async Task The_language_is_saved_in_the_profile(string language)
     {
-        Assert.True((await As(_world.EmployeeA).SendAsync(new SetLanguage.Command(language))).IsSuccess);
+        Assert.True((await As(_world.EmployeeA).SendAsync(new SetLanguageCommand(language))).IsSuccess);
 
         Assert.Equal(language, _world.Master.Users.Single(u => u.Id == _world.EmployeeA.Id).Language);
     }
@@ -83,7 +84,7 @@ public sealed class AccountSettingsTests : IClassFixture<PostgresDatabase>, IDis
     [Fact]
     public async Task An_unknown_language_is_refused()
     {
-        var result = await As(_world.EmployeeA).SendAsync(new SetLanguage.Command("de"));
+        var result = await As(_world.EmployeeA).SendAsync(new SetLanguageCommand("de"));
 
         Assert.Equal(ErrorType.Validation, result.Failure());
         Assert.Null(_world.Master.Users.Single(u => u.Id == _world.EmployeeA.Id).Language);

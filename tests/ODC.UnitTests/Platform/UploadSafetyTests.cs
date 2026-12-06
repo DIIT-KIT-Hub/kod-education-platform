@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using NetVips;
 using ODC.Modules.Documents.Domain;
-using ODC.Modules.Documents.Signing;
+using ODC.Modules.Documents.Signing.Queries.RecordFilesSigned;
 using ODC.Modules.Identity.Auth;
 using ODC.Modules.People.Users;
 using ODC.Platform.Endpoints;
@@ -134,10 +134,10 @@ public sealed class UploadSafetyTests
     public void U0000_is_found_in_text_contracts_lists_and_file_names()
     {
         Assert.False(NulCharacters.Contains(new LoginRequest("nobody@example.com", "secret", RememberMe: false), 0));
-        Assert.False(NulCharacters.Contains(new FileSigningRecord(["a.pdf", "b.pdf"], SignatureFormat.CAdES, "B-B"), 0));
+        Assert.False(NulCharacters.Contains(new RecordFilesSignedCommand(["a.pdf", "b.pdf"], SignatureFormat.CAdES, "B-B"), 0));
         Assert.True(NulCharacters.Contains("a\0b", 0));
         Assert.True(NulCharacters.Contains(new LoginRequest("nobody\0@example.com", "secret", RememberMe: false), 0));
-        Assert.True(NulCharacters.Contains(new FileSigningRecord(["a.pdf", "b\0.pdf"], SignatureFormat.CAdES, "B-B"), 0));
+        Assert.True(NulCharacters.Contains(new RecordFilesSignedCommand(["a.pdf", "b\0.pdf"], SignatureFormat.CAdES, "B-B"), 0));
         Assert.True(NulCharacters.Contains(new FormFile(Stream.Null, 0, 0, "file", "a\0.pdf"), 0));
         Assert.False(NulCharacters.Contains(42, 0));
     }

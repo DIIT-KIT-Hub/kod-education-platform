@@ -1,0 +1,29 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Platform.Endpoints;
+using ODC.Platform.Messaging;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Paging;
+
+namespace ODC.Modules.Documents.Queries.ListDocuments;
+
+/// <summary>
+/// <c>GET /api/v1/documents</c>.
+/// </summary>
+internal sealed class ListDocumentsEndpoint : IEndpoint
+{
+    /// <inheritdoc />
+    public void Map(IEndpointRouteBuilder api) => DocumentDesk.MapDocuments(api).MapGet(string.Empty, HandleAsync);
+
+    /// <summary>
+    /// Lists documents visible to the current user.
+    /// </summary>
+    /// <param name="query">The scope, filters, sorting and paging.</param>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The page.</returns>
+    private static async Task<Results<Ok<PagedResult<DocumentListItem>>, ProblemHttpResult>> HandleAsync(
+        [AsParameters] ListDocumentsQuery query,
+        IRequestHandler<ListDocumentsQuery, Result<PagedResult<DocumentListItem>>> handler,
+        CancellationToken cancellationToken)
+        => (await handler.HandleAsync(query, cancellationToken)).ToOk();
+}

@@ -1,0 +1,30 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Modules.Communication.Contracts;
+using ODC.Platform.Endpoints;
+using ODC.Platform.Messaging;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Paging;
+
+namespace ODC.Modules.Communication.News.Queries.ListNews;
+
+/// <summary>
+/// <c>GET /api/v1/news</c>.
+/// </summary>
+internal sealed class ListNewsEndpoint : IEndpoint
+{
+    /// <inheritdoc />
+    public void Map(IEndpointRouteBuilder api) => NewsDesk.MapNews(api).MapGet(string.Empty, HandleAsync);
+
+    /// <summary>
+    /// Lists published news (managers may include drafts).
+    /// </summary>
+    /// <param name="query">The filters and paging.</param>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The page.</returns>
+    private static async Task<Results<Ok<PagedResult<NewsListItem>>, ProblemHttpResult>> HandleAsync(
+        [AsParameters] ListNewsQuery query,
+        IRequestHandler<ListNewsQuery, Result<PagedResult<NewsListItem>>> handler,
+        CancellationToken cancellationToken)
+        => (await handler.HandleAsync(query, cancellationToken)).ToOk();
+}

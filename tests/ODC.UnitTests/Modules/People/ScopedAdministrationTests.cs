@@ -1,8 +1,23 @@
 using ODC.Modules.Communication.Contracts;
 using ODC.Modules.Communication.News;
+using ODC.Modules.Communication.News.Commands.CreateNewsArticle;
+using ODC.Modules.Communication.News.Commands.DeleteNewsArticle;
+using ODC.Modules.Communication.News.Commands.UpdateNewsArticle;
+using ODC.Modules.Communication.News.Queries.GetNewsArticle;
 using ODC.Modules.People.Contracts;
 using ODC.Modules.People.Structure.Units;
+using ODC.Modules.People.Structure.Units.Commands.CreateUnit;
+using ODC.Modules.People.Structure.Units.Commands.UpdateUnit;
+using ODC.Modules.People.Structure.Units.Queries.GetUnit;
+using ODC.Modules.People.Structure.Units.Queries.ListUnits;
 using ODC.Modules.People.Users;
+using ODC.Modules.People.Users.Commands.CreateUser;
+using ODC.Modules.People.Users.Commands.ImportUsers;
+using ODC.Modules.People.Users.Commands.ResetUserPassword;
+using ODC.Modules.People.Users.Commands.SetUserStatus;
+using ODC.Modules.People.Users.Commands.UpdateUser;
+using ODC.Modules.People.Users.Queries.GetUser;
+using ODC.Modules.People.Users.Queries.ListUsers;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Users;
@@ -71,7 +86,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
         var services = _world.As(_world.Admin);
 
         var scope = await services.Scope.GetAdministrationScopeAsync(Permissions.Users.Manage, CancellationToken.None);
-        var users = await services.SendAsync(new ListUsers.Query { PageSize = 100 });
+        var users = await services.SendAsync(new ListUsersQuery { PageSize = 100 });
 
         Assert.True(scope.IsCabinetWide);
         Assert.Contains(users.Ok().Items, u => u.Id == _world.EmployeeB.Id);
@@ -88,7 +103,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     [Fact]
     public async Task Hr_of_one_organization_lists_only_its_accounts()
     {
-        var result = await _world.As(_world.HrA).SendAsync(new ListUsers.Query { PageSize = 100 });
+        var result = await _world.As(_world.HrA).SendAsync(new ListUsersQuery { PageSize = 100 });
 
         var ids = result.Ok().Items.Select(static u => u.Id).ToHashSet();
         Assert.Contains(_world.EmployeeA.Id, ids);
@@ -100,7 +115,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     [Fact]
     public async Task Shared_accounts_show_the_position_in_the_administrators_organization()
     {
-        var result = await _world.As(_world.HrA).SendAsync(new ListUsers.Query { Search = "shared" });
+        var result = await _world.As(_world.HrA).SendAsync(new ListUsersQuery { Search = "shared" });
 
         Assert.Equal(_world.AHr.Name, Assert.Single(result.Ok().Items).Unit);
     }
@@ -108,7 +123,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     [Fact]
     public async Task Unit_filter_includes_nested_units()
     {
-        var result = await _world.As(_world.Admin).SendAsync(new ListUsers.Query { UnitId = _world.S.Id });
+        var result = await _world.As(_world.Admin).SendAsync(new ListUsersQuery { UnitId = _world.S.Id });
 
         Assert.Equal(_world.EmployeeS.Id, Assert.Single(result.Ok().Items).Id);
     }
@@ -118,10 +133,10 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     {
         var users = _world.As(_world.HrA);
 
-        var details = await users.SendAsync(new GetUser.Query(_world.EmployeeB.Id));
-        var update = await users.SendAsync(new UpdateUser.Command(_world.EmployeeB.Id, Command(_world.EmployeeB, new PositionInput(_world.BProj.Id, _world.Employee.Id, "Змінено", true))));
-        var block = await users.SendAsync(new SetUserStatus.Command(_world.EmployeeB.Id, false));
-        var password = await users.SendAsync(new ResetUserPassword.Command(_world.EmployeeB.Id));
+        var details = await users.SendAsync(new GetUserQuery(_world.EmployeeB.Id));
+        var update = await users.SendAsync(new UpdateUserCommand(_world.EmployeeB.Id, Command(_world.EmployeeB, new PositionInput(_world.BProj.Id, _world.Employee.Id, "Змінено", true))));
+        var block = await users.SendAsync(new SetUserStatusCommand(_world.EmployeeB.Id, false));
+        var password = await users.SendAsync(new ResetUserPasswordCommand(_world.EmployeeB.Id));
 
         Assert.Equal(ErrorType.NotFound, details.Failure());
         Assert.Equal(ErrorType.NotFound, update.Failure());
@@ -134,9 +149,9 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     {
         var users = _world.As(_world.HrA);
 
-        var foreign = await users.SendAsync(new CreateUser.Command(NewUser("new.b@example.com", new PositionInput(_world.BProj.Id, _world.Employee.Id, null, true))));
-        var none = await users.SendAsync(new CreateUser.Command(NewUser("new.none@example.com")));
-        var own = await users.SendAsync(new CreateUser.Command(NewUser("new.s@example.com", new PositionInput(_world.SDev.Id, _world.Employee.Id, null, true))));
+        var foreign = await users.SendAsync(new CreateUserCommand(NewUser("new.b@example.com", new PositionInput(_world.BProj.Id, _world.Employee.Id, null, true))));
+        var none = await users.SendAsync(new CreateUserCommand(NewUser("new.none@example.com")));
+        var own = await users.SendAsync(new CreateUserCommand(NewUser("new.s@example.com", new PositionInput(_world.SDev.Id, _world.Employee.Id, null, true))));
 
         Assert.Equal(ErrorType.Forbidden, foreign.Failure());
         Assert.Equal(ErrorType.Validation, none.Failure());
@@ -148,8 +163,8 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     {
         var users = _world.As(_world.HrA);
 
-        var own = (await users.SendAsync(new GetUser.Query(_world.EmployeeA.Id))).Ok();
-        var shared = (await users.SendAsync(new GetUser.Query(_world.Shared.Id))).Ok();
+        var own = (await users.SendAsync(new GetUserQuery(_world.EmployeeA.Id))).Ok();
+        var shared = (await users.SendAsync(new GetUserQuery(_world.Shared.Id))).Ok();
 
         Assert.True(own.CanEditAccount && own.CanEditPositions && own.CanManageSecurity);
         Assert.False(shared.CanEditAccount);
@@ -168,9 +183,9 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
             new PositionInput(_world.BProj.Id, _world.Employee.Id, null, true),
         };
 
-        var renamed = await users.SendAsync(new UpdateUser.Command(_world.Shared.Id, Command(_world.Shared, positions) with { LastName = "Інше" }));
-        var moved = await users.SendAsync(new UpdateUser.Command(_world.Shared.Id, Command(_world.Shared, positions[0])));
-        var blocked = await users.SendAsync(new SetUserStatus.Command(_world.Shared.Id, false));
+        var renamed = await users.SendAsync(new UpdateUserCommand(_world.Shared.Id, Command(_world.Shared, positions) with { LastName = "Інше" }));
+        var moved = await users.SendAsync(new UpdateUserCommand(_world.Shared.Id, Command(_world.Shared, positions[0])));
+        var blocked = await users.SendAsync(new SetUserStatusCommand(_world.Shared.Id, false));
 
         Assert.Equal(ErrorType.Forbidden, renamed.Failure());
         Assert.True(moved.IsSuccess);
@@ -182,7 +197,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     [Fact]
     public async Task Positions_outside_own_organizations_cannot_be_added_to_shared_accounts()
     {
-        var result = await _world.As(_world.HrA).SendAsync(new UpdateUser.Command(
+        var result = await _world.As(_world.HrA).SendAsync(new UpdateUserCommand(
             _world.EmployeeA.Id,
             Command(_world.EmployeeA, new PositionInput(_world.AHr.Id, _world.Employee.Id, null, true), new PositionInput(_world.BProj.Id, _world.Employee.Id, null, false))));
 
@@ -201,7 +216,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
             Row(6, "new.none@example.com", null),
         ];
 
-        var report = (await _world.As(_world.HrA).SendAsync(new ImportUsers.Command(File(), true))).Ok();
+        var report = (await _world.As(_world.HrA).SendAsync(new ImportUsersCommand(File(), true))).Ok();
 
         Assert.Equal([3, 4, 5, 6], report.Errors.Select(static e => e.Row).Order());
     }
@@ -211,7 +226,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     {
         _world.SheetRows = [Row(2, "new.a@example.com", "A-HR"), Row(3, _world.EmployeeA.Email!, "S-DEV")];
 
-        var report = (await _world.As(_world.HrA).SendAsync(new ImportUsers.Command(File(), false))).Ok();
+        var report = (await _world.As(_world.HrA).SendAsync(new ImportUsersCommand(File(), false))).Ok();
 
         Assert.True(report.Applied);
         Assert.Equal((1, 1), (report.UsersToCreate, report.UsersToUpdate));
@@ -223,13 +238,13 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     {
         var organization = _world.As(_world.StewardA);
 
-        var topLevel = await organization.SendAsync(new CreateUnit.Command(Unit("NEW-ORG", _world.OrganizationType.Id, null)));
-        var inForeign = await organization.SendAsync(new CreateUnit.Command(Unit("NEW-B", _world.DivisionType.Id, _world.B.Id)));
-        var inOwn = await organization.SendAsync(new CreateUnit.Command(Unit("NEW-A", _world.DivisionType.Id, _world.A.Id)));
-        var editForeign = await organization.SendAsync(new UpdateUnit.Command(_world.BProj.Id, Unit("B-PROJ", _world.DivisionType.Id, _world.B.Id)));
-        var moveOut = await organization.SendAsync(new UpdateUnit.Command(_world.AHr.Id, Unit("A-HR", _world.DivisionType.Id, _world.B.Id)));
-        var demote = await organization.SendAsync(new UpdateUnit.Command(_world.S.Id, Unit("S", _world.DivisionType.Id, _world.A.Id)));
-        var rename = await organization.SendAsync(new UpdateUnit.Command(_world.A.Id, Unit("A", _world.OrganizationType.Id, null) with { Name = "Нова назва" }));
+        var topLevel = await organization.SendAsync(new CreateUnitCommand(Unit("NEW-ORG", _world.OrganizationType.Id, null)));
+        var inForeign = await organization.SendAsync(new CreateUnitCommand(Unit("NEW-B", _world.DivisionType.Id, _world.B.Id)));
+        var inOwn = await organization.SendAsync(new CreateUnitCommand(Unit("NEW-A", _world.DivisionType.Id, _world.A.Id)));
+        var editForeign = await organization.SendAsync(new UpdateUnitCommand(_world.BProj.Id, Unit("B-PROJ", _world.DivisionType.Id, _world.B.Id)));
+        var moveOut = await organization.SendAsync(new UpdateUnitCommand(_world.AHr.Id, Unit("A-HR", _world.DivisionType.Id, _world.B.Id)));
+        var demote = await organization.SendAsync(new UpdateUnitCommand(_world.S.Id, Unit("S", _world.DivisionType.Id, _world.A.Id)));
+        var rename = await organization.SendAsync(new UpdateUnitCommand(_world.A.Id, Unit("A", _world.OrganizationType.Id, null) with { Name = "Нова назва" }));
 
         Assert.Equal(ErrorType.Forbidden, topLevel.Failure());
         Assert.Equal(ErrorType.Forbidden, inForeign.Failure());
@@ -243,7 +258,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     [Fact]
     public async Task Cabinet_wide_administrators_create_top_level_organizations()
     {
-        var result = await _world.As(_world.Admin).SendAsync(new CreateUnit.Command(Unit("NEW-ORG", _world.OrganizationType.Id, null)));
+        var result = await _world.As(_world.Admin).SendAsync(new CreateUnitCommand(Unit("NEW-ORG", _world.OrganizationType.Id, null)));
 
         Assert.True(result.IsSuccess);
     }
@@ -253,9 +268,9 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     {
         var organization = _world.As(_world.StewardA);
 
-        var list = await organization.SendAsync(new ListUnits.Query { PageSize = 100 });
-        var options = await organization.SendAsync(new ListUnitOptions.Query(Permissions.Structure.Manage));
-        var details = await organization.SendAsync(new GetUnit.Query(_world.BProj.Id));
+        var list = await organization.SendAsync(new ListUnitsQuery { PageSize = 100 });
+        var options = await organization.SendAsync(new ListUnitOptionsQuery(Permissions.Structure.Manage));
+        var details = await organization.SendAsync(new GetUnitQuery(_world.BProj.Id));
 
         Assert.DoesNotContain(list.Ok().Items, u => u.Id == _world.B.Id || u.Id == _world.BProj.Id);
         Assert.Equal([_world.A.Id], options.Where(static o => o.Depth == 0).Select(static o => o.Id));
@@ -270,13 +285,13 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
         var own = _world.News("Новина A", _world.A);
         var news = _world.As(_world.StewardA);
 
-        var created = await news.SendAsync(new CreateNewsArticle.Command(Article(_world.S.Id)));
-        var forCabinet = await news.SendAsync(new CreateNewsArticle.Command(Article(null)));
-        var forB = await news.SendAsync(new CreateNewsArticle.Command(Article(_world.B.Id)));
-        var editForeign = await news.SendAsync(new UpdateNewsArticle.Command(foreign.Id, Article(_world.A.Id)));
-        var deleteCabinet = await news.SendAsync(new DeleteNewsArticle.Command(cabinet.Id));
-        var managed = await news.SendAsync(new ListNews.Query { IncludeDrafts = true, PageSize = 100 });
-        var read = await news.SendAsync(new GetNewsArticle.BySlugQuery(foreign.Slug));
+        var created = await news.SendAsync(new CreateNewsArticleCommand(Article(_world.S.Id)));
+        var forCabinet = await news.SendAsync(new CreateNewsArticleCommand(Article(null)));
+        var forB = await news.SendAsync(new CreateNewsArticleCommand(Article(_world.B.Id)));
+        var editForeign = await news.SendAsync(new UpdateNewsArticleCommand(foreign.Id, Article(_world.A.Id)));
+        var deleteCabinet = await news.SendAsync(new DeleteNewsArticleCommand(cabinet.Id));
+        var managed = await news.SendAsync(new ListNewsQuery { IncludeDrafts = true, PageSize = 100 });
+        var read = await news.SendAsync(new GetNewsArticleBySlugQuery(foreign.Slug));
 
         Assert.True(created.IsSuccess);
         Assert.Equal(ErrorType.Forbidden, forCabinet.Failure());

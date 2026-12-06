@@ -1,0 +1,39 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Communication.Tickets.Persistence;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Messaging;
+using ODC.SharedKernel;
+
+namespace ODC.Modules.Communication.Tickets.Commands.ClassifyTicket;
+
+/// <summary>
+/// Saves the classification when it changed.
+/// </summary>
+/// <param name="db">The database context.</param>
+internal sealed class ClassifyTicketHandler(MasterDbContext db) : IRequestHandler<ClassifyTicketCommand, Result>
+{
+    /// <inheritdoc />
+    public async Task<Result> HandleAsync(ClassifyTicketCommand request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var ticket = await db.Tickets.FirstOrDefaultAsync(t => t.Id == request.Id, cancellationToken);
+        if (ticket is null)
+        {
+            return TicketDesk.NotFound();
+        }
+
+        try
+        {
+            if (ticket.Classify(request.Category, request.Priority))
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            return Result.Success();
+        }
+        catch (DomainException exception)
+        {
+            return Error.Validation(exception.Message);
+        }
+    }
+}

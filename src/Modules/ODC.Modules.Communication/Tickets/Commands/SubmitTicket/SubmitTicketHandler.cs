@@ -1,0 +1,59 @@
+using ODC.Modules.Communication.Tickets.Domain;
+using ODC.Modules.Communication.Tickets.Persistence;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Identity;
+using ODC.SharedKernel;
+
+namespace ODC.Modules.Communication.Tickets.Commands.SubmitTicket;
+
+/// <summary>
+/// Stores the files, saves the request and tells the handlers. Stored files are deleted when anything fails.
+/// </summary>
+/// <param name="db">The database context.</param>
+/// <param name="currentUser">The current user.</param>
+/// <param name="desk">The shared request rules.</param>
+/// <param name="timeProvider">The clock.</param>
+internal sealed class SubmitTicketHandler(
+    MasterDbContext db,
+    ICurrentUser currentUser,
+    TicketDesk desk,
+    TimeProvider timeProvider) : IRequestHandler<SubmitTicketCommand, Result<Guid>>
+{
+    /// <inheritdoc />
+    public async Task<Result<Guid>> HandleAsync(SubmitTicketCommand request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (currentUser.Id is not { } me)
+        {
+            return Error.Unauthorized();
+        }
+
+        var stored = new List<string>();
+        try
+        {
+            var attachments = await desk.StoreAsync(request.Files, stored, cancellationToken);
+            if (!attachments.IsSuccess)
+            {
+                await desk.DeleteAsync(stored, cancellationToken);
+                return attachments.Error;
+            }
+
+            var (ticket, description) = Ticket.Submit(me, request.Category, request.Priority, request.Subject, request.Description, attachments.Value, timeProvider.GetUtcNow());
+            db.Tickets.Add(ticket);
+            db.TicketMessages.Add(description);
+            await db.SaveChangesAsync(cancellationToken);
+            return ticket.Id;
+        }
+        catch (DomainException exception)
+        {
+            await desk.DeleteAsync(stored, cancellationToken);
+            return Error.Validation(exception.Message);
+        }
+        catch
+        {
+            await desk.DeleteAsync(stored, CancellationToken.None);
+            throw;
+        }
+    }
+}

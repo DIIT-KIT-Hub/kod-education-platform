@@ -1,0 +1,76 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Persistence;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Access;
+using ODC.Platform.Shared.Identity;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Models;
+
+namespace ODC.Modules.Documents.Queries.GetDocumentForEdit;
+
+/// <summary>
+/// Reads a draft or rejected document of its author.
+/// </summary>
+/// <param name="db">The database context.</param>
+/// <param name="catalog">The shared catalogs (which unit types are organizations).</param>
+/// <param name="directory">The positions of people.</param>
+/// <param name="currentUser">The current user.</param>
+/// <param name="desk">The shared document rules.</param>
+internal sealed class GetDocumentForEditHandler(OrganizationDbContext db, Catalog catalog, PositionDirectory directory, ICurrentUser currentUser, DocumentDesk desk) : IRequestHandler<GetDocumentForEditQuery, Result<DocumentEditModel>>
+{
+    /// <inheritdoc />
+    public async Task<Result<DocumentEditModel>> HandleAsync(GetDocumentForEditQuery request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var id = request.Id;
+        if (currentUser.Id is not { } me)
+        {
+            return Error.Unauthorized();
+        }
+
+        var document = await db.Documents
+            .AsNoTracking()
+            .Include(static d => d.Signers)
+            .Include(static d => d.Signatures)
+            .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+        if (document is null || !await desk.IsVisibleAsync(id, cancellationToken))
+        {
+            return DocumentDesk.NotFound();
+        }
+
+        if (document.AuthorId != me || !currentUser.Has(Permissions.Documents.Create))
+        {
+            return Error.Forbidden(Texts.T("Змінювати документ може лише його автор."));
+        }
+
+        if (!document.IsEditable)
+        {
+            return Error.Conflict(Texts.T("Змінювати можна лише чернетку або відхилений документ."));
+        }
+
+        var signerIds = document.Signers.OrderBy(static s => s.Order).Select(static s => s.UserId).ToList();
+        var people = (await directory.LookupAsync(db.Members.Where(u => signerIds.Contains(u.Id)), cancellationToken)).ToDictionary(static u => u.Id);
+        var organizationTypes = await catalog.OrganizationTypeIdsAsync(cancellationToken);
+        var unit = await db.OrganizationUnits
+            .AsNoTracking()
+            .Where(u => u.Id == document.OrganizationUnitId)
+            .Select(u => new UnitOption(u.Id, u.Name, u.Code, organizationTypes.Contains(u.TypeId), 0))
+            .FirstAsync(cancellationToken);
+
+        return new DocumentEditModel(
+            document.Id,
+            document.RegistrationNumber,
+            document.Title,
+            document.Description,
+            document.Kind,
+            document.Status,
+            unit,
+            document.SigningMode,
+            [.. signerIds.Where(people.ContainsKey).Select(signerId => people[signerId])],
+            new DocumentFileInfo(document.File.FileName, document.File.ContentType, document.File.Size, document.File.Sha256, document.File.IsPdf),
+            [.. document.Signatures.Select(static s => s.UserId).Distinct()]);
+    }
+}

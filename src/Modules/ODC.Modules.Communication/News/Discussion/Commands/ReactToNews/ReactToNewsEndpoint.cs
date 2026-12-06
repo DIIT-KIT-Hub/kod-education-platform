@@ -1,0 +1,53 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Platform.Endpoints;
+using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Domain.Reactions;
+using ODC.SharedKernel;
+
+namespace ODC.Modules.Communication.News.Discussion.Commands.ReactToNews;
+
+/// <summary>
+/// <c>POST /api/v1/news/{articleId}/reactions/{kind}</c> and <c>…/comments/{commentId}/reactions/{kind}</c>.
+/// </summary>
+internal sealed class ReactToNewsEndpoint : IEndpoint
+{
+    /// <inheritdoc />
+    public void Map(IEndpointRouteBuilder api)
+    {
+        var discussion = DiscussionAccess.MapDiscussion(api);
+        discussion.MapPost("reactions/{kind}", ArticleAsync);
+        discussion.MapPost("comments/{commentId:guid}/reactions/{kind}", CommentAsync);
+    }
+
+    /// <summary>
+    /// Sets the current user's reaction to the article; the same reaction again removes it.
+    /// </summary>
+    /// <param name="articleId">The article.</param>
+    /// <param name="kind">The reaction.</param>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The reactions to the article.</returns>
+    private static async Task<Results<Ok<ReactionSummary>, ProblemHttpResult>> ArticleAsync(
+        Guid articleId,
+        ReactionKind kind,
+        IRequestHandler<ReactToNewsCommand, Result<ReactionSummary>> handler,
+        CancellationToken cancellationToken)
+        => (await handler.HandleAsync(new ReactToNewsCommand(articleId, null, kind), cancellationToken)).ToOk();
+
+    /// <summary>
+    /// Sets the current user's reaction to a comment; the same reaction again removes it.
+    /// </summary>
+    /// <param name="articleId">The article.</param>
+    /// <param name="commentId">The comment.</param>
+    /// <param name="kind">The reaction.</param>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The reactions to the comment.</returns>
+    private static async Task<Results<Ok<ReactionSummary>, ProblemHttpResult>> CommentAsync(
+        Guid articleId,
+        Guid commentId,
+        ReactionKind kind,
+        IRequestHandler<ReactToNewsCommand, Result<ReactionSummary>> handler,
+        CancellationToken cancellationToken)
+        => (await handler.HandleAsync(new ReactToNewsCommand(articleId, commentId, kind), cancellationToken)).ToOk();
+}

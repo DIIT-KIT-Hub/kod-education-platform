@@ -1,0 +1,30 @@
+using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Auditing;
+using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Identity;
+using ODC.SharedKernel;
+
+namespace ODC.Modules.Identity.Profile.Commands.SignOutEverywhere;
+
+/// <summary>
+/// Changes the security stamp.
+/// </summary>
+/// <param name="account">The current user's account.</param>
+/// <param name="identity">The identity store.</param>
+/// <param name="audit">The audit logger.</param>
+internal sealed class SignOutEverywhereHandler(ProfileAccount account, IIdentityService identity, IAuditLogger audit) : IRequestHandler<SignOutEverywhereCommand, Result>
+{
+    /// <inheritdoc />
+    public async Task<Result> HandleAsync(SignOutEverywhereCommand request, CancellationToken cancellationToken)
+    {
+        var user = await account.LoadAsync(cancellationToken);
+        if (user is null)
+        {
+            return Error.Unauthorized();
+        }
+
+        await identity.InvalidateSessionsAsync(user);
+        await audit.WriteAsync(AuditActions.SessionRevoked, user.Id, user.FullName, "Вихід на всіх інших пристроях", cancellationToken);
+        return Result.Success();
+    }
+}

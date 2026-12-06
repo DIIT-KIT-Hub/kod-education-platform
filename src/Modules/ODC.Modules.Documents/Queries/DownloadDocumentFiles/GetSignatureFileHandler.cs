@@ -1,0 +1,44 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Persistence;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Files;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Localization;
+
+namespace ODC.Modules.Documents.Queries.DownloadDocumentFiles;
+
+/// <summary>
+/// Opens a signature file.
+/// </summary>
+/// <param name="db">The database context.</param>
+/// <param name="desk">The shared document rules.</param>
+/// <param name="fileStorage">The private file storage.</param>
+internal sealed class GetSignatureFileHandler(OrganizationDbContext db, DocumentDesk desk, IFileStorage fileStorage) : IRequestHandler<GetSignatureFileQuery, Result<DownloadableFile>>
+{
+    /// <inheritdoc />
+    public async Task<Result<DownloadableFile>> HandleAsync(GetSignatureFileQuery request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var (id, signatureId) = (request.Id, request.SignatureId);
+        if (!await desk.IsVisibleAsync(id, cancellationToken))
+        {
+            return DocumentDesk.NotFound();
+        }
+
+        var signature = await db.DocumentSignatures
+            .AsNoTracking()
+            .Where(s => s.Id == signatureId && s.DocumentId == id)
+            .Select(static s => new { s.File, s.Format })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (signature is null)
+        {
+            return Error.NotFound(Texts.T("Підпис не знайдено."));
+        }
+
+        var documentName = await db.Documents.AsNoTracking().Where(d => d.Id == id).Select(static d => d.File.FileName).FirstAsync(cancellationToken);
+        var stream = await fileStorage.OpenReadAsync(signature.File.StorageKey, cancellationToken);
+        return new DownloadableFile(stream, SignedFileName.For(documentName, signature.Format), signature.File.ContentType);
+    }
+}

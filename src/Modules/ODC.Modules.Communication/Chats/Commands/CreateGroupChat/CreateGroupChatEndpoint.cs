@@ -1,0 +1,31 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Platform.Endpoints;
+using ODC.Platform.Messaging;
+using ODC.SharedKernel;
+
+namespace ODC.Modules.Communication.Chats.Commands.CreateGroupChat;
+
+/// <summary>
+/// The HTTP side of the slice.
+/// </summary>
+internal sealed class CreateGroupChatEndpoint : IEndpoint
+{
+    /// <inheritdoc />
+    public void Map(IEndpointRouteBuilder api)
+    {
+        ChatRoom.MapChats(api).MapPost(string.Empty, HandleAsync);
+    }
+
+    /// <summary>
+    /// Creates a group chat.
+    /// </summary>
+    /// <param name="group">The title and the members.</param>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>201 with the chat.</returns>
+    private static async Task<Results<Created<ChatIdResponse>, ProblemHttpResult>> HandleAsync(CreateGroupChatRequest group, IRequestHandler<CreateGroupChatCommand, Result<Guid>> handler, CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(new CreateGroupChatCommand(group.Title, group.MemberIds), cancellationToken);
+        return result.IsSuccess ? TypedResults.Created($"{ApiEndpoints.Base}/chats/{result.Value}", new ChatIdResponse(result.Value)) : result.Error.ToProblem();
+    }
+}

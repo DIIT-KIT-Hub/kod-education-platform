@@ -1,0 +1,50 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using ODC.Platform.Endpoints;
+using ODC.Platform.Messaging;
+using ODC.SharedKernel;
+
+namespace ODC.Modules.Identity.Auth.Commands.CompleteSignIn;
+
+/// <summary>
+/// <c>GET /api/v1/auth/login/pending</c>, <c>POST …/login/two-factor</c> and <c>POST …/login/recovery</c>.
+/// </summary>
+internal sealed class CompleteSignInEndpoint : IEndpoint
+{
+    /// <inheritdoc />
+    public void Map(IEndpointRouteBuilder api)
+    {
+        var auth = AuthApi.MapAuth(api);
+        auth.MapGet("login/pending", PendingAsync).AllowAnonymous();
+        auth.MapPost("login/two-factor", TwoFactorAsync).AllowAnonymous();
+        auth.MapPost("login/recovery", RecoveryAsync).AllowAnonymous();
+    }
+
+    /// <summary>
+    /// Describes the sign-in waiting for the second factor.
+    /// </summary>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The pending sign-in, or 401 when there is none.</returns>
+    private static async Task<Results<Ok<PendingSignInResponse>, ProblemHttpResult>> PendingAsync(IRequestHandler<GetPendingSignInQuery, Result<PendingSignInResponse>> handler, CancellationToken cancellationToken)
+        => (await handler.HandleAsync(new GetPendingSignInQuery(), cancellationToken)).ToOk();
+
+    /// <summary>
+    /// Completes the sign-in with an authenticator code.
+    /// </summary>
+    /// <param name="code">The code.</param>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>204 when signed in.</returns>
+    private static async Task<Results<NoContent, ProblemHttpResult>> TwoFactorAsync(CodeRequest code, IRequestHandler<CompleteSignInWithAuthenticatorCommand, Result> handler, CancellationToken cancellationToken)
+        => (await handler.HandleAsync(new CompleteSignInWithAuthenticatorCommand(code.Code, code.RememberMe), cancellationToken)).ToNoContent();
+
+    /// <summary>
+    /// Completes the sign-in with a one-time recovery code instead of the authenticator.
+    /// </summary>
+    /// <param name="code">The recovery code.</param>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>204 when signed in.</returns>
+    private static async Task<Results<NoContent, ProblemHttpResult>> RecoveryAsync(CodeRequest code, IRequestHandler<CompleteSignInWithRecoveryCodeCommand, Result> handler, CancellationToken cancellationToken)
+        => (await handler.HandleAsync(new CompleteSignInWithRecoveryCodeCommand(code.Code), cancellationToken)).ToNoContent();
+}

@@ -1,0 +1,47 @@
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Access;
+using ODC.Platform.Shared.Identity;
+using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Models;
+
+namespace ODC.Modules.Documents.Queries.GetDocumentForEdit;
+
+/// <summary>
+/// Finds the people.
+/// </summary>
+/// <param name="db">The database context.</param>
+/// <param name="directory">The positions of people.</param>
+/// <param name="currentUser">The current user.</param>
+/// <param name="external">Finds signers of other organizations.</param>
+internal sealed class ListSignerOptionsHandler(OrganizationDbContext db, PositionDirectory directory, ICurrentUser currentUser, ExternalParticipants external) : IRequestHandler<ListSignerOptionsQuery, IReadOnlyList<UserLookupItem>>
+{
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<UserLookupItem>> HandleAsync(ListSignerOptionsQuery request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var term = request.Term;
+        if (!currentUser.Has(Permissions.Documents.Create) || string.IsNullOrWhiteSpace(term) || term.Trim().Length < 2)
+        {
+            return [];
+        }
+
+        var lowered = term.Trim();
+        var own = await directory.LookupAsync(
+            db.Members
+                .Where(u => u.IsActive && (u.LastName.Contains(lowered) || u.FirstName.Contains(lowered) || u.Email.Contains(lowered)))
+                .OrderBy(static u => u.LastName).ThenBy(static u => u.FirstName)
+                .Take(10),
+            cancellationToken);
+        own = await external.DescribeGuestsAsync(own, cancellationToken);
+
+        // A person of another organization who signs documents in theirs is found by the exact e-mail.
+        if (own.Count < 10)
+        {
+            own.AddRange((await external.SearchAsync(lowered, Permissions.Documents.Sign, currentUser.Id, cancellationToken)).Where(p => own.All(o => o.Id != p.Id)));
+        }
+
+        return own;
+    }
+}

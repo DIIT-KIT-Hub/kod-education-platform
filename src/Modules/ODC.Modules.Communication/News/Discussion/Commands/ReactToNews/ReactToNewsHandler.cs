@@ -1,0 +1,80 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Communication.News.Domain;
+using ODC.Modules.Communication.News.Persistence;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Domain.Reactions;
+using ODC.Platform.Shared.Identity;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Localization;
+
+namespace ODC.Modules.Communication.News.Discussion.Commands.ReactToNews;
+
+/// <summary>
+/// Adds, changes or removes the reaction and tells the article's open pages.
+/// </summary>
+/// <param name="db">The database context.</param>
+/// <param name="currentUser">The current user.</param>
+/// <param name="access">The discussion rights.</param>
+/// <param name="timeProvider">The clock.</param>
+internal sealed class ReactToNewsHandler(OrganizationDbContext db, ICurrentUser currentUser, DiscussionAccess access, TimeProvider timeProvider)
+    : IRequestHandler<ReactToNewsCommand, Result<ReactionSummary>>
+{
+    /// <inheritdoc />
+    public async Task<Result<ReactionSummary>> HandleAsync(ReactToNewsCommand request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var (articleId, commentId, kind) = (request.ArticleId, request.CommentId, request.Kind);
+        var rights = await access.OfAsync(articleId, cancellationToken);
+        if (rights is null || currentUser.Id is not { } me)
+        {
+            return DiscussionAccess.ArticleNotFound();
+        }
+
+        if (!rights.CanReact || !Enum.IsDefined(kind))
+        {
+            return Error.Validation(Texts.T("Реакції доступні лише для опублікованих новин."));
+        }
+
+        if (commentId is { } target && !await db.NewsComments.AnyAsync(c => c.Id == target && c.ArticleId == articleId && !c.IsDeleted, cancellationToken))
+        {
+            return DiscussionAccess.CommentNotFound();
+        }
+
+        await access.MakePresentAsync(cancellationToken);
+        var existing = await db.NewsReactions.FirstOrDefaultAsync(r => r.ArticleId == articleId && r.CommentId == commentId && r.UserId == me, cancellationToken);
+        if (existing is null)
+        {
+            db.NewsReactions.Add(new NewsReaction(articleId, commentId, me, kind, timeProvider.GetUtcNow()));
+        }
+        else if (existing.Kind == kind)
+        {
+            db.NewsReactions.Remove(existing);
+        }
+        else
+        {
+            existing.Change(kind, timeProvider.GetUtcNow());
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // A double click from two tabs: the other request has already saved the reaction.
+            db.DiscardChanges();
+        }
+
+        var counts = await db.NewsReactions
+            .Where(r => r.ArticleId == articleId && r.CommentId == commentId)
+            .GroupBy(static r => r.Kind)
+            .Select(static g => new ReactionCount(g.Key, g.Count()))
+            .ToListAsync(cancellationToken);
+        var mine = await db.NewsReactions
+            .Where(r => r.ArticleId == articleId && r.CommentId == commentId && r.UserId == me)
+            .Select(static r => (ReactionKind?)r.Kind)
+            .FirstOrDefaultAsync(cancellationToken);
+        return ReactionSummary.From(counts, mine);
+    }
+}

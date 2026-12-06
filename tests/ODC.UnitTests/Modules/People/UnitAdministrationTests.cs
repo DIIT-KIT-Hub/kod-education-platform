@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.People.Structure.Units;
+using ODC.Modules.People.Structure.Units.Commands.UpdateUnit;
+using ODC.Modules.People.Structure.Units.Queries.ListUnits;
 using ODC.SharedKernel;
 
 namespace ODC.UnitTests.Modules.People;
@@ -32,16 +34,16 @@ public sealed class UnitAdministrationTests : IClassFixture<PostgresDatabase>, I
     {
         var admin = _world.As(_world.Admin);
 
-        var ofA = await ListAsync(admin, new ListUnits.Query { PageSize = 100, OrganizationId = _world.A.Id });
-        var divisions = await ListAsync(admin, new ListUnits.Query { PageSize = 100, TypeId = _world.DivisionType.Id });
-        var found = await ListAsync(admin, new ListUnits.Query { PageSize = 100, Search = "B-PROJ" });
+        var ofA = await ListAsync(admin, new ListUnitsQuery { PageSize = 100, OrganizationId = _world.A.Id });
+        var divisions = await ListAsync(admin, new ListUnitsQuery { PageSize = 100, TypeId = _world.DivisionType.Id });
+        var found = await ListAsync(admin, new ListUnitsQuery { PageSize = 100, Search = "B-PROJ" });
 
         Assert.Equal(new[] { _world.A.Id, _world.AHr.Id, _world.S.Id, _world.SDev.Id }.Order(), ofA.Select(static u => u.Id).Order());
         Assert.Equal(new[] { _world.AHr.Id, _world.SDev.Id, _world.BProj.Id }.Order(), divisions.Select(static u => u.Id).Order());
         var project = Assert.Single(found);
         Assert.Equal((_world.BProj.Id, (string?)_world.B.Name, _world.DivisionType.Id), (project.Id, project.ParentName, project.Type.Id));
         Assert.Equal(_world.Db.StaffPositions.Count(p => p.OrganizationUnitId == _world.BProj.Id), project.StaffCount);
-        Assert.Empty(await ListAsync(admin, new ListUnits.Query { PageSize = 100, Search = "S-DEV", OrganizationId = _world.B.Id }));
+        Assert.Empty(await ListAsync(admin, new ListUnitsQuery { PageSize = 100, Search = "S-DEV", OrganizationId = _world.B.Id }));
     }
 
     [Fact]
@@ -49,10 +51,10 @@ public sealed class UnitAdministrationTests : IClassFixture<PostgresDatabase>, I
     {
         var admin = _world.As(_world.Admin);
 
-        var byName = await ListAsync(admin, new ListUnits.Query { PageSize = 100 });
-        var byCodeDescending = await ListAsync(admin, new ListUnits.Query { PageSize = 100, SortBy = "code", Descending = true });
-        var byType = await ListAsync(admin, new ListUnits.Query { PageSize = 100, SortBy = "type" });
-        var byTypeDescending = await ListAsync(admin, new ListUnits.Query { PageSize = 100, SortBy = "type", Descending = true });
+        var byName = await ListAsync(admin, new ListUnitsQuery { PageSize = 100 });
+        var byCodeDescending = await ListAsync(admin, new ListUnitsQuery { PageSize = 100, SortBy = "code", Descending = true });
+        var byType = await ListAsync(admin, new ListUnitsQuery { PageSize = 100, SortBy = "type" });
+        var byTypeDescending = await ListAsync(admin, new ListUnitsQuery { PageSize = 100, SortBy = "type", Descending = true });
 
         Assert.Equal(byName.Select(static u => u.Name).Order(StringComparer.Ordinal), byName.Select(static u => u.Name));
         Assert.Equal((_world.SDev.Id, _world.A.Id), (byCodeDescending[0].Id, byCodeDescending[^1].Id));
@@ -67,14 +69,14 @@ public sealed class UnitAdministrationTests : IClassFixture<PostgresDatabase>, I
     {
         var admin = _world.As(_world.Admin);
 
-        Assert.True((await admin.SendAsync(new UpdateUnit.Command(_world.AHr.Id, Unit("A-HR", _world.DivisionType.Id, _world.S.Id)))).IsSuccess);
+        Assert.True((await admin.SendAsync(new UpdateUnitCommand(_world.AHr.Id, Unit("A-HR", _world.DivisionType.Id, _world.S.Id)))).IsSuccess);
         Assert.Equal(_world.S.Id, _world.Db.OrganizationUnits.AsNoTracking().Single(u => u.Id == _world.AHr.Id).ParentId);
 
-        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new UpdateUnit.Command(Guid.NewGuid(), Unit("X", _world.DivisionType.Id, _world.A.Id)))).Failure());
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateUnit.Command(_world.AHr.Id, Unit("A-HR", _world.DivisionType.Id, null)))).Failure());
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateUnit.Command(_world.A.Id, Unit("A", _world.OrganizationType.Id, _world.B.Id)))).Failure());
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateUnit.Command(_world.S.Id, Unit("S", _world.OrganizationType.Id, _world.SDev.Id)))).Failure());
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateUnit.Command(_world.S.Id, Unit("S", _world.OrganizationType.Id, _world.S.Id)))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new UpdateUnitCommand(Guid.NewGuid(), Unit("X", _world.DivisionType.Id, _world.A.Id)))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateUnitCommand(_world.AHr.Id, Unit("A-HR", _world.DivisionType.Id, null)))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateUnitCommand(_world.A.Id, Unit("A", _world.OrganizationType.Id, _world.B.Id)))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateUnitCommand(_world.S.Id, Unit("S", _world.OrganizationType.Id, _world.SDev.Id)))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateUnitCommand(_world.S.Id, Unit("S", _world.OrganizationType.Id, _world.S.Id)))).Failure());
 
         var s = _world.Db.OrganizationUnits.AsNoTracking().Single(u => u.Id == _world.S.Id);
         Assert.Equal((_world.A.Id, "S"), (s.ParentId, s.Code));
@@ -86,7 +88,7 @@ public sealed class UnitAdministrationTests : IClassFixture<PostgresDatabase>, I
     /// <param name="services">The services of the user.</param>
     /// <param name="query">The query.</param>
     /// <returns>The items.</returns>
-    private static async Task<IReadOnlyList<UnitListItem>> ListAsync(TwoOrganizations.Services services, ListUnits.Query query)
+    private static async Task<IReadOnlyList<UnitListItem>> ListAsync(TwoOrganizations.Services services, ListUnitsQuery query)
         => (await services.SendAsync(query)).Ok().Items;
 
     /// <summary>

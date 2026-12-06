@@ -1,0 +1,62 @@
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Infrastructure.Tenancy;
+using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Access;
+using ODC.Platform.Shared.Auditing;
+using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Organization;
+using ODC.Platform.Shared.Kernel;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Localization;
+
+namespace ODC.Modules.People.Structure.Units.Commands.CreateUnit;
+
+/// <summary>
+/// Validates, checks the scope and saves the unit.
+/// </summary>
+/// <param name="db">The database context.</param>
+/// <param name="catalog">The shared catalogs (unit types).</param>
+/// <param name="accessScope">The administration scopes.</param>
+/// <param name="audit">The audit logger.</param>
+/// <param name="provisioning">Creates organizations (a unit at the top level is a new organization with its own database).</param>
+internal sealed class CreateUnitHandler(OrganizationDbContext db, Catalog catalog, IAccessScope accessScope, IAuditLogger audit, IOrganizationProvisioning provisioning) : IRequestHandler<CreateUnitCommand, Result<Guid>>
+{
+    /// <inheritdoc />
+    public async Task<Result<Guid>> HandleAsync(CreateUnitCommand request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var data = request.Unit;
+        if (await UnitTree.ValidateAsync(db, catalog, null, data, cancellationToken) is { } invalid)
+        {
+            return invalid;
+        }
+
+        var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Structure.Manage, cancellationToken);
+        if (data.ParentId is not { } parentId)
+        {
+            if (!scope.IsCabinetWide)
+            {
+                return Error.Forbidden(Texts.T(UnitTree.TopLevelMessage));
+            }
+
+            audit.Add(AuditActions.UnitChanged, nameof(OrganizationUnit), null, $"Створено організацію {data.Code} «{data.Name}»", AuditTrail.Platform);
+            return await DomainErrors.GuardAsync(() => provisioning.CreateAsync(data.Code, data.Name, data.ShortName, data.TypeId, data.SortOrder, cancellationToken));
+        }
+        else if (!scope.Contains(parentId))
+        {
+            return Error.Forbidden(Texts.T(UnitTree.OutsideScopeMessage));
+        }
+
+        return await DomainErrors.GuardAsync<Guid>(async () =>
+        {
+            var unit = new OrganizationUnit(data.Code, data.Name, data.TypeId, data.ParentId);
+            unit.Update(data.Code, data.Name, data.ShortName, data.TypeId, data.SortOrder);
+            unit.SetActive(data.IsActive);
+            db.OrganizationUnits.Add(unit);
+            audit.Add(AuditActions.UnitChanged, nameof(OrganizationUnit), unit.Id.ToString(), $"Створено {unit.Code} «{unit.Name}»");
+            await db.SaveChangesAsync(cancellationToken);
+            return unit.Id;
+        });
+    }
+}

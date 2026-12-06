@@ -1,0 +1,46 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using ODC.Platform.Endpoints;
+using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Files;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Access;
+
+namespace ODC.Modules.Documents.Commands.UpdateDocument;
+
+/// <summary>
+/// <c>PUT /api/v1/documents/{id}</c> (multipart).
+/// </summary>
+internal sealed class UpdateDocumentEndpoint : IEndpoint
+{
+    /// <inheritdoc />
+    public void Map(IEndpointRouteBuilder api)
+        => DocumentDesk.MapDocuments(api)
+            .MapPut("{id:guid}", HandleAsync)
+            .RequirePermission(Permissions.Documents.Create)
+            .WithMetadata(new RequestSizeLimitAttribute(FileRules.MaxDocumentSize + (1024 * 1024)));
+
+    /// <summary>
+    /// Changes a draft or rejected document (author only). Sending a new file removes every signature; removing a
+    /// signer from the route removes that signer's signature.
+    /// </summary>
+    /// <param name="id">The document.</param>
+    /// <param name="form">The document fields.</param>
+    /// <param name="file">A new file (optional).</param>
+    /// <param name="handler">The handler.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>204 on success.</returns>
+    private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
+        Guid id,
+        [FromForm] UpdateDocumentForm form,
+        IFormFile? file,
+        IRequestHandler<UpdateDocumentCommand, Result> handler,
+        CancellationToken cancellationToken)
+    {
+        await using var content = file?.OpenReadStream();
+        var upload = file is null ? null : new FileUpload(content!, file.FileName, file.ContentType, file.Length);
+        return (await handler.HandleAsync(
+            new UpdateDocumentCommand(id, form.Title, form.Description, form.Kind, form.OrganizationUnitId, form.SigningMode, form.SignerIds ?? [], form.Submit, upload),
+            cancellationToken)).ToNoContent();
+    }
+}

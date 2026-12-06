@@ -4,7 +4,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.Internal;
 using Microsoft.Extensions.Options;
-using ODC.Modules.Organizations;
+using ODC.Modules.Organizations.Commands.DeleteOrganization;
+using ODC.Modules.Organizations.Commands.ResumeOrganization;
+using ODC.Modules.Organizations.Commands.RotateOrganizationPasswords;
+using ODC.Modules.Organizations.Commands.SuspendOrganization;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.Platform.Shared.Domain.Tenancy;
@@ -43,11 +46,11 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         var admin = As(_world.Admin);
         var unknown = Guid.NewGuid();
 
-        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new SuspendOrganization.Command(unknown))).Failure());
-        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new ResumeOrganization.Command(unknown))).Failure());
-        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new RotateOrganizationPasswords.Command(unknown))).Failure());
-        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new DeleteOrganization.Command(unknown, "X"))).Failure());
-        Assert.Equal(ErrorType.Forbidden, (await As(_world.StewardA).SendAsync(new SuspendOrganization.Command(_world.B.Id))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new SuspendOrganizationCommand(unknown))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new ResumeOrganizationCommand(unknown))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new RotateOrganizationPasswordsCommand(unknown))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new DeleteOrganizationCommand(unknown, "X"))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await As(_world.StewardA).SendAsync(new SuspendOrganizationCommand(_world.B.Id))).Failure());
     }
 
     [Fact]
@@ -59,17 +62,17 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         _world.WorksElsewhere(_world.Shared, _world.A.Id);
         var admin = As(_world.Admin, identity);
 
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new ResumeOrganization.Command(_world.B.Id))).Failure());
-        Assert.True((await admin.SendAsync(new SuspendOrganization.Command(_world.B.Id))).IsSuccess);
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new ResumeOrganizationCommand(_world.B.Id))).Failure());
+        Assert.True((await admin.SendAsync(new SuspendOrganizationCommand(_world.B.Id))).IsSuccess);
 
         Assert.Equal(OrganizationState.Suspended, State(_world.B.Id));
         Assert.Equal([$"InvalidateSessions {_world.EmployeeB.Email}"], identity.Calls);
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new SuspendOrganization.Command(_world.B.Id))).Failure());
-        Assert.Equal("Не можна призупинити останню активну організацію.", (await admin.SendAsync(new SuspendOrganization.Command(_world.A.Id))).Error?.Message);
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new SuspendOrganizationCommand(_world.B.Id))).Failure());
+        Assert.Equal("Не можна призупинити останню активну організацію.", (await admin.SendAsync(new SuspendOrganizationCommand(_world.A.Id))).Error?.Message);
         Assert.Equal(OrganizationState.Active, State(_world.A.Id));
 
         // Deleting asks for the code typed again.
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new DeleteOrganization.Command(_world.B.Id, "A"))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new DeleteOrganizationCommand(_world.B.Id, "A"))).Failure());
         Assert.Equal(OrganizationState.Suspended, State(_world.B.Id));
     }
 
@@ -77,7 +80,7 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
     public async Task Passwords_are_rotated_only_for_own_roles_and_once_at_a_time()
     {
         var admin = As(_world.Admin);
-        Assert.Equal("База цієї організації працює з обліковим записом майстер-бази.", (await admin.SendAsync(new RotateOrganizationPasswords.Command(_world.B.Id))).Error?.Message);
+        Assert.Equal("База цієї організації працює з обліковим записом майстер-бази.", (await admin.SendAsync(new RotateOrganizationPasswordsCommand(_world.B.Id))).Error?.Message);
 
         var b = _world.Master.Organizations.Single(o => o.Id == _world.B.Id);
         b.BeginCreation("owner", "app", "files");
@@ -85,7 +88,7 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         b.BeginPasswordChange("owner-2", "app-2");
         _world.Master.SaveChanges();
 
-        Assert.Equal(ErrorType.Conflict, (await admin.SendAsync(new RotateOrganizationPasswords.Command(_world.B.Id))).Failure());
+        Assert.Equal(ErrorType.Conflict, (await admin.SendAsync(new RotateOrganizationPasswordsCommand(_world.B.Id))).Failure());
         var after = _world.Master.Organizations.AsNoTracking().Single(o => o.Id == _world.B.Id);
         Assert.Equal(("owner", "owner-2"), (after.OwnerPassword, after.PendingOwnerPassword));
     }

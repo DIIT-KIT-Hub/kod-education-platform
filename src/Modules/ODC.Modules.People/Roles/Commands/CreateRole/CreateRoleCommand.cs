@@ -1,0 +1,13 @@
+using ODC.SharedKernel;
+using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Messaging;
+using ODC.SharedKernel.Security;
+
+namespace ODC.Modules.People.Roles.Commands.CreateRole;
+
+/// <summary>
+/// The request.
+/// </summary>
+/// <param name="Role">The new role.</param>
+[RequirePermission(Permissions.Roles.Manage)]
+public sealed record CreateRoleCommand(SaveRoleCommand Role) : ICommand<Result<Guid>>;

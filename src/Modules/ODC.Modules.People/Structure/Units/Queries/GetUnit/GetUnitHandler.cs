@@ -1,0 +1,56 @@
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Access;
+using ODC.Platform.Shared.Identity;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Models;
+
+namespace ODC.Modules.People.Structure.Units.Queries.GetUnit;
+
+/// <summary>
+/// Reads the unit.
+/// </summary>
+/// <param name="db">The database context.</param>
+/// <param name="catalog">The shared catalogs (unit types).</param>
+/// <param name="currentUser">The current user.</param>
+/// <param name="accessScope">The administration scopes.</param>
+internal sealed class GetUnitHandler(OrganizationDbContext db, Catalog catalog, ICurrentUser currentUser, IAccessScope accessScope) : IRequestHandler<GetUnitQuery, Result<UnitDetails>>
+{
+    /// <inheritdoc />
+    public async Task<Result<UnitDetails>> HandleAsync(GetUnitQuery request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var id = request.Id;
+        var units = await UnitTree.LoadAsync(db, catalog, cancellationToken);
+        var unit = units.Find(u => u.Id == id);
+        if (unit is null)
+        {
+            return UnitTree.NotFound();
+        }
+
+        var byId = units.ToDictionary(static u => u.Id);
+        var parents = units.ToDictionary(static u => u.Id, static u => u.ParentId);
+        var organizations = units.Where(static u => u.Type.IsOrganization).Select(static u => u.Id).ToHashSet();
+        var path = OrganizationTree.PathTo(parents, id)
+            .Select(pid => new UnitRef(pid, byId[pid].Name))
+            .ToList();
+        var organization = byId[OrganizationTree.OrganizationOf(parents, organizations, id)];
+        var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Structure.Manage, cancellationToken);
+
+        return new UnitDetails(
+            unit.Id,
+            unit.Code,
+            unit.Name,
+            unit.ShortName,
+            unit.Type,
+            unit.IsActive,
+            unit.ParentId,
+            unit.SortOrder,
+            path,
+            new UnitRef(organization.Id, organization.Name),
+            UnitTree.Build(units, id, includeInactive: true),
+            unit.StaffCount,
+            currentUser.Has(Permissions.Structure.Manage) && scope.Contains(id));
+    }
+}

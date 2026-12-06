@@ -1,8 +1,13 @@
 using System.Text;
-using ODC.Modules.Documents;
+using ODC.Modules.Documents.Commands.AddSignature;
+using ODC.Modules.Documents.Commands.DeleteDocument;
+using ODC.Modules.Documents.Commands.RejectDocument;
+using ODC.Modules.Documents.Commands.SigningTurn;
+using ODC.Modules.Documents.Commands.UpdateDocument;
 using ODC.Modules.Documents.Domain;
-using ODC.Modules.Notifications;
+using ODC.Modules.Documents.Queries.DownloadDocumentFiles;
 using ODC.Modules.Notifications.Domain;
+using ODC.Modules.Notifications.Queries.CountUnreadNotifications;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel;
@@ -20,30 +25,30 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
     {
         var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);
 
-        var session = (await World.As(World.SignerA).SendAsync(new SigningTurn.BeginCommand(id))).Ok();
+        var session = (await World.As(World.SignerA).SendAsync(new BeginSigningTurnCommand(id))).Ok();
         Assert.Equal(DocumentWorld.Start + SignatureChain.TurnDuration, session.TurnExpiresAt);
         Assert.Null(session.BaseSignatureId);
 
-        var waiting = await World.As(World.SignerA2).SendAsync(new SigningTurn.BeginCommand(id));
+        var waiting = await World.As(World.SignerA2).SendAsync(new BeginSigningTurnCommand(id));
         Assert.Equal(ErrorType.Conflict, waiting.Failure());
         Assert.Equal("signing_turn", waiting.Error?.Code);
         Assert.Contains("Бондар Богдан", waiting.Error?.Message, StringComparison.Ordinal);
 
         // The same signer renews the turn; once it is given up the other signer may take it.
-        Assert.True((await World.As(World.SignerA).SendAsync(new SigningTurn.BeginCommand(id))).IsSuccess);
-        Assert.True((await World.As(World.SignerA).SendAsync(new SigningTurn.EndCommand(id))).IsSuccess);
-        Assert.True((await World.As(World.SignerA2).SendAsync(new SigningTurn.BeginCommand(id))).IsSuccess);
+        Assert.True((await World.As(World.SignerA).SendAsync(new BeginSigningTurnCommand(id))).IsSuccess);
+        Assert.True((await World.As(World.SignerA).SendAsync(new EndSigningTurnCommand(id))).IsSuccess);
+        Assert.True((await World.As(World.SignerA2).SendAsync(new BeginSigningTurnCommand(id))).IsSuccess);
     }
 
     [Fact]
     public async Task A_forgotten_turn_expires_after_ten_minutes()
     {
         var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);
-        (await World.As(World.SignerA).SendAsync(new SigningTurn.BeginCommand(id))).Ok();
+        (await World.As(World.SignerA).SendAsync(new BeginSigningTurnCommand(id))).Ok();
 
         World.Clock.Now += SignatureChain.TurnDuration + TimeSpan.FromSeconds(1);
 
-        Assert.True((await World.As(World.SignerA2).SendAsync(new SigningTurn.BeginCommand(id))).IsSuccess);
+        Assert.True((await World.As(World.SignerA2).SendAsync(new BeginSigningTurnCommand(id))).IsSuccess);
     }
 
     [Fact]
@@ -51,23 +56,23 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
     {
         var id = await CreateAsync(submit: true);
 
-        Assert.Equal(ErrorType.Conflict, (await World.As(World.SignerA2).SendAsync(new SigningTurn.BeginCommand(id))).Failure());
-        Assert.Equal(ErrorType.Conflict, (await World.As(World.AuthorA).SendAsync(new SigningTurn.BeginCommand(id))).Failure());
-        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerA).SendAsync(new SigningTurn.BeginCommand(Guid.NewGuid()))).Failure());
-        Assert.Equal(ErrorType.Forbidden, (await World.As(World.SignerA, permissions: new HashSet<string> { "documents.view" }).SendAsync(new SigningTurn.BeginCommand(id))).Failure());
+        Assert.Equal(ErrorType.Conflict, (await World.As(World.SignerA2).SendAsync(new BeginSigningTurnCommand(id))).Failure());
+        Assert.Equal(ErrorType.Conflict, (await World.As(World.AuthorA).SendAsync(new BeginSigningTurnCommand(id))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerA).SendAsync(new BeginSigningTurnCommand(Guid.NewGuid()))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await World.As(World.SignerA, permissions: new HashSet<string> { "documents.view" }).SendAsync(new BeginSigningTurnCommand(id))).Failure());
     }
 
     [Fact]
     public async Task Giving_up_a_turn_one_does_not_hold_changes_nothing()
     {
         var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);
-        (await World.As(World.SignerA).SendAsync(new SigningTurn.BeginCommand(id))).Ok();
+        (await World.As(World.SignerA).SendAsync(new BeginSigningTurnCommand(id))).Ok();
 
-        Assert.True((await World.As(World.SignerA2).SendAsync(new SigningTurn.EndCommand(id))).IsSuccess);
+        Assert.True((await World.As(World.SignerA2).SendAsync(new EndSigningTurnCommand(id))).IsSuccess);
 
         // A document that is not there (or not one's own to sign) is not found, as when opening it.
-        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerA2).SendAsync(new SigningTurn.EndCommand(Guid.NewGuid()))).Failure());
-        Assert.Equal(ErrorType.Conflict, (await World.As(World.SignerA2).SendAsync(new SigningTurn.BeginCommand(id))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerA2).SendAsync(new EndSigningTurnCommand(Guid.NewGuid()))).Failure());
+        Assert.Equal(ErrorType.Conflict, (await World.As(World.SignerA2).SendAsync(new BeginSigningTurnCommand(id))).Failure());
     }
 
     [Fact]
@@ -79,7 +84,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         var first = (await SignAsync(World.SignerA, id)).Ok();
         Assert.Contains(World.NotificationEvents.Received, r => r.UserId == World.SignerA2.Id && r.Notification.Kind == NotificationKind.DocumentToSign);
 
-        var session = (await World.As(World.SignerA2).SendAsync(new SigningTurn.BeginCommand(id))).Ok();
+        var session = (await World.As(World.SignerA2).SendAsync(new BeginSigningTurnCommand(id))).Ok();
         Assert.Equal(first, session.BaseSignatureId);
         Assert.Equal(1, session.SignatureCount);
         Assert.Equal(SignatureFormat.CAdES, session.Format);
@@ -266,9 +271,9 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
     {
         var id = await CreateAsync(submit: true);
 
-        Assert.Equal(ErrorType.Validation, (await World.As(World.SignerA2).SendAsync(new RejectDocument.Command(id, "Не моя черга"))).Failure());
-        Assert.Equal(ErrorType.Validation, (await World.As(World.SignerA).SendAsync(new RejectDocument.Command(id, " "))).Failure());
-        Assert.True((await World.As(World.SignerA).SendAsync(new RejectDocument.Command(id, "Невірні дати"))).IsSuccess);
+        Assert.Equal(ErrorType.Validation, (await World.As(World.SignerA2).SendAsync(new RejectDocumentCommand(id, "Не моя черга"))).Failure());
+        Assert.Equal(ErrorType.Validation, (await World.As(World.SignerA).SendAsync(new RejectDocumentCommand(id, " "))).Failure());
+        Assert.True((await World.As(World.SignerA).SendAsync(new RejectDocumentCommand(id, "Невірні дати"))).IsSuccess);
 
         var document = await GetAsync(World.AuthorA, id);
         Assert.Equal(DocumentStatus.Rejected, document.Status);
@@ -277,7 +282,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         Assert.Equal(World.AuthorA.Id, told.UserId);
         Assert.Equal("Невірні дати", told.Notification.Preview);
         Assert.Contains(AuditActions.DocumentRejected, World.Audit.Actions());
-        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerA).SendAsync(new RejectDocument.Command(Guid.NewGuid(), "x"))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerA).SendAsync(new RejectDocumentCommand(Guid.NewGuid(), "x"))).Failure());
     }
 
     [Fact]
@@ -285,7 +290,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
     {
         var id = await CreateAsync(submit: true);
         (await SignAsync(World.SignerA, id)).Ok();
-        await World.As(World.SignerA2).SendAsync(new RejectDocument.Command(id, "Додайте додаток"));
+        await World.As(World.SignerA2).SendAsync(new RejectDocumentCommand(id, "Додайте додаток"));
 
         var resend = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
             id, "Наказ про відпустки", "З додатком", DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id, World.SignerA2.Id], true, null));
@@ -304,7 +309,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         (await SignAsync(World.SignerA, id)).Ok();
         var signatureKey = World.Files.In("signatures").Single();
         var signedVersionKey = World.Files.In("documents").Single();
-        await World.As(World.SignerA2).SendAsync(new RejectDocument.Command(id, "Новий файл"));
+        await World.As(World.SignerA2).SendAsync(new RejectDocumentCommand(id, "Новий файл"));
 
         var result = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
             id, "Наказ про відпустки", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id, World.SignerA2.Id], false, Upload("v2.pdf", "%PDF-1.4 v2")));
@@ -319,16 +324,16 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         Assert.Contains(World.Audit.Entries, e => e.Action == AuditActions.DocumentUpdated && e.Details!.Contains("анульовано підписів: 1", StringComparison.Ordinal));
 
         // What was signed stays downloadable for those who see the document, and for nobody else.
-        var version = (await World.As(World.SignerA2).SendAsync(new DownloadDocumentFiles.AnnulledQuery(id, annulled.Id, SignedVersion: true))).Ok();
+        var version = (await World.As(World.SignerA2).SendAsync(new GetAnnulledSignatureFileQuery(id, annulled.Id, SignedVersion: true))).Ok();
         using (var reader = new StreamReader(version.Content))
         {
             Assert.Equal("%PDF-1.4 document", await reader.ReadToEndAsync(TestContext.Current.CancellationToken));
         }
 
-        var signature = (await World.As(World.AuthorA).SendAsync(new DownloadDocumentFiles.AnnulledQuery(id, annulled.Id, SignedVersion: false))).Ok();
+        var signature = (await World.As(World.AuthorA).SendAsync(new GetAnnulledSignatureFileQuery(id, annulled.Id, SignedVersion: false))).Ok();
         await signature.Content.DisposeAsync();
         Assert.EndsWith(".p7s", signature.FileName, StringComparison.Ordinal);
-        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new DownloadDocumentFiles.AnnulledQuery(id, annulled.Id, SignedVersion: true))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new GetAnnulledSignatureFileQuery(id, annulled.Id, SignedVersion: true))).Failure());
     }
 
     [Fact]
@@ -336,7 +341,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
     {
         var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);
         (await SignAsync(World.SignerA, id)).Ok();
-        await World.As(World.SignerA2).SendAsync(new RejectDocument.Command(id, "Без підписанта A"));
+        await World.As(World.SignerA2).SendAsync(new RejectDocumentCommand(id, "Без підписанта A"));
 
         Assert.True((await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
             id, "Наказ про відпустки", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Parallel, [World.SignerA2.Id], false, null))).IsSuccess);
@@ -345,7 +350,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         Assert.Equal(AnnulmentReason.RouteChanged, annulled.Reason);
         Assert.Empty(World.Files.Deleted);
 
-        Assert.True((await World.As(World.AuthorA).SendAsync(new DeleteDocument.Command(id))).IsSuccess);
+        Assert.True((await World.As(World.AuthorA).SendAsync(new DeleteDocumentCommand(id))).IsSuccess);
 
         Assert.Equal(2, World.Files.Deleted.Count);
     }
@@ -354,13 +359,13 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
     public async Task Opening_a_document_reads_the_notifications_about_it()
     {
         var id = await CreateAsync(submit: true);
-        Assert.Equal(1, await World.As(World.SignerA).SendAsync(new CountUnreadNotifications.Query()));
+        Assert.Equal(1, await World.As(World.SignerA).SendAsync(new CountUnreadNotificationsQuery()));
 
         var document = await GetAsync(World.SignerA, id);
 
         Assert.True(document.Actions.CanSign);
         Assert.True(document.Actions.CanReject);
-        Assert.Equal(0, await World.As(World.SignerA).SendAsync(new CountUnreadNotifications.Query()));
+        Assert.Equal(0, await World.As(World.SignerA).SendAsync(new CountUnreadNotificationsQuery()));
     }
 
     [Fact]
@@ -370,7 +375,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
 
         (await SignAsync(World.SignerA, id)).Ok();
 
-        Assert.Equal(0, await World.As(World.SignerA).SendAsync(new CountUnreadNotifications.Query()));
+        Assert.Equal(0, await World.As(World.SignerA).SendAsync(new CountUnreadNotificationsQuery()));
     }
 
     [Fact]
@@ -379,12 +384,12 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         var id = await CreateAsync(submit: true, signers: [World.SignerA]);
         var signatureId = (await SignAsync(World.SignerA, id)).Ok();
 
-        var file = (await World.As(World.AuthorA).SendAsync(new DownloadDocumentFiles.SignatureQuery(id, signatureId))).Ok();
+        var file = (await World.As(World.AuthorA).SendAsync(new GetSignatureFileQuery(id, signatureId))).Ok();
         using var reader = new StreamReader(file.Content);
         Assert.StartsWith("SIG:", await reader.ReadToEndAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
         Assert.EndsWith(".p7s", file.FileName, StringComparison.Ordinal);
 
-        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new DownloadDocumentFiles.SignatureQuery(id, signatureId))).Failure());
-        Assert.Equal(ErrorType.NotFound, (await World.As(World.AuthorA).SendAsync(new DownloadDocumentFiles.SignatureQuery(id, Guid.NewGuid()))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new GetSignatureFileQuery(id, signatureId))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.AuthorA).SendAsync(new GetSignatureFileQuery(id, Guid.NewGuid()))).Failure());
     }
 }

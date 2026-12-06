@@ -1,0 +1,44 @@
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Text;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Localization;
+
+namespace ODC.Modules.Communication.Chats.Commands.EditChatMessage;
+
+/// <summary>
+/// Handles the request.
+/// </summary>
+/// <param name="db">The database context.</param>
+/// <param name="sanitizer">Cleans the HTML of messages.</param>
+/// <param name="timeProvider">The clock.</param>
+/// <param name="room">The shared chat rules.</param>
+internal sealed class EditChatMessageHandler(OrganizationDbContext db, IRichTextSanitizer sanitizer, TimeProvider timeProvider, ChatRoom room) : IRequestHandler<EditChatMessageCommand, Result<ChatMessageDto>>
+{
+    /// <inheritdoc />
+    public async Task<Result<ChatMessageDto>> HandleAsync(EditChatMessageCommand request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var chatId = request.ChatId;
+        var messageId = request.MessageId;
+        var body = request.Body;
+        var found = await room.OwnMessageAsync(chatId, messageId, Texts.T("Редагувати можна лише власні повідомлення."), cancellationToken);
+        if (!found.IsSuccess)
+        {
+            return found.Error;
+        }
+
+        try
+        {
+            var html = sanitizer.SanitizeMessage(body ?? string.Empty);
+            found.Value.Edit(html, sanitizer.ToText(html), timeProvider.GetUtcNow());
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DomainException exception)
+        {
+            return Error.Validation(exception.Message);
+        }
+
+        return await room.PublishChangedAsync(chatId, messageId, cancellationToken);
+    }
+}

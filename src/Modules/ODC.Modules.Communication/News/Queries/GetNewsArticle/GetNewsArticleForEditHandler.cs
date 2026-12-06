@@ -1,0 +1,31 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Communication.News.Persistence;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Messaging;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Localization;
+
+namespace ODC.Modules.Communication.News.Queries.GetNewsArticle;
+
+/// <summary>
+/// Reads an article for editing when it is in the scope.
+/// </summary>
+/// <param name="db">The database context.</param>
+/// <param name="desk">The shared news rules.</param>
+internal sealed class GetNewsArticleForEditHandler(OrganizationDbContext db, NewsDesk desk) : IRequestHandler<GetNewsArticleForEditQuery, Result<NewsArticleDto>>
+{
+    /// <inheritdoc />
+    public async Task<Result<NewsArticleDto>> HandleAsync(GetNewsArticleForEditQuery request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var article = await db.NewsArticles.AsNoTracking().Include(static a => a.Author).Include(static a => a.Organization).FirstOrDefaultAsync(a => a.Id == request.Id, cancellationToken);
+        if (article is null)
+        {
+            return NewsDesk.NotFound();
+        }
+
+        return NewsDesk.CanManage(article, await desk.ManageScopeAsync(cancellationToken))
+            ? desk.ToDto(article, canManage: true, await db.NewsViews.CountAsync(v => v.ArticleId == article.Id, cancellationToken))
+            : Error.Forbidden(Texts.T(NewsDesk.OutsideScopeMessage));
+    }
+}

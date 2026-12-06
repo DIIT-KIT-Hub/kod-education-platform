@@ -1,9 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Contracts;
-using ODC.Modules.Communication.Media;
+using ODC.Modules.Communication.Media.Commands.UploadNewsImage;
 using ODC.Modules.Communication.News;
-using ODC.Modules.Communication.News.Discussion;
+using ODC.Modules.Communication.News.Commands.CreateNewsArticle;
+using ODC.Modules.Communication.News.Commands.DeleteNewsArticle;
+using ODC.Modules.Communication.News.Commands.UpdateNewsArticle;
+using ODC.Modules.Communication.News.Discussion.Commands.CommentOnNews;
 using ODC.Modules.Communication.News.Persistence;
+using ODC.Modules.Communication.News.Queries.GetNewsArticle;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
@@ -44,20 +48,20 @@ public sealed class NewsArticleTests : IClassFixture<PostgresDatabase>, IDisposa
     public async Task An_edit_changes_the_article_publishes_it_or_returns_it_to_drafts_and_is_audited()
     {
         var steward = As(_world.StewardA);
-        var id = (await steward.SendAsync(new CreateNewsArticle.Command(Article(_world.A.Id)))).Ok();
+        var id = (await steward.SendAsync(new CreateNewsArticleCommand(Article(_world.A.Id)))).Ok();
         Assert.Null(_world.Db.NewsArticles.Single().PublishedAt);
 
-        Assert.True((await steward.SendAsync(new UpdateNewsArticle.Command(id, Article(_world.S.Id) with { Title = "  Нове  ", Publish = true, IsPinned = true, AllowComments = false }))).IsSuccess);
+        Assert.True((await steward.SendAsync(new UpdateNewsArticleCommand(id, Article(_world.S.Id) with { Title = "  Нове  ", Publish = true, IsPinned = true, AllowComments = false }))).IsSuccess);
 
-        var edited = (await steward.SendAsync(new GetNewsArticle.ForEditingQuery(id))).Ok();
+        var edited = (await steward.SendAsync(new GetNewsArticleForEditQuery(id))).Ok();
         Assert.Equal(("Нове", true, false, (Guid?)_world.S.Id), (edited.Title, edited.IsPinned, edited.AllowComments, edited.Organization?.Id));
         var published = _world.Db.NewsArticles.AsNoTracking().Single().PublishedAt;
         Assert.NotNull(published);
 
         // Saving a published article again keeps the time it was first published.
-        Assert.True((await steward.SendAsync(new UpdateNewsArticle.Command(id, Article(_world.S.Id) with { Publish = true }))).IsSuccess);
+        Assert.True((await steward.SendAsync(new UpdateNewsArticleCommand(id, Article(_world.S.Id) with { Publish = true }))).IsSuccess);
         Assert.Equal(published, _world.Db.NewsArticles.AsNoTracking().Single().PublishedAt);
-        Assert.True((await steward.SendAsync(new UpdateNewsArticle.Command(id, Article(_world.S.Id)))).IsSuccess);
+        Assert.True((await steward.SendAsync(new UpdateNewsArticleCommand(id, Article(_world.S.Id)))).IsSuccess);
         Assert.Null(_world.Db.NewsArticles.AsNoTracking().Single().PublishedAt);
         Assert.Equal(["Створено «Заголовок»", "Змінено «Нове»", "Змінено «Заголовок»", "Змінено «Заголовок»"], _audit.Entries.Where(static e => e.Action == AuditActions.NewsChanged).Select(static e => e.Details));
     }
@@ -66,15 +70,15 @@ public sealed class NewsArticleTests : IClassFixture<PostgresDatabase>, IDisposa
     public async Task An_edit_without_text_title_or_a_real_organization_changes_nothing()
     {
         var steward = As(_world.StewardA);
-        var id = (await steward.SendAsync(new CreateNewsArticle.Command(Article(_world.A.Id)))).Ok();
+        var id = (await steward.SendAsync(new CreateNewsArticleCommand(Article(_world.A.Id)))).Ok();
 
-        Assert.Equal(ErrorType.NotFound, (await steward.SendAsync(new UpdateNewsArticle.Command(Guid.NewGuid(), Article(_world.A.Id)))).Failure());
-        Assert.Equal("Напишіть текст новини.", (await steward.SendAsync(new UpdateNewsArticle.Command(id, Article(_world.A.Id) with { Body = "<p> </p><script>alert(1)</script>" }))).Error?.Message);
-        Assert.Equal(ErrorType.Validation, (await steward.SendAsync(new UpdateNewsArticle.Command(id, Article(_world.A.Id) with { Title = " " }))).Failure());
-        Assert.Equal(ErrorType.Validation, (await steward.SendAsync(new UpdateNewsArticle.Command(id, Article(_world.A.Id) with { Summary = new string('а', 10_000) }))).Failure());
-        Assert.Equal("Оберіть організацію новини.", (await steward.SendAsync(new UpdateNewsArticle.Command(id, Article(_world.AHr.Id)))).Error?.Message);
-        Assert.Equal(ErrorType.Forbidden, (await steward.SendAsync(new UpdateNewsArticle.Command(id, Article(null)))).Failure());
-        Assert.Equal(ErrorType.Forbidden, (await As(_world.EmployeeA).SendAsync(new UpdateNewsArticle.Command(id, Article(_world.A.Id)))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await steward.SendAsync(new UpdateNewsArticleCommand(Guid.NewGuid(), Article(_world.A.Id)))).Failure());
+        Assert.Equal("Напишіть текст новини.", (await steward.SendAsync(new UpdateNewsArticleCommand(id, Article(_world.A.Id) with { Body = "<p> </p><script>alert(1)</script>" }))).Error?.Message);
+        Assert.Equal(ErrorType.Validation, (await steward.SendAsync(new UpdateNewsArticleCommand(id, Article(_world.A.Id) with { Title = " " }))).Failure());
+        Assert.Equal(ErrorType.Validation, (await steward.SendAsync(new UpdateNewsArticleCommand(id, Article(_world.A.Id) with { Summary = new string('а', 10_000) }))).Failure());
+        Assert.Equal("Оберіть організацію новини.", (await steward.SendAsync(new UpdateNewsArticleCommand(id, Article(_world.AHr.Id)))).Error?.Message);
+        Assert.Equal(ErrorType.Forbidden, (await steward.SendAsync(new UpdateNewsArticleCommand(id, Article(null)))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await As(_world.EmployeeA).SendAsync(new UpdateNewsArticleCommand(id, Article(_world.A.Id)))).Failure());
 
         var article = _world.Db.NewsArticles.AsNoTracking().Single();
         Assert.Equal(("Заголовок", "Анонс", (Guid?)_world.A.Id), (article.Title, article.Summary, article.OrganizationId));
@@ -85,19 +89,19 @@ public sealed class NewsArticleTests : IClassFixture<PostgresDatabase>, IDisposa
     public async Task Only_published_news_of_the_whole_cabinet_are_in_the_index_of_every_organization()
     {
         var admin = As(_world.Admin);
-        var id = (await admin.SendAsync(new CreateNewsArticle.Command(Article(null) with { Publish = true }))).Ok();
+        var id = (await admin.SendAsync(new CreateNewsArticleCommand(Article(null) with { Publish = true }))).Ok();
         Assert.Equal(id, Assert.Single(_world.Master.GeneralArticles.AsNoTracking()).ArticleId);
 
-        Assert.True((await admin.SendAsync(new UpdateNewsArticle.Command(id, Article(null)))).IsSuccess);
+        Assert.True((await admin.SendAsync(new UpdateNewsArticleCommand(id, Article(null)))).IsSuccess);
         Assert.Empty(_world.Master.GeneralArticles.AsNoTracking());
 
-        Assert.True((await admin.SendAsync(new UpdateNewsArticle.Command(id, Article(null) with { Publish = true }))).IsSuccess);
+        Assert.True((await admin.SendAsync(new UpdateNewsArticleCommand(id, Article(null) with { Publish = true }))).IsSuccess);
         Assert.Single(_world.Master.GeneralArticles.AsNoTracking());
-        Assert.True((await admin.SendAsync(new UpdateNewsArticle.Command(id, Article(_world.A.Id) with { Publish = true }))).IsSuccess);
+        Assert.True((await admin.SendAsync(new UpdateNewsArticleCommand(id, Article(_world.A.Id) with { Publish = true }))).IsSuccess);
         Assert.Empty(_world.Master.GeneralArticles.AsNoTracking());
 
-        Assert.True((await admin.SendAsync(new UpdateNewsArticle.Command(id, Article(null) with { Publish = true }))).IsSuccess);
-        Assert.True((await admin.SendAsync(new DeleteNewsArticle.Command(id))).IsSuccess);
+        Assert.True((await admin.SendAsync(new UpdateNewsArticleCommand(id, Article(null) with { Publish = true }))).IsSuccess);
+        Assert.True((await admin.SendAsync(new DeleteNewsArticleCommand(id))).IsSuccess);
         Assert.Empty(_world.Master.GeneralArticles.AsNoTracking());
     }
 
@@ -105,20 +109,20 @@ public sealed class NewsArticleTests : IClassFixture<PostgresDatabase>, IDisposa
     public async Task Deleting_an_article_takes_its_images_and_discussion_with_it()
     {
         var steward = As(_world.StewardA);
-        var image = (await steward.SendAsync(new UploadNewsImage.Command(new FileUpload(new MemoryStream([1, 2, 3, 4]), "photo.jpg", "image/jpeg", 4)))).Ok();
-        var id = (await steward.SendAsync(new CreateNewsArticle.Command(Article(_world.A.Id) with { Body = $"<p>Текст</p><img src=\"{image.Url}\">", Publish = true }))).Ok();
-        (await As(_world.EmployeeA).SendAsync(new CommentOnNews.Command(id, null, "Чудово"))).Ok();
+        var image = (await steward.SendAsync(new UploadNewsImageCommand(new FileUpload(new MemoryStream([1, 2, 3, 4]), "photo.jpg", "image/jpeg", 4)))).Ok();
+        var id = (await steward.SendAsync(new CreateNewsArticleCommand(Article(_world.A.Id) with { Body = $"<p>Текст</p><img src=\"{image.Url}\">", Publish = true }))).Ok();
+        (await As(_world.EmployeeA).SendAsync(new CommentOnNewsCommand(id, null, "Чудово"))).Ok();
         var other = _world.News("Інша", _world.A);
 
-        Assert.Equal(ErrorType.Forbidden, (await As(_world.EmployeeA).SendAsync(new DeleteNewsArticle.Command(id))).Failure());
-        Assert.True((await steward.SendAsync(new DeleteNewsArticle.Command(id))).IsSuccess);
+        Assert.Equal(ErrorType.Forbidden, (await As(_world.EmployeeA).SendAsync(new DeleteNewsArticleCommand(id))).Failure());
+        Assert.True((await steward.SendAsync(new DeleteNewsArticleCommand(id))).IsSuccess);
 
         Assert.Equal(other.Id, Assert.Single(_world.Db.NewsArticles.AsNoTracking()).Id);
         Assert.Empty(_world.Db.NewsComments.AsNoTracking());
         Assert.Empty(_world.Master.MediaFiles.AsNoTracking());
         Assert.DoesNotContain(image.Id, _world.Storage.Stored);
         Assert.Contains(AuditActions.NewsDeleted, _audit.Actions());
-        Assert.Equal(ErrorType.NotFound, (await steward.SendAsync(new DeleteNewsArticle.Command(id))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await steward.SendAsync(new DeleteNewsArticleCommand(id))).Failure());
     }
 
     /// <summary>

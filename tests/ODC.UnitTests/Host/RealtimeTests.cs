@@ -233,7 +233,7 @@ public sealed class RealtimeTests
     /// <returns>The hub.</returns>
     private LiveHub Hub(FakeCallerContext context, IReadOnlyList<Guid>? members = null)
         => new(new ServiceCollection()
-            .AddSingleton<IRequestHandler<GetChatMemberIds.Query, IReadOnlyList<Guid>?>>(new Answer<GetChatMemberIds.Query, IReadOnlyList<Guid>?>(members))
+            .AddSingleton<IRequestHandler<GetChatMemberIdsQuery, IReadOnlyList<Guid>?>>(new Answer<GetChatMemberIdsQuery, IReadOnlyList<Guid>?>(members))
             .BuildServiceProvider())
         {
             Context = context,

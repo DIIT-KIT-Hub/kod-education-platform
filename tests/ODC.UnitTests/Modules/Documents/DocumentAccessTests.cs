@@ -1,6 +1,11 @@
 using ODC.Modules.Documents;
+using ODC.Modules.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Domain;
-using ODC.Modules.Documents.Home;
+using ODC.Modules.Documents.Home.Queries.GetDashboard;
+using ODC.Modules.Documents.Queries.DownloadDocumentFiles;
+using ODC.Modules.Documents.Queries.GetDocument;
+using ODC.Modules.Documents.Queries.GetDocumentForEdit;
+using ODC.Modules.Documents.Queries.ListDocuments;
 using ODC.SharedKernel;
 
 namespace ODC.UnitTests.Modules.Documents;
@@ -17,14 +22,14 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
     {
         var id = await CreateAsync(submit: true);
 
-        Assert.True((await World.As(World.AuthorA).SendAsync(new GetDocument.Query(id))).IsSuccess);
-        Assert.True((await World.As(World.SignerA2).SendAsync(new GetDocument.Query(id))).IsSuccess);
-        Assert.Equal(ErrorType.NotFound, (await World.As(World.ReaderA).SendAsync(new GetDocument.Query(id))).Failure());
-        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new GetDocument.Query(id))).Failure());
+        Assert.True((await World.As(World.AuthorA).SendAsync(new GetDocumentQuery(id))).IsSuccess);
+        Assert.True((await World.As(World.SignerA2).SendAsync(new GetDocumentQuery(id))).IsSuccess);
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.ReaderA).SendAsync(new GetDocumentQuery(id))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new GetDocumentQuery(id))).Failure());
 
         // Without the permission to view documents the pipeline refuses before the data rules (the endpoint answers 403 too).
-        Assert.Equal(ErrorType.Forbidden, (await World.As(World.OutsiderA).SendAsync(new GetDocument.Query(id))).Failure());
-        Assert.Equal(ErrorType.NotFound, (await World.As(World.AuthorA).SendAsync(new GetDocument.Query(Guid.NewGuid()))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await World.As(World.OutsiderA).SendAsync(new GetDocumentQuery(id))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.AuthorA).SendAsync(new GetDocumentQuery(Guid.NewGuid()))).Failure());
     }
 
     [Fact]
@@ -32,9 +37,9 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
     {
         var id = await CreateAsync(submit: false);
 
-        Assert.True((await World.As(World.UnitViewerHr).SendAsync(new GetDocument.Query(id))).IsSuccess);
-        Assert.True((await World.As(World.RegistrarA).SendAsync(new GetDocument.Query(id))).IsSuccess);
-        Assert.True((await World.As(World.AuditorB).SendAsync(new GetDocument.Query(id))).IsSuccess);
+        Assert.True((await World.As(World.UnitViewerHr).SendAsync(new GetDocumentQuery(id))).IsSuccess);
+        Assert.True((await World.As(World.RegistrarA).SendAsync(new GetDocumentQuery(id))).IsSuccess);
+        Assert.True((await World.As(World.AuditorB).SendAsync(new GetDocumentQuery(id))).IsSuccess);
     }
 
     [Fact]
@@ -92,14 +97,14 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
         (await SignAsync(World.SignerA, signed)).Ok();
 
         var signer = World.As(World.SignerA);
-        Assert.Equal([awaiting], await IdsAsync(signer, new DocumentQuery { Scope = DocumentScope.AwaitingMe }));
-        Assert.Equal([signed], await IdsAsync(signer, new DocumentQuery { Scope = DocumentScope.SignedByMe }));
-        Assert.Equal(new[] { awaiting, signed, later, draft }.Order(), (await IdsAsync(signer, new DocumentQuery { Scope = DocumentScope.Involved })).Order());
-        Assert.Equal(new[] { awaiting, signed, later, draft }.Order(), (await IdsAsync(World.As(World.AuthorA), new DocumentQuery { Scope = DocumentScope.Authored })).Order());
-        Assert.Empty(await IdsAsync(World.As(World.ReaderA), new DocumentQuery { Scope = DocumentScope.Accessible }));
-        Assert.Equal(4, (await IdsAsync(World.As(World.AuditorB), new DocumentQuery())).Count);
+        Assert.Equal([awaiting], await IdsAsync(signer, new ListDocumentsQuery { Scope = DocumentScope.AwaitingMe }));
+        Assert.Equal([signed], await IdsAsync(signer, new ListDocumentsQuery { Scope = DocumentScope.SignedByMe }));
+        Assert.Equal(new[] { awaiting, signed, later, draft }.Order(), (await IdsAsync(signer, new ListDocumentsQuery { Scope = DocumentScope.Involved })).Order());
+        Assert.Equal(new[] { awaiting, signed, later, draft }.Order(), (await IdsAsync(World.As(World.AuthorA), new ListDocumentsQuery { Scope = DocumentScope.Authored })).Order());
+        Assert.Empty(await IdsAsync(World.As(World.ReaderA), new ListDocumentsQuery { Scope = DocumentScope.Accessible }));
+        Assert.Equal(4, (await IdsAsync(World.As(World.AuditorB), new ListDocumentsQuery())).Count);
 
-        var item = (await signer.SendAsync(new DocumentQuery { Scope = DocumentScope.AwaitingMe })).Ok().Items.Single();
+        var item = (await signer.SendAsync(new ListDocumentsQuery { Scope = DocumentScope.AwaitingMe })).Ok().Items.Single();
         Assert.True(item.AwaitingMe);
         Assert.Equal("Автор Анна", item.AuthorName);
         Assert.Equal(0, item.SignedCount);
@@ -114,23 +119,23 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
         await World.As(World.AuthorA).SendAsync(new CreateDocumentCommand("Службова записка", null, DocumentKind.Memo, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id], false, Upload()));
         var author = World.As(World.AuthorA);
 
-        Assert.Equal([second], await IdsAsync(author, new DocumentQuery { Scope = DocumentScope.Authored, Status = DocumentStatus.InSigning }));
-        Assert.Equal(2, (await IdsAsync(author, new DocumentQuery { Scope = DocumentScope.Authored, Kind = DocumentKind.Order })).Count);
-        Assert.Equal([first], await IdsAsync(author, new DocumentQuery { Scope = DocumentScope.Authored, Search = "архів" }));
-        Assert.Equal([second], await IdsAsync(author, new DocumentQuery { Scope = DocumentScope.Authored, Search = "000002" }));
+        Assert.Equal([second], await IdsAsync(author, new ListDocumentsQuery { Scope = DocumentScope.Authored, Status = DocumentStatus.InSigning }));
+        Assert.Equal(2, (await IdsAsync(author, new ListDocumentsQuery { Scope = DocumentScope.Authored, Kind = DocumentKind.Order })).Count);
+        Assert.Equal([first], await IdsAsync(author, new ListDocumentsQuery { Scope = DocumentScope.Authored, Search = "архів" }));
+        Assert.Equal([second], await IdsAsync(author, new ListDocumentsQuery { Scope = DocumentScope.Authored, Search = "000002" }));
 
-        var page = (await author.SendAsync(new DocumentQuery { Scope = DocumentScope.Authored, Page = 2, PageSize = 2, SortBy = "title" })).Ok();
+        var page = (await author.SendAsync(new ListDocumentsQuery { Scope = DocumentScope.Authored, Page = 2, PageSize = 2, SortBy = "title" })).Ok();
         Assert.Equal(3, page.TotalCount);
         Assert.Equal("Службова записка", Assert.Single(page.Items).Title);
 
-        var descending = (await author.SendAsync(new DocumentQuery { Scope = DocumentScope.Authored, SortBy = "number", Descending = true })).Ok();
+        var descending = (await author.SendAsync(new ListDocumentsQuery { Scope = DocumentScope.Authored, SortBy = "number", Descending = true })).Ok();
         Assert.Equal(["2026/000003", "2026/000002", "2026/000001"], descending.Items.Select(static d => d.RegistrationNumber));
     }
 
     [Fact]
     public async Task Listing_needs_the_viewing_permission()
     {
-        var result = await World.As(World.OutsiderA).SendAsync(new DocumentQuery());
+        var result = await World.As(World.OutsiderA).SendAsync(new ListDocumentsQuery());
 
         Assert.Equal(ErrorType.Forbidden, result.Failure());
     }
@@ -140,20 +145,20 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
     {
         var id = await CreateAsync(submit: false);
 
-        var file = (await World.As(World.SignerA).SendAsync(new DownloadDocumentFiles.FileQuery(id))).Ok();
+        var file = (await World.As(World.SignerA).SendAsync(new GetDocumentFileQuery(id))).Ok();
         using var reader = new StreamReader(file.Content);
         Assert.Equal("%PDF-1.4 document", await reader.ReadToEndAsync(TestContext.Current.CancellationToken));
         Assert.Equal("order.pdf", file.FileName);
         Assert.Equal("application/pdf", file.ContentType);
 
-        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new DownloadDocumentFiles.FileQuery(id))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new GetDocumentFileQuery(id))).Failure());
     }
 
     [Fact]
     public async Task An_author_registers_documents_in_the_units_of_their_positions_and_a_manager_in_the_organization()
     {
-        var clerk = await World.As(World.AuthorA).SendAsync(new GetDocumentForEdit.AuthorUnitsQuery());
-        var registrar = await World.As(World.RegistrarA).SendAsync(new GetDocumentForEdit.AuthorUnitsQuery());
+        var clerk = await World.As(World.AuthorA).SendAsync(new ListAuthorUnitsQuery());
+        var registrar = await World.As(World.RegistrarA).SendAsync(new ListAuthorUnitsQuery());
 
         Assert.Contains(clerk, u => u.Id == World.World.AHr.Id);
         Assert.DoesNotContain(clerk, u => u.Id == World.World.BProj.Id);
@@ -167,14 +172,14 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
     {
         var author = World.As(World.AuthorA);
 
-        Assert.Empty(await author.SendAsync(new GetDocumentForEdit.SignersQuery("Б")));
-        Assert.Contains(await author.SendAsync(new GetDocumentForEdit.SignersQuery("Бонд")), u => u.Id == World.SignerA.Id);
-        Assert.Contains(await author.SendAsync(new GetDocumentForEdit.SignersQuery("signer.a2@")), u => u.Id == World.SignerA2.Id);
+        Assert.Empty(await author.SendAsync(new ListSignerOptionsQuery("Б")));
+        Assert.Contains(await author.SendAsync(new ListSignerOptionsQuery("Бонд")), u => u.Id == World.SignerA.Id);
+        Assert.Contains(await author.SendAsync(new ListSignerOptionsQuery("signer.a2@")), u => u.Id == World.SignerA2.Id);
 
         World.SignerA.SetActive(false);
         World.World.Master.SaveChanges();
-        Assert.DoesNotContain(await author.SendAsync(new GetDocumentForEdit.SignersQuery("Бонд")), u => u.Id == World.SignerA.Id);
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => World.As(World.ReaderA).SendAsync(new GetDocumentForEdit.SignersQuery("Бонд")));
+        Assert.DoesNotContain(await author.SendAsync(new ListSignerOptionsQuery("Бонд")), u => u.Id == World.SignerA.Id);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => World.As(World.ReaderA).SendAsync(new ListSignerOptionsQuery("Бонд")));
     }
 
     [Fact]
@@ -185,8 +190,8 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
         await CreateAsync(submit: false, signers: [World.SignerA]);
         (await SignAsync(World.SignerA, signed)).Ok();
 
-        var signer = await World.As(World.SignerA).SendAsync(new GetDashboard.Query());
-        var author = await World.As(World.AuthorA).SendAsync(new GetDashboard.Query());
+        var signer = await World.As(World.SignerA).SendAsync(new GetDashboardQuery());
+        var author = await World.As(World.AuthorA).SendAsync(new GetDashboardQuery());
 
         Assert.Equal(1, signer.AwaitingMyDecision);
         Assert.Single(signer.Awaiting);
@@ -201,6 +206,6 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
     /// <param name="session">The user's services.</param>
     /// <param name="query">The section, filters and paging.</param>
     /// <returns>The identifiers.</returns>
-    private static async Task<List<Guid>> IdsAsync(DocumentWorld.Session session, DocumentQuery query)
+    private static async Task<List<Guid>> IdsAsync(DocumentWorld.Session session, ListDocumentsQuery query)
         => [.. (await session.SendAsync(query)).Ok().Items.Select(static d => d.Id)];
 }

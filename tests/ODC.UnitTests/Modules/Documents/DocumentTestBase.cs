@@ -1,6 +1,9 @@
 using System.Text;
 using ODC.Modules.Documents;
+using ODC.Modules.Documents.Commands.AddSignature;
+using ODC.Modules.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Domain;
+using ODC.Modules.Documents.Queries.GetDocument;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
 
@@ -97,7 +100,7 @@ public abstract class DocumentTestBase : IDisposable
         string[]? serials = null,
         Guid? baseSignatureId = null)
     {
-        var details = (await World.As(signer).SendAsync(new GetDocument.Query(documentId))).Ok();
+        var details = (await World.As(signer).SendAsync(new GetDocumentQuery(documentId))).Ok();
         var latest = baseSignatureId ?? details.CombinedSignatureId;
         var previous = details.Signatures.Select(static s => s.Certificate.SerialNumber).ToArray();
         var content = serials ?? (SignatureChain.IsCumulative(format) && latest is not null ? [.. previous, signer.Email!] : [signer.Email!]);
@@ -119,5 +122,5 @@ public abstract class DocumentTestBase : IDisposable
     /// <param name="documentId">The document.</param>
     /// <returns>The details.</returns>
     internal async Task<DocumentDetails> GetAsync(User user, Guid documentId)
-        => (await World.As(user).SendAsync(new GetDocument.Query(documentId))).Ok();
+        => (await World.As(user).SendAsync(new GetDocumentQuery(documentId))).Ok();
 }

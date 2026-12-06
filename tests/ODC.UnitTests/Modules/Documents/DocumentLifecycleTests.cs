@@ -1,6 +1,10 @@
-using ODC.Modules.Documents;
+using ODC.Modules.Documents.Commands.ChangeDocumentStatus;
+using ODC.Modules.Documents.Commands.CreateDocument;
+using ODC.Modules.Documents.Commands.DeleteDocument;
+using ODC.Modules.Documents.Commands.UpdateDocument;
 using ODC.Modules.Documents.Domain;
 using ODC.Modules.Documents.Persistence;
+using ODC.Modules.Documents.Queries.GetDocumentForEdit;
 using ODC.Modules.Notifications.Domain;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.SharedKernel;
@@ -219,15 +223,15 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
     {
         var id = await CreateAsync(submit: false);
 
-        var model = (await World.As(World.AuthorA).SendAsync(new GetDocumentForEdit.Query(id))).Ok();
+        var model = (await World.As(World.AuthorA).SendAsync(new GetDocumentForEditQuery(id))).Ok();
         Assert.Equal([World.SignerA.Id, World.SignerA2.Id], model.Signers.Select(static s => s.Id));
         Assert.Equal(World.World.AHr.Id, model.Unit.Id);
 
-        Assert.Equal(ErrorType.Forbidden, (await World.As(World.RegistrarA).SendAsync(new GetDocumentForEdit.Query(id))).Failure());
-        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new GetDocumentForEdit.Query(id))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await World.As(World.RegistrarA).SendAsync(new GetDocumentForEditQuery(id))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new GetDocumentForEditQuery(id))).Failure());
 
-        await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatus.Command(id, DocumentStatus.InSigning));
-        Assert.Equal(ErrorType.Conflict, (await World.As(World.AuthorA).SendAsync(new GetDocumentForEdit.Query(id))).Failure());
+        await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning));
+        Assert.Equal(ErrorType.Conflict, (await World.As(World.AuthorA).SendAsync(new GetDocumentForEditQuery(id))).Failure());
     }
 
     [Fact]
@@ -236,16 +240,16 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         var id = await CreateAsync(submit: false);
         var author = World.As(World.AuthorA);
 
-        Assert.True((await author.SendAsync(new ChangeDocumentStatus.Command(id, DocumentStatus.InSigning))).IsSuccess);
+        Assert.True((await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning))).IsSuccess);
         Assert.True((await GetAsync(World.AuthorA, id)).Actions.CanWithdraw);
-        Assert.True((await author.SendAsync(new ChangeDocumentStatus.Command(id, DocumentStatus.Draft))).IsSuccess);
+        Assert.True((await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Draft))).IsSuccess);
         Assert.Equal(DocumentStatus.Draft, (await GetAsync(World.AuthorA, id)).Status);
         Assert.Contains(AuditActions.DocumentWithdrawn, World.Audit.Actions());
 
-        await author.SendAsync(new ChangeDocumentStatus.Command(id, DocumentStatus.InSigning));
+        await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning));
         (await SignAsync(World.SignerA, id)).Ok();
         Assert.False((await GetAsync(World.AuthorA, id)).Actions.CanWithdraw);
-        Assert.Equal(ErrorType.Validation, (await author.SendAsync(new ChangeDocumentStatus.Command(id, DocumentStatus.Draft))).Failure());
+        Assert.Equal(ErrorType.Validation, (await author.SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Draft))).Failure());
     }
 
     [Fact]
@@ -253,10 +257,10 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
     {
         var id = await CreateAsync(submit: false);
 
-        Assert.Equal(ErrorType.Forbidden, (await World.As(World.RegistrarA).SendAsync(new ChangeDocumentStatus.Command(id, DocumentStatus.InSigning))).Failure());
-        Assert.Equal(ErrorType.NotFound, (await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatus.Command(Guid.NewGuid(), DocumentStatus.InSigning))).Failure());
-        Assert.Equal(ErrorType.Validation, (await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatus.Command(id, DocumentStatus.Signed))).Failure());
-        Assert.Equal(ErrorType.Validation, (await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatus.Command(id, DocumentStatus.Rejected))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await World.As(World.RegistrarA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.InSigning))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(Guid.NewGuid(), DocumentStatus.InSigning))).Failure());
+        Assert.Equal(ErrorType.Validation, (await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Signed))).Failure());
+        Assert.Equal(ErrorType.Validation, (await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Rejected))).Failure());
     }
 
     [Fact]
@@ -267,12 +271,12 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         (await SignAsync(World.SignerA, first)).Ok();
         (await SignAsync(World.SignerA, second)).Ok();
 
-        Assert.Equal(ErrorType.Forbidden, (await World.As(World.SignerA).SendAsync(new ChangeDocumentStatus.Command(first, DocumentStatus.Archived))).Failure());
-        Assert.True((await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatus.Command(first, DocumentStatus.Archived))).IsSuccess);
-        Assert.True((await World.As(World.RegistrarA).SendAsync(new ChangeDocumentStatus.Command(second, DocumentStatus.Archived))).IsSuccess);
+        Assert.Equal(ErrorType.Forbidden, (await World.As(World.SignerA).SendAsync(new ChangeDocumentStatusCommand(first, DocumentStatus.Archived))).Failure());
+        Assert.True((await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(first, DocumentStatus.Archived))).IsSuccess);
+        Assert.True((await World.As(World.RegistrarA).SendAsync(new ChangeDocumentStatusCommand(second, DocumentStatus.Archived))).IsSuccess);
         Assert.Equal(DocumentStatus.Archived, (await GetAsync(World.AuthorA, first)).Status);
         Assert.Contains(AuditActions.DocumentArchived, World.Audit.Actions());
-        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new ChangeDocumentStatus.Command(first, DocumentStatus.Archived))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new ChangeDocumentStatusCommand(first, DocumentStatus.Archived))).Failure());
     }
 
     [Fact]
@@ -280,7 +284,7 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
     {
         var id = await CreateAsync(submit: true);
 
-        Assert.Equal(ErrorType.Validation, (await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatus.Command(id, DocumentStatus.Archived))).Failure());
+        Assert.Equal(ErrorType.Validation, (await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Archived))).Failure());
     }
 
     [Fact]
@@ -289,14 +293,14 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         var id = await CreateAsync(submit: true);
         var key = World.Files.In("documents").Single();
 
-        Assert.Equal(ErrorType.Forbidden, (await World.As(World.SignerA).SendAsync(new DeleteDocument.Command(id))).Failure());
-        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new DeleteDocument.Command(id))).Failure());
-        Assert.True((await World.As(World.AuthorA).SendAsync(new DeleteDocument.Command(id))).IsSuccess);
+        Assert.Equal(ErrorType.Forbidden, (await World.As(World.SignerA).SendAsync(new DeleteDocumentCommand(id))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new DeleteDocumentCommand(id))).Failure());
+        Assert.True((await World.As(World.AuthorA).SendAsync(new DeleteDocumentCommand(id))).IsSuccess);
 
         Assert.Empty(World.Db.Documents);
         Assert.Contains(key, World.Files.Deleted);
         Assert.Contains(AuditActions.DocumentDeleted, World.Audit.Actions());
-        Assert.Equal(ErrorType.NotFound, (await World.As(World.AuthorA).SendAsync(new DeleteDocument.Command(id))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.AuthorA).SendAsync(new DeleteDocumentCommand(id))).Failure());
     }
 
     [Fact]
@@ -304,7 +308,7 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
     {
         var id = await CreateAsync(submit: false);
 
-        Assert.True((await World.As(World.RegistrarA).SendAsync(new DeleteDocument.Command(id))).IsSuccess);
+        Assert.True((await World.As(World.RegistrarA).SendAsync(new DeleteDocumentCommand(id))).IsSuccess);
     }
 
     [Fact]
@@ -314,7 +318,7 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         (await SignAsync(World.SignerA, id)).Ok();
 
         Assert.False((await GetAsync(World.AuthorA, id)).Actions.CanDelete);
-        Assert.Equal(ErrorType.Validation, (await World.As(World.AuthorA).SendAsync(new DeleteDocument.Command(id))).Failure());
+        Assert.Equal(ErrorType.Validation, (await World.As(World.AuthorA).SendAsync(new DeleteDocumentCommand(id))).Failure());
         Assert.NotEmpty(World.Db.Documents);
     }
 }

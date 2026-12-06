@@ -1,4 +1,5 @@
-using ODC.Modules.People.Structure.Units;
+using ODC.Modules.People.Structure.Units.Queries.GetUnitTree;
+using ODC.Modules.People.Structure.Units.Queries.ListUnitStaff;
 using ODC.SharedKernel;
 using ODC.SharedKernel.Paging;
 
@@ -31,7 +32,7 @@ public sealed class UnitTreeTests : IClassFixture<PostgresDatabase>, IDisposable
     [Fact]
     public async Task The_tree_nests_the_units_under_their_parents_with_their_staff_counts()
     {
-        var tree = (await _world.As(_world.StewardA).SendAsync(new GetUnitTree.Query(false))).Ok();
+        var tree = (await _world.As(_world.StewardA).SendAsync(new GetUnitTreeQuery(false))).Ok();
 
         Assert.Equal(["A", "B"], tree.Select(static n => n.Code));
         var a = tree[0];
@@ -50,8 +51,8 @@ public sealed class UnitTreeTests : IClassFixture<PostgresDatabase>, IDisposable
         _world.Db.SaveChanges();
         var steward = _world.As(_world.StewardA);
 
-        var active = (await steward.SendAsync(new GetUnitTree.Query(false))).Ok();
-        var all = (await steward.SendAsync(new GetUnitTree.Query(true))).Ok();
+        var active = (await steward.SendAsync(new GetUnitTreeQuery(false))).Ok();
+        var all = (await steward.SendAsync(new GetUnitTreeQuery(true))).Ok();
 
         Assert.Equal(["A-HR"], active[0].Children.Select(static n => n.Code));
         var s = Assert.Single(all[0].Children, static n => n.Code == "S");
@@ -65,7 +66,7 @@ public sealed class UnitTreeTests : IClassFixture<PostgresDatabase>, IDisposable
         _world.B.Update("B", "Підрозділ B", null, _world.OrganizationType.Id, -1);
         _world.Db.SaveChanges();
 
-        var tree = (await _world.As(_world.StewardA).SendAsync(new GetUnitTree.Query(false))).Ok();
+        var tree = (await _world.As(_world.StewardA).SendAsync(new GetUnitTreeQuery(false))).Ok();
 
         Assert.Equal(["B", "A"], tree.Select(static n => n.Code));
     }
@@ -75,8 +76,8 @@ public sealed class UnitTreeTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         var employee = _world.As(_world.EmployeeA);
 
-        Assert.Equal(ErrorType.Forbidden, (await employee.SendAsync(new GetUnitTree.Query(false))).Failure());
-        Assert.Equal(ErrorType.Forbidden, (await employee.SendAsync(new ListUnitStaff.Query(_world.AHr.Id, new PageRequest()))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await employee.SendAsync(new GetUnitTreeQuery(false))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await employee.SendAsync(new ListUnitStaffQuery(_world.AHr.Id, new PageRequest()))).Failure());
     }
 
     [Fact]
@@ -85,7 +86,7 @@ public sealed class UnitTreeTests : IClassFixture<PostgresDatabase>, IDisposable
         _world.Hr.Update(_world.Hr.Name!, null, isLeadership: true);
         _world.Master.SaveChanges();
 
-        var staff = (await _world.As(_world.StewardA).SendAsync(new ListUnitStaff.Query(_world.AHr.Id, new PageRequest()))).Ok();
+        var staff = (await _world.As(_world.StewardA).SendAsync(new ListUnitStaffQuery(_world.AHr.Id, new PageRequest()))).Ok();
 
         Assert.Equal(4, staff.TotalCount);
         Assert.Equal(_world.HrA.Id, staff.Items[0].UserId);
@@ -101,7 +102,7 @@ public sealed class UnitTreeTests : IClassFixture<PostgresDatabase>, IDisposable
         _world.EmployeeA.SetActive(false);
         _world.Master.SaveChanges();
 
-        var staff = (await _world.As(_world.StewardA).SendAsync(new ListUnitStaff.Query(_world.AHr.Id, new PageRequest()))).Ok();
+        var staff = (await _world.As(_world.StewardA).SendAsync(new ListUnitStaffQuery(_world.AHr.Id, new PageRequest()))).Ok();
 
         Assert.DoesNotContain(staff.Items, s => s.UserId == _world.EmployeeA.Id);
         Assert.Equal(3, staff.TotalCount);
@@ -112,8 +113,8 @@ public sealed class UnitTreeTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         var steward = _world.As(_world.StewardA);
 
-        var found = (await steward.SendAsync(new ListUnitStaff.Query(_world.AHr.Id, new PageRequest { Search = " steward " }))).Ok();
-        var page = (await steward.SendAsync(new ListUnitStaff.Query(_world.AHr.Id, new PageRequest { Page = 2, PageSize = 3 }))).Ok();
+        var found = (await steward.SendAsync(new ListUnitStaffQuery(_world.AHr.Id, new PageRequest { Search = " steward " }))).Ok();
+        var page = (await steward.SendAsync(new ListUnitStaffQuery(_world.AHr.Id, new PageRequest { Page = 2, PageSize = 3 }))).Ok();
 
         Assert.Equal(_world.StewardA.Id, Assert.Single(found.Items).UserId);
         Assert.Equal(4, page.TotalCount);
@@ -125,6 +126,6 @@ public sealed class UnitTreeTests : IClassFixture<PostgresDatabase>, IDisposable
     public async Task The_staff_of_an_unknown_unit_is_not_found()
     {
         // A unit of another organization is not in this database either: the same answer.
-        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.StewardA).SendAsync(new ListUnitStaff.Query(Guid.NewGuid(), new PageRequest()))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.StewardA).SendAsync(new ListUnitStaffQuery(Guid.NewGuid(), new PageRequest()))).Failure());
     }
 }

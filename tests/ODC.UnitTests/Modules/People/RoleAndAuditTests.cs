@@ -1,5 +1,11 @@
-using ODC.Modules.People.Audit;
+using ODC.Modules.People.Audit.Queries.ListAuditEntries;
 using ODC.Modules.People.Roles;
+using ODC.Modules.People.Roles.Commands.CreateRole;
+using ODC.Modules.People.Roles.Commands.DeleteRole;
+using ODC.Modules.People.Roles.Commands.UpdateRole;
+using ODC.Modules.People.Roles.Queries.GetRole;
+using ODC.Modules.People.Roles.Queries.ListRoleOptions;
+using ODC.Modules.People.Roles.Queries.ListRoles;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Text;
@@ -36,9 +42,9 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     {
         var admin = _world.As(_world.Admin);
 
-        var id = (await admin.SendAsync(new CreateRole.Command(Save(" Archivist ", "Архіваріус", Permissions.Documents.View, Permissions.Documents.Manage)))).Ok();
+        var id = (await admin.SendAsync(new CreateRoleCommand(Save(" Archivist ", "Архіваріус", Permissions.Documents.View, Permissions.Documents.Manage)))).Ok();
 
-        var role = (await admin.SendAsync(new GetRole.Query(id))).Ok();
+        var role = (await admin.SendAsync(new GetRoleQuery(id))).Ok();
         Assert.Equal("archivist", role.Code);
         Assert.Equal("Архіваріус", role.Name);
         Assert.False(role.IsSystem);
@@ -53,7 +59,7 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     [InlineData("chief_editor")]
     public async Task A_role_code_holds_only_latin_letters_digits_and_dashes(string code)
     {
-        var result = await _world.As(_world.Admin).SendAsync(new CreateRole.Command(Save(code, "Редактор")));
+        var result = await _world.As(_world.Admin).SendAsync(new CreateRoleCommand(Save(code, "Редактор")));
 
         Assert.Equal(ErrorType.Validation, result.Failure());
     }
@@ -62,10 +68,10 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     public async Task Codes_and_names_of_roles_are_unique_ignoring_case_and_spaces()
     {
         var admin = _world.As(_world.Admin);
-        (await admin.SendAsync(new CreateRole.Command(Save("editor", "Редактор")))).Ok();
+        (await admin.SendAsync(new CreateRoleCommand(Save("editor", "Редактор")))).Ok();
 
-        var sameCode = await admin.SendAsync(new CreateRole.Command(Save("EDITOR", "Інша назва")));
-        var sameName = await admin.SendAsync(new CreateRole.Command(Save("editor-2", "  редактор ")));
+        var sameCode = await admin.SendAsync(new CreateRoleCommand(Save("EDITOR", "Інша назва")));
+        var sameName = await admin.SendAsync(new CreateRoleCommand(Save("editor-2", "  редактор ")));
 
         Assert.Equal(ErrorType.Conflict, sameCode.Failure());
         Assert.Equal(ErrorType.Conflict, sameName.Failure());
@@ -77,20 +83,20 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     {
         var admin = _world.As(_world.Admin);
 
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new CreateRole.Command(Save("x", "Хакер", "everything.all")))).Failure());
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new CreateRole.Command(Save("y", " ")))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new CreateRoleCommand(Save("x", "Хакер", "everything.all")))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new CreateRoleCommand(Save("y", " ")))).Failure());
     }
 
     [Fact]
     public async Task A_role_is_renamed_and_its_permissions_are_replaced()
     {
         var admin = _world.As(_world.Admin);
-        var id = (await admin.SendAsync(new CreateRole.Command(Save("clerk", "Діловод", Permissions.Documents.View)))).Ok();
+        var id = (await admin.SendAsync(new CreateRoleCommand(Save("clerk", "Діловод", Permissions.Documents.View)))).Ok();
 
-        var result = await admin.SendAsync(new UpdateRole.Command(id, new SaveRoleCommand("ignored", "Старший діловод", "Опис", [Permissions.Documents.Create], IsLeadership: true)));
+        var result = await admin.SendAsync(new UpdateRoleCommand(id, new SaveRoleCommand("ignored", "Старший діловод", "Опис", [Permissions.Documents.Create], IsLeadership: true)));
 
         Assert.True(result.IsSuccess);
-        var role = (await admin.SendAsync(new GetRole.Query(id))).Ok();
+        var role = (await admin.SendAsync(new GetRoleQuery(id))).Ok();
         Assert.Equal("clerk", role.Code);
         Assert.Equal("Старший діловод", role.Name);
         Assert.Equal("Опис", role.Description);
@@ -106,13 +112,13 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
         var help = _world.HelpDesk;
 
         // Changing the name or adding permissions keeps everyone signed in.
-        Assert.True((await admin.SendAsync(new UpdateRole.Command(help.Id, new SaveRoleCommand(help.Code, "Підтримка", null, [Permissions.Tickets.Manage, Permissions.Documents.View, Permissions.News.View], IsLeadership: false)))).IsSuccess);
+        Assert.True((await admin.SendAsync(new UpdateRoleCommand(help.Id, new SaveRoleCommand(help.Code, "Підтримка", null, [Permissions.Tickets.Manage, Permissions.Documents.View, Permissions.News.View], IsLeadership: false)))).IsSuccess);
         Assert.Empty(identity.Calls);
 
         // Taking an organization's permission away is applied at the next request; a platform-wide one ends the sessions.
-        Assert.True((await admin.SendAsync(new UpdateRole.Command(help.Id, new SaveRoleCommand(help.Code, "Підтримка", null, [Permissions.Tickets.Manage, Permissions.News.View], IsLeadership: false)))).IsSuccess);
+        Assert.True((await admin.SendAsync(new UpdateRoleCommand(help.Id, new SaveRoleCommand(help.Code, "Підтримка", null, [Permissions.Tickets.Manage, Permissions.News.View], IsLeadership: false)))).IsSuccess);
         Assert.Empty(identity.Calls);
-        Assert.True((await admin.SendAsync(new UpdateRole.Command(help.Id, new SaveRoleCommand(help.Code, "Підтримка", null, [Permissions.News.View], IsLeadership: false)))).IsSuccess);
+        Assert.True((await admin.SendAsync(new UpdateRoleCommand(help.Id, new SaveRoleCommand(help.Code, "Підтримка", null, [Permissions.News.View], IsLeadership: false)))).IsSuccess);
         Assert.Equal([$"InvalidateSessions {_world.HelpDeskB.Email}"], identity.Calls);
     }
 
@@ -120,12 +126,12 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     public async Task A_refused_change_of_a_role_leaves_it_as_it_was()
     {
         var admin = _world.As(_world.Admin);
-        var id = (await admin.SendAsync(new CreateRole.Command(Save("clerk", "Діловод", Permissions.Documents.View)))).Ok();
+        var id = (await admin.SendAsync(new CreateRoleCommand(Save("clerk", "Діловод", Permissions.Documents.View)))).Ok();
 
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateRole.Command(id, new SaveRoleCommand("clerk", "Діловод", null, ["documents.everything"], IsLeadership: true)))).Failure());
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateRole.Command(id, new SaveRoleCommand("clerk", " ", null, [], IsLeadership: true)))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateRoleCommand(id, new SaveRoleCommand("clerk", "Діловод", null, ["documents.everything"], IsLeadership: true)))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new UpdateRoleCommand(id, new SaveRoleCommand("clerk", " ", null, [], IsLeadership: true)))).Failure());
 
-        var role = (await _world.As(_world.Admin).SendAsync(new GetRole.Query(id))).Ok();
+        var role = (await _world.As(_world.Admin).SendAsync(new GetRoleQuery(id))).Ok();
         Assert.Equal(("Діловод", false), (role.Name, role.IsLeadership));
         Assert.Equal([Permissions.Documents.View], role.Permissions);
     }
@@ -134,11 +140,11 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     public async Task A_role_cannot_take_the_name_of_another_one_but_keeps_its_own()
     {
         var admin = _world.As(_world.Admin);
-        var id = (await admin.SendAsync(new CreateRole.Command(Save("clerk", "Діловод")))).Ok();
+        var id = (await admin.SendAsync(new CreateRoleCommand(Save("clerk", "Діловод")))).Ok();
 
-        Assert.Equal(ErrorType.Conflict, (await admin.SendAsync(new UpdateRole.Command(id, Save("clerk", _world.Employee.Name)))).Failure());
-        Assert.True((await admin.SendAsync(new UpdateRole.Command(id, Save("clerk", "ДІЛОВОД")))).IsSuccess);
-        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new UpdateRole.Command(Guid.NewGuid(), Save("z", "Ніхто")))).Failure());
+        Assert.Equal(ErrorType.Conflict, (await admin.SendAsync(new UpdateRoleCommand(id, Save("clerk", _world.Employee.Name)))).Failure());
+        Assert.True((await admin.SendAsync(new UpdateRoleCommand(id, Save("clerk", "ДІЛОВОД")))).IsSuccess);
+        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new UpdateRoleCommand(Guid.NewGuid(), Save("z", "Ніхто")))).Failure());
     }
 
     [Fact]
@@ -146,9 +152,9 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     {
         var admin = _world.As(_world.Admin);
 
-        Assert.True((await admin.SendAsync(new UpdateRole.Command(_world.Administrator.Id, Save("system-admin", "Адміністратор", Permissions.News.View)))).IsSuccess);
+        Assert.True((await admin.SendAsync(new UpdateRoleCommand(_world.Administrator.Id, Save("system-admin", "Адміністратор", Permissions.News.View)))).IsSuccess);
 
-        var role = (await admin.SendAsync(new GetRole.Query(_world.Administrator.Id))).Ok();
+        var role = (await admin.SendAsync(new GetRoleQuery(_world.Administrator.Id))).Ok();
         Assert.True(role.IsAdministrator);
         Assert.Equal(Permissions.Codes.Order(), role.Permissions.Order());
     }
@@ -157,16 +163,16 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     public async Task A_role_in_use_or_a_system_role_is_not_deleted()
     {
         var admin = _world.As(_world.Admin);
-        var unused = (await admin.SendAsync(new CreateRole.Command(Save("temp", "Тимчасова")))).Ok();
+        var unused = (await admin.SendAsync(new CreateRoleCommand(Save("temp", "Тимчасова")))).Ok();
 
-        Assert.Equal(ErrorType.Conflict, (await admin.SendAsync(new DeleteRole.Command(_world.Steward.Id))).Failure());
+        Assert.Equal(ErrorType.Conflict, (await admin.SendAsync(new DeleteRoleCommand(_world.Steward.Id))).Failure());
         var system = new Role("sys", "Системна", null, isSystem: true);
         _world.Master.Roles.Add(system);
         _world.Master.SaveChanges();
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new DeleteRole.Command(system.Id))).Failure());
-        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new DeleteRole.Command(Guid.NewGuid()))).Failure());
-        Assert.True((await admin.SendAsync(new DeleteRole.Command(unused))).IsSuccess);
-        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new GetRole.Query(unused))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new DeleteRoleCommand(system.Id))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new DeleteRoleCommand(Guid.NewGuid()))).Failure());
+        Assert.True((await admin.SendAsync(new DeleteRoleCommand(unused))).IsSuccess);
+        Assert.Equal(ErrorType.NotFound, (await admin.SendAsync(new GetRoleQuery(unused))).Failure());
     }
 
     [Fact]
@@ -174,17 +180,17 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     {
         var admin = _world.As(_world.Admin);
 
-        var all = (await admin.SendAsync(new ListRoles.Query())).Ok();
+        var all = (await admin.SendAsync(new ListRolesQuery())).Ok();
         var employee = all.Items.Single(r => r.Id == _world.Employee.Id);
         Assert.Equal(_world.Db.StaffPositions.Where(p => p.RoleId == _world.Employee.Id).Select(static p => p.UserId).Distinct().Count(), employee.UserCount);
         Assert.Equal(3, employee.PermissionCount);
 
-        var found = (await admin.SendAsync(new ListRoles.Query { Search = "steward" })).Ok();
+        var found = (await admin.SendAsync(new ListRolesQuery { Search = "steward" })).Ok();
         Assert.Equal(_world.Steward.Id, Assert.Single(found.Items).Id);
 
-        var byCode = (await admin.SendAsync(new ListRoles.Query { SortBy = "code", Descending = true })).Ok();
+        var byCode = (await admin.SendAsync(new ListRolesQuery { SortBy = "code", Descending = true })).Ok();
         Assert.Equal(byCode.Items.Select(static r => r.Code).OrderDescending(StringComparer.Ordinal), byCode.Items.Select(static r => r.Code));
-        var options = await admin.SendAsync(new ListRoleOptions.Query());
+        var options = await admin.SendAsync(new ListRoleOptionsQuery());
         Assert.Equal(all.TotalCount, options.Count);
     }
 
@@ -193,11 +199,11 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     {
         var hr = _world.As(_world.HrA);
 
-        Assert.Equal(ErrorType.Forbidden, (await hr.SendAsync(new ListRoles.Query())).Failure());
-        Assert.Equal(ErrorType.Forbidden, (await hr.SendAsync(new GetRole.Query(_world.Employee.Id))).Failure());
-        Assert.Equal(ErrorType.Forbidden, (await hr.SendAsync(new CreateRole.Command(Save("x", "Х")))).Failure());
-        Assert.Equal(ErrorType.Forbidden, (await hr.SendAsync(new UpdateRole.Command(_world.Employee.Id, Save("x", "Х")))).Failure());
-        Assert.Equal(ErrorType.Forbidden, (await hr.SendAsync(new DeleteRole.Command(_world.Employee.Id))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await hr.SendAsync(new ListRolesQuery())).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await hr.SendAsync(new GetRoleQuery(_world.Employee.Id))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await hr.SendAsync(new CreateRoleCommand(Save("x", "Х")))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await hr.SendAsync(new UpdateRoleCommand(_world.Employee.Id, Save("x", "Х")))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await hr.SendAsync(new DeleteRoleCommand(_world.Employee.Id))).Failure());
     }
 
     [Fact]
@@ -208,21 +214,21 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
         Audit(new DateTimeOffset(2026, 10, 3, 8, 0, 0, TimeSpan.Zero), AuditActions.DocumentSigned, "Коваленко Марія", "2026/000001: CAdES", "10.0.0.3");
         var auditor = _world.As(_world.Admin);
 
-        var all = (await auditor.SendAsync(new ListAuditEntries.Query())).Ok();
+        var all = (await auditor.SendAsync(new ListAuditEntriesQuery())).Ok();
         Assert.Equal([AuditActions.DocumentSigned, AuditActions.DocumentCreated, AuditActions.SignIn], all.Items.Select(static e => e.Action));
 
-        var documents = (await auditor.SendAsync(new ListAuditEntries.Query { Action = "documents" })).Ok();
+        var documents = (await auditor.SendAsync(new ListAuditEntriesQuery { Action = "documents" })).Ok();
         Assert.Equal(2, documents.TotalCount);
 
         // 21:30 UTC on 1 October is already 2 October in Kyiv.
-        var second = (await auditor.SendAsync(new ListAuditEntries.Query { From = new DateOnly(2026, 10, 2), To = new DateOnly(2026, 10, 2) })).Ok();
+        var second = (await auditor.SendAsync(new ListAuditEntriesQuery { From = new DateOnly(2026, 10, 2), To = new DateOnly(2026, 10, 2) })).Ok();
         Assert.Equal(new[] { AuditActions.DocumentCreated, AuditActions.SignIn }.Order(StringComparer.Ordinal), second.Items.Select(static e => e.Action).Order(StringComparer.Ordinal));
 
-        Assert.Single((await auditor.SendAsync(new ListAuditEntries.Query { Search = "CAdES" })).Ok().Items);
-        Assert.Single((await auditor.SendAsync(new ListAuditEntries.Query { Search = "10.0.0.1" })).Ok().Items);
-        Assert.Equal(2, (await auditor.SendAsync(new ListAuditEntries.Query { Search = "Коваленко" })).Ok().TotalCount);
+        Assert.Single((await auditor.SendAsync(new ListAuditEntriesQuery { Search = "CAdES" })).Ok().Items);
+        Assert.Single((await auditor.SendAsync(new ListAuditEntriesQuery { Search = "10.0.0.1" })).Ok().Items);
+        Assert.Equal(2, (await auditor.SendAsync(new ListAuditEntriesQuery { Search = "Коваленко" })).Ok().TotalCount);
 
-        var oldest = (await auditor.SendAsync(new ListAuditEntries.Query { SortBy = "occurred", Descending = false })).Ok();
+        var oldest = (await auditor.SendAsync(new ListAuditEntriesQuery { SortBy = "occurred", Descending = false })).Ok();
         Assert.Equal(AuditActions.SignIn, oldest.Items[0].Action);
     }
 
@@ -239,18 +245,18 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
         List<string?> seen = [];
         for (var page = 1; page <= 5; page++)
         {
-            seen.AddRange((await auditor.SendAsync(new ListAuditEntries.Query { Page = page, PageSize = 1 })).Ok().Items.Select(static e => e.UserName));
+            seen.AddRange((await auditor.SendAsync(new ListAuditEntriesQuery { Page = page, PageSize = 1 })).Ok().Items.Select(static e => e.UserName));
         }
 
         Assert.Equal(5, seen.Distinct().Count());
-        var far = await auditor.SendAsync(new ListAuditEntries.Query { Page = 51, PageSize = 100 });
+        var far = await auditor.SendAsync(new ListAuditEntriesQuery { Page = 51, PageSize = 100 });
         Assert.Equal("page_too_far", far.Error?.Code);
     }
 
     [Fact]
     public async Task Only_a_holder_of_audit_view_reads_the_log()
     {
-        Assert.Equal(ErrorType.Forbidden, (await _world.As(_world.HrA).SendAsync(new ListAuditEntries.Query())).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await _world.As(_world.HrA).SendAsync(new ListAuditEntriesQuery())).Failure());
     }
 
     [Fact]

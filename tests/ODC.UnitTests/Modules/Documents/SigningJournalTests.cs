@@ -1,5 +1,5 @@
 using ODC.Modules.Documents.Domain;
-using ODC.Modules.Documents.Signing;
+using ODC.Modules.Documents.Signing.Queries.RecordFilesSigned;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel;
@@ -37,7 +37,7 @@ public sealed class SigningJournalTests : IClassFixture<PostgresDatabase>, IDisp
     [Fact]
     public async Task Signed_files_are_journaled_by_name_without_paths_with_the_parameters_only()
     {
-        var result = await As(_world.Admin).SendAsync(new FileSigningRecord(
+        var result = await As(_world.Admin).SendAsync(new RecordFilesSignedCommand(
             ["C:\\Users\\me\\Desktop\\contract.pdf", " act.docx ", "  ", "re\u0000port\n.xlsx"],
             SignatureFormat.CAdES,
             " B-LT "));
@@ -53,15 +53,15 @@ public sealed class SigningJournalTests : IClassFixture<PostgresDatabase>, IDisp
     {
         var admin = As(_world.Admin);
 
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new FileSigningRecord(["a.pdf"], SignatureFormat.CAdES, "<script>alert(1);</script>"))).Failure());
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new FileSigningRecord(["a.pdf"], (SignatureFormat)42, null))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new RecordFilesSignedCommand(["a.pdf"], SignatureFormat.CAdES, "<script>alert(1);</script>"))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new RecordFilesSignedCommand(["a.pdf"], (SignatureFormat)42, null))).Failure());
         Assert.Empty(_audit.Entries);
     }
 
     [Fact]
     public async Task A_journal_entry_without_a_level_has_the_format_only()
     {
-        Assert.True((await As(_world.Admin).SendAsync(new FileSigningRecord(["a.txt"], SignatureFormat.XAdES, null))).IsSuccess);
+        Assert.True((await As(_world.Admin).SendAsync(new RecordFilesSignedCommand(["a.txt"], SignatureFormat.XAdES, null))).IsSuccess);
 
         Assert.Equal("a.txt: XAdES", Assert.Single(_audit.Entries).Details);
     }
@@ -71,7 +71,7 @@ public sealed class SigningJournalTests : IClassFixture<PostgresDatabase>, IDisp
     {
         var name = new string('я', 300) + ".pdf";
 
-        Assert.True((await As(_world.Admin).SendAsync(new FileSigningRecord([name], SignatureFormat.PAdES, null))).IsSuccess);
+        Assert.True((await As(_world.Admin).SendAsync(new RecordFilesSignedCommand([name], SignatureFormat.PAdES, null))).IsSuccess);
 
         Assert.StartsWith(new string('я', 255) + ": ", Assert.Single(_audit.Entries).Details, StringComparison.Ordinal);
     }
@@ -81,15 +81,15 @@ public sealed class SigningJournalTests : IClassFixture<PostgresDatabase>, IDisp
     {
         var admin = As(_world.Admin);
 
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new FileSigningRecord([" "], SignatureFormat.CAdES, null))).Failure());
-        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new FileSigningRecord([.. Enumerable.Range(0, 51).Select(static i => $"{i}.pdf")], SignatureFormat.CAdES, null))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new RecordFilesSignedCommand([" "], SignatureFormat.CAdES, null))).Failure());
+        Assert.Equal(ErrorType.Validation, (await admin.SendAsync(new RecordFilesSignedCommand([.. Enumerable.Range(0, 51).Select(static i => $"{i}.pdf")], SignatureFormat.CAdES, null))).Failure());
         Assert.Empty(_audit.Entries);
     }
 
     [Fact]
     public async Task Only_users_of_the_signing_tool_journal_signed_files()
     {
-        var result = await As(_world.EmployeeA).SendAsync(new FileSigningRecord(["a.pdf"], SignatureFormat.CAdES, null));
+        var result = await As(_world.EmployeeA).SendAsync(new RecordFilesSignedCommand(["a.pdf"], SignatureFormat.CAdES, null));
 
         Assert.Equal(ErrorType.Forbidden, result.Failure());
     }

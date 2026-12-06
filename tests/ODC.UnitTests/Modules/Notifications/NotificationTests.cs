@@ -1,7 +1,12 @@
 using ODC.Modules.Communication.Chats;
-using ODC.Modules.Communication.News.Discussion;
-using ODC.Modules.Notifications;
+using ODC.Modules.Communication.News.Discussion.Commands.CommentOnNews;
+using ODC.Modules.Notifications.Commands.DeleteNotification;
+using ODC.Modules.Notifications.Commands.DeleteReadNotifications;
+using ODC.Modules.Notifications.Commands.MarkAllNotificationsRead;
+using ODC.Modules.Notifications.Commands.MarkNotificationRead;
 using ODC.Modules.Notifications.Domain;
+using ODC.Modules.Notifications.Queries.CountUnreadNotifications;
+using ODC.Modules.Notifications.Queries.ListNotifications;
 using ODC.SharedKernel;
 
 namespace ODC.UnitTests.Modules.Notifications;
@@ -33,19 +38,19 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
     public async Task A_reply_reaches_the_author_of_the_comment_but_not_its_own_writer()
     {
         var article = _world.News("Загальна новина", null);
-        var root = (await _world.As(_world.EmployeeA).SendAsync(new CommentOnNews.Command(article.Id, null, "Питання"))).Ok();
+        var root = (await _world.As(_world.EmployeeA).SendAsync(new CommentOnNewsCommand(article.Id, null, "Питання"))).Ok();
 
-        await _world.As(_world.EmployeeA).SendAsync(new CommentOnNews.Command(article.Id, root, "Доповнення"));
+        await _world.As(_world.EmployeeA).SendAsync(new CommentOnNewsCommand(article.Id, root, "Доповнення"));
         Assert.Empty(_world.NotificationEvents.Received);
 
-        var reply = (await _world.As(_world.EmployeeB).SendAsync(new CommentOnNews.Command(article.Id, root, "Відповідь"))).Ok();
+        var reply = (await _world.As(_world.EmployeeB).SendAsync(new CommentOnNewsCommand(article.Id, root, "Відповідь"))).Ok();
 
         var told = Assert.Single(_world.NotificationEvents.Received);
         Assert.Equal(_world.EmployeeA.Id, told.UserId);
         Assert.Equal(NotificationKind.NewsReply, told.Notification.Kind);
         Assert.Equal(_world.EmployeeB.Id, told.Notification.Actor?.Id);
         Assert.EndsWith($"#comment-{reply}", told.Notification.Link, StringComparison.Ordinal);
-        Assert.Equal(1, await _world.As(_world.EmployeeA).SendAsync(new CountUnreadNotifications.Query()));
+        Assert.Equal(1, await _world.As(_world.EmployeeA).SendAsync(new CountUnreadNotificationsQuery()));
     }
 
     [Fact]
@@ -57,17 +62,17 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
         var second = (await a.SendAsync(chat, Text("Друге"), CancellationToken.None)).Ok();
 
         var b = _world.As(_world.EmployeeB);
-        var collected = Assert.Single((await b.SendAsync(new ListNotifications.Query())).Items);
+        var collected = Assert.Single((await b.SendAsync(new ListNotificationsQuery())).Items);
         Assert.Equal(2, collected.Count);
         Assert.Equal("Друге", collected.Preview);
         Assert.DoesNotContain(_world.NotificationEvents.Received, r => r.UserId == _world.EmployeeA.Id);
 
         await b.Chats.MarkReadAsync(chat, second.Sequence, CancellationToken.None);
-        Assert.Equal(0, await b.SendAsync(new CountUnreadNotifications.Query()));
+        Assert.Equal(0, await b.SendAsync(new CountUnreadNotificationsQuery()));
 
         await a.SendAsync(chat, Text("Третє"), CancellationToken.None);
-        Assert.Equal(2, (await b.SendAsync(new ListNotifications.Query())).TotalCount);
-        Assert.Equal(1, await b.SendAsync(new CountUnreadNotifications.Query()));
+        Assert.Equal(2, (await b.SendAsync(new ListNotificationsQuery())).TotalCount);
+        Assert.Equal(1, await b.SendAsync(new CountUnreadNotificationsQuery()));
     }
 
     [Fact]
@@ -77,17 +82,17 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
         var chat = (await a.OpenDirectAsync(_world.EmployeeB.Id, CancellationToken.None)).Ok();
         await a.SendAsync(chat, Text("Привіт"), CancellationToken.None);
         var b = _world.As(_world.EmployeeB);
-        var id = Assert.Single((await b.SendAsync(new ListNotifications.Query { UnreadOnly = true })).Items).Id;
+        var id = Assert.Single((await b.SendAsync(new ListNotificationsQuery { UnreadOnly = true })).Items).Id;
 
-        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.EmployeeA).SendAsync(new MarkNotificationRead.Command(id))).Failure());
-        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.EmployeeA).SendAsync(new DeleteNotification.Command(id))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.EmployeeA).SendAsync(new MarkNotificationReadCommand(id))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await _world.As(_world.EmployeeA).SendAsync(new DeleteNotificationCommand(id))).Failure());
 
-        await b.SendAsync(new MarkAllNotificationsRead.Command());
-        Assert.Empty((await b.SendAsync(new ListNotifications.Query { UnreadOnly = true })).Items);
+        await b.SendAsync(new MarkAllNotificationsReadCommand());
+        Assert.Empty((await b.SendAsync(new ListNotificationsQuery { UnreadOnly = true })).Items);
         Assert.Contains(_world.NotificationEvents.Changed, c => c.UserId == _world.EmployeeB.Id && c.UnreadCount == 0);
 
-        await b.SendAsync(new DeleteReadNotifications.Command());
-        Assert.Equal(0, (await b.SendAsync(new ListNotifications.Query())).TotalCount);
+        await b.SendAsync(new DeleteReadNotificationsCommand());
+        Assert.Equal(0, (await b.SendAsync(new ListNotificationsQuery())).TotalCount);
     }
 
     /// <summary>

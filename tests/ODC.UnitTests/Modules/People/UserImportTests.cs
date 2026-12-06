@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.People.Users;
+using ODC.Modules.People.Users.Commands.ImportUsers;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel;
 
@@ -33,11 +34,11 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
     {
         var hr = _world.As(_world.HrA);
 
-        var large = await hr.SendAsync(new ImportUsers.Command(new FileUpload(Stream.Null, "users.xlsx", "application/octet-stream", FileRules.MaxImportSize + 1), DryRun: true));
-        var text = await hr.SendAsync(new ImportUsers.Command(File("users.txt"), DryRun: true));
-        var empty = await hr.SendAsync(new ImportUsers.Command(File("users.csv"), DryRun: true));
+        var large = await hr.SendAsync(new ImportUsersCommand(new FileUpload(Stream.Null, "users.xlsx", "application/octet-stream", FileRules.MaxImportSize + 1), DryRun: true));
+        var text = await hr.SendAsync(new ImportUsersCommand(File("users.txt"), DryRun: true));
+        var empty = await hr.SendAsync(new ImportUsersCommand(File("users.csv"), DryRun: true));
         _world.SheetError = new InvalidDataException("Файл пошкоджено.");
-        var damaged = await hr.SendAsync(new ImportUsers.Command(File("users.xlsx"), DryRun: true));
+        var damaged = await hr.SendAsync(new ImportUsersCommand(File("users.xlsx"), DryRun: true));
 
         Assert.Equal("Файл імпорту не може бути більшим за 5 МБ.", large.Error?.Message);
         Assert.Equal("Підтримуються файли .xlsx та .csv.", text.Error?.Message);
@@ -61,7 +62,7 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
             Row(10, "fine@example.com", "A-HR"),
         ];
 
-        var report = (await _world.As(_world.HrA).SendAsync(new ImportUsers.Command(File("users.xlsx"), DryRun: false))).Ok();
+        var report = (await _world.As(_world.HrA).SendAsync(new ImportUsersCommand(File("users.xlsx"), DryRun: false))).Ok();
 
         Assert.False(report.Applied);
         Assert.Equal((9, 5, 2), (report.TotalRows, report.UsersToCreate, report.UsersToUpdate));
@@ -81,7 +82,7 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
 
         // Nobody blocks their own account, not even an administrator of every organization.
         _world.SheetRows = [Row(2, _world.Admin.Email!, "A") with { RoleCode = _world.Administrator.Code, Status = "ні" }];
-        var own = (await _world.As(_world.Admin).SendAsync(new ImportUsers.Command(File("users.xlsx"), DryRun: false))).Ok();
+        var own = (await _world.As(_world.Admin).SendAsync(new ImportUsersCommand(File("users.xlsx"), DryRun: false))).Ok();
         var refused = Assert.Single(own.Errors);
         Assert.Equal((2, "Ви не можете заблокувати власний обліковий запис."), (refused.Row, refused.Message));
     }
@@ -97,7 +98,7 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
             Row(4, _world.EmployeeA.Email!, "A-HR") with { Status = "blocked", PhoneNumber = "+380501112233" },
         ];
 
-        var report = (await _world.As(_world.HrA, identity.Register).SendAsync(new ImportUsers.Command(File("users.csv"), DryRun: false))).Ok();
+        var report = (await _world.As(_world.HrA, identity.Register).SendAsync(new ImportUsersCommand(File("users.csv"), DryRun: false))).Ok();
 
         Assert.True(report.Applied);
         Assert.Equal((1, 1), (report.UsersToCreate, report.UsersToUpdate));
@@ -117,7 +118,7 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
         var identity = new ScriptedIdentity(_world.Master) { Outcome = Error.Validation("Пошта вже зайнята.") };
         _world.SheetRows = [Row(2, "refused@example.com", "A-HR")];
 
-        var result = await _world.As(_world.HrA, identity.Register).SendAsync(new ImportUsers.Command(File("users.xlsx"), DryRun: false));
+        var result = await _world.As(_world.HrA, identity.Register).SendAsync(new ImportUsersCommand(File("users.xlsx"), DryRun: false));
 
         Assert.Equal("refused@example.com: Пошта вже зайнята.", result.Error?.Message);
         Assert.DoesNotContain(_world.Master.Users, u => u.Email == "refused@example.com");

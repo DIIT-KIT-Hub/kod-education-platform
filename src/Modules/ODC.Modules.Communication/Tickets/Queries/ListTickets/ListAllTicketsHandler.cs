@@ -1,0 +1,31 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Communication.Tickets.Persistence;
+using ODC.Platform.Infrastructure.Persistence;
+using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Identity;
+using ODC.Platform.Shared.Paging;
+using ODC.SharedKernel;
+using ODC.SharedKernel.Paging;
+
+namespace ODC.Modules.Communication.Tickets.Queries.ListTickets;
+
+/// <summary>
+/// Reads all requests.
+/// </summary>
+/// <param name="db">The database context.</param>
+/// <param name="currentUser">The current user.</param>
+/// <param name="desk">The shared request rules.</param>
+internal sealed class ListAllTicketsHandler(MasterDbContext db, ICurrentUser currentUser, TicketDesk desk) : IRequestHandler<ListAllTicketsQuery, Result<PagedResult<TicketListItem>>>
+{
+    /// <inheritdoc />
+    public async Task<Result<PagedResult<TicketListItem>>> HandleAsync(ListAllTicketsQuery request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (currentUser.Id is not { } me)
+        {
+            return Error.Forbidden();
+        }
+
+        return await desk.Project(TicketDesk.Filter(db.Tickets.AsNoTracking(), request, me)).ToPagedResultAsync(request, cancellationToken);
+    }
+}
