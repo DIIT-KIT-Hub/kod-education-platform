@@ -4,6 +4,7 @@ using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Infrastructure.Tenancy;
 using ODC.Platform.Shared.Auditing;
+using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Identity;
@@ -157,6 +158,21 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
 
         var changes = await ChangesAsync(_organization);
         Assert.Equal(["UnitType", "OrganizationUnit"], changes.Select(static c => c.Entity));
+    }
+
+    [Fact]
+    public async Task A_key_the_database_numbers_in_the_save_is_not_shown_as_its_placeholder()
+    {
+        var role = new Role("auditor", "Аудитор", null, isSystem: false);
+        role.SetPermissions(["documents.view"]);
+        _db.Roles.Add(role);
+        _logger.Add("role.created", "Role", role.Id.ToString(), "Аудитор");
+        await _db.SaveChangesAsync(Token);
+
+        var permission = Assert.Single(await ChangesAsync(_db), static c => c.Entity == "RolePermission");
+        Assert.Null(permission.Key);
+        Assert.Null(permission.After!["Id"]);
+        Assert.Equal("documents.view", permission.After["ClaimValue"]);
     }
 
     [Fact]

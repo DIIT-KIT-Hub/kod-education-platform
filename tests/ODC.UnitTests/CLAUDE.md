@@ -1,6 +1,6 @@
 # CLAUDE.md — ODC.UnitTests
 
-xUnit v3 on Microsoft Testing Platform. ~860 tests, ~2.5 min (the first run on a server builds the test databases: ~2.5 min):
+xUnit v3 on Microsoft Testing Platform. ~880 tests, ~2.5 min (the first run on a server builds the test databases: ~2.5 min):
 
 ```bash
 dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true

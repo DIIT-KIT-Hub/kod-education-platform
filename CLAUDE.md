@@ -28,7 +28,7 @@ platform and six modules, each an assembly of its own, in one process. There are
 # from bin/Debug, which locks the Debug output. Warnings are errors (StyleCop + .NET analyzers).
 dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true 2>&1 | grep -E "error|warn" | sort -u
 
-# Tests (xUnit v3 on Microsoft Testing Platform; ~860 tests, ~2.5 minutes; every database test runs on PostgreSQL, see tests/ODC.UnitTests/CLAUDE.md)
+# Tests (xUnit v3 on Microsoft Testing Platform; ~880 tests, ~2.5 minutes; every database test runs on PostgreSQL, see tests/ODC.UnitTests/CLAUDE.md)
 dotnet test tests/ODC.UnitTests -c Lead --no-build
 
 # Integration tests: the whole app in memory on a throwaway PostgreSQL database, through HTTP (~74 tests, ~4 minutes)
@@ -72,9 +72,9 @@ codes land in `.eml` files instead of real mailboxes (the user's secrets contain
 
 A master database (`ConnectionStrings:Database`, e.g. `odc`) and one database per organization on the same server
 (`<master>_org_<code>`, e.g. `odc_org_org`, `odc_org_fund`; see "Databases" below). The migrations of both contexts live in
-the host (`src/ODC.Web/Infrastructure/Persistence/Migrations`, from `InitialCreate` of 2026-11-11); the start migrates
+the host (`src/ODC.Web/Infrastructure/Persistence/Migrations`, one `InitialCreate` each, of 2026-12-06); the start migrates
 the master and every organization's database. A database created
-before 2026-11-11 cannot be migrated: drop the master and every `<master>_org*` database and the roles
+before 2026-12-06 cannot be migrated: drop the master and every `<master>_org*` database and the roles
 `<master>_org_*_owner` / `_app`, and let the start create them again (ask the user first — it is their data). Never run
 `dotnet ef database update`: the design-time connection is the master's.
 

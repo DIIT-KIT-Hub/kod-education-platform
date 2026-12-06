@@ -45,6 +45,11 @@
 
 .table tbody th {
     width: 30%;
+    text-transform: none;
+    letter-spacing: normal;
+    background: none;
+    font-family: var(--ds-font-mono);
+    font-size: 0.8125rem;
     font-weight: 500;
 }
 

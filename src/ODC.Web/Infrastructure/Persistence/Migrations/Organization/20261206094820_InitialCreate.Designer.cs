@@ -13,8 +13,8 @@ using ODC.Platform.Infrastructure.Persistence;
 namespace ODC.Web.Infrastructure.Persistence.Migrations.Organization;
 
 [DbContext(typeof(OrganizationDbContext))]
-[Migration("20261205161317_Outbox")]
-partial class _20261205161317_Outbox
+[Migration("20261206094820_InitialCreate")]
+partial class _20261206094820_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -28,85 +28,6 @@ partial class _20261205161317_Outbox
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
         modelBuilder.HasSequence("document_number_seq");
-
-        modelBuilder.Entity("ODC.Platform.Infrastructure.Outbox.InboxMessage", b =>
-            {
-                b.Property<Guid>("MessageId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("message_id");
-
-                b.Property<string>("Handler")
-                    .HasMaxLength(300)
-                    .HasColumnType("character varying(300)")
-                    .HasColumnName("handler");
-
-                b.Property<DateTimeOffset>("ProcessedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("processed_at");
-
-                b.HasKey("MessageId", "Handler")
-                    .HasName("pk_inbox_messages");
-
-                b.HasIndex("ProcessedAt")
-                    .HasDatabaseName("ix_inbox_messages_processed_at");
-
-                b.ToTable("inbox_messages");
-            });
-
-        modelBuilder.Entity("ODC.Platform.Infrastructure.Outbox.OutboxMessage", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<int>("Attempts")
-                    .HasColumnType("integer")
-                    .HasColumnName("attempts");
-
-                b.Property<DateTimeOffset?>("DeadAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("dead_at");
-
-                b.Property<string>("Error")
-                    .HasMaxLength(2000)
-                    .HasColumnType("character varying(2000)")
-                    .HasColumnName("error");
-
-                b.Property<DateTimeOffset>("NextAttemptAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("next_attempt_at");
-
-                b.Property<DateTimeOffset>("OccurredAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("occurred_at");
-
-                b.Property<string>("Payload")
-                    .IsRequired()
-                    .HasColumnType("jsonb")
-                    .HasColumnName("payload");
-
-                b.Property<DateTimeOffset?>("ProcessedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("processed_at");
-
-                b.Property<string>("Type")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)")
-                    .HasColumnName("type");
-
-                b.HasKey("Id")
-                    .HasName("pk_outbox_messages");
-
-                b.HasIndex("NextAttemptAt")
-                    .HasDatabaseName("ix_outbox_messages_next_attempt_at")
-                    .HasFilter("processed_at IS NULL AND dead_at IS NULL");
-
-                b.HasIndex("ProcessedAt")
-                    .HasDatabaseName("ix_outbox_messages_processed_at");
-
-                b.ToTable("outbox_messages");
-            });
 
         modelBuilder.Entity("ODC.Modules.Communication.Chats.Domain.Chat", b =>
             {
@@ -1213,6 +1134,85 @@ partial class _20261205161317_Outbox
                 b.ToTable("notifications");
             });
 
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Outbox.InboxMessage", b =>
+            {
+                b.Property<Guid>("MessageId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("message_id");
+
+                b.Property<string>("Handler")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("handler");
+
+                b.Property<DateTimeOffset>("ProcessedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("processed_at");
+
+                b.HasKey("MessageId", "Handler")
+                    .HasName("pk_inbox_messages");
+
+                b.HasIndex("ProcessedAt")
+                    .HasDatabaseName("ix_inbox_messages_processed_at");
+
+                b.ToTable("inbox_messages");
+            });
+
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Outbox.OutboxMessage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempts");
+
+                b.Property<DateTimeOffset?>("DeadAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("dead_at");
+
+                b.Property<string>("Error")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("error");
+
+                b.Property<DateTimeOffset>("NextAttemptAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_attempt_at");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_at");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("payload");
+
+                b.Property<DateTimeOffset?>("ProcessedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("processed_at");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("type");
+
+                b.HasKey("Id")
+                    .HasName("pk_outbox_messages");
+
+                b.HasIndex("NextAttemptAt")
+                    .HasDatabaseName("ix_outbox_messages_next_attempt_at")
+                    .HasFilter("processed_at IS NULL AND dead_at IS NULL");
+
+                b.HasIndex("ProcessedAt")
+                    .HasDatabaseName("ix_outbox_messages_processed_at");
+
+                b.ToTable("outbox_messages");
+            });
+
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Access.UserPermissionOverride", b =>
             {
                 b.Property<Guid>("Id")
@@ -1256,6 +1256,10 @@ partial class _20261205161317_Outbox
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)")
                     .HasColumnName("action");
+
+                b.Property<string>("Changes")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("changes");
 
                 b.Property<string>("Details")
                     .HasMaxLength(2000)

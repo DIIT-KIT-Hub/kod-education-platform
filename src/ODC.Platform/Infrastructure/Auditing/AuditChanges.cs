@@ -146,7 +146,8 @@ internal static class AuditChanges
 
             if (entry.State != EntityState.Deleted)
             {
-                after[metadata.Name] = Format(property.CurrentValue, masked);
+                // A value the database generates in the save (an identity column) is only a placeholder yet.
+                after[metadata.Name] = property.IsTemporary ? null : Format(property.CurrentValue, masked);
             }
 
             if (entry.State == EntityState.Modified && property.IsModified && !ValuesEqual(property.OriginalValue, property.CurrentValue))
@@ -200,13 +201,16 @@ internal static class AuditChanges
     /// The entity's key values, joined by "/".
     /// </summary>
     /// <param name="entry">The entity's entry.</param>
-    /// <returns>The key, or <see langword="null"/> for a keyless entity.</returns>
+    /// <returns>The key, or <see langword="null"/> for a keyless entity or one the database numbers in the save.</returns>
     private static string? Key(EntityEntry entry)
     {
         var key = entry.Metadata.FindPrimaryKey();
-        return key is null
-            ? null
-            : string.Join('/', key.Properties.Select(p => Convert.ToString(entry.Property(p.Name).CurrentValue ?? entry.Property(p.Name).OriginalValue, CultureInfo.InvariantCulture)));
+        if (key is null || key.Properties.Any(p => entry.Property(p.Name).IsTemporary))
+        {
+            return null;
+        }
+
+        return string.Join('/', key.Properties.Select(p => Convert.ToString(entry.Property(p.Name).CurrentValue ?? entry.Property(p.Name).OriginalValue, CultureInfo.InvariantCulture)));
     }
 
     /// <summary>

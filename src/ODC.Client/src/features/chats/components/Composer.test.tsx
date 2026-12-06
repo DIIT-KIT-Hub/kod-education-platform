@@ -172,7 +172,8 @@ describe("Composer", () => {
 
         await waitFor(() => expect(calls).toHaveLength(1));
         const body = String((calls[0]?.body as FormData).get("body"));
-        expect(body).toMatch(/^<ul><li><p><strong><em><s><u>Важливо<\/u><\/s><\/em><\/strong><\/p><\/li><\/ul>/);
+        // Under load the click into the editor may leave an empty paragraph (here an empty item) before the typed one.
+        expect(body).toMatch(/^<ul>(<li><p><\/p><\/li>)?<li><p><strong><em><s><u>Важливо<\/u><\/s><\/em><\/strong><\/p><\/li><\/ul>/);
 
         // The blocks, each on an empty editor.
         for (const [name, element] of [

@@ -1,0 +1,813 @@
+using System;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+
+#nullable disable
+
+namespace ODC.Web.Infrastructure.Persistence.Migrations.Master;
+
+/// <inheritdoc />
+public partial class _20261206094813_InitialCreate : Migration
+{
+    /// <inheritdoc />
+    protected override void Up(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.AlterDatabase()
+            .Annotation("Npgsql:PostgresExtension:citext", ",,");
+
+        migrationBuilder.CreateTable(
+            name: "audit_entries",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                occurred_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                action = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                user_id = table.Column<Guid>(type: "uuid", nullable: true),
+                user_name = table.Column<string>(type: "citext", maxLength: 256, nullable: true),
+                entity_type = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                entity_id = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                details = table.Column<string>(type: "citext", maxLength: 2000, nullable: true),
+                ip_address = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                changes = table.Column<string>(type: "jsonb", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_audit_entries", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "data_protection_keys",
+            columns: table => new
+            {
+                id = table.Column<int>(type: "integer", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                friendly_name = table.Column<string>(type: "text", nullable: true),
+                xml = table.Column<string>(type: "text", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_data_protection_keys", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "email_outbox",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                payload = table.Column<byte[]>(type: "bytea", nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                attempts = table.Column<int>(type: "integer", nullable: false),
+                next_attempt_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                failed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                last_error = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_email_outbox", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "inbox_messages",
+            columns: table => new
+            {
+                message_id = table.Column<Guid>(type: "uuid", nullable: false),
+                handler = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: false),
+                processed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_inbox_messages", x => new { x.message_id, x.handler });
+            });
+
+        migrationBuilder.CreateTable(
+            name: "media_files",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                purpose = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                owner_id = table.Column<Guid>(type: "uuid", nullable: false),
+                size = table.Column<long>(type: "bigint", nullable: false),
+                width = table.Column<int>(type: "integer", nullable: false),
+                height = table.Column<int>(type: "integer", nullable: false),
+                news_article_id = table.Column<Guid>(type: "uuid", nullable: true),
+                organization_id = table.Column<Guid>(type: "uuid", nullable: true),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_media_files", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "organizations",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                code = table.Column<string>(type: "citext", maxLength: 32, nullable: false),
+                name = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),
+                short_name = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                database_name = table.Column<string>(type: "character varying(57)", maxLength: 57, nullable: false),
+                state = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                schema_version = table.Column<string>(type: "character varying(150)", maxLength: 150, nullable: true),
+                migrated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                owner_password = table.Column<string>(type: "character varying(1024)", maxLength: 1024, nullable: true),
+                app_password = table.Column<string>(type: "character varying(1024)", maxLength: 1024, nullable: true),
+                pending_owner_password = table.Column<string>(type: "character varying(1024)", maxLength: 1024, nullable: true),
+                pending_app_password = table.Column<string>(type: "character varying(1024)", maxLength: 1024, nullable: true),
+                file_key = table.Column<string>(type: "character varying(1024)", maxLength: 1024, nullable: true),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_organizations", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "outbox_messages",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                type = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                payload = table.Column<string>(type: "jsonb", nullable: false),
+                occurred_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                attempts = table.Column<int>(type: "integer", nullable: false),
+                next_attempt_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                processed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                dead_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                error = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_outbox_messages", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "platform_secrets",
+            columns: table => new
+            {
+                name = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                value = table.Column<string>(type: "character varying(1024)", maxLength: 1024, nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_platform_secrets", x => x.name);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "roles",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                code = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                name = table.Column<string>(type: "citext", maxLength: 128, nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                description = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: true),
+                is_system = table.Column<bool>(type: "boolean", nullable: false),
+                is_leadership = table.Column<bool>(type: "boolean", nullable: false),
+                normalized_name = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
+                concurrency_stamp = table.Column<string>(type: "text", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_roles", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "unit_types",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                code = table.Column<string>(type: "citext", maxLength: 32, nullable: false),
+                name = table.Column<string>(type: "citext", maxLength: 128, nullable: false),
+                description = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: true),
+                icon = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                is_organization = table.Column<bool>(type: "boolean", nullable: false),
+                sort_order = table.Column<int>(type: "integer", nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_unit_types", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "users",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                last_name = table.Column<string>(type: "citext", maxLength: 64, nullable: false),
+                first_name = table.Column<string>(type: "citext", maxLength: 64, nullable: false),
+                middle_name = table.Column<string>(type: "citext", maxLength: 64, nullable: true),
+                is_active = table.Column<bool>(type: "boolean", nullable: false),
+                last_sign_in_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                language = table.Column<string>(type: "character varying(8)", maxLength: 8, nullable: true),
+                photo_id = table.Column<Guid>(type: "uuid", nullable: true),
+                activation_failures = table.Column<int>(type: "integer", nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                user_name = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
+                normalized_user_name = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
+                email = table.Column<string>(type: "citext", maxLength: 256, nullable: true),
+                normalized_email = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
+                email_confirmed = table.Column<bool>(type: "boolean", nullable: false),
+                password_hash = table.Column<string>(type: "text", nullable: true),
+                security_stamp = table.Column<string>(type: "text", nullable: true),
+                concurrency_stamp = table.Column<string>(type: "text", nullable: true),
+                phone_number = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
+                phone_number_confirmed = table.Column<bool>(type: "boolean", nullable: false),
+                two_factor_enabled = table.Column<bool>(type: "boolean", nullable: false),
+                lockout_end = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                lockout_enabled = table.Column<bool>(type: "boolean", nullable: false),
+                access_failed_count = table.Column<int>(type: "integer", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_users", x => x.id);
+                table.ForeignKey(
+                    name: "fk_users_media_files_photo_id",
+                    column: x => x.photo_id,
+                    principalTable: "media_files",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.SetNull);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "general_articles",
+            columns: table => new
+            {
+                article_id = table.Column<Guid>(type: "uuid", nullable: false),
+                organization_id = table.Column<Guid>(type: "uuid", nullable: false),
+                published_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_general_articles", x => x.article_id);
+                table.ForeignKey(
+                    name: "fk_general_articles_organizations_organization_id",
+                    column: x => x.organization_id,
+                    principalTable: "organizations",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "role_claims",
+            columns: table => new
+            {
+                id = table.Column<int>(type: "integer", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                role_id = table.Column<Guid>(type: "uuid", nullable: false),
+                claim_type = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                claim_value = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_role_claims", x => x.id);
+                table.ForeignKey(
+                    name: "fk_role_claims_roles_role_id",
+                    column: x => x.role_id,
+                    principalTable: "roles",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "activation_challenges",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                email_hash = table.Column<string>(type: "character(64)", fixedLength: true, maxLength: 64, nullable: false),
+                user_id = table.Column<Guid>(type: "uuid", nullable: true),
+                protected_code = table.Column<byte[]>(type: "bytea", maxLength: 512, nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                failed_attempts = table.Column<int>(type: "integer", nullable: false),
+                verified_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                verified_browser = table.Column<string>(type: "character(64)", fixedLength: true, maxLength: 64, nullable: true),
+                xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_activation_challenges", x => x.id);
+                table.ForeignKey(
+                    name: "fk_activation_challenges_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "memberships",
+            columns: table => new
+            {
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                organization_id = table.Column<Guid>(type: "uuid", nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_memberships", x => new { x.user_id, x.organization_id });
+                table.ForeignKey(
+                    name: "fk_memberships_organizations_organization_id",
+                    column: x => x.organization_id,
+                    principalTable: "organizations",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_memberships_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "participations",
+            columns: table => new
+            {
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                organization_id = table.Column<Guid>(type: "uuid", nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_participations", x => new { x.user_id, x.organization_id });
+                table.ForeignKey(
+                    name: "fk_participations_organizations_organization_id",
+                    column: x => x.organization_id,
+                    principalTable: "organizations",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_participations_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "refresh_token_families",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                protected_key = table.Column<byte[]>(type: "bytea", maxLength: 512, nullable: false),
+                generation = table.Column<int>(type: "integer", nullable: false),
+                rotated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                security_stamp = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),
+                authentication_method = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
+                is_persistent = table.Column<bool>(type: "boolean", nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                last_used_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                ip_address = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                user_agent = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_refresh_token_families", x => x.id);
+                table.ForeignKey(
+                    name: "fk_refresh_token_families_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "tickets",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                number = table.Column<int>(type: "integer", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityAlwaysColumn),
+                author_id = table.Column<Guid>(type: "uuid", nullable: false),
+                category = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                priority = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                status = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                subject = table.Column<string>(type: "citext", maxLength: 200, nullable: false),
+                assignee_id = table.Column<Guid>(type: "uuid", nullable: true),
+                last_activity_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                closed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_tickets", x => x.id);
+                table.ForeignKey(
+                    name: "fk_tickets_users_assignee_id",
+                    column: x => x.assignee_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.SetNull);
+                table.ForeignKey(
+                    name: "fk_tickets_users_author_id",
+                    column: x => x.author_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "user_claims",
+            columns: table => new
+            {
+                id = table.Column<int>(type: "integer", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                claim_type = table.Column<string>(type: "text", nullable: true),
+                claim_value = table.Column<string>(type: "text", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_user_claims", x => x.id);
+                table.ForeignKey(
+                    name: "fk_user_claims_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "user_logins",
+            columns: table => new
+            {
+                login_provider = table.Column<string>(type: "text", nullable: false),
+                provider_key = table.Column<string>(type: "text", nullable: false),
+                provider_display_name = table.Column<string>(type: "text", nullable: true),
+                user_id = table.Column<Guid>(type: "uuid", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_user_logins", x => new { x.login_provider, x.provider_key });
+                table.ForeignKey(
+                    name: "fk_user_logins_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "user_tokens",
+            columns: table => new
+            {
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                login_provider = table.Column<string>(type: "text", nullable: false),
+                name = table.Column<string>(type: "text", nullable: false),
+                value = table.Column<string>(type: "text", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_user_tokens", x => new { x.user_id, x.login_provider, x.name });
+                table.ForeignKey(
+                    name: "fk_user_tokens_users_user_id",
+                    column: x => x.user_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "ticket_messages",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                ticket_id = table.Column<Guid>(type: "uuid", nullable: false),
+                author_id = table.Column<Guid>(type: "uuid", nullable: false),
+                kind = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                status = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
+                body = table.Column<string>(type: "character varying(10000)", maxLength: 10000, nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_ticket_messages", x => x.id);
+                table.ForeignKey(
+                    name: "fk_ticket_messages_tickets_ticket_id",
+                    column: x => x.ticket_id,
+                    principalTable: "tickets",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_ticket_messages_users_author_id",
+                    column: x => x.author_id,
+                    principalTable: "users",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "ticket_attachments",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                message_id = table.Column<Guid>(type: "uuid", nullable: false),
+                ticket_id = table.Column<Guid>(type: "uuid", nullable: false),
+                position = table.Column<int>(type: "integer", nullable: false),
+                file_name = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: false),
+                content_type = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                size = table.Column<long>(type: "bigint", nullable: false),
+                storage_key = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: false),
+                thumbnail_key = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),
+                width = table.Column<int>(type: "integer", nullable: true),
+                height = table.Column<int>(type: "integer", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_ticket_attachments", x => x.id);
+                table.ForeignKey(
+                    name: "fk_ticket_attachments_ticket_messages_message_id",
+                    column: x => x.message_id,
+                    principalTable: "ticket_messages",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_activation_challenges_created_at",
+            table: "activation_challenges",
+            column: "created_at");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_activation_challenges_email_hash_created_at",
+            table: "activation_challenges",
+            columns: new[] { "email_hash", "created_at" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_activation_challenges_user_id",
+            table: "activation_challenges",
+            column: "user_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_audit_entries_action",
+            table: "audit_entries",
+            column: "action");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_audit_entries_occurred_at",
+            table: "audit_entries",
+            column: "occurred_at");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_audit_entries_user_id",
+            table: "audit_entries",
+            column: "user_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_email_outbox_failed_at_next_attempt_at",
+            table: "email_outbox",
+            columns: new[] { "failed_at", "next_attempt_at" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_general_articles_organization_id",
+            table: "general_articles",
+            column: "organization_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_inbox_messages_processed_at",
+            table: "inbox_messages",
+            column: "processed_at");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_media_files_news_article_id",
+            table: "media_files",
+            column: "news_article_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_media_files_purpose_created_at",
+            table: "media_files",
+            columns: new[] { "purpose", "created_at" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_memberships_organization_id",
+            table: "memberships",
+            column: "organization_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_organizations_code",
+            table: "organizations",
+            column: "code",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_organizations_database_name",
+            table: "organizations",
+            column: "database_name",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_outbox_messages_next_attempt_at",
+            table: "outbox_messages",
+            column: "next_attempt_at",
+            filter: "processed_at IS NULL AND dead_at IS NULL");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_outbox_messages_processed_at",
+            table: "outbox_messages",
+            column: "processed_at");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_participations_organization_id",
+            table: "participations",
+            column: "organization_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_refresh_token_families_expires_at",
+            table: "refresh_token_families",
+            column: "expires_at");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_refresh_token_families_user_id",
+            table: "refresh_token_families",
+            column: "user_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_role_claims_role_id_claim_type_claim_value",
+            table: "role_claims",
+            columns: new[] { "role_id", "claim_type", "claim_value" },
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_roles_code",
+            table: "roles",
+            column: "code",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_roles_normalized_name",
+            table: "roles",
+            column: "normalized_name");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_ticket_attachments_message_id",
+            table: "ticket_attachments",
+            column: "message_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_ticket_attachments_ticket_id",
+            table: "ticket_attachments",
+            column: "ticket_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_ticket_messages_author_id",
+            table: "ticket_messages",
+            column: "author_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_ticket_messages_ticket_id_created_at",
+            table: "ticket_messages",
+            columns: new[] { "ticket_id", "created_at" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_tickets_assignee_id",
+            table: "tickets",
+            column: "assignee_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_tickets_author_id_last_activity_at",
+            table: "tickets",
+            columns: new[] { "author_id", "last_activity_at" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_tickets_number",
+            table: "tickets",
+            column: "number",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_tickets_status_last_activity_at",
+            table: "tickets",
+            columns: new[] { "status", "last_activity_at" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_unit_types_code",
+            table: "unit_types",
+            column: "code",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_unit_types_name",
+            table: "unit_types",
+            column: "name",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_user_claims_user_id",
+            table: "user_claims",
+            column: "user_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_user_logins_user_id",
+            table: "user_logins",
+            column: "user_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_users_last_name_first_name",
+            table: "users",
+            columns: new[] { "last_name", "first_name" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_users_normalized_email",
+            table: "users",
+            column: "normalized_email");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_users_normalized_user_name",
+            table: "users",
+            column: "normalized_user_name",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_users_photo_id",
+            table: "users",
+            column: "photo_id");
+    }
+
+    /// <inheritdoc />
+    protected override void Down(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.DropTable(
+            name: "activation_challenges");
+
+        migrationBuilder.DropTable(
+            name: "audit_entries");
+
+        migrationBuilder.DropTable(
+            name: "data_protection_keys");
+
+        migrationBuilder.DropTable(
+            name: "email_outbox");
+
+        migrationBuilder.DropTable(
+            name: "general_articles");
+
+        migrationBuilder.DropTable(
+            name: "inbox_messages");
+
+        migrationBuilder.DropTable(
+            name: "memberships");
+
+        migrationBuilder.DropTable(
+            name: "outbox_messages");
+
+        migrationBuilder.DropTable(
+            name: "participations");
+
+        migrationBuilder.DropTable(
+            name: "platform_secrets");
+
+        migrationBuilder.DropTable(
+            name: "refresh_token_families");
+
+        migrationBuilder.DropTable(
+            name: "role_claims");
+
+        migrationBuilder.DropTable(
+            name: "ticket_attachments");
+
+        migrationBuilder.DropTable(
+            name: "unit_types");
+
+        migrationBuilder.DropTable(
+            name: "user_claims");
+
+        migrationBuilder.DropTable(
+            name: "user_logins");
+
+        migrationBuilder.DropTable(
+            name: "user_tokens");
+
+        migrationBuilder.DropTable(
+            name: "organizations");
+
+        migrationBuilder.DropTable(
+            name: "roles");
+
+        migrationBuilder.DropTable(
+            name: "ticket_messages");
+
+        migrationBuilder.DropTable(
+            name: "tickets");
+
+        migrationBuilder.DropTable(
+            name: "users");
+
+        migrationBuilder.DropTable(
+            name: "media_files");
+
+        migrationBuilder.AlterDatabase()
+            .OldAnnotation("Npgsql:PostgresExtension:citext", ",,");
+    }
+}

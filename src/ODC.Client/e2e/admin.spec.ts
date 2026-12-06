@@ -311,6 +311,15 @@ test.describe("administration", () => {
         await choose(page, "Категорія", "Усі події");
         await expect(entry).toBeVisible();
 
+        // The entry keeps what the action changed: the new role after the save, nothing before it.
+        await entry.getByRole("button", { name: /^Зміни/ }).click();
+        const changes = page.getByRole("dialog", { name: /^Зміни:/ });
+        const role = changes.getByRole("region", { name: /^Role / });
+        await expect(role).toContainText("Додано");
+        await expect(role.getByRole("row", { name: /^Name\b/ })).toContainText(name);
+        await page.keyboard.press("Escape");
+        await expect(changes).toBeHidden();
+
         // The role goes away and the log says so.
         const roles = await callApi(page.request, "GET", `/api/v1/roles?search=${suffix}`);
         const id = (roles.body as unknown as { items: { id: string }[] }).items[0]?.id;
