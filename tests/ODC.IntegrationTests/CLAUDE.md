@@ -73,6 +73,9 @@ As with the unit tests, a failed build keeps the old DLL and `--no-build` runs t
 
 ## Layout
 
+Namespaces follow the folders, and a folder holds test files or folders, never both (`FolderLayoutTests` of the unit
+tests): the root holds no code, so the `TestCulture` module initializer lives in `Hosting/` with the host's helpers.
+
 | Folder | What is tested |
 | --- | --- |
 | `Modules/Identity/` | sign-in (enrolment, codes, single use, same answer for wrong password and unknown address, lockout, the photo requirement, anonymous requests), the account (`AccountTests`: a recovery code once, the pending sign-in, enrolment codes, the language of a visitor and of a user, a password change), activation (the first administrator, wrong codes, no enumeration, the status and giving it up), session (access token renewed by the refresh cookie, idle limit, sign-out, antiforgery) |

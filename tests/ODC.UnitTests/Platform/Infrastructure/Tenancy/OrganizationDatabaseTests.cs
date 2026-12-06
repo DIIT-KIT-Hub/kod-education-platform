@@ -1,0 +1,200 @@
+using System.IO.Compression;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Options;
+using Npgsql;
+using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
+using ODC.Platform.Shared.Domain.Tenancy;
+using ODC.SharedKernel.Domain;
+
+namespace ODC.UnitTests.Platform.Infrastructure.Tenancy;
+
+/// <summary>
+/// The rules of an organization's databases that need no PostgreSQL: the states an organization passes through (deletion
+/// only when suspended, a restore only into a suspended one, the two phases of a password rotation), the role statements
+/// a non-superuser may run, the organizations marked unavailable at a start, the administration connection and the check
+/// of a whole backup before a restore (the real roles, restore and privileges: <c>OrganizationLifecycleTests</c> of the
+/// integration tests).
+/// </summary>
+public sealed class OrganizationDatabaseTests
+{
+    [Fact]
+    public void Only_a_suspended_organization_or_a_failed_creation_is_deleted()
+    {
+        var active = New();
+        Assert.Throws<DomainException>(active.BeginDeletion);
+
+        active.Suspend();
+        active.BeginDeletion();
+        Assert.Equal(OrganizationState.Deleting, active.State);
+        Assert.Throws<DomainException>(active.BeginDeletion);
+
+        var creating = New();
+        creating.BeginCreation("owner", "app", "key");
+        creating.BeginDeletion();
+        Assert.Equal(OrganizationState.Deleting, creating.State);
+    }
+
+    [Fact]
+    public void A_backup_is_restored_only_into_a_suspended_organization()
+    {
+        var organization = New();
+        Assert.Throws<DomainException>(organization.EnsureRestorable);
+
+        organization.Suspend();
+        organization.EnsureRestorable();
+    }
+
+    [Fact]
+    public void A_password_rotation_stores_the_new_passwords_before_they_become_current()
+    {
+        var organization = New();
+        organization.BeginCreation("owner-1", "app-1", "key");
+        organization.Activate();
+
+        organization.BeginPasswordChange("owner-2", "app-2");
+        Assert.Equal(("owner-1", "app-1"), (organization.OwnerPassword, organization.AppPassword));
+        Assert.Equal(("owner-2", "app-2"), (organization.PendingOwnerPassword, organization.PendingAppPassword));
+        Assert.Throws<DomainException>(() => organization.BeginPasswordChange("owner-3", "app-3"));
+
+        organization.CompletePasswordChange();
+        Assert.Equal(("owner-2", "app-2"), (organization.OwnerPassword, organization.AppPassword));
+        Assert.Null(organization.PendingOwnerPassword);
+        Assert.Throws<InvalidOperationException>(organization.CompletePasswordChange);
+
+        organization.BeginPasswordChange("owner-3", "app-3");
+        organization.AbandonPasswordChange();
+        Assert.Equal(("owner-2", "app-2"), (organization.OwnerPassword, organization.AppPassword));
+        Assert.Null(organization.PendingAppPassword);
+    }
+
+    [Fact]
+    public void Passwords_are_not_rotated_while_an_organization_is_created_or_deleted()
+    {
+        var organization = New();
+        organization.BeginCreation("owner", "app", "key");
+
+        Assert.Throws<DomainException>(() => organization.BeginPasswordChange("owner-2", "app-2"));
+    }
+
+    [Fact]
+    public void Role_statements_set_only_what_a_non_superuser_may_set()
+    {
+        var created = OrganizationDatabaseAdmin.RoleStatement("odc_org_x_app", exists: false, login: true, 12, "SCRAM-SHA-256$4096:verifier");
+        var altered = OrganizationDatabaseAdmin.RoleStatement("odc_org_x_app", exists: true, login: false, 12, null);
+
+        Assert.Equal("CREATE ROLE \"odc_org_x_app\" WITH LOGIN CONNECTION LIMIT 12 PASSWORD 'SCRAM-SHA-256$4096:verifier'", created);
+        Assert.Equal("ALTER ROLE \"odc_org_x_app\" WITH NOLOGIN CONNECTION LIMIT 12", altered);
+        foreach (var attribute in (string[])["SUPERUSER", "CREATEDB", "CREATEROLE", "REPLICATION", "BYPASSRLS"])
+        {
+            Assert.DoesNotContain(attribute, created + altered, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Role_statements_quote_the_role_and_the_verifier()
+    {
+        var statement = OrganizationDatabaseAdmin.RoleStatement("a\"b", exists: false, login: true, 4, "x'y");
+
+        Assert.Equal("CREATE ROLE \"a\"\"b\" WITH LOGIN CONNECTION LIMIT 4 PASSWORD 'x''y'", statement);
+    }
+
+    [Fact]
+    public void An_organization_whose_preparation_failed_is_not_ready_until_it_is_prepared()
+    {
+        var schema = new OrganizationSchema();
+        var organization = New();
+        organization.Migrated(schema.Latest, DateTimeOffset.UnixEpoch);
+        Assert.True(schema.IsReady(organization));
+
+        schema.Failed(organization.Id);
+        Assert.False(schema.IsCurrent(organization));
+        Assert.False(schema.IsReady(organization));
+
+        schema.Prepared(organization.Id);
+        Assert.True(schema.IsReady(organization));
+    }
+
+    [Fact]
+    public void Databases_and_roles_are_administered_with_their_own_account_when_one_is_configured()
+    {
+        var secrets = new OrganizationSecrets(new EphemeralDataProtectionProvider());
+        var options = Options.Create(new OrganizationOptions());
+        var shared = new OrganizationDatabases("Host=db;Database=odc;Username=odc;Password=app", secrets, options);
+        var separate = new OrganizationDatabases("Host=db;Database=odc;Username=odc;Password=app", secrets, options, "Host=db;Database=postgres;Username=provisioner;Password=admin");
+
+        Assert.False(shared.SeparateAdministration);
+        Assert.Equal("odc", new NpgsqlConnectionStringBuilder(shared.AdministrationConnectionString()).Username);
+        Assert.True(separate.SeparateAdministration);
+        var administration = new NpgsqlConnectionStringBuilder(separate.AdministrationConnectionString());
+        Assert.Equal(("provisioner", "postgres"), (administration.Username, administration.Database));
+        Assert.Equal("odc_org_x", new NpgsqlConnectionStringBuilder(separate.AdministrationConnectionString("odc_org_x")).Database);
+        Assert.Equal(TimeSpan.FromMinutes(10), separate.MigrationTimeout);
+    }
+
+    [Fact]
+    public async Task A_whole_backup_passes_the_check_before_a_restore()
+    {
+        using var folder = new TemporaryFolder();
+        var key = EncryptedFile.NewKey();
+        await WriteBackupAsync(folder.Path, key, "orders/a.bin");
+
+        await OrganizationBackups.VerifyAsync(folder.Path, key, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_cut_dump_or_another_key_fails_the_check()
+    {
+        using var folder = new TemporaryFolder();
+        var key = EncryptedFile.NewKey();
+        await WriteBackupAsync(folder.Path, key, "orders/a.bin");
+
+        await Assert.ThrowsAnyAsync<Exception>(() => OrganizationBackups.VerifyAsync(folder.Path, EncryptedFile.NewKey(), TestContext.Current.CancellationToken));
+
+        await using (var dump = new FileStream(System.IO.Path.Combine(folder.Path, OrganizationBackups.DumpFile), FileMode.Open))
+        {
+            dump.SetLength(dump.Length - 20);
+        }
+
+        await Assert.ThrowsAnyAsync<Exception>(() => OrganizationBackups.VerifyAsync(folder.Path, key, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task A_file_that_would_land_outside_the_organization_fails_the_check()
+    {
+        using var folder = new TemporaryFolder();
+        var key = EncryptedFile.NewKey();
+        await WriteBackupAsync(folder.Path, key, "../escape.bin");
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => OrganizationBackups.VerifyAsync(folder.Path, key, TestContext.Current.CancellationToken));
+        Assert.Contains("unsafe", refused.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A new active organization.
+    /// </summary>
+    /// <returns>The organization.</returns>
+    private static Organization New() => new(Guid.CreateVersion7(), "TEST", "Тестова організація", "odc_org_test");
+
+    /// <summary>
+    /// Writes a backup folder: an encrypted dump and a files archive with one entry.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <param name="key">The organization's key.</param>
+    /// <param name="entry">The name of the file in the archive.</param>
+    /// <returns>A task.</returns>
+    private static async Task WriteBackupAsync(string folder, byte[] key, string entry)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using (var target = File.Create(System.IO.Path.Combine(folder, OrganizationBackups.DumpFile)))
+        {
+            await EncryptedFile.EncryptAsync(new MemoryStream(new byte[200_000]), target, key, OrganizationBackups.DumpFile, cancellationToken);
+        }
+
+        await using var zip = File.Create(System.IO.Path.Combine(folder, OrganizationBackups.FilesFile));
+        using var archive = new ZipArchive(zip, ZipArchiveMode.Create);
+        await using var content = await archive.CreateEntry(entry).OpenAsync(cancellationToken);
+        await content.WriteAsync("encrypted already"u8.ToArray(), cancellationToken);
+    }
+}

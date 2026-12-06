@@ -14,7 +14,8 @@ namespace ODC.UnitTests.Architecture;
 /// sub-features laid out the same way, never a loose file; a contracts project groups its types into <c>Dtos</c>,
 /// <c>Events</c>, <c>Queries</c> and <c>Services</c>; every type of a module sits in the folder of its kind; and a
 /// folder of the shared kernel, the platform or the host holds files or folders, never both (<c>Program.cs</c> and a
-/// layer's <c>DependencyInjection.cs</c> aside).
+/// layer's <c>DependencyInjection.cs</c> aside). The test projects follow the same two rules: a namespace is the
+/// assembly and its folders, and a folder holds files or folders, never both (the project's root holds no code).
 /// </summary>
 public sealed partial class FolderLayoutTests
 {
@@ -37,7 +38,7 @@ public sealed partial class FolderLayoutTests
     public void Every_file_declares_the_namespace_of_its_folder()
     {
         var offenders =
-            from project in ServerAssemblies.SourceProjects()
+            from project in ServerAssemblies.SourceProjects().Concat(TestProjects())
             from file in SourceFiles(project)
             let declared = NamespacePattern().Match(File.ReadAllText(file))
             where declared.Success
@@ -103,6 +104,19 @@ public sealed partial class FolderLayoutTests
             from folder in AllFolders(project)
             let files = Directory.EnumerateFiles(folder, "*.cs").Select(Path.GetFileName).Where(static f => f is not ("Program.cs" or "DependencyInjection.cs")).ToList()
             where files.Count > 0 && Subfolders(folder).Any(static f => Directory.EnumerateFiles(f, "*.cs", SearchOption.AllDirectories).Any())
+            select $"{Path.GetRelativePath(Path.GetDirectoryName(project)!, folder)}: {string.Join(", ", files)}";
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void A_folder_of_a_test_project_holds_files_or_folders_never_both()
+    {
+        var offenders =
+            from project in TestProjects()
+            from folder in AllFolders(project)
+            let files = Directory.EnumerateFiles(folder, "*.cs").Select(Path.GetFileName).ToList()
+            where files.Count > 0 && (folder == project || Subfolders(folder).Any(static f => Directory.EnumerateFiles(f, "*.cs", SearchOption.AllDirectories).Any()))
             select $"{Path.GetRelativePath(Path.GetDirectoryName(project)!, folder)}: {string.Join(", ", files)}";
 
         Assert.Empty(offenders);
@@ -252,6 +266,14 @@ public sealed partial class FolderLayoutTests
     /// <returns>The folders.</returns>
     private static IEnumerable<string> ContractProjects() =>
         ServerAssemblies.SourceProjects().Where(static p => p.EndsWith(".Contracts", StringComparison.Ordinal));
+
+    /// <summary>
+    /// The test projects' folders.
+    /// </summary>
+    /// <returns>The folders.</returns>
+    private static IEnumerable<string> TestProjects() =>
+        Directory.EnumerateDirectories(Path.Combine(ServerAssemblies.RepositoryRoot(), "tests"))
+            .Where(static p => File.Exists(Path.Combine(p, Path.GetFileName(p) + ".csproj")));
 
     /// <summary>
     /// The file-scoped namespace declaration of a file.

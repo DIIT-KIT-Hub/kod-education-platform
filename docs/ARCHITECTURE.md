@@ -180,7 +180,7 @@ ODC.Modules.<Module>.Contracts/
 | `OutboxTests`, `OutboxDeliveryTests` | запис разом зі збереженням, доставка раз, повтор, мертве повідомлення, диспетчер у scope організації |
 | `IsolationMatrixTests`, `OrganizationLifecycleTests` | межі організацій (головна сітка безпеки, не змінювалася) |
 | `NamingConventionTests` | розкладка CQRS і імена: `…Command`/`…Query` у теці сценарію, `…Handler` поруч, `…Dto` для API, `Async` для задач |
-| `FolderLayoutTests` | простір імен = збірка + теки; корінь модуля — лише `<Module>Module.cs`, функції й `PublicApi`; у функції лише сценарії, теки одного виду й підфункції; контракти за видом; у ядрі, платформі й хості тека містить файли або теки, не те й інше; сутність у `Domain`, конфігурація в `Persistence`, реакція в `EventHandlers`, `IEndpoint` у сценарії, `…Options` в `Options`, `…Dto` у `Dtos` чи сценарії |
+| `FolderLayoutTests` | простір імен = збірка + теки; корінь модуля — лише `<Module>Module.cs`, функції й `PublicApi`; у функції лише сценарії, теки одного виду й підфункції; контракти за видом; у ядрі, платформі, хості й тестових проєктах тека містить файли або теки, не те й інше; сутність у `Domain`, конфігурація в `Persistence`, реакція в `EventHandlers`, `IEndpoint` у сценарії, `…Options` в `Options`, `…Dto` у `Dtos` чи сценарії |
 | `RequestLoggingTests` | scope запиту, рівні за наслідком, код помилки, без тексту запиту |
 | `AuditChangesTests` | «до / після» для доданого, зміненого й видаленого, маскування секретів, обидві бази, тимчасові ключі |
 
