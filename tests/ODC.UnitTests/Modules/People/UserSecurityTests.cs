@@ -275,5 +275,8 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
 
         /// <inheritdoc />
         public void Enqueue(EmailMessage message) => throw new InvalidOperationException("E-mail is off.");
+
+        /// <inheritdoc />
+        public Task SendAsync(IReadOnlyCollection<EmailMessage> messages, CancellationToken cancellationToken) => throw new InvalidOperationException("E-mail is off.");
     }
 }

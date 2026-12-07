@@ -43,7 +43,7 @@ internal sealed class SendUserInvitationHandler(UserDirectory directory, IIdenti
             }
         }
 
-        directory.Invite(user.Value);
+        await directory.InviteAsync([user.Value], cancellationToken);
         return Result.Success();
     }
 }

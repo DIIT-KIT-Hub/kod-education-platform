@@ -13,13 +13,15 @@ using Microsoft.Extensions.Options;
 using MimeKit;
 using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Email;
 
 namespace ODC.UnitTests.Platform.Infrastructure.Email;
 
 /// <summary>
-/// The e-mail outbox (requests never wait for the mail server; nothing is queued without settings) and the background
-/// sender writing to a pickup directory (what developers and the activation tests read).
+/// The e-mail outbox (a message is a row of <c>email_outbox</c> before the request answers: with the save of the change
+/// or in a save of its own; nothing is stored without settings) and the background sender writing to a pickup directory
+/// (what developers and the activation tests read) or a plain SMTP server.
 /// </summary>
 /// <param name="database">The test databases of the class (the sender claims queued e-mails with PostgreSQL's
 /// <c>FOR UPDATE SKIP LOCKED</c>).</param>
@@ -38,14 +40,19 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     public void Dispose() => _folder.Dispose();
 
     [Fact]
-    public void Without_a_server_or_sender_address_e_mail_is_off_and_nothing_is_queued()
+    public async Task Without_a_server_or_sender_address_e_mail_is_off_and_nothing_is_stored()
     {
-        var outbox = Outbox(new EmailOptions { Host = "smtp.example.com" });
+        database.Reset();
+        await using var services = Services();
+        await using var scope = services.CreateAsyncScope();
+        var outbox = Outbox(scope, new EmailOptions { Host = "smtp.example.com" });
 
         outbox.Enqueue(Message("a@example.com"));
+        await scope.ServiceProvider.GetRequiredService<MasterDbContext>().SaveChangesAsync(Token);
+        await outbox.SendAsync([Message("b@example.com")], Token);
 
         Assert.False(outbox.IsEnabled);
-        Assert.False(outbox.Reader.TryRead(out _));
+        Assert.Empty(await StoredAsync(services));
     }
 
     [Theory]
@@ -54,61 +61,97 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     [InlineData(" ", "cabinet@example.com", null, false)]
     [InlineData("smtp.example.com", " ", null, false)]
     [InlineData(null, null, " ", false)]
-    public void E_mail_is_on_with_a_server_and_sender_or_a_pickup_directory(string? host, string? from, string? pickup, bool enabled)
+    public async Task E_mail_is_on_with_a_server_and_sender_or_a_pickup_directory(string? host, string? from, string? pickup, bool enabled)
     {
-        Assert.Equal(enabled, Outbox(new EmailOptions { Host = host, FromAddress = from, PickupDirectory = pickup }).IsEnabled);
+        await using var services = Services();
+        await using var scope = services.CreateAsyncScope();
+
+        Assert.Equal(enabled, Outbox(scope, new EmailOptions { Host = host, FromAddress = from, PickupDirectory = pickup }).IsEnabled);
     }
 
     [Fact]
-    public void Messages_are_queued_in_order()
+    public async Task An_enqueued_message_is_written_by_the_save_of_the_change_and_wakes_the_sender()
     {
-        var outbox = Outbox(Pickup());
+        database.Reset();
+        await using var services = Services();
+        await using var scope = services.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var outbox = Outbox(scope, Pickup());
 
         outbox.Enqueue(Message("a@example.com"));
-        outbox.Enqueue(Message("b@example.com"));
+        Assert.Empty(await StoredAsync(services));
 
-        Assert.True(outbox.Reader.TryRead(out var first));
-        Assert.True(outbox.Reader.TryRead(out var second));
-        Assert.Equal(["a@example.com", "b@example.com"], [first!.To, second!.To]);
+        master.UnitTypes.Add(new UnitType("dept", "Відділ", isOrganization: false));
+        await master.SaveChangesAsync(Token);
+
+        Assert.Single(await StoredAsync(services));
+        Assert.True(await Woken(services));
     }
 
     [Fact]
-    public void Ten_thousand_messages_are_all_kept_without_blocking_a_request()
+    public async Task An_enqueued_message_of_a_change_that_is_never_saved_is_never_sent()
     {
-        var outbox = Outbox(Pickup());
-
-        for (var i = 0; i < 10_000; i++)
+        database.Reset();
+        await using var services = Services();
+        await using (var scope = services.CreateAsyncScope())
         {
-            outbox.Enqueue(Message($"{i}@example.com"));
+            Outbox(scope, Pickup()).Enqueue(Message("a@example.com"));
         }
 
-        Assert.True(outbox.Reader.TryRead(out var oldest));
-        Assert.Equal("0@example.com", oldest!.To);
-        var rest = 0;
-        while (outbox.Reader.TryRead(out _))
-        {
-            rest++;
-        }
-
-        Assert.Equal(9_999, rest);
+        Assert.Empty(await StoredAsync(services));
     }
 
     [Fact]
-    public void A_queued_message_is_encrypted_at_rest()
+    public async Task Sent_messages_are_stored_before_the_call_returns_without_the_callers_changes()
     {
-        var outbox = Outbox(Pickup());
+        database.Reset();
+        await using var services = Services();
+        await using var scope = services.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        master.UnitTypes.Add(new UnitType("dept", "Відділ", isOrganization: false));
+
+        await Outbox(scope, Pickup()).SendAsync([Message("a@example.com"), Message("b@example.com")], Token);
+
+        var queue = services.GetRequiredService<EmailQueue>();
+        Assert.Equal(["a@example.com", "b@example.com"], (await StoredAsync(services)).Select(row => queue.Open(row.Payload).To).Order(StringComparer.Ordinal));
+        Assert.Equal(0, await master.UnitTypes.AsNoTracking().CountAsync(Token));
+        Assert.True(await Woken(services));
+    }
+
+    [Fact]
+    public async Task A_thousand_invitations_of_an_import_are_stored_in_one_save()
+    {
+        database.Reset();
+        await using var services = Services();
+        await using var scope = services.CreateAsyncScope();
+
+        await Outbox(scope, Pickup()).SendAsync([.. Enumerable.Range(0, 1_000).Select(static i => Message($"{i}@example.com"))], Token);
+
+        Assert.Equal(1_000, (await StoredAsync(services)).Count);
+    }
+
+    [Fact]
+    public async Task A_stored_message_is_encrypted_at_rest()
+    {
+        database.Reset();
+        await using var services = Services();
+        await using var scope = services.CreateAsyncScope();
         var message = Message("a@example.com") with { Text = "Код активації 123456" };
 
-        var payload = outbox.Seal(message);
+        await Outbox(scope, Pickup()).SendAsync([message], Token);
 
-        Assert.DoesNotContain("123456", System.Text.Encoding.UTF8.GetString(payload), StringComparison.Ordinal);
-        Assert.Equal(message, outbox.Open(payload));
+        var row = Assert.Single(await StoredAsync(services));
+        Assert.DoesNotContain("123456", Encoding.UTF8.GetString(row.Payload), StringComparison.Ordinal);
+        Assert.Equal(message, services.GetRequiredService<EmailQueue>().Open(row.Payload));
     }
 
     [Fact]
-    public void A_null_message_is_a_programming_error()
+    public async Task A_null_message_is_a_programming_error()
     {
-        Assert.Throws<ArgumentNullException>(() => Outbox(Pickup()).Enqueue(null!));
+        await using var services = Services();
+        await using var scope = services.CreateAsyncScope();
+
+        Assert.Throws<ArgumentNullException>(() => Outbox(scope, Pickup()).Enqueue(null!));
     }
 
     [Fact]
@@ -117,11 +160,8 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
         var options = Pickup();
         options.FromAddress = "cabinet@example.com";
         options.FromName = "Кабінет";
-        var outbox = Outbox(options);
-        outbox.Enqueue(new EmailMessage("ivan@example.com", "Іван Петренко", "Код активації", "<p>Код: <b>123456</b></p>", "Код: 123456"));
-        outbox.Enqueue(Message("olena@example.com"));
 
-        var files = await SendAsync(outbox, options, 2);
+        var files = await SendAsync(options, new EmailMessage("ivan@example.com", "Іван Петренко", "Код активації", "<p>Код: <b>123456</b></p>", "Код: 123456"), Message("olena@example.com"));
 
         var messages = files.Select(static f => MimeMessage.Load(f, Token)).ToList();
         var first = messages.Single(static m => m.To.Mailboxes.Single().Address == "ivan@example.com");
@@ -138,11 +178,7 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     [Fact]
     public async Task Without_a_sender_address_the_pickup_e_mail_comes_from_no_reply()
     {
-        var options = Pickup();
-        var outbox = Outbox(options);
-        outbox.Enqueue(Message("a@example.com"));
-
-        var file = Assert.Single(await SendAsync(outbox, options, 1));
+        var file = Assert.Single(await SendAsync(Pickup(), Message("a@example.com")));
 
         Assert.Equal("no-reply@localhost", MimeMessage.Load(file, Token).From.Mailboxes.Single().Address);
     }
@@ -150,11 +186,7 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     [Fact]
     public async Task A_relative_pickup_directory_is_resolved_against_the_content_root()
     {
-        var options = Pickup();
-        var outbox = Outbox(options);
-        outbox.Enqueue(Message("a@example.com"));
-
-        var file = Assert.Single(await SendAsync(outbox, options, 1));
+        var file = Assert.Single(await SendAsync(Pickup(), Message("a@example.com")));
 
         Assert.StartsWith(Path.Combine(_folder.Path, "mail"), file, StringComparison.Ordinal);
     }
@@ -162,18 +194,12 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     [Fact]
     public async Task Each_message_is_sent_kept_for_a_later_attempt_or_dropped_by_the_answer_of_the_mail_server()
     {
-        database.Reset();
         await using var server = new FakeSmtpServer();
         var options = Smtp(server.Port);
         options.UserName = "cabinet";
         options.Password = "secret";
-        var outbox = Outbox(options);
-        foreach (var to in new[] { "ok@example.com", "later@example.com", "never@example.com" })
-        {
-            outbox.Enqueue(Message(to));
-        }
 
-        var left = await RunUntilAsync(outbox, options, static rows => rows is [{ Attempts: > 0 }], "the e-mail refused for now left");
+        var left = await RunUntilAsync(options, static rows => rows is [{ Attempts: > 0 }], "the e-mail refused for now left", Message("ok@example.com"), Message("later@example.com"), Message("never@example.com"));
 
         // Sent: gone; refused for now (4xx): kept with its error and a pause; refused for good (5xx): gone.
         var later = Assert.Single(left);
@@ -187,13 +213,7 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     [Fact]
     public async Task A_mail_server_that_cannot_be_reached_keeps_every_message_for_a_later_attempt()
     {
-        database.Reset();
-        var options = Smtp(ClosedPort());
-        var outbox = Outbox(options);
-        outbox.Enqueue(Message("a@example.com"));
-        outbox.Enqueue(Message("b@example.com"));
-
-        var left = await RunUntilAsync(outbox, options, static rows => rows.Count == 2 && rows.All(static r => r.Attempts > 0), "both e-mails deferred");
+        var left = await RunUntilAsync(Smtp(ClosedPort()), static rows => rows.Count == 2 && rows.All(static r => r.Attempts > 0), "both e-mails deferred", Message("a@example.com"), Message("b@example.com"));
 
         Assert.All(left, static r => Assert.Equal((1, "SocketException"), (r.Attempts, r.LastError)));
     }
@@ -206,11 +226,18 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     private static EmailMessage Message(string to) => new(to, "Отримувач", "Тема", "<p>Текст</p>", "Текст");
 
     /// <summary>
-    /// An outbox with the given settings.
+    /// The outbox of a scope with the given settings.
     /// </summary>
+    /// <param name="scope">The scope (its master database).</param>
     /// <param name="options">The settings.</param>
     /// <returns>The outbox.</returns>
-    private static EmailOutbox Outbox(EmailOptions options) => new(Options.Create(options), new EphemeralDataProtectionProvider(), NullLogger<EmailOutbox>.Instance);
+    private static EmailOutbox Outbox(AsyncServiceScope scope, EmailOptions options) => new(
+        Options.Create(options),
+        scope.ServiceProvider.GetRequiredService<EmailQueue>(),
+        scope.ServiceProvider.GetRequiredService<MasterDbContext>(),
+        scope.ServiceProvider.GetRequiredService<IServiceScopeFactory>(),
+        TimeProvider.System,
+        NullLogger<EmailOutbox>.Instance);
 
     /// <summary>
     /// Settings that write e-mails into the folder <c>mail</c> of the content root.
@@ -239,51 +266,83 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     }
 
     /// <summary>
-    /// Runs the sender until it reports the expected number of e-mails written (a file that merely exists may still be
-    /// being written).
+    /// The rows of the e-mail outbox, oldest first.
     /// </summary>
-    /// <param name="outbox">The outbox with the queued messages.</param>
+    /// <param name="services">The services.</param>
+    /// <returns>The rows.</returns>
+    private static async Task<List<OutboxEmail>> StoredAsync(ServiceProvider services)
+    {
+        await using var scope = services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<MasterDbContext>().OutboxEmails.AsNoTracking().OrderBy(static e => e.CreatedAt).ThenBy(static e => e.Id).ToListAsync(Token);
+    }
+
+    /// <summary>
+    /// Whether the sender was woken (takes the wake).
+    /// </summary>
+    /// <param name="services">The services.</param>
+    /// <returns>True when woken.</returns>
+    private static Task<bool> Woken(ServiceProvider services) => services.GetRequiredService<EmailQueue>().WaitAsync(TimeSpan.Zero, Token);
+
+    /// <summary>
+    /// The services of the outbox and the sender on the master test database.
+    /// </summary>
+    /// <returns>The services.</returns>
+    private ServiceProvider Services() => new ServiceCollection()
+        .AddDbContext<MasterDbContext>(o => database.UseMaster(o))
+        .AddSingleton(new EmailQueue(new EphemeralDataProtectionProvider()))
+        .BuildServiceProvider();
+
+    /// <summary>
+    /// Stores messages through the outbox and runs the sender until it reports them written (a file that merely exists
+    /// may still be being written).
+    /// </summary>
     /// <param name="options">The settings.</param>
-    /// <param name="count">The expected number of files.</param>
+    /// <param name="messages">The messages.</param>
     /// <returns>The written files.</returns>
-    private async Task<string[]> SendAsync(EmailOutbox outbox, EmailOptions options, int count)
+    private async Task<string[]> SendAsync(EmailOptions options, params EmailMessage[] messages)
     {
         database.Reset();
         var log = new SentLog();
-        await using var services = new ServiceCollection()
-            .AddDbContext<MasterDbContext>(o => database.UseMaster(o))
-            .BuildServiceProvider();
-        using var sender = new SmtpEmailSender(outbox, services.GetRequiredService<IServiceScopeFactory>(), Options.Create(options), _folder.Environment, TimeProvider.System, log);
+        await using var services = Services();
+        await using (var scope = services.CreateAsyncScope())
+        {
+            await Outbox(scope, options).SendAsync(messages, Token);
+        }
+
+        using var sender = new SmtpEmailSender(services.GetRequiredService<EmailQueue>(), services.GetRequiredService<IServiceScopeFactory>(), Options.Create(options), _folder.Environment, TimeProvider.System, log);
         await sender.StartAsync(Token);
-        await Eventually.UntilAsync(() => log.Sent >= count, TimeSpan.FromSeconds(10), $"{count} e-mails sent");
+        await Eventually.UntilAsync(() => log.Sent >= messages.Length, TimeSpan.FromSeconds(10), $"{messages.Length} e-mails sent");
 
         await sender.StopAsync(Token);
         var folder = Path.Combine(_folder.Path, "mail");
         var files = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.eml") : [];
-        Assert.Equal(count, files.Length);
+        Assert.Equal(messages.Length, files.Length);
         return files;
     }
 
     /// <summary>
-    /// Runs the sender until the queued e-mails in the table satisfy a condition.
+    /// Stores messages through the outbox and runs the sender until the rows of the table satisfy a condition.
     /// </summary>
-    /// <param name="outbox">The outbox with the queued messages.</param>
     /// <param name="options">The settings.</param>
     /// <param name="done">The condition on the rows of the table.</param>
     /// <param name="what">What is awaited.</param>
+    /// <param name="messages">The messages.</param>
     /// <returns>The rows left in the table.</returns>
-    private async Task<List<OutboxEmail>> RunUntilAsync(EmailOutbox outbox, EmailOptions options, Func<List<OutboxEmail>, bool> done, string what)
+    private async Task<List<OutboxEmail>> RunUntilAsync(EmailOptions options, Func<List<OutboxEmail>, bool> done, string what, params EmailMessage[] messages)
     {
-        await using var services = new ServiceCollection()
-            .AddDbContext<MasterDbContext>(o => database.UseMaster(o))
-            .BuildServiceProvider();
-        using var sender = new SmtpEmailSender(outbox, services.GetRequiredService<IServiceScopeFactory>(), Options.Create(options), _folder.Environment, TimeProvider.System, NullLogger<SmtpEmailSender>.Instance);
+        database.Reset();
+        await using var services = Services();
+        await using (var scope = services.CreateAsyncScope())
+        {
+            await Outbox(scope, options).SendAsync(messages, Token);
+        }
+
+        using var sender = new SmtpEmailSender(services.GetRequiredService<EmailQueue>(), services.GetRequiredService<IServiceScopeFactory>(), Options.Create(options), _folder.Environment, TimeProvider.System, NullLogger<SmtpEmailSender>.Instance);
         await sender.StartAsync(Token);
         var rows = await Eventually.GetAsync(
             async () =>
             {
-                await using var scope = services.CreateAsyncScope();
-                var queued = await scope.ServiceProvider.GetRequiredService<MasterDbContext>().OutboxEmails.AsNoTracking().ToListAsync(Token);
+                var queued = await StoredAsync(services);
                 return done(queued) ? queued : null;
             },
             TimeSpan.FromSeconds(15),

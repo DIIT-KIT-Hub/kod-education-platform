@@ -152,8 +152,8 @@ public static class DependencyInjection
             services.AddSingleton<IImageProcessor, VipsImageProcessor>();
             services.AddSingleton<IMediaStorage, LocalMediaStorage>();
             services.AddHostedService<MediaCleanupService>();
-            services.AddSingleton<EmailOutbox>();
-            services.AddSingleton<IEmailOutbox>(static provider => provider.GetRequiredService<EmailOutbox>());
+            services.AddSingleton<EmailQueue>();
+            services.AddScoped<IEmailOutbox, EmailOutbox>();
             services.AddHostedService<SmtpEmailSender>();
 
             return services;

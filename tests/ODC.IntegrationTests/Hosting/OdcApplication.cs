@@ -215,7 +215,11 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
     public async Task MailSettledAsync()
     {
         var marker = $"settled-{Guid.NewGuid():N}@odc.local";
-        Services.GetRequiredService<IEmailOutbox>().Enqueue(new EmailMessage(marker, "ODC", "Marker", "<p>Marker</p>", "Marker"));
+        await using (var scope = Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IEmailOutbox>().SendAsync([new EmailMessage(marker, "ODC", "Marker", "<p>Marker</p>", "Marker")], TestContext.Current.CancellationToken);
+        }
+
         await Mailbox.WaitForAsync(marker);
         await Eventually.UntilAsync(
             async () => !await InScopeAsync(static s => s.GetRequiredService<MasterDbContext>().OutboxEmails.AnyAsync(static e => e.FailedAt == null, TestContext.Current.CancellationToken)),

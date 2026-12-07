@@ -281,11 +281,8 @@ internal sealed class ImportUsersHandler(
                 throw;
             }
 
-            // The invitations go only after the transaction is committed.
-            foreach (var user in invited.Where(static u => u.IsActive))
-            {
-                directory.Invite(user);
-            }
+            // The invitations go only after the transaction is committed, stored in one save before the answer.
+            await directory.InviteAsync([.. invited.Where(static u => u.IsActive)], cancellationToken);
 
             return new UserImportReportDto(rows.Count, toCreate, toUpdate, Applied: true, [], directory.CanSendEmail ? invited.Count(static u => u.IsActive) : 0);
         }

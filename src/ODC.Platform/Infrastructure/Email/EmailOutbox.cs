@@ -1,40 +1,36 @@
-using System.Text.Json;
-using System.Threading.Channels;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Email;
 
 namespace ODC.Platform.Infrastructure.Email;
 
 /// <summary>
-/// The outbox of e-mails: <see cref="Enqueue"/> never blocks a request and never drops a message (an unbounded
-/// channel); <see cref="SmtpEmailSender"/> moves the queued messages into the master table <c>email_outbox</c> within
-/// moments (encrypted: a message may hold an activation code) and sends from there with retries, so a restart, a full
-/// mail server or ten thousand invitations of an import lose nothing. A stop moves what is still queued into the table
-/// before the process ends.
+/// The outbox of e-mails (scoped): every message becomes a row of the master table <c>email_outbox</c> (encrypted: a
+/// message may hold an activation code) before the request that causes it is acknowledged — with the save of the change
+/// (<see cref="Enqueue"/>) or in a save of its own (<see cref="SendAsync"/>) — and <see cref="SmtpEmailSender"/> sends from
+/// there with retries, so a restart, a mail server that is down or ten thousand invitations of an import lose nothing.
 /// </summary>
 /// <param name="options">The e-mail settings.</param>
-/// <param name="protection">Data Protection (the messages at rest).</param>
+/// <param name="queue">The encryption and the sender's wake signal.</param>
+/// <param name="master">The master database of the scope (<see cref="Enqueue"/>).</param>
+/// <param name="scopes">Creates the scope of a save of its own (<see cref="SendAsync"/>).</param>
+/// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
-internal sealed partial class EmailOutbox(IOptions<EmailOptions> options, IDataProtectionProvider protection, ILogger<EmailOutbox> logger) : IEmailOutbox
+internal sealed partial class EmailOutbox(
+    IOptions<EmailOptions> options,
+    EmailQueue queue,
+    MasterDbContext master,
+    IServiceScopeFactory scopes,
+    TimeProvider time,
+    ILogger<EmailOutbox> logger) : IEmailOutbox
 {
     /// <summary>
-    /// The queued messages not yet in the table.
+    /// Whether the sender is woken after the scope's next save of the master database.
     /// </summary>
-    private readonly Channel<EmailMessage> _queue = Channel.CreateUnbounded<EmailMessage>(new UnboundedChannelOptions { SingleReader = true });
-
-    /// <summary>
-    /// Protects the messages at rest.
-    /// </summary>
-    private readonly IDataProtector _protector = protection.CreateProtector("ODC.EmailOutbox.v1");
+    private bool _wakesAfterSave;
 
     /// <inheritdoc />
     public bool IsEnabled => options.Value.IsConfigured;
-
-    /// <summary>
-    /// Gets the queued messages for the sender.
-    /// </summary>
-    internal ChannelReader<EmailMessage> Reader => _queue.Reader;
 
     /// <inheritdoc />
     public void Enqueue(EmailMessage message)
@@ -46,35 +42,37 @@ internal sealed partial class EmailOutbox(IOptions<EmailOptions> options, IDataP
             return;
         }
 
-        _queue.Writer.TryWrite(message);
-    }
-
-    /// <summary>
-    /// Puts messages back in the queue (the table did not take them).
-    /// </summary>
-    /// <param name="messages">The messages.</param>
-    internal void Requeue(IEnumerable<EmailMessage> messages)
-    {
-        foreach (var message in messages)
+        master.OutboxEmails.Add(new OutboxEmail(queue.Seal(message), time.GetUtcNow()));
+        if (!_wakesAfterSave)
         {
-            _queue.Writer.TryWrite(message);
+            _wakesAfterSave = true;
+            master.SavedChanges += (_, _) => queue.Wake();
         }
     }
 
-    /// <summary>
-    /// The message encrypted for the table.
-    /// </summary>
-    /// <param name="message">The message.</param>
-    /// <returns>The payload.</returns>
-    internal byte[] Seal(EmailMessage message) => _protector.Protect(JsonSerializer.SerializeToUtf8Bytes(message));
+    /// <inheritdoc />
+    public async Task SendAsync(IReadOnlyCollection<EmailMessage> messages, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        if (messages.Count == 0)
+        {
+            return;
+        }
 
-    /// <summary>
-    /// The message of a payload.
-    /// </summary>
-    /// <param name="payload">The payload.</param>
-    /// <returns>The message.</returns>
-    internal EmailMessage Open(byte[] payload) => JsonSerializer.Deserialize<EmailMessage>(_protector.Unprotect(payload))
-        ?? throw new InvalidDataException("An empty e-mail in the outbox.");
+        if (!IsEnabled)
+        {
+            LogDisabled(logger);
+            return;
+        }
+
+        // A unit of work of its own: the caller's pending changes are not saved with the messages.
+        await using var scope = scopes.CreateAsyncScope();
+        var own = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var now = time.GetUtcNow();
+        own.OutboxEmails.AddRange(messages.Select(m => new OutboxEmail(queue.Seal(m), now)));
+        await own.SaveChangesAsync(cancellationToken);
+        queue.Wake();
+    }
 
     /// <summary>
     /// Logs a message that was not queued.

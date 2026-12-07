@@ -86,7 +86,7 @@ internal sealed class CreateUserHandler(
             await directory.SaveMembersAsync(cancellationToken);
 
             await audit.WriteAsync(AuditActions.UserCreated, currentUser.Id, currentUser.DisplayName, $"Створено {user.Email} ({user.FullName})", cancellationToken);
-            directory.Invite(user);
+            await directory.InviteAsync([user], cancellationToken);
             return user.Id;
         });
     }
