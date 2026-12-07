@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 
@@ -112,6 +113,7 @@ public sealed class SignedFile : Entity
     /// <summary>
     /// Gets the names of the signed files, separated by commas (cut to <see cref="TitleMaxLength"/>).
     /// </summary>
+    [AuditMask]
     public string Title { get; private set; }
 
     /// <summary>

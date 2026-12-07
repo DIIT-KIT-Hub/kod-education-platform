@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ODC.Modules.Communication.Chats.Domain;
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Signing.Domain;
 using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
@@ -11,6 +14,7 @@ using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Identity;
+using ODC.SharedKernel.Auditing;
 
 namespace ODC.UnitTests.Platform.Infrastructure.Auditing;
 
@@ -68,6 +72,22 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
     {
         _db.Dispose();
         _organization.Dispose();
+    }
+
+    [Fact]
+    public void Private_content_shows_in_the_record_only_as_changed()
+    {
+        System.Reflection.PropertyInfo[] content =
+        [
+            typeof(ChatMessage).GetProperty(nameof(ChatMessage.Body))!,
+            typeof(ChatMessage).GetProperty(nameof(ChatMessage.Text))!,
+            typeof(ChatAttachment).GetProperty(nameof(ChatAttachment.FileName))!,
+            typeof(Document).GetProperty(nameof(Document.Description))!,
+            typeof(DocumentSigner).GetProperty(nameof(DocumentSigner.Comment))!,
+            typeof(SignedFile).GetProperty(nameof(SignedFile.Title))!,
+        ];
+
+        Assert.All(content, static p => Assert.True(Attribute.IsDefined(p, typeof(AuditMaskAttribute)), p.DeclaringType!.Name + "." + p.Name));
     }
 
     [Fact]

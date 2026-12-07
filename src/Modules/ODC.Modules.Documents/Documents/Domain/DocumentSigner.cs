@@ -1,4 +1,5 @@
 using ODC.Platform.Shared.Domain.Users;
+using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Domain;
 
 namespace ODC.Modules.Documents.Documents.Domain;
@@ -66,6 +67,7 @@ public sealed class DocumentSigner : Entity
     /// <summary>
     /// Gets the signer's comment (mandatory when rejecting).
     /// </summary>
+    [AuditMask]
     public string? Comment { get; private set; }
 
     /// <summary>

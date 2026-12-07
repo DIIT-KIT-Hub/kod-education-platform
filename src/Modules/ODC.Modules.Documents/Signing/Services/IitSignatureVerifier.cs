@@ -36,6 +36,13 @@ internal sealed partial class IitSignatureVerifier(
     private const string AuthorityInformationAccessOid = "1.3.6.1.5.5.7.1.1";
 
     /// <summary>
+    /// How long a verification waits for the library while another one holds it (an OCSP server that answers slowly):
+    /// past it the signature is refused as unverifiable for now (503) instead of every signing of the cabinet queuing
+    /// behind it (review R3-N03).
+    /// </summary>
+    private static readonly TimeSpan GateWait = TimeSpan.FromSeconds(20);
+
+    /// <summary>
     /// Serializes every call of the library.
     /// </summary>
     private readonly Lock _gate = new();
@@ -112,7 +119,13 @@ internal sealed partial class IitSignatureVerifier(
         }
 
         var checkRevocation = options.Value.CheckRevocation;
-        lock (_gate)
+        if (!_gate.TryEnter(GateWait))
+        {
+            LogBusy(logger, GateWait.TotalSeconds);
+            return NationalSignatureResult.Unavailable;
+        }
+
+        try
         {
             if (Start() is not { } library || !Stock(library, list))
             {
@@ -152,6 +165,10 @@ internal sealed partial class IitSignatureVerifier(
             return error is IitLibrary.ErrorCertificateBadByOcsp or IitLibrary.ErrorCertificateInCrl
                 ? NationalSignatureResult.Revoked
                 : NationalSignatureResult.RevocationUnknown;
+        }
+        finally
+        {
+            _gate.Exit();
         }
     }
 
@@ -352,6 +369,14 @@ internal sealed partial class IitSignatureVerifier(
     /// <param name="error">The library's error.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "The IIT library failed to {Operation}: {Error}")]
     private static partial void LogLibraryError(ILogger logger, string operation, string error);
+
+    /// <summary>
+    /// Logs a verification that did not get the library in time.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="seconds">How long it waited.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The IIT library was busy for {Seconds} s (a slow OCSP server?): the signature was refused as unverifiable for now")]
+    private static partial void LogBusy(ILogger logger, double seconds);
 
     /// <summary>
     /// Logs a verification by another certificate than the signature's.

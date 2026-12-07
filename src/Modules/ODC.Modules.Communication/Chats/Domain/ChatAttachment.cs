@@ -1,3 +1,4 @@
+using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 
@@ -74,6 +75,7 @@ public sealed class ChatAttachment : Entity
     /// <summary>
     /// Gets the file name.
     /// </summary>
+    [AuditMask]
     public string FileName { get; private set; }
 
     /// <summary>

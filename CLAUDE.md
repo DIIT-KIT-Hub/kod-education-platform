@@ -356,7 +356,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `[AuditIgnore]` (`ActivationChallenge`; read state: `Notification`, `ChatMember.LastReadSequence`, the last
   sign-in). Secrets show only that they changed (`***` before and after, the property in `Changed`): the password's
   hash, the security stamp, the sign-in's tokens (`user_tokens`: the authenticator's key, recovery codes) and
-  `[AuditMask]` (the organizations' role passwords and file key). A value the database generates in the save (an
+  `[AuditMask]` (the organizations' role passwords and file key; and content an auditor has no business reading: chat
+  messages and attachment names, a document's description, a signer's comment, the title of a file signed with the
+  tool). A value the database generates in the save (an
   identity column) shows as null; `ExecuteUpdate`/`ExecuteDelete` are not seen. The audit page opens the record
   ("Зміни": field, before, after). A new entity holding a secret needs one of the attributes.
 - **Every command is audited** (`AuditScopeDecorator` marks `PendingAudit.Command` while the outermost command and

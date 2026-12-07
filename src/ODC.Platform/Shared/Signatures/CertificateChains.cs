@@ -32,12 +32,41 @@ public static class CertificateChains
         ArgumentNullException.ThrowIfNull(certificate);
         ArgumentNullException.ThrowIfNull(extra);
         ArgumentNullException.ThrowIfNull(authorities);
+
+        // The chain is built offline first: only a certificate that chains to the trust list sends the server to the
+        // addresses written in it (OCSP, CRL), so a certificate anyone made never makes the server fetch where it says
+        // (review R3-N04).
+        var offline = Build(certificate, extra, authorities, at, X509RevocationMode.NoCheck);
+        if (offline != CertificateTrustResult.Trusted || !checkRevocation)
+        {
+            return offline;
+        }
+
+        return Build(certificate, extra, authorities, at, X509RevocationMode.Online);
+    }
+
+    /// <summary>
+    /// Builds the chain once.
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <param name="extra">Other certificates to build the chain with.</param>
+    /// <param name="authorities">The CA certificates of the trust list.</param>
+    /// <param name="at">The moment the chain must have been valid.</param>
+    /// <param name="revocation">How revocation is checked.</param>
+    /// <returns>The outcome.</returns>
+    private static CertificateTrustResult Build(
+        X509Certificate2 certificate,
+        X509Certificate2Collection extra,
+        X509Certificate2Collection authorities,
+        DateTimeOffset at,
+        X509RevocationMode revocation)
+    {
         using var chain = new X509Chain();
         chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
         chain.ChainPolicy.DisableCertificateDownloads = true;
         chain.ChainPolicy.VerificationTime = at.UtcDateTime;
         chain.ChainPolicy.VerificationTimeIgnored = false;
-        chain.ChainPolicy.RevocationMode = checkRevocation ? X509RevocationMode.Online : X509RevocationMode.NoCheck;
+        chain.ChainPolicy.RevocationMode = revocation;
         chain.ChainPolicy.RevocationFlag = X509RevocationFlag.ExcludeRoot;
         chain.ChainPolicy.UrlRetrievalTimeout = RevocationTimeout;
         foreach (var authority in authorities)

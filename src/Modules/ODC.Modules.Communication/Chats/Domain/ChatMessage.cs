@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 
@@ -140,11 +141,13 @@ public sealed class ChatMessage : AuditableEntity
     /// <summary>
     /// Gets the sanitized HTML (empty for a system note and once deleted).
     /// </summary>
+    [AuditMask]
     public string Body { get; private set; }
 
     /// <summary>
     /// Gets the visible text (previews, notifications; the details of a system note).
     /// </summary>
+    [AuditMask]
     public string Text { get; private set; }
 
     /// <summary>
