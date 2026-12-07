@@ -626,6 +626,11 @@ msgstr "Signed file deleted"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
+msgid "Видалення підписаного файлу після виходу з організації"
+msgstr "Deletion of a signed file after leaving the organization"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
 msgid "Видалення ролі"
 msgstr "Role deleted"
 
@@ -1864,10 +1869,18 @@ msgstr "Save changes"
 msgid "Зберегти й надіслати на підпис"
 msgstr "Save and send for signing"
 
+#: src/shared/signing/SigningWizard.tsx
+msgid "Зберегти копію в кабінеті"
+msgstr "Keep a copy in the cabinet"
+
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/auth/pages/ChangePasswordPage.tsx
 msgid "Зберегти пароль"
 msgstr "Save password"
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Зберегти після перевірки сервером"
+msgstr "Keep after the server's check"
 
 #: src/features/auth/components/PhotoForm.tsx
 msgid "Зберегти фото"
@@ -1880,6 +1893,10 @@ msgstr "Save draft"
 #: src/shared/signing/SigningWizard.tsx
 msgid "Збережено в розділі «Мої підписані файли» нижче."
 msgstr "Saved in “My signed files” below."
+
+#: src/features/home/pages/HomePage.tsx
+msgid "Збережено підписаних файлів цього місяця"
+msgstr "Signed files saved this month"
 
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Збережіть резервні коди в надійному місці: вони знадобляться, якщо Ви втратите телефон. Кожен код діє один раз."
@@ -2492,9 +2509,21 @@ msgstr "The checksum of the latest signed version does not match the registered 
 msgid "Контрольна сума файлу не збігається з зареєстрованою. Підписання заборонено."
 msgstr "The file checksum doesn't match the registered one. Signing is not allowed."
 
+#: src/features/signing/components/SignedFiles.tsx
+msgid "Копії підписів, які Ви вирішили зберегти, після перевірки сервером. Їх бачите лише Ви; після виходу з організації їх буде видалено."
+msgstr "Copies of the signatures you chose to keep, after the server's check. Only you see them; they are deleted after you leave the organization."
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Копію не буде збережено"
+msgstr "The copy will not be kept"
+
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Копіювати"
 msgstr "Copy"
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Копія в кабінеті"
+msgstr "Copy in the cabinet"
 
 #: src/features/admin/pages/AuditPage.tsx
 #: src/features/admin/pages/UsersPage.tsx
@@ -2705,6 +2734,10 @@ msgstr "My profile"
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Місце для підписаних файлів"
 msgstr "Space for signed files"
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Місця для Ваших підписаних файлів не вистачає: вільно {left}. Видаліть непотрібні файли в розділі «Мої підписані файли»."
+msgstr "There is not enough space for your signed files: {left} free. Delete the files you no longer need under “My signed files”."
 
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Мова зберігається у профілі й застосовується на всіх Ваших пристроях."
@@ -2923,8 +2956,8 @@ msgid "Наказ"
 msgstr "Order"
 
 #: src/features/signing/pages/SigningPages.tsx
-msgid "Накладіть кваліфікований електронний підпис на будь-який файл. Підпис створюється у Вашому браузері — ключ нікуди не передається, а підписаний файл зберігається в кабінеті."
-msgstr "Put a qualified electronic signature on any file. The signature is made in your browser — the key goes nowhere, and the signed file is kept in the cabinet."
+msgid "Накладіть кваліфікований електронний підпис на будь-який файл. Підпис створюється у Вашому браузері — ключ нікуди не передається. Підписаний файл Ви завантажуєте на свій пристрій, а копію в кабінеті зберігаєте лише за бажанням."
+msgstr "Apply a qualified electronic signature to any file. The signature is made in your browser — the key goes nowhere. You download the signed file to your device and keep a copy in the cabinet only if you wish."
 
 #: src/features/admin/pages/RoleEditorPage.tsx
 msgid "Налаштування"
@@ -3209,6 +3242,10 @@ msgstr "Don't use this on shared computers."
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не всі кроки завершено."
 msgstr "Not all steps are complete."
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Не зберігати"
+msgstr "Do not keep"
 
 #: src/features/help/pages/HelpTopicPage.tsx
 msgid "Не знайшли відповіді?"
@@ -4303,6 +4340,10 @@ msgid "підпис PDF охоплює не весь файл"
 msgstr "the PDF signature does not cover the whole file"
 
 #: src/shared/signing/SigningWizard.tsx
+msgid "Підпис XAdES сервер не перевіряє, тому кабінет його не зберігає. Завантажте підписаний файл на свій пристрій."
+msgstr "The server does not verify XAdES signatures, so the cabinet does not keep them. Download the signed file to your device."
+
+#: src/shared/signing/SigningWizard.tsx
 msgid "Підпис додається до попередніх"
 msgstr "Your signature joins the previous ones"
 
@@ -4313,6 +4354,14 @@ msgstr "The signature has been saved."
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Підпис збережеться"
 msgstr "Signature kept"
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Підпис і файли буде надіслано на сервер після підписання: він перевірить підпис і збереже його в розділі «Мої підписані файли». Без цього нічого не залишає Ваш пристрій."
+msgstr "The signature and the files will be sent to the server after signing: it verifies the signature and keeps it under “My signed files”. Without this nothing leaves your device."
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Підпис кількох файлів кабінет зберігає лише в контейнері ASiC-E."
+msgstr "The cabinet keeps a signature of several files only in an ASiC-E container."
 
 #: src/shared/i18n/display.ts
 msgid "Підписав(-ла)"
@@ -4334,6 +4383,10 @@ msgstr "Signed PDF"
 msgid "Підписаний PDF: підписи вбудовано в сам документ."
 msgstr "A signed PDF: the signatures are embedded in the document itself."
 
+#: src/shared/signing/SigningWizard.tsx
+msgid "Підписаний файл є лише на цьому пристрої: завантажте його."
+msgstr "The signed file exists only on this device: download it."
+
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Підписаних файлів"
 msgstr "Signed files"
@@ -4345,10 +4398,6 @@ msgstr "No signed files yet"
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Підписані мною"
 msgstr "Signed by me"
-
-#: src/shared/signing/SigningWizard.tsx
-msgid "Підписані файли збережуться в кабінеті."
-msgstr "The signed files will be kept in the cabinet."
 
 #: src/app/layout/navigation.ts
 msgid "Підписання"
@@ -6155,6 +6204,14 @@ msgstr "signature file next to the document"
 msgid "Файли"
 msgstr "Files"
 
+#: src/shared/signing/SigningWizard.tsx
+msgid "Файли завеликі для збереження в кабінеті: разом не більше {most}."
+msgstr "The files are too large to keep in the cabinet: {most} at most together."
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Файли не залишають Ваш пристрій, якщо Ви не збережете копію в кабінеті."
+msgstr "The files do not leave your device unless you keep a copy in the cabinet."
+
 #: src/features/chats/components/Composer.tsx
 msgid "Файли одного повідомлення не можуть бути більшими за 50 МБ разом."
 msgstr "The files of one message cannot exceed 50 MB in total."
@@ -6177,14 +6234,6 @@ msgstr "Certificate files"
 msgid "Файли такого типу не можна надсилати в чат: {0}"
 msgstr "Files of this type cannot be sent to a chat: {0}"
 
-#: src/features/signing/components/SignedFiles.tsx
-msgid "Файли, які Ви підписали тут, зберігаються в кабінеті й видні лише Вам."
-msgstr "Files you sign here are kept in the cabinet and visible only to you."
-
-#: src/features/home/pages/HomePage.tsx
-msgid "Файлів підписано цього місяця"
-msgstr "Files signed this month"
-
 #: src/shared/signing/KeyPanel.tsx
 msgid "Файловий ключ"
 msgstr "File key"
@@ -6198,8 +6247,8 @@ msgid "Формат"
 msgstr "Format"
 
 #: src/shared/signing/SigningWizard.tsx
-msgid "Формат і рівень кваліфікованого електронного підпису."
-msgstr "Format and level of the qualified electronic signature."
+msgid "Формат і рівень кваліфікованого електронного підпису, копія в кабінеті."
+msgstr "The format and level of the qualified electronic signature, a copy in the cabinet."
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/shared/signing/SigningWizard.tsx

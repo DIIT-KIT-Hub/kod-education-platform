@@ -36,11 +36,12 @@ export function Content() {
                     document (see “<Ref to="documents-sign">Signing a document</Ref>”).
                 </li>
                 <li>
-                    <strong>Signing any files</strong> on the <Ui>Signing</Ui> page — the signature is made in your browser, and the signed
-                    file is kept under <Ui>My signed files</Ui> below the tool: only you see it, and you can download it again or delete it
-                    there. The server checks the signature itself and shows whom and when it certifies. The space for these files is limited
-                    (500 MB per person by default); keeping and deleting them goes to the audit log. If several people must sign along a
-                    route, create a document in the Documents module.
+                    <strong>Signing any files</strong> on the <Ui>Signing</Ui> page — the signature is made in your browser, and you
+                    download the signed file to your device. The files and the signature are sent to the server only when you tick{" "}
+                    <Ui>Keep a copy in the cabinet</Ui>: the server verifies the signature as yours and only then keeps the copy under{" "}
+                    <Ui>My signed files</Ui> below the tool — only you see it, and you can download it again or delete it there. The space
+                    for these copies is limited (500 MB per person by default); keeping and deleting them goes to the audit log. If several
+                    people must sign along a route, create a document in the Documents module.
                 </li>
                 <li>
                     <strong>Verifying signed files</strong> on the <Ui>Verify</Ui> tab.

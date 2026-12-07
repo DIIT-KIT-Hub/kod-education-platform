@@ -117,7 +117,7 @@ export function HomePage() {
                             />
                             {hasPermission(user, Permissions.signingUse) && (
                                 <StatCard
-                                    label={t`Файлів підписано цього місяця`}
+                                    label={t`Збережено підписаних файлів цього місяця`}
                                     value={formatNumber(summary.data.filesSignedThisMonth)}
                                     icon={FileSignature}
                                     to="/signing"

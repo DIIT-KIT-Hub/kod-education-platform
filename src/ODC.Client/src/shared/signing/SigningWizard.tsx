@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiUrl } from "@/shared/api/organization";
-import { Archive, BadgeCheck, Download, FileCheck2, FileText, RefreshCw, Signature } from "lucide-react";
+import { Archive, BadgeCheck, Download, FileCheck2, FileText, MonitorSmartphone, RefreshCw, Signature } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { api } from "@/shared/api/client";
 import { toFormData } from "@/shared/api/formData";
@@ -12,6 +12,7 @@ import { saveBlob } from "@/shared/lib/download";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
+import { Checkbox } from "@/shared/ui/Checkbox";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { Field } from "@/shared/ui/Field";
 import { FileDrop } from "@/shared/ui/FileDrop";
@@ -36,11 +37,11 @@ import {
 } from "./formats";
 import { KeyPanel, OwnerCard } from "./KeyPanel";
 import styles from "./Signing.module.css";
-import { saveSignedFile, signedFileKeys } from "./signedFiles";
+import { saveSignedFile, signedFileKeys, signedFileLimitsQuery } from "./signedFiles";
 
 /**
  * What is signed: a stored document (its file is downloaded and checked, the signature is uploaded) or local files
- * (nothing leaves the device; the result is offered for download).
+ * (nothing leaves the device unless the user chooses to keep a copy in the cabinet; the result is offered for download).
  */
 export type SigningTarget =
     | { readonly kind: "files" }
@@ -91,14 +92,20 @@ type DataState =
     | { readonly kind: "failed" };
 
 /**
+ * What became of the copy in the cabinet: kept in "My signed files", not asked for (the signature is only on this
+ * device), or refused with the reason.
+ */
+type CopyOutcome = { readonly kind: "kept" } | { readonly kind: "none" } | { readonly kind: "failed"; readonly reason: string };
+
+/**
  * A signature of local files, offered for download.
  */
 interface FilesResult {
     readonly signed: SignResult;
     readonly fileName: string;
     readonly summary: string;
-    /** Why the cabinet did not keep the signed file, or null when it is kept in "My signed files". */
-    readonly notSaved: string | null;
+    /** What became of the copy in the cabinet. */
+    readonly copy: CopyOutcome;
 }
 
 /**
@@ -195,6 +202,48 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     const chosenLevel = fixed ? fixed.level : level;
     const levelTitle = levels.find((item) => item.id === chosenLevel)?.title;
     const summaryLevel = levelTitle ? t(levelTitle) : chosenLevel;
+
+    // A copy in the cabinet only when the user asks for it: the limits are read then, and nothing is uploaded that the
+    // server would refuse for its format or size.
+    const [keepCopy, setKeepCopy] = useState(false);
+    const limits = useQuery({ ...signedFileLimitsQuery(), enabled: !documentMode && keepCopy });
+    const totalSize = files.reduce((sum, file) => sum + file.size, 0);
+    const keepBlocked = copyRefusal();
+    const keep = !documentMode && keepCopy && keepBlocked === null;
+
+    /**
+     * Why a copy of this signature cannot be kept in the cabinet: a format the server does not verify, several files
+     * outside ASiC-E, files over the limits or the user's free space.
+     * @returns The reason, or null when it can be kept.
+     */
+    function copyRefusal(): string | null {
+        if (chosenFormat === "XAdES") {
+            return t`Підпис XAdES сервер не перевіряє, тому кабінет його не зберігає. Завантажте підписаний файл на свій пристрій.`;
+        }
+
+        if (files.length > 1 && chosenFormat !== "AsicE") {
+            return t`Підпис кількох файлів кабінет зберігає лише в контейнері ASiC-E.`;
+        }
+
+        const known = limits.data;
+        if (!known) {
+            return null;
+        }
+
+        if (files.length > known.maxFiles || totalSize > known.maxFilesBytes) {
+            const most = formatFileSize(known.maxFilesBytes);
+            return t`Файли завеликі для збереження в кабінеті: разом не більше ${most}.`;
+        }
+
+        // The signature holds or names the files, so the copy takes at least their size.
+        const free = Math.max(0, known.quotaBytes - known.usedBytes);
+        if (totalSize > free) {
+            const left = formatFileSize(free);
+            return t`Місця для Ваших підписаних файлів не вистачає: вільно ${left}. Видаліть непотрібні файли в розділі «Мої підписані файли».`;
+        }
+
+        return null;
+    }
 
     /**
      * Releases the key in the worker and clears the key form. Always asks the worker to release it, even when no key is
@@ -398,13 +447,16 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                         : null;
             }
 
-            if (target.kind === "files") {
-                // Copies for the cabinet: the worker takes the bytes it signs.
+            if (target.kind === "files" && keep) {
+                // Copies for the cabinet, only when the user asked for one: the worker takes the bytes it signs.
                 originals = payload.map((item) => new File([item.data.slice(0)], item.name, { type: "application/octet-stream" }));
             }
 
             await client.init();
             signed = await client.sign(chosenFormat, chosenPackaging, chosenLevel, payload, base);
+
+            // The private key is released before anything is uploaded: a slow or failed upload never keeps it in memory.
+            forget();
             if (target.kind === "document") {
                 await uploadSignature(target.documentId, signed, {
                     format: chosenFormat,
@@ -421,24 +473,24 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             return;
         }
 
-        let notSaved: string | null = null;
-        if (target.kind === "files") {
-            // The cabinet keeps the signature (and the files beside a detached one) in "My signed files"; the
-            // server reads the certificate and the time from the signature itself. A refusal (the quota) still
-            // leaves the signed file to download here.
+        let copy: CopyOutcome = { kind: "none" };
+        if (target.kind === "files" && keep) {
+            // The cabinet keeps the signature (and the files beside a detached one) in "My signed files" once the
+            // server verified it against the files as the user's; it reads the certificate and the time from the
+            // signature itself. A refusal still leaves the signed file to download here.
             try {
                 await saveSignedFile(new File([signed.signature], fileName, { type: "application/octet-stream" }), originals, {
                     format: chosenFormat,
                     packaging: chosenPackaging,
                     level,
                 });
+                copy = { kind: "kept" };
                 void queries.invalidateQueries({ queryKey: signedFileKeys.all });
             } catch (failure) {
-                notSaved = describeError(failure, t`Не вдалося зберегти підписаний файл у кабінеті.`);
+                copy = { kind: "failed", reason: describeError(failure, t`Не вдалося зберегти підписаний файл у кабінеті.`) };
             }
         }
 
-        forget();
         if (target.kind === "document") {
             // The stored signature ended the turn on the server.
             turnTaken.current = false;
@@ -449,7 +501,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             return;
         }
 
-        setFilesResult({ signed, fileName, summary: `${summaryFormat} · ${summaryLevel} · ${formatDateTime(signed.signedAt)}`, notSaved });
+        setFilesResult({ signed, fileName, summary: `${summaryFormat} · ${summaryLevel} · ${formatDateTime(signed.signedAt)}`, copy });
     }
 
     if (documentSigned) {
@@ -463,14 +515,19 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 text={filesResult.summary}
                 fileName={filesResult.fileName}
                 note={
-                    filesResult.notSaved === null ? (
+                    filesResult.copy.kind === "kept" ? (
                         <p className={styles.resultSaved}>
                             <Icon icon={Archive} />
                             <span>{t`Збережено в розділі «Мої підписані файли» нижче.`}</span>
                         </p>
+                    ) : filesResult.copy.kind === "none" ? (
+                        <p className={styles.resultSaved}>
+                            <Icon icon={MonitorSmartphone} />
+                            <span>{t`Підписаний файл є лише на цьому пристрої: завантажте його.`}</span>
+                        </p>
                     ) : (
                         <Alert tone="danger" title={t`Файл не збережено в кабінеті`} className={styles.resultAlert}>
-                            {filesResult.notSaved} {t`Завантажте його зараз, щоб не втратити.`}
+                            {filesResult.copy.reason} {t`Завантажте його зараз, щоб не втратити.`}
                         </Alert>
                     )
                 }
@@ -606,6 +663,18 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                     />
                 )}
             </Field>
+            <Checkbox
+                checked={keepCopy}
+                onChange={(event) => setKeepCopy(event.currentTarget.checked)}
+                hint={t`Підпис і файли буде надіслано на сервер після підписання: він перевірить підпис і збереже його в розділі «Мої підписані файли». Без цього нічого не залишає Ваш пристрій.`}
+            >
+                {t`Зберегти копію в кабінеті`}
+            </Checkbox>
+            {keepCopy && keepBlocked !== null && (
+                <Alert tone="outline" title={t`Копію не буде збережено`}>
+                    {keepBlocked}
+                </Alert>
+            )}
         </div>
     );
 
@@ -617,6 +686,9 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                         target.kind === "document" ? [t`Документ`, target.title || target.fileName] : [t`Файли`, names.join(", ")],
                         [t`Формат`, summaryFormat],
                         [t`Рівень`, summaryLevel],
+                        ...(documentMode
+                            ? []
+                            : [[t`Копія в кабінеті`, keep ? t`Зберегти після перевірки сервером` : t`Не зберігати`] as const]),
                     ]}
                 />
             </div>
@@ -642,7 +714,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                         title: documentMode ? t`Документ` : t`Файли`,
                         description: documentMode
                             ? t`Перевіряємо, що файл не змінювався після реєстрації.`
-                            : t`Підписані файли збережуться в кабінеті.`,
+                            : t`Файли не залишають Ваш пристрій, якщо Ви не збережете копію в кабінеті.`,
                         content: dataStep,
                         complete: integrityOk && files.length > 0,
                     },
@@ -653,7 +725,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                               {
                                   id: "parameters",
                                   title: t`Параметри`,
-                                  description: t`Формат і рівень кваліфікованого електронного підпису.`,
+                                  description: t`Формат і рівень кваліфікованого електронного підпису, копія в кабінеті.`,
                                   content: parametersStep,
                               },
                           ]),
