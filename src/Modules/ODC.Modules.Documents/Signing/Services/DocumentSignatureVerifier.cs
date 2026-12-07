@@ -27,8 +27,14 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// </summary>
 /// <param name="trust">The trust list of qualified providers.</param>
 /// <param name="national">The server-side verifier of the national algorithms.</param>
-internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INationalSignatures national) : ISignatureVerifier
+/// <param name="pdfInspection">Checks the structure of signed PDFs within its limits.</param>
+internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INationalSignatures national, PdfInspection pdfInspection) : ISignatureVerifier
 {
+    /// <summary>
+    /// The refusal while the server is checking too many PDFs at once (503: try again; nothing is kept).
+    /// </summary>
+    public const string BusyCode = "signature_busy";
+
     /// <summary>
     /// The signing-time attribute.
     /// </summary>
@@ -295,74 +301,6 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         }
 
         return FromCms(bytes, index, document, dataChecked: true);
-    }
-
-    /// <summary>
-    /// Finds the new PAdES signature: the PDF is the document (or the previous version) followed by one incremental
-    /// update with exactly one signature, whose byte range covers the whole file but the signature itself.
-    /// </summary>
-    /// <param name="evidence">The evidence.</param>
-    /// <returns>The signature found, or the refusal.</returns>
-    private static Result<Found> FromPdf(SignatureEvidence evidence)
-    {
-        var pdf = evidence.Signed.ToArray();
-        var basis = evidence.Previous ?? evidence.Document;
-        if (!pdf.AsSpan().StartsWith(basis.Span))
-        {
-            return evidence.Previous is null ? OtherDocument() : NotThePrevious();
-        }
-
-        ReadOnlySpan<byte> marker = "/ByteRange"u8;
-        var tail = pdf.AsSpan(basis.Length);
-        var at = tail.IndexOf(marker);
-        if (at < 0 || tail[(at + marker.Length)..].IndexOf(marker) >= 0)
-        {
-            return Refused("signature_signers", Texts.T("Файл має містити рівно один новий підпис."));
-        }
-
-        if (ByteRange(pdf, basis.Length + at + marker.Length) is not [0, var length1, var offset2, var length2]
-            || length1 <= 0
-            || offset2 <= length1 + 1
-            || (long)offset2 + length2 > pdf.Length
-            || pdf[length1] != '<'
-            || pdf[offset2 - 1] != '>')
-        {
-            return Refused("signature_coverage", Texts.T("Підпис PDF охоплює не весь файл: підпишіть останню версію ще раз."));
-        }
-
-        // After the signed bytes only the validation data a B-LT signer adds (the document security store) may follow.
-        if (offset2 + length2 < pdf.Length && !PdfIncrement.IsValidationData(pdf, offset2 + length2))
-        {
-            return Refused("signature_coverage", Texts.T("Підпис PDF охоплює не весь файл: підпишіть останню версію ще раз."));
-        }
-
-        // The update may add the signature, not change what the signed version shows (review H2).
-        if (!PdfIncrement.IsHarmless(pdf, basis.Length))
-        {
-            return Refused("signature_pdf_changed", Texts.T("Підписаний PDF змінює вміст документа, а не лише додає підпис."));
-        }
-
-        byte[] contents;
-        try
-        {
-            contents = Convert.FromHexString(Encoding.ASCII.GetString(pdf, length1 + 1, offset2 - length1 - 2));
-            AsnDecoder.ReadEncodedValue(contents, AsnEncodingRules.BER, out _, out _, out var consumed);
-            contents = contents[..consumed];
-        }
-        catch (Exception exception) when (exception is FormatException or AsnContentException)
-        {
-            return Unreadable();
-        }
-
-        if (Decode(contents) is not { SignerInfos.Count: 1 })
-        {
-            return Unreadable();
-        }
-
-        var signed = new byte[length1 + length2];
-        pdf.AsSpan(0, length1).CopyTo(signed);
-        pdf.AsSpan(offset2, length2).CopyTo(signed.AsSpan(length1));
-        return FromCms(contents, 0, signed, dataChecked: true);
     }
 
     /// <summary>
@@ -885,6 +823,80 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// <returns>The refusal.</returns>
     private static Error Unverified()
         => new("signature_unverifiable", Texts.T("Сервер не може перевірити цей підпис (формат XAdES або бібліотеку перевірки національних алгоритмів не встановлено). Оберіть CAdES, PAdES чи ASiC або зверніться до адміністратора."), ErrorType.Unavailable);
+
+    /// <summary>
+    /// Finds the new PAdES signature: the PDF is the document (or the previous version) followed by one incremental
+    /// update with exactly one signature, whose byte range covers the whole file but the signature itself.
+    /// </summary>
+    /// <param name="evidence">The evidence.</param>
+    /// <returns>The signature found, or the refusal.</returns>
+    private Result<Found> FromPdf(SignatureEvidence evidence)
+    {
+        var pdf = evidence.Signed.ToArray();
+        var basis = evidence.Previous ?? evidence.Document;
+        if (!pdf.AsSpan().StartsWith(basis.Span))
+        {
+            return evidence.Previous is null ? OtherDocument() : NotThePrevious();
+        }
+
+        ReadOnlySpan<byte> marker = "/ByteRange"u8;
+        var tail = pdf.AsSpan(basis.Length);
+        var at = tail.IndexOf(marker);
+        if (at < 0 || tail[(at + marker.Length)..].IndexOf(marker) >= 0)
+        {
+            return Refused("signature_signers", Texts.T("Файл має містити рівно один новий підпис."));
+        }
+
+        if (ByteRange(pdf, basis.Length + at + marker.Length) is not [0, var length1, var offset2, var length2]
+            || length1 <= 0
+            || offset2 <= length1 + 1
+            || (long)offset2 + length2 > pdf.Length
+            || pdf[length1] != '<'
+            || pdf[offset2 - 1] != '>')
+        {
+            return Refused("signature_coverage", Texts.T("Підпис PDF охоплює не весь файл: підпишіть останню версію ще раз."));
+        }
+
+        // After the signed bytes only the validation data a B-LT signer adds (the document security store) may follow,
+        // and the update may add the signature, not change what the signed version shows (review H2, R3-T01). Both are
+        // read through the cross-reference within the limits of the PDF reading (R3-T02).
+        var (verdict, afterSignedBytes) = pdfInspection.Check(pdf, basis.Length, new PdfByteRange(length1, offset2, length2));
+        switch (verdict)
+        {
+            case PdfCheck.Changed when afterSignedBytes:
+                return Refused("signature_coverage", Texts.T("Підпис PDF охоплює не весь файл: підпишіть останню версію ще раз."));
+            case PdfCheck.Changed:
+                return Refused("signature_pdf_changed", Texts.T("Підписаний PDF змінює вміст документа, а не лише додає підпис."));
+            case PdfCheck.Malformed:
+                return Refused("signature_unreadable", Texts.T("Не вдалося прочитати структуру PDF: таблиця перехресних посилань не відповідає його об'єктам."));
+            case PdfCheck.TooComplex:
+                return Refused("signature_unreadable", Texts.T("PDF надто складний для перевірки на сервері: вкладеність, кількість об'єктів, обсяг стиснених даних або час перевірки перевищують межі."));
+            case PdfCheck.Busy:
+                return new Error(BusyCode, Texts.T("Сервер зараз перевіряє багато PDF. Спробуйте ще раз за хвилину."), ErrorType.Unavailable);
+        }
+
+        byte[] contents;
+        try
+        {
+            contents = Convert.FromHexString(Encoding.ASCII.GetString(pdf, length1 + 1, offset2 - length1 - 2));
+            AsnDecoder.ReadEncodedValue(contents, AsnEncodingRules.BER, out _, out _, out var consumed);
+            contents = contents[..consumed];
+        }
+        catch (Exception exception) when (exception is FormatException or AsnContentException)
+        {
+            return Unreadable();
+        }
+
+        if (Decode(contents) is not { SignerInfos.Count: 1 })
+        {
+            return Unreadable();
+        }
+
+        var signed = new byte[length1 + length2];
+        pdf.AsSpan(0, length1).CopyTo(signed);
+        pdf.AsSpan(offset2, length2).CopyTo(signed.AsSpan(length1));
+        return FromCms(contents, 0, signed, dataChecked: true);
+    }
 
     /// <summary>
     /// Checks the signature found: the certificate (qualified, for signing, the signer's, in force at the signing time),

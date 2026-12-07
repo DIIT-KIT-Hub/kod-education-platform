@@ -5,6 +5,7 @@ using ODC.Modules.Documents.Signing.Commands.DeleteSignedFile;
 using ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
 using ODC.Modules.Documents.Signing.Queries.DownloadSignedFile;
 using ODC.Modules.Documents.Signing.Queries.ListSignedFiles;
+using ODC.Modules.Documents.Signing.Services;
 using ODC.Modules.Organizations.Contracts.Dtos;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -97,6 +98,19 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
         var result = await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, ("a.txt", "a"));
 
         Assert.Equal("signature_document_mismatch", result.Error?.Code);
+        Assert.Empty(World.Files.Stored);
+        Assert.Empty(World.Audit.Entries);
+    }
+
+    [Fact]
+    public async Task A_pdf_the_server_is_too_busy_to_check_is_not_kept_as_not_verified()
+    {
+        World.Verifier.Refusal = new Error(DocumentSignatureVerifier.BusyCode, "Сервер зараз перевіряє багато PDF. Спробуйте ще раз за хвилину.", ErrorType.Unavailable);
+
+        var result = await SaveAsync(SignatureFormat.PAdES, SignaturePackaging.Enveloped, null, ("order.pdf", "%PDF order"));
+
+        Assert.Equal(ErrorType.Unavailable, result.Failure());
+        Assert.Equal(DocumentSignatureVerifier.BusyCode, result.Error?.Code);
         Assert.Empty(World.Files.Stored);
         Assert.Empty(World.Audit.Entries);
     }

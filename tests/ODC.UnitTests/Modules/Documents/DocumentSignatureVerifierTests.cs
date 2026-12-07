@@ -40,9 +40,19 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     private static readonly DateTimeOffset Now = DateTimeOffset.UtcNow;
 
     /// <summary>
+    /// A PDF document of one empty page tree, read through its cross-reference.
+    /// </summary>
+    private static readonly string PdfBasis = PdfFixture.Write("/Root 1 0 R", (1, "<< /Type /Catalog /Pages 2 0 R >>"), (2, "<< /Type /Pages /Kids [] /Count 0 >>"));
+
+    /// <summary>
     /// The trusted test authority.
     /// </summary>
     private readonly TestAuthority _authority = new();
+
+    /// <summary>
+    /// The structure checks of signed PDFs.
+    /// </summary>
+    private readonly PdfInspection _pdf = new(PdfLimits.Default);
 
     /// <summary>
     /// The signer's qualified certificate from the trusted authority.
@@ -62,6 +72,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     {
         _signer.Dispose();
         _authority.Dispose();
+        _pdf.Dispose();
     }
 
     [Fact]
@@ -203,7 +214,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     [Fact]
     public void A_pdf_signature_covers_the_whole_file_after_the_document()
     {
-        var pdf = Encoding.ASCII.GetBytes("%PDF-1.7\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n");
+        var pdf = Encoding.Latin1.GetBytes(PdfBasis);
         var signed = Pdf(pdf, _signer);
 
         var verified = Verifier().Verify(Evidence(SignatureFormat.PAdES, signed, document: pdf));
@@ -220,23 +231,48 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     [Fact]
     public void A_long_term_pdf_signature_may_be_followed_by_its_validation_data()
     {
-        var pdf = Encoding.ASCII.GetBytes("%PDF-1.7\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n");
+        var pdf = Encoding.Latin1.GetBytes(PdfBasis);
         var signed = Pdf(pdf, _signer);
-        byte[] Store(string catalog)
-        {
-            var objects = $"1 0 obj {catalog} endobj\n3 0 obj << /Type /DSS /Certs [4 0 R] >> endobj\n4 0 obj << /Length 4 >> stream\nCERT\nendstream endobj\n";
-            var at = signed.Length + objects.Length;
-            var table = string.Create(
-                System.Globalization.CultureInfo.InvariantCulture,
-                $"xref\n1 1\n{signed.Length:D10} 00000 n \n3 2\n{signed.Length + objects.IndexOf("3 0 obj", StringComparison.Ordinal):D10} 00000 n \n{signed.Length + objects.IndexOf("4 0 obj", StringComparison.Ordinal):D10} 00000 n \ntrailer << /Size 5 /Root 1 0 R >>\nstartxref\n{at}\n%%EOF\n");
-            return [.. signed, .. Encoding.ASCII.GetBytes(objects + table)];
-        }
+        byte[] Store(string catalog) => Encoding.Latin1.GetBytes(PdfFixture.Append(
+            Encoding.Latin1.GetString(signed),
+            "/Root 1 0 R",
+            [(1, catalog), (4, "<< /Type /DSS /Certs [5 0 R] >>"), (5, "<< /Length 4 >> stream\nCERT\nendstream")]));
 
-        var verified = Verifier().Verify(Evidence(SignatureFormat.PAdES, Store("<< /Type /Catalog /DSS 3 0 R >>"), document: pdf));
+        var verified = Verifier().Verify(Evidence(SignatureFormat.PAdES, Store("<< /Type /Catalog /Pages 2 0 R /DSS 4 0 R >>"), document: pdf));
         Assert.True(verified.IsSuccess, verified.Error?.Message);
 
         // The same update with anything but the store changed covers more than the signature does.
-        Assert.Equal("signature_coverage", Code(Verifier().Verify(Evidence(SignatureFormat.PAdES, Store("<< /Type /Catalog /DSS 3 0 R /OpenAction 4 0 R >>"), document: pdf))));
+        Assert.Equal("signature_coverage", Code(Verifier().Verify(Evidence(SignatureFormat.PAdES, Store("<< /Type /Catalog /Pages 2 0 R /DSS 4 0 R /OpenAction 5 0 R >>"), document: pdf))));
+    }
+
+    [Fact]
+    public void A_pdf_too_complex_or_broken_to_read_is_refused_as_unreadable()
+    {
+        // The signed version nests 300 000 arrays (R3-T02: the recursive reader overflowed the stack), or its
+        // cross-reference points nowhere.
+        var deep = PdfFixture.Write("/Root 1 0 R", (1, "<< /Type /Catalog /Pages 2 0 R >>"), (2, "<< /Type /Pages /Kids [] /Count 0 /X " + new string('[', 300_000) + new string(']', 300_000) + " >>"));
+        var nested = Verifier().Verify(Evidence(SignatureFormat.PAdES, Pdf(Encoding.Latin1.GetBytes(deep), _signer), document: Encoding.Latin1.GetBytes(deep)));
+        Assert.Equal("signature_unreadable", Code(nested));
+        Assert.Equal(ErrorType.Validation, nested.Error!.Type);
+        Assert.Contains("надто складний", nested.Error.Message, StringComparison.Ordinal);
+
+        var broken = Encoding.Latin1.GetBytes(PdfBasis.Replace("startxref\n", "startxref\n1", StringComparison.Ordinal));
+        var unreadable = Verifier().Verify(Evidence(SignatureFormat.PAdES, Pdf(broken, _signer), document: broken));
+        Assert.Equal("signature_unreadable", Code(unreadable));
+        Assert.Contains("перехресних посилань", unreadable.Error!.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_server_busy_with_other_pdfs_asks_to_try_again()
+    {
+        var pdf = Encoding.Latin1.GetBytes(PdfBasis);
+        var gate = new SemaphoreSlim(1, 1);
+        using var inspection = new PdfInspection(PdfLimits.Default with { QueueWait = TimeSpan.Zero }, gate);
+        gate.Wait(TestContext.Current.CancellationToken);
+
+        var busy = new DocumentSignatureVerifier(_authority.Trust, new NoNationalLibrary(), inspection).Verify(Evidence(SignatureFormat.PAdES, Pdf(pdf, _signer), document: pdf));
+        Assert.Equal(DocumentSignatureVerifier.BusyCode, Code(busy));
+        Assert.Equal(ErrorType.Unavailable, busy.Error!.Type);
     }
 
     [Fact]
@@ -439,23 +475,15 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     /// <returns>The signed PDF.</returns>
     private static byte[] Pdf(byte[] pdf, X509Certificate2 certificate)
     {
-        const int Reserved = 16384;
-        string Range(int a, int b, int c) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"0 {a,10} {b,10} {c,10}");
-        var head = Encoding.ASCII.GetString(pdf) + "2 0 obj << /Type /Sig /Filter /Adobe.PPKLite /ByteRange [";
-        var middle = "] /Contents ";
-        var length1 = head.Length + Range(0, 0, 0).Length + middle.Length;
-        var offset2 = length1 + Reserved + 2;
-
-        // The update ends with its cross-reference, which lists the signature object.
-        const string Closing = " >> endobj\n";
-        var tail = string.Create(
-            System.Globalization.CultureInfo.InvariantCulture,
-            $"{Closing}xref\n2 1\n{pdf.Length:D10} 00000 n \ntrailer << /Size 3 /Root 1 0 R >>\nstartxref\n{offset2 + Closing.Length}\n%%EOF\n");
-        var text = head + Range(length1, offset2, tail.Length) + middle + "<" + new string('0', Reserved) + ">" + tail;
-        var bytes = Encoding.ASCII.GetBytes(text);
-        var signed = bytes.AsSpan(0, length1).ToArray().Concat(bytes.AsSpan(offset2).ToArray()).ToArray();
+        // The update holds the signature dictionary and ends with its cross-reference, which lists it.
+        var update = PdfFixture.Append(
+            Encoding.Latin1.GetString(pdf),
+            "/Root 1 0 R",
+            [(3, $"<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached {PdfFixture.ByteRange} /Contents <{new string('0', 16384)}> >>")]);
+        var (bytes, range) = PdfFixture.Sign(update);
+        var signed = bytes.AsSpan(0, range.FirstLength).ToArray().Concat(bytes.AsSpan(range.SecondOffset).ToArray()).ToArray();
         var hex = Convert.ToHexString(Cades(signed, certificate));
-        Encoding.ASCII.GetBytes(hex).CopyTo(bytes, length1 + 1);
+        Encoding.ASCII.GetBytes(hex).CopyTo(bytes, range.FirstLength + 1);
         return bytes;
     }
 
@@ -590,7 +618,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     /// The verifier with the test authority as the trust list and no library for the national algorithms.
     /// </summary>
     /// <returns>The verifier.</returns>
-    private DocumentSignatureVerifier Verifier() => new(_authority.Trust, new NoNationalLibrary());
+    private DocumentSignatureVerifier Verifier() => new(_authority.Trust, new NoNationalLibrary(), _pdf);
 
     /// <summary>
     /// A server without the IIT library.

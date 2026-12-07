@@ -1,27 +1,36 @@
-using System.Globalization;
-using System.IO.Compression;
-using System.Text;
-using System.Text.RegularExpressions;
-
 namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>
-/// Restricts what the incremental update of a PAdES signature may change (review H2, the "shadow attacks" on PDF
-/// signatures): the update may add the signature, its field and widget, the document security store and appearance
-/// streams, and may redefine the catalog, a page (for its annotations), the form, a signature field and the document
-/// information — but never a stream of the signed version (page contents, fonts, images), what a page or the page tree
-/// shows, the catalog's pages, optional content or actions, a form field's value, nor point its cross-reference at an
-/// object of the signed version. A visible signature's own appearance is the signer's drawing and stays allowed.
+/// Restricts what the incremental update of a PAdES signature may change (review H2, R3-T01: the "shadow attacks" on
+/// PDF signatures). Both the signed version and the update are read as a viewer reads them — through the
+/// cross-reference (<see cref="PdfFile"/>, <see cref="PdfUpdate"/>), names and strings decoded, duplicate keys refused —
+/// and compared object by object:
+/// <list type="bullet">
+/// <item>the trailers keep the signed version's <c>/Root</c> and encryption; the document information changes only
+/// its producer, creator and dates;</item>
+/// <item>the catalog keeps every entry but <c>/AcroForm</c>, <c>/DSS</c> and <c>/Pages</c> (an exact copy of the page
+/// tree's root is allowed); the form keeps every entry but <c>/Fields</c>, which only grow by new signature fields, and
+/// <c>/SigFlags</c> (so no <c>/XFA</c> or <c>/NeedAppearances</c> is added);</item>
+/// <item>a page keeps every entry but <c>/Annots</c>, which only grow by new signature widgets; an unsigned
+/// signature field of the signed version may only get its value;</item>
+/// <item>a new signature field or widget has only the entries of a signature field (no actions) and draws nothing:
+/// it has no appearance, or a zero-size or hidden rectangle (the "sneaky signature" attack draws over the page);</item>
+/// <item>a new object is never one the signed version already refers to (a dangling reference a viewer would follow),
+/// never a page, a catalog or another annotation; no other object of the signed version is defined again;</item>
+/// <item>the update holds exactly one signature dictionary, the one whose byte range was verified.</item>
+/// </list>
+/// After the bytes a signature covers only validation data may follow (<see cref="CheckValidationData(byte[], int, PdfBudget)"/>).
 /// </summary>
-internal static partial class PdfIncrement
+internal static class PdfIncrement
 {
-    /// <summary>The keys of the document information dictionary.</summary>
-    private static readonly HashSet<string> InfoKeys = new(StringComparer.Ordinal)
-    {
-        "Title", "Author", "Subject", "Keywords", "Creator", "Producer", "CreationDate", "ModDate", "Trapped",
-    };
+    /// <summary>
+    /// The entries of the document information a signer may write again.
+    /// </summary>
+    private static readonly HashSet<string> ChangingInfoKeys = new(StringComparer.Ordinal) { "Producer", "Creator", "CreationDate", "ModDate" };
 
-    /// <summary>The annotation subtypes other than a widget: each draws over the page.</summary>
+    /// <summary>
+    /// The annotation subtypes other than a widget: each draws over the page.
+    /// </summary>
     private static readonly HashSet<string> DrawingAnnotations = new(StringComparer.Ordinal)
     {
         "Text", "Link", "FreeText", "Line", "Square", "Circle", "Polygon", "PolyLine", "Highlight", "Underline",
@@ -29,1013 +38,672 @@ internal static partial class PdfIncrement
         "PrinterMark", "TrapNet", "Watermark", "3D", "Redact", "RichMedia", "Projection",
     };
 
-    /// <summary>The catalog entries that decide what is shown or done when the document opens.</summary>
-    private static readonly string[] CatalogKeys = ["OCProperties", "OpenAction", "AA", "Names"];
-
-    /// <summary>The page entries that decide what the page shows.</summary>
-    private static readonly string[] PageKeys = ["Contents", "Resources", "MediaBox", "CropBox", "Rotate", "Parent", "AA", "Group", "UserUnit"];
-
-    /// <summary>The page tree entries that decide which pages there are.</summary>
-    private static readonly string[] PagesKeys = ["Kids", "Count", "Resources", "MediaBox", "CropBox", "Rotate"];
+    /// <summary>
+    /// The entries a new signature field or its widget may have (ISO 32000-2 §12.5.2, §12.7.4, §12.7.5.5): no actions
+    /// (<c>/A</c>, <c>/AA</c>), no optional content.
+    /// </summary>
+    private static readonly HashSet<string> FieldKeys = new(StringComparer.Ordinal)
+    {
+        "Type", "Subtype", "FT", "T", "TU", "TM", "V", "Ff", "Rect", "P", "F", "Border", "BS", "M", "NM", "Parent", "Kids",
+        "Lock", "SV", "StructParent", "Contents", "DA", "AP", "MK", "C",
+    };
 
     /// <summary>
-    /// Checks the incremental update that follows the signed version.
+    /// The entries that make a widget draw something: its appearance streams, appearance characteristics, colour and
+    /// border style.
+    /// </summary>
+    private static readonly string[] DrawingKeys = ["AP", "MK", "C", "BS"];
+
+    /// <summary>
+    /// Checks the update that follows the signed version, with the server's limits.
     /// </summary>
     /// <param name="pdf">The whole signed file.</param>
     /// <param name="basisLength">The length of the signed version the update follows.</param>
-    /// <returns>Whether the update changes nothing the signed version shows.</returns>
-    public static bool IsHarmless(byte[] pdf, int basisLength)
-    {
-        ArgumentNullException.ThrowIfNull(pdf);
-        var text = Encoding.Latin1.GetString(pdf);
+    /// <param name="signature">The byte range the server verifies, or <see langword="null"/> to check only that there is one signature.</param>
+    /// <returns>The verdict.</returns>
+    public static PdfCheck CheckUpdate(byte[] pdf, int basisLength, PdfByteRange? signature = null)
+        => CheckUpdate(pdf, basisLength, signature, new PdfBudget(PdfLimits.Default));
 
-        // The signed version's objects only inform the comparison: one that cannot be read counts as absent.
-        var basis = Objects(text, 0, basisLength, strict: false) ?? [];
-        if (Objects(text, basisLength, text.Length) is not { } update || !CrossReferencesStayInside(text, basisLength, basis, update))
-        {
-            return false;
-        }
+    /// <summary>
+    /// Checks the update that follows the signed version.
+    /// </summary>
+    /// <param name="pdf">The whole signed file.</param>
+    /// <param name="basisLength">The length of the signed version the update follows.</param>
+    /// <param name="signature">The byte range the server verifies, or <see langword="null"/> to check only that there is one signature.</param>
+    /// <param name="budget">The budget of the check.</param>
+    /// <returns>The verdict.</returns>
+    public static PdfCheck CheckUpdate(byte[] pdf, int basisLength, PdfByteRange? signature, PdfBudget budget)
+        => Run(pdf, basisLength, budget, change => IsHarmless(change, signature));
 
-        var catalog = basis.Values.LastOrDefault(static o => TypeOf(o) == "Catalog");
-        return update.All(entry => Allowed(entry.Key, entry.Value, basis, update, catalog));
-    }
+    /// <summary>
+    /// Checks what follows the bytes a signature covers, with the server's limits.
+    /// </summary>
+    /// <param name="pdf">The whole file.</param>
+    /// <param name="signedLength">Where the bytes the newest signature covers end.</param>
+    /// <returns>The verdict.</returns>
+    public static PdfCheck CheckValidationData(byte[] pdf, int signedLength)
+        => CheckValidationData(pdf, signedLength, new PdfBudget(PdfLimits.Default));
 
     /// <summary>
     /// Checks what follows the bytes a signature covers: only the validation data a signer adds after signing (PAdES
     /// B-LT: the document security store with the certificates and revocation answers, ETSI EN 319 142-1 §5.4). The
-    /// updates may add new objects and write the catalog again with nothing changed but its <c>/DSS</c>, and the
-    /// document information; they never redefine another object of the signed bytes, point a cross-reference at an
-    /// older definition or make anything but a catalog the root. New objects are reachable only through the store,
-    /// which shows nothing.
+    /// updates may add new objects that are no page, annotation, field or signature, write the catalog again with
+    /// nothing changed but its <c>/DSS</c>, and the document information's producer and dates.
     /// </summary>
     /// <param name="pdf">The whole file.</param>
     /// <param name="signedLength">Where the bytes the newest signature covers end.</param>
-    /// <returns>Whether the rest of the file is validation data only.</returns>
-    public static bool IsValidationData(byte[] pdf, int signedLength)
+    /// <param name="budget">The budget of the check.</param>
+    /// <returns>The verdict.</returns>
+    public static PdfCheck CheckValidationData(byte[] pdf, int signedLength, PdfBudget budget)
+        => Run(pdf, signedLength, budget, IsValidationData);
+
+    /// <summary>
+    /// Reads the signed version and the update and applies a rule to them.
+    /// </summary>
+    /// <param name="pdf">The whole file.</param>
+    /// <param name="boundary">Where the signed version ends.</param>
+    /// <param name="budget">The budget of the check.</param>
+    /// <param name="rule">The rule.</param>
+    /// <returns>The verdict.</returns>
+    private static PdfCheck Run(byte[] pdf, int boundary, PdfBudget budget, Func<Change, bool> rule)
     {
         ArgumentNullException.ThrowIfNull(pdf);
-        var text = Encoding.Latin1.GetString(pdf);
-        var signed = Objects(text, 0, signedLength, strict: false) ?? [];
-        if (Objects(text, signedLength, text.Length) is not { Count: > 0 } tail
-            || !CrossReferencesStayInside(text, signedLength, signed, tail)
-            || text.IndexOf("/ByteRange", signedLength, StringComparison.Ordinal) >= 0)
+        ArgumentNullException.ThrowIfNull(budget);
+        if (boundary <= 0 || boundary >= pdf.Length)
+        {
+            return PdfCheck.Malformed;
+        }
+
+        try
+        {
+            var before = PdfFile.Read(pdf, boundary, budget);
+            var update = PdfUpdate.Read(pdf, boundary, before, budget);
+            return rule(new Change(before, update, budget)) ? PdfCheck.Accepted : PdfCheck.Changed;
+        }
+        catch (PdfStructureException exception)
+        {
+            return exception.TooComplex ? PdfCheck.TooComplex : PdfCheck.Malformed;
+        }
+    }
+
+    /// <summary>
+    /// The rules of the update that adds a signature.
+    /// </summary>
+    /// <param name="change">The signed version and the update.</param>
+    /// <param name="signature">The byte range the server verifies, or null.</param>
+    /// <returns>Whether the update changes nothing the signed version shows.</returns>
+    private static bool IsHarmless(Change change, PdfByteRange? signature)
+    {
+        if (!TrailersKeep(change))
         {
             return false;
         }
 
-        var catalog = signed.Values.LastOrDefault(static o => TypeOf(o) == "Catalog");
-        foreach (Match root in RootEntry().Matches(text, signedLength))
+        var signatures = 0;
+        foreach (var defined in change.Update.Objects)
         {
-            var number = int.Parse(root.Groups[1].ValueSpan, CultureInfo.InvariantCulture);
-            if (TypeOf(tail.GetValueOrDefault(number) ?? signed.GetValueOrDefault(number) ?? new PdfObject(string.Empty, null, false, null)) != "Catalog")
+            if (IsSignatureDictionary(defined.Value) && (++signatures > 1 || !IsTheSignature(defined, signature)))
+            {
+                return false;
+            }
+
+            var allowed = change.Before.InUse(defined.Number)
+                ? IsAllowedRedefinition(change, defined, validationData: false)
+                : IsAllowedNewObject(change, defined, validationData: false);
+            if (!allowed)
             {
                 return false;
             }
         }
 
-        return tail.All(entry => IsValidationObject(entry.Key, entry.Value, signed, catalog));
+        return signatures == 1;
     }
 
     /// <summary>
-    /// Decides whether one object of the update is allowed.
+    /// The rules of the validation data after the signed bytes.
     /// </summary>
-    /// <param name="number">The object number.</param>
-    /// <param name="value">The object as the update defines it.</param>
-    /// <param name="basis">The objects of the signed version.</param>
-    /// <param name="update">The objects of the update.</param>
-    /// <param name="catalog">The catalog of the signed version.</param>
-    /// <returns>Whether it is allowed.</returns>
-    private static bool Allowed(int number, PdfObject value, Dictionary<int, PdfObject> basis, Dictionary<int, PdfObject> update, PdfObject? catalog)
+    /// <param name="change">The signed bytes and what follows them.</param>
+    /// <returns>Whether it is validation data only.</returns>
+    private static bool IsValidationData(Change change)
+        => TrailersKeep(change) && change.Update.Objects.All(defined => change.Before.InUse(defined.Number)
+            ? IsAllowedRedefinition(change, defined, validationData: true)
+            : IsAllowedNewObject(change, defined, validationData: true));
+
+    /// <summary>
+    /// Checks the trailers of the update: the same root and encryption; the document information the same or a new
+    /// one that changes only what <see cref="IsAllowedInfo"/> allows.
+    /// </summary>
+    /// <param name="change">The change.</param>
+    /// <returns>Whether they keep it.</returns>
+    private static bool TrailersKeep(Change change)
     {
-        var type = TypeOf(value);
-        var subtype = NameOf(value.Entries, "Subtype");
-        if (type == "Annot" && subtype != "Widget")
+        var was = change.Before.Trailer;
+        foreach (var revision in change.Update.Revisions)
         {
-            return false;
-        }
-
-        if (subtype is not null && DrawingAnnotations.Contains(subtype) && !value.IsStream)
-        {
-            return false;
-        }
-
-        if (IsFieldOrWidget(value) && !IsSignatureField(value, basis, update))
-        {
-            return false;
-        }
-
-        if (type == "Catalog")
-        {
-            return catalog is not null && Same(value, catalog, CatalogKeys) && SamePageTree(value, catalog, basis, update);
-        }
-
-        if (!basis.TryGetValue(number, out var was))
-        {
-            // A new object: never a page of its own, and a page tree node only as an exact copy of one of the signed
-            // version (some signers copy the root of the page tree when they write the catalog again).
-            return type switch
+            var trailer = revision.Section!.Trailer;
+            if (!PdfValue.Same(trailer["Root"], was["Root"]) || !PdfValue.Same(trailer["Encrypt"], was["Encrypt"]))
             {
-                "Page" => false,
-                "Pages" => basis.Values.Any(o => TypeOf(o) == "Pages" && Same(value, o, PagesKeys)),
-                _ => true,
-            };
+                return false;
+            }
+
+            if (trailer["Info"] is { } info && !PdfValue.Same(info, was["Info"])
+                && !(info.IsReference && change.IsNew(info.ObjectNumber) && IsAllowedInfo(change.Before.Resolve(was["Info"]), change.Update.Newest(info.ObjectNumber)!)))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Decides whether an object of the signed version may be defined again.
+    /// </summary>
+    /// <param name="change">The change.</param>
+    /// <param name="defined">The new definition.</param>
+    /// <param name="validationData">Whether only validation data may follow.</param>
+    /// <returns>Whether it is allowed.</returns>
+    private static bool IsAllowedRedefinition(Change change, PdfObject defined, bool validationData)
+    {
+        var number = defined.Number;
+        var was = change.Before.Get(number)!;
+        if (IsSignatureDictionary(defined.Value))
+        {
+            return false;
+        }
+
+        if (number == change.RootNumber)
+        {
+            return IsAllowedCatalog(change, defined, validationData);
+        }
+
+        if (number == change.InfoNumber)
+        {
+            return IsAllowedInfo(was.Value, defined);
+        }
+
+        if (validationData || was.IsStream != defined.IsStream)
+        {
+            return false;
+        }
+
+        // The form, its list of fields, the metadata and a page's list of annotations, each only where nothing else
+        // of the signed version refers to it.
+        if (number == change.FormNumber)
+        {
+            return IsAllowedForm(change, was.Value, defined.Value);
+        }
+
+        if (number == change.FieldsNumber)
+        {
+            return change.Before.ReferenceCount(number) == 1 && GrowsBy(was.Value, defined.Value, change.IsNewSignatureField);
+        }
+
+        if (number == change.MetadataNumber)
+        {
+            return was.IsStream && was.Type == "Metadata" && defined.Type == "Metadata" && change.Before.ReferenceCount(number) == 1;
         }
 
         if (was.IsStream)
         {
-            return value.IsStream && type == "Metadata" && TypeOf(was) == "Metadata";
+            return false;
         }
 
-        if (value.IsStream)
+        if (was.Type == "Page")
+        {
+            return IsAllowedPage(change, was.Value, defined.Value);
+        }
+
+        if (was.Value.IsArray && change.IsAnnotationList(number))
+        {
+            return change.Before.ReferenceCount(number) == 1 && GrowsBy(was.Value, defined.Value, change.IsNewSignatureWidget);
+        }
+
+        return IsSigning(change, was.Value, defined.Value);
+    }
+
+    /// <summary>
+    /// Decides whether a new object is allowed.
+    /// </summary>
+    /// <param name="change">The change.</param>
+    /// <param name="defined">The object.</param>
+    /// <param name="validationData">Whether only validation data may follow.</param>
+    /// <returns>Whether it is allowed.</returns>
+    private static bool IsAllowedNewObject(Change change, PdfObject defined, bool validationData)
+    {
+        // The signed version refers to it already: a viewer follows that reference to what the update defines.
+        if (change.Before.IsReferenced(defined.Number))
         {
             return false;
         }
 
-        if (type == "Page")
+        var value = defined.Value;
+        var type = defined.Type;
+        if (IsSignatureDictionary(value))
         {
-            return TypeOf(was) == type && Same(value, was, PageKeys)
-                && GrowsBySignatures(value.Entries?.GetValueOrDefault("Annots"), was.Entries?.GetValueOrDefault("Annots"), basis, update);
+            return !validationData;
+        }
+
+        if (type is "Catalog" or "Page")
+        {
+            return false;
         }
 
         if (type == "Pages")
         {
-            return TypeOf(was) == type && Same(value, was, PagesKeys);
+            // Some signers write the catalog again with an exact copy of the root of the page tree.
+            return !validationData && !defined.IsStream && PdfValue.Same(value, change.PageRoot);
         }
 
-        if (IsFieldOrWidget(value))
+        if (!defined.IsStream && value.NameAt("Subtype") is { } subtype && DrawingAnnotations.Contains(subtype))
         {
-            return IsFieldOrWidget(was) && IsSignatureField(was, basis, basis);
+            return false;
         }
 
-        if (value.Entries is { } entries && was.Entries is { } before)
+        if (type == "Annot" || IsFieldOrWidget(value))
         {
-            if (entries.ContainsKey("Fields") && before.ContainsKey("Fields") && type is null)
-            {
-                return true;
-            }
-
-            return entries.Keys.All(InfoKeys.Contains) && before.Keys.All(InfoKeys.Contains);
+            return !validationData && change.IsNewSignatureFieldOrWidget(defined);
         }
 
-        // An array (the annotations of a page, the fields of the form) only grows, and only by signature fields.
-        return Elements(value.Body) is not null && Elements(was.Body) is not null && GrowsBySignatures(value.Body, was.Body, basis, update);
+        return true;
     }
 
     /// <summary>
-    /// Decides whether one object written after the signed bytes is validation data.
+    /// Checks the catalog written again: every entry the same but the document security store and, with a signature,
+    /// the form and a copy of the page tree's root.
     /// </summary>
-    /// <param name="number">The object number.</param>
-    /// <param name="value">The object.</param>
-    /// <param name="signed">The objects of the signed bytes.</param>
-    /// <param name="catalog">The catalog of the signed bytes.</param>
+    /// <param name="change">The change.</param>
+    /// <param name="defined">The new catalog.</param>
+    /// <param name="validationData">Whether only the store may change.</param>
     /// <returns>Whether it is allowed.</returns>
-    private static bool IsValidationObject(int number, PdfObject value, Dictionary<int, PdfObject> signed, PdfObject? catalog)
+    private static bool IsAllowedCatalog(Change change, PdfObject defined, bool validationData)
     {
-        if (TypeOf(value) == "Catalog")
+        var now = defined.Value;
+        var was = change.Catalog;
+        string[] changing = validationData ? ["DSS"] : ["DSS", "AcroForm", "Pages"];
+        if (defined.IsStream || !now.IsDictionary || !SameExcept(now, was, changing))
         {
-            // The catalog again, with nothing changed but the store.
-            if (catalog?.Entries is not { } was || value.Entries is not { } now)
-            {
-                return false;
-            }
-
-            var keys = now.Keys.Where(static k => k != "DSS").ToHashSet(StringComparer.Ordinal);
-            return keys.SetEquals(was.Keys.Where(static k => k != "DSS"))
-                && keys.All(k => string.Equals(Normalize(now[k]), Normalize(was[k]), StringComparison.Ordinal));
+            return false;
         }
 
-        if (!signed.TryGetValue(number, out var before))
-        {
-            return TypeOf(value) is not ("Page" or "Pages" or "Annot" or "Sig" or "DocTimeStamp");
-        }
-
-        // The document information may be written again (its dates); no other object of the signed bytes.
-        return !value.IsStream && !before.IsStream
-            && value.Entries is { } entries && entries.Keys.All(InfoKeys.Contains)
-            && before.Entries is { } old && old.Keys.All(InfoKeys.Contains);
-    }
-
-    /// <summary>
-    /// Checks that a catalog keeps the page tree of the signed version: the same root, or a copy of it with the same
-    /// pages.
-    /// </summary>
-    /// <param name="now">The update's catalog.</param>
-    /// <param name="was">The signed version's catalog.</param>
-    /// <param name="basis">The objects of the signed version.</param>
-    /// <param name="update">The objects of the update.</param>
-    /// <returns>Whether it does.</returns>
-    private static bool SamePageTree(PdfObject now, PdfObject was, Dictionary<int, PdfObject> basis, Dictionary<int, PdfObject> update)
-    {
-        var root = now.Entries?.GetValueOrDefault("Pages");
-        var signedRoot = was.Entries?.GetValueOrDefault("Pages");
-        if (string.Equals(root, signedRoot, StringComparison.Ordinal))
+        if (validationData)
         {
             return true;
         }
 
-        return root is not null && signedRoot is not null
-            && Reference(root) is { } number && Reference(signedRoot) is { } signedNumber
-            && (update.GetValueOrDefault(number) ?? basis.GetValueOrDefault(number)) is { } copy
-            && basis.GetValueOrDefault(signedNumber) is { } original
-            && TypeOf(copy) == "Pages" && TypeOf(original) == "Pages" && Same(copy, original, PagesKeys);
-    }
-
-    /// <summary>
-    /// Checks that a list of annotations or fields keeps every earlier element and adds only signature fields.
-    /// </summary>
-    /// <param name="now">The list in the update: an array or a reference to one.</param>
-    /// <param name="was">The list in the signed version, or null when there was none.</param>
-    /// <param name="basis">The objects of the signed version.</param>
-    /// <param name="update">The objects of the update.</param>
-    /// <returns>Whether it does.</returns>
-    private static bool GrowsBySignatures(string? now, string? was, Dictionary<int, PdfObject> basis, Dictionary<int, PdfObject> update)
-    {
-        if (now is null)
-        {
-            return was is null;
-        }
-
-        var after = Elements(Reference(now) is { } a ? (update.GetValueOrDefault(a) ?? basis.GetValueOrDefault(a))?.Body ?? string.Empty : now);
-        var before = was is null ? [] : Elements(Reference(was) is { } b ? basis.GetValueOrDefault(b)?.Body ?? string.Empty : was);
-        return after is not null && before is not null && before.All(after.Contains)
-            && after.Except(before).All(r => Reference(r) is { } target
-                && (update.GetValueOrDefault(target) ?? basis.GetValueOrDefault(target)) is { } added
-                && IsSignatureField(added, basis, update));
-    }
-
-    /// <summary>
-    /// Checks the update's cross-reference: every object it lists is defined in the update or is the current
-    /// definition of the signed version (never an older one), no object of the signed version is freed, and there is a
-    /// cross-reference at all.
-    /// </summary>
-    /// <param name="text">The whole file.</param>
-    /// <param name="basisLength">The length of the signed version.</param>
-    /// <param name="basis">The objects of the signed version.</param>
-    /// <param name="update">The objects of the update.</param>
-    /// <returns>Whether the cross-reference is acceptable.</returns>
-    private static bool CrossReferencesStayInside(string text, int basisLength, Dictionary<int, PdfObject> basis, Dictionary<int, PdfObject> update)
-    {
-        var found = false;
-        foreach (Match table in TableKeyword().Matches(text, basisLength))
-        {
-            found = true;
-            var at = table.Index + table.Length;
-            var end = text.IndexOf("trailer", at, StringComparison.Ordinal);
-            if (end < 0)
-            {
-                return false;
-            }
-
-            var tokens = text[at..end].Split((char[])[' ', '\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries);
-            for (var i = 0; i < tokens.Length;)
-            {
-                if (i + 1 >= tokens.Length || !int.TryParse(tokens[i], CultureInfo.InvariantCulture, out var first)
-                    || !int.TryParse(tokens[i + 1], CultureInfo.InvariantCulture, out var count) || count < 0)
-                {
-                    return false;
-                }
-
-                i += 2;
-                for (var k = 0; k < count; k++, i += 3)
-                {
-                    if (i + 2 >= tokens.Length || !long.TryParse(tokens[i], CultureInfo.InvariantCulture, out var offset))
-                    {
-                        return false;
-                    }
-
-                    var number = first + k;
-                    if ((tokens[i + 2] == "n" && !DefinedAt(text, basisLength, offset, number, basis))
-                        || (tokens[i + 2] == "f" && number > 0 && basis.ContainsKey(number)))
-                    {
-                        return false;
-                    }
-                }
-            }
-        }
-
-        foreach (var stream in update.Values.Where(static o => TypeOf(o) == "XRef"))
-        {
-            found = true;
-            if (stream.Data is not { } data || !StreamEntriesStayInside(text, basisLength, stream, Encoding.Latin1.GetBytes(data), basis, update))
-            {
-                return false;
-            }
-        }
-
-        return found;
-    }
-
-    /// <summary>
-    /// Checks the entries of a cross-reference stream.
-    /// </summary>
-    /// <param name="text">The whole file.</param>
-    /// <param name="basisLength">The length of the signed version.</param>
-    /// <param name="stream">The cross-reference stream.</param>
-    /// <param name="data">Its decoded data.</param>
-    /// <param name="basis">The objects of the signed version.</param>
-    /// <param name="update">The objects of the update.</param>
-    /// <returns>Whether every entry is acceptable.</returns>
-    private static bool StreamEntriesStayInside(string text, int basisLength, PdfObject stream, byte[] data, Dictionary<int, PdfObject> basis, Dictionary<int, PdfObject> update)
-    {
-        if (Numbers(stream.Entries?.GetValueOrDefault("W")) is not [var w0, var w1, var w2] || w0 < 0 || w1 < 0 || w2 < 0 || w0 + w1 + w2 == 0)
+        if (!PdfValue.Same(now["Pages"], was["Pages"])
+            && !(now["Pages"] is { IsReference: true } copy && change.IsNew(copy.ObjectNumber) && PdfValue.Same(change.Resolve(copy), change.PageRoot)))
         {
             return false;
         }
 
-        var index = Numbers(stream.Entries?.GetValueOrDefault("Index"))
-            ?? (Numbers(stream.Entries?.GetValueOrDefault("Size")) is [var size] ? [0, size] : null);
-        if (index is null || index.Count % 2 != 0)
+        var form = now["AcroForm"];
+        if (PdfValue.Same(form, was["AcroForm"]))
+        {
+            return true;
+        }
+
+        return form is not null && (!form.IsReference || change.IsNew(form.ObjectNumber))
+            && IsAllowedForm(change, change.Before.Resolve(was["AcroForm"]), change.Resolve(form));
+    }
+
+    /// <summary>
+    /// Checks the form: every entry the same (no <c>/XFA</c>, no <c>/NeedAppearances</c> added) but the signature flags
+    /// and the fields, which only grow by new signature fields.
+    /// </summary>
+    /// <param name="change">The change.</param>
+    /// <param name="was">The signed version's form, or null.</param>
+    /// <param name="now">The new form.</param>
+    /// <returns>Whether it is allowed.</returns>
+    private static bool IsAllowedForm(Change change, PdfValue? was, PdfValue? now)
+    {
+        var before = was is { IsDictionary: true } ? was : PdfValue.DictionaryOf([]);
+        if (now is not { IsDictionary: true } || !SameExcept(now, before, ["Fields", "SigFlags"])
+            || (now["SigFlags"] is { } flags && !flags.TryInteger(out _)))
         {
             return false;
         }
 
-        var width = w0 + w1 + w2;
-        var row = 0;
-        for (var pair = 0; pair < index.Count; pair += 2)
-        {
-            for (var k = 0; k < index[pair + 1]; k++, row++)
-            {
-                if ((row + 1) * width > data.Length)
-                {
-                    return false;
-                }
-
-                var at = row * width;
-                var kind = w0 == 0 ? 1 : Field(data, at, w0);
-                var second = Field(data, at + w0, w1);
-                var number = index[pair] + k;
-                var acceptable = kind switch
-                {
-                    0 => number == 0 || !basis.ContainsKey(number),
-                    1 => DefinedAt(text, basisLength, second, number, basis),
-                    2 => update.TryGetValue(number, out var inUpdate)
-                        ? inUpdate.Container == second
-                        : basis.TryGetValue(number, out var inBasis) && inBasis.Container == second,
-                    _ => true,
-                };
-                if (!acceptable)
-                {
-                    return false;
-                }
-            }
-        }
-
-        return true;
+        return GrowsBy(change.Before.Resolve(before["Fields"]), change.Resolve(now["Fields"]), change.IsNewSignatureField);
     }
 
     /// <summary>
-    /// Reads a big-endian field of a cross-reference stream row.
+    /// Checks a page written again: every entry the same but the annotations, which only grow by signature widgets.
     /// </summary>
-    /// <param name="data">The data.</param>
-    /// <param name="at">The first byte.</param>
-    /// <param name="width">The width in bytes.</param>
-    /// <returns>The value.</returns>
-    private static long Field(byte[] data, int at, int width)
+    /// <param name="change">The change.</param>
+    /// <param name="was">The signed version's page.</param>
+    /// <param name="now">The new page.</param>
+    /// <returns>Whether it is allowed.</returns>
+    private static bool IsAllowedPage(Change change, PdfValue was, PdfValue now)
+        => now.IsDictionary && SameExcept(now, was, ["Annots"])
+            && GrowsBy(change.Before.Resolve(was["Annots"]), change.Resolve(now["Annots"]), change.IsNewSignatureWidget);
+
+    /// <summary>
+    /// Checks the document information written again: only its producer, creator and dates change, as strings.
+    /// </summary>
+    /// <param name="was">The signed version's information, or null.</param>
+    /// <param name="defined">The new information.</param>
+    /// <returns>Whether it is allowed.</returns>
+    private static bool IsAllowedInfo(PdfValue? was, PdfObject defined)
     {
-        long value = 0;
-        for (var i = 0; i < width; i++)
-        {
-            value = (value << 8) | data[at + i];
-        }
-
-        return value;
+        var now = defined.Value;
+        var before = was is { IsDictionary: true } ? was : PdfValue.DictionaryOf([]);
+        return !defined.IsStream && now.IsDictionary
+            && now.Entries.Keys.Union(before.Entries.Keys).All(key => ChangingInfoKeys.Contains(key)
+                ? now[key] is null or { Kind: PdfValueKind.String }
+                : PdfValue.Same(now[key], before[key]));
     }
 
     /// <summary>
-    /// Checks that an object of the given number starts at an offset inside the update, or that the offset is that of
-    /// the object's current definition in the signed version.
+    /// Checks an unsigned signature field of the signed version that is signed now: only its value is added, a new
+    /// signature dictionary.
     /// </summary>
-    /// <param name="text">The whole file.</param>
-    /// <param name="basisLength">The length of the signed version.</param>
-    /// <param name="offset">The offset.</param>
-    /// <param name="number">The object number.</param>
-    /// <param name="basis">The objects of the signed version.</param>
-    /// <returns>Whether it does.</returns>
-    private static bool DefinedAt(string text, int basisLength, long offset, int number, Dictionary<int, PdfObject> basis)
-    {
-        if (offset < basisLength)
-        {
-            return basis.TryGetValue(number, out var current) && current.Offset == offset;
-        }
-
-        if (offset >= text.Length)
-        {
-            return false;
-        }
-
-        var header = ObjectHeader().Match(text, (int)offset);
-        return header.Success && header.Index == offset
-            && int.TryParse(header.Groups[1].ValueSpan, CultureInfo.InvariantCulture, out var found) && found == number;
-    }
-
-    /// <summary>
-    /// Reads the objects defined in a part of the file, those of its object streams included; a later definition of a
-    /// number replaces an earlier one.
-    /// </summary>
-    /// <param name="text">The whole file.</param>
-    /// <param name="from">The start of the part.</param>
-    /// <param name="to">The end of the part.</param>
-    /// <param name="strict">Whether an object or object stream that cannot be read makes the whole part unreadable.</param>
-    /// <returns>The objects by number, or null when the part cannot be read.</returns>
-    private static Dictionary<int, PdfObject>? Objects(string text, int from, int to, bool strict = true)
-    {
-        var objects = new Dictionary<int, PdfObject>();
-        var at = from;
-        while (at < to)
-        {
-            var header = ObjectHeader().Match(text, at, to - at);
-            if (!header.Success)
-            {
-                break;
-            }
-
-            var start = header.Index + header.Length;
-            var end = text.IndexOf("endobj", start, to - start, StringComparison.Ordinal);
-            if (end < 0)
-            {
-                return strict ? null : objects;
-            }
-
-            var number = int.Parse(header.Groups[1].ValueSpan, CultureInfo.InvariantCulture);
-            var value = Parse(text, start, end) with { Offset = header.Index };
-            objects[number] = value;
-            if (TypeOf(value) == "ObjStm")
-            {
-                if (!Unpack(number, value, objects) && strict)
-                {
-                    return null;
-                }
-            }
-            else if (TypeOf(value) == "XRef" && value.Data is null && strict)
-            {
-                return null;
-            }
-
-            at = end + "endobj".Length;
-        }
-
-        return objects;
-    }
-
-    /// <summary>
-    /// Parses one object's body: a dictionary (with its stream, decoded when it is an object or cross-reference stream)
-    /// or another value.
-    /// </summary>
-    /// <param name="text">The whole file.</param>
-    /// <param name="start">The start of the body.</param>
-    /// <param name="end">The start of <c>endobj</c>.</param>
-    /// <returns>The object.</returns>
-    private static PdfObject Parse(string text, int start, int end)
-    {
-        var position = start;
-        var value = ReadValue(text, ref position, end);
-        var entries = value is not null && value.StartsWith("<<", StringComparison.Ordinal) ? Entries(value) : null;
-        var rest = text.AsSpan(position, end - position).TrimStart();
-        if (entries is null || !rest.StartsWith("stream", StringComparison.Ordinal))
-        {
-            return new PdfObject(value ?? string.Empty, entries, IsStream: false, Data: null);
-        }
-
-        var type = NameOf(entries, "Type");
-        string? data = null;
-        if (type is "ObjStm" or "XRef")
-        {
-            var dataStart = end - rest.Length + "stream".Length;
-            if (dataStart < end && text[dataStart] == '\r')
-            {
-                dataStart++;
-            }
-
-            if (dataStart < end && text[dataStart] == '\n')
-            {
-                dataStart++;
-            }
-
-            var dataEnd = text.LastIndexOf("endstream", end - 1, end - dataStart, StringComparison.Ordinal);
-
-            // The end of line before "endstream" is no part of the data.
-            if (dataEnd > dataStart && text[dataEnd - 1] == '\n')
-            {
-                dataEnd--;
-            }
-
-            if (dataEnd > dataStart && text[dataEnd - 1] == '\r')
-            {
-                dataEnd--;
-            }
-
-            if (dataEnd > dataStart)
-            {
-                data = Decode(entries, Encoding.Latin1.GetBytes(text[dataStart..dataEnd]));
-            }
-        }
-
-        return new PdfObject(value!, entries, IsStream: true, data);
-    }
-
-    /// <summary>
-    /// Adds the objects of an object stream.
-    /// </summary>
-    /// <param name="container">The object stream's number.</param>
-    /// <param name="stream">The object stream.</param>
-    /// <param name="objects">The objects to add to.</param>
-    /// <returns>Whether it could be read.</returns>
-    private static bool Unpack(int container, PdfObject stream, Dictionary<int, PdfObject> objects)
-    {
-        if (stream.Data is not { } data
-            || Numbers(stream.Entries?.GetValueOrDefault("N")) is not [var count]
-            || Numbers(stream.Entries?.GetValueOrDefault("First")) is not [var first]
-            || first > data.Length)
-        {
-            return false;
-        }
-
-        var header = data[..first].Split((char[])[' ', '\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries);
-        if (header.Length < count * 2)
-        {
-            return false;
-        }
-
-        var pairs = new List<(int Number, int Offset)>();
-        for (var i = 0; i < count; i++)
-        {
-            if (!int.TryParse(header[2 * i], CultureInfo.InvariantCulture, out var number)
-                || !int.TryParse(header[(2 * i) + 1], CultureInfo.InvariantCulture, out var offset)
-                || first + offset > data.Length)
-            {
-                return false;
-            }
-
-            pairs.Add((number, first + offset));
-        }
-
-        for (var i = 0; i < pairs.Count; i++)
-        {
-            var end = i + 1 < pairs.Count ? Math.Max(pairs[i + 1].Offset, pairs[i].Offset) : data.Length;
-            objects[pairs[i].Number] = Parse(data, pairs[i].Offset, end) with { Container = container };
-        }
-
-        return true;
-    }
-
-    /// <summary>
-    /// Decodes the data of a stream compressed with Flate (and a PNG predictor), the only filter object and
-    /// cross-reference streams use in practice.
-    /// </summary>
-    /// <param name="entries">The stream's dictionary.</param>
-    /// <param name="raw">The raw data.</param>
-    /// <returns>The decoded data as Latin-1 text, or null.</returns>
-    private static string? Decode(Dictionary<string, string> entries, byte[] raw)
-    {
-        var filter = entries.GetValueOrDefault("Filter");
-        byte[] data;
-        if (filter is null)
-        {
-            data = raw;
-        }
-        else if (filter is "/FlateDecode" or "[/FlateDecode]")
-        {
-            try
-            {
-                using var input = new ZLibStream(new MemoryStream(raw), CompressionMode.Decompress);
-                using var output = new MemoryStream();
-                input.CopyTo(output);
-                data = output.ToArray();
-            }
-            catch (InvalidDataException)
-            {
-                return null;
-            }
-        }
-        else
-        {
-            return null;
-        }
-
-        if (entries.GetValueOrDefault("DecodeParms") is { } parameters && Entries(parameters) is { } decode
-            && Numbers(decode.GetValueOrDefault("Predictor")) is [var predictor] && predictor >= 10)
-        {
-            var columns = Numbers(decode.GetValueOrDefault("Columns")) is [var c] ? c : 1;
-            if (Unpredict(data, columns) is not { } plain)
-            {
-                return null;
-            }
-
-            data = plain;
-        }
-
-        return Encoding.Latin1.GetString(data);
-    }
-
-    /// <summary>
-    /// Reverses the PNG predictors of one byte per pixel (the cross-reference streams').
-    /// </summary>
-    /// <param name="data">The predicted rows, each with its filter byte.</param>
-    /// <param name="columns">The bytes per row.</param>
-    /// <returns>The plain rows, or null.</returns>
-    private static byte[]? Unpredict(byte[] data, int columns)
-    {
-        if (columns <= 0 || data.Length % (columns + 1) != 0)
-        {
-            return null;
-        }
-
-        var rows = data.Length / (columns + 1);
-        var plain = new byte[rows * columns];
-        for (var r = 0; r < rows; r++)
-        {
-            var filter = data[r * (columns + 1)];
-            if (filter > 4)
-            {
-                return null;
-            }
-
-            for (var c = 0; c < columns; c++)
-            {
-                int raw = data[(r * (columns + 1)) + 1 + c];
-                int left = c > 0 ? plain[(r * columns) + c - 1] : 0;
-                int up = r > 0 ? plain[((r - 1) * columns) + c] : 0;
-                int corner = r > 0 && c > 0 ? plain[((r - 1) * columns) + c - 1] : 0;
-                var predicted = filter switch
-                {
-                    1 => left,
-                    2 => up,
-                    3 => (left + up) / 2,
-                    4 => Paeth(left, up, corner),
-                    _ => 0,
-                };
-                plain[(r * columns) + c] = (byte)(raw + predicted);
-            }
-        }
-
-        return plain;
-    }
-
-    /// <summary>
-    /// The Paeth predictor of PNG.
-    /// </summary>
-    /// <param name="left">The byte on the left.</param>
-    /// <param name="up">The byte above.</param>
-    /// <param name="corner">The byte above on the left.</param>
-    /// <returns>The prediction.</returns>
-    private static int Paeth(int left, int up, int corner)
-    {
-        var p = left + up - corner;
-        var (pa, pb, pc) = (Math.Abs(p - left), Math.Abs(p - up), Math.Abs(p - corner));
-        if (pa <= pb && pa <= pc)
-        {
-            return left;
-        }
-
-        return pb <= pc ? up : corner;
-    }
-
-    /// <summary>
-    /// Reads one value: a dictionary, an array, a string, a name, a number or an indirect reference.
-    /// </summary>
-    /// <param name="text">The text.</param>
-    /// <param name="position">The position, moved past the value.</param>
-    /// <param name="end">The end of the text to read.</param>
-    /// <returns>The value's text, or null at the end.</returns>
-    private static string? ReadValue(string text, ref int position, int end)
-    {
-        SkipBlank(text, ref position, end);
-        if (position >= end)
-        {
-            return null;
-        }
-
-        var start = position;
-        var c = text[position];
-        if (c == '<' && position + 1 < end && text[position + 1] == '<')
-        {
-            position += 2;
-            while (true)
-            {
-                SkipBlank(text, ref position, end);
-                if (position >= end)
-                {
-                    return text[start..end];
-                }
-
-                if (text[position] == '>' && position + 1 < end && text[position + 1] == '>')
-                {
-                    position += 2;
-                    return text[start..position];
-                }
-
-                if (ReadValue(text, ref position, end) is null)
-                {
-                    return text[start..end];
-                }
-            }
-        }
-
-        if (c == '[')
-        {
-            position++;
-            while (true)
-            {
-                SkipBlank(text, ref position, end);
-                if (position >= end)
-                {
-                    return text[start..end];
-                }
-
-                if (text[position] == ']')
-                {
-                    position++;
-                    return text[start..position];
-                }
-
-                if (ReadValue(text, ref position, end) is null)
-                {
-                    return text[start..end];
-                }
-            }
-        }
-
-        if (c == '(')
-        {
-            var depth = 0;
-            for (; position < end; position++)
-            {
-                if (text[position] == '\\')
-                {
-                    position++;
-                }
-                else if (text[position] == '(')
-                {
-                    depth++;
-                }
-                else if (text[position] == ')' && --depth == 0)
-                {
-                    position++;
-                    break;
-                }
-            }
-
-            return text[start..Math.Min(position, end)];
-        }
-
-        if (c == '<')
-        {
-            var close = text.IndexOf('>', position, end - position);
-            position = close < 0 ? end : close + 1;
-            return text[start..position];
-        }
-
-        position++;
-        while (position < end && !IsDelimiter(text[position]) && !char.IsWhiteSpace(text[position]))
-        {
-            position++;
-        }
-
-        // An indirect reference: "12 0 R".
-        if (Reference().Match(text, start, Math.Min(end, start + 32) - start) is { Success: true } reference && reference.Index == start)
-        {
-            position = start + reference.Length;
-        }
-
-        return text[start..position];
-    }
-
-    /// <summary>
-    /// Skips white space and comments.
-    /// </summary>
-    /// <param name="text">The text.</param>
-    /// <param name="position">The position.</param>
-    /// <param name="end">The end.</param>
-    private static void SkipBlank(string text, ref int position, int end)
-    {
-        while (position < end)
-        {
-            if (char.IsWhiteSpace(text[position]) || text[position] == '\0')
-            {
-                position++;
-            }
-            else if (text[position] == '%')
-            {
-                while (position < end && text[position] is not ('\r' or '\n'))
-                {
-                    position++;
-                }
-            }
-            else
-            {
-                return;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Tells whether a character delimits a token.
-    /// </summary>
-    /// <param name="c">The character.</param>
-    /// <returns>Whether it does.</returns>
-    private static bool IsDelimiter(char c) => c is '(' or ')' or '<' or '>' or '[' or ']' or '{' or '}' or '/' or '%';
-
-    /// <summary>
-    /// Reads the top-level entries of a dictionary, each value normalized.
-    /// </summary>
-    /// <param name="dictionary">The dictionary's text.</param>
-    /// <returns>The entries, or null when it is no dictionary.</returns>
-    private static Dictionary<string, string>? Entries(string dictionary)
-    {
-        if (!dictionary.StartsWith("<<", StringComparison.Ordinal))
-        {
-            return null;
-        }
-
-        var entries = new Dictionary<string, string>(StringComparer.Ordinal);
-        var end = dictionary.EndsWith(">>", StringComparison.Ordinal) ? dictionary.Length - 2 : dictionary.Length;
-        var position = 2;
-        while (ReadValue(dictionary, ref position, end) is { } key)
-        {
-            if (!key.StartsWith('/') || ReadValue(dictionary, ref position, end) is not { } value)
-            {
-                break;
-            }
-
-            entries[key[1..]] = Normalize(value);
-        }
-
-        return entries;
-    }
-
-    /// <summary>
-    /// Reads the elements of an array.
-    /// </summary>
-    /// <param name="array">The array's text.</param>
-    /// <returns>The normalized elements, or null when it is no array.</returns>
-    private static List<string>? Elements(string array)
-    {
-        if (!array.StartsWith('[') || !array.EndsWith(']'))
-        {
-            return null;
-        }
-
-        var elements = new List<string>();
-        var position = 1;
-        while (ReadValue(array, ref position, array.Length - 1) is { } element)
-        {
-            elements.Add(Normalize(element));
-        }
-
-        return elements;
-    }
-
-    /// <summary>
-    /// Reads the numbers of a value: a number or an array of numbers.
-    /// </summary>
-    /// <param name="value">The value.</param>
-    /// <returns>The numbers, or null.</returns>
-    private static List<int>? Numbers(string? value)
-    {
-        if (value is null)
-        {
-            return null;
-        }
-
-        var parts = value.Trim('[', ']').Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var numbers = new List<int>();
-        foreach (var part in parts)
-        {
-            if (!int.TryParse(part, CultureInfo.InvariantCulture, out var number))
-            {
-                return null;
-            }
-
-            numbers.Add(number);
-        }
-
-        return numbers;
-    }
-
-    /// <summary>
-    /// Reads the object number of an indirect reference.
-    /// </summary>
-    /// <param name="value">The value.</param>
-    /// <returns>The number, or null.</returns>
-    private static int? Reference(string value)
-        => Reference().Match(value) is { Success: true, Index: 0 } match && match.Length == value.Length
-            ? int.Parse(match.Groups[1].ValueSpan, CultureInfo.InvariantCulture)
-            : null;
-
-    /// <summary>
-    /// Normalizes a value's text for comparison: white space collapsed and dropped around delimiters.
-    /// </summary>
-    /// <param name="value">The value.</param>
-    /// <returns>The normalized text.</returns>
-    private static string Normalize(string value) => AroundDelimiters().Replace(Blank().Replace(value.Trim(), " "), "$1");
-
-    /// <summary>
-    /// Compares entries of two definitions.
-    /// </summary>
-    /// <param name="now">The update's definition.</param>
+    /// <param name="change">The change.</param>
     /// <param name="was">The signed version's definition.</param>
-    /// <param name="keys">The entries to compare.</param>
-    /// <returns>Whether every entry is the same (or absent in both).</returns>
-    private static bool Same(PdfObject now, PdfObject was, string[] keys)
-        => keys.All(key => string.Equals(now.Entries?.GetValueOrDefault(key), was.Entries?.GetValueOrDefault(key), StringComparison.Ordinal));
+    /// <param name="now">The new definition.</param>
+    /// <returns>Whether it is allowed.</returns>
+    private static bool IsSigning(Change change, PdfValue was, PdfValue now)
+        => was.IsDictionary && was.NameAt("FT") == "Sig" && was["V"] is null
+            && now.IsDictionary && SameExcept(now, was, ["V"])
+            && now["V"] is { IsReference: true } signature && change.IsNew(signature.ObjectNumber) && IsSignatureDictionary(change.Resolve(signature));
 
     /// <summary>
-    /// Reads a name entry.
+    /// Checks that a list (of fields or annotations) keeps every reference it had and adds only references to new
+    /// objects the rule accepts.
     /// </summary>
-    /// <param name="entries">The entries.</param>
-    /// <param name="key">The key.</param>
-    /// <returns>The name without its slash, or null.</returns>
-    private static string? NameOf(Dictionary<string, string>? entries, string key)
-        => entries?.GetValueOrDefault(key) is ['/', .. var name] ? name : null;
-
-    /// <summary>
-    /// Reads the type of an object.
-    /// </summary>
-    /// <param name="value">The object.</param>
-    /// <returns>The type, or null.</returns>
-    private static string? TypeOf(PdfObject value) => NameOf(value.Entries, "Type");
-
-    /// <summary>
-    /// Tells whether an object is a form field or a widget.
-    /// </summary>
-    /// <param name="value">The object.</param>
-    /// <returns>Whether it is.</returns>
-    private static bool IsFieldOrWidget(PdfObject value)
-        => value.Entries is { } entries && !value.IsStream && TypeOf(value) is null or "Annot"
-            && (entries.ContainsKey("FT") || NameOf(entries, "Subtype") == "Widget" || (entries.ContainsKey("T") && entries.ContainsKey("Kids")));
-
-    /// <summary>
-    /// Tells whether a field or widget belongs to a signature field (its own field type or its parent's).
-    /// </summary>
-    /// <param name="value">The field or widget.</param>
-    /// <param name="basis">The objects of the signed version.</param>
-    /// <param name="update">The objects of the update.</param>
+    /// <param name="was">The signed version's list, or null when there was none.</param>
+    /// <param name="now">The new list, or null when there is none.</param>
+    /// <param name="accepts">Accepts an added object by its number.</param>
     /// <returns>Whether it does.</returns>
-    private static bool IsSignatureField(PdfObject value, Dictionary<int, PdfObject> basis, Dictionary<int, PdfObject> update)
+    private static bool GrowsBy(PdfValue? was, PdfValue? now, Func<PdfValue, bool> accepts)
     {
-        var current = value;
-        for (var depth = 0; depth < 8 && current.Entries is { } entries; depth++)
+        if (References(was) is not { } before || References(now) is not { } after || !before.IsSubsetOf(after))
         {
-            if (NameOf(entries, "FT") is { } fieldType)
+            return false;
+        }
+
+        foreach (var added in after.Except(before))
+        {
+            if (!accepts(PdfValue.ReferenceTo(added.Number, added.Generation)))
             {
-                return fieldType == "Sig";
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Reads the references of a list.
+    /// </summary>
+    /// <param name="list">The list: an array of references, null or absent (empty).</param>
+    /// <returns>The references, or <see langword="null"/> when it is no such list.</returns>
+    private static HashSet<(int Number, int Generation)>? References(PdfValue? list)
+    {
+        if (list is null or { Kind: PdfValueKind.Null })
+        {
+            return [];
+        }
+
+        if (!list.IsArray || list.Items.Any(static item => !item.IsReference))
+        {
+            return null;
+        }
+
+        return [.. list.Items.Select(static item => (item.ObjectNumber, item.Generation))];
+    }
+
+    /// <summary>
+    /// Compares two dictionaries entry by entry, but for some keys.
+    /// </summary>
+    /// <param name="now">One dictionary.</param>
+    /// <param name="was">The other.</param>
+    /// <param name="except">The keys left out.</param>
+    /// <returns>Whether every other entry is the same (or absent in both).</returns>
+    private static bool SameExcept(PdfValue now, PdfValue was, string[] except)
+        => now.Entries.Keys.Union(was.Entries.Keys).All(key => except.Contains(key, StringComparer.Ordinal) || PdfValue.Same(now[key], was[key]));
+
+    /// <summary>
+    /// Tells whether a value is a signature dictionary (a signature or a document time-stamp).
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>Whether it is.</returns>
+    private static bool IsSignatureDictionary(PdfValue? value)
+        => value is { IsDictionary: true } && (value["ByteRange"] is not null || value.NameAt("Type") is "Sig" or "DocTimeStamp");
+
+    /// <summary>
+    /// Checks that a signature dictionary is the one the server verifies: in the file itself, its <c>/ByteRange</c>
+    /// the verified one and its <c>/Contents</c> exactly the bytes the range leaves out.
+    /// </summary>
+    /// <param name="defined">The signature dictionary.</param>
+    /// <param name="signature">The verified byte range, or null.</param>
+    /// <returns>Whether it is.</returns>
+    private static bool IsTheSignature(PdfObject defined, PdfByteRange? signature)
+    {
+        var value = defined.Value;
+        if (defined.Container >= 0 || value["ByteRange"] is not { IsArray: true, Items: [var a, var b, var c, var d] }
+            || value["Contents"] is not { Kind: PdfValueKind.String } contents)
+        {
+            return false;
+        }
+
+        if (signature is not { } range)
+        {
+            return true;
+        }
+
+        return a.TryInteger(out var start) && start == 0
+            && b.TryInteger(out var first) && first == range.FirstLength
+            && c.TryInteger(out var second) && second == range.SecondOffset
+            && d.TryInteger(out var rest) && rest == range.SecondLength
+            && contents.Start == range.FirstLength && contents.End == range.SecondOffset;
+    }
+
+    /// <summary>
+    /// Tells whether a dictionary is a form field or a widget.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>Whether it is.</returns>
+    private static bool IsFieldOrWidget(PdfValue value)
+        => value.IsDictionary && (value["FT"] is not null || value.NameAt("Subtype") == "Widget"
+            || (value["T"] is not null && (value["Kids"] is not null || value["Parent"] is not null)));
+
+    /// <summary>
+    /// Tells whether a widget draws nothing a viewer shows: a rectangle of no area, or hidden (or not shown on screen
+    /// and not printed).
+    /// </summary>
+    /// <param name="widget">The widget.</param>
+    /// <returns>Whether it does.</returns>
+    private static bool IsInvisible(PdfValue widget)
+    {
+        if (widget["Rect"] is { IsArray: true, Items: [var x1, var y1, var x2, var y2] }
+            && x1.Kind == PdfValueKind.Number && y1.Kind == PdfValueKind.Number && x2.Kind == PdfValueKind.Number && y2.Kind == PdfValueKind.Number
+            && (x1.Number == x2.Number || y1.Number == y2.Number))
+        {
+            return true;
+        }
+
+        const long Hidden = 2, Print = 4, NoView = 32, ToggleNoView = 256;
+        return widget["F"] is { } flags && flags.TryInteger(out var f)
+            && ((f & Hidden) != 0 || ((f & NoView) != 0 && (f & (Print | ToggleNoView)) == 0));
+    }
+
+    /// <summary>
+    /// The signed version and the update being compared, with what the rules look up in them.
+    /// </summary>
+    /// <param name="before">The signed version.</param>
+    /// <param name="update">The update.</param>
+    /// <param name="budget">The budget of the check.</param>
+    private sealed class Change(PdfFile before, PdfUpdate update, PdfBudget budget)
+    {
+        /// <summary>
+        /// The lists of annotations of the signed version's pages, once read.
+        /// </summary>
+        private HashSet<int>? _annotationLists;
+
+        /// <summary>Gets the signed version.</summary>
+        public PdfFile Before => before;
+
+        /// <summary>Gets the update.</summary>
+        public PdfUpdate Update => update;
+
+        /// <summary>Gets the number of the catalog.</summary>
+        public int RootNumber => before.Trailer["Root"] is { IsReference: true } root
+            ? root.ObjectNumber
+            : throw PdfStructureException.Malformed("The trailer has no /Root.");
+
+        /// <summary>Gets the signed version's catalog.</summary>
+        public PdfValue Catalog => before.Resolve(before.Trailer["Root"]) is { IsDictionary: true } catalog
+            ? catalog
+            : throw PdfStructureException.Malformed("The catalog is no dictionary.");
+
+        /// <summary>Gets the number of the document information, or -1.</summary>
+        public int InfoNumber => before.Trailer["Info"] is { IsReference: true } info ? info.ObjectNumber : -1;
+
+        /// <summary>Gets the number of the form, or -1 when it is no object of its own.</summary>
+        public int FormNumber => Catalog["AcroForm"] is { IsReference: true } form ? form.ObjectNumber : -1;
+
+        /// <summary>Gets the number of the form's list of fields, or -1 when it is no object of its own.</summary>
+        public int FieldsNumber => before.Resolve(Catalog["AcroForm"]) is { IsDictionary: true } form && form["Fields"] is { IsReference: true } fields
+            ? fields.ObjectNumber
+            : -1;
+
+        /// <summary>Gets the number of the document's metadata stream, or -1.</summary>
+        public int MetadataNumber => Catalog["Metadata"] is { IsReference: true } metadata ? metadata.ObjectNumber : -1;
+
+        /// <summary>Gets the root of the signed version's page tree.</summary>
+        public PdfValue? PageRoot => before.Resolve(Catalog["Pages"]);
+
+        /// <summary>
+        /// Tells whether the update defines a number the signed version does not use.
+        /// </summary>
+        /// <param name="number">The object number.</param>
+        /// <returns>Whether it does.</returns>
+        public bool IsNew(int number) => !before.InUse(number) && update.Newest(number) is not null;
+
+        /// <summary>
+        /// Follows a reference to the value it names after the update.
+        /// </summary>
+        /// <param name="value">The value.</param>
+        /// <returns>The value it names (the null object for a number nobody defines).</returns>
+        public PdfValue? Resolve(PdfValue? value)
+        {
+            if (value is not { IsReference: true })
+            {
+                return value;
             }
 
-            if (entries.GetValueOrDefault("Parent") is not { } parent || Reference(parent) is not { } number
-                || (update.GetValueOrDefault(number) ?? basis.GetValueOrDefault(number)) is not { } next)
+            return update.Newest(value.ObjectNumber) is { } found
+                ? found.Generation == value.Generation ? found.Value : PdfValue.Null
+                : before.Resolve(value);
+        }
+
+        /// <summary>
+        /// Tells whether an object of the signed version is the list of annotations of one of its pages.
+        /// </summary>
+        /// <param name="number">The object number.</param>
+        /// <returns>Whether it is.</returns>
+        public bool IsAnnotationList(int number)
+        {
+            _annotationLists ??= ReadAnnotationLists();
+            return _annotationLists.Contains(number);
+        }
+
+        /// <summary>
+        /// Tells whether a reference names a new signature field.
+        /// </summary>
+        /// <param name="reference">The reference.</param>
+        /// <returns>Whether it does.</returns>
+        public bool IsNewSignatureField(PdfValue reference)
+            => IsNew(reference.ObjectNumber) && update.Newest(reference.ObjectNumber) is { } field
+                && field.Generation == reference.Generation && field.Value.NameAt("FT") == "Sig" && IsNewSignatureFieldOrWidget(field);
+
+        /// <summary>
+        /// Tells whether a reference names a new widget of a signature field.
+        /// </summary>
+        /// <param name="reference">The reference.</param>
+        /// <returns>Whether it does.</returns>
+        public bool IsNewSignatureWidget(PdfValue reference)
+            => IsNew(reference.ObjectNumber) && update.Newest(reference.ObjectNumber) is { } widget
+                && widget.Generation == reference.Generation && widget.Value.NameAt("Subtype") == "Widget" && IsNewSignatureFieldOrWidget(widget);
+
+        /// <summary>
+        /// Checks a new signature field or widget: only the entries of a signature field, a signature field itself or the
+        /// widget of a new one, its value a new signature dictionary, and nothing drawn unless it is invisible.
+        /// </summary>
+        /// <param name="defined">The object.</param>
+        /// <returns>Whether it is allowed.</returns>
+        public bool IsNewSignatureFieldOrWidget(PdfObject defined)
+        {
+            var value = defined.Value;
+            if (defined.IsStream || !value.IsDictionary || !value.Entries.Keys.All(FieldKeys.Contains)
+                || (value["Type"] is not null && value.NameAt("Type") != "Annot")
+                || (value["Subtype"] is not null && value.NameAt("Subtype") != "Widget"))
             {
                 return false;
             }
 
-            current = next;
+            if (value["FT"] is null)
+            {
+                // A widget of a new signature field, without fields of its own.
+                if (value["Kids"] is not null || value["Parent"] is not { IsReference: true } parent || !IsNew(parent.ObjectNumber)
+                    || Resolve(parent)?.NameAt("FT") != "Sig")
+                {
+                    return false;
+                }
+            }
+            else if (value.NameAt("FT") != "Sig"
+                || (value["Kids"] is { } kids && (References(kids) is not { } widgets || widgets.Any(kid => !IsNew(kid.Number)))))
+            {
+                return false;
+            }
+
+            if (value["V"] is { } signature
+                && !(signature.IsReference && IsNew(signature.ObjectNumber) && IsSignatureDictionary(Resolve(signature))))
+            {
+                return false;
+            }
+
+            return !DrawingKeys.Any(key => value[key] is not null) || IsInvisible(value);
         }
 
-        return false;
-    }
+        /// <summary>
+        /// Reads the lists of annotations of the signed version's pages that are objects of their own, walking the page
+        /// tree without recursion.
+        /// </summary>
+        /// <returns>Their numbers.</returns>
+        private HashSet<int> ReadAnnotationLists()
+        {
+            var lists = new HashSet<int>();
+            var visited = new HashSet<int>();
+            var pending = new Stack<PdfValue>();
+            if (Catalog["Pages"] is { IsReference: true } root)
+            {
+                pending.Push(root);
+            }
 
-    /// <summary>The header of an indirect object: number, generation, <c>obj</c>.</summary>
-    /// <returns>The expression.</returns>
-    [GeneratedRegex(@"(?<![0-9])([0-9]+)[ \t\r\n\f\0]+([0-9]+)[ \t\r\n\f\0]+obj(?![A-Za-z])", RegexOptions.CultureInvariant)]
-    private static partial Regex ObjectHeader();
+            while (pending.TryPop(out var node))
+            {
+                budget.Step();
+                if (!visited.Add(node.ObjectNumber) || before.Resolve(node) is not { IsDictionary: true } page)
+                {
+                    continue;
+                }
 
-    /// <summary>The keyword of a cross-reference table.</summary>
-    /// <returns>The expression.</returns>
-    [GeneratedRegex(@"(?<![A-Za-z])xref[ \t]*(\r\n|\r|\n)", RegexOptions.CultureInvariant)]
-    private static partial Regex TableKeyword();
+                if (page["Kids"] is { IsArray: true } kids)
+                {
+                    foreach (var kid in kids.Items.Where(static k => k.IsReference))
+                    {
+                        pending.Push(kid);
+                    }
+                }
+                else if (page["Annots"] is { IsReference: true } annotations)
+                {
+                    lists.Add(annotations.ObjectNumber);
+                }
+            }
 
-    /// <summary>The root entry of a trailer or a cross-reference stream.</summary>
-    /// <returns>The expression.</returns>
-    [GeneratedRegex(@"/Root[ \t\r\n\f\0]*([0-9]+)[ \t\r\n\f\0]+[0-9]+[ \t\r\n\f\0]+R(?![A-Za-z])", RegexOptions.CultureInvariant)]
-    private static partial Regex RootEntry();
-
-    /// <summary>An indirect reference.</summary>
-    /// <returns>The expression.</returns>
-    [GeneratedRegex(@"([0-9]+)[ \t\r\n\f\0]+([0-9]+)[ \t\r\n\f\0]+R(?![A-Za-z])", RegexOptions.CultureInvariant)]
-    private static partial Regex Reference();
-
-    /// <summary>Runs of white space.</summary>
-    /// <returns>The expression.</returns>
-    [GeneratedRegex(@"[ \t\r\n\f\0]+", RegexOptions.CultureInvariant)]
-    private static partial Regex Blank();
-
-    /// <summary>White space around a delimiter.</summary>
-    /// <returns>The expression.</returns>
-    [GeneratedRegex(@" ?([\[\]<>(){}/]) ?", RegexOptions.CultureInvariant)]
-    private static partial Regex AroundDelimiters();
-
-    /// <summary>
-    /// One object of the file.
-    /// </summary>
-    /// <param name="Body">The value's text (a stream's dictionary without its data).</param>
-    /// <param name="Entries">The entries of a dictionary, else null.</param>
-    /// <param name="IsStream">Whether it is a stream.</param>
-    /// <param name="Data">The decoded data of an object or cross-reference stream.</param>
-    private sealed record PdfObject(string Body, Dictionary<string, string>? Entries, bool IsStream, string? Data)
-    {
-        /// <summary>Gets the offset of its header in the file, or -1 inside an object stream.</summary>
-        public long Offset { get; init; } = -1;
-
-        /// <summary>Gets the number of the object stream holding it, or -1.</summary>
-        public long Container { get; init; } = -1;
+            return lists;
+        }
     }
 }

@@ -58,6 +58,7 @@ public sealed class DocumentsModule : IModule
                     $"eusign:{context.User.UserId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress)}",
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1) }));
         });
+        services.AddSingleton(static _ => new PdfInspection(PdfLimits.Default));
         services.AddSingleton<ISignatureVerifier, DocumentSignatureVerifier>();
 
         services.AddOptions<SigningOptions>().BindConfiguration(SigningOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();

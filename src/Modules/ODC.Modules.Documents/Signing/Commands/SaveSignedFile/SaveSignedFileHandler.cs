@@ -60,11 +60,12 @@ internal sealed class SaveSignedFileHandler(
     private static readonly string[] Levels = ["B-B", "B-T", "B-LT", "B-LTA"];
 
     /// <summary>
-    /// The refusals that mean the upload is not a signature of these files at all: it is not kept. Any other refusal
+    /// The refusals that mean the upload is not a signature of these files at all (or cannot be checked right now: the
+    /// server is busy with other PDFs, try again): it is not kept. Any other refusal
     /// (a certificate of someone else, an untrusted or expired one, a format the server cannot check) keeps the file as
     /// not verified, with the reason.
     /// </summary>
-    private static readonly string[] Broken = ["signature_unreadable", "signature_invalid", "signature_document_mismatch"];
+    private static readonly string[] Broken = ["signature_unreadable", "signature_invalid", "signature_document_mismatch", DocumentSignatureVerifier.BusyCode];
 
     /// <inheritdoc />
     public async Task<Result<Guid>> HandleAsync(SaveSignedFileCommand request, CancellationToken cancellationToken)
