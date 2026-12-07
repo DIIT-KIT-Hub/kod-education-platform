@@ -6,7 +6,8 @@ namespace ODC.Platform.Shared.Domain.Tenancy;
 /// organizations (documents waiting for their signature, chats, notifications) know which databases to read, and the
 /// person's profile is copied there too. Written after the organization's change that admits the person was saved
 /// (<see cref="GuestsAdmitted"/>), so a refused change grants nothing; it may still name an organization where nothing is
-/// left for the person (a document deleted later): a list then finds nothing there.
+/// left for the person (a document deleted later) until the next start removes it (review M18): a list finds nothing
+/// there meanwhile.
 /// </summary>
 public sealed class Participation
 {
@@ -58,4 +59,9 @@ public sealed class Participation
     /// Records that a member of the organization let the person in.
     /// </summary>
     public void Admit() => Admitted = true;
+
+    /// <summary>
+    /// Takes the admission away: nothing a member let the person in to is left (they still read the news there).
+    /// </summary>
+    public void Withdraw() => Admitted = false;
 }

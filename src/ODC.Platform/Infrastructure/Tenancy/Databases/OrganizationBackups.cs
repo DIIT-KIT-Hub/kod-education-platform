@@ -257,7 +257,13 @@ public sealed class OrganizationBackups(
 
         await admin.ReplaceDatabaseAsync(organization, database, cancellationToken);
         var previous = files + PreviousSuffix;
-        if (Directory.Exists(previous))
+        if (Directory.Exists(previous) && !Directory.Exists(files))
+        {
+            // A restore cut off between the two moves left the old files aside: they are the organization's until the
+            // restored ones take their place.
+            Directory.Move(previous, files);
+        }
+        else if (Directory.Exists(previous))
         {
             Directory.Delete(previous, recursive: true);
         }

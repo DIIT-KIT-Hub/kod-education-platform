@@ -434,5 +434,7 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
         ["AllowedHosts"] = ProductionHost,
         ["DataProtection:CertificatePath"] = Path.Combine(_folder, "data-protection.pfx"),
         ["DataProtection:CertificatePassword"] = _certificatePassword,
+        ["Signing:AdditionalTrustAnchors:0"] = string.Empty,
+        ["Signing:CheckRevocation"] = "true",
     };
 }

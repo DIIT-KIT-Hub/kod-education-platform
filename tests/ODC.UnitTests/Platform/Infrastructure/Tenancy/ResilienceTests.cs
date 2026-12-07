@@ -192,6 +192,30 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
     }
 
     [Fact]
+    public async Task The_permissions_of_an_account_leave_out_a_failing_organization_but_a_decision_on_the_account_fails()
+    {
+        var (fails, suspended) = (Ready("FAILS"), Ready("SUSPENDED"));
+        suspended.Suspend();
+        await using var world = await WorldAsync(fails, suspended);
+        await using var scope = world.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var account = new User("member@odc.test", "Учасник", "У", null);
+        master.Users.Add(account);
+        master.Memberships.AddRange(new Membership(account.Id, fails.Id, Now), new Membership(account.Id, suspended.Id, Now));
+        await master.SaveChangesAsync(Token);
+        var permissions = new AccountPermissions(world.GetRequiredService<IServiceScopeFactory>(), world.GetRequiredService<OrganizationRegistry>(), world.GetRequiredService<OrganizationScopes>());
+
+        Assert.Empty(await permissions.GetUnionAsync(account.Id, Token));
+        await Assert.ThrowsAsync<OrganizationUnavailableException>(() => permissions.GetCompleteUnionAsync(account.Id, Token));
+
+        // A suspended organization's permissions count nowhere: it is no reason to refuse.
+        master.Memberships.Remove(await master.Memberships.SingleAsync(m => m.OrganizationId == fails.Id, Token));
+        await master.SaveChangesAsync(Token);
+        world.GetRequiredService<AccessCache>().Changed();
+        Assert.Empty(await permissions.GetCompleteUnionAsync(account.Id, Token));
+    }
+
+    [Fact]
     public async Task Memberships_follow_the_positions_of_the_organization_at_start()
     {
         var organization = Ready("ORG");
@@ -204,13 +228,15 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
         await master.SaveChangesAsync(Token);
         var memberships = scope.ServiceProvider.GetRequiredService<Memberships>();
 
-        var (added, removed) = await memberships.ReconcileAsync(organization.Id, [stays.Id, missing.Id], Token);
+        var (added, left) = await memberships.ReconcileAsync(organization.Id, [stays.Id, missing.Id], Token);
 
-        Assert.Equal((1, 1), (added, removed));
+        Assert.Equal(1, added);
+        Assert.Single(left);
         Assert.Equal(
             new[] { stays.Id, missing.Id }.Order(),
             (await master.Memberships.AsNoTracking().Where(m => m.OrganizationId == organization.Id).Select(static m => m.UserId).ToListAsync(Token)).Order());
-        Assert.Equal((0, 0), await memberships.ReconcileAsync(organization.Id, [stays.Id, missing.Id], Token));
+        var again = await memberships.ReconcileAsync(organization.Id, [stays.Id, missing.Id], Token);
+        Assert.Equal((0, 0), (again.Added, again.Left.Count));
     }
 
     [Fact]
@@ -230,6 +256,45 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
         await memberships.ParticipateAsync(organization.Id, [guest], admitted: true, Token);
 
         Assert.Equal([organization.Id], await memberships.GetParticipationsAsync(guest, Token));
+    }
+
+    [Fact]
+    public async Task Participations_nothing_is_left_of_go_and_admissions_without_grounds_are_taken_away()
+    {
+        var organization = Ready("ORG");
+        await using var world = await WorldAsync(organization);
+        await using var scope = world.CreateAsyncScope();
+        var memberships = scope.ServiceProvider.GetRequiredService<Memberships>();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var signer = new User("signer@odc.test", "Підписант", "П", null);
+        var reader = new User("reader@odc.test", "Читач", "Ч", null);
+        var gone = new User("gone@odc.test", "Колишній", "К", null);
+        var back = new User("back@odc.test", "Повернений", "П", null);
+        master.Users.AddRange(signer, reader, gone, back);
+        await master.SaveChangesAsync(Token);
+        await memberships.ParticipateAsync(organization.Id, [signer.Id, reader.Id, gone.Id, back.Id], admitted: true, Token);
+
+        // The person brought back is let in again while the start settles the participations (another server).
+        var calls = 0;
+        Task<IReadOnlyDictionary<Guid, bool>> EvidenceAsync(IReadOnlyCollection<Guid> people)
+        {
+            calls++;
+            var found = new Dictionary<Guid, bool> { [signer.Id] = true, [reader.Id] = false };
+            if (calls > 1)
+            {
+                found[back.Id] = true;
+            }
+
+            return Task.FromResult<IReadOnlyDictionary<Guid, bool>>(found.Where(e => people.Contains(e.Key)).ToDictionary());
+        }
+
+        Assert.Equal((2, 1), await memberships.SettleParticipationsAsync(organization.Id, EvidenceAsync, Token));
+
+        var left = await master.Participations.AsNoTracking().Where(p => p.OrganizationId == organization.Id).ToDictionaryAsync(static p => p.UserId, static p => p.Admitted, Token);
+        Assert.Equal(new Dictionary<Guid, bool> { [signer.Id] = true, [reader.Id] = false, [back.Id] = true }.OrderBy(static e => e.Key), left.OrderBy(static e => e.Key));
+        Assert.Empty(await memberships.GetParticipationsAsync(gone.Id, Token));
+        Assert.Empty(await memberships.GetAdmissionsAsync(reader.Id, Token));
+        Assert.Equal((0, 0), await memberships.SettleParticipationsAsync(organization.Id, EvidenceAsync, Token));
     }
 
     [Fact]

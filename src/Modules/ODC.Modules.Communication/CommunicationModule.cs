@@ -12,6 +12,7 @@ using ODC.Modules.Communication.Tickets.Domain;
 using ODC.Modules.Communication.Tickets.Services;
 using ODC.Modules.Organizations.Contracts.Services;
 using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Modules;
 using ODC.Platform.Shared.Media;
 
@@ -47,6 +48,7 @@ public sealed class CommunicationModule : IModule
         services.AddScoped<DiscussionAccess>();
         services.AddScoped<GeneralNews>();
         services.AddScoped<IOrganizationRemoval, NewsRemoval>();
+        services.AddScoped<IParticipationEvidence, ChatParticipation>();
         services.AddScoped<IModuleSeed, NewsSeed>();
         services.AddScoped<ChatService>();
         services.AddSingleton<IChatEvents, LiveChatEvents>();

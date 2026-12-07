@@ -18,7 +18,7 @@
 | `Signing:AllowedHosts`, `Signing:AllowedPorts` | Додаткові хости й порти проксі (OCSP/TSP з розширень сертифікатів) понад сервери з переліку |
 | `Signing:Iit:*` | Серверна перевірка національних алгоритмів: `Enabled`, `LibraryPath` (тека бібліотеки ІІТ), `StorePath` (`App_Data/iit`). Підпис, який сервер не може перевірити, відхиляється завжди, у будь-якому середовищі |
 | `Signing:SignedFiles:*` | Місце для файлів, підписаних інструментом «Підписання файлів»: `PersonQuotaMegabytes` (500, на людину в організації), `OrganizationQuotaMegabytes` (20480), `MaxFilesMegabytes` (60, файли одного підпису разом; не більше 200) |
-| `Signing:CheckRevocation`, `Signing:AdditionalTrustAnchors` | Перевірка відкликання сертифікатів підписувачів (OCSP/CRL, типово увімкнено) і додаткові довірені CA (PEM/DER-файли, напр. тестовий ЦСК) |
+| `Signing:CheckRevocation`, `Signing:AdditionalTrustAnchors` | Перевірка відкликання сертифікатів підписувачів (OCSP/CRL, типово увімкнено) і додаткові довірені CA (PEM/DER-файли, напр. тестовий ЦСК); поза Development вимкнена перевірка або додаткові CA зупиняють старт |
 | `Authentication:Session:*` | `IdleTimeout` (1 год без активності) і `AbsoluteLifetime` (12 год від входу) — строк родини refresh-токенів |
 | `Authentication:Jwt:*` | `SigningKeyPath` / `SigningKeyPassword` (PEM-ключ ES256), `AccessTokenLifetime` (5 хв), `RefreshTokenReuseInterval` (30 с), `TwoFactorTokenLifetime` (10 хв), `ClockSkew` (30 с), `Issuer`, `Audience` |
 | `Authentication:Activation:*` | `CodeLifetime` (10 хв), `PasswordStepLifetime` (15 хв), `MaxFailedAttempts` (5), `ResendInterval` (60 с), `MaxCodesPerHour` (5), `MinimumRequestDuration` (0,5 с) |

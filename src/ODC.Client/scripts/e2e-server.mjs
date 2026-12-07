@@ -23,11 +23,35 @@ const port = process.env.E2E_PORT ?? "7181";
 const configuration = process.env.E2E_CONFIGURATION ?? "Lead";
 
 /**
+ * The database a connection string names.
+ * @param connection The connection string.
+ * @returns The database's name, or undefined.
+ */
+function databaseOf(connection) {
+    const settings = Object.fromEntries(
+        connection
+            .split(";")
+            .filter((part) => part.includes("="))
+            .map((part) => {
+                const [key, ...value] = part.split("=");
+                return [key.trim().toLowerCase().replace(/s+/g, ""), value.join("=").trim()];
+            }),
+    );
+    return settings.database ?? settings.db;
+}
+
+/**
  * Reads the master database connection of the developer's user secrets and points it at the database of the tests.
+ * A connection given in `ConnectionStrings__Database` must name a database of the tests (`…_e2e`): the server seeds
+ * demo accounts with a known password there, which must never land in a real cabinet.
  * @returns The connection string of the tests' database.
  */
 function testDatabase() {
     if (process.env.ConnectionStrings__Database) {
+        if (!databaseOf(process.env.ConnectionStrings__Database)?.endsWith("_e2e")) {
+            throw new Error("ConnectionStrings__Database must name a database of the tests, ending with _e2e.");
+        }
+
         return process.env.ConnectionStrings__Database;
     }
 

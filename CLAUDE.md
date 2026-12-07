@@ -203,7 +203,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   rules in the handler) on every request type (`ModuleArchitectureTests`); the `AuthorizationDecorator` checks it in the
   organization of the request.
 - **Leaving an organization**: `UserDirectory.SaveMembersAsync` raises `LeftOrganization` for everyone whose last
-  position there is gone (`Memberships.SyncAsync` returns them); `ChatOffboarding` takes them out of the organization's
+  position there is gone (`Memberships.SyncAsync` returns them; a start or a resume whose reconciliation ends a membership
+  writes the event into the organization's outbox: `Departures`); `ChatOffboarding` takes them out of the organization's
   group chats (a chat they were alone in goes away) and out of its one-to-one chats (`ChatMember.LeftAt`, a query
   filter leaves them out of every chat query: they read and receive nothing of them, even as a guest let in later); the
   other person keeps such a chat as history (`ChatMemberDto.HasLeft`, no new messages) until a member opens the
@@ -221,7 +222,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   (`Participation.Admitted` false: the copy is kept up to date and their notifications are read there, no powers) for
   a platform administrator at work there (middleware) and a reader who reacts to or comments on a news of the whole
   cabinet; an admission turns it into one. `Memberships.ParticipateAsync` writes a
-  participation once (a duplicate of a concurrent request is no failure). `SearchAsync` finds a person of another organization only by the whole e-mail address and returns no
+  participation once (a duplicate of a concurrent request is no failure); every start removes the participations
+  nothing is left of and takes an admission without grounds away (`Memberships.SettleParticipationsAsync` with the
+  modules' `IParticipationEvidence`: routes and chats let in, news comments, reactions and notifications only known). `SearchAsync` finds a person of another organization only by the whole e-mail address and returns no
   address (the staff of an organization cannot be listed; rate limit `people-search`, 60 per minute per person);
   `DescribeGuestsAsync` puts the organization in place of the position of guests who already take part here. `MemberCopies` writes profile changes to every
   organization of memberships and participations. The users list of an organization leaves out the copies of people
@@ -303,7 +306,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `RestoreAsync`) only into a suspended organization: the whole backup is read first (`VerifyAsync`: every encrypted
   chunk, every zip entry, safe names), restored into `<database>_rst` and migrated, the files into a sibling folder; only
   then do both replace the old ones (`ReplaceDatabaseAsync`: renamed aside, then dropped; a database that is gone is
-  simply replaced). Resuming refuses an organization whose database is gone (400 `organization_database_missing`),
+  simply replaced; one a cut-off replacement left aside gets its name back first). The first Ctrl+C cancels an
+  operator command (its steps undo what they began), a second ends the process. Resuming refuses an organization whose database is gone (400 `organization_database_missing`),
   repairs the roles and privileges, migrates, clears `OrganizationSchema.Failed` (`Prepared`: it serves again without a
   restart), reloads the Npgsql types (the extension types get new identifiers — other servers restart) and reconciles
   the memberships.
@@ -636,7 +640,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   yet), else the receipt), and checks the certificate: signing key usage, qualified statements,
   issued to the signer (the taxpayer number of the account, `User.TaxNumber`, ten digits with the check digit `TaxNumber` verifies, when an administrator entered it: the certificate's `TINUA-…` serialNumber or ДРФО attribute must equal it, `DocumentSignatureVerifier.TaxNumberOf`; otherwise the CN or surname + given names), in force at the signing time. ECDSA/RSA with SHA-2 are verified
   by .NET with the chain to the CA certificates of the trust list (`QualifiedCertificateTrust`: only CA certificates of
-  the bundle are anchors, plus `Signing:AdditionalTrustAnchors`; OCSP/CRL when `Signing:CheckRevocation`; a downloaded
+  the bundle are anchors, plus `Signing:AdditionalTrustAnchors`; OCSP/CRL when `Signing:CheckRevocation`; outside Development the start refuses extra anchors or no revocation check, `SigningSettings`; a downloaded
   list that brings a CA certificate nobody trusted before — not in the shipped copy, the current list or
   `approved-certificates.txt` — is held in `App_Data/eusign/pending` until the operator approves it: `TrustListStore`,
   `ITrustListApproval`, operator command `trust-list [approve TAG]`, audit `signing.trust-list-approved`, readiness
@@ -685,7 +689,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   is cabinet-wide; `audit.view` reads the organization's own trail (every trail only with `administration.all`).
   An account that also works in another organization (a membership elsewhere) is changed as a whole (e-mail, name,
   status, password, authenticator) only by a platform administrator; an organization's administrator changes its
-  positions there. Platform-wide permissions are handed out only by holders of `roles.manage`; the last platform
+  positions there. Nobody manages an account that holds more anywhere than they do here; an active organization of
+  that account that does not answer refuses the change (503, `IAccountPermissions.GetCompleteUnionAsync`).
+  Platform-wide permissions are handed out only by holders of `roles.manage`; the last platform
   administrator cannot lose the position; the code of an organization (its root unit) changes only with
   `administration.all` (`OrganizationBoundaryTests`).
 

@@ -1,8 +1,10 @@
 using ODC.Modules.Communication.Chats.Commands.PostChatMessage;
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Persistence;
+using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Dtos;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Shared.Domain.Reactions;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Results;
@@ -44,6 +46,17 @@ public sealed class ChatTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.Equal(first, other);
         Assert.Single(_world.Db.Chats);
         Assert.Equal(ErrorType.Validation, (await _world.As(_world.EmployeeA).Chats.OpenDirectAsync(_world.EmployeeA.Id, CancellationToken.None)).Failure());
+    }
+
+    [Fact]
+    public async Task The_members_of_a_chat_are_found_as_let_in_for_the_participations()
+    {
+        await _world.As(_world.EmployeeA).Chats.OpenDirectAsync(_world.EmployeeB.Id, CancellationToken.None);
+        var evidence = _world.As(_world.EmployeeA).Get<IEnumerable<IParticipationEvidence>>().OfType<ChatParticipation>().Single();
+
+        var found = await evidence.FindAsync([_world.EmployeeB.Id, _world.EmployeeS.Id], CancellationToken.None);
+
+        Assert.Equal(new Dictionary<Guid, bool> { [_world.EmployeeB.Id] = true }, found);
     }
 
     [Fact]

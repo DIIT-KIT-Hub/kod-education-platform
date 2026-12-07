@@ -162,13 +162,15 @@ internal sealed class ImportUsersHandler(
                 continue;
             }
 
+            // The importer's own row would replace their own positions without the checks of the others (review R2-N03).
             if (user.Id == currentUser.Id)
             {
-                if (!plan.IsActive)
-                {
-                    errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T("Ви не можете заблокувати власний обліковий запис.")));
-                }
-
+                errors.Add(new ImportRowErrorDto(
+                    plan.Row,
+                    plan.Email,
+                    plan.IsActive
+                        ? Texts.T("Імпорт не змінює Ваш власний обліковий запис: змініть його посади в редакторі користувача.")
+                        : Texts.T("Ви не можете заблокувати власний обліковий запис.")));
                 continue;
             }
 

@@ -85,6 +85,13 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
         var own = (await _world.As(_world.Admin).SendAsync(new ImportUsersCommand(File("users.xlsx"), DryRun: false))).Ok();
         var refused = Assert.Single(own.Errors);
         Assert.Equal((2, "Ви не можете заблокувати власний обліковий запис."), (refused.Row, refused.Message));
+
+        // Nor does the import replace the importer's own positions.
+        _world.SheetRows = [Row(2, _world.Admin.Email!, "A") with { RoleCode = _world.Administrator.Code }];
+        var positions = _world.Db.StaffPositions.AsNoTracking().Count(p => p.UserId == _world.Admin.Id);
+        var mine = (await _world.As(_world.Admin).SendAsync(new ImportUsersCommand(File("users.xlsx"), DryRun: false))).Ok();
+        Assert.Equal((2, "Імпорт не змінює Ваш власний обліковий запис: змініть його посади в редакторі користувача."), (Assert.Single(mine.Errors).Row, Assert.Single(mine.Errors).Message));
+        Assert.Equal(positions, _world.Db.StaffPositions.AsNoTracking().Count(p => p.UserId == _world.Admin.Id));
     }
 
     [Fact]

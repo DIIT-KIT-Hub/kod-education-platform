@@ -234,6 +234,16 @@ public sealed partial class DatabaseInitializer(
     private static partial void LogMembershipsRepaired(ILogger logger, string code, int added, int removed);
 
     /// <summary>
+    /// Logs the participations of an organization that nothing was left of, and the admissions without grounds.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="code">The organization's code.</param>
+    /// <param name="removed">How many participations were removed.</param>
+    /// <param name="withdrawn">How many admissions were taken away.</param>
+    [LoggerMessage(Level = LogLevel.Information, Message = "Participations of organization {Code} settled: {Removed} removed, {Withdrawn} admissions taken away")]
+    private static partial void LogParticipationsSettled(ILogger logger, string code, int removed, int withdrawn);
+
+    /// <summary>
     /// Logs that demo data was created.
     /// </summary>
     /// <param name="logger">The logger.</param>
@@ -490,10 +500,21 @@ public sealed partial class DatabaseInitializer(
             .Select(static p => p.UserId)
             .Distinct()
             .ToListAsync(cancellationToken));
-        var (added, removed) = await scope.ServiceProvider.GetRequiredService<Memberships>().ReconcileAsync(id, positioned, cancellationToken);
-        if (added + removed > 0)
+        var (added, left) = await scope.ServiceProvider.GetRequiredService<Memberships>().ReconcileAsync(id, positioned, cancellationToken);
+        if (added + left.Count > 0)
         {
-            LogMembershipsRepaired(logger, organization.Code, added, removed);
+            LogMembershipsRepaired(logger, organization.Code, added, left.Count);
+        }
+
+        await Departures.AnnounceAsync(scopes, organization, left, timeProvider, cancellationToken);
+
+        var (gone, withdrawn) = await scope.ServiceProvider.GetRequiredService<Memberships>().SettleParticipationsAsync(
+            id,
+            people => scopes.RunAsync(organization, services => ParticipationEvidence.FindAsync(services, people, cancellationToken)),
+            cancellationToken);
+        if (gone + withdrawn > 0)
+        {
+            LogParticipationsSettled(logger, organization.Code, gone, withdrawn);
         }
 
         var people = await master.Memberships.Where(m => m.OrganizationId == id).Select(static m => m.UserId)

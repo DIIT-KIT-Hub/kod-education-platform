@@ -9,7 +9,7 @@
 - `ConnectionStrings:Database` — обліковий запис без суперкористувача; `CREATEDB` і `CREATEROLE` краще дати окремому `ConnectionStrings:Administration` (тоді сам застосунок їх не має); `pg_hba.conf` — лише `scram-sha-256` і лише з сервера застосунку (див. [ORGANIZATION-DATABASES.md](ORGANIZATION-DATABASES.md)). Бажано `ConnectionStrings:Logs` — окрема база для логу.
 - `DataProtection:CertificatePath` + `CertificatePassword` — PFX-сертифікат (без нього застосунок у Production не запуститься на жодній ОС). Сертифікат і майстер-база разом відкривають усе: зберігайте копію сертифіката окремо від копій бази.
 - `Authentication:Jwt:SigningKeyPath` (+ `SigningKeyPassword`) — PEM-ключ ES256, спільний для всіх серверів.
-- `Email:*` і `Email:SiteUrl` — публічна адреса https (не `localhost`); `Seed:AdminEmail` — справжня пошта першого адміністратора (не `.local`); `Seed:DemoData` вимкнено.
+- `Email:*` і `Email:SiteUrl` — публічна адреса https (не `localhost`); `Seed:AdminEmail` — справжня пошта першого адміністратора (не `.local`); `Seed:DemoData` вимкнено. `Signing:CheckRevocation` увімкнено, `Signing:AdditionalTrustAnchors` порожній (інакше старт зупиняється: лише ЦСК зі списку довіри, з перевіркою відкликання).
 - `AllowedHosts` — ім'я кабінету; `ReverseProxy:KnownProxies` / `KnownNetworks` — адреси reverse proxy.
 - `Signing:Iit:*` — бібліотека ІІТ для перевірки національних алгоритмів. Без неї підписи ДСТУ відхиляються, а
   `/health/ready` показує `Degraded`.

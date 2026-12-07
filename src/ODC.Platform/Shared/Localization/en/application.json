@@ -53,6 +53,7 @@
   "Користувач також обіймає посади в організаціях, якими Ви не керуєте. Особисті дані, e-mail, статус і безпеку такого облікового запису змінює адміністратор, що керує всіма його організаціями; Ви можете змінювати лише посади у своїх організаціях.": "The user also holds positions in organizations you don't manage. The personal data, email, status and security of such an account are changed by an administrator who manages all of its organizations; you can change only the positions in your organizations.",
   "Вкажіть коректну адресу електронної пошти.": "Enter a valid email address.",
   "Користувач із такою електронною поштою вже існує.": "A user with this email already exists.",
+  "Імпорт не змінює Ваш власний обліковий запис: змініть його посади в редакторі користувача.": "The import does not change your own account: change its positions in the user editor.",
   "Ви не можете заблокувати власний обліковий запис.": "You cannot block your own account.",
   "Файл імпорту не може бути більшим за 5 МБ.": "The import file cannot be larger than 5 MB.",
   "Підтримуються файли .xlsx та .csv.": ".xlsx and .csv files are supported.",

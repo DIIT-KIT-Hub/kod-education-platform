@@ -324,7 +324,7 @@ internal sealed class UserDirectory(
     public async Task<HashSet<string>> GetPermissionsEverywhereAsync(Guid id, CancellationToken cancellationToken)
     {
         var target = new HashSet<string>(await permissions.GetEffectivePermissionsAsync(id, cancellationToken), StringComparer.Ordinal);
-        target.UnionWith(await accountPermissions.GetUnionAsync(id, cancellationToken));
+        target.UnionWith(await accountPermissions.GetCompleteUnionAsync(id, cancellationToken));
         return target;
     }
 

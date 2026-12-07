@@ -34,7 +34,19 @@ try
     await app.Services.ValidateSettingsAsync();
     if (command is not null)
     {
-        return await OperatorCommands.RunAsync(app.Services, command, Console.Out, Console.Error, app.Lifetime.ApplicationStopping);
+        // The host is not started for a command, so Ctrl+C is not hooked by it: the first one cancels the command (its
+        // steps undo what they began: a restore puts the old database back), a second one ends the process (review R5-N08).
+        using var stop = new CancellationTokenSource();
+        Console.CancelKeyPress += (_, press) =>
+        {
+            if (!stop.IsCancellationRequested)
+            {
+                press.Cancel = true;
+                Console.Error.WriteLine("Stopping… (press Ctrl+C again to end at once)");
+                stop.Cancel();
+            }
+        };
+        return await OperatorCommands.RunAsync(app.Services, command, Console.Out, Console.Error, stop.Token);
     }
 
     await app.InitializeDatabaseAsync();

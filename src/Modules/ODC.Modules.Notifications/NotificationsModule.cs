@@ -1,5 +1,6 @@
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Services;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Modules;
 
 namespace ODC.Modules.Notifications;
@@ -26,6 +27,7 @@ public sealed class NotificationsModule : IModule
     {
         services.AddScoped<INotifier, Notifier>();
         services.AddScoped<NotificationInbox>();
+        services.AddScoped<IParticipationEvidence, NotificationParticipation>();
         services.AddSingleton<INotificationEvents, LiveNotificationEvents>();
     }
 }

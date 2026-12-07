@@ -267,7 +267,9 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
 
     /// <summary>
     /// Puts a restored database in place of the organization's one: the old one is renamed aside, the restored one takes
-    /// its name (on a failure the old one gets its name back) and only then is the old one dropped.
+    /// its name (on a failure the old one gets its name back) and only then is the old one dropped. A replacement that
+    /// was cut off between the two renames (the process ended) left the old one aside under its name: it gets the
+    /// organization's name back first, so a second restore never drops the only copy of the data (review R5-N08).
     /// </summary>
     /// <param name="organization">The organization (suspended: nobody works in it).</param>
     /// <param name="restored">The restored database.</param>
@@ -280,11 +282,18 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         var previous = database + PreviousSuffix;
         NpgsqlConnection.ClearAllPools();
         await using var connection = await OpenAsync(null, cancellationToken);
+        const string Exists = "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @name)";
+        if (!await ExecuteScalarAsync<bool>(connection, Exists, cancellationToken, ("name", database))
+            && await ExecuteScalarAsync<bool>(connection, Exists, cancellationToken, ("name", previous)))
+        {
+            await ExecuteAsync(connection, $"ALTER DATABASE {Quote(previous)} RENAME TO {Quote(database)}", cancellationToken);
+        }
+
         await ExecuteAsync(connection, $"DROP DATABASE IF EXISTS {Quote(previous)} WITH (FORCE)", cancellationToken);
         await ExecuteAsync(connection, "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN (@database, @restored)", cancellationToken, ("database", database), ("restored", restored));
 
         // The organization's database may be gone (the case a restore is for): the restored one just takes its name.
-        if (!await ExecuteScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @name)", cancellationToken, ("name", database)))
+        if (!await ExecuteScalarAsync<bool>(connection, Exists, cancellationToken, ("name", database)))
         {
             await ExecuteAsync(connection, $"ALTER DATABASE {Quote(restored)} RENAME TO {Quote(database)}", cancellationToken);
             return;

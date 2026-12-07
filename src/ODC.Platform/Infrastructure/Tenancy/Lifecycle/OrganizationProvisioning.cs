@@ -241,7 +241,8 @@ public sealed class OrganizationProvisioning(
             .Select(static p => p.UserId)
             .Distinct()
             .ToListAsync(cancellationToken));
-        await memberships.ReconcileAsync(id, positioned, cancellationToken);
+        var (_, left) = await memberships.ReconcileAsync(id, positioned, cancellationToken);
+        await Departures.AnnounceAsync(scopes, organization, left, timeProvider, cancellationToken);
 
         // Profiles changed while it was suspended were not copied there.
         var people = await master.Memberships.Where(m => m.OrganizationId == id).Select(static m => m.UserId)

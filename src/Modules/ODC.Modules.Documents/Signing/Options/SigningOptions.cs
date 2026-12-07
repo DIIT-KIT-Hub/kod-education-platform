@@ -31,13 +31,13 @@ public sealed class SigningOptions
 
     /// <summary>
     /// Gets or sets a value indicating whether the server asks the CAs (OCSP, CRL) whether a signer's certificate was
-    /// revoked: a certificate whose status cannot be learned is refused. Off only where the server reaches no CA.
+    /// revoked: a certificate whose status cannot be learned is refused. Off only in Development (SigningSettings).
     /// </summary>
     public bool CheckRevocation { get; set; } = true;
 
     /// <summary>
     /// Gets or sets CA certificates (PEM or DER files) trusted for signers' certificates besides the trust list: a
-    /// deployment's own test CA, never a production need.
+    /// deployment's own test CA, never a production need (refused outside Development: SigningSettings).
     /// </summary>
     public List<string> AdditionalTrustAnchors { get; set; } = [];
 

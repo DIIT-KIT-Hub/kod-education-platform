@@ -16,7 +16,19 @@ namespace ODC.Platform.Infrastructure.Tenancy.Authorization;
 public sealed class AccountPermissions(IServiceScopeFactory scopes, OrganizationRegistry registry, OrganizationScopes organizations) : IAccountPermissions
 {
     /// <inheritdoc />
-    public async Task<IReadOnlySet<string>> GetUnionAsync(Guid userId, CancellationToken cancellationToken)
+    public Task<IReadOnlySet<string>> GetUnionAsync(Guid userId, CancellationToken cancellationToken) => ReadAsync(userId, complete: false, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<IReadOnlySet<string>> GetCompleteUnionAsync(Guid userId, CancellationToken cancellationToken) => ReadAsync(userId, complete: true, cancellationToken);
+
+    /// <summary>
+    /// Reads the union of the permissions.
+    /// </summary>
+    /// <param name="userId">The account.</param>
+    /// <param name="complete">Whether an active organization that does not answer fails the read.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The permissions.</returns>
+    private async Task<IReadOnlySet<string>> ReadAsync(Guid userId, bool complete, CancellationToken cancellationToken)
     {
         List<Guid> mine;
         await using (var scope = scopes.CreateAsyncScope())
@@ -38,6 +50,10 @@ public sealed class AccountPermissions(IServiceScopeFactory scopes, Organization
                 cancellationToken) is (true, { } granted))
             {
                 union.UnionWith(granted);
+            }
+            else if (complete && organization.IsActive)
+            {
+                throw new OrganizationUnavailableException();
             }
         }
 

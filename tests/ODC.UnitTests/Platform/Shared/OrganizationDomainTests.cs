@@ -56,14 +56,14 @@ public sealed class OrganizationDomainTests
     }
 
     [Fact]
-    public void A_failed_creation_may_be_deleted_at_once()
+    public void A_creation_under_way_is_not_deleted_under_its_feet()
     {
         var organization = new Organization(Guid.CreateVersion7(), "ORG", "Організація", "odc_org_org");
         organization.BeginCreation(null, null, "files");
 
-        organization.BeginDeletion();
+        Assert.Throws<DomainException>(organization.BeginDeletion);
 
-        Assert.Equal(OrganizationState.Deleting, organization.State);
+        Assert.Equal(OrganizationState.Creating, organization.State);
         Assert.Throws<ArgumentException>(() => organization.BeginCreation(null, null, string.Empty));
     }
 

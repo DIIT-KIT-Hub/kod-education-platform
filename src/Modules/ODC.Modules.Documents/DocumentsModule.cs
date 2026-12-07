@@ -11,6 +11,7 @@ using ODC.Modules.Documents.Signing.Endpoints;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Modules.Organizations.Contracts.Services;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
 using ODC.Platform.Shared.Signatures;
@@ -45,6 +46,7 @@ public sealed class DocumentsModule : IModule
     public void AddServices(IServiceCollection services)
     {
         services.AddScoped<DocumentService>();
+        services.AddScoped<IParticipationEvidence, RouteParticipation>();
         services.AddScoped<IDocumentNumberGenerator, DocumentNumberGenerator>();
 
         // The relay: per person (else per client), so a page cannot flood the authorities through the server.
@@ -59,6 +61,7 @@ public sealed class DocumentsModule : IModule
         services.AddSingleton<ISignatureVerifier, DocumentSignatureVerifier>();
 
         services.AddOptions<SigningOptions>().BindConfiguration(SigningOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<IValidateOptions<SigningOptions>, SigningSettings>();
         services.AddHttpClient(EuSignProxyEndpoint.HttpClientName, static (sp, client) =>
             {
                 var seconds = sp.GetRequiredService<IOptions<SigningOptions>>().Value.ProxyTimeoutSeconds;

@@ -32,6 +32,8 @@ jobs:
       ODC_TEST_PG_TOOLS: /usr/lib/postgresql/18/bin
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
@@ -39,6 +41,9 @@ jobs:
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsSLo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          # The repository's signing key must be the one PGDG publishes (fingerprint B97B 0AFC … ACCC 4CF8).
+          fingerprint=$(gpg --show-keys --with-colons /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc | awk -F: '/^fpr:/ { print $10; exit }')
+          test "$fingerprint" = "B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8"
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
             | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
           sudo apt-get update -qq
@@ -82,6 +87,8 @@ jobs:
             TestResults/**/coverage.cobertura.xml
       - name: Vulnerable NuGet packages (direct and transitive)
         run: |
+          # A failure of the command itself (no restore, no feed) fails the step too, not only a vulnerable package.
+          set -euo pipefail
           dotnet list OrganizationalDocumentsCabinet.slnx package --vulnerable --include-transitive | tee vulnerable.txt
           ! grep -q "has the following vulnerable packages" vulnerable.txt
 
@@ -94,6 +101,8 @@ jobs:
         working-directory: src/ODC.Client
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 24
@@ -130,6 +139,8 @@ jobs:
       E2E_CONFIGURATION: Release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
@@ -160,8 +171,8 @@ jobs:
     name: CodeQL
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # No security-events: the results are not uploaded to code scanning (upload: never, below).
     permissions:
-      security-events: write
       actions: read
       contents: read
     strategy:
@@ -169,6 +180,8 @@ jobs:
         language: [csharp, javascript-typescript]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         if: matrix.language == 'csharp'
         with:

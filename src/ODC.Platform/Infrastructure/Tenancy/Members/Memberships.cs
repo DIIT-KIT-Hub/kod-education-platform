@@ -100,8 +100,9 @@ public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeP
     /// <param name="organizationId">The organization.</param>
     /// <param name="positioned">The people who hold a position there.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The number of memberships added and removed.</returns>
-    public async Task<(int Added, int Removed)> ReconcileAsync(Guid organizationId, IReadOnlyCollection<Guid> positioned, CancellationToken cancellationToken)
+    /// <returns>How many memberships were added, and the people whose membership ended (to be announced:
+    /// <see cref="Departures"/>).</returns>
+    public async Task<(int Added, IReadOnlyList<Guid> Left)> ReconcileAsync(Guid organizationId, IReadOnlyCollection<Guid> positioned, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(positioned);
         var members = await master.Memberships.AsNoTracking().Where(m => m.OrganizationId == organizationId).Select(static m => m.UserId).ToListAsync(cancellationToken);
@@ -110,11 +111,11 @@ public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeP
         var removed = members.Where(id => !holding.Contains(id)).ToList();
         if (added.Count == 0 && removed.Count == 0)
         {
-            return (0, 0);
+            return (0, []);
         }
 
         var left = await SyncAsync(organizationId, [.. added.Select(static id => (id, true)), .. removed.Select(static id => (id, false))], cancellationToken);
-        return (added.Count, left.Count);
+        return (added.Count, left);
     }
 
     /// <summary>
@@ -167,6 +168,55 @@ public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeP
                 Forget<Participation>();
             }
         }
+    }
+
+    /// <summary>
+    /// Brings the participations of an organization in line with what its database still holds of the people (at every
+    /// start): a participation nothing is left of goes (a guest taken off every route and out of every chat, whose
+    /// notifications are gone), and an admission whose grounds are gone becomes a reader's record when the person still
+    /// reads or discusses its news. A person admitted again while this ran (another server serving requests) is
+    /// admitted again at once: the evidence of the removed people is read once more after the save.
+    /// </summary>
+    /// <param name="organizationId">The organization.</param>
+    /// <param name="evidence">Reads, in the organization, which of the people are still found there and whether they were
+    /// let in (<see cref="IParticipationEvidence"/>).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The number of participations removed and of admissions taken away.</returns>
+    public async Task<(int Removed, int Demoted)> SettleParticipationsAsync(
+        Guid organizationId,
+        Func<IReadOnlyCollection<Guid>, Task<IReadOnlyDictionary<Guid, bool>>> evidence,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(evidence);
+        var participations = await master.Participations.Where(p => p.OrganizationId == organizationId).ToListAsync(cancellationToken);
+        if (participations.Count == 0)
+        {
+            return (0, 0);
+        }
+
+        var found = await evidence([.. participations.Select(static p => p.UserId)]);
+        var removed = participations.Where(p => !found.ContainsKey(p.UserId)).ToList();
+        var demoted = participations.Where(p => p.Admitted && found.TryGetValue(p.UserId, out var admitted) && !admitted).ToList();
+        if (removed.Count == 0 && demoted.Count == 0)
+        {
+            return (0, 0);
+        }
+
+        master.Participations.RemoveRange(removed);
+        foreach (var participation in demoted)
+        {
+            participation.Withdraw();
+        }
+
+        await master.SaveChangesAsync(cancellationToken);
+        cache.Changed();
+
+        var again = await evidence([.. removed.Concat(demoted).Select(static p => p.UserId)]);
+        var admittedAgain = again.Where(static e => e.Value).Select(static e => e.Key).ToList();
+        var readersAgain = again.Where(e => !e.Value && removed.Any(p => p.UserId == e.Key)).Select(static e => e.Key).ToList();
+        await ParticipateAsync(organizationId, admittedAgain, admitted: true, cancellationToken);
+        await ParticipateAsync(organizationId, readersAgain, admitted: false, cancellationToken);
+        return (removed.Count, demoted.Count);
     }
 
     /// <summary>

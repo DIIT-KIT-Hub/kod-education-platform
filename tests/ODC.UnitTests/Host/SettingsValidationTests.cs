@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using ODC.Modules.Documents.Signing.Options;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
@@ -60,6 +61,19 @@ public sealed class SettingsValidationTests
         Assert.True(validator.Validate(null, new SessionLifetimeOptions()).Succeeded);
         Assert.False(validator.Validate(null, new SessionLifetimeOptions { IdleTimeout = TimeSpan.Zero }).Succeeded);
         Assert.False(validator.Validate(null, new SessionLifetimeOptions { IdleTimeout = TimeSpan.FromHours(2), AbsoluteLifetime = TimeSpan.FromHours(1) }).Succeeded);
+    }
+
+    [Fact]
+    public void Outside_development_revocation_is_checked_and_no_ca_is_trusted_besides_the_trust_list()
+    {
+        var production = new SigningSettings(Host("Production"));
+        var development = new SigningSettings(Host("Development"));
+        var loose = new SigningOptions { CheckRevocation = false, AdditionalTrustAnchors = ["test-ca.pem"] };
+
+        Assert.True(production.Validate(null, new SigningOptions { AdditionalTrustAnchors = [" "] }).Succeeded);
+        Assert.True(development.Validate(null, loose).Succeeded);
+        Assert.Contains("Signing:CheckRevocation", production.Validate(null, new SigningOptions { CheckRevocation = false }).FailureMessage, StringComparison.Ordinal);
+        Assert.Contains("Signing:AdditionalTrustAnchors", production.Validate(null, new SigningOptions { AdditionalTrustAnchors = ["test-ca.pem"] }).FailureMessage, StringComparison.Ordinal);
     }
 
     [Fact]
