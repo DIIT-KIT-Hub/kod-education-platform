@@ -13,13 +13,15 @@ namespace ODC.Platform.Infrastructure.Outbox;
 /// those of the tracked entities and, for the organization's database (the master one when the request has no
 /// organization), those a slice raised through <see cref="DomainEvents"/>. Only a save that succeeded hands its messages to
 /// <see cref="OutboxLedger"/>, which the request delivers once it succeeded: the messages of a failed save stay in the
-/// context and count only if a later save (a retry of the slice) writes them.
+/// context and count only if a later save (a retry of the slice) writes them. A save that wrote messages tells
+/// <see cref="OutboxSchedule"/> when they become the dispatcher's.
 /// </summary>
 /// <param name="domainEvents">The events the request's slices raised.</param>
 /// <param name="ledger">The messages the request wrote.</param>
 /// <param name="organization">The request's organization.</param>
 /// <param name="time">The clock.</param>
-internal sealed class OutboxInterceptor(DomainEvents domainEvents, OutboxLedger ledger, OrganizationContext organization, TimeProvider time) : SaveChangesInterceptor
+/// <param name="schedule">When each database's outbox may have a message due.</param>
+internal sealed class OutboxInterceptor(DomainEvents domainEvents, OutboxLedger ledger, OrganizationContext organization, TimeProvider time, OutboxSchedule schedule) : SaveChangesInterceptor
 {
     /// <summary>
     /// The messages added to a save that has not succeeded yet.
@@ -68,6 +70,7 @@ internal sealed class OutboxInterceptor(DomainEvents domainEvents, OutboxLedger 
         {
             ledger.Add(written.Database, written.Message, written.Event);
             _pending.Remove(written);
+            schedule.Expect(written.Database is OrganizationDbContext ? organization.Require().Id : OutboxSchedule.Master, written.Message.NextAttemptAt);
         }
     }
 
@@ -89,7 +92,7 @@ internal sealed class OutboxInterceptor(DomainEvents domainEvents, OutboxLedger 
         }
 
         var now = time.GetUtcNow();
-        foreach (var integrationEvent in events)
+        foreach (var integrationEvent in IntegrationEventOrder.Sort(events))
         {
             var message = IntegrationEvents.ToMessage(integrationEvent, now);
             context.Add(message);

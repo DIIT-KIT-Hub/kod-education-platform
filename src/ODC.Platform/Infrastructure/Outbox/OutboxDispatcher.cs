@@ -2,24 +2,30 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
+using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.SharedKernel.Events;
 
 namespace ODC.Platform.Infrastructure.Outbox;
 
 /// <summary>
-/// Delivers the outbox messages no request delivered (the process stopped after the save, a handler failed): every
-/// <see cref="Period"/> the due messages of the master database and of every ready organization's database, each in a
-/// scope of its own (an organization's in a scope with the organization entered). Several servers take turns per
-/// database through a PostgreSQL advisory lock. Removes processed messages and inbox rows after
-/// <see cref="KeepProcessed"/> and dead messages after <see cref="KeepDead"/> (at most every <see cref="CleanupPeriod"/>
-/// per database); <see cref="OutboxStatus"/> keeps the counts for the health check. A quiet database costs four
-/// statements a round: the lock, the due messages, the counts and the unlock.
+/// Delivers the outbox messages no request delivered (the process stopped after the save, a handler failed). Every
+/// <see cref="Period"/> it visits only the databases <see cref="OutboxSchedule"/> expects a due message in (a save of
+/// this server wrote messages a minute ago, a delivery failed and planned its next attempt, a visit found a later
+/// message); every <see cref="SweepPeriod"/> it sweeps the master database and every ready organization's database with
+/// one indexed read each (the waiting and the dead messages, the next due one) and visits those with a due message — so
+/// it learns of what other servers or an earlier process left, keeps the health check's counts and removes old rows.
+/// A visit takes the database's PostgreSQL advisory lock (several servers take turns), delivers at most
+/// <see cref="BatchSize"/> messages in a scope of the database's organization and leaves the time of the next waiting
+/// message. A quiet database costs one statement a minute; a busy one, a visit when something is due.
+/// Processed messages and inbox rows go after <see cref="KeepProcessed"/>, dead messages after <see cref="KeepDead"/>
+/// (at most every <see cref="CleanupPeriod"/> per database).
 /// </summary>
 /// <param name="scopeFactory">Creates the scopes of the rounds.</param>
 /// <param name="registry">The registry of organizations.</param>
 /// <param name="schema">Tells which organizations are ready.</param>
 /// <param name="scopes">Runs work in an organization.</param>
-/// <param name="status">The counts of the last round.</param>
+/// <param name="status">The counts of the last sweep.</param>
+/// <param name="schedule">When each database may have a message due.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class OutboxDispatcher(
@@ -28,11 +34,12 @@ internal sealed partial class OutboxDispatcher(
     OrganizationSchema schema,
     OrganizationScopes scopes,
     OutboxStatus status,
+    OutboxSchedule schedule,
     TimeProvider time,
     ILogger<OutboxDispatcher> logger) : BackgroundService
 {
     /// <summary>
-    /// The most messages of one database delivered in a round.
+    /// The most messages of one database delivered in a visit.
     /// </summary>
     public const int BatchSize = 100;
 
@@ -44,7 +51,12 @@ internal sealed partial class OutboxDispatcher(
     /// <summary>
     /// The pause between rounds.
     /// </summary>
-    private static readonly TimeSpan Period = TimeSpan.FromSeconds(5);
+    internal static readonly TimeSpan Period = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// How often every database is read (what other servers left, the counts of the health check).
+    /// </summary>
+    internal static readonly TimeSpan SweepPeriod = TimeSpan.FromMinutes(1);
 
     /// <summary>
     /// How long processed messages and inbox rows are kept.
@@ -62,34 +74,55 @@ internal sealed partial class OutboxDispatcher(
     private static readonly TimeSpan CleanupPeriod = TimeSpan.FromHours(1);
 
     /// <summary>
-    /// When the old rows of each database were last removed (by database name).
+    /// When the old rows of each database were last removed (by database key).
     /// </summary>
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> _cleaned = new(StringComparer.Ordinal);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, DateTimeOffset> _cleaned = new();
 
     /// <summary>
-    /// Runs one round over the master database and every ready organization's database.
+    /// When the next sweep is due (the first round sweeps).
+    /// </summary>
+    private DateTimeOffset _nextSweep = DateTimeOffset.MinValue;
+
+    /// <summary>
+    /// Runs one round: a sweep when it is due, else a visit of the databases the schedule expects a message in.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The messages delivered.</returns>
     public async Task<int> RunOnceAsync(CancellationToken cancellationToken)
     {
-        RoundCounts total = default;
-        try
+        var now = time.GetUtcNow();
+        var sweep = now >= _nextSweep;
+        if (sweep)
         {
-            await using var scope = scopeFactory.CreateAsyncScope();
-            total += await DispatchRoundAsync(scope.ServiceProvider, scope.ServiceProvider.GetRequiredService<MasterDbContext>(), cancellationToken);
+            _nextSweep = now + SweepPeriod;
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+
+        RoundCounts total = default;
+        if (sweep || schedule.TakeDue(OutboxSchedule.Master, now))
         {
-            // The master's round failing never keeps the organizations' messages back.
-            LogMasterFailed(logger, exception);
+            try
+            {
+                await using var scope = scopeFactory.CreateAsyncScope();
+                total += await DispatchRoundAsync(scope.ServiceProvider, scope.ServiceProvider.GetRequiredService<MasterDbContext>(), null, sweep, cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // The master's round failing never keeps the organizations' messages back.
+                LogMasterFailed(logger, exception);
+                schedule.Expect(OutboxSchedule.Master, now + Period);
+            }
         }
 
         foreach (var organization in (await registry.GetAllAsync(cancellationToken)).Where(schema.IsReady))
         {
+            if (!sweep && !schedule.TakeDue(organization.Id, now))
+            {
+                continue;
+            }
+
             try
             {
-                await scopes.RunAsync(organization, async services => total += await DispatchRoundAsync(services, services.GetRequiredService<OrganizationDbContext>(), cancellationToken));
+                await scopes.RunAsync(organization, async services => total += await DispatchRoundAsync(services, services.GetRequiredService<OrganizationDbContext>(), organization, sweep, cancellationToken));
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -97,66 +130,58 @@ internal sealed partial class OutboxDispatcher(
             }
         }
 
-        status.Record(total.Pending, total.Dead);
+        if (sweep)
+        {
+            status.Record(total.Pending, total.Dead);
+        }
+
         return total.Processed;
     }
 
     /// <summary>
-    /// Runs one round over one database: delivers its due messages and removes the old ones.
+    /// Runs one round over one database: in a sweep, reads its counts and visits it only when a message is due; else
+    /// visits it. A visit delivers the due messages under the advisory lock and schedules the next waiting one.
     /// </summary>
     /// <param name="services">The scope's services.</param>
     /// <param name="database">The database.</param>
+    /// <param name="here">Its organization, or <see langword="null"/> for the master database.</param>
+    /// <param name="sweep">Whether this is a sweep (reads the counts, removes old rows when due).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The counts of the database.</returns>
-    internal async Task<RoundCounts> DispatchRoundAsync(IServiceProvider services, DbContext database, CancellationToken cancellationToken)
+    /// <returns>The counts of the database (the waiting and dead ones only in a sweep).</returns>
+    internal async Task<RoundCounts> DispatchRoundAsync(IServiceProvider services, DbContext database, Organization? here, bool sweep, CancellationToken cancellationToken)
     {
-        await database.Database.OpenConnectionAsync(cancellationToken);
-        if (!await database.Database.SqlQuery<bool>($"SELECT pg_try_advisory_lock({LockKey}) AS \"Value\"").SingleAsync(cancellationToken))
+        var key = here?.Id ?? OutboxSchedule.Master;
+        var now = time.GetUtcNow();
+        if (sweep)
         {
-            // Another server delivers this database's messages now.
-            await database.Database.CloseConnectionAsync();
-            return default;
-        }
-
-        try
-        {
-            var now = time.GetUtcNow();
-            var due = await database.Set<OutboxMessage>()
-                .Where(m => m.ProcessedAt == null && m.DeadAt == null && m.NextAttemptAt <= now)
-                .OrderBy(static m => m.OccurredAt)
-                .ThenBy(static m => m.Id)
-                .Take(BatchSize)
-                .ToListAsync(cancellationToken);
-            var processed = due.Count == 0 ? 0 : await services.GetRequiredService<OutboxDelivery>().ProcessAsync(database, [.. due.Select(static m => (m, (IIntegrationEvent?)null))], cancellationToken);
-            var name = database.Database.GetDbConnection().Database;
-            if (!_cleaned.TryGetValue(name, out var cleaned) || now - cleaned >= CleanupPeriod)
+            await CleanUpAsync(database, key, now, cancellationToken);
+            var probe = await ProbeAsync(database, cancellationToken);
+            if (probe.NextDue is not { } next || next > now)
             {
-                var processedBefore = now - KeepProcessed;
-                var deadBefore = now - KeepDead;
-                await database.Set<OutboxMessage>().Where(m => (m.ProcessedAt != null && m.ProcessedAt < processedBefore) || (m.DeadAt != null && m.DeadAt < deadBefore)).ExecuteDeleteAsync(cancellationToken);
-                await database.Set<InboxMessage>().Where(i => i.ProcessedAt < processedBefore).ExecuteDeleteAsync(cancellationToken);
-                _cleaned[name] = now;
-            }
+                if (probe.NextDue is { } later)
+                {
+                    schedule.Expect(key, later);
+                }
 
-            // Both counts in one query (no row when the outbox is empty).
-            var counts = await database.Set<OutboxMessage>()
-                .GroupBy(static m => 1)
-                .Select(static g => new { Pending = g.LongCount(static m => m.ProcessedAt == null && m.DeadAt == null), Dead = g.LongCount(static m => m.DeadAt != null) })
-                .SingleOrDefaultAsync(cancellationToken);
-            return new RoundCounts(processed, counts?.Pending ?? 0, counts?.Dead ?? 0);
+                return new RoundCounts(0, probe.Pending, probe.Dead);
+            }
         }
-        finally
+
+        var processed = await VisitAsync(services, database, here, key, cancellationToken);
+        if (!sweep)
         {
-            await database.Database.ExecuteSqlAsync($"SELECT pg_advisory_unlock({LockKey})", CancellationToken.None);
-            await database.Database.CloseConnectionAsync();
+            return new RoundCounts(processed ?? 0, 0, 0);
         }
+
+        var after = await ProbeAsync(database, cancellationToken);
+        return new RoundCounts(processed ?? 0, after.Pending, after.Dead);
     }
 
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(Period, time);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        do
         {
             try
             {
@@ -167,7 +192,21 @@ internal sealed partial class OutboxDispatcher(
                 LogFailed(logger, exception);
             }
         }
+        while (await timer.WaitForNextTickAsync(stoppingToken));
     }
+
+    /// <summary>
+    /// Reads the outbox of a database with its indexes: the waiting messages, the dead ones and when the next is due.
+    /// </summary>
+    /// <param name="database">The database.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The counts and the next due moment.</returns>
+    private static async Task<Probe> ProbeAsync(DbContext database, CancellationToken cancellationToken) =>
+        await database.Database.SqlQuery<Probe>($"""
+            SELECT (SELECT count(*) FROM outbox_messages WHERE processed_at IS NULL AND dead_at IS NULL) AS pending,
+                   (SELECT count(*) FROM outbox_messages WHERE dead_at IS NOT NULL) AS dead,
+                   (SELECT min(next_attempt_at) FROM outbox_messages WHERE processed_at IS NULL AND dead_at IS NULL) AS next_due
+            """).SingleAsync(cancellationToken);
 
     /// <summary>
     /// Logs a round that failed.
@@ -195,6 +234,76 @@ internal sealed partial class OutboxDispatcher(
     private static partial void LogOrganizationFailed(ILogger logger, string code, Exception exception);
 
     /// <summary>
+    /// Delivers the due messages of a database under its advisory lock and schedules the next waiting one.
+    /// </summary>
+    /// <param name="services">The scope's services.</param>
+    /// <param name="database">The database (the bookkeeping context: it holds only the outbox and the inbox).</param>
+    /// <param name="here">Its organization, or none.</param>
+    /// <param name="key">Its key in the schedule.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The messages delivered, or <see langword="null"/> when another server holds the lock.</returns>
+    private async Task<int?> VisitAsync(IServiceProvider services, DbContext database, Organization? here, Guid key, CancellationToken cancellationToken)
+    {
+        await database.Database.OpenConnectionAsync(cancellationToken);
+        if (!await database.Database.SqlQuery<bool>($"SELECT pg_try_advisory_lock({LockKey}) AS \"Value\"").SingleAsync(cancellationToken))
+        {
+            // Another server delivers this database's messages now; look again in a moment.
+            await database.Database.CloseConnectionAsync();
+            schedule.Expect(key, time.GetUtcNow() + Period);
+            return null;
+        }
+
+        try
+        {
+            var now = time.GetUtcNow();
+            var due = await database.Set<OutboxMessage>()
+                .Where(m => m.ProcessedAt == null && m.DeadAt == null && m.NextAttemptAt <= now)
+                .OrderBy(static m => m.OccurredAt)
+                .ThenBy(static m => m.Id)
+                .Take(BatchSize)
+                .ToListAsync(cancellationToken);
+            var processed = due.Count == 0 ? 0 : await services.GetRequiredService<OutboxDelivery>().ProcessAsync(database, here, [.. due.Select(static m => (m, (IIntegrationEvent?)null))], cancellationToken);
+            var next = await database.Set<OutboxMessage>()
+                .Where(static m => m.ProcessedAt == null && m.DeadAt == null)
+                .MinAsync(static m => (DateTimeOffset?)m.NextAttemptAt, cancellationToken);
+            if (next is { } at)
+            {
+                schedule.Expect(key, at);
+            }
+
+            return processed;
+        }
+        finally
+        {
+            await database.Database.ExecuteSqlAsync($"SELECT pg_advisory_unlock({LockKey})", CancellationToken.None);
+            await database.Database.CloseConnectionAsync();
+        }
+    }
+
+    /// <summary>
+    /// Removes the old processed and dead messages and inbox rows of a database (at most once per
+    /// <see cref="CleanupPeriod"/>).
+    /// </summary>
+    /// <param name="database">The database.</param>
+    /// <param name="key">Its key.</param>
+    /// <param name="now">The current moment.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task CleanUpAsync(DbContext database, Guid key, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (_cleaned.TryGetValue(key, out var cleaned) && now - cleaned < CleanupPeriod)
+        {
+            return;
+        }
+
+        var processedBefore = now - KeepProcessed;
+        var deadBefore = now - KeepDead;
+        await database.Set<OutboxMessage>().Where(m => (m.ProcessedAt != null && m.ProcessedAt < processedBefore) || (m.DeadAt != null && m.DeadAt < deadBefore)).ExecuteDeleteAsync(cancellationToken);
+        await database.Set<InboxMessage>().Where(i => i.ProcessedAt < processedBefore).ExecuteDeleteAsync(cancellationToken);
+        _cleaned[key] = now;
+    }
+
+    /// <summary>
     /// The counts of a round.
     /// </summary>
     /// <param name="Processed">The messages delivered.</param>
@@ -211,4 +320,12 @@ internal sealed partial class OutboxDispatcher(
         public static RoundCounts operator +(RoundCounts left, RoundCounts right)
             => new(left.Processed + right.Processed, left.Pending + right.Pending, left.Dead + right.Dead);
     }
+
+    /// <summary>
+    /// What the read of a database's outbox found.
+    /// </summary>
+    /// <param name="Pending">The waiting messages.</param>
+    /// <param name="Dead">The dead messages.</param>
+    /// <param name="NextDue">When the next waiting message is due, if any.</param>
+    private sealed record Probe(long Pending, long Dead, DateTimeOffset? NextDue);
 }

@@ -93,6 +93,7 @@ public static class DependencyInjection
             services.AddScoped<DeliveredMessage>();
             services.AddScoped<IIntegrationEventOutbox>(static provider => provider.GetRequiredService<OutboxDelivery>());
             services.AddSingleton<OutboxStatus>();
+            services.AddSingleton<OutboxSchedule>();
             services.AddHostedService<OutboxDispatcher>();
             services.AddScoped(static provider =>
             {

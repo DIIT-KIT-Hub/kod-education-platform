@@ -35,9 +35,19 @@ public static class MessagingServiceCollectionExtensions
             services.AddScoped<DomainEventDispatcher>();
             services.TryAddScoped<IIntegrationEventOutbox, InProcessOutbox>();
 
+            // One catalog per container, however often assemblies are added: the outbox creates each reaction by its
+            // class, in a scope of its own.
+            if (services.FirstOrDefault(static d => d.ServiceType == typeof(EventHandlerCatalog))?.ImplementationInstance is not EventHandlerCatalog catalog)
+            {
+                catalog = new EventHandlerCatalog();
+                services.AddSingleton(catalog);
+            }
+
             foreach (var (handler, contract) in assemblies.SelectMany(FindEventHandlers))
             {
                 services.AddScoped(contract, handler);
+                services.TryAddScoped(handler);
+                catalog.Add(contract, handler);
             }
 
             foreach (var (handler, contract) in assemblies.SelectMany(FindHandlers))

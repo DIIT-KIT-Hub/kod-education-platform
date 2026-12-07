@@ -12,4 +12,10 @@ public sealed class IntegrationEventAttribute(string name) : Attribute
     /// Gets the name.
     /// </summary>
     public string Name { get; } = name;
+
+    /// <summary>
+    /// Gets a value indicating whether the event goes before the other events of its change: the reactions to the same
+    /// change may need its effect (the people a change admitted are known as guests before they are notified of it).
+    /// </summary>
+    public bool First { get; init; }
 }

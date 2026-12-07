@@ -36,6 +36,12 @@ internal sealed class PendingAudit
     public bool HasEntries => _entries.Count > 0;
 
     /// <summary>
+    /// Gets a value indicating whether the scope is a reaction to an integration event: its entries name no person
+    /// (the system acted) and no address.
+    /// </summary>
+    public bool IsReaction { get; private set; }
+
+    /// <summary>
     /// Adds an entry.
     /// </summary>
     /// <param name="entry">The entry.</param>
@@ -79,6 +85,18 @@ internal sealed class PendingAudit
     {
         Command = command;
         Written = null;
+        IsReaction = false;
+    }
+
+    /// <summary>
+    /// Starts the audit scope of a reaction to an integration event (its scope of its own, as the system): every save
+    /// that changes data is audited like a command's, without a person and naming the event and the reaction.
+    /// </summary>
+    /// <param name="reaction">The event's name and the reaction's class.</param>
+    public void BeginReaction(string reaction)
+    {
+        Begin(reaction);
+        IsReaction = true;
     }
 
     /// <summary>
@@ -88,6 +106,7 @@ internal sealed class PendingAudit
     {
         Command = null;
         Written = null;
+        IsReaction = false;
     }
 
     /// <summary>

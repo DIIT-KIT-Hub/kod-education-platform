@@ -18,8 +18,10 @@ internal sealed class OutboxConfiguration : IEntityTypeConfiguration<OutboxMessa
         builder.Property(static m => m.Error).HasMaxLength(OutboxMessage.MaxErrorLength);
 
         // The dispatcher takes the due messages that are neither processed nor dead, oldest first.
+        // The dispatcher's sweep counts the waiting and the dead ones with them; the cleanup removes by both moments.
         builder.HasIndex(static m => m.NextAttemptAt).HasFilter("processed_at IS NULL AND dead_at IS NULL");
         builder.HasIndex(static m => m.ProcessedAt);
+        builder.HasIndex(static m => m.DeadAt).HasFilter("dead_at IS NOT NULL");
     }
 
     /// <inheritdoc />

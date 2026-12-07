@@ -24,12 +24,12 @@ internal sealed class AuditLogger(MasterDbContext master, PendingAudit pending, 
             new AuditEntry(
                 timeProvider.GetUtcNow(),
                 action,
-                currentUser.Id,
-                currentUser.DisplayName,
+                pending.IsReaction ? null : currentUser.Id,
+                pending.IsReaction ? null : currentUser.DisplayName,
                 entityType,
                 entityId,
                 details,
-                currentUser.IpAddress),
+                pending.IsReaction ? null : currentUser.IpAddress),
             trail);
 
     /// <inheritdoc />
