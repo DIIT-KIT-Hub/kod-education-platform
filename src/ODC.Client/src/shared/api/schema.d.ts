@@ -4946,7 +4946,7 @@ export interface components {
          * @description Why a signature of a document no longer counts.
          * @enum {unknown}
          */
-        AnnulmentReason: "FileReplaced" | "RouteChanged";
+        AnnulmentReason: "FileReplaced" | "RouteChanged" | "FormatChanged";
         /**
          * @description Functional module of the cabinet. A module is visible to a user when the user has at least one of its permissions.
          * @enum {unknown}
@@ -5367,6 +5367,10 @@ export interface components {
             organizationUnitId: string;
             /** @description Gets or sets the signing order. */
             signingMode?: components["schemas"]["SigningMode"];
+            signatureFormat?: null | components["schemas"]["SignatureFormat"];
+            signaturePackaging?: null | components["schemas"]["SignaturePackaging"];
+            /** @description Gets or sets the signature level (none: B-LT). */
+            signatureLevel?: null | string;
             /** @description Gets or sets the signers in signing order. */
             signerIds?: string[];
             /** @description Gets or sets a value indicating whether to send the document for signing immediately. */
@@ -5486,6 +5490,8 @@ export interface components {
             status: components["schemas"]["DocumentStatus"];
             /** @description The signing order. */
             signingMode: components["schemas"]["SigningMode"];
+            /** @description The signature every signer makes. */
+            signature: components["schemas"]["SignatureProfileDto"];
             /** @description The author. */
             author: components["schemas"]["UserRefDto"];
             /** @description The unit. */
@@ -5543,6 +5549,8 @@ export interface components {
             unit: components["schemas"]["UnitOptionDto"];
             /** @description The signing order. */
             signingMode: components["schemas"]["SigningMode"];
+            /** @description The signature every signer makes. */
+            signature: components["schemas"]["SignatureProfileDto"];
             /** @description The signers in signing order. */
             signers: components["schemas"]["UserLookupItemDto"][];
             /** @description The current file. */
@@ -6994,6 +7002,15 @@ export interface components {
          * @enum {unknown}
          */
         SignaturePackaging: "Detached" | "Enveloped";
+        /** @description The signature every signer of a route makes, as the author chose it. */
+        SignatureProfileDto: {
+            /** @description The signature format. */
+            format: components["schemas"]["SignatureFormat"];
+            /** @description The packaging (a choice of CAdES only; the other formats envelop the data). */
+            packaging: components["schemas"]["SignaturePackaging"];
+            /** @description The signature level (B-B, B-T, B-LT or B-LTA). */
+            level: string;
+        };
         /** @description Multipart form of `POST /api/v1/documents/{id}/signatures`: a signature created in the browser by the IIT library. */
         SignatureUploadFormDto: {
             /** @description Gets or sets the signature format. */
@@ -7138,8 +7155,8 @@ export interface components {
             baseSignatureId: null | string;
             /** @description The SHA-256 of that signature's file, checked by the browser before signing. */
             baseSha256: null | string;
-            format: null | components["schemas"]["SignatureFormat"];
-            packaging: null | components["schemas"]["SignaturePackaging"];
+            /** @description The signature the route asks for: the author's format, packaging and level. */
+            profile: components["schemas"]["SignatureProfileDto"];
             /**
              * Format: int32
              * @description The number of signatures the base file must already hold.
@@ -7636,6 +7653,10 @@ export interface components {
             organizationUnitId: string;
             /** @description Gets or sets the signing order. */
             signingMode?: components["schemas"]["SigningMode"];
+            signatureFormat?: null | components["schemas"]["SignatureFormat"];
+            signaturePackaging?: null | components["schemas"]["SignaturePackaging"];
+            /** @description Gets or sets the signature level (none: kept). */
+            signatureLevel?: null | string;
             /** @description Gets or sets the signers in signing order. */
             signerIds?: string[];
             /** @description Gets or sets a value indicating whether to send the document for signing after saving. */
@@ -7718,7 +7739,10 @@ export interface components {
             grantedPermissions: string[];
             /** @description Individually denied permissions (applied only for role administrators). */
             deniedPermissions: string[];
-            /** @description The registration number of the taxpayer's account card (РНОКПП, ten digits): once entered, the person signs only with a certificate that carries it. Empty removes it. */
+            /**
+             * @description The registration number of the taxpayer's account card (РНОКПП, ten digits): once entered, the person signs only with a
+             *     certificate that carries it. Empty removes it.
+             */
             taxNumber?: null | string;
         };
         /** @description The identifier of a created user. */
@@ -7974,6 +7998,7 @@ export type SendChatMessageFormDto = components['schemas']['SendChatMessageFormD
 export type SignatureCheck = components['schemas']['SignatureCheck'];
 export type SignatureFormat = components['schemas']['SignatureFormat'];
 export type SignaturePackaging = components['schemas']['SignaturePackaging'];
+export type SignatureProfileDto = components['schemas']['SignatureProfileDto'];
 export type SignatureUploadFormDto = components['schemas']['SignatureUploadFormDto'];
 export type SignedFileDto = components['schemas']['SignedFileDto'];
 export type SignedFileFormDto = components['schemas']['SignedFileFormDto'];

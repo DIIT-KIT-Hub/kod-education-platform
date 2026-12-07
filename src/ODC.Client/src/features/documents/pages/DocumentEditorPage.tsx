@@ -22,9 +22,11 @@ import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
-import type { DocumentEditModelDto, DocumentKind, UnitOptionDto, UserLookupItemDto } from "@/shared/api/schema";
+import type { DocumentEditModelDto, DocumentKind, SignatureProfileDto, UnitOptionDto, UserLookupItemDto } from "@/shared/api/schema";
 import { documentKindNames, signingModeNames } from "@/shared/i18n/display";
 import { formatFileSize } from "@/shared/i18n/format";
+import type { SignFormat, SignLevel, SignPackaging } from "@/shared/signing/client";
+import { asLevel, formats, levels, packagings, routeFormats } from "@/shared/signing/formats";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Avatar } from "@/shared/ui/Avatar";
@@ -122,7 +124,12 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
     const [signers, setSigners] = useState<readonly UserLookupItemDto[]>(existing?.signers ?? []);
     const [term, setTerm] = useState("");
     const [submitting, setSubmitting] = useState<"submit" | "draft" | null>(null);
+    // The signature of the route: a PDF is signed as a PDF (PAdES) unless the author chooses otherwise.
+    const [chosenFormat, setFormat] = useState<SignFormat | null>(existing?.signature.format ?? null);
+    const [packaging, setPackaging] = useState<SignPackaging>(existing?.signature.packaging ?? "Enveloped");
+    const [level, setLevel] = useState<SignLevel>(asLevel(existing?.signature.level ?? "B-LT"));
     const suggestions = useQuery(signerSearchQuery(term));
+    const candidates = suggestions.data?.filter((user) => !signers.some((signer) => signer.id === user.id));
 
     // A unit the author no longer belongs to stays available for the document that already has it.
     const unitOptions = existing && !units.some((unit) => unit.id === existing.unit.id) ? [existing.unit, ...units] : units;
@@ -150,10 +157,21 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
         },
     });
 
+    const pdf = file ? /\.pdf$/i.test(file.name) : (existing?.file.isPdf ?? false);
+    const offered = routeFormats(pdf);
+    const format: SignFormat = chosenFormat && offered.includes(chosenFormat) ? chosenFormat : pdf ? "PAdES" : "CAdES";
+    const signature: SignatureProfileDto = { format, packaging: format === "CAdES" ? packaging : "Enveloped", level };
+    // Another format or packaging cannot continue the signatures already made: the whole chain is annulled.
+    const reformatted =
+        existing !== null &&
+        existing.signedBy.length > 0 &&
+        (existing.signature.format !== signature.format || existing.signature.packaging !== signature.packaging);
+
     const signedBy = new Set(existing?.signedBy ?? []);
-    const kept = file === null && existing ? signers.filter((signer) => signedBy.has(signer.id)).map((signer) => signer.id) : [];
+    const kept =
+        file === null && existing && !reformatted ? signers.filter((signer) => signedBy.has(signer.id)).map((signer) => signer.id) : [];
     const toRemove = existing
-        ? file !== null
+        ? file !== null || reformatted
             ? existing.signedBy.length
             : existing.signedBy.filter((userId) => !signers.some((s) => s.id === userId)).length
         : 0;
@@ -222,6 +240,7 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
             unitId: values.unitId,
             mode: values.mode,
             signerIds: signers.map((signer) => signer.id),
+            signature,
             submit: submit && signers.length > 0,
             file,
         };
@@ -242,6 +261,24 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
             toast(describeError(failure, t`Не вдалося зберегти документ. Спробуйте ще раз.`), { tone: "error" });
         } finally {
             setSubmitting(null);
+        }
+    }
+
+    /**
+     * Explains what a format produces at the end of the route.
+     * @param id The format.
+     * @returns The hint.
+     */
+    function formatHint(id: SignFormat): string {
+        switch (id) {
+            case "PAdES":
+                return t`Підписаний PDF: підписи вбудовано в сам документ.`;
+            case "AsicS":
+                return t`Контейнер ASiC-S: документ і підписи в одному архіві.`;
+            case "AsicE":
+                return t`Контейнер ASiC-E: документ і підписи в одному архіві з переліком файлів.`;
+            default:
+                return t`Файл підпису .p7s; для будь-якого типу документа.`;
         }
     }
 
@@ -305,7 +342,7 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
                         />
                         {toRemove > 0 && (
                             <Alert tone="danger" icon={TriangleAlert} title={t`Частину підписів буде анульовано`}>
-                                {file ? (
+                                {file || reformatted ? (
                                     <Plural
                                         value={toRemove}
                                         one="Підписи накладено на попередній файл. Після збереження # підпис буде анульовано (він лишиться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл."
@@ -408,27 +445,26 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
                                 <SearchInput id={ids.id} value={term} placeholder={t`Прізвище, ім'я або e-mail`} onSearch={setTerm} />
                             )}
                         </Field>
-                        {term.length >= 2 && suggestions.data && (
+                        {term.length >= 2 && candidates?.length === 0 && (
+                            <p className={styles.noResults} role="status">
+                                {suggestions.data?.length ? t`Усіх знайдених уже додано до маршруту` : t`Нікого не знайдено`}
+                            </p>
+                        )}
+                        {term.length >= 2 && candidates && candidates.length > 0 && (
                             <ul className={styles.results}>
-                                {suggestions.data
-                                    .filter((user) => !signers.some((signer) => signer.id === user.id))
-                                    .map((user) => (
-                                        <li key={user.id}>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setSigners([...signers, user]);
-                                                    setTerm("");
-                                                }}
-                                            >
-                                                <PersonName
-                                                    name={user.fullName}
-                                                    photoId={user.photoId}
-                                                    meta={user.position ?? user.email}
-                                                />
-                                            </button>
-                                        </li>
-                                    ))}
+                                {candidates.map((user) => (
+                                    <li key={user.id}>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setSigners([...signers, user]);
+                                                setTerm("");
+                                            }}
+                                        >
+                                            <PersonName name={user.fullName} photoId={user.photoId} meta={user.position ?? user.email} />
+                                        </button>
+                                    </li>
+                                ))}
                             </ul>
                         )}
 
@@ -488,6 +524,50 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
                                 ))}
                             </ol>
                         )}
+                    </Card>
+
+                    <Card
+                        title={t`Підпис`}
+                        subtitle={t`Усі учасники підписують в одному форматі: наприкінці маршруту один файл міститиме документ із підписами всіх.`}
+                    >
+                        <div className={layout.stack}>
+                            <Field label={t`Формат підпису`} hint={formatHint(format)}>
+                                {(ids) => (
+                                    <Select
+                                        {...ids}
+                                        value={format}
+                                        onChange={(value) => setFormat(value as SignFormat)}
+                                        options={offered.map((id) => ({
+                                            value: id,
+                                            label: formats.find((info) => info.id === id)?.title ?? id,
+                                        }))}
+                                    />
+                                )}
+                            </Field>
+                            {format === "CAdES" && (
+                                <Segmented
+                                    label={t`Тип підпису`}
+                                    value={signature.packaging}
+                                    onChange={setPackaging}
+                                    options={packagings.map((item) => ({ value: item.id, label: t(item.title), hint: t(item.hint) }))}
+                                />
+                            )}
+                            <Field label={t`Рівень підпису`} hint={t`B-LT містить усе для перевірки через роки (рекомендовано).`}>
+                                {(ids) => (
+                                    <Select
+                                        {...ids}
+                                        value={level}
+                                        onChange={(value) => setLevel(value as SignLevel)}
+                                        options={levels.map((item) => ({ value: item.id, label: t(item.title) }))}
+                                    />
+                                )}
+                            </Field>
+                            {reformatted && (
+                                <Alert tone="danger" icon={TriangleAlert} title={t`Підписи буде анульовано`}>
+                                    {t`Наявні підписи зроблено в іншому форматі: їх не можна продовжити, тож після збереження їх буде анульовано (вони лишаться в картці), а всі учасники підписуватимуть знову.`}
+                                </Alert>
+                            )}
+                        </div>
                     </Card>
 
                     <Card variant="muted">

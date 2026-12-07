@@ -328,6 +328,12 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                 ],
                                 [t`Автор`, <PersonName key="author" name={document.author.fullName} photoId={document.author.photoId} />],
                                 [t`Порядок підписання`, t(signingModeNames[document.signingMode])],
+                                [
+                                    t`Підпис`,
+                                    document.signature.format === "CAdES"
+                                        ? `${formatNames.CAdES} · ${t(packagingNames[document.signature.packaging])} · ${document.signature.level}`
+                                        : `${formatNames[document.signature.format]} · ${document.signature.level}`,
+                                ],
                                 [t`Створено`, formatDateTime(document.createdAt)],
                                 [t`Надіслано на підпис`, formatDateTime(document.submittedAt)],
                                 [t`Завершено`, formatDateTime(document.completedAt)],

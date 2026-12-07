@@ -11,7 +11,8 @@ namespace ODC.IntegrationTests.Clients;
 public static class DocumentRegistry
 {
     /// <summary>
-    /// Registers a text document in the author's first unit and submits it to one signer.
+    /// Registers a text document in the author's first unit and submits it to one signer, who signs it with a
+    /// detached CAdES signature of level B-B.
     /// </summary>
     /// <param name="author">The author.</param>
     /// <param name="title">The title.</param>
@@ -31,6 +32,9 @@ public static class DocumentRegistry
                 ("OrganizationUnitId", unit.Id.ToString()),
                 ("SigningMode", nameof(SigningMode.Parallel)),
                 ("SignerIds", signerId.ToString()),
+                ("SignatureFormat", nameof(SignatureFormat.CAdES)),
+                ("SignaturePackaging", nameof(SignaturePackaging.Detached)),
+                ("SignatureLevel", "B-B"),
                 ("Submit", bool.TrueString.ToLower(CultureInfo.InvariantCulture)),
             ],
             UploadedFile.Text("file", "document.txt", text));

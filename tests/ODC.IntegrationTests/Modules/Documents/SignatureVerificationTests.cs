@@ -42,12 +42,11 @@ public sealed class SignatureVerificationTests(OdcApplication app)
         using var key = app.Authority.Issue(TestAuthority.Person("Шевченко", "Олександр Іванович"), now.AddDays(-1), now.AddYears(1), rsa: true);
         Assert.Equal("signature_document_mismatch", await RefusalAsync(director, id, Sign(key, Encoding.UTF8.GetBytes("Інший текст"), now)));
 
-        // XAdES cannot be verified by the server here (no IIT library): refused, not stored as browser-checked.
+        // The route asks for CAdES: a signature in another format is refused before anything is verified.
         var xml = $"<ds:Signature xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\"><ds:KeyInfo><ds:X509Data><ds:X509Certificate>{Convert.ToBase64String(key.RawData)}</ds:X509Certificate></ds:X509Data></ds:KeyInfo></ds:Signature>";
         using (var xades = await UploadAsync(director, id, Encoding.UTF8.GetBytes(xml), SignatureFormat.XAdES))
         {
-            Assert.Equal(HttpStatusCode.ServiceUnavailable, xades.StatusCode);
-            Assert.Equal("signature_unverifiable", await ApiClient.ProblemCodeAsync(xades));
+            Assert.Equal(HttpStatusCode.BadRequest, xades.StatusCode);
         }
 
         using (var accepted = await UploadAsync(director, id, Sign(key, bytes, now), SignatureFormat.CAdES))

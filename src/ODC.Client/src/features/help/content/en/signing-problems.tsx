@@ -112,7 +112,8 @@ export function Content() {
                         <td>The file was changed after the last signature</td>
                         <td>
                             When verifying a PDF: something was appended after its last signature. The signatures cover the earlier version;
-                            take the signed PDF from the document card.
+                            take the signed PDF from the document card. The long-term validation data (levels B-LT and B-LTA) the signing
+                            tool appends after a signature does not count as a change.
                         </td>
                     </tr>
                 </tbody>

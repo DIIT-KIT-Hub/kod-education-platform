@@ -63,7 +63,9 @@ function moveSidebar(page: HTMLElement | null): void {
             toggleSidebar();
         }
 
-        root.removeAttribute("data-sidebar-moving");
+        // The move ends two frames later: the rail's layout and React's render of it (a microtask later) land while
+        // the sections' transitions are still off, so no list slides open under the finished rail.
+        requestAnimationFrame(() => requestAnimationFrame(() => root.removeAttribute("data-sidebar-moving")));
     }, sidebarMove);
 }
 

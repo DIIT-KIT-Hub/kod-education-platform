@@ -14,6 +14,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="Kind">The kind.</param>
 /// <param name="Status">The life-cycle state.</param>
 /// <param name="SigningMode">The signing order.</param>
+/// <param name="Signature">The signature every signer makes.</param>
 /// <param name="Author">The author.</param>
 /// <param name="Unit">The unit.</param>
 /// <param name="File">The file metadata.</param>
@@ -34,6 +35,7 @@ public sealed record DocumentDetailsDto(
     DocumentKind Kind,
     DocumentStatus Status,
     SigningMode SigningMode,
+    SignatureProfileDto Signature,
     UserRefDto Author,
     UnitRefDto Unit,
     DocumentFileInfoDto File,

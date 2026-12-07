@@ -1,5 +1,7 @@
-import { Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useLingui } from "@lingui/react/macro";
+import { Search, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "./Button";
 import { Icon } from "./Icon";
 import styles from "./SearchInput.module.css";
 
@@ -20,11 +22,14 @@ export interface SearchInputProps {
 }
 
 /**
- * A rounded search field with a magnifier that reports the text after a short pause.
+ * A rounded search field with a magnifier that reports the text after a short pause. A typed text gets a clear button
+ * of the design system (the browser's own one is hidden); Escape clears it too.
  * @param props The props.
  * @returns The field.
  */
 export function SearchInput({ value, onSearch, placeholder, id, autoFocus }: SearchInputProps) {
+    const { t } = useLingui();
+    const input = useRef<HTMLInputElement>(null);
     const [text, setText] = useState(value);
     const [shown, setShown] = useState(value);
 
@@ -43,10 +48,20 @@ export function SearchInput({ value, onSearch, placeholder, id, autoFocus }: Sea
         return () => clearTimeout(timer);
     }, [text, value, onSearch]);
 
+    /**
+     * Empties the field, reports it at once and keeps the focus in the field.
+     */
+    function clear(): void {
+        setText("");
+        onSearch("");
+        input.current?.focus();
+    }
+
     return (
-        <div className={styles.search}>
+        <div className={styles.search} data-filled={text ? true : undefined}>
             <Icon icon={Search} className={styles.icon} />
             <input
+                ref={input}
                 id={id}
                 type="search"
                 className={styles.input}
@@ -60,9 +75,18 @@ export function SearchInput({ value, onSearch, placeholder, id, autoFocus }: Sea
                     if (event.key === "Enter") {
                         event.preventDefault();
                         onSearch(text.trim());
+                    } else if (event.key === "Escape" && text) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        clear();
                     }
                 }}
             />
+            {text && (
+                <Button variant="ghost" size="sm" icon={X} iconOnly className={styles.clear} onClick={clear}>
+                    {t`Очистити пошук`}
+                </Button>
+            )}
         </div>
     );
 }

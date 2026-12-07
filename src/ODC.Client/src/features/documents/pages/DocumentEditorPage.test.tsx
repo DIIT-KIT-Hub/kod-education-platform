@@ -31,6 +31,7 @@ const rejected: Schemas["DocumentEditModelDto"] = {
     status: "Rejected",
     unit,
     signingMode: "Sequential",
+    signature: { format: "PAdES", packaging: "Enveloped", level: "B-LT" },
     signers: [person("u-1", "Ірина Коваль"), person("u-2", "Петро Шевчук")],
     file: { fileName: "nakaz.pdf", contentType: "application/pdf", size: 2048, sha256: "aa", isPdf: true },
     signedBy: ["u-1"],
@@ -76,6 +77,22 @@ async function addSigner(page: ReturnType<typeof renderPage>, name: string): Pro
 }
 
 describe("DocumentEditorPage", () => {
+    it("says when the search of signers finds nobody or only people already on the route", async () => {
+        mockApi("get", "/api/v1/documents/signers", (request) =>
+            Response.json(request.query.get("term") === "ии" ? [] : [person("u-1", "Ірина Коваль")]),
+        );
+        const page = renderNew();
+        const search = await screen.findByRole("searchbox", { name: "Прізвище, ім'я або e-mail" });
+
+        await page.user.type(search, "ии");
+        expect(await screen.findByRole("status")).toHaveTextContent("Нікого не знайдено");
+
+        await page.user.clear(search);
+        await addSigner(page, "Ірина Коваль");
+        await page.user.type(search, "Ір");
+        expect(await screen.findByText("Усіх знайдених уже додано до маршруту")).toBeInTheDocument();
+    });
+
     it("creates a document with its file and route and sends it to signing", async () => {
         const created = mockApi("post", "/api/v1/documents", { id: "doc-9" });
         const searched = mockApi("get", "/api/v1/documents/signers", [person("u-1", "Ірина Коваль")]);
@@ -101,7 +118,61 @@ describe("DocumentEditorPage", () => {
         expect(form.getAll("signerIds")).toEqual(["u-1"]);
         expect(form.get("submit")).toBe("true");
         expect((form.get("file") as File).name).toBe("Grafik.pdf");
+        // A PDF is signed as a PDF unless the author chooses otherwise.
+        expect(form.get("signatureFormat")).toBe("PAdES");
+        expect(form.get("signaturePackaging")).toBe("Enveloped");
+        expect(form.get("signatureLevel")).toBe("B-LT");
         expect(created[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
+    });
+
+    it("offers only the formats that gather every signature in one file and sends the author's choice", async () => {
+        const created = mockApi("post", "/api/v1/documents", { id: "doc-9" });
+        const page = renderNew();
+        await screen.findByRole("heading", { name: "Новий документ" });
+        await page.user.upload(fileInput(), new File(["PK"], "Grafik.docx"));
+
+        const format = screen.getByRole("combobox", { name: /Формат підпису/ });
+        expect(format).toHaveTextContent("CAdES");
+        await page.user.click(format);
+        const options = within(document.getElementById(format.getAttribute("aria-controls") ?? "") as HTMLElement);
+        expect(options.getAllByRole("option").map((option) => option.textContent)).toEqual(["CAdES", "ASiC-S", "ASiC-E"]);
+        await page.user.click(options.getByRole("option", { name: "CAdES" }));
+        await page.user.click(screen.getByRole("radio", { name: /Окремо від даних/ }));
+        const level = screen.getByRole("combobox", { name: /Рівень підпису/ });
+        await page.user.click(level);
+        await page.user.click(
+            within(document.getElementById(level.getAttribute("aria-controls") ?? "") as HTMLElement).getByRole("option", {
+                name: /B-LTA/,
+            }),
+        );
+        await page.user.click(screen.getByRole("button", { name: "Зберегти чернетку" }));
+
+        expect(await screen.findByText("Чернетку збережено")).toBeInTheDocument();
+        const form = created[0]?.body as FormData;
+        expect(form.get("signatureFormat")).toBe("CAdES");
+        expect(form.get("signaturePackaging")).toBe("Detached");
+        expect(form.get("signatureLevel")).toBe("B-LTA");
+    });
+
+    it("warns that another format annuls the signatures already made", async () => {
+        const updated = mockApi("put", "/api/v1/documents/{id}", 204);
+        const page = renderExisting(rejected);
+        await screen.findByRole("heading", { name: "Редагування документа" });
+        expect(screen.queryByText("Підписи буде анульовано")).not.toBeInTheDocument();
+
+        const format = screen.getByRole("combobox", { name: /Формат підпису/ });
+        await page.user.click(format);
+        await page.user.click(
+            within(document.getElementById(format.getAttribute("aria-controls") ?? "") as HTMLElement).getByRole("option", {
+                name: "ASiC-S",
+            }),
+        );
+        expect(screen.getByText("Підписи буде анульовано")).toBeInTheDocument();
+        expect(screen.queryByText("Підпис збережеться")).not.toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
+
+        expect(await screen.findByText("Зміни збережено")).toBeInTheDocument();
+        expect((updated[0]?.body as FormData).get("signatureFormat")).toBe("AsicS");
     });
 
     it("asks for a file, a title and a unit and refuses files it cannot register", async () => {

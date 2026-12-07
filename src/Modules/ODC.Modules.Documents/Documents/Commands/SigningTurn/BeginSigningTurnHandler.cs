@@ -77,9 +77,8 @@ internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrent
                 var expiresAt = document.BeginSigning(me, now);
                 await db.SaveChangesAsync(cancellationToken);
 
-                var first = document.FirstSignature;
-                var latest = first is not null && SignatureChain.IsCumulative(first.Format) ? document.LatestSignature : null;
-                return new SigningSessionDto(latest?.Id, latest?.File.Sha256, first?.Format, first?.Packaging, latest is null ? 0 : document.Signatures.Count, expiresAt);
+                var latest = SignatureChain.IsCumulative(document.SignatureFormat) ? document.LatestSignature : null;
+                return new SigningSessionDto(latest?.Id, latest?.File.Sha256, SignatureProfileDto.Of(document), latest is null ? 0 : document.Signatures.Count, expiresAt);
             }
             catch (DbUpdateConcurrencyException) when (attempt < DocumentService.MaxSaveAttempts)
             {

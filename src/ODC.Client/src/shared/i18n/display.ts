@@ -136,6 +136,7 @@ export const packagingNames: Record<SignaturePackaging, MessageDescriptor> = {
 export const annulmentReasonNames: Record<AnnulmentReason, MessageDescriptor> = {
     FileReplaced: msg`файл документа замінено`,
     RouteChanged: msg`підписанта прибрано з маршруту`,
+    FormatChanged: msg`автор обрав інший формат підпису`,
 };
 
 /**

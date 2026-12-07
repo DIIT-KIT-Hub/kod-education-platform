@@ -61,6 +61,42 @@ internal static partial class PdfIncrement
     }
 
     /// <summary>
+    /// Checks what follows the bytes a signature covers: only the validation data a signer adds after signing (PAdES
+    /// B-LT: the document security store with the certificates and revocation answers, ETSI EN 319 142-1 §5.4). The
+    /// updates may add new objects and write the catalog again with nothing changed but its <c>/DSS</c>, and the
+    /// document information; they never redefine another object of the signed bytes, point a cross-reference at an
+    /// older definition or make anything but a catalog the root. New objects are reachable only through the store,
+    /// which shows nothing.
+    /// </summary>
+    /// <param name="pdf">The whole file.</param>
+    /// <param name="signedLength">Where the bytes the newest signature covers end.</param>
+    /// <returns>Whether the rest of the file is validation data only.</returns>
+    public static bool IsValidationData(byte[] pdf, int signedLength)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+        var text = Encoding.Latin1.GetString(pdf);
+        var signed = Objects(text, 0, signedLength, strict: false) ?? [];
+        if (Objects(text, signedLength, text.Length) is not { Count: > 0 } tail
+            || !CrossReferencesStayInside(text, signedLength, signed, tail)
+            || text.IndexOf("/ByteRange", signedLength, StringComparison.Ordinal) >= 0)
+        {
+            return false;
+        }
+
+        var catalog = signed.Values.LastOrDefault(static o => TypeOf(o) == "Catalog");
+        foreach (Match root in RootEntry().Matches(text, signedLength))
+        {
+            var number = int.Parse(root.Groups[1].ValueSpan, CultureInfo.InvariantCulture);
+            if (TypeOf(tail.GetValueOrDefault(number) ?? signed.GetValueOrDefault(number) ?? new PdfObject(string.Empty, null, false, null)) != "Catalog")
+            {
+                return false;
+            }
+        }
+
+        return tail.All(entry => IsValidationObject(entry.Key, entry.Value, signed, catalog));
+    }
+
+    /// <summary>
     /// Decides whether one object of the update is allowed.
     /// </summary>
     /// <param name="number">The object number.</param>
@@ -143,6 +179,40 @@ internal static partial class PdfIncrement
 
         // An array (the annotations of a page, the fields of the form) only grows, and only by signature fields.
         return Elements(value.Body) is not null && Elements(was.Body) is not null && GrowsBySignatures(value.Body, was.Body, basis, update);
+    }
+
+    /// <summary>
+    /// Decides whether one object written after the signed bytes is validation data.
+    /// </summary>
+    /// <param name="number">The object number.</param>
+    /// <param name="value">The object.</param>
+    /// <param name="signed">The objects of the signed bytes.</param>
+    /// <param name="catalog">The catalog of the signed bytes.</param>
+    /// <returns>Whether it is allowed.</returns>
+    private static bool IsValidationObject(int number, PdfObject value, Dictionary<int, PdfObject> signed, PdfObject? catalog)
+    {
+        if (TypeOf(value) == "Catalog")
+        {
+            // The catalog again, with nothing changed but the store.
+            if (catalog?.Entries is not { } was || value.Entries is not { } now)
+            {
+                return false;
+            }
+
+            var keys = now.Keys.Where(static k => k != "DSS").ToHashSet(StringComparer.Ordinal);
+            return keys.SetEquals(was.Keys.Where(static k => k != "DSS"))
+                && keys.All(k => string.Equals(Normalize(now[k]), Normalize(was[k]), StringComparison.Ordinal));
+        }
+
+        if (!signed.TryGetValue(number, out var before))
+        {
+            return TypeOf(value) is not ("Page" or "Pages" or "Annot" or "Sig" or "DocTimeStamp");
+        }
+
+        // The document information may be written again (its dates); no other object of the signed bytes.
+        return !value.IsStream && !before.IsStream
+            && value.Entries is { } entries && entries.Keys.All(InfoKeys.Contains)
+            && before.Entries is { } old && old.Keys.All(InfoKeys.Contains);
     }
 
     /// <summary>
@@ -932,6 +1002,11 @@ internal static partial class PdfIncrement
     /// <returns>The expression.</returns>
     [GeneratedRegex(@"(?<![A-Za-z])xref[ \t]*(\r\n|\r|\n)", RegexOptions.CultureInvariant)]
     private static partial Regex TableKeyword();
+
+    /// <summary>The root entry of a trailer or a cross-reference stream.</summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex(@"/Root[ \t\r\n\f\0]*([0-9]+)[ \t\r\n\f\0]+[0-9]+[ \t\r\n\f\0]+R(?![A-Za-z])", RegexOptions.CultureInvariant)]
+    private static partial Regex RootEntry();
 
     /// <summary>An indirect reference.</summary>
     /// <returns>The expression.</returns>

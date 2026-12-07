@@ -2,6 +2,7 @@ using System.Text;
 using ODC.Modules.Documents.Documents.Commands.AddSignature;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
@@ -14,6 +15,11 @@ namespace ODC.UnitTests.Support;
 /// </summary>
 public abstract class DocumentTestBase : IDisposable
 {
+    /// <summary>
+    /// The signature most tests ask for: CAdES, detached, B-LT.
+    /// </summary>
+    internal static readonly SignatureChoiceDto Cades = Profile(SignatureFormat.CAdES);
+
     /// <summary>
     /// Initializes a new instance of the <see cref="DocumentTestBase"/> class on an emptied PostgreSQL test database
     /// (documents keep their file as a complex property, which the in-memory provider cannot load).
@@ -52,6 +58,14 @@ public abstract class DocumentTestBase : IDisposable
     }
 
     /// <summary>
+    /// The profile of a route that signs in a format (detached for CAdES, enveloped for the others), at B-LT.
+    /// </summary>
+    /// <param name="format">The format.</param>
+    /// <returns>The profile.</returns>
+    internal static SignatureChoiceDto Profile(SignatureFormat format)
+        => new(format, SignatureChain.PackagingOf(format, SignaturePackaging.Detached), "B-LT");
+
+    /// <summary>
     /// Builds the command that creates a document.
     /// </summary>
     /// <param name="signers">The signers in route order.</param>
@@ -60,6 +74,7 @@ public abstract class DocumentTestBase : IDisposable
     /// <param name="file">The file (a PDF by default).</param>
     /// <param name="unit">The unit (the HR division of A by default).</param>
     /// <param name="title">The title.</param>
+    /// <param name="format">The signature format of the route.</param>
     /// <returns>The command.</returns>
     internal CreateDocumentCommand Create(
         IReadOnlyList<User> signers,
@@ -67,20 +82,22 @@ public abstract class DocumentTestBase : IDisposable
         SigningMode mode = SigningMode.Sequential,
         FileUpload? file = null,
         Guid? unit = null,
-        string title = "Наказ про відпустки")
-        => new(title, "Опис", DocumentKind.Order, unit ?? World.World.AHr.Id, mode, [.. signers.Select(static s => s.Id)], submit, file ?? Upload());
+        string title = "Наказ про відпустки",
+        SignatureFormat format = SignatureFormat.CAdES)
+        => new(title, "Опис", DocumentKind.Order, unit ?? World.World.AHr.Id, mode, [.. signers.Select(static s => s.Id)], Profile(format), submit, file ?? Upload());
 
     /// <summary>
     /// Creates a document as the author of A and returns it.
     /// </summary>
     /// <param name="submit">Whether to send it for signing at once.</param>
     /// <param name="mode">The signing mode.</param>
+    /// <param name="format">The signature format of the route.</param>
     /// <param name="signers">The signers (SignerA, then SignerA2, by default).</param>
     /// <returns>The identifier.</returns>
-    internal async Task<Guid> CreateAsync(bool submit = true, SigningMode mode = SigningMode.Sequential, params User[] signers)
+    internal async Task<Guid> CreateAsync(bool submit = true, SigningMode mode = SigningMode.Sequential, SignatureFormat format = SignatureFormat.CAdES, params User[] signers)
     {
         var route = signers.Length > 0 ? signers : [World.SignerA, World.SignerA2];
-        return (await World.As(World.AuthorA).SendAsync(Create(route, submit, mode))).Ok();
+        return (await World.As(World.AuthorA).SendAsync(Create(route, submit, mode, format: format))).Ok();
     }
 
     /// <summary>
@@ -107,7 +124,7 @@ public abstract class DocumentTestBase : IDisposable
         return await World.As(signer).SendAsync(new AddSignatureCommand(
             documentId,
             format,
-            format == SignatureFormat.PAdES ? SignaturePackaging.Enveloped : SignaturePackaging.Detached,
+            SignatureChain.PackagingOf(format, SignaturePackaging.Detached),
             "B-LT",
             KeyMediaType.File,
             new FileUpload(new MemoryStream(bytes), "signature.p7s", "application/pkcs7-signature", bytes.Length),

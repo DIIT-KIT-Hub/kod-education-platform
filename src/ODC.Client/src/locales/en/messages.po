@@ -174,6 +174,7 @@ msgstr "B-B (basic), B-T (with timestamp), B-LT (with validation data), B-LTA (a
 msgid "B-LT — з даними для довготривалої перевірки"
 msgstr "B-LT — with long-term validation data"
 
+#: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "B-LT містить усе для перевірки через роки (рекомендовано)."
 msgstr "B-LT contains everything needed to verify the signature years later (recommended)."
@@ -263,6 +264,10 @@ msgstr "Authentication"
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 msgid "Автор"
 msgstr "Author"
+
+#: src/shared/i18n/display.ts
+msgid "автор обрав інший формат підпису"
+msgstr "the author chose another signature format"
 
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Автор побачить причину й зможе виправити документ."
@@ -2463,6 +2468,14 @@ msgstr "Communication"
 msgid "Контакти"
 msgstr "Contacts"
 
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Контейнер ASiC-E: документ і підписи в одному архіві з переліком файлів."
+msgstr "An ASiC-E container: the document and the signatures in one archive with a list of its files."
+
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Контейнер ASiC-S: документ і підписи в одному архіві."
+msgstr "An ASiC-S container: the document and the signatures in one archive."
+
 #: src/shared/signing/formats.ts
 msgid "контейнер з 1 файлом"
 msgstr "container with 1 file"
@@ -2970,6 +2983,10 @@ msgstr "Next year"
 msgid "Натисніть або перетягніть інше фото, щоб замінити."
 msgstr "Click or drop another photo to replace it."
 
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Наявні підписи зроблено в іншому форматі: їх не можна продовжити, тож після збереження їх буде анульовано (вони лишаться в картці), а всі учасники підписуватимуть знову."
+msgstr "The existing signatures were made in another format and cannot be continued: after saving they will be annulled (they stay on the card), and every participant will sign again."
+
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Не активували запис"
 msgstr "Not activated"
@@ -3331,6 +3348,7 @@ msgid "Низький"
 msgstr "Low"
 
 #: src/features/admin/pages/OrganizationPage.tsx
+#: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Нікого не знайдено"
 msgstr "Nobody found"
 
@@ -3993,6 +4011,10 @@ msgstr "Clear history"
 msgid "Очистити історію?"
 msgstr "Clear the history?"
 
+#: src/shared/ui/SearchInput.tsx
+msgid "Очистити пошук"
+msgstr "Clear the search"
+
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/admin/pages/UsersPage.tsx
@@ -4270,9 +4292,15 @@ msgstr "Underline"
 msgid "Підкреслений (Ctrl+U)"
 msgstr "Underline (Ctrl+U)"
 
+#: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/features/documents/pages/DocumentPage.tsx
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Підпис"
 msgstr "Signature"
+
+#: src/features/signing/components/SignedFiles.tsx
+msgid "підпис PDF охоплює не весь файл"
+msgstr "the PDF signature does not cover the whole file"
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Підпис додається до попередніх"
@@ -4301,6 +4329,10 @@ msgstr "signed PDF"
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Підписаний PDF"
 msgstr "Signed PDF"
+
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Підписаний PDF: підписи вбудовано в сам документ."
+msgstr "A signed PDF: the signatures are embedded in the document itself."
 
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Підписаних файлів"
@@ -4388,6 +4420,10 @@ msgstr "Sign a file"
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Підписи"
 msgstr "Signatures"
+
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Підписи буде анульовано"
+msgstr "The signatures will be annulled"
 
 #: src/features/signing/components/VerifyPanel.tsx
 msgid "Підписи дійсні"
@@ -5205,6 +5241,7 @@ msgstr "The remaining changes were not recorded: the record is too large."
 msgid "Рівень"
 msgstr "Level"
 
+#: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "Рівень підпису"
 msgstr "Signature level"
@@ -5840,6 +5877,7 @@ msgstr "Key type"
 msgid "Тип можна видалити, коли жоден підрозділ його не має."
 msgstr "A type can be deleted once no unit uses it."
 
+#: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "Тип підпису"
 msgstr "Signature type"
@@ -6017,9 +6055,17 @@ msgstr "All statuses"
 msgid "Усі типи"
 msgstr "All types"
 
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Усі учасники підписують в одному форматі: наприкінці маршруту один файл міститиме документ із підписами всіх."
+msgstr "Every participant signs in one format: at the end of the route one file holds the document with everyone's signatures."
+
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Усі, хто обіймає посаду в організації."
 msgstr "Everyone who holds a position in the organization."
+
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Усіх знайдених уже додано до маршруту"
+msgstr "Everyone found is already on the route"
 
 #: src/features/chats/components/Conversation.tsx
 msgid "Учасники"
@@ -6096,6 +6142,10 @@ msgstr "File signed"
 msgid "Файл підпису"
 msgstr "Signature file"
 
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Файл підпису .p7s; для будь-якого типу документа."
+msgstr "A .p7s signature file; for any type of document."
+
 #: src/shared/signing/formats.ts
 msgid "файл підпису поруч із документом"
 msgstr "signature file next to the document"
@@ -6151,13 +6201,14 @@ msgstr "Format"
 msgid "Формат і рівень кваліфікованого електронного підпису."
 msgstr "Format and level of the qualified electronic signature."
 
-#: src/shared/signing/SigningWizard.tsx
-msgid "Формат і тип підпису визначив перший підписант: Ваш підпис буде додано до того самого файлу."
-msgstr "The first signer chose the signature format and type: your signature will be added to the same file."
-
+#: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "Формат підпису"
 msgstr "Signature format"
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Формат, тип і рівень підпису задав автор маршруту: підписи всіх учасників збираються в одному файлі."
+msgstr "The author of the route set the signature format, type and level: the signatures of all participants come together in one file."
 
 #: src/features/signing/components/SigningInfo.tsx
 msgid "Формати"

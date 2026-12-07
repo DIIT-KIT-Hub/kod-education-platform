@@ -26,6 +26,7 @@ internal sealed class DocumentConfiguration :
         builder.Property(static d => d.RegistrationNumber).HasMaxLength(32);
         builder.Property(static d => d.Title).HasMaxLength(Document.TitleMaxLength).HasColumnType("citext");
         builder.Property(static d => d.Description).HasMaxLength(Document.DescriptionMaxLength);
+        builder.Property(static d => d.SignatureLevel).HasMaxLength(8).HasDefaultValue(SignatureChain.DefaultLevel);
 
         // PostgreSQL "xmin" system column as the optimistic concurrency token.
         builder.Property<uint>("Version").IsRowVersion();

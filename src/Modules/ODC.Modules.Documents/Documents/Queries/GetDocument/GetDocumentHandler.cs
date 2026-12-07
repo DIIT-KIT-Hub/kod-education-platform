@@ -76,6 +76,7 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
             document.Kind,
             document.Status,
             document.SigningMode,
+            SignatureProfileDto.Of(document),
             new UserRefDto(document.AuthorId, document.Author!.FullName, document.Author.PhotoId),
             new UnitRefDto(document.OrganizationUnitId, document.OrganizationUnit!.Name),
             new DocumentFileInfoDto(document.File.FileName, document.File.ContentType, document.File.Size, document.File.Sha256, document.File.IsPdf),

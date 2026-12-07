@@ -17,7 +17,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207154057_InitialCreate";
+    public override string LastMigrationId => "20261207180806_RouteSignatureProfile";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -783,6 +783,26 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(32)
                     .HasColumnType("character varying(32)")
                     .HasColumnName("registration_number");
+
+                b.Property<string>("SignatureFormat")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("signature_format");
+
+                b.Property<string>("SignatureLevel")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasDefaultValue("B-LT")
+                    .HasColumnName("signature_level");
+
+                b.Property<string>("SignaturePackaging")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("signature_packaging");
 
                 b.Property<string>("SigningMode")
                     .IsRequired()

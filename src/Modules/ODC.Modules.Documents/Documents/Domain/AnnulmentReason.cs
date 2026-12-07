@@ -14,4 +14,9 @@ public enum AnnulmentReason
     /// The author took the signer off the route (in a cumulative format the signatures added after it go too).
     /// </summary>
     RouteChanged = 1,
+
+    /// <summary>
+    /// The author chose another signature format or packaging for the route: the chain of the previous one ends.
+    /// </summary>
+    FormatChanged = 2,
 }

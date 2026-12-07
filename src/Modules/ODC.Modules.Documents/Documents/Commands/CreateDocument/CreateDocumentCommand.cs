@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -16,6 +17,7 @@ namespace ODC.Modules.Documents.Documents.Commands.CreateDocument;
 /// <param name="OrganizationUnitId">The unit the document belongs to.</param>
 /// <param name="SigningMode">The signing order.</param>
 /// <param name="SignerIds">The signers in signing order.</param>
+/// <param name="Signature">The author's choice of the signature every signer makes.</param>
 /// <param name="Submit">Whether to send the document for signing immediately.</param>
 /// <param name="File">The document file.</param>
 [RequirePermission(Permissions.Documents.Create)]
@@ -26,5 +28,6 @@ public sealed record CreateDocumentCommand(
     Guid OrganizationUnitId,
     SigningMode SigningMode,
     IReadOnlyList<Guid> SignerIds,
+    SignatureChoiceDto Signature,
     bool Submit,
     FileUpload File) : ICommand<Result<Guid>>;

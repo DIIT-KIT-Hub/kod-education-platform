@@ -1,8 +1,10 @@
+import { I18nProvider } from "@lingui/react";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FileText } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { i18n } from "@/shared/i18n/i18n";
 import { renderPage } from "@/test/render";
 import { DataGrid, type GridColumn } from "./DataGrid";
 import { Pagination, pageWindow } from "./Pagination";
@@ -122,13 +124,22 @@ describe("Select", () => {
     });
 });
 
+/**
+ * Gives a control its translations (the search field's clear button is translated).
+ * @param props The control.
+ * @returns The control inside the translations.
+ */
+function Translated({ children }: { readonly children: ReactNode }) {
+    return <I18nProvider i18n={i18n}>{children}</I18nProvider>;
+}
+
 describe("SearchInput", () => {
     it("searches a moment after typing stops, with the text trimmed", async () => {
         // The fake clock also follows the real one: the testing library waits on a timer between the keystrokes.
         vi.useFakeTimers({ shouldAdvanceTime: true });
         const onSearch = vi.fn();
         const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-        render(<SearchInput value="" onSearch={onSearch} placeholder="Пошук" />);
+        render(<SearchInput value="" onSearch={onSearch} placeholder="Пошук" />, { wrapper: Translated });
 
         await user.type(screen.getByRole("searchbox", { name: "Пошук" }), "  наказ ");
         expect(onSearch).not.toHaveBeenCalled();
@@ -143,7 +154,7 @@ describe("SearchInput", () => {
     it("searches at once on Enter", async () => {
         const onSearch = vi.fn();
         const user = userEvent.setup();
-        render(<SearchInput value="" onSearch={onSearch} placeholder="Пошук" />);
+        render(<SearchInput value="" onSearch={onSearch} placeholder="Пошук" />, { wrapper: Translated });
 
         await user.type(screen.getByRole("searchbox", { name: "Пошук" }), "акт{Enter}");
 
@@ -153,7 +164,7 @@ describe("SearchInput", () => {
     it("does not search again for the value it already shows and follows a new value from outside", () => {
         vi.useFakeTimers();
         const onSearch = vi.fn();
-        const { rerender } = render(<SearchInput value="акт" onSearch={onSearch} placeholder="Пошук" />);
+        const { rerender } = render(<SearchInput value="акт" onSearch={onSearch} placeholder="Пошук" />, { wrapper: Translated });
 
         act(() => {
             vi.advanceTimersByTime(1000);
@@ -166,6 +177,23 @@ describe("SearchInput", () => {
             vi.advanceTimersByTime(1000);
         });
         expect(onSearch).not.toHaveBeenCalled();
+    });
+
+    it("clears the text with its own button or Escape and searches for everything at once", async () => {
+        const onSearch = vi.fn();
+        const user = userEvent.setup();
+        render(<SearchInput value="акт" onSearch={onSearch} placeholder="Пошук" />, { wrapper: Translated });
+        const field = screen.getByRole("searchbox", { name: "Пошук" });
+
+        await user.click(screen.getByRole("button", { name: "Очистити пошук" }));
+        expect(field).toHaveValue("");
+        expect(field).toHaveFocus();
+        expect(onSearch).toHaveBeenCalledExactlyOnceWith("");
+        expect(screen.queryByRole("button", { name: "Очистити пошук" })).not.toBeInTheDocument();
+
+        await user.type(field, "наказ{Escape}");
+        expect(field).toHaveValue("");
+        expect(onSearch).toHaveBeenLastCalledWith("");
     });
 });
 

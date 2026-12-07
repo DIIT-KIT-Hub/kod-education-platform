@@ -23,8 +23,8 @@ import { SkeletonText } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import styles from "./SignedFiles.module.css";
 
-/** How many signed files a page shows. */
-const pageSize = 10;
+/** How many signed files a page shows (two or three whole rows of the grid). */
+const pageSize = 12;
 
 /**
  * Why the server did not verify a kept signature, by the code it recorded.
@@ -41,6 +41,7 @@ const reasons: Record<string, MessageDescriptor> = {
     signature_time: msg`час підпису не збігається з часом збереження`,
     signature_signers: msg`у файлі кілька нових підписів`,
     signature_chain: msg`ланцюжок сертифікатів не підтверджено`,
+    signature_coverage: msg`підпис PDF охоплює не весь файл`,
 };
 
 /**

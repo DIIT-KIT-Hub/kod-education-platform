@@ -145,6 +145,18 @@
     animation: var(--ds-anim-fade-up-fast);
 }
 
+/* What the search of signers found nothing of: the same box as the results, with a muted line. */
+.noResults {
+    margin: 0;
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border-radius: var(--ds-radius-md);
+    border: 1px solid var(--ds-color-border);
+    background: var(--ds-color-surface);
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+    animation: var(--ds-anim-fade-up-fast);
+}
+
 .results button {
     width: 100%;
     padding: var(--ds-space-2) var(--ds-space-3);

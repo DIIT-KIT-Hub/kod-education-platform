@@ -218,6 +218,28 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     }
 
     [Fact]
+    public void A_long_term_pdf_signature_may_be_followed_by_its_validation_data()
+    {
+        var pdf = Encoding.ASCII.GetBytes("%PDF-1.7\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n");
+        var signed = Pdf(pdf, _signer);
+        byte[] Store(string catalog)
+        {
+            var objects = $"1 0 obj {catalog} endobj\n3 0 obj << /Type /DSS /Certs [4 0 R] >> endobj\n4 0 obj << /Length 4 >> stream\nCERT\nendstream endobj\n";
+            var at = signed.Length + objects.Length;
+            var table = string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"xref\n1 1\n{signed.Length:D10} 00000 n \n3 2\n{signed.Length + objects.IndexOf("3 0 obj", StringComparison.Ordinal):D10} 00000 n \n{signed.Length + objects.IndexOf("4 0 obj", StringComparison.Ordinal):D10} 00000 n \ntrailer << /Size 5 /Root 1 0 R >>\nstartxref\n{at}\n%%EOF\n");
+            return [.. signed, .. Encoding.ASCII.GetBytes(objects + table)];
+        }
+
+        var verified = Verifier().Verify(Evidence(SignatureFormat.PAdES, Store("<< /Type /Catalog /DSS 3 0 R >>"), document: pdf));
+        Assert.True(verified.IsSuccess, verified.Error?.Message);
+
+        // The same update with anything but the store changed covers more than the signature does.
+        Assert.Equal("signature_coverage", Code(Verifier().Verify(Evidence(SignatureFormat.PAdES, Store("<< /Type /Catalog /DSS 3 0 R /OpenAction 4 0 R >>"), document: pdf))));
+    }
+
+    [Fact]
     public void An_asic_container_holds_the_document_unchanged()
     {
         var container = Asic(("mimetype", Encoding.ASCII.GetBytes("application/vnd.etsi.asic-s+zip")), ("наказ.txt", Document), ("META-INF/signature.p7s", Cades(Document, _signer)));

@@ -1,0 +1,23 @@
+using ODC.Modules.Documents.Documents.Domain;
+
+namespace ODC.Modules.Documents.Documents.Dtos;
+
+/// <summary>
+/// The signature every signer of a route makes, as the author chose it.
+/// </summary>
+/// <param name="Format">The signature format.</param>
+/// <param name="Packaging">The packaging (a choice of CAdES only; the other formats envelop the data).</param>
+/// <param name="Level">The signature level (B-B, B-T, B-LT or B-LTA).</param>
+public sealed record SignatureProfileDto(SignatureFormat Format, SignaturePackaging Packaging, string Level)
+{
+    /// <summary>
+    /// Reads the profile of a document.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <returns>The profile.</returns>
+    public static SignatureProfileDto Of(Document document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return new SignatureProfileDto(document.SignatureFormat, document.SignaturePackaging, document.SignatureLevel);
+    }
+}

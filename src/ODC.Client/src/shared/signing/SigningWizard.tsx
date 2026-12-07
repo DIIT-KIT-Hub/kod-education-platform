@@ -27,6 +27,7 @@ import {
     effectivePackaging,
     formats,
     levels,
+    asLevel,
     maxDataBytes,
     packagings,
     sha256,
@@ -176,8 +177,11 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     const [documentSigned, setDocumentSigned] = useState(false);
 
     const names = files.map((file) => file.name);
+    // A document is signed as its route asks: the author chose the format, the packaging and the level.
     const fixed: FixedParameters | null =
-        documentMode && session?.format ? { format: session.format, packaging: session.packaging ?? "Enveloped" } : null;
+        documentMode && session
+            ? { format: session.profile.format, packaging: session.profile.packaging, level: asLevel(session.profile.level) }
+            : null;
     const available = availableFormats(names, fixed);
     const chosenFormat = available.includes(format) ? format : (available[0] ?? "CAdES");
     const chosenPackaging = fixed ? fixed.packaging : effectivePackaging(chosenFormat, packaging);
@@ -188,8 +192,9 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         formatInfo?.packaging && packagingTitle
             ? `${formatInfo.title} · ${t(packagingTitle).toLowerCase()}`
             : (formatInfo?.title ?? chosenFormat);
-    const levelTitle = levels.find((item) => item.id === level)?.title;
-    const summaryLevel = levelTitle ? t(levelTitle) : level;
+    const chosenLevel = fixed ? fixed.level : level;
+    const levelTitle = levels.find((item) => item.id === chosenLevel)?.title;
+    const summaryLevel = levelTitle ? t(levelTitle) : chosenLevel;
 
     /**
      * Releases the key in the worker and clears the key form. Always asks the worker to release it, even when no key is
@@ -399,12 +404,12 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             }
 
             await client.init();
-            signed = await client.sign(chosenFormat, chosenPackaging, level, payload, base);
+            signed = await client.sign(chosenFormat, chosenPackaging, chosenLevel, payload, base);
             if (target.kind === "document") {
                 await uploadSignature(target.documentId, signed, {
                     format: chosenFormat,
                     packaging: chosenPackaging,
-                    level,
+                    level: chosenLevel,
                     fileName,
                     baseSignatureId: base ? (session?.baseSignatureId ?? null) : null,
                 });
@@ -586,16 +591,10 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                                 value: item.id,
                                 label: t(item.title),
                                 hint: t(item.hint),
-                                disabled: fixed !== null && item.id !== fixed.packaging,
                             }))}
                         />
                     )}
                 </Field>
-            )}
-            {fixed && (
-                <p
-                    className={layout.muted}
-                >{t`Формат і тип підпису визначив перший підписант: Ваш підпис буде додано до того самого файлу.`}</p>
             )}
             <Field label={t`Рівень підпису`} hint={t`B-LT містить усе для перевірки через роки (рекомендовано).`}>
                 {(control) => (
@@ -621,6 +620,11 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                     ]}
                 />
             </div>
+            {fixed && (
+                <p className={layout.muted}>
+                    {t`Формат, тип і рівень підпису задав автор маршруту: підписи всіх учасників збираються в одному файлі.`}
+                </p>
+            )}
             {owner ? <OwnerCard owner={owner} onForget={forget} /> : <KeyPanel key={keyRound} client={client} onRead={setOwner} />}
         </div>
     );
@@ -642,12 +646,17 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                         content: dataStep,
                         complete: integrityOk && files.length > 0,
                     },
-                    {
-                        id: "parameters",
-                        title: t`Параметри`,
-                        description: t`Формат і рівень кваліфікованого електронного підпису.`,
-                        content: parametersStep,
-                    },
+                    // A document's route fixes the parameters, so its signer goes straight to the key.
+                    ...(documentMode
+                        ? []
+                        : [
+                              {
+                                  id: "parameters",
+                                  title: t`Параметри`,
+                                  description: t`Формат і рівень кваліфікованого електронного підпису.`,
+                                  content: parametersStep,
+                              },
+                          ]),
                     {
                         id: "key",
                         title: t`Ключ і підпис`,

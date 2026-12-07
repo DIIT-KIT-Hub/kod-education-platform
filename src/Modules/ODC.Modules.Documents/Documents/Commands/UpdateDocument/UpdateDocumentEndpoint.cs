@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
@@ -41,7 +42,7 @@ internal sealed class UpdateDocumentEndpoint : IEndpoint
         await using var content = file?.OpenReadStream();
         var upload = file is null ? null : new FileUpload(content!, file.FileName, file.ContentType, file.Length);
         return (await handler.HandleAsync(
-            new UpdateDocumentCommand(id, form.Title, form.Description, form.Kind, form.OrganizationUnitId, form.SigningMode, form.SignerIds ?? [], form.Submit, upload),
+            new UpdateDocumentCommand(id, form.Title, form.Description, form.Kind, form.OrganizationUnitId, form.SigningMode, form.SignerIds ?? [], new SignatureChoiceDto(form.SignatureFormat, form.SignaturePackaging, form.SignatureLevel), form.Submit, upload),
             cancellationToken)).ToNoContent();
     }
 }

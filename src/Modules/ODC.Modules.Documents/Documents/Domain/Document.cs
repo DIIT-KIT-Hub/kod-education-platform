@@ -116,6 +116,22 @@ public sealed class Document : AuditableEntity
     public SigningMode SigningMode { get; private set; }
 
     /// <summary>
+    /// Gets the signature format the author chose for the route: every signer signs in it, and in a cumulative format
+    /// the newest signature file holds the document with every signature.
+    /// </summary>
+    public SignatureFormat SignatureFormat { get; private set; }
+
+    /// <summary>
+    /// Gets the packaging of the route's signatures (see <see cref="SignatureChain.PackagingOf"/>).
+    /// </summary>
+    public SignaturePackaging SignaturePackaging { get; private set; }
+
+    /// <summary>
+    /// Gets the signature level of the route (one of <see cref="SignatureChain.Levels"/>).
+    /// </summary>
+    public string SignatureLevel { get; private set; } = SignatureChain.DefaultLevel;
+
+    /// <summary>
     /// Gets the author's user identifier.
     /// </summary>
     public Guid AuthorId { get; private set; }
@@ -189,7 +205,7 @@ public sealed class Document : AuditableEntity
     public DateTimeOffset? SigningTurnExpiresAt { get; private set; }
 
     /// <summary>
-    /// Gets the first signature: its format and packaging bind every later signer.
+    /// Gets the first signature.
     /// </summary>
     public DocumentSignature? FirstSignature => _signatures.OrderBy(static s => s.CreatedAt).ThenBy(static s => s.Id).FirstOrDefault();
 
@@ -274,6 +290,68 @@ public sealed class Document : AuditableEntity
         }
 
         _signatures.RemoveAll(removed.Contains);
+        return removed;
+    }
+
+    /// <summary>
+    /// Takes the author's choice of the route's signature for a corrected document: what the choice leaves out stays
+    /// as it is, except PAdES, which a file that is no longer a PDF cannot keep (it gets the default format).
+    /// </summary>
+    /// <param name="format">The signature format, or <see langword="null"/> to keep it.</param>
+    /// <param name="packaging">The packaging, or <see langword="null"/> to keep it.</param>
+    /// <param name="level">The signature level, or <see langword="null"/> to keep it.</param>
+    /// <returns>The removed signatures (see <see cref="SetSignatureProfile"/>).</returns>
+    public IReadOnlyList<DocumentSignature> ChooseSignature(SignatureFormat? format, SignaturePackaging? packaging, string? level)
+    {
+        var kept = SignatureFormat == SignatureFormat.PAdES && !File.IsPdf ? SignatureChain.DefaultFormat(File.IsPdf) : SignatureFormat;
+        return SetSignatureProfile(format ?? kept, packaging ?? SignaturePackaging, level ?? SignatureLevel);
+    }
+
+    /// <summary>
+    /// Sets the signature format, packaging and level every signer of the route signs with. Only a cumulative format
+    /// may be chosen, so the route ends with one file that holds the document with every signature (XAdES stays only
+    /// where an earlier version chose it). Signatures of another format or packaging cannot be continued: the whole
+    /// chain is removed (the caller keeps it with <see cref="Annul"/>); another level keeps them.
+    /// </summary>
+    /// <param name="format">The signature format.</param>
+    /// <param name="packaging">The packaging (CAdES only; the other formats envelop the data).</param>
+    /// <param name="level">The signature level.</param>
+    /// <returns>The removed signatures.</returns>
+    public IReadOnlyList<DocumentSignature> SetSignatureProfile(SignatureFormat format, SignaturePackaging packaging, string level)
+    {
+        EnsureEditable();
+        if (!Enum.IsDefined(format) || (format != SignatureFormat && !SignatureChain.IsCumulative(format)))
+        {
+            throw new DomainException(Texts.T("Оберіть формат, у якому підписи всіх учасників збираються в одному файлі: CAdES, PAdES або ASiC."));
+        }
+
+        if (format == SignatureFormat.PAdES && !File.IsPdf)
+        {
+            throw new DomainException(Texts.T("Формат PAdES доступний лише для PDF-документів."));
+        }
+
+        if (!SignatureChain.Levels.Contains(level))
+        {
+            throw new DomainException(Texts.T("Оберіть рівень підпису: B-B, B-T, B-LT або B-LTA."));
+        }
+
+        if (!Enum.IsDefined(packaging))
+        {
+            throw new DomainException(Texts.T("Оберіть тип підпису: окремо від даних або разом з даними."));
+        }
+
+        packaging = SignatureChain.PackagingOf(format, packaging);
+        SignatureFormat = format;
+        SignaturePackaging = packaging;
+        SignatureLevel = level;
+
+        if (!_signatures.Exists(s => s.Format != format || s.Packaging != packaging))
+        {
+            return [];
+        }
+
+        var removed = _signatures.ToList();
+        _signatures.Clear();
         return removed;
     }
 
@@ -406,6 +484,16 @@ public sealed class Document : AuditableEntity
     }
 
     /// <summary>
+    /// Tells whether a signature of this format, packaging and level is the one the author chose for the route.
+    /// </summary>
+    /// <param name="format">The signature format.</param>
+    /// <param name="packaging">The signature packaging.</param>
+    /// <param name="level">The signature level.</param>
+    /// <returns><see langword="true"/> when every signer signs so.</returns>
+    public bool IsSignedWith(SignatureFormat format, SignaturePackaging packaging, string? level)
+        => format == SignatureFormat && packaging == SignaturePackaging && level == SignatureLevel;
+
+    /// <summary>
     /// Attaches a signature created by the current signer and advances the route.
     /// </summary>
     /// <param name="userId">The signer's user identifier.</param>
@@ -452,9 +540,9 @@ public sealed class Document : AuditableEntity
             throw new DomainException(Texts.T("Зараз документ підписує інший підписант. Зачекайте, поки він завершить."));
         }
 
-        if (FirstSignature is { } first && (first.Format != format || first.Packaging != packaging))
+        if (!IsSignedWith(format, packaging, level))
         {
-            throw new DomainException(Texts.T("Підпишіть документ у тому ж форматі й типі підпису, що й перший підписант."));
+            throw new DomainException(Texts.T("Підпишіть документ у форматі, типі й рівні підпису, які задав автор маршруту."));
         }
 
         // Each signer adds a signature to the newest version; a signature made on an older one would drop a signature.

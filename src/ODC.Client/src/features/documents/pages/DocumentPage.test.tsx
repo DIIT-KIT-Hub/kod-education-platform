@@ -123,6 +123,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         title: "Про затвердження графіка відпусток",
         description: null,
         kind: "Order",
+        signature: { format: "CAdES", packaging: "Detached", level: "B-LT" },
         status: "Draft",
         signingMode: "Sequential",
         author: makeUserRef({ id: "user-1", fullName: "Шевченко Тарас Григорович" }),

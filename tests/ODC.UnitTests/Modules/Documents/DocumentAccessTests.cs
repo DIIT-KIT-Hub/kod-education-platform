@@ -120,7 +120,7 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
     {
         var first = (await World.As(World.AuthorA).SendAsync(Create([World.SignerA], title: "Положення про архів"))).Ok();
         var second = (await World.As(World.AuthorA).SendAsync(Create([World.SignerA], submit: true, title: "Наказ про премію"))).Ok();
-        await World.As(World.AuthorA).SendAsync(new CreateDocumentCommand("Службова записка", null, DocumentKind.Memo, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id], false, Upload()));
+        await World.As(World.AuthorA).SendAsync(new CreateDocumentCommand("Службова записка", null, DocumentKind.Memo, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id], Cades, false, Upload()));
         var author = World.As(World.AuthorA);
 
         Assert.Equal([second], await IdsAsync(author, new ListDocumentsQuery { Scope = DocumentScope.Authored, Status = DocumentStatus.InSigning }));

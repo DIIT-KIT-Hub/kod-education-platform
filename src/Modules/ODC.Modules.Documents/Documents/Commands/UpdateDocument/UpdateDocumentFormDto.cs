@@ -38,6 +38,22 @@ public sealed class UpdateDocumentFormDto
     public SigningMode SigningMode { get; set; }
 
     /// <summary>
+    /// Gets or sets the signature format every signer signs with (none: kept).
+    /// </summary>
+    public SignatureFormat? SignatureFormat { get; set; }
+
+    /// <summary>
+    /// Gets or sets the packaging of the signatures, CAdES only (none: kept).
+    /// </summary>
+    public SignaturePackaging? SignaturePackaging { get; set; }
+
+    /// <summary>
+    /// Gets or sets the signature level (none: kept).
+    /// </summary>
+    [MaxLength(8)]
+    public string? SignatureLevel { get; set; }
+
+    /// <summary>
     /// Gets or sets the signers in signing order.
     /// </summary>
     public List<Guid> SignerIds { get; set; } = [];

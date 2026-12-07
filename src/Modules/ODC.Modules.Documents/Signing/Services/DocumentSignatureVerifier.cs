@@ -323,9 +323,15 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         if (ByteRange(pdf, basis.Length + at + marker.Length) is not [0, var length1, var offset2, var length2]
             || length1 <= 0
             || offset2 <= length1 + 1
-            || (long)offset2 + length2 != pdf.Length
+            || (long)offset2 + length2 > pdf.Length
             || pdf[length1] != '<'
             || pdf[offset2 - 1] != '>')
+        {
+            return Refused("signature_coverage", Texts.T("Підпис PDF охоплює не весь файл: підпишіть останню версію ще раз."));
+        }
+
+        // After the signed bytes only the validation data a B-LT signer adds (the document security store) may follow.
+        if (offset2 + length2 < pdf.Length && !PdfIncrement.IsValidationData(pdf, offset2 + length2))
         {
             return Refused("signature_coverage", Texts.T("Підпис PDF охоплює не весь файл: підпишіть останню версію ще раз."));
         }

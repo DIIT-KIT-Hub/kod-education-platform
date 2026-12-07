@@ -33,6 +33,16 @@ public sealed class PdfIncrementTests
         (10, "<< /Type /XObject /Subtype /Form /BBox [0 0 190 50] /Length 3 >> stream\nq Q\nendstream"),
     ];
 
+    /// <summary>The validation data of a B-LT signature: the catalog with its store, the store and its data.</summary>
+    private static readonly (int Number, string Body)[] LongTerm =
+    [
+        (1, "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R 8 0 R] /SigFlags 3 >> /DSS 11 0 R >>"),
+        (11, "<< /Type /DSS /Certs [12 0 R] /OCSPs [13 0 R] >>"),
+        (12, "<< /Length 4 >> stream\nCERT\nendstream"),
+        (13, "<< /Length 4 >> stream\nOCSP\nendstream"),
+        (14, "<< /Producer (IIT) /CreationDate (D:20261207) >>"),
+    ];
+
     [Fact]
     public void A_signature_with_its_field_widget_and_appearance_is_accepted()
     {
@@ -110,6 +120,64 @@ public sealed class PdfIncrementTests
         Assert.True(Check(Compressed(page)));
         Assert.False(Check(Compressed(page.Replace("/Contents 4 0 R", "/Contents 9 0 R", StringComparison.Ordinal))));
     }
+
+    [Fact]
+    public void The_validation_data_of_a_long_term_signature_may_follow_the_signed_bytes()
+    {
+        Assert.True(Validation(LongTerm), "the document security store");
+        Assert.True(PdfIncrement.IsHarmless(Validated(LongTerm).Pdf, Basis.Length), "the whole update since the signed version");
+    }
+
+    [Theory]
+    [InlineData("the catalog with an action on opening", 1, "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R 8 0 R] /SigFlags 3 >> /DSS 11 0 R /OpenAction 15 0 R >>")]
+    [InlineData("the catalog with other pages", 1, "<< /Type /Catalog /Pages 15 0 R /AcroForm << /Fields [6 0 R 8 0 R] /SigFlags 3 >> /DSS 11 0 R >>")]
+    [InlineData("a content stream redefined", 4, "<< /Length 29 >> stream\nBT /F1 12 Tf (Pay 900) Tj ET\nendstream")]
+    [InlineData("a page redefined", 3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> /Annots [6 0 R] >>")]
+    [InlineData("a page of its own", 15, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>")]
+    [InlineData("an annotation of its own", 15, "<< /Type /Annot /Subtype /FreeText /Rect [10 10 90 30] /Contents (900) /P 3 0 R >>")]
+    [InlineData("another signature", 15, "<< /Type /Sig /Filter /Adobe.PPKLite /ByteRange [0 0 0 0] /Contents <00> >>")]
+    public void Validation_data_that_changes_anything_else_is_refused(string change, int number, string body)
+    {
+        Assert.False(Validation([.. LongTerm.Where(o => o.Number != number), (number, body)]), change);
+    }
+
+    [Fact]
+    public void Validation_data_must_keep_the_catalog_as_the_root()
+    {
+        var file = Validated(LongTerm);
+        var text = Encoding.Latin1.GetString(file.Pdf);
+        var at = text.LastIndexOf("/Root 1 0 R", StringComparison.Ordinal);
+        var other = Encoding.Latin1.GetBytes(string.Concat(text.AsSpan(0, at), "/Root 11 0 R", text.AsSpan(at + "/Root 1 0 R".Length)));
+
+        Assert.False(PdfIncrement.IsValidationData(other, file.BasisLength));
+        Assert.False(PdfIncrement.IsValidationData(Signed().Pdf, Signed().Pdf.Length), "nothing after the signed bytes");
+    }
+
+    /// <summary>
+    /// Checks the validation data appended to the signed version.
+    /// </summary>
+    /// <param name="objects">The objects of the validation data.</param>
+    /// <returns>Whether they are only validation data.</returns>
+    private static bool Validation((int Number, string Body)[] objects)
+    {
+        var file = Validated(objects);
+        return PdfIncrement.IsValidationData(file.Pdf, file.BasisLength);
+    }
+
+    /// <summary>
+    /// Appends validation data to the signed version.
+    /// </summary>
+    /// <param name="objects">The objects of the validation data.</param>
+    /// <returns>The file and the length of its signed bytes.</returns>
+    private static (byte[] Pdf, int BasisLength) Validated((int Number, string Body)[] objects) =>
+        Update(objects, basis: Encoding.Latin1.GetString(Signed().Pdf));
+
+    /// <summary>
+    /// The basis with a signature and its field.
+    /// </summary>
+    /// <returns>The signed version and the length of the basis.</returns>
+    private static (byte[] Pdf, int BasisLength) Signed() =>
+        Update([(1, "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R 8 0 R] /SigFlags 3 >> >>"), .. Signature]);
 
     /// <summary>
     /// Checks a whole file whose signed version is <paramref name="file"/>'s basis.

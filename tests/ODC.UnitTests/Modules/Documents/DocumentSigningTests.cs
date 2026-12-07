@@ -6,6 +6,8 @@ using ODC.Modules.Documents.Documents.Commands.RejectDocument;
 using ODC.Modules.Documents.Documents.Commands.SigningTurn;
 using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Dtos;
+using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.DownloadDocumentFiles;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
@@ -88,7 +90,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         var session = (await World.As(World.SignerA2).SendAsync(new BeginSigningTurnCommand(id))).Ok();
         Assert.Equal(first, session.BaseSignatureId);
         Assert.Equal(1, session.SignatureCount);
-        Assert.Equal(SignatureFormat.CAdES, session.Format);
+        Assert.Equal(new SignatureProfileDto(SignatureFormat.CAdES, SignaturePackaging.Detached, "B-LT"), session.Profile);
 
         (await SignAsync(World.SignerA2, id)).Ok();
 
@@ -162,34 +164,62 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
     }
 
     [Fact]
-    public async Task Independent_XAdES_signatures_need_no_previous_version()
+    public async Task A_route_whose_author_chose_no_signature_signs_a_pdf_with_enveloped_PAdES_at_B_LT()
     {
-        var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);
+        var id = (await World.As(World.AuthorA).SendAsync(Create([World.SignerA]) with { Signature = SignatureChoiceDto.Default })).Ok();
 
-        (await SignAsync(World.SignerA, id, SignatureFormat.XAdES)).Ok();
-        (await SignAsync(World.SignerA2, id, SignatureFormat.XAdES)).Ok();
-
-        var document = await GetAsync(World.AuthorA, id);
-        Assert.Equal(DocumentStatus.Signed, document.Status);
-        Assert.Null(document.CombinedSignatureId);
+        Assert.Equal(new SignatureProfileDto(SignatureFormat.PAdES, SignaturePackaging.Enveloped, SignatureChain.DefaultLevel), (await GetAsync(World.AuthorA, id)).Signature);
     }
 
     [Fact]
-    public async Task Every_signer_follows_the_format_of_the_first_signature()
+    public async Task Every_signer_signs_in_the_format_the_author_chose_for_the_route()
     {
-        var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);
-        (await SignAsync(World.SignerA, id, SignatureFormat.XAdES)).Ok();
+        var id = await CreateAsync(submit: true, mode: SigningMode.Parallel, format: SignatureFormat.AsicE);
+        Assert.Equal(new SignatureProfileDto(SignatureFormat.AsicE, SignaturePackaging.Enveloped, "B-LT"), (await GetAsync(World.SignerA, id)).Signature);
 
-        Assert.Equal(ErrorType.Validation, (await SignAsync(World.SignerA2, id, SignatureFormat.CAdES, serials: [World.SignerA2.Email!])).Failure());
+        Assert.Equal(ErrorType.Validation, (await SignAsync(World.SignerA, id)).Failure());
+        (await SignAsync(World.SignerA, id, SignatureFormat.AsicE)).Ok();
+        (await SignAsync(World.SignerA2, id, SignatureFormat.AsicE)).Ok();
+        Assert.Equal(DocumentStatus.Signed, (await GetAsync(World.AuthorA, id)).Status);
+    }
+
+    [Fact]
+    public async Task A_route_offers_only_formats_that_gather_every_signature_in_one_file()
+    {
+        var xades = await World.As(World.AuthorA).SendAsync(Create([World.SignerA], format: SignatureFormat.XAdES));
+        var docx = await World.As(World.AuthorA).SendAsync(Create([World.SignerA], file: Upload("order.docx", "PK\u0003\u0004docx"), format: SignatureFormat.PAdES));
+        var level = await World.As(World.AuthorA).SendAsync(Create([World.SignerA]) with { Signature = Cades with { Level = "B-X" } });
+
+        Assert.Equal(ErrorType.Validation, xades.Failure());
+        Assert.Equal(ErrorType.Validation, docx.Failure());
+        Assert.Equal(ErrorType.Validation, level.Failure());
+        Assert.Empty(World.Db.Documents);
+    }
+
+    [Fact]
+    public async Task Another_format_for_a_corrected_route_annuls_the_chain_and_another_level_keeps_it()
+    {
+        var id = await CreateAsync(submit: true);
+        (await SignAsync(World.SignerA, id)).Ok();
+        await World.As(World.SignerA2).SendAsync(new RejectDocumentCommand(id, "Інший рівень"));
+        UpdateDocumentCommand Update(SignatureChoiceDto profile)
+            => new(id, "Наказ про відпустки", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id, World.SignerA2.Id], profile, false, null);
+
+        Assert.True((await World.As(World.AuthorA).SendAsync(Update(Cades with { Level = "B-LTA" }))).IsSuccess);
+        var kept = await GetAsync(World.AuthorA, id);
+        Assert.Single(kept.Signatures);
+        Assert.Equal("B-LTA", kept.Signature.Level);
+
+        Assert.True((await World.As(World.AuthorA).SendAsync(Update(Profile(SignatureFormat.PAdES)))).IsSuccess);
+        var changed = await GetAsync(World.AuthorA, id);
+        Assert.Empty(changed.Signatures);
+        Assert.Equal(AnnulmentReason.FormatChanged, Assert.Single(changed.AnnulledSignatures).Reason);
     }
 
     [Fact]
     public async Task PAdES_is_offered_only_for_PDF_documents_and_appends_to_the_signed_PDF()
     {
-        var pdf = await CreateAsync(submit: true, mode: SigningMode.Parallel);
-        var docx = (await World.As(World.AuthorA).SendAsync(Create([World.SignerA], submit: true, file: Upload("order.docx", "PK\u0003\u0004docx")))).Ok();
-
-        Assert.Equal(ErrorType.Validation, (await SignAsync(World.SignerA, docx, SignatureFormat.PAdES)).Failure());
+        var pdf = await CreateAsync(submit: true, mode: SigningMode.Parallel, format: SignatureFormat.PAdES);
         (await SignAsync(World.SignerA, pdf, SignatureFormat.PAdES)).Ok();
 
         // The next PDF must start with the previous signed PDF byte for byte (an incremental update).
@@ -225,11 +255,11 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
 
         var result = await World.As(World.SignerA).SendAsync(new AddSignatureCommand(
             id,
-            SignatureFormat.XAdES,
+            SignatureFormat.CAdES,
             SignaturePackaging.Detached,
-            null,
+            "B-LT",
             KeyMediaType.File,
-            new FileUpload(new MemoryStream(bytes), "s.xml", "application/xml", bytes.Length),
+            new FileUpload(new MemoryStream(bytes), "s.p7s", "application/pkcs7-signature", bytes.Length),
             null));
 
         Assert.Equal(ErrorType.Validation, result.Failure());
@@ -313,7 +343,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         await World.As(World.SignerA2).SendAsync(new RejectDocumentCommand(id, "Додайте додаток"));
 
         var resend = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Наказ про відпустки", "З додатком", DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id, World.SignerA2.Id], true, null));
+            id, "Наказ про відпустки", "З додатком", DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id, World.SignerA2.Id], Cades, true, null));
 
         Assert.True(resend.IsSuccess);
         var document = await GetAsync(World.AuthorA, id);
@@ -332,7 +362,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         await World.As(World.SignerA2).SendAsync(new RejectDocumentCommand(id, "Новий файл"));
 
         var result = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Наказ про відпустки", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id, World.SignerA2.Id], false, Upload("v2.pdf", "%PDF-1.4 v2")));
+            id, "Наказ про відпустки", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id, World.SignerA2.Id], Cades, false, Upload("v2.pdf", "%PDF-1.4 v2")));
 
         Assert.True(result.IsSuccess);
         var document = await GetAsync(World.AuthorA, id);
@@ -364,7 +394,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         await World.As(World.SignerA2).SendAsync(new RejectDocumentCommand(id, "Без підписанта A"));
 
         Assert.True((await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Наказ про відпустки", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Parallel, [World.SignerA2.Id], false, null))).IsSuccess);
+            id, "Наказ про відпустки", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Parallel, [World.SignerA2.Id], Cades, false, null))).IsSuccess);
 
         var annulled = Assert.Single((await GetAsync(World.AuthorA, id)).AnnulledSignatures);
         Assert.Equal(AnnulmentReason.RouteChanged, annulled.Reason);

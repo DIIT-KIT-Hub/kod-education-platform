@@ -45,8 +45,11 @@
     display: flex;
 }
 
+/* A grid of cards: one column on a narrow card, two or three side by side on a wide one. */
 .list {
     display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+    align-items: stretch;
     gap: var(--ds-space-3);
     margin: var(--ds-space-4) 0 0;
     padding: 0;

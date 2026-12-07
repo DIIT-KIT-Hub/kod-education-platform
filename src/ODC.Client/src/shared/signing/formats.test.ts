@@ -12,7 +12,7 @@ describe("availableFormats", () => {
     });
 
     it("keeps the format of the first signature", () => {
-        expect(availableFormats(["order.pdf"], { format: "CAdES", packaging: "Enveloped" })).toEqual(["CAdES"]);
+        expect(availableFormats(["order.pdf"], { format: "CAdES", packaging: "Enveloped", level: "B-LT" })).toEqual(["CAdES"]);
     });
 });
 

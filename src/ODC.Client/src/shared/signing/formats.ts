@@ -47,18 +47,38 @@ export const levels: readonly { readonly id: SignLevel; readonly title: MessageD
 ];
 
 /**
- * The format and packaging the first signer of a document chose; the next signatures must use them.
+ * The signature the author of a document's route chose: every signer signs with it.
  */
 export interface FixedParameters {
     readonly format: SignFormat;
     readonly packaging: SignPackaging;
+    readonly level: SignLevel;
+}
+
+/**
+ * The formats a route may ask for: the cumulative ones, whose newest signature file holds the document with every
+ * signature (XAdES has no append in the library). PAdES only for a PDF.
+ * @param pdf Whether the document is a PDF.
+ * @returns The format identifiers in the order they are offered.
+ */
+export function routeFormats(pdf: boolean): SignFormat[] {
+    return formats.filter((format) => format.id !== "XAdES" && (!format.pdf || pdf)).map((format) => format.id);
+}
+
+/**
+ * Reads a level the server sent: one of {@link levels}, else B-LT.
+ * @param value The level.
+ * @returns The level.
+ */
+export function asLevel(value: string): SignLevel {
+    return levels.find((item) => item.id === value)?.id ?? "B-LT";
 }
 
 /**
  * The formats available for the files: PAdES only when every file is a PDF, single-file formats only for one file;
- * only the fixed format when the document already has signatures.
+ * only the route's format for a document.
  * @param names The file names.
- * @param fixed The format fixed by the first signature.
+ * @param fixed The signature the document's route asks for.
  * @returns The available format identifiers.
  */
 export function availableFormats(names: readonly string[], fixed: FixedParameters | null): SignFormat[] {

@@ -71,6 +71,7 @@ internal sealed class GetDocumentForEditHandler(OrganizationDbContext db, Catalo
             document.Status,
             unit,
             document.SigningMode,
+            SignatureProfileDto.Of(document),
             [.. signerIds.Where(people.ContainsKey).Select(signerId => people[signerId])],
             new DocumentFileInfoDto(document.File.FileName, document.File.ContentType, document.File.Size, document.File.Sha256, document.File.IsPdf),
             [.. document.Signatures.Select(static s => s.UserId).Distinct()]);

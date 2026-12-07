@@ -117,6 +117,10 @@ internal sealed class UpdateDocumentHandler(
                 removed.AddRange(replaced);
             }
 
+            var reformatted = document.ChooseSignature(command.Signature.Format, command.Signature.Packaging, command.Signature.Level);
+            document.Annul(reformatted, previousFile, AnnulmentReason.FormatChanged, now);
+            removed.AddRange(reformatted);
+
             var details = newFile is null
                 ? $"{document.RegistrationNumber} «{document.Title}»"
                 : $"{document.RegistrationNumber} «{document.Title}»: новий файл {newFile.FileName}";

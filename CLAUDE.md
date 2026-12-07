@@ -644,7 +644,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   update may add the signature, its field, widget and appearance but change nothing the signed version shows —
   `PdfIncrement`: no redefined stream, page content or resources, page tree, form value, catalog action or optional
   content, no drawing annotation, no cross-reference to an older definition or freeing an object; 400
-  `signature_pdf_changed`), takes the certificate and the time from the signature (a verified RFC 3161
+  `signature_pdf_changed`; after the signed bytes only the validation data of a B-LT/B-LTA signer may follow —
+  `PdfIncrement.IsValidationData`: new objects that are no page, annotation or signature, the catalog again with only
+  its `/DSS` changed, the document information; else 400 `signature_coverage`), takes the certificate and the time from the signature (a verified RFC 3161
   signature time-stamp of a trusted authority first, else the signing-time attribute within ±10 minutes of the
   submission and the receipt and no further back than the signing turn (`SignatureChain.TurnDuration`: a browser's
   clock moves a time without a stamp by minutes, not days; a ДСТУ time-stamp the IIT library verified is not read
@@ -665,14 +667,18 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `signature_time`, `certificate_usage`, `certificate_not_qualified`, `certificate_other_person`,
   `certificate_expired`, `certificate_untrusted`, `certificate_revoked`, `certificate_status_unknown`.
 - Before signing a document the browser checks the file's SHA-256 against the registered one.
-- **Signature chain** (`SignatureChain`, `Document.AddSignature`): the first signature fixes format + packaging; in the
-  cumulative formats (CAdES, PAdES, ASiC) every next signature is added to the newest signed version
+- **Signature chain** (`SignatureChain`, `Document.AddSignature`): the author sets the route's signature
+  (`Document.SetSignatureProfile`: format, packaging, level; only a cumulative format — XAdES stays only where an
+  earlier version chose it —, PAdES only for a PDF, packaging a choice of CAdES only) and every signer signs with it (the
+  signing session returns it, the wizard has no parameters step for a document); another format or packaging annuls the
+  chain (`AnnulmentReason.FormatChanged`), another level keeps it; in the cumulative formats (CAdES, PAdES, ASiC) every next signature is added to the newest signed version
   (`BaseSignatureId` must equal `LatestSignature`), so the newest signature file holds the document with all signatures
   ("Document with all signatures" on the card). XAdES has no append in the IIT library: independent signatures, base null.
   The worker appends with `CtxAppendSign` / `CtxPDFSignData` on the signed PDF / `CtxASiCAppendSign` after checking the
   previous version (signature count, same document, a PDF signed to its last byte by a range that is a signature's:
   `pdfSignedToTheEnd` counts only a `/ByteRange` starting at 0, leaving out exactly a `/Contents <hex>` string and
-  written inside the bytes it covers). The server accepts only "previous
+  written inside the bytes it covers; only the validation data a B-LT signer appends — a `/Type /DSS` store, the
+  catalog with nothing but its `/DSS` added, the document information — may follow it). The server accepts only "previous
   version + exactly one signature" (`DocumentSignatureVerifier`). Removing a signer from the route drops the whole
   cumulative chain.
 - **Annulled signatures** (`AnnulledSignature`, review M7): a signature that stops counting (a new file, the signer

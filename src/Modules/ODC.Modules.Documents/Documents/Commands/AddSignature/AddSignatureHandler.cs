@@ -82,6 +82,12 @@ internal sealed class AddSignatureHandler(
             return Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."));
         }
 
+        // A signature in another format, packaging or level is refused before anything is read or verified.
+        if (!document.IsSignedWith(command.Format, command.Packaging, command.Level))
+        {
+            return Error.Validation(Texts.T("Підпишіть документ у форматі, типі й рівні підпису, які задав автор маршруту."));
+        }
+
         var signer = await db.Members.AsNoTracking()
             .Where(m => m.Id == me)
             .Select(static m => new { m.LastName, m.FirstName, m.MiddleName })

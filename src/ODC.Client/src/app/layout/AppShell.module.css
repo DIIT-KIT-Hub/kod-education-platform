@@ -535,6 +535,17 @@
         width: var(--_rail-width);
         padding-inline: var(--ds-space-3);
     }
+
+    /* The entries settle into the rail's column with a short fade instead of a cut. */
+    :global([data-sidebar="collapsed"]) .sidebar .nav {
+        animation: settle 180ms var(--ds-ease-out) both;
+    }
+
+    @keyframes settle {
+        from {
+            opacity: 0.35;
+        }
+    }
     :global([data-sidebar="collapsed"]) .sidebar .brand {
         justify-content: center;
         gap: 0;

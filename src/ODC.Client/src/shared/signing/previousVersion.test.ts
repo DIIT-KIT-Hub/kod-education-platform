@@ -79,6 +79,37 @@ describe("pdfSignedToTheEnd", () => {
         expect(pdfSignedToTheEnd(bytes(signedText("%PDF-1.7 order", 0, "(not hex)")))).toBe(false);
         expect(pdfSignedToTheEnd(bytes(signedText("%PDF-1.7 order", 0, "<3082 abcd\n00>")))).toBe(true);
     });
+
+    describe("the validation data of a long-term signature", () => {
+        const document =
+            "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [] /Count 0 >> endobj\n4 0 obj << /Producer (Word) >> endobj";
+        const store = "\n5 0 obj << /Type /DSS /Certs [6 0 R] >> endobj\n6 0 obj << /Length 4 >> stream\nCERT\nendstream endobj";
+        const catalog = "\n1 0 obj <</Type/Catalog/Pages 2 0 R/DSS 5 0 R>> endobj";
+        const ending = "\nxref\n0 1\n0000000000 65535 f \ntrailer << /Root 1 0 R >>\nstartxref\n0\n%%EOF";
+
+        it("may follow the signed bytes", () => {
+            expect(pdfSignedToTheEnd(signedPdf(document, catalog + store + ending))).toBe(true);
+            expect(
+                pdfSignedToTheEnd(
+                    signedPdf(document, `${catalog}${store}\n4 0 obj << /Producer (IIT) /ModDate (D:2026) >> endobj${ending}`),
+                ),
+            ).toBe(true);
+            expect(pdfSignedToTheEnd(signedPdf(document, store + ending))).toBe(true);
+        });
+
+        it("changes nothing else", () => {
+            const changed = (extra: string) => pdfSignedToTheEnd(signedPdf(document, catalog + store + extra + ending));
+            expect(pdfSignedToTheEnd(signedPdf(document, catalog + ending)), "no store").toBe(false);
+            expect(
+                pdfSignedToTheEnd(signedPdf(document, `\n1 0 obj << /Type /Catalog /Pages 7 0 R /DSS 5 0 R >> endobj${store}${ending}`)),
+                "other pages",
+            ).toBe(false);
+            expect(changed("\n2 0 obj << /Type /Pages /Kids [7 0 R] /Count 1 >> endobj"), "the page tree").toBe(false);
+            expect(changed("\n7 0 obj << /Type /Page /Parent 2 0 R >> endobj"), "a page").toBe(false);
+            expect(changed("\n7 0 obj << /Type /Annot /Subtype /FreeText /Contents (900) >> endobj"), "an annotation").toBe(false);
+            expect(changed("\n4 0 obj << /Producer (IIT) /OpenAction 7 0 R >> endobj"), "more than the information").toBe(false);
+        });
+    });
 });
 
 describe("checkPrevious", () => {

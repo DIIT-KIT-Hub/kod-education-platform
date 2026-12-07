@@ -22,3 +22,25 @@
     padding-left: 2.75rem;
     border-radius: var(--ds-radius-pill);
 }
+
+/* A typed text leaves room for the clear button. */
+.search[data-filled] .input {
+    padding-right: 3rem;
+}
+
+/* The browser's own clear button is replaced by the design system's. */
+.input::-webkit-search-cancel-button {
+    appearance: none;
+    display: none;
+}
+
+/* The clear button: a small round ghost button inside the right end of the field (scoped like the input above). */
+.search .clear {
+    --_fg: var(--ds-color-text-subtle);
+    position: absolute;
+    top: 50%;
+    right: 0.375rem;
+    translate: 0 -50%;
+    border-radius: 50%;
+    animation: var(--ds-anim-fade-in);
+}

@@ -38,8 +38,7 @@ function makeSession(overrides: Partial<Schemas["SigningSessionDto"]> = {}): Sch
     return {
         baseSignatureId: null,
         baseSha256: null,
-        format: null,
-        packaging: null,
+        profile: { format: "CAdES", packaging: "Detached", level: "B-LT" },
         signatureCount: 0,
         turnExpiresAt: "2026-12-01T10:10:00Z",
         ...overrides,
@@ -151,6 +150,30 @@ describe("SigningWizard", () => {
     });
 
     describe("a document", () => {
+        it("signs with the format, packaging and level the author chose for the route, without a parameters step", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            mockApi(
+                "post",
+                "/api/v1/documents/{id}/signing-session",
+                makeSession({ profile: { format: "AsicE", packaging: "Enveloped", level: "B-LTA" } }),
+            );
+            const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
+            const { user } = renderPage(<Host target={await documentTarget()} />);
+
+            expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
+            expect(screen.queryByText("Параметри")).not.toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            expect(screen.getByText("ASiC-E")).toBeInTheDocument();
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(await screen.findByText("Документ підписано")).toBeInTheDocument();
+            expect(signCall()).toMatchObject({ format: "AsicE", packaging: "Enveloped", level: "B-LTA" });
+            const form = uploads[0]?.body as FormData;
+            expect(form.get("format")).toBe("AsicE");
+            expect(form.get("level")).toBe("B-LTA");
+        });
+
         it("checks the file, takes the turn, reads the key on the last step and uploads the signature", async () => {
             mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
             const sessions = mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
@@ -160,7 +183,6 @@ describe("SigningWizard", () => {
 
             expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
             expect(screen.queryByText("Підпис додається до попередніх")).not.toBeInTheDocument();
-            await user.click(screen.getByRole("button", { name: "Далі" }));
             await user.click(screen.getByRole("button", { name: "Далі" }));
 
             // The key is read only now, on the last step.
@@ -239,8 +261,7 @@ describe("SigningWizard", () => {
             const session = makeSession({
                 baseSignatureId: "s1",
                 baseSha256: (await hashOf(signedText)).toUpperCase(),
-                format: "CAdES",
-                packaging: "Enveloped",
+                profile: { format: "CAdES", packaging: "Enveloped", level: "B-LT" },
                 signatureCount: 1,
             });
             mockApi("post", "/api/v1/documents/{id}/signing-session", session);
@@ -250,9 +271,8 @@ describe("SigningWizard", () => {
             expect(await screen.findByText("Підпис додається до попередніх")).toBeInTheDocument();
             await user.click(screen.getByRole("button", { name: "Далі" }));
             expect(
-                screen.getByText("Формат і тип підпису визначив перший підписант: Ваш підпис буде додано до того самого файлу."),
+                screen.getByText("Формат, тип і рівень підпису задав автор маршруту: підписи всіх учасників збираються в одному файлі."),
             ).toBeInTheDocument();
-            await user.click(screen.getByRole("button", { name: "Далі" }));
             await readKey(user);
             await user.click(screen.getByRole("button", { name: "Підписати" }));
 
@@ -270,8 +290,7 @@ describe("SigningWizard", () => {
                 makeSession({
                     baseSignatureId: "s1",
                     baseSha256: await hashOf(signedText),
-                    format: "CAdES",
-                    packaging: "Enveloped",
+                    profile: { format: "CAdES", packaging: "Enveloped", level: "B-LT" },
                     signatureCount: 1,
                 }),
             );
@@ -290,8 +309,7 @@ describe("SigningWizard", () => {
             const later = makeSession({
                 baseSignatureId: "s2",
                 baseSha256: await hashOf(signedText),
-                format: "CAdES",
-                packaging: "Detached",
+                profile: { format: "CAdES", packaging: "Detached", level: "B-LT" },
                 signatureCount: 1,
             });
             let granted = 0;
@@ -300,7 +318,6 @@ describe("SigningWizard", () => {
             const { user } = renderPage(<Host target={await documentTarget()} />);
 
             expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
-            await user.click(screen.getByRole("button", { name: "Далі" }));
             await user.click(screen.getByRole("button", { name: "Далі" }));
             await readKey(user);
             await user.click(screen.getByRole("button", { name: "Підписати" }));
@@ -325,7 +342,6 @@ describe("SigningWizard", () => {
 
             expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
             await user.click(screen.getByRole("button", { name: "Далі" }));
-            await user.click(screen.getByRole("button", { name: "Далі" }));
             await readKey(user);
             await user.click(screen.getByRole("button", { name: "Підписати" }));
 
@@ -341,7 +357,6 @@ describe("SigningWizard", () => {
             const { user } = renderPage(<Host target={await documentTarget("d-closed")} />);
 
             expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
-            await user.click(screen.getByRole("button", { name: "Далі" }));
             await user.click(screen.getByRole("button", { name: "Далі" }));
             await readKey(user);
             const before = signing.calls.length;

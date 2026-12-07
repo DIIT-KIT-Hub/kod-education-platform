@@ -24,9 +24,8 @@ export function Content() {
                     doesn't match the registered one. Signing is not allowed.” (contact your administrator). Click <Ui>Next</Ui>.
                 </li>
                 <li>
-                    <strong>The “Parameters” step.</strong> Choose the format and level (CAdES, B-LT recommended; PAdES is available for
-                    PDF). The first signer chooses the format and type; later signers sign in the same format, so these fields are already
-                    fixed for them. Click <Ui>Next</Ui>.
+                    You don't choose the signature format, type and level: the author set them on the route (see “
+                    <Ref to="documents-route">Signing route</Ref>”). They are shown on the next step.
                 </li>
                 <li>
                     <strong>The “Key and signature” step.</strong> Select the key file, enter the password, click <Ui>Read key</Ui>, check
@@ -44,8 +43,8 @@ export function Content() {
             <p>
                 <strong>All signatures in one file.</strong> Each next signer adds their signature to the file the previous signers signed:
                 CAdES gives one <Code>.p7s</Code> with every signature, PAdES one PDF with every signature, ASiC one container. The
-                “Document” step shows how many signatures the file already has. XAdES cannot do this: its signatures are independent, each
-                over the same original.
+                “Document” step shows how many signatures the file already has. XAdES cannot do this, so it is not offered for a route (it
+                remains only in documents signed earlier).
             </p>
             <p>
                 <strong>Taking turns in a parallel route.</strong> While one signer is signing the document (up to 10 minutes), the others

@@ -204,25 +204,59 @@ public sealed class DocumentTests
     }
 
     [Fact]
-    public void Later_signers_keep_the_format_of_the_first_signature()
+    public void Every_signer_signs_with_the_profile_of_the_route()
+    {
+        var document = CreateDocument(SigningMode.Parallel);
+        document.Submit(Now);
+
+        Assert.Throws<DomainException>(() => Sign(document, First, SignatureFormat.AsicS));
+        Assert.Throws<DomainException>(() => document.AddSignature(
+            First, SignatureFormat.CAdES, SignaturePackaging.Detached, "B-T", KeyMediaType.File, SignatureFile(), Certificate(), Now, Now, null, SignatureCheck.Server));
+        Sign(document, First);
+    }
+
+    [Fact]
+    public void A_route_takes_only_a_format_that_gathers_every_signature()
+    {
+        var document = CreateDocument(SigningMode.Parallel);
+
+        Assert.Throws<DomainException>(() => document.SetSignatureProfile(SignatureFormat.XAdES, SignaturePackaging.Detached, "B-LT"));
+        Assert.Throws<DomainException>(() => document.SetSignatureProfile(SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-LT"));
+        Assert.Throws<DomainException>(() => document.SetSignatureProfile(SignatureFormat.CAdES, SignaturePackaging.Detached, "B-X"));
+        Assert.Throws<DomainException>(() => document.SetSignatureProfile((SignatureFormat)42, SignaturePackaging.Detached, "B-LT"));
+
+        // Only CAdES has a choice of packaging.
+        document.SetSignatureProfile(SignatureFormat.AsicS, SignaturePackaging.Detached, "B-LTA");
+        Assert.Equal((SignatureFormat.AsicS, SignaturePackaging.Enveloped, "B-LTA"), (document.SignatureFormat, document.SignaturePackaging, document.SignatureLevel));
+    }
+
+    [Fact]
+    public void Another_format_removes_the_chain_and_another_level_keeps_it()
     {
         var document = CreateDocument(SigningMode.Parallel);
         document.Submit(Now);
         Sign(document, First);
+        document.Reject(Second, "Інший формат", Now);
 
-        Assert.Throws<DomainException>(() => Sign(document, Second, SignatureFormat.XAdES));
+        Assert.Empty(document.SetSignatureProfile(SignatureFormat.CAdES, SignaturePackaging.Detached, "B-T"));
+        Assert.Single(document.Signatures);
+        Assert.Single(document.SetSignatureProfile(SignatureFormat.CAdES, SignaturePackaging.Enveloped, "B-T"));
+        Assert.Empty(document.Signatures);
     }
 
     [Fact]
-    public void Independent_xades_signatures_have_no_base()
+    public void A_corrected_route_keeps_what_the_author_left_out_of_the_signature()
     {
-        var document = CreateDocument(SigningMode.Parallel);
-        document.Submit(Now);
+        var document = new Document("2026/000002", "Про графік", null, DocumentKind.Order, Author, Guid.CreateVersion7(), SigningMode.Parallel, PdfFile());
+        document.SetSignatureProfile(SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-LTA");
 
-        Sign(document, First, SignatureFormat.XAdES);
-        var second = Sign(document, Second, SignatureFormat.XAdES);
+        document.ChooseSignature(null, null, "B-T");
+        Assert.Equal((SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-T"), (document.SignatureFormat, document.SignaturePackaging, document.SignatureLevel));
 
-        Assert.Null(second.BaseSignatureId);
+        // A file that is no longer a PDF cannot keep PAdES: it gets the default format and keeps the rest.
+        document.ReplaceFile(DocumentFile());
+        document.ChooseSignature(null, null, null);
+        Assert.Equal((SignatureFormat.CAdES, SignaturePackaging.Enveloped, "B-T"), (document.SignatureFormat, document.SignaturePackaging, document.SignatureLevel));
     }
 
     [Fact]
@@ -276,6 +310,8 @@ public sealed class DocumentTests
         => document.AddSignature(signer, format, SignaturePackaging.Detached, "B-LT", KeyMediaType.File, SignatureFile(), Certificate(), Now, Now.AddSeconds(document.Signatures.Count), SignatureChain.IsCumulative(format) ? document.LatestSignature?.Id : null, SignatureCheck.Server);
 
     private static StoredFile DocumentFile() => new("order.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 1024, new string('a', 64), "documents/2026/10/" + new string('0', 32));
+
+    private static StoredFile PdfFile() => new("order.pdf", "application/pdf", 1024, new string('c', 64), "documents/2026/10/" + new string('2', 32));
 
     private static StoredFile SignatureFile() => new("order.p7s", "application/pkcs7-signature", 2048, new string('b', 64), "signatures/2026/10/" + new string('1', 32));
 

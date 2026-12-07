@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
@@ -44,6 +45,7 @@ internal sealed class CreateDocumentEndpoint : IEndpoint
                 form.OrganizationUnitId,
                 form.SigningMode,
                 form.SignerIds ?? [],
+                new SignatureChoiceDto(form.SignatureFormat, form.SignaturePackaging, form.SignatureLevel),
                 form.Submit,
                 new FileUpload(content, file.FileName, file.ContentType, file.Length)),
             cancellationToken);

@@ -28,13 +28,14 @@ export const otherDocument = "Остання підписана версія м�
 
 /**
  * Tells whether the newest signature of a PDF covers the whole file: its /ByteRange [a b c d] must end at the end of
- * the file (c + d = length). Anything after it (an incremental update made later) is not signed. Only a range that is
- * the range of a signature counts (review R6-N01): it starts at 0, the bytes it leaves out are exactly the signature's
- * `/Contents <…>` hex string, and the range itself is written inside the bytes it covers (the signature dictionary is
- * signed with the document). Any other "/ByteRange" text — in a comment, a stream or a later update — is ignored. The
- * server checks the signature itself and every update after the signed version.
+ * the file (c + d = length), or only the validation data of a long-term signature (B-LT, B-LTA) may follow it. Anything
+ * else after it (an incremental update made later) is not signed. Only a range that is the range of a signature counts
+ * (review R6-N01): it starts at 0, the bytes it leaves out are exactly the signature's `/Contents <…>` hex string, and
+ * the range itself is written inside the bytes it covers (the signature dictionary is signed with the document). Any
+ * other "/ByteRange" text — in a comment, a stream or a later update — is ignored. The server checks the signature
+ * itself and every update after the signed version.
  * @param bytes The PDF.
- * @returns True when the newest signature covers every byte.
+ * @returns True when the newest signature covers every byte but its validation data.
  */
 export function pdfSignedToTheEnd(bytes: Uint8Array): boolean {
     const text = new TextDecoder("latin1").decode(bytes);
@@ -46,7 +47,102 @@ export function pdfSignedToTheEnd(bytes: Uint8Array): boolean {
         }
     }
 
-    return end > 0 && end === bytes.length;
+    return end > 0 && (end === bytes.length || isValidationData(text, end));
+}
+
+/** An object of a PDF written as text: `N G obj … endobj`. */
+interface PdfObject {
+    /** Its number. */
+    readonly number: number;
+    /** What stands between `obj` and `endobj`. */
+    readonly body: string;
+}
+
+/**
+ * The objects written as text in a part of a PDF (objects inside compressed object streams are not seen).
+ * @param text The PDF read as Latin-1.
+ * @param from Where the part starts.
+ * @param to Where it ends.
+ * @returns The objects in the order they are written.
+ */
+function objectsIn(text: string, from: number, to: number): PdfObject[] {
+    const objects: PdfObject[] = [];
+    const header = /(?<![0-9])(\d+)[ \t\r\n\f\0]+\d+[ \t\r\n\f\0]+obj(?![A-Za-z])/g;
+    header.lastIndex = from;
+    for (let match = header.exec(text); match !== null && match.index < to; match = header.exec(text)) {
+        const close = text.indexOf("endobj", header.lastIndex);
+        if (close < 0 || close > to) {
+            break;
+        }
+
+        objects.push({ number: Number(match[1]), body: text.slice(header.lastIndex, close) });
+        header.lastIndex = close + 6;
+    }
+
+    return objects;
+}
+
+/**
+ * The type of an object (`/Type /Catalog` → `Catalog`), or null.
+ * @param body The object's body.
+ * @returns The type's name.
+ */
+function typeOf(body: string): string | null {
+    return /^\s*<<[\s\S]*?\/Type\s*\/([A-Za-z]+)/.exec(body)?.[1] ?? null;
+}
+
+/**
+ * A catalog without its document security store and with the white space laid out one way, for comparing.
+ * @param body The catalog's body.
+ * @returns The comparable text.
+ */
+function catalogWithoutStore(body: string): string {
+    return body
+        .replace(/\/DSS\s*\d+\s+\d+\s+R(?![A-Za-z])/, "")
+        .replace(/\s+/g, " ")
+        .replace(/\s*([<>[\]/()])\s*/g, "$1")
+        .trim();
+}
+
+/**
+ * Tells whether what follows the signed bytes is only the validation data a long-term signer adds: the document
+ * security store (`/Type /DSS`) with its certificates and revocation data as new objects, the catalog written again
+ * with nothing but its `/DSS` added, and the document information. No signature, page or annotation, and no other
+ * object of the signed version written again.
+ * @param text The PDF read as Latin-1.
+ * @param signedEnd Where the signed bytes end.
+ * @returns True when the rest is validation data.
+ */
+function isValidationData(text: string, signedEnd: number): boolean {
+    const tail = objectsIn(text, signedEnd, text.length);
+    if (tail.length === 0 || text.includes("/ByteRange", signedEnd) || !tail.some((o) => typeOf(o.body) === "DSS")) {
+        return false;
+    }
+
+    const signed = new Map(objectsIn(text, 0, signedEnd).map((o) => [o.number, o.body]));
+    const catalog = [...signed.values()].findLast((body) => typeOf(body) === "Catalog");
+    return tail.every(({ number, body }) => {
+        const type = typeOf(body);
+        if (type === "Catalog") {
+            return (
+                catalog !== undefined && /\/DSS\s*\d+\s+\d+\s+R/.test(body) && catalogWithoutStore(body) === catalogWithoutStore(catalog)
+            );
+        }
+
+        const before = signed.get(number);
+        if (before === undefined) {
+            return !["Page", "Pages", "Annot", "Sig", "DocTimeStamp", "Catalog"].includes(type ?? "");
+        }
+
+        // Only the document information may be written again.
+        return [body, before].every(
+            (b) =>
+                !/\bstream\b/.test(b) &&
+                /^\s*<<(\s*\/(Title|Author|Subject|Keywords|Creator|Producer|CreationDate|ModDate|Trapped)\s*(\([^)]*\)|\/[A-Za-z]+|<[0-9A-Fa-f\s]*>))*\s*>>\s*$/.test(
+                    b,
+                ),
+        );
+    });
 }
 
 /**

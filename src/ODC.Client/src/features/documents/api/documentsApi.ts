@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { toFormData } from "@/shared/api/formData";
 import { unwrap } from "@/shared/api/problem";
-import type { DocumentKind, DocumentScope, DocumentStatus, SigningMode } from "@/shared/api/schema";
+import type { DocumentKind, DocumentScope, DocumentStatus, SignatureProfileDto, SigningMode } from "@/shared/api/schema";
 
 /**
  * The filters, sorting and paging of the document registry (from the address).
@@ -116,6 +116,8 @@ export interface DocumentForm {
     readonly unitId: string;
     readonly mode: SigningMode;
     readonly signerIds: readonly string[];
+    /** The signature every signer makes: the format, packaging and level the author chose. */
+    readonly signature: SignatureProfileDto;
     /** Sends the document to signing right away. */
     readonly submit: boolean;
     /** The file (required for a new document; a changed one keeps its file without it). */
@@ -135,6 +137,9 @@ function documentFields(form: DocumentForm) {
         organizationUnitId: form.unitId,
         signingMode: form.mode,
         signerIds: [...form.signerIds],
+        signatureFormat: form.signature.format,
+        signaturePackaging: form.signature.packaging,
+        signatureLevel: form.signature.level,
         submit: form.submit,
     };
 }

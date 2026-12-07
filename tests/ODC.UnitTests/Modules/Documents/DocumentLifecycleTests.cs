@@ -96,7 +96,7 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         World.World.Master.SaveChanges();
 
         var inactive = await World.As(World.AuthorA).SendAsync(Create([World.SignerA, World.SignerA2]));
-        var unknown = await World.As(World.AuthorA).SendAsync(new CreateDocumentCommand("Наказ", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [Guid.NewGuid()], false, Upload()));
+        var unknown = await World.As(World.AuthorA).SendAsync(new CreateDocumentCommand("Наказ", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [Guid.NewGuid()], Cades, false, Upload()));
 
         Assert.Equal(ErrorType.Validation, inactive.Failure());
         Assert.Equal(ErrorType.Validation, unknown.Failure());
@@ -142,7 +142,7 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         var oldKey = World.Files.In("documents").Single();
 
         var result = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Наказ (нова редакція)", "Нова редакція", DocumentKind.Memo, World.World.AHr.Id, SigningMode.Parallel, [World.SignerA2.Id], false, Upload("order.docx", "PK\u0003\u0004new")));
+            id, "Наказ (нова редакція)", "Нова редакція", DocumentKind.Memo, World.World.AHr.Id, SigningMode.Parallel, [World.SignerA2.Id], Cades, false, Upload("order.docx", "PK\u0003\u0004new")));
 
         Assert.True(result.IsSuccess);
         var document = await GetAsync(World.AuthorA, id);
@@ -162,7 +162,7 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         var id = await CreateAsync(submit: false);
 
         var result = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Наказ", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id], true, null));
+            id, "Наказ", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id], Cades, true, null));
 
         Assert.True(result.IsSuccess);
         var document = await GetAsync(World.AuthorA, id);
@@ -178,7 +178,7 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         var id = await CreateAsync(submit: false);
 
         var result = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Наказ", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [], true, null));
+            id, "Наказ", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [], Cades, true, null));
 
         Assert.Equal(ErrorType.Validation, result.Failure());
     }
@@ -189,7 +189,7 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         var id = await CreateAsync(submit: true);
 
         var result = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Інша назва", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id], false, Upload("other.pdf", "%PDF-1.4 other")));
+            id, "Інша назва", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id], Cades, false, Upload("other.pdf", "%PDF-1.4 other")));
 
         Assert.Equal(ErrorType.Validation, result.Failure());
         Assert.Single(World.Files.In("documents"));
@@ -200,7 +200,7 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
     public async Task Only_the_author_changes_a_document_and_others_do_not_even_see_it()
     {
         var id = await CreateAsync(submit: false);
-        var update = new UpdateDocumentCommand(id, "Чужа правка", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id], false, null);
+        var update = new UpdateDocumentCommand(id, "Чужа правка", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id], Cades, false, null);
 
         Assert.Equal(ErrorType.Forbidden, (await World.As(World.RegistrarA).SendAsync(update)).Failure());
         Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(update)).Failure());
@@ -213,7 +213,7 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         var id = await CreateAsync(submit: false);
 
         var result = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            id, "Наказ", null, DocumentKind.Order, World.World.BProj.Id, SigningMode.Sequential, [World.SignerA.Id], false, null));
+            id, "Наказ", null, DocumentKind.Order, World.World.BProj.Id, SigningMode.Sequential, [World.SignerA.Id], Cades, false, null));
 
         Assert.Equal(ErrorType.Validation, result.Failure());
     }

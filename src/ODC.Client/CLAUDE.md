@@ -181,7 +181,9 @@ there is none, `GET login/pending` (password already set → the authenticator s
 - After a language change, queries other than the auth context are invalidated: some data comes translated by the
   server (permission titles, role and unit type names).
 - **Signing** (`shared/signing`): `SigningClient` (typed worker client; worker messages are Ukrainian and translated
-  through a table in `client.ts`), `SigningWizard` (document or local files), `KeyPanel`, format rules in `formats.ts`,
+  through a table in `client.ts`), `SigningWizard` (document or local files; for a document the signing session gives the format, packaging and
+  level the author chose for the route, so there is no parameters step), `KeyPanel`, format rules in `formats.ts`
+  (`routeFormats`: the formats a route may take),
   the checks of the signed version a signature is added to in `previousVersion.ts` (pure: the worker passes the
   library's functions in; Vite bundles it into the worker).
   The worker (`eusign.worker.js`, plain JS) is bundled by Vite (`new Worker(new URL(...))`); the IIT library stays in
