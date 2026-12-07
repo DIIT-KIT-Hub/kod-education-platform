@@ -31,7 +31,7 @@ internal sealed class CreateRoleHandler(MasterDbContext db, IAuditLogger audit) 
 
         if (await db.Roles.AnyAsync(r => r.Code == code, cancellationToken))
         {
-            return Error.Conflict(Texts.T("Роль із кодом «{0}» вже існує.", code));
+            return RoleRules.CodeTaken(code);
         }
 
         if (await RoleRules.IsNameTakenAsync(db, data.Name, null, cancellationToken))
@@ -46,7 +46,11 @@ internal sealed class CreateRoleHandler(MasterDbContext db, IAuditLogger audit) 
             role.SetPermissions(data.Permissions);
             db.Roles.Add(role);
             audit.Add(AuditActions.RoleChanged, nameof(Role), role.Id.ToString(), $"Створено роль «{role.Name}»: {string.Join(", ", data.Permissions)}");
-            await db.SaveChangesAsync(cancellationToken);
+            if (await RoleRules.SaveAsync(db, role, cancellationToken) is { } taken)
+            {
+                return taken;
+            }
+
             return role.Id;
         });
     }

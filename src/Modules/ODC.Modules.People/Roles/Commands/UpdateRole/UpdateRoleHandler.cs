@@ -45,7 +45,11 @@ internal sealed class UpdateRoleHandler(MasterDbContext db, IAuditLogger audit, 
             role.Update(data.Name, data.Description, data.IsLeadership);
             role.SetPermissions(data.Permissions);
             audit.Add(AuditActions.RoleChanged, nameof(Role), role.Id.ToString(), $"Змінено роль «{role.Name}»: {string.Join(", ", role.Permissions.Select(static p => p.ClaimValue))}");
-            await db.SaveChangesAsync(cancellationToken);
+            if (await RoleRules.SaveAsync(db, role, cancellationToken) is { } taken)
+            {
+                return taken;
+            }
+
             return Result.Success();
         });
         if (!saved.IsSuccess)

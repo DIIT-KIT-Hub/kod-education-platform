@@ -35,6 +35,41 @@ internal static class RoleRules
     public static Error NameTaken(string name) => Error.Conflict(Texts.T("Роль із назвою «{0}» вже існує.", name.Trim()));
 
     /// <summary>
+    /// The error of a code another role has.
+    /// </summary>
+    /// <param name="code">The requested code.</param>
+    /// <returns>The error.</returns>
+    public static Error CodeTaken(string code) => Error.Conflict(Texts.T("Роль із кодом «{0}» вже існує.", code));
+
+    /// <summary>
+    /// Saves a created or changed role. The checks before the save cannot see a role another request is saving at the
+    /// same moment; the unique indexes refuse the second one, and it is answered with the same conflict as the check
+    /// (review I8.3).
+    /// </summary>
+    /// <param name="db">The database context.</param>
+    /// <param name="role">The role being saved.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The conflict, or <see langword="null"/> when saved.</returns>
+    public static async Task<Error?> SaveAsync(MasterDbContext db, Role role, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(role);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return null;
+        }
+        catch (DbUpdateException exception) when (DatabaseErrors.IsUniqueViolation(exception, Role.NameIndex))
+        {
+            return NameTaken(role.Name);
+        }
+        catch (DbUpdateException exception) when (DatabaseErrors.IsUniqueViolation(exception, Role.CodeIndex))
+        {
+            return CodeTaken(role.Code);
+        }
+    }
+
+    /// <summary>
     /// Determines whether another role already has the name (names are unique, like Identity role names).
     /// </summary>
     /// <param name="db">The database context.</param>

@@ -200,12 +200,12 @@ public sealed partial class DatabaseInitializer(
     private static partial void LogRootRestored(ILogger logger, string code);
 
     /// <summary>
-    /// Logs that an organization could not be prepared (it stays unavailable).
+    /// Logs that an organization could not be prepared (it stays unavailable until the next start or a resume).
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="code">The organization's code.</param>
     /// <param name="exception">The failure.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "The database of the organization {Code} could not be prepared; the organization is unavailable until the next start")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "The database of the organization {Code} could not be prepared; the organization is unavailable until the next start or a resume")]
     private static partial void LogPrepareFailed(ILogger logger, string code, Exception exception);
 
     /// <summary>
@@ -313,8 +313,11 @@ public sealed partial class DatabaseInitializer(
         {
             if (!existing.TryGetValue(definition.Code, out var role))
             {
-                role = new Role(definition.Code, definition.SourceName, definition.SourceDescription, isSystem: true);
-                role.Update(definition.SourceName, definition.SourceDescription, definition.IsLeadership);
+                // A role an administrator made may already have the name of a predefined role a later release brings:
+                // names are unique, so the new one takes its code as well (review I8.3).
+                var name = Role.FreeName(definition.SourceName, definition.Code, existing.Values);
+                role = new Role(definition.Code, name, definition.SourceDescription, isSystem: true);
+                role.Update(name, definition.SourceDescription, definition.IsLeadership);
                 role.SetPermissions(definition.Permissions);
                 db.Roles.Add(role);
                 existing[definition.Code] = role;
