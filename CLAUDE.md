@@ -641,12 +641,24 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   it reads the format's container (CMS, PAdES `/ByteRange`, ASiC through `SafeZip`: at most 100 entries / 50 MB, XAdES
   with DTDs prohibited), requires exactly one new signer over the registered bytes (an appended file keeps every earlier
   signer and the document unchanged: an ASiC container keeps every entry of the previous one, and a PDF's incremental
-  update may add the signature, its field, widget and appearance but change nothing the signed version shows —
-  `PdfIncrement`: no redefined stream, page content or resources, page tree, form value, catalog action or optional
-  content, no drawing annotation, no cross-reference to an older definition or freeing an object; 400
-  `signature_pdf_changed`; after the signed bytes only the validation data of a B-LT/B-LTA signer may follow —
-  `PdfIncrement.IsValidationData`: new objects that are no page, annotation or signature, the catalog again with only
-  its `/DSS` changed, the document information; else 400 `signature_coverage`), takes the certificate and the time from the signature (a verified RFC 3161
+  update may add the signature with its invisible field and widget but change nothing the signed version shows —
+  `PdfIncrement`, review R3-T01: both parts are read as a viewer reads them, through the cross-reference (`PdfFile`,
+  `PdfUpdate`: tables and streams, object streams, `/Prev`; every object of the update listed exactly where it stands,
+  each number once per revision, nothing outside the table, no entry to an older definition, nothing freed; names
+  `#xx` decoded, a key twice in one dictionary refused), the trailer keeps `/Root` and `/Encrypt`, the catalog changes
+  only `/AcroForm` (its `/Fields` grow by new signature fields and `/SigFlags`: no `/XFA`, no `/NeedAppearances`),
+  `/DSS` and an exact copy of `/Pages`, a page only its `/Annots` (grow by new signature widgets), the information only
+  producer, creator and dates; a new signature field or widget has no actions and draws nothing (no appearance, or a
+  zero-size or hidden rectangle: the "sneaky signature" attack), a new object is never a number the signed version
+  already refers to, a page, a catalog or another annotation, and the update holds exactly the one signature dictionary
+  whose byte range is verified; 400 `signature_pdf_changed`; after the signed bytes only the validation data of a B-LT
+  signer may follow — `PdfIncrement.CheckValidationData`: new objects that are no page, annotation, field or signature,
+  the catalog again with only its `/DSS` changed, the document information; else 400 `signature_coverage`. The reader
+  is bounded (R3-T02: `PdfParser` without recursion, `PdfLimits`: depth 64, 100 000 items per array or dictionary,
+  a million values, 16 MB inflated per stream and 128 MB per check, 1024 sections, 10 s; Flate and PNG predictors
+  only): a PDF over a limit answers 400 `signature_unreadable` ("too complex"), one whose cross-reference does not
+  match its objects 400 `signature_unreadable` too; `PdfInspection` (singleton) runs at most half the processors' checks
+  at once and answers 503 `signature_busy` after 10 s in the queue — the signing tool keeps nothing then), takes the certificate and the time from the signature (a verified RFC 3161
   signature time-stamp of a trusted authority first, else the signing-time attribute within ±10 minutes of the
   submission and the receipt and no further back than the signing turn (`SignatureChain.TurnDuration`: a browser's
   clock moves a time without a stamp by minutes, not days; a ДСТУ time-stamp the IIT library verified is not read
@@ -663,8 +675,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   library) is refused with 503 `signature_unverifiable` in every environment (there is no mode that keeps a
   signature only the browser checked; `SignatureCheck.Library` marks only signatures an earlier version accepted, and
   the card shows them as not verified); `/health/ready` is degraded while the IIT library does not work. Error codes:
-  `signature_unreadable`, `signature_signers`, `signature_chain`, `signature_document_mismatch`, `signature_pdf_changed`, `signature_invalid`,
-  `signature_time`, `certificate_usage`, `certificate_not_qualified`, `certificate_other_person`,
+  `signature_unreadable`, `signature_signers`, `signature_chain`, `signature_document_mismatch`, `signature_pdf_changed`,
+  `signature_coverage`, `signature_busy`, `signature_invalid`, `signature_time`, `certificate_usage`, `certificate_not_qualified`, `certificate_other_person`,
   `certificate_expired`, `certificate_untrusted`, `certificate_revoked`, `certificate_status_unknown`.
 - Before signing a document the browser checks the file's SHA-256 against the registered one.
 - **Signature chain** (`SignatureChain`, `Document.AddSignature`): the author sets the route's signature
