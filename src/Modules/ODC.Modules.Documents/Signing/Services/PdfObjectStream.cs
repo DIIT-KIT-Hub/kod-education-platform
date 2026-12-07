@@ -1,0 +1,128 @@
+namespace ODC.Modules.Documents.Signing.Services;
+
+/// <summary>
+/// The objects of an object stream (ISO 32000-2 §7.5.7): the decoded data with its header of number–offset pairs.
+/// Each object is read from its own slot, which must hold exactly one value.
+/// </summary>
+internal sealed class PdfObjectStream
+{
+    /// <summary>
+    /// The decoded data.
+    /// </summary>
+    private readonly byte[] _data;
+
+    /// <summary>
+    /// Where the first object starts (<c>/First</c>).
+    /// </summary>
+    private readonly int _first;
+
+    /// <summary>
+    /// The object numbers and their offsets after <see cref="_first"/>, in ascending offsets.
+    /// </summary>
+    private readonly (int Number, int Offset)[] _pairs;
+
+    /// <summary>
+    /// The budget of the check.
+    /// </summary>
+    private readonly PdfBudget _budget;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="PdfObjectStream"/> class.
+    /// </summary>
+    /// <param name="container">The object stream's number.</param>
+    /// <param name="data">The decoded data.</param>
+    /// <param name="first">The offset of the first object.</param>
+    /// <param name="pairs">The numbers and offsets.</param>
+    /// <param name="budget">The budget of the check.</param>
+    private PdfObjectStream(int container, byte[] data, int first, (int Number, int Offset)[] pairs, PdfBudget budget)
+    {
+        Container = container;
+        _data = data;
+        _first = first;
+        _pairs = pairs;
+        _budget = budget;
+    }
+
+    /// <summary>
+    /// Gets the object stream's number.
+    /// </summary>
+    public int Container { get; }
+
+    /// <summary>
+    /// Gets how many objects it holds.
+    /// </summary>
+    public int Count => _pairs.Length;
+
+    /// <summary>
+    /// Decodes an object stream and reads its header.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <param name="container">The object stream, read with its data.</param>
+    /// <param name="budget">The budget of the check.</param>
+    /// <returns>The object stream.</returns>
+    public static PdfObjectStream Open(byte[] file, PdfObject container, PdfBudget budget)
+    {
+        ArgumentNullException.ThrowIfNull(container);
+        ArgumentNullException.ThrowIfNull(budget);
+        if (!container.IsStream || container.Type != "ObjStm" || container.Value["Extends"] is not null
+            || container.Value["N"] is not { } n || !n.TryInteger(out var count) || count < 0 || count > budget.Limits.MaxObjects
+            || container.Value["First"] is not { } f || !f.TryInteger(out var first) || first < 0)
+        {
+            throw PdfStructureException.Malformed("An object stream without a valid /N and /First.");
+        }
+
+        var data = PdfStreams.Decode(file, container.DataStart, container.DataLength, container.Value, budget);
+        if (first > data.Length)
+        {
+            throw PdfStructureException.Malformed("An object stream is shorter than its /First.");
+        }
+
+        var parser = new PdfParser(data, 0, (int)first, budget);
+        var pairs = new (int Number, int Offset)[(int)count];
+        for (var i = 0; i < count; i++)
+        {
+            budget.Step();
+            var number = parser.ReadInteger();
+            var offset = parser.ReadInteger();
+            if (number is < 0 or > int.MaxValue || offset < 0 || first + offset > data.Length || (i > 0 && offset <= pairs[i - 1].Offset))
+            {
+                throw PdfStructureException.Malformed("An object stream's header is out of order or out of range.");
+            }
+
+            pairs[i] = ((int)number, (int)offset);
+        }
+
+        return new PdfObjectStream(container.Number, data, (int)first, pairs, budget);
+    }
+
+    /// <summary>
+    /// Gets the number of the object at an index.
+    /// </summary>
+    /// <param name="index">The index.</param>
+    /// <returns>The object number.</returns>
+    public int NumberAt(int index) => index >= 0 && index < _pairs.Length
+        ? _pairs[index].Number
+        : throw PdfStructureException.Malformed("An index outside the object stream.");
+
+    /// <summary>
+    /// Reads the object at an index: exactly one value in its slot.
+    /// </summary>
+    /// <param name="index">The index.</param>
+    /// <param name="build">Whether to build the value.</param>
+    /// <param name="references">Called with the numbers it refers to, or <see langword="null"/>.</param>
+    /// <returns>The object.</returns>
+    public PdfObject Read(int index, bool build, Action<int>? references = null)
+    {
+        var number = NumberAt(index);
+        var start = _first + _pairs[index].Offset;
+        var end = index + 1 < _pairs.Length ? _first + _pairs[index + 1].Offset : _data.Length;
+        var parser = new PdfParser(_data, start, end, _budget);
+        var value = parser.ReadValue(build, references);
+        if (!parser.AtEnd())
+        {
+            throw PdfStructureException.Malformed("An object stream's slot holds more than one value.");
+        }
+
+        return new PdfObject(number, 0, value) { Container = Container, Index = index };
+    }
+}
