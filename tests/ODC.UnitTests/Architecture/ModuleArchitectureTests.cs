@@ -147,23 +147,40 @@ public sealed class ModuleArchitectureTests
     [Fact]
     public void The_domain_knows_nothing_of_persistence_http_or_the_pipeline()
     {
-        string[] forbidden = ["Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore.Http", "Microsoft.AspNetCore.Mvc", "ODC.Platform.Infrastructure", "ODC.Platform.Endpoints", "ODC.Platform.Messaging", "ODC.Modules"];
+        // Checked on the compiled code: the Web SDK's implicit global usings (Microsoft.AspNetCore.Http, …) are in every
+        // file, so a source's usings would say nothing, while the IL names only what a type really uses.
+        string[] forbidden = ["Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore.Http", "Microsoft.AspNetCore.Mvc", "Microsoft.AspNetCore.Routing", "ODC.Platform.Infrastructure", "ODC.Platform.Endpoints", "ODC.Platform.Messaging"];
         var violations =
-            from project in ServerAssemblies.SourceProjects()
-            let ownModule = Path.GetFileName(project).StartsWith("ODC.Modules.", StringComparison.Ordinal) ? Path.GetFileName(project) + "." : null
-            from file in ServerAssemblies.SourceFiles(project)
-            let relative = Path.GetRelativePath(project, file)
-            where relative.Split(Path.DirectorySeparatorChar).Contains("Domain")
-            from line in File.ReadLines(file)
-            where line.StartsWith("using ", StringComparison.Ordinal)
-            let ns = line["using ".Length..].TrimEnd(';')
-            where forbidden.Any(f => ns.StartsWith(f, StringComparison.Ordinal))
-                  && (ownModule is null || !(ns + ".").StartsWith(ownModule, StringComparison.Ordinal))
-                  && !ns.Split('.').Contains("Contracts")
-            select $"{Path.GetFileName(project)}/{relative}: {line}";
+            from assembly in ServerAssemblies.All
+            let otherModules = ServerAssemblies.Modules.Where(m => m != assembly).SelectMany(static m => m.GetTypes()).Where(static t => !t.IsNested).Select(static t => t.FullName!)
+            let rule = Types.InAssembly(assembly).ShouldNot().HaveDependencyOnAny([.. forbidden, .. otherModules])
+            from type in rule.GetResult().FailingTypeNames ?? []
+            where IsDomain(type.Split('+', '/')[0])
+            select $"{assembly.GetName().Name}: {type}";
 
         Assert.Empty(violations);
     }
+
+    [Fact]
+    public void The_domain_rule_sees_every_domain_folder()
+    {
+        // The rule above reads the compiled types: every project with a Domain folder must have them in a Domain namespace.
+        var unseen =
+            from project in ServerAssemblies.SourceProjects()
+            where ServerAssemblies.SourceFiles(project).Any(f => Path.GetRelativePath(project, f).Split(Path.DirectorySeparatorChar).Contains("Domain"))
+            let name = Path.GetFileName(project)
+            where !ServerAssemblies.All.Single(a => a.GetName().Name == name).GetTypes().Any(static t => IsDomain(t.FullName!))
+            select name;
+
+        Assert.Empty(unseen);
+    }
+
+    /// <summary>
+    /// Tells whether a type lives in a domain namespace (a segment <c>Domain</c>).
+    /// </summary>
+    /// <param name="fullName">The type's full name (an outer type).</param>
+    /// <returns>Whether it is a domain type.</returns>
+    private static bool IsDomain(string fullName) => fullName.Split('.').SkipLast(1).Contains("Domain");
 
     /// <summary>
     /// Decides whether a project of the server may reference another: the kernel nothing of the cabinet, the platform

@@ -20,3 +20,6 @@ overrides:
   cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
   ws@>=8.0.0 <8.23.0: ^8.23.0
   ws@>=7.0.0 <7.5.14: ^7.5.14
+  # Held back: prosemirror-view 1.43+ (under Tiptap) drops the first typed characters and the key handling in
+  # happy-dom, so the editor and chat composer tests fail. Lift it when they pass with the newest release.
+  prosemirror-view: 1.42.9

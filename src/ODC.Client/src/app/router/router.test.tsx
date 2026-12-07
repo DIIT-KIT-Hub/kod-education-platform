@@ -124,7 +124,8 @@ describe("route table", () => {
             const module = await (route.lazy as () => Promise<{ Component?: unknown }>)();
             expect(typeof module.Component).toBe("function");
         }
-    });
+        // Every page module is transformed and imported in turn: under a full parallel run that takes longer than one test.
+    }, 90_000);
 });
 
 describe("pages of the cabinet", () => {

@@ -1,3 +1,5 @@
+using NetArchTest.Rules;
+
 namespace ODC.UnitTests.Architecture;
 
 /// <summary>
@@ -42,17 +44,37 @@ public sealed class TenancyArchitectureTests
     [Fact]
     public void Modules_and_the_host_know_neither_connections_nor_the_secrets_of_databases_and_files()
     {
-        string[] forbidden = ["NpgsqlConnection", "OrganizationDatabases", "OrganizationDatabaseAdmin", "OrganizationSecrets", "FileKeys", "EncryptedFile"];
+        // Checked on the compiled code, so a fully qualified name, a global using or a var counts as much as a using.
+        string[] forbidden =
+        [
+            "Npgsql.NpgsqlConnection",
+            "Npgsql.NpgsqlDataSource",
+            "ODC.Platform.Infrastructure.Tenancy.Databases.OrganizationDatabases",
+            "ODC.Platform.Infrastructure.Tenancy.Databases.OrganizationDatabaseAdmin",
+            "ODC.Platform.Infrastructure.Tenancy.Registry.OrganizationSecrets",
+            "ODC.Platform.Infrastructure.Files.FileKeys",
+            "ODC.Platform.Infrastructure.Files.EncryptedFile",
+        ];
 
         // The host's own log table (ConnectionStrings:Logs, else the master): it gets its index there, never in an
         // organization's database.
-        var exempt = Path.Combine("ODC.Web", "Logging", "LoggingExtensions.cs");
-        var violations = Sources()
-            .Where(f => f.Relative != exempt && (f.Relative.StartsWith("Modules", StringComparison.Ordinal) || f.Relative.StartsWith("ODC.Web", StringComparison.Ordinal)))
-            .SelectMany(f => f.Lines.Where(l => forbidden.Any(word => l.Contains(word, StringComparison.Ordinal))).Select(l => $"{f.Relative}: {l.Trim()}"))
-            .ToList();
+        const string Exempt = "ODC.Web.Logging.LoggingExtensions";
+        var violations =
+            from assembly in ServerAssemblies.Modules.Append(ServerAssemblies.Host)
+            from type in Types.InAssembly(assembly).ShouldNot().HaveDependencyOnAny(forbidden).GetResult().FailingTypeNames ?? []
+            where type.Split('+', '/')[0] != Exempt
+            select $"{assembly.GetName().Name}: {type}";
 
-        Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void The_forbidden_types_of_the_modules_and_the_host_still_exist()
+    {
+        string[] names = ["Tenancy.Databases.OrganizationDatabases", "Tenancy.Databases.OrganizationDatabaseAdmin", "Tenancy.Registry.OrganizationSecrets", "Files.FileKeys", "Files.EncryptedFile"];
+
+        Assert.All(names, name => Assert.NotNull(ServerAssemblies.Platform.GetType("ODC.Platform.Infrastructure." + name)));
+        Assert.NotNull(ServerAssemblies.Host.GetType("ODC.Web.Logging.LoggingExtensions"));
     }
 
     [Fact]
