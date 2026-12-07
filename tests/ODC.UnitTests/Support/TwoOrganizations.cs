@@ -220,11 +220,16 @@ internal sealed class TwoOrganizations : IDisposable
     /// </summary>
     /// <param name="user">The current user.</param>
     /// <param name="permissions">The permissions.</param>
+    /// <param name="configure">Replaces further services after the defaults.</param>
     /// <returns>The services.</returns>
-    public Services As(User user, IReadOnlyCollection<string> permissions)
+    public Services As(User user, IReadOnlyCollection<string> permissions, Action<IServiceCollection>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(user);
-        return As(user, services => services.AddSingleton<ICurrentUser>(new FakeCurrentUser(user.Id, permissions.ToHashSet(StringComparer.Ordinal))));
+        return As(user, services =>
+        {
+            services.AddSingleton<ICurrentUser>(new FakeCurrentUser(user.Id, permissions.ToHashSet(StringComparer.Ordinal)));
+            configure?.Invoke(services);
+        });
     }
 
     /// <summary>

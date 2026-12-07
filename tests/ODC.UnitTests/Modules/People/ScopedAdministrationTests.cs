@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Contracts.Queries;
 using ODC.Modules.Communication.News.Commands.CreateNewsArticle;
@@ -19,6 +20,8 @@ using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Queries.GetUser;
 using ODC.Modules.People.Users.Queries.ListUsers;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Users;
@@ -195,6 +198,52 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     }
 
     [Fact]
+    public async Task Details_offer_the_whole_account_only_where_the_commands_allow_it()
+    {
+        var users = _world.As(_world.HrA);
+        var position = new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true);
+        Assert.True((await users.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = "1234567899" }))).IsSuccess);
+        Assert.Equal("1234567899", (await users.SendAsync(new GetUserQuery(_world.EmployeeA.Id))).Ok().TaxNumber);
+
+        // Review R2-N05: the account also works in an organization whose positions this database does not hold; only a
+        // platform administrator changes it as a whole, and the card no longer offers it.
+        _world.WorksElsewhere(_world.EmployeeA, _world.B.Id);
+        var details = (await users.SendAsync(new GetUserQuery(_world.EmployeeA.Id))).Ok();
+        Assert.False(details.CanEditAccount);
+        Assert.False(details.CanManageSecurity);
+        Assert.True(details.CanEditPositions);
+        Assert.Equal(ErrorType.Forbidden, (await users.SendAsync(new ResetUserPasswordCommand(_world.EmployeeA.Id))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await users.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { LastName = "Інше" }))).Failure());
+
+        // Review R2-T04: the taxpayer number is shown only to whoever may change the account as a whole, and the
+        // positions are saved without it, keeping the stored number.
+        Assert.Null(details.TaxNumber);
+        Assert.True((await users.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position with { Title = "Інспектор" })))).IsSuccess);
+        var platform = (await _world.As(_world.Admin).SendAsync(new GetUserQuery(_world.EmployeeA.Id))).Ok();
+        Assert.True(platform.CanEditAccount && platform.CanManageSecurity);
+        Assert.Equal("1234567899", platform.TaxNumber);
+    }
+
+    [Fact]
+    public async Task Details_follow_what_the_account_holds_in_every_organization()
+    {
+        // Review R2-N05: the account manages roles in another organization, a permission the HR officer here lacks.
+        var users = _world.As(_world.HrA, services => services.AddSingleton<IAccountPermissions>(p => new HoldingElsewhere(p.GetRequiredService<IPermissionResolver>(), _world.EmployeeA.Id, Permissions.Roles.Manage, Unavailable: false)));
+        var details = (await users.SendAsync(new GetUserQuery(_world.EmployeeA.Id))).Ok();
+
+        Assert.False(details.CanEditAccount || details.CanEditPositions || details.CanManageSecurity);
+        Assert.Null(details.TaxNumber);
+        Assert.Equal(ErrorType.Forbidden, (await users.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true))))).Failure());
+
+        // An organization of the account that does not answer: the card still opens and offers no change the server
+        // would refuse.
+        var unavailable = _world.As(_world.HrA, services => services.AddSingleton<IAccountPermissions>(p => new HoldingElsewhere(p.GetRequiredService<IPermissionResolver>(), _world.EmployeeA.Id, Permissions.Roles.Manage, Unavailable: true)));
+        var card = (await unavailable.SendAsync(new GetUserQuery(_world.EmployeeA.Id))).Ok();
+        Assert.False(card.CanEditAccount || card.CanEditPositions || card.CanManageSecurity);
+        Assert.Equal(_world.EmployeeA.Email, card.Email);
+    }
+
+    [Fact]
     public async Task Shared_accounts_keep_their_foreign_positions_and_personal_data()
     {
         var users = _world.As(_world.HrA);
@@ -240,6 +289,22 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
         var report = (await _world.As(_world.HrA).SendAsync(new ImportUsersCommand(File(), true))).Ok();
 
         Assert.Equal([3, 4, 5, 6], report.Errors.Select(static e => e.Row).Order());
+    }
+
+    [Fact]
+    public async Task Import_counts_what_an_account_holds_in_every_organization()
+    {
+        // Review R2-N03: a platform administrator individually denied the handling of requests imports an account that
+        // handles requests in another organization.
+        _world.WorksElsewhere(_world.EmployeeA, _world.B.Id);
+        _world.SheetRows = [Row(2, _world.EmployeeA.Email!, "S-DEV")];
+        string[] powers = [Permissions.Administration.AllOrganizations, Permissions.Users.View, Permissions.Users.Manage, Permissions.Users.Import, Permissions.Documents.View, Permissions.News.View, Permissions.Chats.Use];
+
+        var plain = (await _world.As(_world.Admin, powers).SendAsync(new ImportUsersCommand(File(), true))).Ok();
+        var wider = (await _world.As(_world.Admin, powers, services => services.AddSingleton<IAccountPermissions>(p => new HoldingElsewhere(p.GetRequiredService<IPermissionResolver>(), _world.EmployeeA.Id, Permissions.Tickets.Manage, Unavailable: false))).SendAsync(new ImportUsersCommand(File(), true))).Ok();
+
+        Assert.Empty(plain.Errors);
+        Assert.Equal("Цей обліковий запис має більше прав, ніж Ви, тому імпорт не може його змінювати.", Assert.Single(wider.Errors).Message);
     }
 
     [Fact]
@@ -383,4 +448,31 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     /// <returns>The row.</returns>
     private UserSheetRow Row(int row, string email, string? unitCode)
         => new(row, email, "Імпорт", "Тест", null, null, unitCode, unitCode is null ? null : _world.Employee.Code, null, null);
+
+    /// <summary>
+    /// The permissions of accounts across organizations, where one account holds a permission in another organization
+    /// (whose positions this database does not hold), or where that organization does not answer.
+    /// </summary>
+    /// <param name="Resolver">The permissions here.</param>
+    /// <param name="Account">The account that holds more elsewhere.</param>
+    /// <param name="Permission">What it holds elsewhere.</param>
+    /// <param name="Unavailable">Whether its other organization does not answer a decision that needs every organization.</param>
+    private sealed record HoldingElsewhere(IPermissionResolver Resolver, Guid Account, string Permission, bool Unavailable) : IAccountPermissions
+    {
+        /// <inheritdoc />
+        public async Task<IReadOnlySet<string>> GetUnionAsync(Guid userId, CancellationToken cancellationToken)
+        {
+            var permissions = new HashSet<string>(await Resolver.GetEffectivePermissionsAsync(userId, cancellationToken), StringComparer.Ordinal);
+            if (userId == Account)
+            {
+                permissions.Add(Permission);
+            }
+
+            return permissions;
+        }
+
+        /// <inheritdoc />
+        public Task<IReadOnlySet<string>> GetCompleteUnionAsync(Guid userId, CancellationToken cancellationToken)
+            => Unavailable && userId == Account ? throw new OrganizationUnavailableException() : GetUnionAsync(userId, cancellationToken);
+    }
 }

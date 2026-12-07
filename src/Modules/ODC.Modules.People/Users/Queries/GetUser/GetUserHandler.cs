@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.People.Users.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Domain.Access;
@@ -13,7 +14,11 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.People.Users.Queries.GetUser;
 
 /// <summary>
-/// Reads the account when it has a position in the scope.
+/// Reads the account when it has a position in the scope. The flags of what the reader may do follow the rules of the
+/// commands (<see cref="UserDirectory.LoadForManagementAsync"/>): the account's permissions in every organization it
+/// works in must be the reader's too, and an account that also works elsewhere is changed as a whole only by a platform
+/// administrator (review R2-N05). The taxpayer number is shown only to the person and to whoever may change the
+/// account as a whole (review R2-T04).
 /// </summary>
 /// <param name="db">The master database (the account).</param>
 /// <param name="organization">The organization's database (individual permissions, units).</param>
@@ -21,6 +26,7 @@ namespace ODC.Modules.People.Users.Queries.GetUser;
 /// <param name="directory">The positions of people.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="permissions">Resolves effective permissions.</param>
+/// <param name="users">The rules of user administration shared with the commands.</param>
 /// <param name="accessScope">The administration scopes.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class GetUserHandler(
@@ -30,6 +36,7 @@ internal sealed class GetUserHandler(
     PositionDirectory directory,
     ICurrentUser currentUser,
     IPermissionResolver permissions,
+    UserDirectory users,
     IAccessScope accessScope,
     TimeProvider timeProvider) : IRequestHandler<GetUserQuery, Result<UserDetailsDto>>
 {
@@ -53,7 +60,9 @@ internal sealed class GetUserHandler(
         var manageScope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.Manage, cancellationToken);
         var securityScope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.Security, cancellationToken);
         var units = positions.Select(static p => p.UnitId).ToList();
-        var withinHierarchy = id == currentUser.Id || effective.All(currentUser.Has);
+        var withinHierarchy = id == currentUser.Id || await HoldsEverythingOfAsync(id, cancellationToken);
+        var canEditAccount = withinHierarchy && manageScope.Covers(units) && await users.CanChangeWholeAccountAsync(id, manageScope, cancellationToken);
+        var canManageSecurity = withinHierarchy && securityScope.Covers(units) && await users.CanChangeWholeAccountAsync(id, securityScope, cancellationToken);
 
         return new UserDetailsDto(
             user.Id,
@@ -63,7 +72,7 @@ internal sealed class GetUserHandler(
             user.MiddleName,
             user.FullName,
             user.PhoneNumber,
-            user.TaxNumber,
+            id == currentUser.Id || canEditAccount ? user.TaxNumber : null,
             user.IsActive,
             user.TwoFactorEnabled,
             user.AwaitsActivation,
@@ -88,9 +97,29 @@ internal sealed class GetUserHandler(
             member is null ? [] : [.. UserDirectory.Overrides(member, PermissionClaimTypes.Permission)],
             member is null ? [] : [.. UserDirectory.Overrides(member, PermissionClaimTypes.DeniedPermission)],
             [.. effective],
-            CanEditAccount: withinHierarchy && manageScope.Covers(units),
+            CanEditAccount: canEditAccount,
             CanEditPositions: withinHierarchy && manageScope.Overlaps(units),
-            CanManageSecurity: withinHierarchy && securityScope.Covers(units),
+            CanManageSecurity: canManageSecurity,
             PhotoId: user.PhotoId);
+    }
+
+    /// <summary>
+    /// Whether the reader holds every permission the account holds here and in every organization it works in (the
+    /// check of the commands). An organization of the account that does not answer makes the commands refuse, so the
+    /// page offers no change either.
+    /// </summary>
+    /// <param name="id">The account.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether the account is within the reader's powers.</returns>
+    private async Task<bool> HoldsEverythingOfAsync(Guid id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await users.GetPermissionsEverywhereAsync(id, cancellationToken)).All(currentUser.Has);
+        }
+        catch (OrganizationUnavailableException)
+        {
+            return false;
+        }
     }
 }
