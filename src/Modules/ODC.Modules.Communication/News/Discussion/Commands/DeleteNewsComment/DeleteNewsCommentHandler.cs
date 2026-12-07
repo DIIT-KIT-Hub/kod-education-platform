@@ -42,8 +42,8 @@ internal sealed class DeleteNewsCommentHandler(OrganizationDbContext db, ICurren
 
         if (!own)
         {
-            var excerpt = comment.Body.Length > 200 ? comment.Body[..200] + "…" : comment.Body;
-            audit.Add(AuditActions.NewsCommentDeleted, nameof(NewsComment), comment.Id.ToString(), $"Видалено коментар до новини: «{excerpt}»");
+            // The comment's text is a person's own writing: the trail names the comment and its author, not its words.
+            audit.Add(AuditActions.NewsCommentDeleted, nameof(NewsComment), comment.Id.ToString(), $"Видалено коментар до новини {comment.ArticleId} (автор {comment.AuthorId})");
         }
 
         // A comment with replies stays as a placeholder of its thread; otherwise nothing of it is kept.

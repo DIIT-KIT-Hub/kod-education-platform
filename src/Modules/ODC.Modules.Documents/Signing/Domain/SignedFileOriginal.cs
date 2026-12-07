@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Domain;
 
 namespace ODC.Modules.Documents.Signing.Domain;
@@ -35,5 +36,6 @@ public sealed class SignedFileOriginal : Entity
     /// <summary>
     /// Gets the stored file.
     /// </summary>
+    [AuditMask]
     public StoredFile File { get; private set; }
 }

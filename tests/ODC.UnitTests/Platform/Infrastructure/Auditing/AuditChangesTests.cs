@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.Communication.Chats.Domain;
+using ODC.Modules.Communication.News.Domain;
+using ODC.Modules.Communication.Tickets.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Signing.Domain;
 using ODC.Platform.Infrastructure.Auditing;
@@ -85,9 +87,95 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
             typeof(Document).GetProperty(nameof(Document.Description))!,
             typeof(DocumentSigner).GetProperty(nameof(DocumentSigner.Comment))!,
             typeof(SignedFile).GetProperty(nameof(SignedFile.Title))!,
+            typeof(SignedFile).GetProperty(nameof(SignedFile.Signature))!,
+            typeof(SignedFileOriginal).GetProperty(nameof(SignedFileOriginal.File))!,
+            typeof(SignerCertificate).GetProperty(nameof(SignerCertificate.SubjectTaxId))!,
+            typeof(NewsComment).GetProperty(nameof(NewsComment.Body))!,
+            typeof(TicketMessage).GetProperty(nameof(TicketMessage.Body))!,
+            typeof(TicketAttachment).GetProperty(nameof(TicketAttachment.FileName))!,
         ];
+        Type[] numerous = [typeof(ChatMessage), typeof(ChatAttachment), typeof(ChatReaction), typeof(HiddenChatMessage), typeof(NewsReaction), typeof(NewsView)];
 
         Assert.All(content, static p => Assert.True(Attribute.IsDefined(p, typeof(AuditMaskAttribute)), p.DeclaringType!.Name + "." + p.Name));
+        Assert.All(numerous, static t => Assert.True(Attribute.IsDefined(t, typeof(AuditBriefAttribute)), t.Name));
+    }
+
+    [Fact]
+    public void Complex_properties_are_recorded_under_their_path_and_a_masked_one_shows_only_masks()
+    {
+        var certificate = new SignerCertificate("Литвин Олена", null, "1234567890", "Тестовий КНЕДП", "0A1B", null, null);
+        var signature = new StoredFile("contract.pdf.p7s", "application/pkcs7-signature", 10, new string('a', 64), "signed/contract-key");
+        var original = new StoredFile("contract.pdf", "application/pdf", 20, new string('b', 64), "signed/original-key");
+        var verified = new SignedFile(Guid.NewGuid(), SignatureFormat.CAdES, SignaturePackaging.Detached, null, ["contract.pdf"], signature, [original], new SignedFileVerification(certificate, DateTimeOffset.UtcNow, SignatureCheck.Server, null), DateTimeOffset.UtcNow);
+        var unverified = new SignedFile(Guid.NewGuid(), SignatureFormat.XAdES, SignaturePackaging.Enveloped, null, ["act.xml"], signature, [], new SignedFileVerification(null, null, null, "Формат"), DateTimeOffset.UtcNow);
+        _organization.AddRange(verified, unverified);
+
+        var changes = AuditChanges.Describe(_organization.ChangeTracker);
+
+        var file = Assert.Single(changes, c => c.Key == verified.Id.ToString());
+        Assert.Equal("0A1B", file.After!["Certificate.SerialNumber"]);
+        Assert.Equal("Литвин Олена", file.After["Certificate.SubjectFullName"]);
+        Assert.Equal("***", file.After["Certificate.SubjectTaxId"]);
+        Assert.Equal("***", file.After["Signature.FileName"]);
+        Assert.Equal("***", file.After["Signature.Sha256"]);
+        Assert.Equal("***", file.After["Title"]);
+        var kept = Assert.Single(changes, static c => c.Entity == nameof(SignedFileOriginal));
+        Assert.Equal("***", kept.After!["File.FileName"]);
+        Assert.Null(Assert.Single(changes, c => c.Key == unverified.Id.ToString()).After!["Certificate.SerialNumber"]);
+        var json = AuditChanges.Write(changes)!;
+        Assert.DoesNotContain("contract", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("act.xml", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("1234567890", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_complex_property_that_changed_is_named_by_its_path()
+    {
+        var file = new StoredFile("old.pdf", "application/pdf", 1, new string('a', 64), "documents/old");
+        var signature = new SignedFile(Guid.NewGuid(), SignatureFormat.CAdES, SignaturePackaging.Enveloped, null, ["a.txt"], file, [], new SignedFileVerification(null, null, null, "Формат"), DateTimeOffset.UtcNow);
+        _organization.Attach(signature);
+        _organization.Entry(signature).ComplexProperty(static s => s.Certificate).CurrentValue = new SignerCertificate("Литвин Олена", null, null, "Тестовий КНЕДП", "0C", null, null);
+
+        var change = Assert.Single(AuditChanges.Describe(_organization.ChangeTracker));
+
+        Assert.Equal("Modified", change.State);
+        Assert.Contains("Certificate.SerialNumber", change.Changed!);
+        Assert.Null(change.Before!["Certificate.SerialNumber"]);
+        Assert.Equal("0C", change.After!["Certificate.SerialNumber"]);
+    }
+
+    [Fact]
+    public void Content_written_in_great_numbers_gets_a_brief_record_of_its_identifiers()
+    {
+        var chatId = Guid.NewGuid();
+        var authorId = Guid.NewGuid();
+        var message = new ChatMessage(chatId, 7, authorId, Guid.NewGuid(), "<p>Привіт</p>", "Привіт", []);
+        _organization.Add(message);
+
+        var change = Assert.Single(AuditChanges.Describe(_organization.ChangeTracker));
+
+        Assert.Equal(nameof(ChatMessage), change.Entity);
+        Assert.Equal(message.Id.ToString(), change.Key);
+        Assert.Equal(chatId.ToString(), change.After!["ChatId"]);
+        Assert.Equal(authorId.ToString(), change.After["AuthorId"]);
+        Assert.False(change.After.ContainsKey("Body"));
+        Assert.False(change.After.ContainsKey("Sequence"));
+        Assert.False(change.After.ContainsKey("CreatedAt"));
+
+        _organization.ChangeTracker.Clear();
+        _organization.Attach(message);
+        message.Edit("<p>Інше</p>", "Інше", DateTimeOffset.UtcNow);
+        var edited = Assert.Single(AuditChanges.Describe(_organization.ChangeTracker));
+        Assert.Contains("Body", edited.Changed!);
+        Assert.False(edited.After!.ContainsKey("Body"));
+    }
+
+    [Fact]
+    public void What_a_type_records_is_read_once()
+    {
+        var type = _organization.Model.FindEntityType(typeof(ChatMessage))!;
+
+        Assert.Same(AuditChanges.ShapeOf(type), AuditChanges.ShapeOf(type));
     }
 
     [Fact]
@@ -277,6 +365,28 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
         Assert.Contains("AppPassword", second.Changed!);
         Assert.Equal("***", second.After!["OwnerPassword"]);
         Assert.DoesNotContain("owner-2", entries[1].Changes!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_later_save_of_the_command_names_the_entity_it_changed_not_the_first_one()
+    {
+        _pending.Begin("ImportUsers");
+        var first = new UnitType("dept", "Відділ", isOrganization: false);
+        _db.UnitTypes.Add(first);
+        _logger.Add(AuditActions.UnitTypeChanged, "UnitType", first.Id.ToString(), "Відділ");
+        await _db.SaveChangesAsync(Token);
+        var second = new UnitType("sector", "Сектор", isOrganization: false);
+        _db.UnitTypes.Add(second);
+        await _db.SaveChangesAsync(Token);
+        var role = new Role("reviewer", "Рецензент", null, isSystem: false);
+        _db.Roles.Add(role);
+        await _db.SaveChangesAsync(Token);
+        _pending.End();
+
+        var entries = await _db.AuditEntries.AsNoTracking().OrderBy(static e => e.OccurredAt).ToListAsync(Token);
+        Assert.Equal([first.Id.ToString(), second.Id.ToString(), role.Id.ToString()], entries.Select(static e => e.EntityId));
+        Assert.Equal(["UnitType", "UnitType", "Role"], entries.Select(static e => e.EntityType));
+        Assert.All(entries, static e => Assert.Equal(AuditActions.UnitTypeChanged, e.Action));
     }
 
     [Fact]

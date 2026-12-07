@@ -47,7 +47,7 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
 
         var entry = Assert.Single(World.Audit.Entries, static e => e.Action == AuditActions.FilesSigned);
         Assert.Equal(id.ToString(), entry.EntityId);
-        Assert.Equal("contract.pdf: CAdES B-LT, Server", entry.Details);
+        Assert.Equal("Файлів: 1; CAdES B-LT, Server", entry.Details);
 
         var counts = await World.As(World.ToolUser).Get<DocumentFacts>().CountAsync(TestContext.Current.CancellationToken);
         Assert.Equal(1, Assert.Single(counts, static c => c.Kind == ContentKinds.SignedFiles).Count);

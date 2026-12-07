@@ -11,6 +11,7 @@ namespace ODC.Modules.Communication.Chats.Domain;
 /// (<see cref="Sequence"/>) orders the chat; the client identifier (<see cref="ClientId"/>) makes a resent message
 /// (lost answer, reconnect) land only once.
 /// </summary>
+[AuditBrief]
 public sealed class ChatMessage : AuditableEntity
 {
     /// <summary>

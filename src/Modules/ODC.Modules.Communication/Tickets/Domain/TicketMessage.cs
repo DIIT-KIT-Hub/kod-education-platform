@@ -1,5 +1,6 @@
 using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 
@@ -119,6 +120,7 @@ public sealed class TicketMessage : Entity
     /// <summary>
     /// Gets the text (the name of the new handler for an <see cref="TicketMessageKind.Assigned"/> note).
     /// </summary>
+    [AuditMask]
     public string Body { get; private set; }
 
     /// <summary>

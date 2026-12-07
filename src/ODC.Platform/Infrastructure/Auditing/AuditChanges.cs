@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
@@ -20,9 +21,14 @@ namespace ODC.Platform.Infrastructure.Auditing;
 /// <summary>
 /// The record of what a save changes, for the audit entry of the action: every added, changed and removed entity with
 /// its key and the entity before and after the save (added: only after; removed: only before; changed: both, with the
-/// names of the properties whose value changed). Technical state is left out (<see cref="AuditIgnoreAttribute"/>, the
-/// derived Identity fields and the tables of the infrastructure); secrets — the password's hash, the security stamp,
-/// the sign-in's tokens and <see cref="AuditMaskAttribute"/> — show that they changed, never their values. Values the database generates in the save (an identity column) are not known yet and show as null.
+/// names of the properties whose value changed). The values of complex properties (a stored file, a signer's
+/// certificate) are recorded under their path ("Certificate.SerialNumber"). Technical state is left out
+/// (<see cref="AuditIgnoreAttribute"/>, the derived Identity fields and the tables of the infrastructure); secrets — the
+/// password's hash, the security stamp, the sign-in's tokens and <see cref="AuditMaskAttribute"/> (on a complex
+/// property: every value inside it) — show that they changed, never their values; an entity with
+/// <see cref="AuditBriefAttribute"/> shows only its identifiers and the names of what changed. Values the database
+/// generates in the save (an identity column) are not known yet and show as null. What an entity type records is read
+/// from its metadata once and kept.
 /// </summary>
 internal static class AuditChanges
 {
@@ -71,6 +77,12 @@ internal static class AuditChanges
         nameof(IdentityUserToken<>.Value));
 
     /// <summary>
+    /// What each entity type records, read from its metadata on first use (a model lives as long as its context type,
+    /// so the table never holds a model that is gone).
+    /// </summary>
+    private static readonly ConditionalWeakTable<IEntityType, Shape> Shapes = [];
+
+    /// <summary>
     /// Describes what the tracked changes of a context will write.
     /// </summary>
     /// <param name="tracker">The change tracker, before the save.</param>
@@ -82,13 +94,13 @@ internal static class AuditChanges
         var changes = new List<AuditChange>();
         foreach (var entry in tracker.Entries())
         {
-            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted) || IsIgnored(entry.Metadata))
+            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
             {
                 continue;
             }
 
-            var change = Describe(entry);
-            if (change is null)
+            var shape = ShapeOf(entry.Metadata);
+            if (shape.Ignored || Describe(entry, shape) is not { } change)
             {
                 continue;
             }
@@ -129,38 +141,40 @@ internal static class AuditChanges
     }
 
     /// <summary>
+    /// What an entity type records (cached).
+    /// </summary>
+    /// <param name="type">The entity type.</param>
+    /// <returns>Its shape.</returns>
+    internal static Shape ShapeOf(IEntityType type) => Shapes.GetValue(type, Read);
+
+    /// <summary>
     /// Describes one entity's change.
     /// </summary>
     /// <param name="entry">The entity's entry.</param>
+    /// <param name="shape">What its type records.</param>
     /// <returns>The change, or <see langword="null"/> when no recorded property changed.</returns>
-    private static AuditChange? Describe(EntityEntry entry)
+    private static AuditChange? Describe(EntityEntry entry, Shape shape)
     {
         var before = new SortedDictionary<string, string?>(StringComparer.Ordinal);
         var after = new SortedDictionary<string, string?>(StringComparer.Ordinal);
         var changed = new List<string>();
-        foreach (var property in entry.Properties)
+        foreach (var field in shape.Fields)
         {
-            var metadata = property.Metadata;
-            if (IsIgnored(metadata) || metadata.IsConcurrencyToken)
+            var property = field.EntryOf(entry);
+            if (field.Shown && entry.State != EntityState.Added)
             {
-                continue;
+                before[field.Name] = Format(property.OriginalValue, field.Masked);
             }
 
-            var masked = MaskedProperties.Contains(metadata.Name) || metadata.PropertyInfo?.GetCustomAttribute<AuditMaskAttribute>() is not null;
-            if (entry.State != EntityState.Added)
-            {
-                before[metadata.Name] = Format(property.OriginalValue, masked);
-            }
-
-            if (entry.State != EntityState.Deleted)
+            if (field.Shown && entry.State != EntityState.Deleted)
             {
                 // A value the database generates in the save (an identity column) is only a placeholder yet.
-                after[metadata.Name] = property.IsTemporary ? null : Format(property.CurrentValue, masked);
+                after[field.Name] = property.IsTemporary ? null : Format(property.CurrentValue, field.Masked);
             }
 
             if (entry.State == EntityState.Modified && property.IsModified && !ValuesEqual(property.OriginalValue, property.CurrentValue))
             {
-                changed.Add(metadata.Name);
+                changed.Add(field.Name);
             }
         }
 
@@ -170,12 +184,66 @@ internal static class AuditChanges
         }
 
         return new AuditChange(
-            EntityName(entry.Metadata),
-            Key(entry),
+            shape.Name,
+            Key(entry, shape),
             entry.State.ToString(),
             entry.State == EntityState.Added ? null : before,
             entry.State == EntityState.Deleted ? null : after,
             entry.State == EntityState.Modified ? changed : null);
+    }
+
+    /// <summary>
+    /// Reads what an entity type records from its metadata.
+    /// </summary>
+    /// <param name="type">The entity type.</param>
+    /// <returns>Its shape.</returns>
+    private static Shape Read(IEntityType type)
+    {
+        var ignored = IgnoredTypes.Contains(type.ClrType) || type.ClrType.GetCustomAttribute<AuditIgnoreAttribute>() is not null;
+        var brief = type.ClrType.GetCustomAttribute<AuditBriefAttribute>() is not null;
+        var fields = new List<Field>();
+        if (!ignored)
+        {
+            AddFields(fields, type, [], prefix: string.Empty, masked: false, brief);
+        }
+
+        return new Shape(EntityName(type), ignored, [.. fields], type.FindPrimaryKey()?.Properties.ToArray() ?? []);
+    }
+
+    /// <summary>
+    /// Adds the recorded properties of a type (the entity or a complex type inside it) and of its complex properties.
+    /// </summary>
+    /// <param name="fields">The fields found so far.</param>
+    /// <param name="type">The entity or complex type.</param>
+    /// <param name="route">The complex properties that lead from the entity to the type.</param>
+    /// <param name="prefix">The path of the type in the record ("" for the entity, "Certificate." inside one).</param>
+    /// <param name="masked">Whether a complex property on the way is masked.</param>
+    /// <param name="brief">Whether the entity records only its identifiers.</param>
+    private static void AddFields(List<Field> fields, ITypeBase type, IComplexProperty[] route, string prefix, bool masked, bool brief)
+    {
+        foreach (var property in type.GetProperties())
+        {
+            if (IsIgnored(property) || property.IsConcurrencyToken)
+            {
+                continue;
+            }
+
+            var secret = masked || MaskedProperties.Contains(property.Name) || property.PropertyInfo?.GetCustomAttribute<AuditMaskAttribute>() is not null;
+            var shown = !brief || (route.Length == 0 && (property.IsKey() || property.IsForeignKey()));
+            fields.Add(new Field(prefix + property.Name, route, property, secret, shown));
+        }
+
+        foreach (var complex in type.GetComplexProperties())
+        {
+            // A collection of complex values has no entry of its own per item: none is mapped yet.
+            if (complex.IsCollection || complex.PropertyInfo?.GetCustomAttribute<AuditIgnoreAttribute>() is not null)
+            {
+                continue;
+            }
+
+            var secret = masked || complex.PropertyInfo?.GetCustomAttribute<AuditMaskAttribute>() is not null;
+            AddFields(fields, complex.ComplexType, [.. route, complex], $"{prefix}{complex.Name}.", secret, brief);
+        }
     }
 
     /// <summary>
@@ -212,16 +280,28 @@ internal static class AuditChanges
     /// The entity's key values, joined by "/".
     /// </summary>
     /// <param name="entry">The entity's entry.</param>
+    /// <param name="shape">What its type records.</param>
     /// <returns>The key, or <see langword="null"/> for a keyless entity or one the database numbers in the save.</returns>
-    private static string? Key(EntityEntry entry)
+    private static string? Key(EntityEntry entry, Shape shape)
     {
-        var key = entry.Metadata.FindPrimaryKey();
-        if (key is null || key.Properties.Any(p => entry.Property(p.Name).IsTemporary))
+        if (shape.Key.Length == 0)
         {
             return null;
         }
 
-        return string.Join('/', key.Properties.Select(p => Convert.ToString(entry.Property(p.Name).CurrentValue ?? entry.Property(p.Name).OriginalValue, CultureInfo.InvariantCulture)));
+        var parts = new string?[shape.Key.Length];
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var property = entry.Property(shape.Key[i]);
+            if (property.IsTemporary)
+            {
+                return null;
+            }
+
+            parts[i] = Convert.ToString(property.CurrentValue ?? property.OriginalValue, CultureInfo.InvariantCulture);
+        }
+
+        return string.Join('/', parts);
     }
 
     /// <summary>
@@ -256,18 +336,51 @@ internal static class AuditChanges
     }
 
     /// <summary>
-    /// Whether an entity type stays out of the record (the infrastructure's tables or <see cref="AuditIgnoreAttribute"/>).
-    /// </summary>
-    /// <param name="type">The entity type.</param>
-    /// <returns>True to leave it out.</returns>
-    private static bool IsIgnored(IEntityType type) =>
-        IgnoredTypes.Contains(type.ClrType) || type.ClrType.GetCustomAttribute<AuditIgnoreAttribute>() is not null;
-
-    /// <summary>
-    /// Whether a property stays out of the record (a secret of Identity or <see cref="AuditIgnoreAttribute"/>).
+    /// Whether a property stays out of the record (derived Identity noise or <see cref="AuditIgnoreAttribute"/>).
     /// </summary>
     /// <param name="property">The property.</param>
     /// <returns>True to leave it out.</returns>
     private static bool IsIgnored(IProperty property) =>
         IgnoredProperties.Contains(property.Name) || property.PropertyInfo?.GetCustomAttribute<AuditIgnoreAttribute>() is not null;
+
+    /// <summary>
+    /// What an entity type records.
+    /// </summary>
+    /// <param name="Name">The entity's name in the record.</param>
+    /// <param name="Ignored">Whether the entity stays out of the record.</param>
+    /// <param name="Fields">The properties recorded, those of its complex properties included.</param>
+    /// <param name="Key">The properties of its primary key.</param>
+    internal sealed record Shape(string Name, bool Ignored, Field[] Fields, IProperty[] Key);
+
+    /// <summary>
+    /// A recorded property.
+    /// </summary>
+    /// <param name="Name">Its path in the record ("Title", "Certificate.SerialNumber").</param>
+    /// <param name="Route">The complex properties that lead from the entity to it (none for the entity's own).</param>
+    /// <param name="Property">The property.</param>
+    /// <param name="Masked">Whether only its change is shown.</param>
+    /// <param name="Shown">Whether its values are shown at all (a brief record shows only identifiers).</param>
+    internal sealed record Field(string Name, IComplexProperty[] Route, IProperty Property, bool Masked, bool Shown)
+    {
+        /// <summary>
+        /// The property's entry of an entity's entry.
+        /// </summary>
+        /// <param name="entry">The entity's entry.</param>
+        /// <returns>The property's entry.</returns>
+        public PropertyEntry EntryOf(EntityEntry entry)
+        {
+            if (Route.Length == 0)
+            {
+                return entry.Property(Property);
+            }
+
+            var complex = entry.ComplexProperty(Route[0]);
+            for (var i = 1; i < Route.Length; i++)
+            {
+                complex = complex.ComplexProperty(Route[i]);
+            }
+
+            return complex.Property(Property);
+        }
+    }
 }

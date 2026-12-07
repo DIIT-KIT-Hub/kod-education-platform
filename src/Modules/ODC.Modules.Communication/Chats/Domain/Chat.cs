@@ -1,3 +1,4 @@
+using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 
@@ -72,11 +73,13 @@ public sealed class Chat : AuditableEntity
     /// <summary>
     /// Gets the number of the newest message (0 while there are none).
     /// </summary>
+    [AuditIgnore]
     public long LastSequence { get; private set; }
 
     /// <summary>
     /// Gets the moment of the newest message, or of the creation (orders the chat list).
     /// </summary>
+    [AuditIgnore]
     public DateTimeOffset LastActivityAt { get; private set; }
 
     /// <summary>

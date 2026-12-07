@@ -124,6 +124,7 @@ public sealed class SignedFile : Entity
     /// <summary>
     /// Gets the signature file.
     /// </summary>
+    [AuditMask]
     public StoredFile Signature { get; private set; }
 
     /// <summary>
