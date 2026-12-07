@@ -419,6 +419,9 @@ internal sealed class DocumentWorld : IDisposable
         /// <summary>Gets the evidence of the last verification.</summary>
         public SignatureEvidence? Last { get; private set; }
 
+        /// <summary>Gets or sets what runs inside the next verifications before they answer (e.g. holds one back).</summary>
+        public Action<SignatureEvidence>? During { get; set; }
+
         /// <summary>
         /// Builds the content of a signature file.
         /// </summary>
@@ -438,6 +441,7 @@ internal sealed class DocumentWorld : IDisposable
         {
             ArgumentNullException.ThrowIfNull(evidence);
             Last = evidence;
+            During?.Invoke(evidence);
             if (Refusal is { } refusal)
             {
                 return refusal;

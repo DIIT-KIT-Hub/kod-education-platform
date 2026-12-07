@@ -23,7 +23,8 @@ internal sealed class RealPipeline : IAsyncDisposable
     /// <summary>
     /// Initializes a new instance of the <see cref="RealPipeline"/> class.
     /// </summary>
-    public RealPipeline()
+    /// <param name="settings">Settings added to the host's (e.g. the limits an endpoint is mapped with).</param>
+    public RealPipeline(IReadOnlyDictionary<string, string?>? settings = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -36,6 +37,11 @@ internal sealed class RealPipeline : IAsyncDisposable
             ["ConnectionStrings:Database"] = "Host=localhost;Database=odc_never_opened",
             ["Spa:Root"] = _client,
         });
+        if (settings is not null)
+        {
+            builder.Configuration.AddInMemoryCollection(settings);
+        }
+
         File.WriteAllText(Path.Combine(_client, "index.html"), "<!doctype html>");
         builder.Services
             .AddApplication()

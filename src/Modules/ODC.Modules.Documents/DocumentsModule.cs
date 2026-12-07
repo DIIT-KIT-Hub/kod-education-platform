@@ -6,6 +6,7 @@ using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.PublicApi;
+using ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
 using ODC.Modules.Documents.Signing.Domain;
 using ODC.Modules.Documents.Signing.Endpoints;
 using ODC.Modules.Documents.Signing.Options;
@@ -30,7 +31,7 @@ public sealed class DocumentsModule : IModule
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
         [],
-        [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(SignedFile), typeof(SignedFileOriginal)],
+        [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation)],
         static builder =>
         {
             builder.Properties<DocumentKind>().HaveConversion<string>().HaveMaxLength(32);
@@ -59,6 +60,17 @@ public sealed class DocumentsModule : IModule
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1) }));
         });
         services.AddSingleton<ISignatureVerifier, DocumentSignatureVerifier>();
+
+        // The files the signing tool keeps: saves under way per person, the server's lane, the quotas, their life.
+        services.AddOptions<RateLimiterOptions>().Configure<IOptions<SigningOptions>>(static (options, settings) =>
+        {
+            var limit = settings.Value.SignedFiles.ConcurrentSavesPerPerson;
+            options.AddPolicy(SaveSignedFileEndpoint.RateLimitPolicy, context => SaveSignedFileEndpoint.Partition(context, limit));
+        });
+        services.AddSingleton<SignedFileChecks>();
+        services.AddScoped<SignedFileQuota>();
+        services.AddScoped<SignedFileRetention>();
+        services.AddHostedService<SignedFileRetentionService>();
 
         services.AddOptions<SigningOptions>().BindConfiguration(SigningOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<IValidateOptions<SigningOptions>, SigningSettings>();

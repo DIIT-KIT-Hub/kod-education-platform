@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Platform.Shared.Signatures;
 
 namespace ODC.Modules.Documents.Signing.Services;
 
@@ -18,6 +19,15 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <param name="TaxNumber">
 /// The signer's taxpayer number (РНОКПП) in the cabinet, when entered: the certificate must then carry the same one.
 /// </param>
+/// <param name="Priority">
+/// Whose turn comes first at the verifier of the national algorithms: a document's signature (high) or one the file
+/// signing tool keeps (low).
+/// </param>
+/// <param name="Files">
+/// The signed files of a container of several files (ASiC-E of the file signing tool), or <see langword="null"/> for one
+/// file (<paramref name="Document"/>): each must be a data file of the container, unchanged, and the container must hold
+/// nothing else.
+/// </param>
 public sealed record SignatureEvidence(
     SignatureFormat Format,
     ReadOnlyMemory<byte> Document,
@@ -29,4 +39,6 @@ public sealed record SignatureEvidence(
     string LastName,
     string FirstName,
     string? MiddleName,
-    string? TaxNumber = null);
+    string? TaxNumber = null,
+    NationalSignaturePriority Priority = NationalSignaturePriority.High,
+    IReadOnlyList<ReadOnlyMemory<byte>>? Files = null);

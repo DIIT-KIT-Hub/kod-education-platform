@@ -549,14 +549,16 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             [("Category", nameof(TicketCategory.Access)), ("Priority", nameof(TicketPriority.Normal)), ("Subject", "Доступ до кошторису"), ("Description", SecretDocument)]);
         var ticket = (await ApiClient.ReadAsync<TicketIdResponseDto>(submitted)).Id;
 
-        // A file the employee signed with the signing tool (several files: kept without the server's check).
+        // A file the employee signed with the signing tool and kept in the cabinet with its copy (a detached signature).
+        var now = app.Clock.GetUtcNow();
+        using var key = app.Authority.Issue(TestAuthority.Person("Руденко", "Віктор Андрійович"), now.AddDays(-1), now.AddYears(1));
+        var secret = Encoding.UTF8.GetBytes(SecretDocument);
         using var signedUpload = await employee.SendFormAsync(
             HttpMethod.Post,
             "/api/v1/signing/files",
-            [("Format", nameof(SignatureFormat.XAdES)), ("Packaging", nameof(SignaturePackaging.Detached))],
-            new UploadedFile("signature", "signature.xml", Encoding.UTF8.GetBytes("<Signature/>"), "application/xml"),
-            new UploadedFile("files", "a.txt", Encoding.UTF8.GetBytes(SecretDocument), "text/plain"),
-            new UploadedFile("files", "b.txt", Encoding.UTF8.GetBytes(SecretDocument), "text/plain"));
+            [("Format", nameof(SignatureFormat.CAdES)), ("Packaging", nameof(SignaturePackaging.Detached))],
+            new UploadedFile("signature", "a.txt.p7s", TestAuthority.Sign(key, secret, now), "application/pkcs7-signature"),
+            new UploadedFile("files", "a.txt", secret, "text/plain"));
         var signedFile = (await ApiClient.ReadAsync<CreatedIdDto>(signedUpload)).Id;
         var signedFiles = await employee.GetAsync<SignedFilesDto>("/api/v1/signing/files");
         var signedOriginal = signedFiles.Files.Items.Single(f => f.Id == signedFile).Originals[0].Id;

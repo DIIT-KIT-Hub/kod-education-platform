@@ -63,9 +63,9 @@ public sealed class IitSignatureVerifierTests : IDisposable
         Assert.Equal(new NationalSignatureState(true, detail), verifier.Describe());
 
         using var imitation = Imitation(ProviderHost());
-        var refused = verifier.Verify(Sign(imitation), Document, imitation);
+        var refused = verifier.Verify(Sign(imitation), Document, imitation, NationalSignaturePriority.High);
         Assert.True(refused is NationalSignatureResult.Invalid or NationalSignatureResult.Untrusted, $"{refused}");
-        Assert.Equal(NationalSignatureResult.Invalid, verifier.Verify([1, 2, 3], Document, imitation));
+        Assert.Equal(NationalSignatureResult.Invalid, verifier.Verify([1, 2, 3], Document, imitation, NationalSignaturePriority.High));
 
         // The store is filled once per trust list, in one folder of this process.
         Assert.True(verifier.State().Ready);
@@ -80,11 +80,11 @@ public sealed class IitSignatureVerifierTests : IDisposable
         using var elsewhere = Imitation("ocsp.example.org");
         using var listed = Imitation(ProviderHost());
 
-        Assert.Equal(NationalSignatureResult.Untrusted, verifier.Verify(Sign(stranger), Document, stranger));
-        Assert.Equal(NationalSignatureResult.Untrusted, verifier.Verify(Sign(elsewhere), Document, elsewhere));
+        Assert.Equal(NationalSignatureResult.Untrusted, verifier.Verify(Sign(stranger), Document, stranger, NationalSignaturePriority.High));
+        Assert.Equal(NationalSignatureResult.Untrusted, verifier.Verify(Sign(elsewhere), Document, elsewhere, NationalSignaturePriority.High));
 
         // A certificate the library would be asked about, with the library turned off.
-        Assert.Equal(NationalSignatureResult.Unavailable, verifier.Verify(Sign(listed), Document, listed));
+        Assert.Equal(NationalSignatureResult.Unavailable, verifier.Verify(Sign(listed), Document, listed, NationalSignaturePriority.High));
         Assert.Equal(new NationalSignatureState(false, "Signing:Iit:Enabled is off"), verifier.Describe());
         Assert.Equal((false, false, "Signing:Iit:Enabled is off"), verifier.State());
     }

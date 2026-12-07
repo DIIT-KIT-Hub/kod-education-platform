@@ -16,8 +16,12 @@ public interface INationalSignatures
     /// <param name="signature">The signature (a CMS SignedData without the content, one signer).</param>
     /// <param name="document">The signed document.</param>
     /// <param name="signer">The signer's certificate as the signature carries it.</param>
-    /// <returns>The outcome (<see cref="NationalSignatureResult.Unavailable"/> while the verifier is not installed).</returns>
-    NationalSignatureResult Verify(byte[] signature, byte[] document, X509Certificate2 signer);
+    /// <param name="priority">Whose turn comes first while the verifier is busy.</param>
+    /// <returns>
+    /// The outcome (<see cref="NationalSignatureResult.Unavailable"/> while the verifier is not installed or stays busy
+    /// longer than the priority waits).
+    /// </returns>
+    NationalSignatureResult Verify(byte[] signature, byte[] document, X509Certificate2 signer, NationalSignaturePriority priority);
 
     /// <summary>
     /// Tells whether the verifier works (the readiness check: the signatures of the national algorithms are refused

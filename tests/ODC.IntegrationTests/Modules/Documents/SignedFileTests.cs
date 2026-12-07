@@ -1,0 +1,76 @@
+using System.Net;
+using System.Text;
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Signing.Queries.GetSignedFileLimits;
+using ODC.Modules.Documents.Signing.Queries.ListSignedFiles;
+using ODC.Platform.Endpoints;
+
+namespace ODC.IntegrationTests.Modules.Documents;
+
+/// <summary>
+/// The file signing tool keeps a copy in the cabinet only of a signature the server verified as its signer's (review
+/// R3-T04), and tells the browser its limits before it uploads anything (R6-T02, R5-T05).
+/// </summary>
+/// <param name="app">The application.</param>
+[Collection(IntegrationCollection.Name)]
+public sealed class SignedFileTests(OdcApplication app)
+{
+    [Fact]
+    public async Task A_verified_signature_is_kept_with_its_file_and_one_the_server_cannot_verify_is_refused()
+    {
+        using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        var now = app.Clock.GetUtcNow();
+        var text = Encoding.UTF8.GetBytes($"Акт {Guid.NewGuid():N}");
+        using var key = app.Authority.Issue(TestAuthority.Person("Коваленко", "Марія Андріївна"), now.AddDays(-1), now.AddYears(1));
+        using var otherKey = app.Authority.Issue(TestAuthority.Person("Бондаренко", "Андрій Сергійович"), now.AddDays(-1), now.AddYears(1));
+
+        var limits = await engineer.GetAsync<SignedFileLimitsDto>("/api/v1/signing/files/limits");
+        Assert.Equal(60L * 1024 * 1024, limits.MaxFilesBytes);
+        Assert.Equal(64L * 1024 * 1024, limits.MaxSignatureBytes);
+        Assert.True(limits.QuotaBytes > limits.UsedBytes);
+
+        // Another person's key and XAdES (never verified by the server) are refused and keep nothing.
+        using (var foreign = await SaveAsync(engineer, SignatureFormat.CAdES, TestAuthority.Sign(otherKey, text, now), text))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, foreign.StatusCode);
+            Assert.Equal("certificate_other_person", await ApiClient.ProblemCodeAsync(foreign));
+        }
+
+        using (var xades = await SaveAsync(engineer, SignatureFormat.XAdES, Encoding.UTF8.GetBytes("<ds:Signature/>"), text))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, xades.StatusCode);
+            Assert.Equal("signed_file_format", await ApiClient.ProblemCodeAsync(xades));
+        }
+
+        Assert.Equal(limits.UsedBytes, (await engineer.GetAsync<SignedFileLimitsDto>("/api/v1/signing/files/limits")).UsedBytes);
+
+        using var saved = await SaveAsync(engineer, SignatureFormat.CAdES, TestAuthority.Sign(key, text, now), text);
+        Assert.Equal(HttpStatusCode.Created, saved.StatusCode);
+        var id = (await ApiClient.ReadAsync<CreatedIdDto>(saved)).Id;
+
+        var file = (await engineer.GetAsync<SignedFilesDto>("/api/v1/signing/files")).Files.Items.Single(f => f.Id == id);
+        Assert.Equal(SignatureCheck.Server, file.Check);
+        Assert.Equal("Коваленко Марія Андріївна", file.SignerName);
+        Assert.Equal("act.txt", Assert.Single(file.Originals).FileName);
+        Assert.True((await engineer.GetAsync<SignedFileLimitsDto>("/api/v1/signing/files/limits")).UsedBytes > limits.UsedBytes);
+
+        using var download = await engineer.GetAsync($"/api/v1/signing/files/{id}/signature");
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+    }
+
+    /// <summary>
+    /// Keeps a signature of one file with a copy of the file.
+    /// </summary>
+    /// <param name="client">The signer's client.</param>
+    /// <param name="format">The format.</param>
+    /// <param name="signature">The signature.</param>
+    /// <param name="file">The signed file.</param>
+    /// <returns>The response.</returns>
+    private static Task<HttpResponseMessage> SaveAsync(ApiClient client, SignatureFormat format, byte[] signature, byte[] file)
+        => client.SendFormAsync(
+            HttpMethod.Post,
+            "/api/v1/signing/files",
+            [("Format", format.ToString()), ("Packaging", nameof(SignaturePackaging.Detached)), ("Level", "B-B")],
+            new UploadedFile("signature", format == SignatureFormat.XAdES ? "act.xml" : "act.txt.p7s", signature, "application/octet-stream"),
+            new UploadedFile("files", "act.txt", file, "text/plain"));
+}

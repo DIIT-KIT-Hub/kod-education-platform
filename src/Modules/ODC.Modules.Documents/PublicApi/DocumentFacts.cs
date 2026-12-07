@@ -47,7 +47,9 @@ internal sealed class DocumentFacts(OrganizationDbContext db) : IDocumentFacts, 
             .GroupBy(static d => d.Status)
             .Select(static g => new { g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
-        var signedFiles = await db.SignedFiles.AsNoTracking().CountAsync(cancellationToken);
+
+        // Only signatures the server verified (an earlier version also kept unverified ones).
+        var signedFiles = await db.SignedFiles.AsNoTracking().CountAsync(static f => f.Check != null, cancellationToken);
         return
         [
             new ContentCountDto(ContentKinds.Documents, byStatus.Sum(static s => s.Count), byStatus.ToDictionary(static s => s.Key.ToString(), static s => s.Count)),

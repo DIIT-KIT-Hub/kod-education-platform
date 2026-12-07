@@ -1,5 +1,6 @@
 using System.Formats.Asn1;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
@@ -111,12 +112,23 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             SignatureFormat.CAdES => FromCades(evidence),
             SignatureFormat.PAdES => FromPdf(evidence),
             SignatureFormat.AsicS or SignatureFormat.AsicE => FromAsic(evidence),
-            SignatureFormat.XAdES => FromXml(evidence.Signed.ToArray(), evidence.Document.ToArray()),
+            SignatureFormat.XAdES => FromXml(Bytes(evidence.Signed), Bytes(evidence.Document)),
             _ => Unreadable(),
         };
 
         return found.IsSuccess ? Check(found.Value, evidence) : found.Error;
     }
+
+    /// <summary>
+    /// The bytes of a memory: its array itself when it is a whole array (an upload read once is not copied again), else
+    /// a copy. The verifier never writes into them.
+    /// </summary>
+    /// <param name="memory">The memory.</param>
+    /// <returns>The bytes.</returns>
+    internal static byte[] Bytes(ReadOnlyMemory<byte> memory)
+        => MemoryMarshal.TryGetArray(memory, out var segment) && segment.Array is { } array && segment.Offset == 0 && segment.Count == array.Length
+            ? array
+            : memory.ToArray();
 
     /// <summary>
     /// Whether a certificate's owner is a person: the names compared without case, apostrophe forms and extra spaces; a
@@ -265,13 +277,13 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// <returns>The signature found, or the refusal.</returns>
     private static Result<Found> FromCades(SignatureEvidence evidence)
     {
-        var bytes = evidence.Signed.ToArray();
+        var bytes = Bytes(evidence.Signed);
         if (Decode(bytes) is not { } cms)
         {
             return Unreadable();
         }
 
-        var document = evidence.Document.ToArray();
+        var document = Bytes(evidence.Document);
 
         // A detached signature decodes with empty content (Detached tells only how the object was constructed).
         if (cms.ContentInfo.Content.Length > 0 && !cms.ContentInfo.Content.AsSpan().SequenceEqual(document))
@@ -369,7 +381,8 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// Finds the new signature of an ASiC container: the container holds the document unchanged as its only data file,
     /// an appended one keeps every earlier signature and manifest; the new CAdES signature signs the document (ASiC-S) or
     /// its manifest, whose digest of the document is checked when it is SHA-2 (ASiC-E). A container of XAdES signatures
-    /// gives the newest one.
+    /// gives the newest one. A container of several files (<see cref="SignatureEvidence.Files"/>, ASiC-E only) holds
+    /// exactly those files, and the manifest names each of them with its digest.
     /// </summary>
     /// <param name="evidence">The evidence.</param>
     /// <returns>The signature found, or the refusal.</returns>
@@ -381,10 +394,19 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         }
 
         var data = entries.Where(static e => !IsMeta(e.Key)).ToList();
-        if (data is not [var document] || !document.Value.AsSpan().SequenceEqual(evidence.Document.Span))
+        if (evidence.Files is { } files)
+        {
+            if (evidence.Format != SignatureFormat.AsicE || evidence.Previous is not null || !HoldsExactly(data, files))
+            {
+                return OtherDocument();
+            }
+        }
+        else if (data is not [var single] || !single.Value.AsSpan().SequenceEqual(evidence.Document.Span))
         {
             return OtherDocument();
         }
+
+        var document = data[0];
 
         Dictionary<string, byte[]>? before = null;
         if (evidence.Previous is { } previous)
@@ -435,7 +457,8 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
 
         if (added.Count == 0 && entries.Where(static e => IsXmlSignatures(e.Key)).OrderBy(static e => e.Key, StringComparer.Ordinal).LastOrDefault() is { Value: { } xml })
         {
-            return FromXml(xml, document.Value);
+            // XAdES is never verified here; a container of several files has no single document to read it against.
+            return evidence.Files is null ? FromXml(xml, document.Value) : Unverified();
         }
 
         if (added is not [var (signatureName, signature, index)])
@@ -460,6 +483,11 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
                 continue;
             }
 
+            if (evidence.Files is not null)
+            {
+                return FromManifest(signature, index, manifest, parsed, data);
+            }
+
             if (parsed.References.FirstOrDefault(r => string.Equals(r.Uri, document.Key, StringComparison.Ordinal)) is not { } reference)
             {
                 return OtherDocument();
@@ -475,6 +503,74 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         }
 
         return Unreadable();
+    }
+
+    /// <summary>
+    /// Whether the data files of a container are exactly the signed files, compared by content (each file matches one
+    /// data file of its own; nothing is left over on either side).
+    /// </summary>
+    /// <param name="data">The data files of the container.</param>
+    /// <param name="files">The signed files.</param>
+    /// <returns>Whether they are.</returns>
+    private static bool HoldsExactly(List<KeyValuePair<string, byte[]>> data, IReadOnlyList<ReadOnlyMemory<byte>> files)
+    {
+        if (data.Count != files.Count || data.Count == 0)
+        {
+            return false;
+        }
+
+        var left = new List<byte[]>(data.Select(static d => d.Value));
+        foreach (var file in files)
+        {
+            var match = left.FindIndex(d => d.AsSpan().SequenceEqual(file.Span));
+            if (match < 0)
+            {
+                return false;
+            }
+
+            left.RemoveAt(match);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Reads the CAdES signature of the manifest of a container of several files: the manifest must name every data
+    /// file and nothing else, and each SHA-2 digest must match its file (a national digest is left to nobody: the
+    /// signature then counts as not verified by the server).
+    /// </summary>
+    /// <param name="signature">The CMS bytes.</param>
+    /// <param name="index">The new signer.</param>
+    /// <param name="manifest">The manifest's bytes (what the signature signs).</param>
+    /// <param name="parsed">The manifest.</param>
+    /// <param name="data">The data files of the container.</param>
+    /// <returns>The signature found, or the refusal.</returns>
+    private static Result<Found> FromManifest(byte[] signature, int index, byte[] manifest, AsicManifest parsed, List<KeyValuePair<string, byte[]>> data)
+    {
+        if (parsed.References.Count != data.Count)
+        {
+            return OtherDocument();
+        }
+
+        var checkedHere = true;
+        foreach (var (name, bytes) in data)
+        {
+            if (parsed.References.FirstOrDefault(r => string.Equals(r.Uri, name, StringComparison.Ordinal)) is not { } reference)
+            {
+                return OtherDocument();
+            }
+
+            if (!XmlSha2.TryGetValue(reference.Algorithm, out var hash))
+            {
+                checkedHere = false;
+            }
+            else if (!CryptographicOperations.FixedTimeEquals(hash(bytes), reference.Digest))
+            {
+                return OtherDocument();
+            }
+        }
+
+        return FromCms(signature, index, manifest, dataChecked: checkedHere);
     }
 
     /// <summary>
@@ -979,7 +1075,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return Refused("signature_algorithm", Texts.T("Невідомий алгоритм гешування підпису."));
         }
 
-        return national.Verify(signature.Detached, signature.Data, certificate) switch
+        return national.Verify(signature.Detached, signature.Data, certificate, evidence.Priority) switch
         {
             NationalSignatureResult.Verified => signature.DataChecked ? new VerifiedSignature(described, signedAt, SignatureCheck.Server) : Unverified(),
             NationalSignatureResult.Invalid => Refused("signature_invalid", Texts.T("Підпис недійсний: він не відповідає документу або ключу сертифіката.")),

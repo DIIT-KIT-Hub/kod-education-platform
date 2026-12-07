@@ -18,7 +18,9 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// the certificate's status from the OCSP server of its CA (the access points of the trust list). Before the library
 /// sees a signature, the server checks what it can itself: the issuer is a CA of the trust list, the addresses the
 /// certificate names are servers of the providers, and every certificate but the signer's is taken out of the
-/// signature, so the chain is built from the store only. One call at a time (the library keeps global state).
+/// signature, so the chain is built from the store only. One call at a time (the library keeps global state), the
+/// signatures of documents first (<see cref="IitGate"/>): the check and the status at the CA are two turns, so a signer
+/// of a document waiting behind a signature of the file signing tool gets the library between them.
 /// </summary>
 /// <param name="store">The trust list.</param>
 /// <param name="options">The signing options.</param>
@@ -36,16 +38,22 @@ internal sealed partial class IitSignatureVerifier(
     private const string AuthorityInformationAccessOid = "1.3.6.1.5.5.7.1.1";
 
     /// <summary>
-    /// How long a verification waits for the library while another one holds it (an OCSP server that answers slowly):
-    /// past it the signature is refused as unverifiable for now (503) instead of every signing of the cabinet queuing
-    /// behind it (review R3-N03).
+    /// How long a verification of a document waits for the library while another one holds it (an OCSP server that
+    /// answers slowly): past it the signature is refused as unverifiable for now (503) instead of every signing of the
+    /// cabinet queuing behind it (review R3-N03).
     /// </summary>
     private static readonly TimeSpan GateWait = TimeSpan.FromSeconds(20);
 
     /// <summary>
-    /// Serializes every call of the library.
+    /// How long a signature of the file signing tool waits for the library: it gives way to documents and gives up
+    /// sooner.
     /// </summary>
-    private readonly Lock _gate = new();
+    private static readonly TimeSpan LowPriorityWait = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Lets one call at a time use the library, the signatures of documents first.
+    /// </summary>
+    private readonly IitGate _gate = new();
 
     /// <summary>
     /// The CA certificates of each trust list snapshot by subject, with their key identifiers (read once per snapshot).
@@ -80,9 +88,15 @@ internal sealed partial class IitSignatureVerifier(
     public (bool Configured, bool Ready, string Detail) State()
     {
         var list = store.Current;
-        lock (_gate)
+        var configured = options.Value.Iit.Enabled;
+        if (!_gate.TryEnter(NationalSignaturePriority.High, GateWait))
         {
-            var configured = options.Value.Iit.Enabled;
+            // Busy verifying: the state of the last call stands.
+            return (configured, _library is not null && _stored is not null, "busy verifying a signature");
+        }
+
+        try
+        {
             if (Start() is not { } library)
             {
                 return (configured, false, _problem);
@@ -91,6 +105,10 @@ internal sealed partial class IitSignatureVerifier(
             return Stock(library, list)
                 ? (configured, true, $"{IitLibrary.FileName} in {LibraryFolder()}, {list.CertificateCount} CA certificates in the store")
                 : (configured, false, _problem);
+        }
+        finally
+        {
+            _gate.Exit();
         }
     }
 
@@ -102,7 +120,7 @@ internal sealed partial class IitSignatureVerifier(
     }
 
     /// <inheritdoc />
-    public NationalSignatureResult Verify(byte[] signature, byte[] document, X509Certificate2 signer)
+    public NationalSignatureResult Verify(byte[] signature, byte[] document, X509Certificate2 signer, NationalSignaturePriority priority)
     {
         ArgumentNullException.ThrowIfNull(signature);
         ArgumentNullException.ThrowIfNull(document);
@@ -119,19 +137,8 @@ internal sealed partial class IitSignatureVerifier(
         }
 
         var checkRevocation = options.Value.CheckRevocation;
-        if (!_gate.TryEnter(GateWait))
+        var checkedSignature = InTurn(priority, library =>
         {
-            LogBusy(logger, GateWait.TotalSeconds);
-            return NationalSignatureResult.Unavailable;
-        }
-
-        try
-        {
-            if (Start() is not { } library || !Stock(library, list))
-            {
-                return NationalSignatureResult.Unavailable;
-            }
-
             var error = library.Verify(document, stripped, offline: !checkRevocation, noCrls: true, out var verified);
             if (error != IitLibrary.ErrorNone)
             {
@@ -150,12 +157,17 @@ internal sealed partial class IitSignatureVerifier(
                 return NationalSignatureResult.Invalid;
             }
 
-            if (!checkRevocation)
-            {
-                return NationalSignatureResult.Verified;
-            }
+            return NationalSignatureResult.Verified;
+        });
+        if (checkedSignature != NationalSignatureResult.Verified || !checkRevocation)
+        {
+            return checkedSignature;
+        }
 
-            error = library.CheckByOcsp(signer.RawData);
+        // The status at the CA is a turn of its own: a document waiting meanwhile goes first.
+        return InTurn(priority, library =>
+        {
+            var error = library.CheckByOcsp(signer.RawData);
             if (error == IitLibrary.ErrorNone)
             {
                 return NationalSignatureResult.Verified;
@@ -165,11 +177,7 @@ internal sealed partial class IitSignatureVerifier(
             return error is IitLibrary.ErrorCertificateBadByOcsp or IitLibrary.ErrorCertificateInCrl
                 ? NationalSignatureResult.Revoked
                 : NationalSignatureResult.RevocationUnknown;
-        }
-        finally
-        {
-            _gate.Exit();
-        }
+        });
     }
 
     /// <summary>
@@ -375,8 +383,9 @@ internal sealed partial class IitSignatureVerifier(
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="seconds">How long it waited.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The IIT library was busy for {Seconds} s (a slow OCSP server?): the signature was refused as unverifiable for now")]
-    private static partial void LogBusy(ILogger logger, double seconds);
+    /// <param name="priority">Whose turn it waited for.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The IIT library was busy for {Seconds} s (a slow OCSP server?): the signature ({Priority} priority) was refused as unverifiable for now")]
+    private static partial void LogBusy(ILogger logger, double seconds, NationalSignaturePriority priority);
 
     /// <summary>
     /// Logs a verification by another certificate than the signature's.
@@ -386,6 +395,34 @@ internal sealed partial class IitSignatureVerifier(
     /// <param name="carried">The serial of the certificate in the signature.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "The IIT library verified a signature with certificate {Verified}, not with the certificate it carries ({Carried})")]
     private static partial void LogOtherSigner(ILogger logger, string verified, string carried);
+
+    /// <summary>
+    /// Runs one step with the library: waits for the turn of the priority, starts the library and stocks its store.
+    /// </summary>
+    /// <param name="priority">Whose turn it is.</param>
+    /// <param name="step">The step.</param>
+    /// <returns>
+    /// Its outcome, or <see cref="NationalSignatureResult.Unavailable"/> when the turn did not come in time or the library
+    /// does not work.
+    /// </returns>
+    private NationalSignatureResult InTurn(NationalSignaturePriority priority, Func<IitLibrary, NationalSignatureResult> step)
+    {
+        var wait = priority == NationalSignaturePriority.High ? GateWait : LowPriorityWait;
+        if (!_gate.TryEnter(priority, wait))
+        {
+            LogBusy(logger, wait.TotalSeconds, priority);
+            return NationalSignatureResult.Unavailable;
+        }
+
+        try
+        {
+            return Start() is { } library && Stock(library, store.Current) ? step(library) : NationalSignatureResult.Unavailable;
+        }
+        finally
+        {
+            _gate.Exit();
+        }
+    }
 
     /// <summary>
     /// Whether the certificate's issuer is a CA of the trust list (by name and, when the certificate names it, by the
@@ -432,7 +469,7 @@ internal sealed partial class IitSignatureVerifier(
     }
 
     /// <summary>
-    /// Starts the library once (under the lock): no dialogs, no saved settings, a store of its own, no proxy, time
+    /// Starts the library once (in a turn of the gate): no dialogs, no saved settings, a store of its own, no proxy, time
     /// stamps, LDAP or CMP, OCSP of the providers when revocation is checked.
     /// </summary>
     /// <returns>The library, or null.</returns>
@@ -483,7 +520,7 @@ internal sealed partial class IitSignatureVerifier(
     }
 
     /// <summary>
-    /// Puts the CA certificates and OCSP access points of a trust list into the library (under the lock), in a new empty
+    /// Puts the CA certificates and OCSP access points of a trust list into the library (in a turn of the gate), in a new empty
     /// store folder of this process, so a CA that left the list is never trusted again; then removes the former folders
     /// of this process and those of processes that ended (another process — the operator's <c>check</c> next to the
     /// running app — keeps its own).

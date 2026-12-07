@@ -9,7 +9,9 @@ namespace ODC.Modules.Documents.Signing.Domain;
 /// A file signed with the file signing tool (<c>/signing</c>), kept for the person who signed it: the signature file,
 /// the signed files when the signature does not hold them (a detached signature) and what the server read from the
 /// signature. It lives in the organization the person signed in, counts towards their quota and the organization's,
-/// and only its owner sees it.
+/// and only its owner sees it. Only a signature the server verified is kept (a signature it cannot verify would make
+/// the cabinet a store of arbitrary files). When its owner leaves the organization it is deleted after
+/// <see cref="RemoveAfter"/>, unless they get a position there again.
 /// </summary>
 public sealed class SignedFile : Entity
 {
@@ -43,8 +45,9 @@ public sealed class SignedFile : Entity
     /// <param name="names">The names of the signed files.</param>
     /// <param name="signature">The signature file.</param>
     /// <param name="originals">The signed files kept beside a detached signature (none for the other packagings).</param>
-    /// <param name="verification">What the server read from the signature.</param>
+    /// <param name="verification">What the server read from the signature (it must have verified it).</param>
     /// <param name="createdAt">When it was saved.</param>
+    /// <exception cref="DomainException">No file was named or the signature was not verified.</exception>
     public SignedFile(
         Guid ownerId,
         SignatureFormat format,
@@ -63,6 +66,11 @@ public sealed class SignedFile : Entity
         if (names.Count == 0)
         {
             throw new DomainException(Texts.T("Некоректний перелік підписаних файлів."));
+        }
+
+        if (verification.Check is null || verification.Certificate is null || verification.SignedAt is null)
+        {
+            throw new DomainException(Texts.T("Кабінет зберігає лише підписи, які перевірив сервер."));
         }
 
         OwnerId = ownerId;
@@ -162,6 +170,23 @@ public sealed class SignedFile : Entity
     /// Gets when it was saved.
     /// </summary>
     public DateTimeOffset CreatedAt { get; private set; }
+
+    /// <summary>
+    /// Gets when it is deleted because its owner left the organization, or <see langword="null"/> while they work there.
+    /// </summary>
+    public DateTimeOffset? RemoveAfter { get; private set; }
+
+    /// <summary>
+    /// Schedules the deletion after the owner left the organization; an earlier schedule stands (a second delivery of
+    /// the departure does not postpone it).
+    /// </summary>
+    /// <param name="at">When it is deleted.</param>
+    public void ScheduleRemoval(DateTimeOffset at) => RemoveAfter ??= at;
+
+    /// <summary>
+    /// Keeps it again: its owner got a position in the organization again.
+    /// </summary>
+    public void KeepAgain() => RemoveAfter = null;
 
     /// <summary>
     /// Lists the storage keys of every file it keeps.

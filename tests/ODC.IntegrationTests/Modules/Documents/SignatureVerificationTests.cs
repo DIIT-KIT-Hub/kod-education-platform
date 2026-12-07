@@ -1,5 +1,4 @@
 using System.Net;
-using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using ODC.Modules.Documents.Documents.Domain;
@@ -69,14 +68,7 @@ public sealed class SignatureVerificationTests(OdcApplication app)
     /// <param name="data">The signed bytes.</param>
     /// <param name="at">The signing time.</param>
     /// <returns>The signature.</returns>
-    private static byte[] Sign(X509Certificate2 certificate, byte[] data, DateTimeOffset at)
-    {
-        var cms = new SignedCms(new ContentInfo(data), detached: true);
-        var signer = new CmsSigner(SubjectIdentifierType.IssuerAndSerialNumber, certificate) { IncludeOption = X509IncludeOption.EndCertOnly };
-        signer.SignedAttributes.Add(new Pkcs9SigningTime(at.UtcDateTime));
-        cms.ComputeSignature(signer);
-        return cms.Encode();
-    }
+    private static byte[] Sign(X509Certificate2 certificate, byte[] data, DateTimeOffset at) => TestAuthority.Sign(certificate, data, at);
 
     /// <summary>
     /// Uploads a signature of a document.
