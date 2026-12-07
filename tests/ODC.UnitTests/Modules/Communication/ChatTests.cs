@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.Communication.Chats.Commands.PostChatMessage;
 using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Persistence;
@@ -5,7 +6,9 @@ using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Infrastructure.Tenancy.Members;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Domain.Reactions;
+using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Results;
 
@@ -228,6 +231,29 @@ public sealed class ChatTests : IClassFixture<PostgresDatabase>, IDisposable
 
         // A person without the permission does not use chats at all.
         Assert.Equal(ErrorType.Forbidden, (await _world.As(_world.StewardA).Chats.OpenDirectAsync(_world.EmployeeA.Id, CancellationToken.None)).Failure());
+    }
+
+    [Fact]
+    public async Task A_guest_finds_only_the_people_of_their_chats_or_one_person_by_the_whole_address()
+    {
+        // Review R2-T03: a guest admitted for one chat must not walk the organization's directory.
+        var partner = (await _world.As(_world.EmployeeA).Chats.OpenDirectAsync(_world.Shared.Id, CancellationToken.None)).Ok();
+        Assert.NotEqual(Guid.Empty, partner);
+        var world = _world;
+        var guest = _world.As(_world.Shared, services =>
+        {
+            var organization = new OrganizationContext();
+            organization.Enter(new Organization(world.A.Id, world.A.Code, world.A.Name, "odc_tests_org_a"), OrganizationAccess.Guest);
+            services.AddSingleton(organization);
+        }).Chats;
+
+        var byPart = await guest.SearchPeopleAsync("example", CancellationToken.None);
+        Assert.Equal([_world.EmployeeA.Id], byPart.Select(static p => p.Id));
+        Assert.Empty(await guest.SearchPeopleAsync("hr.a", CancellationToken.None));
+        Assert.Equal([_world.HrA.Id], (await guest.SearchPeopleAsync(" hr.a@example.com ", CancellationToken.None)).Select(static p => p.Id));
+
+        // A member of the organization still finds its people by any part.
+        Assert.Contains(await _world.As(_world.EmployeeA).Chats.SearchPeopleAsync("hr.a", CancellationToken.None), p => p.Id == _world.HrA.Id);
     }
 
     [Fact]
