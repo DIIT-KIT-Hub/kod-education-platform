@@ -131,6 +131,38 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
         Assert.DoesNotContain(_world.Master.Users, u => u.Email == "refused@example.com");
     }
 
+    [Fact]
+    public async Task Accounts_an_import_created_are_taken_back_when_their_positions_cannot_be_written()
+    {
+        // The organization's database refuses every new position (a trigger of this test, dropped at its end).
+        const string Refuse = """
+            CREATE OR REPLACE FUNCTION import_test_refuse() RETURNS trigger LANGUAGE plpgsql AS $fn$ BEGIN RAISE EXCEPTION 'positions refused'; END $fn$;
+            DROP TRIGGER IF EXISTS import_test_refuse ON staff_positions;
+            CREATE TRIGGER import_test_refuse BEFORE INSERT ON staff_positions FOR EACH ROW EXECUTE FUNCTION import_test_refuse();
+            """;
+        const string Allow = "DROP TRIGGER IF EXISTS import_test_refuse ON staff_positions; DROP FUNCTION IF EXISTS import_test_refuse();";
+        var identity = new ScriptedIdentity(_world.Master);
+        _world.SheetRows = [Row(2, "new.person@example.com", "A-HR"), Row(3, _world.EmployeeA.Email!, "A-HR") with { PhoneNumber = "+380501112233" }];
+        await _world.Db.Database.ExecuteSqlRawAsync(Refuse, TestContext.Current.CancellationToken);
+        try
+        {
+            await Assert.ThrowsAnyAsync<DbUpdateException>(() => _world.As(_world.HrA, identity.Register).SendAsync(new ImportUsersCommand(File("users.csv"), DryRun: false)));
+        }
+        finally
+        {
+            await _world.Db.Database.ExecuteSqlRawAsync(Allow, TestContext.Current.CancellationToken);
+        }
+
+        // The new account is gone (an administrator of A could not reach it without a position); the existing one keeps
+        // its new data, and the same file imported again completes it.
+        Assert.DoesNotContain(_world.Master.Users.AsNoTracking(), u => u.Email == "new.person@example.com");
+        Assert.Equal("+380501112233", _world.Master.Users.AsNoTracking().Single(u => u.Id == _world.EmployeeA.Id).PhoneNumber);
+        var again = (await _world.As(_world.HrA, identity.Register).SendAsync(new ImportUsersCommand(File("users.csv"), DryRun: false))).Ok();
+        Assert.Equal((1, 1), (again.UsersToCreate, again.UsersToUpdate));
+        var created = _world.Master.Users.AsNoTracking().Single(u => u.Email == "new.person@example.com");
+        Assert.True(_world.Db.StaffPositions.AsNoTracking().Any(p => p.UserId == created.Id && p.OrganizationUnitId == _world.AHr.Id));
+    }
+
     /// <summary>
     /// Builds an import file; its rows come from the fake spreadsheet.
     /// </summary>

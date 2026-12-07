@@ -262,15 +262,24 @@ internal sealed class ImportUsersHandler(
                 cancellationToken);
 
             // Positions live in the organization's database: they are written once the accounts are committed, with the
-            // audit entry. Should this fail, the accounts stay without their positions here; importing the same file
-            // again completes them (it updates the accounts that exist).
+            // audit entry. Should this fail, the accounts this import created are taken back (an administrator of this
+            // organization could not reach them again: an account without a position here is outside their scope); the
+            // accounts that existed keep their new data, and importing the same file again completes them.
             audit.Add(AuditActions.UsersImported, null, null, $"Імпорт «{file.FileName}»: створено {toCreate}, оновлено {toUpdate}", AuditTrail.Organization);
-            foreach (var (user, positions) in assigned)
+            try
             {
-                (await directory.GetMemberAsync(user, cancellationToken)).SetPositions(positions.Select(static p => (p.UnitId, p.RoleId, p.Title, p.IsPrimary)));
-            }
+                foreach (var (user, positions) in assigned)
+                {
+                    (await directory.GetMemberAsync(user, cancellationToken)).SetPositions(positions.Select(static p => (p.UnitId, p.RoleId, p.Title, p.IsPrimary)));
+                }
 
-            await directory.SaveMembersAsync(cancellationToken);
+                await directory.SaveMembersAsync(cancellationToken);
+            }
+            catch (Exception) when (invited.Count > 0)
+            {
+                await TakeBackAsync(invited);
+                throw;
+            }
 
             // The invitations go only after the transaction is committed.
             foreach (var user in invited.Where(static u => u.IsActive))
@@ -283,6 +292,29 @@ internal sealed class ImportUsersHandler(
         catch (DomainException exception)
         {
             return Error.Validation(exception.Message);
+        }
+    }
+
+    /// <summary>
+    /// Removes the accounts an import created when their positions could not be written: never activated, never invited
+    /// and without positions, nothing refers to them yet. Only those the organization's database shows without a position
+    /// go (a failure after its save keeps the positions, and the start brings the memberships in line); when it cannot be
+    /// read, they stay for a platform administrator. Runs to its end even if the request was cancelled.
+    /// </summary>
+    /// <param name="created">The accounts the import created.</param>
+    /// <returns>A task.</returns>
+    private async Task TakeBackAsync(List<User> created)
+    {
+        try
+        {
+            var placed = await directory.GetPositionUnitsAsync([.. created.Select(static u => u.Id)], CancellationToken.None);
+            db.Users.RemoveRange(created.Where(u => !placed.ContainsKey(u.Id)));
+            await db.SaveChangesAsync(CancellationToken.None);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // The original failure is what the request reports; the accounts stay as they are.
+            db.DiscardChanges();
         }
     }
 }
