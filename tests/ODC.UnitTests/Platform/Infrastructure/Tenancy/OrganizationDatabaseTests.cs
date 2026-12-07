@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Tenancy;
@@ -19,6 +20,18 @@ namespace ODC.UnitTests.Platform.Infrastructure.Tenancy;
 /// </summary>
 public sealed class OrganizationDatabaseTests
 {
+    [Fact]
+    public void Migrations_a_newer_version_applied_are_found_in_their_order()
+    {
+        string[] known = ["20261206000000_InitialCreate", "20261207000000_TaxNumber"];
+
+        Assert.Empty(KnownMigrations.Unknown([], known));
+        Assert.Empty(KnownMigrations.Unknown(["20261206000000_InitialCreate"], known));
+        Assert.Equal(
+            ["20261208000000_Later", "20261209000000_Latest"],
+            KnownMigrations.Unknown(["20261206000000_InitialCreate", "20261207000000_TaxNumber", "20261208000000_Later", "20261209000000_Latest"], known));
+    }
+
     [Fact]
     public void Only_a_suspended_organization_or_a_failed_creation_is_deleted()
     {

@@ -51,7 +51,7 @@ internal sealed class TestAuthority : IDisposable
     /// <param name="givenNames">The given names.</param>
     /// <param name="taxNumber">The taxpayer number written as «TINUA-…», or <see langword="null"/> for none.</param>
     /// <returns>The name.</returns>
-    public static X500DistinguishedName Person(string surname, string givenNames, string? taxNumber = "1234567890")
+    public static X500DistinguishedName Person(string surname, string givenNames, string? taxNumber = "1234567899")
     {
         var name = new X500DistinguishedNameBuilder();
         name.AddOrganizationName("Тестова організація");

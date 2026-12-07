@@ -156,6 +156,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     {
         ArgumentNullException.ThrowIfNull(organization);
         await using var db = OwnerContext(organization, database);
+        await KnownMigrations.EnsureAsync(db.Database, database ?? organization.DatabaseName, cancellationToken);
         await db.Database.MigrateAsync(cancellationToken);
         if (organization.AppPassword is not null)
         {

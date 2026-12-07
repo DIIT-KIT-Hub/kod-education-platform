@@ -3289,6 +3289,10 @@ msgstr "Неправильний код активації"
 msgid "Неправильний пароль або пошкоджений файл ключа."
 msgstr "Неправильний пароль або пошкоджений файл ключа."
 
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Неправильний РНОКПП: контрольна цифра не збігається."
+msgstr "Неправильний РНОКПП: контрольна цифра не збігається."
+
 #: src/features/notifications/components/NotificationItem.tsx
 msgid "Непрочитане"
 msgstr "Непрочитане"

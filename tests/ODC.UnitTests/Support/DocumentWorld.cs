@@ -431,7 +431,7 @@ internal sealed class DocumentWorld : IDisposable
         /// </summary>
         /// <param name="serial">The serial number.</param>
         /// <returns>The certificate.</returns>
-        public static SignerCertificate Certificate(string serial) => new($"Підписант {serial}", "ТОВ «Тест»", "1234567890", "КНЕДП «Тест»", serial, null, null);
+        public static SignerCertificate Certificate(string serial) => new($"Підписант {serial}", "ТОВ «Тест»", "1234567899", "КНЕДП «Тест»", serial, null, null);
 
         /// <inheritdoc />
         public Result<VerifiedSignature> Verify(SignatureEvidence evidence)

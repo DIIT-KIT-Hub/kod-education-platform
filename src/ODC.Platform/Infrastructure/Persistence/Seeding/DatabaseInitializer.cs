@@ -140,6 +140,7 @@ public sealed partial class DatabaseInitializer(
         }
 
         db.Database.SetCommandTimeout(TimeSpan.FromSeconds(organizationOptions.Value.MigrationTimeoutSeconds));
+        await KnownMigrations.EnsureAsync(db.Database, db.Database.GetDbConnection().Database, cancellationToken);
         await db.Database.MigrateAsync(cancellationToken);
         db.Database.SetCommandTimeout(null);
 

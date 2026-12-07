@@ -129,5 +129,6 @@
   "Перегляд усіх звернень користувачів (помилки, пропозиції, запитання), відповіді, призначення виконавців і зміна стану; сповіщення про нові звернення.": "View the requests of all users (bugs, suggestions, questions), answer them, assign handlers and change their state; notifications about new requests.",
   "Переслане повідомлення не можна змінити.": "A forwarded message cannot be edited.",
   "Це повідомлення не можна переслати.": "This message cannot be forwarded.",
-  "РНОКПП має складатися з 10 цифр.": "The taxpayer ID must consist of 10 digits."
+  "РНОКПП має складатися з 10 цифр.": "The taxpayer ID must consist of 10 digits.",
+  "Неправильний РНОКПП: контрольна цифра не збігається.": "Invalid taxpayer ID: the check digit does not match."
 }

@@ -120,6 +120,40 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task A_database_a_newer_version_migrated_is_not_migrated_by_an_older_one()
+    {
+        app.RequireServer();
+        using var admin = await app.Accounts.AdminAsync();
+        var (id, _) = await CreateOrganizationAsync(admin);
+        var registry = app.Services.GetRequiredService<OrganizationRegistry>();
+        registry.Invalidate();
+        var organization = (await registry.FindAsync(id, TestContext.Current.CancellationToken))!;
+        const string Later = "29991231000000_FromANewerVersion";
+
+        // A newer version of the cabinet ran here, then the operator went back to this one.
+        await using var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(app.Services.GetRequiredService<OrganizationDatabases>().OwnerConnectionStringOf(organization)) { Pooling = false }.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using (var newer = new NpgsqlCommand($"INSERT INTO \"__EFMigrationsHistory\" (migration_id, product_version) VALUES ('{Later}', '99.0.0')", connection))
+        {
+            await newer.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        try
+        {
+            var stopped = await Assert.ThrowsAsync<InvalidOperationException>(() => app.Services.GetRequiredService<OrganizationDatabaseAdmin>().MigrateAsync(organization, TestContext.Current.CancellationToken));
+            Assert.Contains(Later, stopped.Message, StringComparison.Ordinal);
+            Assert.Contains(organization.DatabaseName, stopped.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await using var forget = new NpgsqlCommand($"DELETE FROM \"__EFMigrationsHistory\" WHERE migration_id = '{Later}'", connection);
+            await forget.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(organization.SchemaVersion, await app.Services.GetRequiredService<OrganizationDatabaseAdmin>().MigrateAsync(organization, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task The_health_endpoints_answer_without_a_sign_in()
     {
         app.RequireServer();

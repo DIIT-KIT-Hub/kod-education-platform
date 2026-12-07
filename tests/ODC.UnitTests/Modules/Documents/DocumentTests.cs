@@ -279,5 +279,5 @@ public sealed class DocumentTests
 
     private static StoredFile SignatureFile() => new("order.p7s", "application/pkcs7-signature", 2048, new string('b', 64), "signatures/2026/10/" + new string('1', 32));
 
-    private static SignerCertificate Certificate() => new("Коваленко Марія Андріївна", null, "1234567890", "КНЕДП «Дія»", "5E984D526F82F38F", null, null);
+    private static SignerCertificate Certificate() => new("Коваленко Марія Андріївна", null, "1234567899", "КНЕДП «Дія»", "5E984D526F82F38F", null, null);
 }

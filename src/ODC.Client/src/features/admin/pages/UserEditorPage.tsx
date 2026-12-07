@@ -21,6 +21,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
+import { hasTaxNumberCheckDigit } from "@/features/admin/lib/taxNumber";
 import { describeError } from "@/shared/api/problem";
 import type { PermissionDto, RoleOptionDto, UnitOptionDto, UserDetailsDto } from "@/shared/api/schema";
 import { formatDateTime } from "@/shared/i18n/format";
@@ -183,7 +184,11 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
         taxNumber: z
             .string()
             .trim()
-            .regex(/^(\d{10})?$/, t`РНОКПП має складатися з 10 цифр.`),
+            .regex(/^(\d{10})?$/, t`РНОКПП має складатися з 10 цифр.`)
+            .refine(
+                (value) => value === "" || !/^\d{10}$/.test(value) || hasTaxNumberCheckDigit(value),
+                t`Неправильний РНОКПП: контрольна цифра не збігається.`,
+            ),
         email: z
             .string()
             .trim()
@@ -473,7 +478,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                             inputMode="numeric"
                                             autoComplete="off"
                                             maxLength={10}
-                                            placeholder="1234567890"
+                                            placeholder="1234567899"
                                         />
                                     )}
                                 </Field>

@@ -4,17 +4,33 @@ import { checkPrevious, otherDocument, pdfSignedToTheEnd, signatureCountMismatch
 /** Bytes of a text (Latin-1, as a PDF is read). */
 const bytes = (text: string) => new TextEncoder().encode(text);
 
+/** A /ByteRange number padded to a fixed width, so the lengths are known before the numbers are written. */
+const number = (value: number) => String(value).padStart(8, "0");
+
 /**
- * A PDF whose newest signature covers `signedLength` bytes, followed by `tail`.
+ * The text of a PDF signed to its end: the document, then a signature dictionary whose /ByteRange leaves out exactly
+ * its /Contents hex string.
+ * @param document The text before the signature (the document and any earlier signatures).
+ * @param start The first number of the range (0 for a real signature).
+ * @param gap The bytes the range leaves out (a hex string for a real signature).
+ * @returns The signed text.
+ */
+function signedText(document: string, start = 0, gap = "<3082ABCD>"): string {
+    const head = (first: number, second: number, rest: number) =>
+        `${document}\n<< /Type /Sig /ByteRange [${start} ${number(first)} ${number(second)} ${number(rest)}] /Contents `;
+    const tail = " >>\n%%EOF";
+    const first = head(0, 0, 0).length;
+    return head(first, first + gap.length, tail.length) + gap + tail;
+}
+
+/**
+ * A PDF whose newest signature covers every byte, followed by `tail`.
  * @param document The document's bytes the signed version starts with.
  * @param tail Bytes added after the signed part.
  * @returns The signed version.
  */
 function signedPdf(document: string, tail = ""): Uint8Array {
-    // The /ByteRange numbers are padded to a fixed width, so the length is known before they are written.
-    const body = (end: number) => `${document}\n/ByteRange [0 10 20 ${String(end - 20).padStart(8, "0")}]\n%%EOF`;
-    const length = body(0).length;
-    return bytes(body(length) + tail);
+    return bytes(signedText(document) + tail);
 }
 
 /**
@@ -46,9 +62,22 @@ describe("pdfSignedToTheEnd", () => {
     });
 
     it("takes the range that reaches furthest when there are several", () => {
-        const first = "%PDF-1.7 order\n/ByteRange [0 1 2 3]\n";
-        const signed = signedPdf(first);
-        expect(pdfSignedToTheEnd(signed)).toBe(true);
+        const twice = signedText(signedText("%PDF-1.7 order"));
+        expect(pdfSignedToTheEnd(bytes(twice))).toBe(true);
+        expect(pdfSignedToTheEnd(bytes(`${twice}\n% added later`))).toBe(false);
+    });
+
+    it("ignores /ByteRange text that is no signature's range", () => {
+        // A later update that only writes a range claiming to reach the end, in a comment or a stream.
+        const signed = signedText("%PDF-1.7 order");
+        const forged = (claimed: number) => `${signed}\n% /ByteRange [0 00000010 00000020 ${number(claimed - 20)}]`;
+        const length = forged(0).length;
+        expect(pdfSignedToTheEnd(bytes(forged(length)))).toBe(false);
+
+        // A range that does not start at 0, or that leaves out anything but a hex string.
+        expect(pdfSignedToTheEnd(bytes(signedText("%PDF-1.7 order", 5)))).toBe(false);
+        expect(pdfSignedToTheEnd(bytes(signedText("%PDF-1.7 order", 0, "(not hex)")))).toBe(false);
+        expect(pdfSignedToTheEnd(bytes(signedText("%PDF-1.7 order", 0, "<3082 abcd\n00>")))).toBe(true);
     });
 });
 

@@ -28,23 +28,62 @@ export const otherDocument = "Остання підписана версія м�
 
 /**
  * Tells whether the newest signature of a PDF covers the whole file: its /ByteRange [a b c d] must end at the end of
- * the file (c + d = length). Anything after it (an incremental update made later) is not signed.
+ * the file (c + d = length). Anything after it (an incremental update made later) is not signed. Only a range that is
+ * the range of a signature counts (review R6-N01): it starts at 0, the bytes it leaves out are exactly the signature's
+ * `/Contents <…>` hex string, and the range itself is written inside the bytes it covers (the signature dictionary is
+ * signed with the document). Any other "/ByteRange" text — in a comment, a stream or a later update — is ignored. The
+ * server checks the signature itself and every update after the signed version.
  * @param bytes The PDF.
  * @returns True when the newest signature covers every byte.
  */
 export function pdfSignedToTheEnd(bytes: Uint8Array): boolean {
     const text = new TextDecoder("latin1").decode(bytes);
-    const ranges = [...text.matchAll(/\/ByteRange\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]/g)];
-    if (ranges.length === 0) {
+    let end = 0;
+    for (const range of text.matchAll(/\/ByteRange\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]/g)) {
+        const [start, firstLength, second, secondLength] = range.slice(1, 5).map(Number) as [number, number, number, number];
+        if (isSignatureRange(text, range.index, range[0].length, { start, firstLength, second, secondLength })) {
+            end = Math.max(end, second + secondLength);
+        }
+    }
+
+    return end > 0 && end === bytes.length;
+}
+
+/**
+ * The two parts of a PDF a signature covers: [start, start + firstLength) and [second, second + secondLength).
+ */
+interface ByteRange {
+    /** Where the first part starts (0 for a signature). */
+    readonly start: number;
+    /** The length of the first part (up to the signature's hex string). */
+    readonly firstLength: number;
+    /** Where the second part starts (right after the hex string). */
+    readonly second: number;
+    /** The length of the second part. */
+    readonly secondLength: number;
+}
+
+/**
+ * Tells whether a /ByteRange found in a PDF is the range of a signature.
+ * @param text The PDF read as Latin-1.
+ * @param at Where the /ByteRange text starts.
+ * @param length The length of the /ByteRange text.
+ * @param range Its numbers.
+ * @returns True when it starts at 0, leaves out exactly a `/Contents <hex>` string and lies inside the signed bytes.
+ */
+function isSignatureRange(text: string, at: number, length: number, range: ByteRange): boolean {
+    const { start, firstLength, second, secondLength } = range;
+    if (start !== 0 || firstLength <= 0 || second <= firstLength + 1 || second + secondLength > text.length) {
         return false;
     }
 
-    let end = 0;
-    for (const range of ranges) {
-        end = Math.max(end, Number(range[3]) + Number(range[4]));
-    }
-
-    return end === bytes.length;
+    const inFirst = at + length <= firstLength;
+    const inSecond = at >= second && at + length <= second + secondLength;
+    return (
+        (inFirst || inSecond) &&
+        /\/Contents\s*$/.test(text.slice(Math.max(0, firstLength - 32), firstLength)) &&
+        /^<[0-9A-Fa-f\s]*>$/.test(text.slice(firstLength, second))
+    );
 }
 
 /**

@@ -131,19 +131,19 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
 
         // Without a number on the card the name decides, so a namesake passes the owner check; with one, it is refused.
         Assert.True(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, namesake))).IsSuccess);
-        Assert.Equal("certificate_other_person", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, namesake), taxNumber: "1234567890"))));
-        Assert.Equal("certificate_other_person", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, without), taxNumber: "1234567890"))));
-        Assert.True(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, _signer), taxNumber: "1234567890")).IsSuccess);
+        Assert.Equal("certificate_other_person", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, namesake), taxNumber: "1234567899"))));
+        Assert.Equal("certificate_other_person", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, without), taxNumber: "1234567899"))));
+        Assert.True(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, _signer), taxNumber: "1234567899")).IsSuccess);
 
         // The number identifies the owner even when the name in the certificate is another one (a changed surname).
-        Assert.True(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, renamed), taxNumber: "1234567890")).IsSuccess);
+        Assert.True(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, renamed), taxNumber: "1234567899")).IsSuccess);
         Assert.Equal("certificate_other_person", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, renamed)))));
     }
 
     [Fact]
     public void The_taxpayer_number_is_read_from_the_serial_number_or_the_drfo_attribute()
     {
-        Assert.Equal("1234567890", DocumentSignatureVerifier.TaxNumberOf(_signer));
+        Assert.Equal("1234567899", DocumentSignatureVerifier.TaxNumberOf(_signer));
 
         var attributes = new AsnWriter(AsnEncodingRules.DER);
         using (attributes.PushSequence())
@@ -153,17 +153,21 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
                 attributes.WriteObjectIdentifier("1.2.804.2.1.1.1.11.1.4.1.1");
                 using (attributes.PushSetOf())
                 {
-                    attributes.WriteCharacterString(UniversalTagNumber.PrintableString, "3333333333");
+                    attributes.WriteCharacterString(UniversalTagNumber.PrintableString, "3333333332");
                 }
             }
         }
 
         using var older = _authority.Issue(
             TestAuthority.Person("Шевченко", "Тарас Григорович", taxNumber: null), Now.AddYears(-1), Now.AddYears(1), extensions: new X509Extension("2.5.29.9", attributes.Encode(), false));
-        Assert.Equal("3333333333", DocumentSignatureVerifier.TaxNumberOf(older));
+        Assert.Equal("3333333332", DocumentSignatureVerifier.TaxNumberOf(older));
 
         using var none = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович", taxNumber: null), Now.AddYears(-1), Now.AddYears(1));
         Assert.Null(DocumentSignatureVerifier.TaxNumberOf(none));
+
+        // A number whose check digit is wrong is no taxpayer number.
+        using var wrong = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович", "1234567890"), Now.AddYears(-1), Now.AddYears(1));
+        Assert.Null(DocumentSignatureVerifier.TaxNumberOf(wrong));
     }
 
     [Fact]

@@ -52,7 +52,7 @@ public sealed class TestAuthority : IDisposable
         name.Add("2.5.4.4", surname, UniversalTagNumber.UTF8String);
         name.Add("2.5.4.42", givenNames, UniversalTagNumber.UTF8String);
         name.AddCommonName($"{surname} {givenNames}");
-        name.Add("2.5.4.5", "TINUA-1234567890", UniversalTagNumber.PrintableString);
+        name.Add("2.5.4.5", "TINUA-1234567899", UniversalTagNumber.PrintableString);
         return name.Build();
     }
 

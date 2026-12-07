@@ -3289,6 +3289,10 @@ msgstr "Wrong activation code"
 msgid "Неправильний пароль або пошкоджений файл ключа."
 msgstr "Wrong password or damaged key file."
 
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Неправильний РНОКПП: контрольна цифра не збігається."
+msgstr "Invalid taxpayer ID: the check digit does not match."
+
 #: src/features/notifications/components/NotificationItem.tsx
 msgid "Непрочитане"
 msgstr "Unread"

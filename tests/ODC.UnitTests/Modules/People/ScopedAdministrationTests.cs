@@ -180,14 +180,17 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
         var users = _world.As(_world.HrA);
         var position = new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true);
 
-        Assert.True((await users.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = " 1234567890 " }))).IsSuccess);
-        Assert.Equal("1234567890", (await users.SendAsync(new GetUserQuery(_world.EmployeeA.Id))).Ok().TaxNumber);
+        Assert.True((await users.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = " 1234567899 " }))).IsSuccess);
+        Assert.Equal("1234567899", (await users.SendAsync(new GetUserQuery(_world.EmployeeA.Id))).Ok().TaxNumber);
 
         var malformed = await users.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = "12345" }));
         Assert.Equal(ErrorType.Validation, malformed.Failure());
+        var wrongCheckDigit = await users.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = "1234567890" }));
+        Assert.Equal(ErrorType.Validation, wrongCheckDigit.Failure());
+        Assert.Equal("1234567899", (await users.SendAsync(new GetUserQuery(_world.EmployeeA.Id))).Ok().TaxNumber);
 
         // Only the administrator of the whole account changes it on an account shared with another organization.
-        var shared = await users.SendAsync(new UpdateUserCommand(_world.Shared.Id, Command(_world.Shared, position, new PositionInputDto(_world.BProj.Id, _world.Employee.Id, null, false)) with { TaxNumber = "1234567890" }));
+        var shared = await users.SendAsync(new UpdateUserCommand(_world.Shared.Id, Command(_world.Shared, position, new PositionInputDto(_world.BProj.Id, _world.Employee.Id, null, false)) with { TaxNumber = "1234567899" }));
         Assert.Equal(ErrorType.Forbidden, shared.Failure());
     }
 

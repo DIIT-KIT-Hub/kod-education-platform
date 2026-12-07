@@ -104,7 +104,7 @@ describe("UserEditorPage — a new account", () => {
         expect(created).toHaveLength(0);
     });
 
-    it("takes a taxpayer number of ten digits only", async () => {
+    it("takes a taxpayer number of ten digits with its check digit only", async () => {
         const created = mockApi("post", "/api/v1/users", { id: "u-new" });
         const page = renderNew();
 
@@ -124,8 +124,14 @@ describe("UserEditorPage — a new account", () => {
         await page.user.type(taxNumber, "67890");
         await page.user.click(screen.getByRole("button", { name: "Створити обліковий запис" }));
 
+        expect(await screen.findByText("Неправильний РНОКПП: контрольна цифра не збігається.")).toBeInTheDocument();
+        expect(created).toHaveLength(0);
+
+        await page.user.type(taxNumber, "{Backspace}9");
+        await page.user.click(screen.getByRole("button", { name: "Створити обліковий запис" }));
+
         expect(await navigatedTo()).toBe("/admin/users/u-new");
-        expect(created[0]?.body).toMatchObject({ taxNumber: "1234567890" });
+        expect(created[0]?.body).toMatchObject({ taxNumber: "1234567899" });
     });
 
     it("refuses a position without a unit or role", async () => {

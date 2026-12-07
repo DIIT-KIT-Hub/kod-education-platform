@@ -292,7 +292,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   privileges (`RepairAsync`: a missing database is never created again empty — only `CreateAsync` of a new
   organization creates one), migrates as the owner (`Organizations:MigrationTimeoutSeconds` per command, 600; the
   administration account's commands — creating, dropping, renaming databases — get the same limit) and records
-  `SchemaVersion`; one failure is logged, `OrganizationSchema.Failed` marks it and that organization answers 503
+  `SchemaVersion`; a database that records a migration this version does not have (a newer version ran:
+  `KnownMigrations.EnsureAsync`, before the master's migration too) is not migrated — the master stops the start, an
+  organization fails like any other (`docs/DEPLOYMENT.md`: going back needs the backups); one failure is logged, `OrganizationSchema.Failed` marks it and that organization answers 503
   `organization_unavailable` while the others work. `/health/live` and `/health/ready` (`DatabaseHealthCheck`:
   the master database, degraded while an active organization is unavailable) answer anonymously with the status word.
 - **Backups** (`OrganizationBackups`): `pg_dump` as the owner encrypted with the organization's key, its files (already
@@ -632,7 +634,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   submission and the receipt and no further back than the signing turn (`SignatureChain.TurnDuration`: a browser's
   clock moves a time without a stamp by minutes, not days; a ДСТУ time-stamp the IIT library verified is not read
   yet), else the receipt), and checks the certificate: signing key usage, qualified statements,
-  issued to the signer (the taxpayer number of the account, `User.TaxNumber`, when an administrator entered it: the certificate's `TINUA-…` serialNumber or ДРФО attribute must equal it, `DocumentSignatureVerifier.TaxNumberOf`; otherwise the CN or surname + given names), in force at the signing time. ECDSA/RSA with SHA-2 are verified
+  issued to the signer (the taxpayer number of the account, `User.TaxNumber`, ten digits with the check digit `TaxNumber` verifies, when an administrator entered it: the certificate's `TINUA-…` serialNumber or ДРФО attribute must equal it, `DocumentSignatureVerifier.TaxNumberOf`; otherwise the CN or surname + given names), in force at the signing time. ECDSA/RSA with SHA-2 are verified
   by .NET with the chain to the CA certificates of the trust list (`QualifiedCertificateTrust`: only CA certificates of
   the bundle are anchors, plus `Signing:AdditionalTrustAnchors`; OCSP/CRL when `Signing:CheckRevocation`); the
   national algorithms (ДСТУ 4145, ГОСТ 34.311, ДСТУ 7564) by the IIT native library on the server
@@ -649,7 +651,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   (`BaseSignatureId` must equal `LatestSignature`), so the newest signature file holds the document with all signatures
   ("Document with all signatures" on the card). XAdES has no append in the IIT library: independent signatures, base null.
   The worker appends with `CtxAppendSign` / `CtxPDFSignData` on the signed PDF / `CtxASiCAppendSign` after checking the
-  previous version (signature count, same document, a PDF signed to its last byte). The server accepts only "previous
+  previous version (signature count, same document, a PDF signed to its last byte by a range that is a signature's:
+  `pdfSignedToTheEnd` counts only a `/ByteRange` starting at 0, leaving out exactly a `/Contents <hex>` string and
+  written inside the bytes it covers). The server accepts only "previous
   version + exactly one signature" (`DocumentSignatureVerifier`). Removing a signer from the route drops the whole
   cumulative chain.
 - **Annulled signatures** (`AnnulledSignature`, review M7): a signature that stops counting (a new file, the signer
