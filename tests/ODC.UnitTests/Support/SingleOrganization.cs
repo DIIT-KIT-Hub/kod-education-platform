@@ -49,6 +49,17 @@ internal sealed class SingleOrganization(IServiceProvider services) : IAcrossOrg
     }
 
     /// <inheritdoc />
+    public async Task<List<Gathered<T>>> ReadForEachAsync<T>(IReadOnlyCollection<Guid> userIds, Func<OrganizationDbContext, IReadOnlyList<Guid>, Task<T>> work, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        return [new Gathered<T>(Here, await work(Db, [.. userIds]))];
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<Guid, Organization>> GetHomesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyDictionary<Guid, Organization>>(userIds.Distinct().ToDictionary(static id => id, _ => Here));
+
+    /// <inheritdoc />
     public Task<Organization?> GetHomeAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult<Organization?>(Here);
 
     /// <inheritdoc />

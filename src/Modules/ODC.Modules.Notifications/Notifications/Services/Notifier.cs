@@ -11,7 +11,11 @@ using ODC.Platform.Shared.Domain.Tenancy;
 namespace ODC.Modules.Notifications.Notifications.Services;
 
 /// <summary>
-/// Default <see cref="INotifier"/>.
+/// Default <see cref="INotifier"/>. Recipients are the organization's members and admitted guests
+/// (<see cref="NotificationRecipients"/>); a second delivery of one outbox message notifies nobody twice — the unique
+/// index on the message, the person and the kind refuses a concurrent second row, and a collected notification changes
+/// only while it still names the message it last counted (its origin is its concurrency token) —, and a failure drops
+/// only the notifications this call touched.
 /// </summary>
 /// <param name="services">The scope's services: the organization's database is taken only when something is written
 /// there (a reaction in the master database's scope notifies in the recipients' organizations and has none).</param>
@@ -31,6 +35,11 @@ internal sealed partial class Notifier(
     DeliveredMessage delivered) : INotifier
 {
     /// <summary>
+    /// How often a save that lost a race with another delivery of the same message is done again.
+    /// </summary>
+    private const int Attempts = 3;
+
+    /// <summary>
     /// Gets the database of the scope's organization (its earlier changes are already saved by the caller).
     /// </summary>
     private OrganizationDbContext Db => services.GetRequiredService<OrganizationDbContext>();
@@ -47,63 +56,30 @@ internal sealed partial class Notifier(
         }
 
         var origin = draft.OriginId ?? delivered.Id;
-        try
+        for (var attempt = 1; ; attempt++)
         {
-            var users = await Db.Members.Where(u => wanted.Contains(u.Id) && u.IsActive).Select(static u => u.Id).ToListAsync(cancellationToken);
-            if (origin is { } message)
+            var touched = new List<Notification>();
+            try
             {
-                // A second delivery of the message (a retry, or the dispatcher after a delivery that lost its inbox row).
-                var had = await Db.Notifications.Where(n => n.OriginId == message && n.Kind == draft.Kind && users.Contains(n.UserId)).Select(static n => n.UserId).ToListAsync(cancellationToken);
-                users = [.. users.Except(had)];
-            }
-
-            if (draft.OnceSince is { } since)
-            {
-                var told = await Db.Notifications
-                    .Where(n => users.Contains(n.UserId) && n.EntityId == draft.EntityId && n.Kind == draft.Kind && n.CreatedAt >= since)
-                    .Select(static n => n.UserId)
-                    .ToListAsync(cancellationToken);
-                users = [.. users.Except(told)];
-            }
-
-            if (users.Count == 0)
-            {
-                return;
-            }
-
-            var collected = draft.Collect
-                ? await Db.Notifications
-                    .Where(n => users.Contains(n.UserId) && n.EntityId == draft.EntityId && n.Kind == draft.Kind && n.ReadAt == null)
-                    .ToListAsync(cancellationToken)
-                : [];
-
-            // The actor may work elsewhere (a request to the support from another organization reaches a handler in their
-            // home organization): a notification there names no actor rather than one this database does not know.
-            var actor = draft.ActorId is { } actorId && await Db.Members.AnyAsync(m => m.Id == actorId, cancellationToken) ? draft.ActorId : null;
-            var moment = timeProvider.GetUtcNow();
-            var changed = new List<Guid>();
-            foreach (var user in users)
-            {
-                if (collected.Find(n => n.UserId == user) is { } existing)
+                var changed = await SaveAsync(draft, wanted, origin, touched, cancellationToken);
+                if (changed.Count > 0)
                 {
-                    existing.Repeat(actor, draft.Subject, draft.Preview, moment, origin);
-                    changed.Add(existing.Id);
-                    continue;
+                    await PublishAsync(changed, cancellationToken);
                 }
 
-                var notification = new Notification(user, draft.Kind, actor, draft.EntityId, draft.Subject, draft.Preview, draft.Code, draft.Link, moment, origin);
-                Db.Notifications.Add(notification);
-                changed.Add(notification.Id);
+                return;
             }
-
-            await Db.SaveChangesAsync(cancellationToken);
-            await PublishAsync(changed, cancellationToken);
-        }
-        catch
-        {
-            // The outbox tries the message again: what was saved is found by its origin then.
-            Db.DiscardChanges();
-            throw;
+            catch (DbUpdateException exception) when (attempt < Attempts && DatabaseErrors.IsRace(exception))
+            {
+                // Another delivery of the same message notified some of them first: read again, they are left out now.
+                Forget(touched);
+            }
+            catch
+            {
+                // The outbox tries the message again: what was saved is found by its origin then.
+                Forget(touched);
+                throw;
+            }
         }
     }
 
@@ -114,10 +90,12 @@ internal sealed partial class Notifier(
         ArgumentNullException.ThrowIfNull(recipients);
         draft = draft with { OriginId = draft.OriginId ?? delivered.Id };
         var here = organization.Current;
+        var people = recipients.Distinct().ToList();
+        var homes = await across.GetHomesAsync(people, cancellationToken);
         var groups = new Dictionary<Guid, (Organization Organization, List<Guid> People)>();
-        foreach (var recipient in recipients.Distinct())
+        foreach (var recipient in people)
         {
-            if ((await across.GetHomeAsync(recipient, cancellationToken) ?? here) is not { } home)
+            if ((homes.GetValueOrDefault(recipient) ?? here) is not { } home)
             {
                 continue;
             }
@@ -131,15 +109,15 @@ internal sealed partial class Notifier(
             group.People.Add(recipient);
         }
 
-        foreach (var (home, people) in groups.Values)
+        foreach (var (home, group) in groups.Values)
         {
             if (home.Id == here?.Id)
             {
-                await NotifyAsync(draft, people, cancellationToken);
+                await NotifyAsync(draft, group, cancellationToken);
             }
             else
             {
-                await across.RunInAsync(home, services => services.GetRequiredService<INotifier>().NotifyAsync(draft, people, cancellationToken));
+                await across.RunInAsync(home, services => services.GetRequiredService<INotifier>().NotifyAsync(draft, group, cancellationToken));
             }
         }
     }
@@ -166,11 +144,6 @@ internal sealed partial class Notifier(
         catch (Exception exception) when (exception is DbUpdateException or InvalidOperationException)
         {
             // Read twice at once (two pages): the other request marked them.
-            if (organization.Current is not null)
-            {
-                Db.DiscardChanges();
-            }
-
             LogMarkReadFailed(logger, entityId, exception);
         }
     }
@@ -202,38 +175,126 @@ internal sealed partial class Notifier(
         }
 
         unread.ForEach(n => n.MarkRead(moment));
-        await target.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await target.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            unread.ForEach(n => target.Entry(n).State = EntityState.Detached);
+            throw;
+        }
+
         return true;
     }
 
     /// <summary>
+    /// Saves the notifications of the people who may still be told and were not told by this message yet.
+    /// </summary>
+    /// <param name="draft">What to tell.</param>
+    /// <param name="wanted">The people (without the actor).</param>
+    /// <param name="origin">The outbox message, if any.</param>
+    /// <param name="touched">Collects every notification added or changed (dropped again on a failure).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The notifications saved.</returns>
+    private async Task<List<Guid>> SaveAsync(NotificationDraft draft, List<Guid> wanted, Guid? origin, List<Notification> touched, CancellationToken cancellationToken)
+    {
+        var active = await Db.Members.Where(u => wanted.Contains(u.Id) && u.IsActive).Select(static u => u.Id).ToListAsync(cancellationToken);
+        var users = await services.GetRequiredService<NotificationRecipients>().FindAmongAsync(active, draft.Kind, cancellationToken);
+        if (origin is { } message && users.Count > 0)
+        {
+            // A second delivery of the message (a retry, or the dispatcher after a delivery that lost its inbox row).
+            var had = await Db.Notifications.Where(n => n.OriginId == message && n.Kind == draft.Kind && users.Contains(n.UserId)).Select(static n => n.UserId).ToListAsync(cancellationToken);
+            users = [.. users.Except(had)];
+        }
+
+        if (draft.OnceSince is { } since && users.Count > 0)
+        {
+            var told = await Db.Notifications
+                .Where(n => users.Contains(n.UserId) && n.EntityId == draft.EntityId && n.Kind == draft.Kind && n.CreatedAt >= since)
+                .Select(static n => n.UserId)
+                .ToListAsync(cancellationToken);
+            users = [.. users.Except(told)];
+        }
+
+        if (users.Count == 0)
+        {
+            return [];
+        }
+
+        var collected = draft.Collect
+            ? await Db.Notifications
+                .Where(n => users.Contains(n.UserId) && n.EntityId == draft.EntityId && n.Kind == draft.Kind && n.ReadAt == null)
+                .ToListAsync(cancellationToken)
+            : [];
+
+        // The actor may work elsewhere (a request to the support from another organization reaches a handler in their
+        // home organization): a notification there names no actor rather than one this database does not know.
+        var actor = draft.ActorId is { } actorId && await Db.Members.AnyAsync(m => m.Id == actorId, cancellationToken) ? draft.ActorId : null;
+        var moment = timeProvider.GetUtcNow();
+        var changed = new List<Guid>();
+        foreach (var user in users)
+        {
+            if (collected.Find(n => n.UserId == user) is { } existing)
+            {
+                existing.Repeat(actor, draft.Subject, draft.Preview, moment, origin);
+                touched.Add(existing);
+                changed.Add(existing.Id);
+                continue;
+            }
+
+            var notification = new Notification(user, draft.Kind, actor, draft.EntityId, draft.Subject, draft.Preview, draft.Code, draft.Link, moment, origin);
+            Db.Notifications.Add(notification);
+            touched.Add(notification);
+            changed.Add(notification.Id);
+        }
+
+        await Db.SaveChangesAsync(cancellationToken);
+        return changed;
+    }
+
+    /// <summary>
+    /// Drops the notifications a failed call added or changed, and nothing else of the context.
+    /// </summary>
+    /// <param name="touched">The notifications.</param>
+    private void Forget(List<Notification> touched)
+    {
+        foreach (var notification in touched)
+        {
+            Db.Entry(notification).State = EntityState.Detached;
+        }
+    }
+
+    /// <summary>
     /// Sends saved notifications to the pages of their recipients with their unread counts in all their organizations
-    /// (the badge shows that total).
+    /// (the badge shows that total): one read per organization of the recipients, whatever their number.
     /// </summary>
     /// <param name="ids">The notifications.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task that completes when handed over.</returns>
     private async Task PublishAsync(List<Guid> ids, CancellationToken cancellationToken)
     {
+        var here = organization.Require();
         var owners = await Db.Notifications
             .AsNoTracking()
             .Where(n => ids.Contains(n.Id))
             .Select(static n => new { n.Id, n.UserId })
             .ToDictionaryAsync(static n => n.Id, static n => n.UserId, cancellationToken);
-        var unread = new Dictionary<Guid, int>();
-        foreach (var user in owners.Values.Distinct())
-        {
-            var counts = await across.ReadEachAsync(user, other => other.Notifications.CountAsync(n => n.UserId == user && n.ReadAt == null, cancellationToken), cancellationToken);
-            unread[user] = counts.Sum(static c => c.Value);
-        }
-
-        var here = organization.Require();
         var notifications = (await Db.Notifications.AsNoTracking().Where(n => ids.Contains(n.Id)).Select(NotificationRows.Dto).ToListAsync(cancellationToken))
-            .Select(n => NotificationRows.In(n, here));
-        foreach (var notification in notifications)
+            .Select(n => (UserId: owners[n.Id], Dto: NotificationRows.In(n, here)))
+            .ToList();
+        var users = owners.Values.Distinct().ToList();
+        var counts = await across.ReadForEachAsync(
+            users,
+            (other, people) => other.Notifications
+                .Where(n => people.Contains(n.UserId) && n.ReadAt == null)
+                .GroupBy(static n => n.UserId)
+                .Select(static g => new { User = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(static g => g.User, static g => g.Count, cancellationToken),
+            cancellationToken);
+        foreach (var (user, notification) in notifications)
         {
-            var user = owners[notification.Id];
-            events.Received(user, notification, unread.GetValueOrDefault(user));
+            events.Received(user, notification, counts.Sum(c => c.Value.GetValueOrDefault(user)));
         }
     }
 }

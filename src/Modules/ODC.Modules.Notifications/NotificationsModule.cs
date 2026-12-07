@@ -27,6 +27,7 @@ public sealed class NotificationsModule : IModule
     {
         services.AddScoped<INotifier, Notifier>();
         services.AddScoped<NotificationInbox>();
+        services.AddScoped<NotificationRecipients>();
         services.AddScoped<IParticipationEvidence, NotificationParticipation>();
         services.AddSingleton<INotificationEvents, LiveNotificationEvents>();
     }

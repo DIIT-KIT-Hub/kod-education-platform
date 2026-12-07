@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.Communication.Chats.Commands.PostChatMessage;
 using ODC.Modules.Communication.News.Discussion.Commands.CommentOnNews;
 using ODC.Modules.Notifications.Notifications.Commands.DeleteNotification;
@@ -10,6 +11,8 @@ using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
 using ODC.Modules.Notifications.Notifications.Queries.ListNotifications;
 using ODC.Modules.Notifications.Notifications.Services;
 using ODC.Platform.Infrastructure.Outbox;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Modules.Notifications;
@@ -25,6 +28,11 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
     private readonly TwoOrganizations _world;
 
     /// <summary>
+    /// The test databases of the class.
+    /// </summary>
+    private readonly PostgresDatabase _database;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="NotificationTests"/> class on emptied PostgreSQL test databases.
     /// </summary>
     /// <param name="database">The test databases of the class.</param>
@@ -32,6 +40,7 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
     {
         ArgumentNullException.ThrowIfNull(database);
         database.Reset();
+        _database = database;
         _world = new TwoOrganizations(database.MasterOptions, database.OrganizationOptions);
     }
 
@@ -120,6 +129,65 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
         delivered.Id = Guid.NewGuid();
         await notifier.NotifyAsync(draft, [_world.EmployeeB.Id], TestContext.Current.CancellationToken);
         Assert.Equal(2, Assert.Single((await reader.SendAsync(new ListNotificationsQuery())).Items).Count);
+    }
+
+    [Fact]
+    public async Task Only_members_and_admitted_guests_hear_of_the_organization_and_its_visitors_only_of_replies_under_news()
+    {
+        var former = _world.AddPerson("former@odc.local");
+        var guest = _world.AddPerson("guest@odc.local");
+        var visitor = _world.AddPerson("visitor@odc.local");
+        _world.Master.Participations.Add(new Participation(guest.Id, _world.A.Id, DateTimeOffset.UtcNow, admitted: true));
+        _world.Master.Participations.Add(new Participation(visitor.Id, _world.A.Id, DateTimeOffset.UtcNow, admitted: false));
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var context = _world.As(_world.EmployeeA);
+        Guid[] everyone = [_world.EmployeeS.Id, former.Id, guest.Id, visitor.Id];
+
+        async Task<Guid[]> ToldOfAsync(NotificationKind kind)
+        {
+            _world.NotificationEvents.Received.Clear();
+            context.Get<DeliveredMessage>().Id = Guid.NewGuid();
+            await context.Get<INotifier>().NotifyAsync(new NotificationDraft(kind, _world.EmployeeA.Id, Guid.NewGuid(), "Тема", null, "/x"), everyone, TestContext.Current.CancellationToken);
+            return [.. _world.NotificationEvents.Received.Select(static r => r.UserId).Order()];
+        }
+
+        Assert.Equal(new[] { _world.EmployeeS.Id, guest.Id }.Order(), await ToldOfAsync(NotificationKind.DocumentToSign));
+        Assert.Equal(new[] { _world.EmployeeS.Id, guest.Id }.Order(), await ToldOfAsync(NotificationKind.ChatMessage));
+        Assert.Equal(new[] { _world.EmployeeS.Id, guest.Id, visitor.Id }.Order(), await ToldOfAsync(NotificationKind.NewsReply));
+        Assert.Equal(everyone.Order(), await ToldOfAsync(NotificationKind.TicketReply));
+    }
+
+    [Fact]
+    public async Task Two_deliveries_of_one_message_at_the_same_moment_leave_one_notification()
+    {
+        var origin = Guid.NewGuid();
+        var draft = new NotificationDraft(NotificationKind.DocumentToSign, _world.EmployeeA.Id, Guid.NewGuid(), "Наказ", null, "/documents");
+
+        // Two servers, each with databases of its own, deliver the same outbox message.
+        await using var firstMaster = new MasterDbContext(_database.MasterOptions);
+        await using var firstDb = new OrganizationDbContext(_database.OrganizationOptions);
+        await using var secondMaster = new MasterDbContext(_database.MasterOptions);
+        await using var secondDb = new OrganizationDbContext(_database.OrganizationOptions);
+        var first = Server(firstMaster, firstDb);
+        var second = Server(secondMaster, secondDb);
+
+        await Task.WhenAll(
+            Task.Run(() => first.NotifyAsync(draft, [_world.EmployeeB.Id, _world.EmployeeS.Id], TestContext.Current.CancellationToken), TestContext.Current.CancellationToken),
+            Task.Run(() => second.NotifyAsync(draft, [_world.EmployeeB.Id, _world.EmployeeS.Id], TestContext.Current.CancellationToken), TestContext.Current.CancellationToken));
+
+        Assert.Equal(1, (await _world.As(_world.EmployeeB).SendAsync(new ListNotificationsQuery())).TotalCount);
+        Assert.Equal(1, (await _world.As(_world.EmployeeS).SendAsync(new ListNotificationsQuery())).TotalCount);
+
+        INotifier Server(MasterDbContext master, OrganizationDbContext db)
+        {
+            var server = _world.As(_world.EmployeeA, services =>
+            {
+                services.AddSingleton(master);
+                services.AddSingleton(db);
+            });
+            server.Get<DeliveredMessage>().Id = origin;
+            return server.Get<INotifier>();
+        }
     }
 
     /// <summary>

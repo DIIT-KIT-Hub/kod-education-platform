@@ -28,6 +28,26 @@ public interface IAcrossOrganizations
     Task<List<Gathered<T>>> ReadEachAsync<T>(Guid userId, Func<OrganizationDbContext, Task<T>> work, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Runs one read in every organization where any of several people works or takes part (and in the request's
+    /// organization), given the people of that organization: one pass per organization, whatever the number of people
+    /// (the unread counts of everyone a notification reached).
+    /// </summary>
+    /// <typeparam name="T">The result of one organization.</typeparam>
+    /// <param name="userIds">The people.</param>
+    /// <param name="work">The read, given the organization's database and its people among them.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The results with their organizations.</returns>
+    Task<List<Gathered<T>>> ReadForEachAsync<T>(IReadOnlyCollection<Guid> userIds, Func<OrganizationDbContext, IReadOnlyList<Guid>, Task<T>> work, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The organization each of several people belongs to first (see <see cref="GetHomeAsync"/>), read at once.
+    /// </summary>
+    /// <param name="userIds">The people.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The home of each person who has one.</returns>
+    Task<IReadOnlyDictionary<Guid, Organization>> GetHomesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Runs work with the services of every organization of a person's own work (each in a scope with that organization
     /// entered: handlers and helpers of the organization's side work as in a request there).
     /// </summary>
