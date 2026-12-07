@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
+using ODC.Modules.Documents.Documents.Commands.SigningTurn;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Queries.DownloadDocumentFiles;
@@ -26,6 +27,9 @@ public sealed class DocumentAccessTests(PostgresDatabase database) : DocumentTes
         Assert.True((await World.As(World.SignerA2).SendAsync(new GetDocumentQuery(id))).IsSuccess);
         Assert.Equal(ErrorType.NotFound, (await World.As(World.ReaderA).SendAsync(new GetDocumentQuery(id))).Failure());
         Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new GetDocumentQuery(id))).Failure());
+
+        // Taking the signing turn tells nobody outside the document that it exists (no "not awaiting you" conflict).
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new BeginSigningTurnCommand(id))).Failure());
 
         // Without the permission to view documents the pipeline refuses before the data rules (the endpoint answers 403 too).
         Assert.Equal(ErrorType.Forbidden, (await World.As(World.OutsiderA).SendAsync(new GetDocumentQuery(id))).Failure());

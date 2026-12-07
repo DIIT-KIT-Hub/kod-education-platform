@@ -24,6 +24,7 @@ namespace ODC.Modules.Documents.Documents.Commands.AddSignature;
 /// <param name="currentUser">The current user.</param>
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="verifier">Verifies the signature file against the document.</param>
+/// <param name="desk">The shared document rules (who sees a document).</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class AddSignatureHandler(
@@ -32,6 +33,7 @@ internal sealed class AddSignatureHandler(
     ICurrentUser currentUser,
     IFileStorage fileStorage,
     ISignatureVerifier verifier,
+    DocumentService desk,
     IAuditLogger audit,
     TimeProvider timeProvider) : IRequestHandler<AddSignatureCommand, Result<Guid>>
 {
@@ -64,9 +66,20 @@ internal sealed class AddSignatureHandler(
             .Include(static d => d.Signers)
             .Include(static d => d.Signatures)
             .FirstOrDefaultAsync(d => d.Id == command.DocumentId, cancellationToken);
-        if (document is null || !document.IsAwaitingSignatureFrom(me))
+        if (document is null)
         {
-            return document is null ? DocumentService.NotFound() : Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."));
+            return DocumentService.NotFound();
+        }
+
+        if (!document.IsAwaitingSignatureFrom(me))
+        {
+            // Someone who cannot see the document learns nothing of it, not even that it exists.
+            if (!await desk.IsVisibleAsync(document.Id, cancellationToken))
+            {
+                return DocumentService.NotFound();
+            }
+
+            return Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."));
         }
 
         var signer = await db.Members.AsNoTracking()

@@ -17,8 +17,9 @@ namespace ODC.Modules.Documents.Documents.Commands.SigningTurn;
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
+/// <param name="desk">The shared document rules (who sees a document).</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrentUser currentUser, TimeProvider timeProvider) : IRequestHandler<BeginSigningTurnCommand, Result<SigningSessionDto>>
+internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, TimeProvider timeProvider) : IRequestHandler<BeginSigningTurnCommand, Result<SigningSessionDto>>
 {
     /// <summary>
     /// The error code of "another signer holds the signing turn" (the browser waits and asks again).
@@ -52,6 +53,12 @@ internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrent
 
             if (!document.IsAwaitingSignatureFrom(me))
             {
+                // Someone who cannot see the document learns nothing of it, not even that it exists.
+                if (!await desk.IsVisibleAsync(document.Id, cancellationToken))
+                {
+                    return DocumentService.NotFound();
+                }
+
                 return Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."));
             }
 

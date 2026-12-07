@@ -142,6 +142,87 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task The_fund_s_identifiers_in_bodies_and_queries_change_nothing_and_show_nothing()
+    {
+        // Review R7-N02: the matrix above tries the fund's identifiers in the route; these are the requests that carry
+        // one in the body or the query, sent by the director to the first organization's own objects.
+        var fund = await FundWorkAsync();
+        using var director = await app.Accounts.SignInAsync(Demo.Director);
+        using var deputy = await app.Accounts.SignInAsync(Demo.Deputy);
+        var own = await director.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(deputy.Context!.User!.Id));
+        var refused = new List<string>();
+
+        async Task RefusedAsync(string what, Func<Task<HttpResponseMessage>> send)
+        {
+            using var response = await send();
+            var text = await response.Content.ReadAsStringAsync(Token);
+            if (response.IsSuccessStatusCode || Leaks(text, fund))
+            {
+                refused.Add($"{what} → {(int)response.StatusCode} {CodeOf(text)}");
+            }
+        }
+
+        // The fund's message forwarded into an own chat.
+        await RefusedAsync("forward", () => director.PostAsync($"/api/v1/chats/{own.Id}/forward", new ForwardChatMessagesRequestDto(fund.ChatId, [fund.MessageId])));
+
+        // An answer to the fund's comment under an own article.
+        var news = await director.GetAsync<JsonElement>("/api/v1/news?PageSize=50");
+        var article = news.GetProperty("items").EnumerateArray().First(static n => n.GetProperty("organizationCode").ValueKind == JsonValueKind.Null).GetProperty("id").GetGuid();
+        await RefusedAsync("reply", () => director.PostAsync($"/api/v1/news/{article}/comments", new CommentRequestDto("Відповідь", fund.CommentId)));
+
+        // A document of a unit of the fund.
+        await RefusedAsync("document", () => director.SendFormAsync(
+            HttpMethod.Post,
+            "/api/v1/documents",
+            [("Title", "Чужий підрозділ"), ("Kind", nameof(DocumentKind.Memo)), ("OrganizationUnitId", fund.UnitId.ToString()), ("SigningMode", nameof(SigningMode.Parallel)), ("Submit", "false")],
+            UploadedFile.Text("file", "document.txt", "Текст")));
+
+        // A unit placed under a unit of the fund.
+        await RefusedAsync("unit", () => director.PostAsync("/api/v1/organization-units", new UnitFormDto($"X{Guid.NewGuid():N}"[..8], "Чужа гілка", null, fund.UnitTypeId, fund.UnitId, 0, true)));
+
+        Assert.True(refused.Count == 0, "Accepted an identifier of the fund or leaked:" + Environment.NewLine + string.Join(Environment.NewLine, refused));
+
+        // A filter by a unit of the fund lists nobody of the fund.
+        Assert.DoesNotContain(fund.EmployeeId.ToString(), await TextAsync(director, $"/api/v1/users?UnitId={fund.UnitId}&PageSize=100"), StringComparison.Ordinal);
+
+        // The fund's chat and discussion are as they were; the own chat holds nothing of the fund.
+        Assert.DoesNotContain(SecretMessage, await TextAsync(director, $"/api/v1/chats/{own.Id}/messages"), StringComparison.Ordinal);
+        using var head = await app.Accounts.SignInAsync(Demo.FundHead);
+        var discussion = await TextAsync(head, $"/api/v1/news/{fund.ArticleId}/discussion");
+        Assert.DoesNotContain("Відповідь", discussion, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_guest_of_the_fund_reaches_only_what_admitted_them()
+    {
+        // Review R7-N02: a person of the first organization let into the fund as a signer works there as a guest
+        // (documents.view, documents.sign, chats.use, news.view): the fund's other work stays out of reach.
+        var fund = await FundWorkAsync();
+        var attempts = Attempts(app.Services.GetRequiredService<EndpointDataSource>().Endpoints, fund, out _);
+        using var clerk = await app.Accounts.SignInAsync(Demo.Clerk);
+        using var head = await app.Accounts.SignInAsync(Demo.FundHead);
+        var admitted = await DocumentRegistry.SubmitAsync(head, "Акт для гостя", "Акт для гостя", clerk.Context!.User!.Id);
+        await clerk.RefreshContextAsync();
+        Assert.Contains("Акт для гостя", await TextAsync(clerk, $"/o/FUND/api/v1/documents/{admitted}"), StringComparison.Ordinal);
+
+        var failures = new List<string>();
+        foreach (var attempt in attempts)
+        {
+            using var response = await clerk.SendAsync(attempt.Method, "/o/FUND" + attempt.Path, attempt.Body?.Invoke());
+            var text = await response.Content.ReadAsStringAsync(Token);
+            if (!Isolated(response.StatusCode, text) || Leaks(text, fund))
+            {
+                failures.Add($"guest {attempt.Method} /o/FUND{attempt.Path} → {(int)response.StatusCode} {CodeOf(text)}");
+            }
+        }
+
+        Assert.True(failures.Count == 0, "A guest reached the fund's other work:" + Environment.NewLine + string.Join(Environment.NewLine, failures));
+        Assert.DoesNotContain(fund.DocumentId.ToString(), await TextAsync(clerk, "/o/FUND/api/v1/documents?PageSize=100"), StringComparison.Ordinal);
+        Assert.DoesNotContain(fund.ChatId.ToString(), await TextAsync(clerk, "/o/FUND/api/v1/chats"), StringComparison.Ordinal);
+        Assert.DoesNotContain(fund.EmployeeId.ToString(), await TextAsync(clerk, "/o/FUND/api/v1/users?PageSize=100"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_typing_signal_into_another_organizations_chat_reaches_nobody()
     {
         var fund = await FundWorkAsync();
