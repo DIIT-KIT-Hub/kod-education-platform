@@ -13,8 +13,8 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 namespace ODC.Web.Migrations.Organization;
 
 [DbContext(typeof(OrganizationDbContext))]
-[Migration("20261206163404_SignedFiles")]
-partial class _20261206163404_SignedFiles
+[Migration("20261207154057_InitialCreate")]
+partial class _20261207154057_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -176,6 +176,10 @@ partial class _20261206163404_SignedFiles
                 b.Property<long>("LastReadSequence")
                     .HasColumnType("bigint")
                     .HasColumnName("last_read_sequence");
+
+                b.Property<DateTimeOffset?>("LeftAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("left_at");
 
                 b.Property<int>("Role")
                     .HasColumnType("integer")
@@ -1289,6 +1293,10 @@ partial class _20261206163404_SignedFiles
                     .HasColumnType("character varying(500)")
                     .HasColumnName("link");
 
+                b.Property<Guid?>("OriginId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("origin_id");
+
                 b.Property<string>("Preview")
                     .HasMaxLength(300)
                     .HasColumnType("character varying(300)")
@@ -1313,6 +1321,10 @@ partial class _20261206163404_SignedFiles
 
                 b.HasIndex("ActorId")
                     .HasDatabaseName("ix_notifications_actor_id");
+
+                b.HasIndex("OriginId")
+                    .HasDatabaseName("ix_notifications_origin_id")
+                    .HasFilter("origin_id IS NOT NULL");
 
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_notifications_user_id_unread")

@@ -7,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace ODC.Web.Migrations.Master;
 
 /// <inheritdoc />
-public partial class _20261206094813_InitialCreate : Migration
+public partial class _20261207154052_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -209,6 +209,8 @@ public partial class _20261206094813_InitialCreate : Migration
                 language = table.Column<string>(type: "character varying(8)", maxLength: 8, nullable: true),
                 photo_id = table.Column<Guid>(type: "uuid", nullable: true),
                 activation_failures = table.Column<int>(type: "integer", nullable: false),
+                activation_paused_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                tax_number = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: true),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 user_name = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
@@ -334,7 +336,8 @@ public partial class _20261206094813_InitialCreate : Migration
             {
                 user_id = table.Column<Guid>(type: "uuid", nullable: false),
                 organization_id = table.Column<Guid>(type: "uuid", nullable: false),
-                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                admitted = table.Column<bool>(type: "boolean", nullable: false)
             },
             constraints: table =>
             {
@@ -733,11 +736,34 @@ public partial class _20261206094813_InitialCreate : Migration
             name: "ix_users_photo_id",
             table: "users",
             column: "photo_id");
+
+        // The platform's audit trail is append-only (review M16): a trigger refuses every update, deletion and truncation
+        // of audit_entries in the master database, whose account serves the requests (the organizations' trails are kept
+        // so by the privileges of their application roles). Only the owner of the table can take the trigger away again.
+        migrationBuilder.Sql(
+            """
+            CREATE FUNCTION audit_entries_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                RAISE EXCEPTION 'audit_entries is append-only' USING ERRCODE = 'insufficient_privilege';
+            END
+            $$;
+            CREATE TRIGGER audit_entries_append_only BEFORE UPDATE OR DELETE ON audit_entries
+                FOR EACH ROW EXECUTE FUNCTION audit_entries_append_only();
+            CREATE TRIGGER audit_entries_no_truncate BEFORE TRUNCATE ON audit_entries
+                FOR EACH STATEMENT EXECUTE FUNCTION audit_entries_append_only();
+            """);
     }
 
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.Sql(
+            """
+            DROP TRIGGER audit_entries_no_truncate ON audit_entries;
+            DROP TRIGGER audit_entries_append_only ON audit_entries;
+            DROP FUNCTION audit_entries_append_only();
+            """);
+
         migrationBuilder.DropTable(
             name: "activation_challenges");
 

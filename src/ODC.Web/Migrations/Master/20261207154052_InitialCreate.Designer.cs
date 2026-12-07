@@ -12,8 +12,8 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 namespace ODC.Web.Migrations.Master;
 
 [DbContext(typeof(MasterDbContext))]
-[Migration("20261207122721_PlatformAuditAppendOnly")]
-partial class _20261207122721_PlatformAuditAppendOnly
+[Migration("20261207154052_InitialCreate")]
+partial class _20261207154052_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
