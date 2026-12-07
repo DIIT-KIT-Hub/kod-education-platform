@@ -103,7 +103,7 @@ Worker; the server verifies every signature it stores.
 | Lost or overwritten signatures in parallel routes | a signing turn, `xmin` concurrency, signatures only over the latest version | `DocumentSigningTests` |
 | The relay used as an open proxy or to reach the internal network (SSRF) | signed-in users with the antiforgery token, hosts of the trust list or `Signing:AllowedHosts` only, configured ports, public addresses only after resolution, size limits, timeouts, rate limit | `SigningProxyTests` |
 | The signing tool's kept files read by others or filling the disk | only the owner lists, downloads and deletes them (404 otherwise), encrypted with the organization's key; the signer and time come from the signature, a broken one is refused and an unverifiable one is marked; quotas per person, organization and upload | `SignedFileTests`, `IsolationMatrixTests` |
-| A tampered trust list | downloaded from the vendor and validated before an atomic replacement, else the previous one stays | `TrustListTests` |
+| A tampered trust list (a root of the attacker's) | downloaded straight from the vendor (no system proxy, public addresses only) and validated before an atomic replacement, else the previous one stays; a list that brings a CA certificate nobody trusted before (not in the shipped copy, the current list or the approved ones) is held until the operator compares the fingerprints and approves it (`trust-list approve TAG`, audited), and the readiness check is degraded meanwhile | `TrustListRefreshTests`, `OperatorCommandTests` |
 
 ### Events between modules (transactional outbox)
 

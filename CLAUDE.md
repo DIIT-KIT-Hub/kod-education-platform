@@ -83,7 +83,7 @@ before 2026-12-06 cannot be migrated: drop the master and every `<master>_org*` 
 
 Operator commands (the app with its usual settings does the work and stops; `docs/ORGANIZATION-DATABASES.md`):
 `dotnet run --project src/ODC.Web -c Lead -- migrate` | `backup CODE|--all` | `restore CODE FOLDER` |
-`rotate-passwords CODE|--all` (`Hosting/OperatorCommands`).
+`rotate-passwords CODE|--all` | `trust-list [approve TAG]` (`Hosting/OperatorCommands`).
 
 **CI** (`.github/workflows/ci.yml`, on pushes to `develop`, pull requests and by hand): the server job builds in
 Release (locked restores), checks that both models match their migrations (`dotnet ef migrations
@@ -265,7 +265,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   database holds (read in a scope of that organization: counts, people with positions, the holders of `users.manage`,
   its audit trail merged with the platform's entries about it); a suspended one shows its people from their accounts. A
   start finishes an interrupted creation or deletion. `Organization` has an `xmin` row version (a concurrent change
-  answers 409 `concurrency`); only a suspended organization (or a failed creation) is deleted; a rotation of the
+  answers 409 `concurrency`); only a suspended organization is deleted (a failed creation removes itself); a rotation of the
   passwords has two phases (`PendingOwnerPassword`/`PendingAppPassword` stored, the roles changed, then made current;
   the start settles an interrupted one by trying which passwords sign in: `SettlePasswordChangeAsync`).
 - **PostgreSQL roles** (`OrganizationDatabaseAdmin`, with the administration account: `ConnectionStrings:Administration`,
@@ -636,7 +636,11 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   yet), else the receipt), and checks the certificate: signing key usage, qualified statements,
   issued to the signer (the taxpayer number of the account, `User.TaxNumber`, ten digits with the check digit `TaxNumber` verifies, when an administrator entered it: the certificate's `TINUA-…` serialNumber or ДРФО attribute must equal it, `DocumentSignatureVerifier.TaxNumberOf`; otherwise the CN or surname + given names), in force at the signing time. ECDSA/RSA with SHA-2 are verified
   by .NET with the chain to the CA certificates of the trust list (`QualifiedCertificateTrust`: only CA certificates of
-  the bundle are anchors, plus `Signing:AdditionalTrustAnchors`; OCSP/CRL when `Signing:CheckRevocation`); the
+  the bundle are anchors, plus `Signing:AdditionalTrustAnchors`; OCSP/CRL when `Signing:CheckRevocation`; a downloaded
+  list that brings a CA certificate nobody trusted before — not in the shipped copy, the current list or
+  `approved-certificates.txt` — is held in `App_Data/eusign/pending` until the operator approves it: `TrustListStore`,
+  `ITrustListApproval`, operator command `trust-list [approve TAG]`, audit `signing.trust-list-approved`, readiness
+  degraded; the download uses no system proxy and public addresses only); the
   national algorithms (ДСТУ 4145, ГОСТ 34.311, ДСТУ 7564) by the IIT native library on the server
   (`IitSignatureVerifier`, `Signing:Iit:*`). What the server cannot verify (XAdES, a national algorithm without the
   library) is refused with 503 `signature_unverifiable` in every environment (there is no mode that keeps a

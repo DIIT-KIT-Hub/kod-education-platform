@@ -3,6 +3,7 @@ using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Tenancy;
+using ODC.Platform.Shared.Signatures;
 
 namespace ODC.Web.Hosting;
 
@@ -15,6 +16,8 @@ namespace ODC.Web.Hosting;
 /// <c>Organizations:BackupRoot</c>.</item>
 /// <item><c>restore CODE FOLDER</c>: replaces an organization's database and files with its backup.</item>
 /// <item><c>rotate-passwords CODE|--all</c>: new random passwords of an organization's database roles.</item>
+/// <item><c>trust-list</c>: the downloaded trust list held for the operator's approval, with the new CA certificates it
+/// brings; <c>trust-list approve TAG</c> makes it current (review R3-N01).</item>
 /// </list>
 /// </summary>
 internal static class OperatorCommands
@@ -22,7 +25,7 @@ internal static class OperatorCommands
     /// <summary>
     /// The commands.
     /// </summary>
-    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords" };
+    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "trust-list" };
 
     /// <summary>
     /// Splits the command (and its own arguments) from the host's settings (<c>--key=value</c>).
@@ -118,8 +121,38 @@ internal static class OperatorCommands
                     });
                 }
 
+            case "trust-list" when command.Length == 1:
+                {
+                    if (services.GetRequiredService<ITrustListApproval>().GetPending() is not { } pending)
+                    {
+                        await output.WriteLineAsync("No downloaded trust list waits for the approval.".AsMemory(), cancellationToken);
+                        return 0;
+                    }
+
+                    await output.WriteLineAsync($"A trust list downloaded {pending.ObtainedAt:u} waits for the approval: it brings {pending.Authorities.Count} CA certificates nobody trusted before.".AsMemory(), cancellationToken);
+                    foreach (var authority in pending.Authorities)
+                    {
+                        await output.WriteLineAsync($"  {authority.Subject}\n    issued by {authority.Issuer}\n    valid {authority.NotBefore:u} – {authority.NotAfter:u}\n    SHA-256 {authority.Fingerprint}".AsMemory(), cancellationToken);
+                    }
+
+                    await output.WriteLineAsync($"Compare the fingerprints with the ones the Central Certification Authority publishes, then run: trust-list approve {pending.Tag}".AsMemory(), cancellationToken);
+                    return 0;
+                }
+
+            case "trust-list" when command.Length == 3 && string.Equals(command[1], "approve", StringComparison.OrdinalIgnoreCase):
+                {
+                    if (await services.GetRequiredService<ITrustListApproval>().ApproveAsync(command[2], cancellationToken) is not { } approved)
+                    {
+                        await error.WriteLineAsync($"No downloaded trust list with the tag {command[2]} waits for the approval (run trust-list to see the one that does).".AsMemory(), cancellationToken);
+                        return 1;
+                    }
+
+                    await output.WriteLineAsync($"The trust list {approved.Tag} is current: its {approved.Authorities.Count} new CA certificates are trusted. Restart the running servers of the cabinet (or wait for their next refresh of the list).".AsMemory(), cancellationToken);
+                    return 0;
+                }
+
             default:
-                await error.WriteLineAsync("Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all".AsMemory(), cancellationToken);
+                await error.WriteLineAsync("Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all | trust-list [approve TAG]".AsMemory(), cancellationToken);
                 return 2;
         }
     }

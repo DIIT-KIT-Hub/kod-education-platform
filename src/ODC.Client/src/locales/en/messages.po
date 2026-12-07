@@ -4462,6 +4462,11 @@ msgstr "Units: {0}"
 msgid "Підтвердження входу"
 msgstr "Sign-in confirmation"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Підтверджено список довіри"
+msgstr "Trust list approved"
+
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/shared/ui/ConfirmHost.tsx
 msgid "Підтвердити"

@@ -78,9 +78,18 @@ public sealed class DocumentsModule : IModule
         services.AddSingleton<ICertificateTrust, QualifiedCertificateTrust>();
         services.AddSingleton<IitSignatureVerifier>();
         services.AddSingleton<INationalSignatures>(static provider => provider.GetRequiredService<IitSignatureVerifier>());
+        services.AddSingleton<ITrustListApproval, TrustListApproval>();
         services.AddHostedService<TrustListRefreshService>();
+
+        // Straight to the publisher (no proxy of the system, which could answer in its place) and to a public address only.
         services.AddHttpClient(TrustListRefreshService.HttpClientName, static client => client.Timeout = TimeSpan.FromMinutes(2))
-            .ConfigurePrimaryHttpMessageHandler(static () => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+            .ConfigurePrimaryHttpMessageHandler(static () => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                UseCookies = false,
+                UseProxy = false,
+                ConnectCallback = PublicAddresses.ConnectAsync,
+            });
 
         services.AddScoped<DocumentVisibility>();
         services.AddScoped<DocumentFacts>();

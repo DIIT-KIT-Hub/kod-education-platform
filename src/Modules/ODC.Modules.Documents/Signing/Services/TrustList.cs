@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 
 namespace ODC.Modules.Documents.Signing.Services;
@@ -47,8 +48,9 @@ internal sealed class TrustList
     /// <param name="certificateCount">The number of certificates.</param>
     /// <param name="hosts">The CA server hosts.</param>
     /// <param name="ports">The CA server ports.</param>
+    /// <param name="fingerprints">The SHA-256 fingerprints of the certificates.</param>
     /// <param name="updatedAt">When the snapshot was obtained.</param>
-    private TrustList(byte[] providers, byte[] certificates, int providerCount, int certificateCount, FrozenSet<string> hosts, FrozenSet<int> ports, DateTimeOffset updatedAt)
+    private TrustList(byte[] providers, byte[] certificates, int providerCount, int certificateCount, FrozenSet<string> hosts, FrozenSet<int> ports, FrozenSet<string> fingerprints, DateTimeOffset updatedAt)
     {
         Providers = providers;
         Certificates = certificates;
@@ -56,6 +58,7 @@ internal sealed class TrustList
         CertificateCount = certificateCount;
         Hosts = hosts;
         Ports = ports;
+        Fingerprints = fingerprints;
         UpdatedAt = updatedAt;
         ProvidersETag = ETag(providers);
         CertificatesETag = ETag(certificates);
@@ -90,6 +93,11 @@ internal sealed class TrustList
     /// Gets the ports of the providers' servers.
     /// </summary>
     public FrozenSet<int> Ports { get; }
+
+    /// <summary>
+    /// Gets the SHA-256 fingerprints of the bundle's certificates (upper-case hex): what an operator approves.
+    /// </summary>
+    public FrozenSet<string> Fingerprints { get; }
 
     /// <summary>
     /// Gets when the snapshot was obtained.
@@ -179,14 +187,20 @@ internal sealed class TrustList
         }
 
         int certificateCount;
+        HashSet<string> fingerprints = new(StringComparer.Ordinal);
         try
         {
             var bundle = new SignedCms();
             bundle.Decode(certificates);
             certificateCount = bundle.Certificates.Count;
+            foreach (var certificate in bundle.Certificates)
+            {
+                fingerprints.Add(Fingerprint(certificate));
+            }
 
-            // The published bundle carries no signature (its authenticity rests on HTTPS to the publisher and on the
-            // copy shipped with the app); a bundle that does carry one must not carry a broken one.
+            // The published bundle carries no signature: a downloaded one never brings a certificate the copy shipped with
+            // the app, the current list or the operator did not already trust (TrustListStore.Unknown, review R3-N01);
+            // a bundle that does carry a signature must not carry a broken one.
             if (bundle.SignerInfos.Count > 0)
             {
                 bundle.CheckSignature(verifySignatureOnly: true);
@@ -204,9 +218,33 @@ internal sealed class TrustList
             return false;
         }
 
-        list = new TrustList(providers, certificates, providerCount, certificateCount, hosts.ToFrozenSet(StringComparer.Ordinal), ports.ToFrozenSet(), updatedAt);
+        list = new TrustList(providers, certificates, providerCount, certificateCount, hosts.ToFrozenSet(StringComparer.Ordinal), ports.ToFrozenSet(), fingerprints.ToFrozenSet(StringComparer.Ordinal), updatedAt);
         error = null;
         return true;
+    }
+
+    /// <summary>
+    /// The SHA-256 fingerprint of a certificate as the trust list names it.
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <returns>The upper-case hex fingerprint.</returns>
+    public static string Fingerprint(X509Certificate2 certificate)
+    {
+        ArgumentNullException.ThrowIfNull(certificate);
+        return certificate.GetCertHashString(HashAlgorithmName.SHA256);
+    }
+
+    /// <summary>
+    /// The bundle's certificates whose fingerprints are given.
+    /// </summary>
+    /// <param name="fingerprints">The fingerprints.</param>
+    /// <returns>The certificates.</returns>
+    public IReadOnlyList<X509Certificate2> CertificatesWith(IReadOnlySet<string> fingerprints)
+    {
+        ArgumentNullException.ThrowIfNull(fingerprints);
+        var bundle = new SignedCms();
+        bundle.Decode(Certificates);
+        return [.. bundle.Certificates.Where(certificate => fingerprints.Contains(Fingerprint(certificate)))];
     }
 
     /// <summary>

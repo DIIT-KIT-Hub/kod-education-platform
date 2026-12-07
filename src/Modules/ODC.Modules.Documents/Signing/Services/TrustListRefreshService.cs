@@ -6,8 +6,10 @@ namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>
 /// Keeps the trust list current: downloads the provider list and the CA certificate bundle from the official source at
-/// start-up and then every <see cref="TrustListOptions.RefreshInterval"/>. A download replaces the current list only when
-/// both files are valid; otherwise the previous list stays in use.
+/// start-up and then every <see cref="TrustListOptions.RefreshInterval"/>, directly (never through a proxy of the
+/// system). A download replaces the current list only when both files are valid and it brings no CA certificate nobody
+/// trusted before (such a list waits for the operator: <see cref="TrustListStore.HoldAsync"/>); otherwise the previous
+/// list stays in use.
 /// </summary>
 /// <param name="store">The trust list store.</param>
 /// <param name="clientFactory">The HTTP client factory.</param>
@@ -126,6 +128,25 @@ internal sealed partial class TrustListRefreshService(
     private static partial void LogRejected(ILogger logger, string reason);
 
     /// <summary>
+    /// Logs a downloaded list held for the operator's approval.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="count">The number of new CA certificates.</param>
+    /// <param name="tag">The tag the operator approves it with.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Downloaded trust list held, keeping the current one: it brings {Count} CA certificates nobody trusted before. Compare them with the publisher's and approve with the operator command \"trust-list approve {Tag}\"")]
+    private static partial void LogHeld(ILogger logger, int count, string tag);
+
+    /// <summary>
+    /// Logs a new CA certificate of a held list.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="subject">Its subject.</param>
+    /// <param name="issuer">Its issuer.</param>
+    /// <param name="fingerprint">Its SHA-256 fingerprint.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "New CA certificate in the downloaded trust list: {Subject} issued by {Issuer}, SHA-256 {Fingerprint}")]
+    private static partial void LogNewAuthority(ILogger logger, string subject, string issuer, string fingerprint);
+
+    /// <summary>
     /// Logs a failed refresh.
     /// </summary>
     /// <param name="logger">The logger.</param>
@@ -155,7 +176,26 @@ internal sealed partial class TrustListRefreshService(
         var current = store.Current;
         if (list.ProvidersETag == current.ProvidersETag && list.CertificatesETag == current.CertificatesETag)
         {
+            store.ForgetPending();
             LogUnchanged(logger);
+            return;
+        }
+
+        // A CA certificate nobody trusted before becomes an anchor only with the operator's approval (review R3-N01): the
+        // published bundle is not signed, so whoever answers in the publisher's place could otherwise add a root.
+        var unknown = store.Unknown(list);
+        if (unknown.Count > 0)
+        {
+            if (store.Pending is not { } held || held.CertificatesETag != list.CertificatesETag || held.ProvidersETag != list.ProvidersETag)
+            {
+                await store.HoldAsync(list, cancellationToken);
+                foreach (var certificate in list.CertificatesWith(unknown))
+                {
+                    LogNewAuthority(logger, certificate.Subject, certificate.Issuer, TrustList.Fingerprint(certificate));
+                }
+            }
+
+            LogHeld(logger, unknown.Count, TrustListStore.TagOf(list));
             return;
         }
 

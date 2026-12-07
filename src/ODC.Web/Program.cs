@@ -15,7 +15,7 @@ Log.Logger = new LoggerConfiguration().WriteTo.Console(formatProvider: CultureIn
 
 try
 {
-    // "migrate", "backup", "restore", "rotate-passwords": the operator's work, then stop (OperatorCommands).
+    // "migrate", "backup", "restore", "rotate-passwords", "trust-list": the operator's work, then stop (OperatorCommands).
     var (command, hostArguments) = OperatorCommands.Parse(args);
     var builder = WebApplication.CreateBuilder(hostArguments);
     builder.AddApplicationLogging();

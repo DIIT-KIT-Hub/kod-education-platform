@@ -4462,6 +4462,11 @@ msgstr "Підрозділів: {0}"
 msgid "Підтвердження входу"
 msgstr "Підтвердження входу"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Підтверджено список довіри"
+msgstr "Підтверджено список довіри"
+
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/shared/ui/ConfirmHost.tsx
 msgid "Підтвердити"

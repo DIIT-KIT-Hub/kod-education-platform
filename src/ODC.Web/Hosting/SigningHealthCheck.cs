@@ -6,13 +6,15 @@ namespace ODC.Web.Hosting;
 /// <summary>
 /// The readiness of the server-side verification of signatures (<c>/health/ready</c>): degraded while the IIT library
 /// for the national algorithms does not start or has no CA certificates of the trust list — every signature of a
-/// national algorithm is refused then. The first check starts the library; the answer is kept for a minute so the
-/// probes never wait on the library's lock. Why it does not work is in the log.
+/// national algorithm is refused then —, and while a downloaded trust list with new CA certificates waits for the
+/// operator's approval (signers of those authorities are refused until then). The first check starts the library; the
+/// answer is kept for a minute so the probes never wait on the library's lock. Why it does not work is in the log.
 /// </summary>
 /// <param name="national">The verifier of the national algorithms.</param>
+/// <param name="approval">The approval of downloaded trust lists.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The logger.</param>
-internal sealed partial class SigningHealthCheck(INationalSignatures national, TimeProvider timeProvider, ILogger<SigningHealthCheck> logger) : IHealthCheck
+internal sealed partial class SigningHealthCheck(INationalSignatures national, ITrustListApproval approval, TimeProvider timeProvider, ILogger<SigningHealthCheck> logger) : IHealthCheck
 {
     /// <summary>
     /// How long an answer is kept.
@@ -33,7 +35,14 @@ internal sealed partial class SigningHealthCheck(INationalSignatures national, T
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
         var state = await Task.Run(Describe, cancellationToken);
-        return state.Ready ? HealthCheckResult.Healthy() : HealthCheckResult.Degraded("The verification of national signatures does not work.");
+        if (!state.Ready)
+        {
+            return HealthCheckResult.Degraded("The verification of national signatures does not work.");
+        }
+
+        return approval.GetPending() is null
+            ? HealthCheckResult.Healthy()
+            : HealthCheckResult.Degraded("A downloaded trust list with new CA certificates waits for the operator's approval (trust-list).");
     }
 
     /// <summary>

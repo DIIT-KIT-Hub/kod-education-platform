@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using ODC.Platform.Shared.Signatures;
 using ODC.Web.Hosting;
 
 namespace ODC.UnitTests.Host;
@@ -42,6 +43,8 @@ public sealed class OperatorCommandTests
     [InlineData("restore", "ORG")]
     [InlineData("restore", "--all", "/var/backups/x")]
     [InlineData("rotate-passwords")]
+    [InlineData("trust-list", "approve")]
+    [InlineData("trust-list", "reject", "ABC")]
     [InlineData("vacuum", "ORG")]
     public async Task Wrong_arguments_print_the_usage_and_exit_with_two(params string[] command)
     {
@@ -54,5 +57,53 @@ public sealed class OperatorCommandTests
         Assert.Equal(2, code);
         Assert.StartsWith("Usage: migrate | backup CODE|--all", error.ToString(), StringComparison.Ordinal);
         Assert.Empty(output.ToString());
+    }
+
+    [Fact]
+    public async Task The_trust_list_command_shows_the_held_list_and_approves_only_the_reviewed_one()
+    {
+        var approval = new HeldList();
+        await using var services = new ServiceCollection().AddSingleton<ITrustListApproval>(approval).BuildServiceProvider();
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        Assert.Equal(0, await OperatorCommands.RunAsync(services, ["trust-list"], output, error, TestContext.Current.CancellationToken));
+        Assert.Contains("SHA-256 AB12", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("trust-list approve f00d", output.ToString(), StringComparison.Ordinal);
+
+        Assert.Equal(1, await OperatorCommands.RunAsync(services, ["trust-list", "approve", "beef"], output, error, TestContext.Current.CancellationToken));
+        Assert.Equal(0, await OperatorCommands.RunAsync(services, ["trust-list", "approve", "f00d"], output, error, TestContext.Current.CancellationToken));
+        Assert.Equal(["beef", "f00d"], approval.Asked);
+
+        approval.Pending = null;
+        output.GetStringBuilder().Clear();
+        Assert.Equal(0, await OperatorCommands.RunAsync(services, ["trust-list"], output, error, TestContext.Current.CancellationToken));
+        Assert.StartsWith("No downloaded trust list waits", output.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A held trust list with one new authority, approved by its tag.
+    /// </summary>
+    private sealed class HeldList : ITrustListApproval
+    {
+        /// <summary>
+        /// Gets or sets the held list.
+        /// </summary>
+        public PendingTrustList? Pending { get; set; } = new("f00d", DateTimeOffset.UnixEpoch, [new("CN=Новий ЦСК", "CN=Новий ЦСК", "AB12", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddYears(10))]);
+
+        /// <summary>
+        /// Gets the tags the command asked to approve.
+        /// </summary>
+        public List<string> Asked { get; } = [];
+
+        /// <inheritdoc />
+        public PendingTrustList? GetPending() => Pending;
+
+        /// <inheritdoc />
+        public Task<PendingTrustList?> ApproveAsync(string tag, CancellationToken cancellationToken)
+        {
+            Asked.Add(tag);
+            return Task.FromResult(Pending is { } held && held.Tag == tag ? held : null);
+        }
     }
 }
