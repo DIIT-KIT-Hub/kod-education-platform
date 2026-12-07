@@ -620,7 +620,11 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 - **The server verifies every document signature** (`ISignatureVerifier` → `DocumentSignatureVerifier`, review C1):
   it reads the format's container (CMS, PAdES `/ByteRange`, ASiC through `SafeZip`: at most 100 entries / 50 MB, XAdES
   with DTDs prohibited), requires exactly one new signer over the registered bytes (an appended file keeps every earlier
-  signer and the document unchanged), takes the certificate and the time from the signature (a verified RFC 3161
+  signer and the document unchanged: an ASiC container keeps every entry of the previous one, and a PDF's incremental
+  update may add the signature, its field, widget and appearance but change nothing the signed version shows —
+  `PdfIncrement`: no redefined stream, page content or resources, page tree, form value, catalog action or optional
+  content, no drawing annotation, no cross-reference to an older definition or freeing an object; 400
+  `signature_pdf_changed`), takes the certificate and the time from the signature (a verified RFC 3161
   signature time-stamp of a trusted authority first, else the signing-time attribute within ±10 minutes of the
   submission and the receipt, else the receipt), and checks the certificate: signing key usage, qualified statements,
   issued to the signer (CN or surname + given names), in force at the signing time. ECDSA/RSA with SHA-2 are verified
@@ -631,7 +635,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   library) is refused with 503 `signature_unverifiable` in every environment (there is no mode that keeps a
   signature only the browser checked; `SignatureCheck.Library` marks only signatures an earlier version accepted, and
   the card shows them as not verified); `/health/ready` is degraded while the IIT library does not work. Error codes:
-  `signature_unreadable`, `signature_signers`, `signature_chain`, `signature_document_mismatch`, `signature_invalid`,
+  `signature_unreadable`, `signature_signers`, `signature_chain`, `signature_document_mismatch`, `signature_pdf_changed`, `signature_invalid`,
   `signature_time`, `certificate_usage`, `certificate_not_qualified`, `certificate_other_person`,
   `certificate_expired`, `certificate_untrusted`, `certificate_revoked`, `certificate_status_unknown`.
 - Before signing a document the browser checks the file's SHA-256 against the registered one.
@@ -646,7 +650,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 - **Annulled signatures** (`AnnulledSignature`, review M7): a signature that stops counting (a new file, the signer
   taken off the route) is kept with its file and the document version it signed (`Document.Annul`); the card lists them
   ("Анульовані підписи") with both downloads (`/annulled-signatures/{id}/file` and `/document`). A previous file is
-  deleted only when nothing refers to it (`Document.Uses`); deleting a draft removes everything with it.
+  deleted only when nothing refers to it (`Document.Uses`). Only a document nobody ever signed is deleted
+  (`Document.CanBeDeleted`): a draft with annulled signatures is archived instead (`CanBeArchived`), so their files stay.
 - **Signing turn** (`Document.BeginSigning`, `SignatureChain.TurnDuration` = 10 min): the browser takes it when the signing
   window opens (`POST /api/v1/documents/{id}/signing-session`, 409 code `signing_turn` while someone else holds it — the
   window polls every 5 s), renews it right before signing, and gives it up on close (`DELETE`). `Document` also has an

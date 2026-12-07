@@ -270,6 +270,12 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return Refused("signature_coverage", Texts.T("Підпис PDF охоплює не весь файл: підпишіть останню версію ще раз."));
         }
 
+        // The update may add the signature, not change what the signed version shows (review H2).
+        if (!PdfIncrement.IsHarmless(pdf, basis.Length))
+        {
+            return Refused("signature_pdf_changed", Texts.T("Підписаний PDF змінює вміст документа, а не лише додає підпис."));
+        }
+
         byte[] contents;
         try
         {
@@ -319,6 +325,13 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         {
             before = SafeZip.Read(previous);
             if (before is null || before.Any(e => !IsMeta(e.Key) && !(entries.TryGetValue(e.Key, out var same) && same.AsSpan().SequenceEqual(e.Value))))
+            {
+                return NotThePrevious();
+            }
+
+            // Nothing of the previous version may go: a signature file the next signer drops would take an earlier
+            // signer with it (review H2).
+            if (before.Keys.Any(name => !entries.ContainsKey(name)))
             {
                 return NotThePrevious();
             }

@@ -72,6 +72,7 @@
   "Не вдалося прочитати файл підпису.": "The signature file could not be read.",
   "Невідомий алгоритм гешування підпису.": "Unknown hash algorithm of the signature.",
   "Підпис PDF охоплює не весь файл: підпишіть останню версію ще раз.": "The PDF signature does not cover the whole file: sign the latest version again.",
+  "Підписаний PDF змінює вміст документа, а не лише додає підпис.": "The signed PDF changes the content of the document instead of only adding a signature.",
   "Підпис зроблено для іншого документа: підпишіть поточну версію документа.": "The signature was made for another document: sign the current version of the document.",
   "Підпис не містить сертифіката підписувача.": "The signature does not contain the signer's certificate.",
   "Підпис недійсний: він не відповідає документу або ключу сертифіката.": "The signature is invalid: it does not match the document or the certificate's key.",

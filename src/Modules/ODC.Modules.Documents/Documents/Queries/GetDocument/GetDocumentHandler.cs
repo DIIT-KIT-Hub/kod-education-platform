@@ -65,8 +65,8 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
             CanWithdraw: isAuthor && document.Status == DocumentStatus.InSigning && !hasSignatures,
             CanSign: awaitingMe,
             CanReject: awaitingMe,
-            CanArchive: (isAuthor || canManage) && document.Status is DocumentStatus.Signed or DocumentStatus.Rejected,
-            CanDelete: (isAuthor || canManage) && !hasSignatures && document.Status != DocumentStatus.Archived);
+            CanArchive: (isAuthor || canManage) && document.CanBeArchived,
+            CanDelete: (isAuthor || canManage) && document.CanBeDeleted);
 
         return new DocumentDetailsDto(
             document.Id,

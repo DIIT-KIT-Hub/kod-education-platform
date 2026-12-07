@@ -61,15 +61,8 @@ internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUs
 
         if (result.IsSuccess)
         {
-            // The annulled signatures go with the document (its deletion is audited), and so do their files.
-            var keys = document.AnnulledSignatures
-                .SelectMany(static s => new[] { s.File.StorageKey, s.SignedFile.StorageKey })
-                .Prepend(document.File.StorageKey)
-                .Distinct(StringComparer.Ordinal);
-            foreach (var key in keys)
-            {
-                await fileStorage.DeleteAsync(key, CancellationToken.None);
-            }
+            // Only a document nobody ever signed is deleted (EnsureCanBeDeleted), so its own file is all there is.
+            await fileStorage.DeleteAsync(document.File.StorageKey, CancellationToken.None);
         }
 
         return result;

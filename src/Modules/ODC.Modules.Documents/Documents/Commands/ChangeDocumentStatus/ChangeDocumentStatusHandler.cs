@@ -60,7 +60,7 @@ internal sealed class ChangeDocumentStatusHandler(OrganizationDbContext db, ICur
             return Error.Unauthorized();
         }
 
-        var document = await db.Documents.FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+        var document = await db.Documents.Include(static d => d.AnnulledSignatures).FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
         if (document is null || !await desk.IsVisibleAsync(id, cancellationToken))
         {
             return DocumentService.NotFound();

@@ -257,6 +257,12 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         var replaced = Asic([.. earlier[..3], ("META-INF/signature001.p7s", Cades(manifest1, _signer))]);
         Assert.Equal("signature_chain", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, replaced, previous))));
         Assert.Equal("signature_chain", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, appended, Garbage))));
+
+        // The next signer may not drop an earlier signature (or its manifest) while adding their own.
+        var dropped = Asic([.. earlier[..3], ("META-INF/ASiCManifest002.xml", manifest2), ("META-INF/signature002.p7s", Cades(manifest2, _signer))]);
+        Assert.Equal("signature_chain", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, dropped, previous))));
+        var withoutManifest = Asic([.. earlier[..2], earlier[3], ("META-INF/ASiCManifest002.xml", manifest2), ("META-INF/signature002.p7s", Cades(manifest2, _signer))]);
+        Assert.Equal("signature_chain", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, withoutManifest, previous))));
     }
 
     [Fact]
@@ -366,9 +372,14 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         string Range(int a, int b, int c) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"0 {a,10} {b,10} {c,10}");
         var head = Encoding.ASCII.GetString(pdf) + "2 0 obj << /Type /Sig /Filter /Adobe.PPKLite /ByteRange [";
         var middle = "] /Contents ";
-        var tail = " >> endobj\n%%EOF\n";
         var length1 = head.Length + Range(0, 0, 0).Length + middle.Length;
         var offset2 = length1 + Reserved + 2;
+
+        // The update ends with its cross-reference, which lists the signature object.
+        const string Closing = " >> endobj\n";
+        var tail = string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"{Closing}xref\n2 1\n{pdf.Length:D10} 00000 n \ntrailer << /Size 3 /Root 1 0 R >>\nstartxref\n{offset2 + Closing.Length}\n%%EOF\n");
         var text = head + Range(length1, offset2, tail.Length) + middle + "<" + new string('0', Reserved) + ">" + tail;
         var bytes = Encoding.ASCII.GetBytes(text);
         var signed = bytes.AsSpan(0, length1).ToArray().Concat(bytes.AsSpan(offset2).ToArray()).ToArray();

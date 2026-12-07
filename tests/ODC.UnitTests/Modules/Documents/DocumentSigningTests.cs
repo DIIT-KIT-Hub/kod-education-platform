@@ -1,5 +1,6 @@
 using System.Text;
 using ODC.Modules.Documents.Documents.Commands.AddSignature;
+using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
 using ODC.Modules.Documents.Documents.Commands.RejectDocument;
 using ODC.Modules.Documents.Documents.Commands.SigningTurn;
@@ -337,7 +338,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
     }
 
     [Fact]
-    public async Task Taking_a_signer_off_the_route_annuls_the_signature_on_the_current_file_and_deleting_the_draft_removes_everything()
+    public async Task Taking_a_signer_off_the_route_annuls_the_signature_and_the_draft_keeps_it_archived_instead_of_deleted()
     {
         var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);
         (await SignAsync(World.SignerA, id)).Ok();
@@ -350,9 +351,15 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         Assert.Equal(AnnulmentReason.RouteChanged, annulled.Reason);
         Assert.Empty(World.Files.Deleted);
 
-        Assert.True((await World.As(World.AuthorA).SendAsync(new DeleteDocumentCommand(id))).IsSuccess);
+        // Deleting the draft would erase the evidence of what SignerA signed (review M7): it is archived instead.
+        var actions = (await GetAsync(World.AuthorA, id)).Actions;
+        Assert.False(actions.CanDelete);
+        Assert.True(actions.CanArchive);
+        Assert.Equal(ErrorType.Validation, (await World.As(World.AuthorA).SendAsync(new DeleteDocumentCommand(id))).Failure());
+        Assert.True((await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Archived))).IsSuccess);
 
-        Assert.Equal(2, World.Files.Deleted.Count);
+        Assert.Empty(World.Files.Deleted);
+        Assert.Single((await GetAsync(World.AuthorA, id)).AnnulledSignatures);
     }
 
     [Fact]

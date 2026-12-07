@@ -164,6 +164,19 @@ public sealed class Document : AuditableEntity
     public IReadOnlyCollection<AnnulledSignature> AnnulledSignatures => _annulled;
 
     /// <summary>
+    /// Gets a value indicating whether the document may be deleted: nobody has signed any version of it. A draft
+    /// whose signatures were annulled keeps them as evidence, so it is archived instead (review M7).
+    /// </summary>
+    public bool CanBeDeleted => _signatures.Count == 0 && _annulled.Count == 0 && Status != DocumentStatus.Archived;
+
+    /// <summary>
+    /// Gets a value indicating whether the document may be archived: signed, rejected, or a draft that keeps annulled
+    /// signatures (it can no longer be deleted).
+    /// </summary>
+    public bool CanBeArchived => Status is DocumentStatus.Signed or DocumentStatus.Rejected
+        || (Status == DocumentStatus.Draft && _annulled.Count > 0);
+
+    /// <summary>
     /// Gets the signer who holds the turn to add the next signature (see <see cref="BeginSigning"/>), if any.
     /// </summary>
     public Guid? SigningTurnUserId { get; private set; }
@@ -492,7 +505,7 @@ public sealed class Document : AuditableEntity
     /// </summary>
     public void Archive()
     {
-        if (Status is not (DocumentStatus.Signed or DocumentStatus.Rejected))
+        if (!CanBeArchived)
         {
             throw new DomainException(Texts.T("Архівувати можна лише підписаний або відхилений документ."));
         }
@@ -531,7 +544,7 @@ public sealed class Document : AuditableEntity
     /// </summary>
     public void EnsureCanBeDeleted()
     {
-        if (_signatures.Count > 0)
+        if (!CanBeDeleted)
         {
             throw new DomainException(Texts.T("Документ із підписами не можна видалити — його можна лише архівувати."));
         }
