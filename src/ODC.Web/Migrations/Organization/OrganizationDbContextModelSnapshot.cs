@@ -17,7 +17,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207180806_RouteSignatureProfile";
+    public override string LastMigrationId => "20261207231159_FormerMembers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1043,6 +1043,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<DateTimeOffset>("AdmittedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("admitted_at");
+
                 b.Property<string>("Comment")
                     .HasMaxLength(1000)
                     .HasColumnType("character varying(1000)")
@@ -1640,6 +1644,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("LastSignInAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("last_sign_in_at");
+
+                b.Property<DateTimeOffset?>("LeftAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("left_at");
 
                 b.Property<string>("MiddleName")
                     .HasMaxLength(64)
