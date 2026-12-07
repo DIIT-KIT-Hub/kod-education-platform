@@ -261,8 +261,10 @@ public sealed class Document : AuditableEntity
     /// </summary>
     /// <param name="signerIds">The signers in signing order.</param>
     /// <param name="mode">The signing order mode.</param>
+    /// <param name="moment">When the author saves the route: every signer on it is admitted from then on
+    /// (<see cref="DocumentSigner.AdmittedAt"/>).</param>
     /// <returns>The removed signatures.</returns>
-    public IReadOnlyList<DocumentSignature> SetRoute(IReadOnlyList<Guid> signerIds, SigningMode mode)
+    public IReadOnlyList<DocumentSignature> SetRoute(IReadOnlyList<Guid> signerIds, SigningMode mode, DateTimeOffset moment)
     {
         ArgumentNullException.ThrowIfNull(signerIds);
         EnsureEditable();
@@ -277,8 +279,15 @@ public sealed class Document : AuditableEntity
         if (!unchanged)
         {
             _signers.Clear();
-            _signers.AddRange(distinct.Select((userId, index) => new DocumentSigner(Id, userId, index + 1)));
+            _signers.AddRange(distinct.Select((userId, index) => new DocumentSigner(Id, userId, index + 1, moment)));
             SigningMode = mode;
+        }
+        else
+        {
+            foreach (var signer in _signers)
+            {
+                signer.Admit(moment);
+            }
         }
 
         var removed = _signatures.Where(s => !distinct.Contains(s.UserId)).ToList();

@@ -20,11 +20,13 @@ public sealed class DocumentSigner : Entity
     /// <param name="documentId">The document identifier.</param>
     /// <param name="userId">The signer's user identifier.</param>
     /// <param name="order">The 1-based position in the route.</param>
-    internal DocumentSigner(Guid documentId, Guid userId, int order)
+    /// <param name="admittedAt">When the author put the signer on the route.</param>
+    internal DocumentSigner(Guid documentId, Guid userId, int order, DateTimeOffset admittedAt)
     {
         DocumentId = documentId;
         UserId = userId;
         Order = order;
+        AdmittedAt = admittedAt;
     }
 
     /// <summary>
@@ -55,6 +57,14 @@ public sealed class DocumentSigner : Entity
     public int Order { get; private set; }
 
     /// <summary>
+    /// Gets when the author last put the signer on the route (saving the route again confirms it). A person who no
+    /// longer works in the organization sees the document as a guest only when this is later than their departure
+    /// (<see cref="Member.LeftAt"/>): what they were put on as a member, or as a guest before they were hired, stays
+    /// behind when they leave (review R2-T01).
+    /// </summary>
+    public DateTimeOffset AdmittedAt { get; private set; }
+
+    /// <summary>
     /// Gets the decision state.
     /// </summary>
     public SignerStatus Status { get; private set; }
@@ -69,6 +79,12 @@ public sealed class DocumentSigner : Entity
     /// </summary>
     [AuditMask]
     public string? Comment { get; private set; }
+
+    /// <summary>
+    /// Records that the author put the signer on the route again.
+    /// </summary>
+    /// <param name="moment">When.</param>
+    internal void Admit(DateTimeOffset moment) => AdmittedAt = moment;
 
     /// <summary>
     /// Marks the step as signed.

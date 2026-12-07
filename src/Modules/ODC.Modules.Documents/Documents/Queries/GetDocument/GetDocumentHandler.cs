@@ -55,18 +55,18 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
         // Opening the document answers the notifications about it.
         domainEvents.Raise(new ItemSeen(me, id));
 
-        var isAuthor = document.AuthorId == me;
-        var canManage = currentUser.Has(Permissions.Documents.Manage);
+        var isAuthor = document.AuthorId == me && currentUser.Has(Permissions.Documents.Create);
+        var canManage = desk.MayManage(document);
         var awaitingMe = document.IsAwaitingSignatureFrom(me) && currentUser.Has(Permissions.Documents.Sign);
         var hasSignatures = document.Signatures.Count > 0;
         var actions = new DocumentActionsDto(
-            CanEdit: isAuthor && document.IsEditable && currentUser.Has(Permissions.Documents.Create),
+            CanEdit: isAuthor && document.IsEditable,
             CanSubmit: isAuthor && document.IsEditable && document.Signers.Count > 0,
             CanWithdraw: isAuthor && document.Status == DocumentStatus.InSigning && !hasSignatures,
             CanSign: awaitingMe,
             CanReject: awaitingMe,
-            CanArchive: (isAuthor || canManage) && document.CanBeArchived,
-            CanDelete: (isAuthor || canManage) && document.CanBeDeleted);
+            CanArchive: canManage && document.CanBeArchived,
+            CanDelete: canManage && document.CanBeDeleted);
 
         return new DocumentDetailsDto(
             document.Id,

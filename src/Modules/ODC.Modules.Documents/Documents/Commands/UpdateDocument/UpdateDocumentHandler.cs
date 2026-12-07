@@ -107,7 +107,7 @@ internal sealed class UpdateDocumentHandler(
             // Signatures that stop counting are kept as annulled with the file they were made on.
             var now = timeProvider.GetUtcNow();
             document.UpdateDetails(command.Title, command.Description, command.Kind, command.OrganizationUnitId);
-            var offRoute = document.SetRoute(signerIds, command.SigningMode);
+            var offRoute = document.SetRoute(signerIds, command.SigningMode, now);
             document.Annul(offRoute, previousFile, AnnulmentReason.RouteChanged, now);
             removed.AddRange(offRoute);
             if (newFile is not null)

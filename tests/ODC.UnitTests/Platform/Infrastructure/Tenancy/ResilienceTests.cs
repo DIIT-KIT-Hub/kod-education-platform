@@ -228,15 +228,72 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
         await master.SaveChangesAsync(Token);
         var memberships = scope.ServiceProvider.GetRequiredService<Memberships>();
 
-        var (added, left) = await memberships.ReconcileAsync(organization.Id, [stays.Id, missing.Id], Token);
+        // The departure is announced while the membership still stands (review R5-T03).
+        var announced = new List<Guid>();
+        var (added, left) = await memberships.ReconcileAsync(
+            organization.Id,
+            [stays.Id, missing.Id],
+            async leaving =>
+            {
+                Assert.True(await master.Memberships.AsNoTracking().AnyAsync(m => m.UserId == gone.Id && m.OrganizationId == organization.Id, Token));
+                announced.AddRange(leaving);
+                return leaving;
+            },
+            Token);
 
         Assert.Equal(1, added);
-        Assert.Single(left);
+        Assert.Equal([gone.Id], left);
+        Assert.Equal([gone.Id], announced);
         Assert.Equal(
             new[] { stays.Id, missing.Id }.Order(),
             (await master.Memberships.AsNoTracking().Where(m => m.OrganizationId == organization.Id).Select(static m => m.UserId).ToListAsync(Token)).Order());
-        var again = await memberships.ReconcileAsync(organization.Id, [stays.Id, missing.Id], Token);
+        var again = await memberships.ReconcileAsync(organization.Id, [stays.Id, missing.Id], Everyone, Token);
         Assert.Equal((0, 0), (again.Added, again.Left.Count));
+    }
+
+    [Fact]
+    public async Task A_departure_that_could_not_be_announced_leaves_the_membership_for_the_next_start()
+    {
+        var organization = Ready("ORG");
+        await using var world = await WorldAsync(organization);
+        await using var scope = world.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var (gone, back) = (new User("gone@odc.test", "Б", "Б", null), new User("back@odc.test", "В", "В", null));
+        master.Users.AddRange(gone, back);
+        master.Memberships.AddRange(new Membership(gone.Id, organization.Id, Now), new Membership(back.Id, organization.Id, Now));
+        await master.SaveChangesAsync(Token);
+        var memberships = scope.ServiceProvider.GetRequiredService<Memberships>();
+
+        // The organization's database refused the announcement: nothing ended, so nothing is lost.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => memberships.ReconcileAsync(organization.Id, [], static _ => throw new InvalidOperationException("down"), Token));
+        Assert.Equal(2, await master.Memberships.CountAsync(m => m.OrganizationId == organization.Id, Token));
+
+        // A person given a position back meanwhile is not announced, and keeps the membership.
+        var (_, left) = await memberships.ReconcileAsync(organization.Id, [], leaving => Task.FromResult<IReadOnlyCollection<Guid>>([.. leaving.Where(id => id == gone.Id)]), Token);
+        Assert.Equal([gone.Id], left);
+        Assert.Equal([back.Id], await master.Memberships.Where(m => m.OrganizationId == organization.Id).Select(static m => m.UserId).ToListAsync(Token));
+    }
+
+    [Fact]
+    public async Task Leaving_an_organization_takes_away_the_admission_it_granted()
+    {
+        var organization = Ready("ORG");
+        await using var world = await WorldAsync(organization);
+        await using var scope = world.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var hired = new User("hired@odc.test", "Г", "Г", null);
+        master.Users.Add(hired);
+
+        // A guest signer first, then hired: the admission of the guest's time must not outlive the job (review R2-T01).
+        master.Participations.Add(new Participation(hired.Id, organization.Id, Now, admitted: true));
+        master.Memberships.Add(new Membership(hired.Id, organization.Id, Now));
+        await master.SaveChangesAsync(Token);
+        var memberships = scope.ServiceProvider.GetRequiredService<Memberships>();
+
+        Assert.Equal([hired.Id], await memberships.SyncAsync(organization.Id, [(hired.Id, false)], Token));
+
+        Assert.Empty(await memberships.GetAdmissionsAsync(hired.Id, Token));
+        Assert.False((await master.Participations.AsNoTracking().SingleAsync(p => p.UserId == hired.Id, Token)).Admitted);
     }
 
     [Fact]
@@ -318,6 +375,13 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
         Assert.False(done);
         Assert.False(ran);
     }
+
+    /// <summary>
+    /// Announces every departure it is given (the organization's database took them all).
+    /// </summary>
+    /// <param name="leaving">The people leaving.</param>
+    /// <returns>All of them.</returns>
+    private static Task<IReadOnlyCollection<Guid>> Everyone(IReadOnlyCollection<Guid> leaving) => Task.FromResult(leaving);
 
     /// <summary>
     /// An active organization with the latest schema.

@@ -5,6 +5,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
+using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Signing.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
@@ -48,13 +49,14 @@ internal sealed class GetDashboardHandler(
                     var documents = services.GetRequiredService<IRequestHandler<ListDocumentsQuery, Result<PagedResult<DocumentListItemDto>>>>();
                     var page = await documents.HandleAsync(new ListDocumentsQuery { Scope = DocumentScope.AwaitingMe, PageSize = 5 }, cancellationToken);
                     var db = services.GetRequiredService<OrganizationDbContext>();
-                    var mine = db.Documents.AsNoTracking().Where(d => d.AuthorId == me);
+                    var visible = await services.GetRequiredService<DocumentVisibility>().FilterVisibleAsync(db.Documents.AsNoTracking(), cancellationToken);
+                    var mine = visible.Where(d => d.AuthorId == me);
                     return new DashboardFigures(
                         page.IsSuccess ? page.Value.Items : [],
                         page.IsSuccess ? page.Value.TotalCount : 0,
                         await mine.CountAsync(static d => d.Status == DocumentStatus.Draft, cancellationToken),
                         await mine.CountAsync(static d => d.Status == DocumentStatus.InSigning, cancellationToken),
-                        await db.Documents.AsNoTracking()
+                        await visible
                             .CountAsync(d => d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Signed && s.DecidedAt >= monthStart), cancellationToken),
                         await db.SignedFiles.AsNoTracking().CountAsync(f => f.OwnerId == me && f.CreatedAt >= monthStart, cancellationToken));
                 },

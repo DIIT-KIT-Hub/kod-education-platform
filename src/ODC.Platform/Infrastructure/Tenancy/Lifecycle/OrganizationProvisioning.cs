@@ -237,12 +237,7 @@ public sealed class OrganizationProvisioning(
         }
 
         // A restored backup may hold other positions than the memberships say.
-        var positioned = await scopes.RunAsync(organization, services => services.GetRequiredService<OrganizationDbContext>().StaffPositions
-            .Select(static p => p.UserId)
-            .Distinct()
-            .ToListAsync(cancellationToken));
-        var (_, left) = await memberships.ReconcileAsync(id, positioned, cancellationToken);
-        await Departures.AnnounceAsync(scopes, organization, left, timeProvider, cancellationToken);
+        await Departures.ReconcileAsync(scopes, memberships, organization, timeProvider, cancellationToken);
 
         // Profiles changed while it was suspended were not copied there.
         var people = await master.Memberships.Where(m => m.OrganizationId == id).Select(static m => m.UserId)

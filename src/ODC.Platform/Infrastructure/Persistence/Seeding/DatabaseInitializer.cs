@@ -528,17 +528,11 @@ public sealed partial class DatabaseInitializer(
             return;
         }
 
-        var positioned = await scopes.RunAsync(organization, services => services.GetRequiredService<OrganizationDbContext>().StaffPositions
-            .Select(static p => p.UserId)
-            .Distinct()
-            .ToListAsync(cancellationToken));
-        var (added, left) = await scope.ServiceProvider.GetRequiredService<Memberships>().ReconcileAsync(id, positioned, cancellationToken);
-        if (added + left.Count > 0)
+        var (added, left) = await Departures.ReconcileAsync(scopes, scope.ServiceProvider.GetRequiredService<Memberships>(), organization, timeProvider, cancellationToken);
+        if (added + left > 0)
         {
-            LogMembershipsRepaired(logger, organization.Code, added, left.Count);
+            LogMembershipsRepaired(logger, organization.Code, added, left);
         }
-
-        await Departures.AnnounceAsync(scopes, organization, left, timeProvider, cancellationToken);
 
         var (gone, withdrawn) = await scope.ServiceProvider.GetRequiredService<Memberships>().SettleParticipationsAsync(
             id,

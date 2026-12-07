@@ -162,6 +162,20 @@ internal sealed class DocumentService(
     }
 
     /// <summary>
+    /// Whether the current user may archive or delete a document they see: its author while they may author documents
+    /// here (<c>documents.create</c>), or anyone with <c>documents.manage</c>. Both are powers of people who work in the
+    /// organization: a former member who came back as a guest touches none of their old documents (review R2-T01).
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <returns>Whether they may.</returns>
+    public bool MayManage(Document document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return currentUser.Has(Permissions.Documents.Manage)
+            || (document.AuthorId == currentUser.Id && currentUser.Has(Permissions.Documents.Create));
+    }
+
+    /// <summary>
     /// Loads a document as its author, applies a state transition and saves it.
     /// </summary>
     /// <param name="id">The document identifier.</param>
@@ -187,7 +201,7 @@ internal sealed class DocumentService(
             return NotFound();
         }
 
-        if (document.AuthorId != me)
+        if (document.AuthorId != me || !currentUser.Has(Permissions.Documents.Create))
         {
             return Error.Forbidden(Texts.T("Цю дію може виконати лише автор документа."));
         }

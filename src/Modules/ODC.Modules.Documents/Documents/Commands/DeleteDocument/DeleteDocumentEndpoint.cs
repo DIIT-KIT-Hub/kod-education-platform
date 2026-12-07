@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
+using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.Documents.Commands.DeleteDocument;
@@ -12,7 +13,8 @@ namespace ODC.Modules.Documents.Documents.Commands.DeleteDocument;
 internal sealed class DeleteDocumentEndpoint : IEndpoint
 {
     /// <inheritdoc />
-    public void Map(IEndpointRouteBuilder api) => DocumentService.MapDocuments(api).MapDelete("{id:guid}", HandleAsync);
+    public void Map(IEndpointRouteBuilder api) => DocumentService.MapDocuments(api).MapDelete("{id:guid}", HandleAsync)
+        .RequirePermission(Permissions.Documents.Create, Permissions.Documents.Manage);
 
     /// <summary>
     /// Deletes a document without signatures.

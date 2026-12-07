@@ -38,6 +38,7 @@ namespace ODC.Modules.People.Users.Services;
 /// <param name="outbox">The e-mail outbox.</param>
 /// <param name="emailOptions">The e-mail settings (site address for the links).</param>
 /// <param name="domainEvents">The domain events of the request (a person who left the organization).</param>
+/// <param name="timeProvider">The clock (when a person left the organization).</param>
 internal sealed class UserDirectory(
     MasterDbContext db,
     OrganizationDbContext organization,
@@ -51,7 +52,8 @@ internal sealed class UserDirectory(
     IAcrossOrganizations across,
     IEmailOutbox outbox,
     IOptions<EmailOptions> emailOptions,
-    DomainEvents domainEvents)
+    DomainEvents domainEvents,
+    TimeProvider timeProvider)
 {
     /// <summary>
     /// The error shown when a position is placed outside the organizations the current user manages.
@@ -471,6 +473,12 @@ internal sealed class UserDirectory(
         var leaving = await memberships.GetMembersAmongAsync(here, [.. people.Where(id => !placed.Contains(id))], cancellationToken);
         if (leaving.Count > 0)
         {
+            var now = timeProvider.GetUtcNow();
+            foreach (var member in organization.ChangeTracker.Entries<Member>().Select(static e => e.Entity).Where(m => leaving.Contains(m.Id)))
+            {
+                member.Leave(now);
+            }
+
             foreach (var left in leaving)
             {
                 domainEvents.Raise(new LeftOrganization(left));
