@@ -372,6 +372,45 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         Assert.Contains(fundAfter, (await admin.GetAsync<JsonElement>("/o/FUND/api/v1/organization-units")).GetRawText(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task An_organization_whose_database_is_gone_resumes_only_after_a_restore()
+    {
+        app.RequireServer();
+        Required.SkipWhen(app.PostgresTools is null, "pg_dump and pg_restore were not found: set ODC_TEST_PG_TOOLS.");
+        using var admin = await app.Accounts.AdminAsync();
+        var (id, code) = await CreateOrganizationAsync(admin);
+        var kept = $"{code}-K";
+        await AddUnitAsync(admin, code, id, kept);
+
+        var registry = app.Services.GetRequiredService<OrganizationRegistry>();
+        registry.Invalidate();
+        var backups = app.Services.GetRequiredService<OrganizationBackups>();
+        var folder = await backups.BackupAsync((await registry.FindAsync(id, TestContext.Current.CancellationToken))!, TestContext.Current.CancellationToken);
+        await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/suspend", null));
+        registry.Invalidate();
+        var organization = (await registry.FindAsync(id, TestContext.Current.CancellationToken))!;
+
+        // The database is lost (a disk, an operator's mistake).
+        NpgsqlConnection.ClearAllPools();
+        await using (var connection = new NpgsqlConnection(app.AdministrationConnectionString))
+        {
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            await using var drop = new NpgsqlCommand($"DROP DATABASE \"{organization.DatabaseName}\" WITH (FORCE)", connection);
+            await drop.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        // Resuming it now would serve nothing: it is refused and the organization stays suspended.
+        using (var refused = await admin.PostAsync($"/api/v1/organizations/{id}/resume", null))
+        {
+            Assert.Equal("organization_database_missing", await ApiClient.ProblemCodeAsync(refused));
+        }
+
+        // The backup is restored where there is no database to put aside, and the resumed organization serves at once.
+        await backups.RestoreAsync(organization, folder, TestContext.Current.CancellationToken);
+        await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/resume", null));
+        Assert.Contains(kept, (await admin.GetAsync<JsonElement>($"/o/{code}/api/v1/organization-units")).GetRawText(), StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// Creates a top-level organization through the structure form (a database of its own).
     /// </summary>

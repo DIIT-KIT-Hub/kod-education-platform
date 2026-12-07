@@ -300,8 +300,11 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   renamed when whole; `backup --all` goes on after a failure and exits 1. A restore (`OperatorCommands` and
   `RestoreAsync`) only into a suspended organization: the whole backup is read first (`VerifyAsync`: every encrypted
   chunk, every zip entry, safe names), restored into `<database>_rst` and migrated, the files into a sibling folder; only
-  then do both replace the old ones (`ReplaceDatabaseAsync`: renamed aside, then dropped). Resuming reloads the Npgsql
-  types (the extension types get new identifiers — other servers restart) and reconciles the memberships.
+  then do both replace the old ones (`ReplaceDatabaseAsync`: renamed aside, then dropped; a database that is gone is
+  simply replaced). Resuming refuses an organization whose database is gone (400 `organization_database_missing`),
+  repairs the roles and privileges, migrates, clears `OrganizationSchema.Failed` (`Prepared`: it serves again without a
+  restart), reloads the Npgsql types (the extension types get new identifiers — other servers restart) and reconciles
+  the memberships.
 - **The server's own work** in an organization: `OrganizationScopes.RunAsync(organization, work)` (a scope with the
   organization entered); seeding, `MemberCopies` and `AccountPermissions` use it. SignalR runs hub calls in scopes of
   their own: `OrganizationHubFilter` enters the organization of the connection's request, so hubs resolve handlers
@@ -626,8 +629,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   content, no drawing annotation, no cross-reference to an older definition or freeing an object; 400
   `signature_pdf_changed`), takes the certificate and the time from the signature (a verified RFC 3161
   signature time-stamp of a trusted authority first, else the signing-time attribute within ±10 minutes of the
-  submission and the receipt, else the receipt), and checks the certificate: signing key usage, qualified statements,
-  issued to the signer (CN or surname + given names), in force at the signing time. ECDSA/RSA with SHA-2 are verified
+  submission and the receipt and no further back than the signing turn (`SignatureChain.TurnDuration`: a browser's
+  clock moves a time without a stamp by minutes, not days; a ДСТУ time-stamp the IIT library verified is not read
+  yet), else the receipt), and checks the certificate: signing key usage, qualified statements,
+  issued to the signer (the taxpayer number of the account, `User.TaxNumber`, when an administrator entered it: the certificate's `TINUA-…` serialNumber or ДРФО attribute must equal it, `DocumentSignatureVerifier.TaxNumberOf`; otherwise the CN or surname + given names), in force at the signing time. ECDSA/RSA with SHA-2 are verified
   by .NET with the chain to the CA certificates of the trust list (`QualifiedCertificateTrust`: only CA certificates of
   the bundle are anchors, plus `Signing:AdditionalTrustAnchors`; OCSP/CRL when `Signing:CheckRevocation`); the
   national algorithms (ДСТУ 4145, ГОСТ 34.311, ДСТУ 7564) by the IIT native library on the server

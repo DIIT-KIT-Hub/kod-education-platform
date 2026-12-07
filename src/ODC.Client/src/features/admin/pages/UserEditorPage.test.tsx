@@ -83,6 +83,7 @@ describe("UserEditorPage — a new account", () => {
             firstName: "Олег",
             middleName: null,
             phoneNumber: null,
+            taxNumber: null,
             positions: [{ unitId: ids.department, roleId: ids.otherRole, title: "Завідувач", isPrimary: true }],
             grantedPermissions: [],
             deniedPermissions: [],
@@ -101,6 +102,30 @@ describe("UserEditorPage — a new account", () => {
         expect(screen.getByText("Вкажіть ім'я.")).toBeInTheDocument();
         expect(screen.getByText("Некоректна адреса.")).toBeInTheDocument();
         expect(created).toHaveLength(0);
+    });
+
+    it("takes a taxpayer number of ten digits only", async () => {
+        const created = mockApi("post", "/api/v1/users", { id: "u-new" });
+        const page = renderNew();
+
+        await page.user.type(await screen.findByRole("textbox", { name: /Прізвище/ }), "Бондар");
+        await page.user.type(screen.getByRole("textbox", { name: /Ім'я/ }), "Олег");
+        await page.user.type(screen.getByRole("textbox", { name: /Електронна пошта/ }), "oleg@odc.local");
+        const taxNumber = screen.getByRole("textbox", { name: /РНОКПП/ });
+        await page.user.type(taxNumber, "12345");
+        await page.user.click(screen.getByRole("button", { name: "Додати посаду" }));
+        await choose(page.user, screen.getByRole("combobox", { name: "Підрозділ" }), /Кафедра права/);
+        await choose(page.user, screen.getByRole("combobox", { name: "Роль" }), "Керівник");
+        await page.user.click(screen.getByRole("button", { name: "Створити обліковий запис" }));
+
+        expect(await screen.findByText("РНОКПП має складатися з 10 цифр.")).toBeInTheDocument();
+        expect(created).toHaveLength(0);
+
+        await page.user.type(taxNumber, "67890");
+        await page.user.click(screen.getByRole("button", { name: "Створити обліковий запис" }));
+
+        expect(await navigatedTo()).toBe("/admin/users/u-new");
+        expect(created[0]?.body).toMatchObject({ taxNumber: "1234567890" });
     });
 
     it("refuses a position without a unit or role", async () => {

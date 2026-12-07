@@ -15,6 +15,9 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <param name="LastName">The signer's surname in the cabinet.</param>
 /// <param name="FirstName">The signer's first name in the cabinet.</param>
 /// <param name="MiddleName">The signer's patronymic in the cabinet.</param>
+/// <param name="TaxNumber">
+/// The signer's taxpayer number (РНОКПП) in the cabinet, when entered: the certificate must then carry the same one.
+/// </param>
 public sealed record SignatureEvidence(
     SignatureFormat Format,
     ReadOnlyMemory<byte> Document,
@@ -25,4 +28,5 @@ public sealed record SignatureEvidence(
     DateTimeOffset Now,
     string LastName,
     string FirstName,
-    string? MiddleName);
+    string? MiddleName,
+    string? TaxNumber = null);

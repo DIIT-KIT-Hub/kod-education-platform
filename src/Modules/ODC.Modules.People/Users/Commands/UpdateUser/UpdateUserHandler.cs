@@ -100,6 +100,7 @@ internal sealed class UpdateUserHandler(
                 entity.Email = email;
                 entity.UserName = email;
                 entity.UpdatePersonalData(command.LastName, command.FirstName, command.MiddleName, command.PhoneNumber);
+                entity.SetTaxNumber(command.TaxNumber);
                 if (currentUser.Has(Permissions.Roles.Manage))
                 {
                     member.SetPermissionOverrides(command.GrantedPermissions, command.DeniedPermissions);

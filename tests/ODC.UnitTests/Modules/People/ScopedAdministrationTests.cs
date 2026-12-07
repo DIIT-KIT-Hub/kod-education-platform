@@ -175,6 +175,23 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     }
 
     [Fact]
+    public async Task The_card_keeps_the_taxpayer_number_of_ten_digits()
+    {
+        var users = _world.As(_world.HrA);
+        var position = new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true);
+
+        Assert.True((await users.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = " 1234567890 " }))).IsSuccess);
+        Assert.Equal("1234567890", (await users.SendAsync(new GetUserQuery(_world.EmployeeA.Id))).Ok().TaxNumber);
+
+        var malformed = await users.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = "12345" }));
+        Assert.Equal(ErrorType.Validation, malformed.Failure());
+
+        // Only the administrator of the whole account changes it on an account shared with another organization.
+        var shared = await users.SendAsync(new UpdateUserCommand(_world.Shared.Id, Command(_world.Shared, position, new PositionInputDto(_world.BProj.Id, _world.Employee.Id, null, false)) with { TaxNumber = "1234567890" }));
+        Assert.Equal(ErrorType.Forbidden, shared.Failure());
+    }
+
+    [Fact]
     public async Task Shared_accounts_keep_their_foreign_positions_and_personal_data()
     {
         var users = _world.As(_world.HrA);

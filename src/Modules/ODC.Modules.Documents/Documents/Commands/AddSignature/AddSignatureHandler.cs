@@ -20,6 +20,7 @@ namespace ODC.Modules.Documents.Documents.Commands.AddSignature;
 /// Verifies the signature on the server, stores it and tells the next signers or the author.
 /// </summary>
 /// <param name="db">The database context.</param>
+/// <param name="master">The master database (the signer's taxpayer number).</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="verifier">Verifies the signature file against the document.</param>
@@ -27,6 +28,7 @@ namespace ODC.Modules.Documents.Documents.Commands.AddSignature;
 /// <param name="timeProvider">The clock.</param>
 internal sealed class AddSignatureHandler(
     OrganizationDbContext db,
+    MasterDbContext master,
     ICurrentUser currentUser,
     IFileStorage fileStorage,
     ISignatureVerifier verifier,
@@ -76,6 +78,8 @@ internal sealed class AddSignatureHandler(
             return DocumentService.CannotSign();
         }
 
+        var taxNumber = await master.Users.AsNoTracking().Where(u => u.Id == me).Select(static u => u.TaxNumber).FirstOrDefaultAsync(cancellationToken);
+
         // The new file must be the previous version plus exactly one signature (the chain rules themselves are
         // enforced by Document.AddSignature, again after any reload).
         ReadOnlyMemory<byte>? previous = null;
@@ -92,17 +96,27 @@ internal sealed class AddSignatureHandler(
         var signed = new byte[command.Signature.Length];
         await command.Signature.Content.ReadExactlyAsync(signed, cancellationToken);
         var now = timeProvider.GetUtcNow();
+
+        // A signature is made within the signing turn, so the time it names (the signer's clock, unless a trusted
+        // time-stamp gives it) may lie no further back than the turn, whatever the time since the submission (C1).
+        var earliest = now - SignatureChain.TurnDuration;
+        if (document.SubmittedAt is { } submitted && submitted > earliest)
+        {
+            earliest = submitted;
+        }
+
         var verified = verifier.Verify(new SignatureEvidence(
             command.Format,
             await ReadAsync(document.File.StorageKey, cancellationToken),
             signed,
             previous,
-            (document.SubmittedAt ?? now) - AllowedClockSkew,
+            earliest - AllowedClockSkew,
             now + AllowedClockSkew,
             now,
             signer.LastName,
             signer.FirstName,
-            signer.MiddleName));
+            signer.MiddleName,
+            taxNumber));
         if (!verified.IsSuccess)
         {
             return verified.Error;

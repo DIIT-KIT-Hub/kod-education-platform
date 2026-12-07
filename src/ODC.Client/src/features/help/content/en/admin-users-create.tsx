@@ -14,7 +14,12 @@ export function Content() {
                 </li>
                 <li>
                     Fill in “Personal details”: <Ui>Last name</Ui>, <Ui>First name</Ui> (required), <Ui>Middle name</Ui>, <Ui>Phone</Ui>,{" "}
-                    <Ui>Email (login)</Ui> (required, unique).
+                    <Ui>Taxpayer ID</Ui>, <Ui>Email (login)</Ui> (required, unique).
+                </li>
+                <li>
+                    The <Ui>Taxpayer ID</Ui> (RNOKPP, 10 digits) is optional, but we recommend entering it: the server then accepts this
+                    person's signature only with a key whose certificate carries the same number, so a namesake with another key cannot sign
+                    for them. Without it, the key's owner is matched by the full name.
                 </li>
                 <li>
                     Add at least one position (see “<Ref to="admin-users-edit">Personal details and positions</Ref>”) — without a position

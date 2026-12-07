@@ -22,6 +22,7 @@ Worker; the server verifies every signature it stores.
 | Signers' private keys and their passwords | a stolen key signs anything in the owner's name (legal effect) |
 | Documents, signatures, annulled signatures, the signing tool's kept files | integrity and confidentiality of an organization's records; non-repudiation |
 | Accounts: password hashes, authenticator keys, recovery codes, refresh token families | taking over an account |
+| Taxpayer numbers (РНОКПП) on the accounts | a personal identifier: kept only in the master database (not copied to the organizations), shown only on the account's administration page (`users.view` in its organizations), masked in the audit trail, never exported or logged; ties a signature to its owner |
 | One organization's data (people, documents, chats, audit trail) | must never be seen or changed from another organization |
 | Permissions and positions | privilege escalation |
 | Secrets: Data Protection keys, the JWT signing key, organization database passwords, file keys, SMTP | each opens the assets above |

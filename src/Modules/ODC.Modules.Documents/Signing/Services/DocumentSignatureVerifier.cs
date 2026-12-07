@@ -7,6 +7,7 @@ using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Signatures;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
@@ -52,6 +53,16 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// The X.520 serialNumber attribute that carries «TINUA-…» / «EDRPOU…» identifiers in Ukrainian certificates.
     /// </summary>
     private const string SerialNumberOid = "2.5.4.5";
+
+    /// <summary>
+    /// The subject directory attributes extension (RFC 5280), where older Ukrainian certificates keep the ДРФО code.
+    /// </summary>
+    private const string SubjectDirectoryAttributesOid = "2.5.29.9";
+
+    /// <summary>
+    /// The ДРФО code (the taxpayer number, РНОКПП) among the subject directory attributes (ДСТУ 4145 profile).
+    /// </summary>
+    private const string DrfoOid = "1.2.804.2.1.1.1.11.1.4.1.1";
 
     /// <summary>
     /// The XML-DSig namespace.
@@ -120,6 +131,55 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     {
         var owner = Normalize(certificateName);
         return owner.Length > 0 && (owner == Normalize($"{lastName} {firstName} {middleName}") || owner == Normalize($"{lastName} {firstName}"));
+    }
+
+    /// <summary>
+    /// Reads the taxpayer number (РНОКПП) a certificate carries: the subject's serialNumber «TINUA-…» (or ten digits
+    /// alone), else the ДРФО code of the subject directory attributes.
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <returns>The number, or <see langword="null"/>.</returns>
+    internal static string? TaxNumberOf(X509Certificate2 certificate)
+    {
+        if (Attribute(certificate.SubjectName, SerialNumberOid)?.Trim() is { } serial)
+        {
+            var digits = serial.StartsWith("TINUA-", StringComparison.OrdinalIgnoreCase) ? serial[6..] : serial;
+            if (TaxNumber.IsValid(digits))
+            {
+                return digits;
+            }
+        }
+
+        if (certificate.Extensions[SubjectDirectoryAttributesOid] is not { } extension)
+        {
+            return null;
+        }
+
+        try
+        {
+            var attributes = new AsnReader(extension.RawData, AsnEncodingRules.BER).ReadSequence();
+            while (attributes.HasData)
+            {
+                var attribute = attributes.ReadSequence();
+                var type = attribute.ReadObjectIdentifier();
+                var values = attribute.ReadSetOf();
+                if (type == DrfoOid && values.HasData && values.ReadCharacterString(values.PeekTag().TagValue switch
+                    {
+                        (int)UniversalTagNumber.UTF8String => UniversalTagNumber.UTF8String,
+                        (int)UniversalTagNumber.IA5String => UniversalTagNumber.IA5String,
+                        _ => UniversalTagNumber.PrintableString,
+                    }).Trim() is var drfo && TaxNumber.IsValid(drfo))
+                {
+                    return drfo;
+                }
+            }
+        }
+        catch (AsnContentException)
+        {
+            return null;
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -835,13 +895,25 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return unqualified;
         }
 
+        // The taxpayer number identifies the owner when the account has one (a namesake's certificate carries another);
+        // otherwise the name must match (review C1).
         var described = Describe(certificate);
-        var surname = Attribute(certificate.SubjectName, "2.5.4.4");
-        var given = Attribute(certificate.SubjectName, "2.5.4.42");
-        if (!BelongsTo(described.SubjectFullName ?? string.Empty, evidence.LastName, evidence.FirstName, evidence.MiddleName)
-            && !BelongsTo($"{surname} {given}", evidence.LastName, evidence.FirstName, evidence.MiddleName))
+        if (evidence.TaxNumber is { } taxNumber)
         {
-            return Refused("certificate_other_person", Texts.T("Сертифікат ключа видано іншій особі: підпишіть власним ключем."));
+            if (!string.Equals(TaxNumberOf(certificate), taxNumber, StringComparison.Ordinal))
+            {
+                return Refused("certificate_other_person", Texts.T("Сертифікат ключа видано іншій особі: РНОКПП у сертифікаті не збігається з указаним у картці працівника."));
+            }
+        }
+        else
+        {
+            var surname = Attribute(certificate.SubjectName, "2.5.4.4");
+            var given = Attribute(certificate.SubjectName, "2.5.4.42");
+            if (!BelongsTo(described.SubjectFullName ?? string.Empty, evidence.LastName, evidence.FirstName, evidence.MiddleName)
+                && !BelongsTo($"{surname} {given}", evidence.LastName, evidence.FirstName, evidence.MiddleName))
+            {
+                return Refused("certificate_other_person", Texts.T("Сертифікат ключа видано іншій особі: підпишіть власним ключем."));
+            }
         }
 
         // A verified time-stamp of a trusted authority is the best evidence of the time; then the time the signer's

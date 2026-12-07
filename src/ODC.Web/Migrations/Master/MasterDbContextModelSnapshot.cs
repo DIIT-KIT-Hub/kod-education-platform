@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206203701_ActivationPause";
+    public override string LastMigrationId => "20261207072304_TaxNumber";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1164,6 +1164,11 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("SecurityStamp")
                     .HasColumnType("text")
                     .HasColumnName("security_stamp");
+
+                b.Property<string>("TaxNumber")
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("tax_number");
 
                 b.Property<bool>("TwoFactorEnabled")
                     .HasColumnType("boolean")

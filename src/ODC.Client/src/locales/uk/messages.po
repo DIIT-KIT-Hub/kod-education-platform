@@ -5204,9 +5204,14 @@ msgstr "Рівень підпису"
 msgid "Рівні"
 msgstr "Рівні"
 
+#: src/features/admin/pages/UserEditorPage.tsx
 #: src/shared/signing/KeyPanel.tsx
 msgid "РНОКПП"
 msgstr "РНОКПП"
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "РНОКПП має складатися з 10 цифр."
+msgstr "РНОКПП має складатися з 10 цифр."
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Розблокувати"
@@ -6398,6 +6403,10 @@ msgstr "Як працює електронний підпис у КОД"
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Як рівень називається у Вашій організації: «Департамент», «Кафедра», «Відділення», «Цех»…"
 msgstr "Як рівень називається у Вашій організації: «Департамент», «Кафедра», «Відділення», «Цех»…"
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Якщо вказано, людина підписує лише ключем, у сертифікаті якого той самий РНОКПП."
+msgstr "Якщо вказано, людина підписує лише ключем, у сертифікаті якого той самий РНОКПП."
 
 #: src/app/pages/RouteError.tsx
 msgid "Якщо доступ потрібен для роботи, зверніться до керівника підрозділу або системного адміністратора."

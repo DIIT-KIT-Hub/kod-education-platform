@@ -205,6 +205,7 @@ export function makeUserDetails(overrides: Partial<Schemas["UserDetailsDto"]> = 
         middleName: "Андріївна",
         fullName: "Коваленко Марія Андріївна",
         phoneNumber: "+380501234567",
+        taxNumber: null,
         isActive: true,
         twoFactorEnabled: true,
         awaitsActivation: false,

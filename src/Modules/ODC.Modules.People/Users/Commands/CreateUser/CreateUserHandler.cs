@@ -70,6 +70,7 @@ internal sealed class CreateUserHandler(
         {
             var user = new User(email, command.LastName, command.FirstName, command.MiddleName);
             user.UpdatePersonalData(command.LastName, command.FirstName, command.MiddleName, command.PhoneNumber);
+            user.SetTaxNumber(command.TaxNumber);
             var positions = command.Positions.Select(static p => (p.UnitId, p.RoleId, p.Title, p.IsPrimary)).ToList();
             var adjustsPermissions = currentUser.Has(Permissions.Roles.Manage);
 

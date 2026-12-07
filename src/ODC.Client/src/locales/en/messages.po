@@ -5204,9 +5204,14 @@ msgstr "Signature level"
 msgid "Рівні"
 msgstr "Levels"
 
+#: src/features/admin/pages/UserEditorPage.tsx
 #: src/shared/signing/KeyPanel.tsx
 msgid "РНОКПП"
 msgstr "Taxpayer ID"
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "РНОКПП має складатися з 10 цифр."
+msgstr "The taxpayer ID must consist of 10 digits."
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Розблокувати"
@@ -6398,6 +6403,10 @@ msgstr "How electronic signatures work in ODC"
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Як рівень називається у Вашій організації: «Департамент», «Кафедра», «Відділення», «Цех»…"
 msgstr "What the level is called in your organization: “Department”, “Faculty”, “Ward”, “Workshop”…"
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Якщо вказано, людина підписує лише ключем, у сертифікаті якого той самий РНОКПП."
+msgstr "When entered, the person signs only with a key whose certificate carries the same taxpayer ID."
 
 #: src/app/pages/RouteError.tsx
 msgid "Якщо доступ потрібен для роботи, зверніться до керівника підрозділу або системного адміністратора."

@@ -63,6 +63,7 @@ internal sealed class GetUserHandler(
             user.MiddleName,
             user.FullName,
             user.PhoneNumber,
+            user.TaxNumber,
             user.IsActive,
             user.TwoFactorEnabled,
             user.AwaitsActivation,

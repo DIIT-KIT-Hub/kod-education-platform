@@ -180,6 +180,10 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
             .max(64),
         middleName: z.string().trim().max(64),
         phoneNumber: z.string().trim().max(32),
+        taxNumber: z
+            .string()
+            .trim()
+            .regex(/^(\d{10})?$/, t`РНОКПП має складатися з 10 цифр.`),
         email: z
             .string()
             .trim()
@@ -195,6 +199,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
             firstName: existing?.firstName ?? "",
             middleName: existing?.middleName ?? "",
             phoneNumber: existing?.phoneNumber ?? "",
+            taxNumber: existing?.taxNumber ?? "",
             email: existing?.email ?? "",
         },
     });
@@ -273,6 +278,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
             firstName: values.firstName,
             middleName: values.middleName || null,
             phoneNumber: values.phoneNumber || null,
+            taxNumber: values.taxNumber || null,
             positions: positions.map((position) => ({
                 unitId: position.unitId,
                 roleId: position.roleId,
@@ -452,6 +458,23 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                 <Field label={t`Телефон`}>
                                     {(ids) => (
                                         <TextInput {...ids} {...register("phoneNumber")} type="tel" maxLength={32} placeholder="+380…" />
+                                    )}
+                                </Field>
+                                <Field
+                                    label={t`РНОКПП`}
+                                    hint={t`Якщо вказано, людина підписує лише ключем, у сертифікаті якого той самий РНОКПП.`}
+                                    error={formState.errors.taxNumber?.message}
+                                    className={styles.full}
+                                >
+                                    {(ids) => (
+                                        <TextInput
+                                            {...ids}
+                                            {...register("taxNumber")}
+                                            inputMode="numeric"
+                                            autoComplete="off"
+                                            maxLength={10}
+                                            placeholder="1234567890"
+                                        />
                                     )}
                                 </Field>
                                 <Field

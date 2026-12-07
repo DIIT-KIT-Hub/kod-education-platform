@@ -49,15 +49,20 @@ internal sealed class TestAuthority : IDisposable
     /// </summary>
     /// <param name="surname">The surname.</param>
     /// <param name="givenNames">The given names.</param>
+    /// <param name="taxNumber">The taxpayer number written as «TINUA-…», or <see langword="null"/> for none.</param>
     /// <returns>The name.</returns>
-    public static X500DistinguishedName Person(string surname, string givenNames)
+    public static X500DistinguishedName Person(string surname, string givenNames, string? taxNumber = "1234567890")
     {
         var name = new X500DistinguishedNameBuilder();
         name.AddOrganizationName("Тестова організація");
         name.Add("2.5.4.4", surname, UniversalTagNumber.UTF8String);
         name.Add("2.5.4.42", givenNames, UniversalTagNumber.UTF8String);
         name.AddCommonName($"{surname} {givenNames}");
-        name.Add("2.5.4.5", "TINUA-1234567890", UniversalTagNumber.PrintableString);
+        if (taxNumber is not null)
+        {
+            name.Add("2.5.4.5", $"TINUA-{taxNumber}", UniversalTagNumber.PrintableString);
+        }
+
         return name.Build();
     }
 

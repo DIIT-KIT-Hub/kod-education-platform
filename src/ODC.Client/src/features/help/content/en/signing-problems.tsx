@@ -80,6 +80,16 @@ export function Content() {
                         </td>
                     </tr>
                     <tr>
+                        <td>
+                            The key certificate was issued to another person: the taxpayer ID in the certificate does not match the one on
+                            the employee's card.
+                        </td>
+                        <td>
+                            Your card has a taxpayer ID, and the server accepts only a key with the same one. Choose your own key; if the
+                            number on your card is wrong, contact the administrator.
+                        </td>
+                    </tr>
+                    <tr>
                         <td>The certificate was not issued by a qualified trust service provider of the trust list.</td>
                         <td>Sign with a qualified key (QES) of a listed provider.</td>
                     </tr>

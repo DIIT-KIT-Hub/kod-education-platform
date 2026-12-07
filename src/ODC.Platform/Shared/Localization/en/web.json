@@ -99,5 +99,6 @@
   "На сервері вже є база даних або ролі «{0}». Нова організація не займає їх: оберіть інший код або приберіть їх.": "The server already has a database or roles “{0}”. A new organization does not take them over: choose another code or remove them.",
   "Такий запис щойно додав інший запит. Оновіть сторінку та перевірте.": "Another request has just added such a record. Refresh the page and check.",
   "Сторінка надто далеко: звузьте список пошуком або фільтрами.": "The page is too far: narrow the list with the search or filters.",
-  "Облікові записи щойно змінилися: імпортуйте файл ще раз.": "The accounts have just changed: import the file again."
+  "Облікові записи щойно змінилися: імпортуйте файл ще раз.": "The accounts have just changed: import the file again.",
+  "Сертифікат ключа видано іншій особі: РНОКПП у сертифікаті не збігається з указаним у картці працівника.": "The key certificate was issued to another person: the taxpayer ID in the certificate does not match the one on the employee's card."
 }

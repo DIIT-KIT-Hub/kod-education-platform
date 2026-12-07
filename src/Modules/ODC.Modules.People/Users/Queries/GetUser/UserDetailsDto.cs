@@ -10,6 +10,7 @@ namespace ODC.Modules.People.Users.Queries.GetUser;
 /// <param name="MiddleName">The patronymic.</param>
 /// <param name="FullName">The full name.</param>
 /// <param name="PhoneNumber">The phone number.</param>
+/// <param name="TaxNumber">The registration number of the taxpayer's account card (РНОКПП), when entered.</param>
 /// <param name="IsActive">Whether the account is active.</param>
 /// <param name="TwoFactorEnabled">Whether the authenticator is enrolled.</param>
 /// <param name="AwaitsActivation">Whether the account waits for its owner to activate it (no password yet).</param>
@@ -32,6 +33,7 @@ public sealed record UserDetailsDto(
     string? MiddleName,
     string FullName,
     string? PhoneNumber,
+    string? TaxNumber,
     bool IsActive,
     bool TwoFactorEnabled,
     bool AwaitsActivation,

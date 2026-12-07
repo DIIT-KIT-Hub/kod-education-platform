@@ -7660,6 +7660,8 @@ export interface components {
             fullName: string;
             /** @description The phone number. */
             phoneNumber: null | string;
+            /** @description The registration number of the taxpayer's account card (РНОКПП), when entered. */
+            taxNumber: null | string;
             /** @description Whether the account is active. */
             isActive: boolean;
             /** @description Whether the authenticator is enrolled. */
@@ -7716,6 +7718,8 @@ export interface components {
             grantedPermissions: string[];
             /** @description Individually denied permissions (applied only for role administrators). */
             deniedPermissions: string[];
+            /** @description The registration number of the taxpayer's account card (РНОКПП, ten digits): once entered, the person signs only with a certificate that carries it. Empty removes it. */
+            taxNumber?: null | string;
         };
         /** @description The identifier of a created user. */
         UserIdResponseDto: {

@@ -116,6 +116,14 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     /// </summary>
     public DateTimeOffset? ActivationPausedUntil { get; private set; }
 
+    /// <summary>
+    /// Gets the registration number of the taxpayer's account card (РНОКПП), when an administrator entered it: a
+    /// signature is then accepted only with a certificate that carries the same number (<see cref="Users.TaxNumber"/>).
+    /// Personal data, so the audit records only that it changed.
+    /// </summary>
+    [AuditMask]
+    public string? TaxNumber { get; private set; }
+
     /// <inheritdoc />
     public DateTimeOffset CreatedAt { get; set; }
 
@@ -136,6 +144,12 @@ public sealed class User : IdentityUser<Guid>, IAuditable
         MiddleName = Guard.OptionalText(middleName, NamePartMaxLength, "По батькові");
         PhoneNumber = Guard.OptionalText(phoneNumber, 32, "Телефон");
     }
+
+    /// <summary>
+    /// Sets the registration number of the taxpayer's account card (РНОКПП); an empty value removes it.
+    /// </summary>
+    /// <param name="taxNumber">The number: ten digits.</param>
+    public void SetTaxNumber(string? taxNumber) => TaxNumber = Users.TaxNumber.Normalize(taxNumber);
 
     /// <summary>
     /// Activates or blocks the account.

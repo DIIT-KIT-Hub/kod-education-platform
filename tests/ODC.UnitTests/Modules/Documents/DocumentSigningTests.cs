@@ -236,6 +236,24 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
     }
 
     [Fact]
+    public async Task The_signing_time_lies_within_the_turn_and_the_number_on_the_card_goes_to_the_check()
+    {
+        var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);
+        var signer = World.World.Master.Users.Single(u => u.Id == World.SignerA.Id);
+        signer.SetTaxNumber("1234567890");
+        await World.World.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        // Days after the submission the time a signature names may still lie only within the signing turn.
+        World.Clock.Now += TimeSpan.FromDays(3);
+        (await SignAsync(World.SignerA, id)).Ok();
+
+        var evidence = World.Verifier.Last!;
+        Assert.Equal("1234567890", evidence.TaxNumber);
+        Assert.Equal(World.Clock.Now - SignatureChain.TurnDuration - TimeSpan.FromMinutes(10), evidence.NotBefore);
+        Assert.Equal(World.Clock.Now + TimeSpan.FromMinutes(10), evidence.NotAfter);
+    }
+
+    [Fact]
     public async Task The_certificate_and_the_signing_time_come_from_the_verified_signature()
     {
         var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);

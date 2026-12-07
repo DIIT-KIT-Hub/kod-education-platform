@@ -273,6 +273,7 @@ internal sealed class UserDirectory(
             && Same(user.FirstName, command.FirstName)
             && Same(user.MiddleName, command.MiddleName)
             && Same(user.PhoneNumber, command.PhoneNumber)
+            && Same(user.TaxNumber, command.TaxNumber)
             && (!currentUser.Has(Permissions.Roles.Manage)
                 || (Overrides(member, PermissionClaimTypes.Permission).SetEquals(command.GrantedPermissions)
                     && Overrides(member, PermissionClaimTypes.DeniedPermission).SetEquals(command.DeniedPermissions)));

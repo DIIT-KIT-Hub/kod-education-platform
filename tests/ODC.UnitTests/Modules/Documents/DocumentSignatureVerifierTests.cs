@@ -123,6 +123,50 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     }
 
     [Fact]
+    public void A_taxpayer_number_on_the_card_must_be_the_certificates()
+    {
+        using var namesake = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович", "2222222222"), Now.AddYears(-1), Now.AddYears(1));
+        using var without = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович", taxNumber: null), Now.AddYears(-1), Now.AddYears(1));
+        using var renamed = _authority.Issue(TestAuthority.Person("Коваленко", "Тарас Григорович"), Now.AddYears(-1), Now.AddYears(1));
+
+        // Without a number on the card the name decides, so a namesake passes the owner check; with one, it is refused.
+        Assert.True(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, namesake))).IsSuccess);
+        Assert.Equal("certificate_other_person", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, namesake), taxNumber: "1234567890"))));
+        Assert.Equal("certificate_other_person", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, without), taxNumber: "1234567890"))));
+        Assert.True(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, _signer), taxNumber: "1234567890")).IsSuccess);
+
+        // The number identifies the owner even when the name in the certificate is another one (a changed surname).
+        Assert.True(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, renamed), taxNumber: "1234567890")).IsSuccess);
+        Assert.Equal("certificate_other_person", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, renamed)))));
+    }
+
+    [Fact]
+    public void The_taxpayer_number_is_read_from_the_serial_number_or_the_drfo_attribute()
+    {
+        Assert.Equal("1234567890", DocumentSignatureVerifier.TaxNumberOf(_signer));
+
+        var attributes = new AsnWriter(AsnEncodingRules.DER);
+        using (attributes.PushSequence())
+        {
+            using (attributes.PushSequence())
+            {
+                attributes.WriteObjectIdentifier("1.2.804.2.1.1.1.11.1.4.1.1");
+                using (attributes.PushSetOf())
+                {
+                    attributes.WriteCharacterString(UniversalTagNumber.PrintableString, "3333333333");
+                }
+            }
+        }
+
+        using var older = _authority.Issue(
+            TestAuthority.Person("Шевченко", "Тарас Григорович", taxNumber: null), Now.AddYears(-1), Now.AddYears(1), extensions: new X509Extension("2.5.29.9", attributes.Encode(), false));
+        Assert.Equal("3333333333", DocumentSignatureVerifier.TaxNumberOf(older));
+
+        using var none = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович", taxNumber: null), Now.AddYears(-1), Now.AddYears(1));
+        Assert.Null(DocumentSignatureVerifier.TaxNumberOf(none));
+    }
+
+    [Fact]
     public void A_signing_time_before_the_document_or_in_the_future_is_refused()
     {
         Assert.Equal("signature_time", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, _signer, Now.AddDays(-2))))));
@@ -332,9 +376,10 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     /// <param name="signed">The signature file.</param>
     /// <param name="previous">The previous version.</param>
     /// <param name="document">The document (the default one when null).</param>
+    /// <param name="taxNumber">The taxpayer number on the signer's card, or none.</param>
     /// <returns>The evidence.</returns>
-    private static SignatureEvidence Evidence(SignatureFormat format, byte[] signed, byte[]? previous = null, byte[]? document = null)
-        => new(format, document ?? Document, signed, previous is null ? null : new ReadOnlyMemory<byte>?(previous), Now.AddDays(-1), Now.AddMinutes(10), Now, "Шевченко", "Тарас", "Григорович");
+    private static SignatureEvidence Evidence(SignatureFormat format, byte[] signed, byte[]? previous = null, byte[]? document = null, string? taxNumber = null)
+        => new(format, document ?? Document, signed, previous is null ? null : new ReadOnlyMemory<byte>?(previous), Now.AddDays(-1), Now.AddMinutes(10), Now, "Шевченко", "Тарас", "Григорович", taxNumber);
 
     /// <summary>
     /// Signs bytes with CAdES (SHA-256, a signing time, the signer's certificate only).

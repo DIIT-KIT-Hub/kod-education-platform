@@ -36,6 +36,7 @@ namespace ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 /// <param name="scopes">Runs work in an organization.</param>
 /// <param name="memberships">Brings the memberships in line with the positions (after a resumption).</param>
 /// <param name="cache">The access cache.</param>
+/// <param name="schema">Which organizations failed their preparation (a resumption clears the mark).</param>
 /// <param name="identity">Ends sessions.</param>
 /// <param name="storage">The storage settings.</param>
 /// <param name="removals">What the modules keep of an organization outside its database.</param>
@@ -51,6 +52,7 @@ public sealed class OrganizationProvisioning(
     OrganizationScopes scopes,
     Memberships memberships,
     AccessCache cache,
+    OrganizationSchema schema,
     IIdentityService identity,
     IOptions<StorageOptions> storage,
     IEnumerable<IOrganizationRemoval> removals,
@@ -205,9 +207,24 @@ public sealed class OrganizationProvisioning(
             return Error.Validation(Texts.T("Відновити можна лише призупинену організацію."));
         }
 
+        if (!await admin.DatabaseExistsAsync(organization, cancellationToken))
+        {
+            return Error.Validation(Texts.T("Бази даних організації немає на сервері: спершу відновіть її з резервної копії."), "organization_database_missing");
+        }
+
+        // The start may have marked it failed (its database was missing or behind then): its roles, privileges and schema
+        // are brought in line now, and it serves again without a restart of the server (review R5-N01).
+        await admin.RepairAsync(organization, cancellationToken);
+        var version = await admin.MigrateAsync(organization, cancellationToken);
+        if (version != organization.SchemaVersion)
+        {
+            organization.Migrated(version, timeProvider.GetUtcNow());
+        }
+
         await admin.UnlockAsync(organization, cancellationToken);
         organization.Activate();
         await master.SaveChangesAsync(cancellationToken);
+        schema.Prepared(organization.Id);
         registry.Invalidate();
         cache.Changed();
 

@@ -22,6 +22,7 @@ namespace ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
 /// Reads the signature on the server, checks the quotas, stores the files and audits it.
 /// </summary>
 /// <param name="db">The database context.</param>
+/// <param name="master">The master database (the signer's taxpayer number).</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="verifier">Verifies the signature against the signed file.</param>
@@ -30,6 +31,7 @@ namespace ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
 /// <param name="timeProvider">The clock.</param>
 internal sealed class SaveSignedFileHandler(
     OrganizationDbContext db,
+    MasterDbContext master,
     ICurrentUser currentUser,
     IFileStorage fileStorage,
     ISignatureVerifier verifier,
@@ -104,6 +106,8 @@ internal sealed class SaveSignedFileHandler(
             return Error.Forbidden();
         }
 
+        var taxNumber = await master.Users.AsNoTracking().Where(u => u.Id == me).Select(static u => u.TaxNumber).FirstOrDefaultAsync(cancellationToken);
+
         var keep = request.Packaging == SignaturePackaging.Detached && request.Format is SignatureFormat.CAdES or SignatureFormat.XAdES;
         var size = request.Signature.Length + (keep ? request.Files.Sum(static f => f.Length) : 0);
         if (await QuotaExceededAsync(me, size, settings, cancellationToken) is { } exceeded)
@@ -132,7 +136,8 @@ internal sealed class SaveSignedFileHandler(
                 now,
                 signer.LastName,
                 signer.FirstName,
-                signer.MiddleName));
+                signer.MiddleName,
+                taxNumber));
             if (!verified.IsSuccess && Broken.Contains(verified.Error.Code, StringComparer.Ordinal))
             {
                 return verified.Error;

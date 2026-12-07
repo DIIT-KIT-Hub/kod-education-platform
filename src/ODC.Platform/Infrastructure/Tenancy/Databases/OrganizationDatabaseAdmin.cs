@@ -80,6 +80,19 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     }
 
     /// <summary>
+    /// Whether the organization's database exists on the server.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether it does.</returns>
+    public async Task<bool> DatabaseExistsAsync(Organization organization, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        await using var connection = await OpenAsync(null, cancellationToken);
+        return await ExecuteScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @name)", cancellationToken, ("name", organization.DatabaseName));
+    }
+
+    /// <summary>
     /// Whether the organization's database or one of its roles exists on the server (a new organization must not take
     /// them over).
     /// </summary>
@@ -268,6 +281,14 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         await using var connection = await OpenAsync(null, cancellationToken);
         await ExecuteAsync(connection, $"DROP DATABASE IF EXISTS {Quote(previous)} WITH (FORCE)", cancellationToken);
         await ExecuteAsync(connection, "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN (@database, @restored)", cancellationToken, ("database", database), ("restored", restored));
+
+        // The organization's database may be gone (the case a restore is for): the restored one just takes its name.
+        if (!await ExecuteScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @name)", cancellationToken, ("name", database)))
+        {
+            await ExecuteAsync(connection, $"ALTER DATABASE {Quote(restored)} RENAME TO {Quote(database)}", cancellationToken);
+            return;
+        }
+
         await ExecuteAsync(connection, $"ALTER DATABASE {Quote(database)} RENAME TO {Quote(previous)}", cancellationToken);
         try
         {
