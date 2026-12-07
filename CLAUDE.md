@@ -251,7 +251,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   them, `OrganizationCode` names where they open). A guest sees only the news of the whole cabinet of an organization.
 - **Double audit**: what a platform administrator does in an organization they do not work in
   (`OrganizationAccess.Platform`; where they work they are a member) is audited there and, after its save, in the
-  platform's trail with `[CODE]` in front of the details (`PendingAuditInterceptor`).
+  platform's trail with `[CODE]` in front of the details (`PendingAuditInterceptor`, `AuditEntry.CopyFor`; no other
+  entry's details begin with `[`: the constructor turns a leading one into `［`). The trail of one organization and its
+  card show those copies only while its own trail cannot be read (else they would show twice).
 - The master's pointers (participations, written by `GuestsAdmitted` through the outbox; the news index) are written so that a lost write only
   hides something until the start (or the next change) repairs it, never shows what should not be seen. A start whose
   first organization's database is down still starts: the administrator, demo data and the news index are seeded by
@@ -277,10 +279,14 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   audit trail only `SELECT`/`INSERT`, revoked after every migration); `CONNECT` is revoked from `PUBLIC`. Roles get
   only `LOGIN`/`NOLOGIN`, `CONNECTION LIMIT` and `PASSWORD` (`RoleStatement`: what a non-superuser may set); an
   existing role with `SUPERUSER`, `CREATEDB`, `CREATEROLE`, `REPLICATION` or `BYPASSRLS` is refused. The
-  administration account is made a member of both roles (to create, drop and end their connections). Passwords (256 bits) live in the
+  administration account is made a member of both roles (to create, drop and end their connections). Outside
+  Development a start warns when the master's own account holds `SUPERUSER`, `CREATEDB`, `CREATEROLE` or `BYPASSRLS`
+  (`DatabaseInitializer.ReportPowersAsync`); the platform's trail in the master is append-only by a trigger
+  (`audit_entries_append_only`: no update, deletion or truncation). Passwords (256 bits) live in the
   registry encrypted with Data Protection, a purpose per organization (`OrganizationSecrets`);
   `OrganizationDatabases.ConnectionStringOf` builds the app role's connection once per organization and password (a
-  pool of `Organizations:MaxPoolSize`, 10; the app role's `CONNECTION LIMIT` is two more, applied at every start),
+  pool of `Organizations:MaxPoolSize`, 10, per server; the app role's `CONNECTION LIMIT` is the pools of
+  `Organizations:Servers` servers and two more, applied at every start),
   `OwnerConnectionStringOf` the owner's.
   `Organizations:SeparateRoles=false` uses the master's credentials for every database. A suspension locks the app role
   (`NOLOGIN`).

@@ -164,9 +164,23 @@ public sealed class OrganizationBackups(
                         {
                             // The files are encrypted already: stored, not compressed. A file written meanwhile under a
                             // temporary name is not part of the organization yet.
-                            if (!file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
+                            if (file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
+                            {
+                                continue;
+                            }
+
+                            // The organization keeps working during a backup, so the files are taken after the dump: a
+                            // row of the dump finds its file unless the file was deleted in between (its row went with
+                            // it then, or the file was no longer used), and such a file is simply left out instead of
+                            // failing the whole backup (review M14). A file written after the dump is kept as an extra.
+                            try
                             {
                                 await archive.CreateEntryFromFileAsync(file, Path.GetRelativePath(files, file).Replace('\\', '/'), CompressionLevel.NoCompression, cancellationToken);
+                            }
+                            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+                            {
+                                // Deleted after it was listed: not part of the organization any more.
+                                continue;
                             }
                         }
                     }

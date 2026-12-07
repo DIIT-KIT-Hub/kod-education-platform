@@ -78,6 +78,19 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, kept.SqlState);
         await using var rewrite = new NpgsqlCommand("UPDATE audit_entries SET details = 'x'", own);
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => rewrite.ExecuteNonQueryAsync(TestContext.Current.CancellationToken))).SqlState);
+
+        // The platform's trail is append-only for the master's account too (a trigger: that account owns the table).
+        await using var scope = app.Services.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        master.AuditEntries.Add(new AuditEntry(DateTimeOffset.UtcNow, AuditActions.SignIn, null, "Тест", null, null, "Незмінний запис", null));
+        await master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        foreach (var statement in (string[])["UPDATE audit_entries SET details = 'x'", "DELETE FROM audit_entries", "TRUNCATE audit_entries"])
+        {
+            var refused = await Assert.ThrowsAsync<PostgresException>(() => master.Database.ExecuteSqlRawAsync(statement, TestContext.Current.CancellationToken));
+            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, refused.SqlState);
+        }
+
+        Assert.True(await master.AuditEntries.AnyAsync(static e => e.Details == "Незмінний запис", TestContext.Current.CancellationToken));
     }
 
     [Fact]

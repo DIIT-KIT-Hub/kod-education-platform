@@ -88,6 +88,9 @@ internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichText
                 saving = [added.Id];
                 try
                 {
+                    // Written into the outbox by this very save (review R4-N04); a failed save takes it away with the
+                    // message, and the next attempt raises it again.
+                    domainEvents.Raise(new ChatMessagesPosted(chatId, me, added.Id));
                     await db.SaveChangesAsync(cancellationToken);
                     committed = true;
                 }
@@ -114,7 +117,6 @@ internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichText
                 var recipients = await room.GetMemberIdsAsync(chatId, cancellationToken);
                 events.MessageAdded(recipients, dto);
 
-                domainEvents.Raise(new ChatMessagesPosted(chatId, me, added.Id));
                 return dto;
             }
         }

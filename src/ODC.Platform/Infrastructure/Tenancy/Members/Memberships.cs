@@ -48,6 +48,24 @@ public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeP
             .ToListAsync(cancellationToken));
 
     /// <summary>
+    /// Which of the given people are members of an organization (read from the database, not the cache).
+    /// </summary>
+    /// <param name="organizationId">The organization.</param>
+    /// <param name="userIds">The people.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The members among them.</returns>
+    public async Task<IReadOnlyList<Guid>> GetMembersAmongAsync(Guid organizationId, IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        return userIds.Count == 0
+            ? []
+            : await master.Memberships.AsNoTracking()
+                .Where(m => m.OrganizationId == organizationId && userIds.Contains(m.UserId))
+                .Select(static m => m.UserId)
+                .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// The organizations whose members let a person in as a guest (a document to sign, a chat): only there does the
     /// person get a guest's powers.
     /// </summary>

@@ -85,7 +85,7 @@ internal sealed partial class GetOrganizationHandler(
 
         var people = inside?.People ?? await GetPeopleFromAccountsAsync(memberIds, cancellationToken);
         var events = (inside?.Events ?? [])
-            .Concat(await GetPlatformEventsAsync(organization, cancellationToken))
+            .Concat(await GetPlatformEventsAsync(organization, copies: inside is null, cancellationToken))
             .OrderByDescending(static e => e.OccurredAt)
             .Take(EventCount)
             .ToList();
@@ -187,17 +187,22 @@ internal sealed partial class GetOrganizationHandler(
 
     /// <summary>
     /// The entries of the platform's trail about an organization: its suspension, resumption and new passwords, and
-    /// what a platform administrator did there (the double audit marks them with the code in brackets).
+    /// what a platform administrator did there (the double audit marks them with the code in brackets; no other entry's
+    /// details begin with one). The copies count only while the organization's own trail could not be read: else they
+    /// would show twice.
     /// </summary>
     /// <param name="organization">The organization.</param>
+    /// <param name="copies">Whether the copies of its own entries count.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The newest entries.</returns>
-    private async Task<List<OrganizationEventDto>> GetPlatformEventsAsync(Organization organization, CancellationToken cancellationToken)
+    private async Task<List<OrganizationEventDto>> GetPlatformEventsAsync(Organization organization, bool copies, CancellationToken cancellationToken)
     {
         var id = organization.Id.ToString();
         var marker = $"[{organization.Code}]";
-        var entries = await db.AuditEntries.AsNoTracking()
-            .Where(e => (e.EntityType == nameof(Organization) && e.EntityId == id) || (e.Details != null && e.Details.StartsWith(marker)))
+        var about = copies
+            ? db.AuditEntries.Where(e => (e.EntityType == nameof(Organization) && e.EntityId == id) || (e.Details != null && e.Details.StartsWith(marker)))
+            : db.AuditEntries.Where(e => e.EntityType == nameof(Organization) && e.EntityId == id);
+        var entries = await about.AsNoTracking()
             .OrderByDescending(static e => e.OccurredAt)
             .Take(EventCount)
             .Select(static e => new { e.Id, e.OccurredAt, e.Action, e.UserId, e.UserName, e.Details })

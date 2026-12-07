@@ -30,9 +30,14 @@ public sealed class OrganizationDatabases(string masterConnectionString, Organiz
     private readonly ConcurrentDictionary<(Guid Organization, string Database, string? Password), string> _connectionStrings = new();
 
     /// <summary>
-    /// Gets the largest pool of one organization's database (its application role may open two more connections).
+    /// Gets the largest pool of one organization's database on this server.
     /// </summary>
     public int MaxPoolSize => options.Value.MaxPoolSize;
+
+    /// <summary>
+    /// Gets the connection limit of an organization's application role: the pools of every server and two more.
+    /// </summary>
+    public int AppConnectionLimit => options.Value.AppConnectionLimit();
 
     /// <summary>
     /// Gets a value indicating whether databases get roles of their own.

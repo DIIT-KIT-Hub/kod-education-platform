@@ -463,10 +463,23 @@ internal sealed class UserDirectory(
         var people = organization.ChangeTracker.Entries<Member>().Select(static e => e.Entity.Id).Distinct().ToList();
         await organization.SaveChangesAsync(cancellationToken);
         var placed = await organization.StaffPositions.Where(p => people.Contains(p.UserId)).Select(static p => p.UserId).Distinct().ToListAsync(cancellationToken);
-        foreach (var left in await memberships.SyncAsync(context.Require().Id, [.. people.Select(id => (id, placed.Contains(id)))], cancellationToken))
+        var here = context.Require().Id;
+
+        // The members who lost their last position are announced in the organization's outbox before their membership
+        // ends (review R4-N04): a crash in between leaves a membership the next start ends and announces again (the
+        // reactions bear a second delivery), never an ended membership nobody announced.
+        var leaving = await memberships.GetMembersAmongAsync(here, [.. people.Where(id => !placed.Contains(id))], cancellationToken);
+        if (leaving.Count > 0)
         {
-            domainEvents.Raise(new LeftOrganization(left));
+            foreach (var left in leaving)
+            {
+                domainEvents.Raise(new LeftOrganization(left));
+            }
+
+            await organization.SaveChangesAsync(cancellationToken);
         }
+
+        await memberships.SyncAsync(here, [.. people.Select(id => (id, placed.Contains(id)))], cancellationToken);
     }
 
     /// <summary>

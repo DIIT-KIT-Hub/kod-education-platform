@@ -1,3 +1,4 @@
+using System.Globalization;
 using ODC.SharedKernel.Domain;
 
 namespace ODC.Platform.Shared.Domain.Audit;
@@ -34,7 +35,7 @@ public sealed class AuditEntry : Entity
         UserName = userName;
         EntityType = entityType;
         EntityId = entityId;
-        Details = details is { Length: > 2000 } ? details[..2000] : details;
+        Details = Fit(Unmarked(details));
         IpAddress = ipAddress;
     }
 
@@ -97,4 +98,35 @@ public sealed class AuditEntry : Entity
     /// </summary>
     /// <param name="changes">The record as JSON, or null.</param>
     public void RecordChanges(string? changes) => Changes = changes;
+
+    /// <summary>
+    /// The platform's copy of an organization's entry (the double audit): the organization's code in brackets in front of
+    /// the details, the same record of changes. Only a copy begins with <c>[</c> (an entry's own details never do), so
+    /// the platform's trail tells the entries about an organization by that marker.
+    /// </summary>
+    /// <param name="organizationCode">The organization's code.</param>
+    /// <returns>The copy.</returns>
+    public AuditEntry CopyFor(string organizationCode)
+    {
+        var copy = new AuditEntry(OccurredAt, Action, UserId, UserName, EntityType, EntityId, null, IpAddress);
+        copy.Details = Fit(string.Create(CultureInfo.InvariantCulture, $"[{organizationCode}] {Details}"));
+        copy.RecordChanges(Changes);
+        return copy;
+    }
+
+    /// <summary>
+    /// Keeps the details of an entry from looking like the platform's copy of an organization's entry: a leading
+    /// <c>[</c> (text a user typed, such as a name, may come first) becomes the full-width <c>［</c>.
+    /// </summary>
+    /// <param name="details">The details.</param>
+    /// <returns>The details without a leading bracket.</returns>
+    private static string? Unmarked(string? details) =>
+        details is ['[', ..] ? string.Concat("［", details.AsSpan(1)) : details;
+
+    /// <summary>
+    /// Cuts the details to the 2000 characters of their column.
+    /// </summary>
+    /// <param name="details">The details.</param>
+    /// <returns>The details, at most 2000 characters long.</returns>
+    private static string? Fit(string? details) => details is { Length: > 2000 } ? details[..2000] : details;
 }

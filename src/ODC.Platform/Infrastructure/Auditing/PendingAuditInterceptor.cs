@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -93,28 +92,6 @@ internal sealed class PendingAuditInterceptor(
     }
 
     /// <summary>
-    /// The platform's copy of an entry written in an organization: the organization's code in front of the details, the
-    /// same record of changes.
-    /// </summary>
-    /// <param name="code">The organization's code.</param>
-    /// <param name="entry">The organization's entry.</param>
-    /// <returns>The copy.</returns>
-    private static AuditEntry CopyFor(string code, AuditEntry entry)
-    {
-        var copy = new AuditEntry(
-            entry.OccurredAt,
-            entry.Action,
-            entry.UserId,
-            entry.UserName,
-            entry.EntityType,
-            entry.EntityId,
-            string.Create(CultureInfo.InvariantCulture, $"[{code}] {entry.Details}"),
-            entry.IpAddress);
-        copy.RecordChanges(entry.Changes);
-        return copy;
-    }
-
-    /// <summary>
     /// Cuts a name or a key to the 64 characters of its column (a composite key can be longer).
     /// </summary>
     /// <param name="value">The value.</param>
@@ -182,7 +159,7 @@ internal sealed class PendingAuditInterceptor(
         context.Set<AuditEntry>().AddRange(entries);
         if (context is OrganizationDbContext && organization is { Access: OrganizationAccess.Platform, Current: { } here })
         {
-            _platform.AddRange(entries.Select(e => CopyFor(here.Code, e)));
+            _platform.AddRange(entries.Select(e => e.CopyFor(here.Code)));
         }
     }
 

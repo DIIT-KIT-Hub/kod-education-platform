@@ -114,6 +114,15 @@ public sealed class OrganizationDatabaseTests
     }
 
     [Fact]
+    public void The_application_role_admits_the_pools_of_every_server()
+    {
+        var secrets = new OrganizationSecrets(new EphemeralDataProtectionProvider());
+
+        Assert.Equal(12, new OrganizationDatabases("Host=db;Database=odc", secrets, Options.Create(new OrganizationOptions())).AppConnectionLimit);
+        Assert.Equal(62, new OrganizationDatabases("Host=db;Database=odc", secrets, Options.Create(new OrganizationOptions { MaxPoolSize = 20, Servers = 3 })).AppConnectionLimit);
+    }
+
+    [Fact]
     public void An_organization_whose_preparation_failed_is_not_ready_until_it_is_prepared()
     {
         var schema = new OrganizationSchema();

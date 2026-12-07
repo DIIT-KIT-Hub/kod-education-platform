@@ -70,7 +70,8 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
         var platform = Filter(db.AuditEntries.AsNoTracking(), request);
         if (trail is not null && !platformOnly)
         {
-            platform = chosen is null ? platform.Where(static e => false) : About(platform, chosen);
+            // The copies of the organization's own entries are left out while its trail is read: they would show twice.
+            platform = chosen is null ? platform.Where(static e => false) : About(platform, chosen, copies: !chosen.IsActive);
         }
 
         var total = await platform.CountAsync(cancellationToken);
@@ -135,16 +136,20 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
 
     /// <summary>
     /// The entries of the platform's trail about an organization: its suspension, resumption, new passwords and
-    /// deletion, and what a platform administrator did there (the double audit marks them with the code).
+    /// deletion, and, with <paramref name="copies"/>, the copies of what a platform administrator did there (the double
+    /// audit marks them with the code in brackets, which no other entry's details begin with: <see cref="AuditEntry.CopyFor"/>).
     /// </summary>
     /// <param name="entries">The platform's trail.</param>
     /// <param name="organization">The organization.</param>
+    /// <param name="copies">Whether the copies of its own entries count (its trail cannot be read).</param>
     /// <returns>The entries about it.</returns>
-    private static IQueryable<AuditEntry> About(IQueryable<AuditEntry> entries, Organization organization)
+    private static IQueryable<AuditEntry> About(IQueryable<AuditEntry> entries, Organization organization, bool copies)
     {
         var id = organization.Id.ToString();
         var marker = $"[{organization.Code}]";
-        return entries.Where(e => (e.EntityType == nameof(Organization) && e.EntityId == id) || (e.Details != null && e.Details.StartsWith(marker)));
+        return copies
+            ? entries.Where(e => (e.EntityType == nameof(Organization) && e.EntityId == id) || (e.Details != null && e.Details.StartsWith(marker)))
+            : entries.Where(e => e.EntityType == nameof(Organization) && e.EntityId == id);
     }
 
     /// <summary>

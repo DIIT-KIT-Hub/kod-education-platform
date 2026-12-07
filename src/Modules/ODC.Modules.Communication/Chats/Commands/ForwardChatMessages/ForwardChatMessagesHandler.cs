@@ -116,6 +116,8 @@ internal sealed class ForwardChatMessagesHandler(OrganizationDbContext db, IChat
                 saving = added.ConvertAll(static m => m.Id);
                 try
                 {
+                    // Written into the outbox by this very save (review R4-N04).
+                    domainEvents.Raise(new ChatMessagesPosted(chatId, me, added[^1].Id));
                     await db.SaveChangesAsync(cancellationToken);
                     committed = true;
                 }
@@ -134,7 +136,6 @@ internal sealed class ForwardChatMessagesHandler(OrganizationDbContext db, IChat
                     events.MessageAdded(recipients, dto);
                 }
 
-                domainEvents.Raise(new ChatMessagesPosted(chatId, me, added[^1].Id));
                 return dtos;
             }
         }

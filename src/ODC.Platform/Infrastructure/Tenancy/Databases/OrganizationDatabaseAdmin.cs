@@ -451,7 +451,33 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     {
         if (!await ExecuteScalarAsync<bool>(connection, "SELECT pg_has_role(current_user, @role, 'USAGE')", cancellationToken, ("role", role)))
         {
-            await ExecuteAsync(connection, $"GRANT {Quote(role)} TO CURRENT_USER", cancellationToken);
+            await AsAdministratorOfAsync(connection, role, () => ExecuteAsync(connection, $"GRANT {Quote(role)} TO CURRENT_USER", cancellationToken));
+        }
+    }
+
+    /// <summary>
+    /// Runs a change of a role that needs the administration account to administer it. Since PostgreSQL 16
+    /// <c>CREATEROLE</c> covers only the roles an account created itself: after a move to another administration account
+    /// (<c>ConnectionStrings:Administration</c>) the roles the previous one created are refused with a message that says
+    /// what the operator does (review R5-N07).
+    /// </summary>
+    /// <param name="connection">The administration connection.</param>
+    /// <param name="role">The role.</param>
+    /// <param name="change">The change.</param>
+    /// <returns>A task.</returns>
+    private static async Task AsAdministratorOfAsync(NpgsqlConnection connection, string role, Func<Task> change)
+    {
+        try
+        {
+            await change();
+        }
+        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.InsufficientPrivilege)
+        {
+            var administrator = new NpgsqlConnectionStringBuilder(connection.ConnectionString).Username;
+            throw new InvalidOperationException(
+                $"The administration account {administrator} may not administer the role {role}: since PostgreSQL 16 CREATEROLE covers only the roles an account created itself. "
+                + $"Let the account that created it (or a superuser) run GRANT \"{role}\" TO \"{administrator}\" WITH ADMIN OPTION for every role of the organizations, then start again (docs/ORGANIZATION-DATABASES.md).",
+                exception);
         }
     }
 
@@ -504,7 +530,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
             if (separate)
             {
                 await EnsureRoleAsync(connection, OrganizationDatabases.OwnerRole(database), secrets.UnprotectPassword(organization.Id, organization.OwnerPassword!), true, OwnerConnectionLimit, database, cancellationToken);
-                await EnsureRoleAsync(connection, OrganizationDatabases.AppRole(database), secrets.UnprotectPassword(organization.Id, organization.AppPassword!), organization.State != OrganizationState.Suspended, databases.MaxPoolSize + 2, database, cancellationToken);
+                await EnsureRoleAsync(connection, OrganizationDatabases.AppRole(database), secrets.UnprotectPassword(organization.Id, organization.AppPassword!), organization.State != OrganizationState.Suspended, databases.AppConnectionLimit, database, cancellationToken);
                 await AddAdministrationToRoleAsync(connection, OrganizationDatabases.OwnerRole(database), cancellationToken);
                 await AddAdministrationToRoleAsync(connection, OrganizationDatabases.AppRole(database), cancellationToken);
             }
@@ -580,7 +606,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         }
 
         var renew = !exists || !await CanSignInAsync(role, password, database, cancellationToken);
-        await ExecuteAsync(connection, RoleStatement(role, exists, login, connectionLimit, renew ? ScramVerifier.Of(password) : null), cancellationToken);
+        await AsAdministratorOfAsync(connection, role, () => ExecuteAsync(connection, RoleStatement(role, exists, login, connectionLimit, renew ? ScramVerifier.Of(password) : null), cancellationToken));
     }
 
     /// <summary>

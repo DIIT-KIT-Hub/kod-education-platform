@@ -28,12 +28,19 @@ public sealed class OrganizationOptions
     public int MigrationParallelism { get; set; } = 4;
 
     /// <summary>
-    /// Gets or sets the largest connection pool of one organization's database; its application role gets a connection
-    /// limit two higher (applied at every start). Every server of the cabinet keeps a pool per organization: the sum over
-    /// the organizations and servers must stay below the PostgreSQL <c>max_connections</c>.
+    /// Gets or sets the largest connection pool of one organization's database on one server; its application role gets
+    /// a connection limit of the pools of every server (<see cref="Servers"/>) and two more (applied at every start). The
+    /// sum over the organizations and servers must stay below the PostgreSQL <c>max_connections</c>.
     /// </summary>
     [Range(1, 200)]
     public int MaxPoolSize { get; set; } = 10;
+
+    /// <summary>
+    /// Gets or sets how many servers of the cabinet share the databases (behind a load balancer): the application role
+    /// of an organization admits the pools of all of them.
+    /// </summary>
+    [Range(1, 64)]
+    public int Servers { get; set; } = 1;
 
     /// <summary>
     /// Gets or sets how long one command of a migration may run, in seconds (a migration that rewrites a large table
@@ -52,4 +59,10 @@ public sealed class OrganizationOptions
     /// Gets or sets where backups are written (relative to the content root).
     /// </summary>
     public string BackupRoot { get; set; } = "App_Data/backups";
+
+    /// <summary>
+    /// Gets the connection limit of an organization's application role: the pools of every server and two more.
+    /// </summary>
+    /// <returns>The limit.</returns>
+    public int AppConnectionLimit() => (MaxPoolSize * Servers) + 2;
 }

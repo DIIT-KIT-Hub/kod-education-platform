@@ -40,6 +40,7 @@ namespace ODC.Platform.Infrastructure.Persistence.Seeding;
 /// <param name="emailOptions">The e-mail settings (the address of the activation page).</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="seeds">What the modules do at the start.</param>
+/// <param name="environment">The environment (outside Development a powerful database account is reported).</param>
 /// <param name="logger">The logger.</param>
 public sealed partial class DatabaseInitializer(
     MasterDbContext db,
@@ -55,6 +56,7 @@ public sealed partial class DatabaseInitializer(
     IOptions<EmailOptions> emailOptions,
     TimeProvider timeProvider,
     IEnumerable<IModuleSeed> seeds,
+    IHostEnvironment environment,
     ILogger<DatabaseInitializer> logger)
 {
     /// <summary>
@@ -143,6 +145,7 @@ public sealed partial class DatabaseInitializer(
         await KnownMigrations.EnsureAsync(db.Database, db.Database.GetDbConnection().Database, cancellationToken);
         await db.Database.MigrateAsync(cancellationToken);
         db.Database.SetCommandTimeout(null);
+        await ReportPowersAsync(cancellationToken);
 
         var roles = await SeedRolesAsync(cancellationToken);
         var types = await SeedUnitTypesAsync(cancellationToken);
@@ -171,6 +174,13 @@ public sealed partial class DatabaseInitializer(
             await TryInitializeAsync(seed.GetType().Name, () => seed.StartAsync(cancellationToken));
         }
     }
+
+    /// <summary>
+    /// Logs that the application's own database account holds powers it does not need to serve requests.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The application's database account (ConnectionStrings:Database) holds SUPERUSER, CREATEDB, CREATEROLE or BYPASSRLS: a stolen password or an injected query could create, drop or take over databases and roles and rewrite the platform's audit trail. Give CREATEDB and CREATEROLE to the account of ConnectionStrings:Administration and take every one of them from the application's account (docs/DEPLOYMENT.md)")]
+    private static partial void LogPowerfulAccount(ILogger logger);
 
     /// <summary>
     /// Logs that the first administrator was created and where it is activated (not the address: logs keep no e-mail
@@ -250,6 +260,28 @@ public sealed partial class DatabaseInitializer(
     /// <param name="count">The number of demo accounts.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "Created {Count} demo accounts")]
     private static partial void LogDemoCreated(ILogger logger, int count);
+
+    /// <summary>
+    /// Outside Development, warns when the master's account holds powers only the administration of the organizations'
+    /// databases needs (review M16): it serves every request, so it should hold no more than its own database.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when checked.</returns>
+    private async Task ReportPowersAsync(CancellationToken cancellationToken)
+    {
+        if (environment.IsDevelopment())
+        {
+            return;
+        }
+
+        var powerful = await db.Database
+            .SqlQueryRaw<bool>("SELECT rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls AS \"Value\" FROM pg_roles WHERE rolname = current_user")
+            .SingleAsync(cancellationToken);
+        if (powerful)
+        {
+            LogPowerfulAccount(logger);
+        }
+    }
 
     /// <summary>
     /// Runs a seeding step that must not stop the start: a failure is logged.
