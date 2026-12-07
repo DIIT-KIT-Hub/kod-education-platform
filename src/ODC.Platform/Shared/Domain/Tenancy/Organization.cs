@@ -268,12 +268,13 @@ public sealed class Organization : IAuditable
     }
 
     /// <summary>
-    /// Starts the deletion: only of a suspended organization or of one whose creation failed (an active one is
-    /// suspended first; one that is being deleted already is not deleted twice).
+    /// Starts the deletion: only of a suspended organization (an active one is suspended first; one that is being
+    /// deleted already is not deleted twice; one that is being created is not deleted under the creation's feet: a failed
+    /// creation removes itself, and an interrupted one is finished by the next start, review M17).
     /// </summary>
     public void BeginDeletion()
     {
-        if (State is not (OrganizationState.Suspended or OrganizationState.Creating))
+        if (State != OrganizationState.Suspended)
         {
             throw new DomainException(Texts.T("Спершу призупиніть організацію."));
         }

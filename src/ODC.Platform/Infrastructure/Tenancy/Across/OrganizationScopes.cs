@@ -37,7 +37,10 @@ public sealed partial class OrganizationScopes(IServiceScopeFactory scopes, Orga
             && request.User.UserId is { } userId
             && services.GetRequiredService<ICurrentUser>() is CurrentUser current)
         {
-            var permissions = await OrganizationMiddleware.EnterAsync(services, organization, userId, token, request.RequestAborted);
+            // Not the request's RequestAborted: this also runs the reactions delivered after the request succeeded (a
+            // notification, a member's copy), which a client that went away must not cancel halfway (review M10). The
+            // work itself takes the token its caller gives it.
+            var permissions = await OrganizationMiddleware.EnterAsync(services, organization, userId, token, CancellationToken.None);
             current.Use(OrganizationMiddleware.WithPermissions(request.User, permissions));
         }
         else

@@ -112,6 +112,21 @@ internal sealed class GeneralNews(MasterDbContext master, OrganizationContext or
     }
 
     /// <summary>
+    /// Counts the other organizations that hold news of the whole cabinet (the databases a list of news is merged from).
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>How many there are.</returns>
+    public Task<int> CountOthersAsync(CancellationToken cancellationToken)
+    {
+        var here = organization.Current?.Id;
+        return master.GeneralArticles.AsNoTracking()
+            .Where(a => a.OrganizationId != here)
+            .Select(static a => a.OrganizationId)
+            .Distinct()
+            .CountAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// Reads from every other organization that holds news of the whole cabinet.
     /// </summary>
     /// <typeparam name="T">What one organization gives.</typeparam>

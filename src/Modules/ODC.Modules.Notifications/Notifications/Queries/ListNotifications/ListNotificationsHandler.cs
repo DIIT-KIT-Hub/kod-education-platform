@@ -27,7 +27,7 @@ internal sealed class ListNotificationsHandler(IAcrossOrganizations across, ICur
         }
 
         // Each organization reads every row up to the end of the page, so nothing is read past a far page.
-        if (request.TooFarForMerge() is not null)
+        if (request.TooFarForMerge((await across.GetWorkplacesAsync(me, cancellationToken)).Count) is not null)
         {
             return PagedResult<NotificationDto>.Empty(request);
         }

@@ -35,6 +35,13 @@ public record PageRequest
     public const int MaxMergedRows = 5_000;
 
     /// <summary>
+    /// How many rows all the databases of a merged list may read together (page × size × databases) for a page after the
+    /// first: the merge holds them all in memory, so a hundred organizations do not each read <see cref="MaxMergedRows"/>
+    /// (review M21). The first page is always read (at most <see cref="MaxPageSize"/> rows from each).
+    /// </summary>
+    public const int MaxMergedRowsInAll = 20_000;
+
+    /// <summary>
     /// Gets the 1-based page number.
     /// </summary>
     public int? Page { get; init => field = value is null ? null : Math.Clamp(value.Value, 1, MaxPage); }
@@ -78,11 +85,19 @@ public record PageRequest
     public bool IsDescending => Descending ?? false;
 
     /// <summary>
-    /// The refusal of a page too deep for a list merged from several databases, if this one is (<see cref="MaxMergedRows"/>).
+    /// The refusal of a page too deep for a list merged from several databases, if this one is: past
+    /// <see cref="MaxMergedRows"/> in one database or, after the first page, past <see cref="MaxMergedRowsInAll"/> in all.
     /// </summary>
+    /// <param name="sources">How many databases the list is merged from.</param>
     /// <returns>The error, or null when the page may be read.</returns>
-    public Error? TooFarForMerge()
-        => (long)CurrentPage * CurrentPageSize > MaxMergedRows
-            ? Error.Validation(Texts.T("Сторінка надто далеко: звузьте список пошуком або фільтрами."), "page_too_far")
-            : null;
+    public Error? TooFarForMerge(int sources)
+    {
+        var rows = (long)CurrentPage * CurrentPageSize;
+        if (rows > MaxMergedRows || (CurrentPage > 1 && rows * Math.Max(sources, 1) > MaxMergedRowsInAll))
+        {
+            return Error.Validation(Texts.T("Сторінка надто далеко: звузьте список пошуком або фільтрами."), "page_too_far");
+        }
+
+        return null;
+    }
 }

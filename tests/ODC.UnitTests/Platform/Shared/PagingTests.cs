@@ -24,8 +24,17 @@ public sealed class PagingTests(PostgresDatabase database) : IClassFixture<Postg
     [Fact]
     public void Only_a_far_page_of_a_merged_list_is_refused()
     {
-        Assert.Null(new PageRequest { Page = 50, PageSize = 100 }.TooFarForMerge());
-        Assert.Equal("page_too_far", new PageRequest { Page = 51, PageSize = 100 }.TooFarForMerge()?.Code);
+        Assert.Null(new PageRequest { Page = 50, PageSize = 100 }.TooFarForMerge(4));
+        Assert.Equal("page_too_far", new PageRequest { Page = 51, PageSize = 100 }.TooFarForMerge(1)?.Code);
+    }
+
+    [Fact]
+    public void The_rows_of_all_the_databases_together_are_bounded_but_the_first_page_is_always_read()
+    {
+        Assert.Null(new PageRequest { Page = 1, PageSize = 100 }.TooFarForMerge(500));
+        Assert.Null(new PageRequest { Page = 4, PageSize = 50 }.TooFarForMerge(100));
+        Assert.Equal("page_too_far", new PageRequest { Page = 5, PageSize = 50 }.TooFarForMerge(100)?.Code);
+        Assert.Null(new PageRequest { Page = 0, PageSize = 0 }.TooFarForMerge(0));
     }
 
     [Fact]

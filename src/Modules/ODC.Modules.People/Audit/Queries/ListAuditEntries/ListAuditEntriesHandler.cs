@@ -41,11 +41,6 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
 
         var descending = request.SortBy != "occurred" || request.IsDescending;
         var size = request.CurrentPageSize;
-        if (request.TooFarForMerge() is { } tooFar)
-        {
-            return tooFar;
-        }
-
         var needed = request.CurrentPage * size;
         var trail = string.IsNullOrWhiteSpace(request.Trail) ? null : request.Trail.Trim();
         if (!currentUser.Has(Permissions.Administration.AllOrganizations))
@@ -61,6 +56,12 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
         }
 
         var platformOnly = string.Equals(trail, PlatformTrail, StringComparison.OrdinalIgnoreCase);
+        var sources = trail is null ? 1 + await db.Organizations.CountAsync(static o => o.State == OrganizationState.Active, cancellationToken) : 2;
+        if (request.TooFarForMerge(sources) is { } tooFar)
+        {
+            return tooFar;
+        }
+
         var code = trail?.ToUpperInvariant();
         var chosen = trail is null || platformOnly
             ? null

@@ -33,7 +33,7 @@ public sealed class OrganizationDatabaseTests
     }
 
     [Fact]
-    public void Only_a_suspended_organization_or_a_failed_creation_is_deleted()
+    public void Only_a_suspended_organization_is_deleted()
     {
         var active = New();
         Assert.Throws<DomainException>(active.BeginDeletion);
@@ -45,8 +45,8 @@ public sealed class OrganizationDatabaseTests
 
         var creating = New();
         creating.BeginCreation("owner", "app", "key");
-        creating.BeginDeletion();
-        Assert.Equal(OrganizationState.Deleting, creating.State);
+        Assert.Throws<DomainException>(creating.BeginDeletion);
+        Assert.Equal(OrganizationState.Creating, creating.State);
     }
 
     [Fact]

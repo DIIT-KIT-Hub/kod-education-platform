@@ -47,7 +47,7 @@ internal sealed class ListNewsHandler(OrganizationDbContext db, ICurrentUser cur
         }
 
         // The news of the whole cabinet written in other organizations join the page (each gives at most the page's end).
-        if (request.TooFarForMerge() is { } tooFar)
+        if (request.TooFarForMerge(1 + await general.CountOthersAsync(cancellationToken)) is { } tooFar)
         {
             return tooFar;
         }
