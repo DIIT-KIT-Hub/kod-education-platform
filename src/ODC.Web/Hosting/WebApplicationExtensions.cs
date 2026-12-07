@@ -28,6 +28,7 @@ internal static class WebApplicationExtensions
         {
             await using var scope = app.Services.CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<DatabaseInitializer>().InitializeAsync(app.Lifetime.ApplicationStopping);
+            await app.PrepareLogTableAsync();
         }
 
         /// <summary>
@@ -61,10 +62,13 @@ internal static class WebApplicationExtensions
             // middleware, so its answers (organization_not_found, no_organization) speak the user's language.
             app.UseRequestLocalization();
 
+            // The limits count by the person (authenticated above) or the address, before any database is read for the
+            // organization of the request: a flood stops here (review I6).
+            app.UseRateLimiter();
+
             // After authentication, before authorization: the organization of the request and the permissions there.
             app.UseMiddleware<OrganizationMiddleware>();
             app.UseAuthorization();
-            app.UseRateLimiter();
             app.UseMiddleware<AccountSetupMiddleware>();
 
             app.MapStaticAssets().AllowAnonymous();

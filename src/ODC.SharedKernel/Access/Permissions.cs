@@ -15,7 +15,7 @@ public static class Permissions
         new(Documents.View, AppModule.Documents, "Мої документи", "Перегляд документів, автором або підписантом яких є користувач."),
         new(Documents.ViewUnit, AppModule.Documents, "Документи підрозділу", "Перегляд документів свого підрозділу та всіх вкладених підрозділів."),
         new(Documents.ViewOrganization, AppModule.Documents, "Документи організації", "Перегляд документів усієї організації, у якій користувач обіймає посаду, з усіма її підрозділами."),
-        new(Documents.ViewAll, AppModule.Documents, "Усі документи", "Перегляд документів усіх організацій у системі."),
+        new(Documents.ViewAll, AppModule.Documents, "Усі документи", "Перегляд усіх документів організації, у якій діє посада."),
         new(Documents.Create, AppModule.Documents, "Створення документів", "Завантаження документів і формування маршруту підписання."),
         new(Documents.Sign, AppModule.Documents, "Підписання документів", "Накладання кваліфікованого електронного підпису на документи."),
         new(Documents.Manage, AppModule.Documents, "Керування документами", "Архівування та видалення будь-яких доступних документів."),

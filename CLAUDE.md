@@ -380,7 +380,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - `SpaHostingExtensions`: static files of `Spa:Root` (`../ODC.Client/dist` in development, `ClientApp` when published;
   `/assets/*` cached for a year, the rest revalidated) and `index.html` as the fallback of every route without a file
   extension. Unknown `/api/*` addresses answer 404 problem details; the former `/app/*` addresses redirect to the root.
-- Errors answer with problem details (`ApiExceptionHandler`, RFC 9457). Strict CSP (`SecurityHeadersMiddleware`, one
+- Errors answer with problem details (`ApiExceptionHandler`, RFC 9457), each with a `code`: also the answers of the
+  pipeline — `unauthenticated` (401), `permission_required` (a policy's 403, before any data is read),
+  `antiforgery` (400), `account_setup_required` (403), `too_many_requests` (429; the rate limiter runs before
+  `OrganizationMiddleware`). Strict CSP (`SecurityHeadersMiddleware`, one
   constant policy): no inline scripts, no `eval`, no inline `<style>` (`style-src 'self'`; only `style-src-attr
   'unsafe-inline'` for the sanitized news HTML — the Tiptap editors run with `injectCSS: false` and their base styles
   live in `global.module.css`), `connect-src 'self'` (covers the own WebSocket; no host from the request). `/api`

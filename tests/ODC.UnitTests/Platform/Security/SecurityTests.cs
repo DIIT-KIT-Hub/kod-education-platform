@@ -104,7 +104,9 @@ public sealed class SecurityTests
         if (!allowed)
         {
             Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
-            Assert.Contains("фото профілю", await Body(context), StringComparison.Ordinal);
+            using var problem = System.Text.Json.JsonDocument.Parse(await Body(context));
+            Assert.Contains("фото профілю", problem.RootElement.GetProperty("title").GetString(), StringComparison.Ordinal);
+            Assert.Equal("account_setup_required", problem.RootElement.GetProperty("code").GetString());
         }
     }
 
@@ -249,7 +251,7 @@ public sealed class SecurityTests
     {
         var context = new DefaultHttpContext();
         context.Features.Set<IHttpResponseFeature>(new StartableResponse());
-        context.RequestServices = services ?? new ServiceCollection().BuildServiceProvider();
+        context.RequestServices = services ?? new ServiceCollection().AddLogging().BuildServiceProvider();
         context.Request.Path = path;
         context.Request.Scheme = https ? "https" : "http";
         context.Request.Host = new HostString(host);

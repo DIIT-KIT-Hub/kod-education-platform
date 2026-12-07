@@ -17,9 +17,10 @@ namespace ODC.Modules.Documents.Documents.Commands.RejectDocument;
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
+/// <param name="desk">The shared document rules (who sees a document).</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class RejectDocumentHandler(OrganizationDbContext db, ICurrentUser currentUser, IAuditLogger audit, TimeProvider timeProvider)
+internal sealed class RejectDocumentHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, IAuditLogger audit, TimeProvider timeProvider)
     : IRequestHandler<RejectDocumentCommand, Result>
 {
     /// <inheritdoc />
@@ -32,7 +33,10 @@ internal sealed class RejectDocumentHandler(OrganizationDbContext db, ICurrentUs
         }
 
         var document = await db.Documents.Include(static d => d.Signers).FirstOrDefaultAsync(d => d.Id == request.Id, cancellationToken);
-        if (document is null)
+
+        // A document the person does not see answers like one that does not exist (review L11), never with the
+        // validation error of the turn that would tell it exists.
+        if (document is null || !await desk.IsVisibleAsync(document.Id, cancellationToken))
         {
             return DocumentService.NotFound();
         }

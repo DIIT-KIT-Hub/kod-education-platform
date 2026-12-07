@@ -44,7 +44,7 @@
   "Документи організації": "Organization documents",
   "Перегляд документів усієї організації, у якій користувач обіймає посаду, з усіма її підрозділами.": "View documents of the entire organization where the user holds a position, including all its units.",
   "Усі документи": "All documents",
-  "Перегляд документів усіх організацій у системі.": "View documents of every organization in the system.",
+  "Перегляд усіх документів організації, у якій діє посада.": "View every document of the organization the position is in.",
   "Створення документів": "Create documents",
   "Завантаження документів і формування маршруту підписання.": "Upload documents and build signing routes.",
   "Підписання документів": "Sign documents",

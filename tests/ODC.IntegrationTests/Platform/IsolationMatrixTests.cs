@@ -213,14 +213,14 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     }
 
     /// <summary>
-    /// Whether an answer isolates: 404, or a permission policy's 403 (no problem code: the policy refused before any
-    /// data was read; a handler's refusal, <c>forbidden</c>, would tell that the object exists).
+    /// Whether an answer isolates: 404, or a permission policy's 403 (code <c>permission_required</c>: the policy refused
+    /// before any data was read; a handler's refusal, <c>forbidden</c>, would tell that the object exists).
     /// </summary>
     /// <param name="status">The status.</param>
     /// <param name="text">The body.</param>
     /// <returns>Whether it isolates.</returns>
     private static bool Isolated(HttpStatusCode status, string text)
-        => status == HttpStatusCode.NotFound || (status == HttpStatusCode.Forbidden && CodeOf(text).Length == 0);
+        => status == HttpStatusCode.NotFound || (status == HttpStatusCode.Forbidden && CodeOf(text) == "permission_required");
 
     /// <summary>
     /// Whether a body shows something of the fund's work.

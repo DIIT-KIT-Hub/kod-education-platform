@@ -30,6 +30,10 @@ public sealed class RateLimitTests(OdcApplication app)
         {
             using var response = await client.PostAsync("/api/v1/auth/login", new LoginRequestDto($"sweep{attempt}@odc.local", "Not-The-Password-1", RememberMe: false));
             statuses.Add(response.StatusCode);
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                Assert.Equal("too_many_requests", await ApiClient.ProblemCodeAsync(response));
+            }
         }
 
         Assert.All(statuses.SkipLast(1), static s => Assert.Equal(HttpStatusCode.BadRequest, s));

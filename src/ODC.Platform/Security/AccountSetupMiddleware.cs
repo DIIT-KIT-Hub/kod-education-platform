@@ -34,14 +34,15 @@ public sealed class AccountSetupMiddleware(RequestDelegate next)
     }
 
     /// <summary>
-    /// Answers an API request with 403 and the step to finish.
+    /// Answers an API request with 403 problem details naming the step to finish (code <c>account_setup_required</c>).
     /// </summary>
     /// <param name="context">The HTTP context.</param>
     /// <param name="message">The step to finish.</param>
     /// <returns>A task that completes when the response is written.</returns>
     private static Task RefuseAsync(HttpContext context, string message)
-    {
-        context.Response.StatusCode = StatusCodes.Status403Forbidden;
-        return context.Response.WriteAsJsonAsync(new { title = message }, context.RequestAborted);
-    }
+        => TypedResults.Problem(
+            title: message,
+            detail: message,
+            statusCode: StatusCodes.Status403Forbidden,
+            extensions: new Dictionary<string, object?> { ["code"] = "account_setup_required" }).ExecuteAsync(context);
 }

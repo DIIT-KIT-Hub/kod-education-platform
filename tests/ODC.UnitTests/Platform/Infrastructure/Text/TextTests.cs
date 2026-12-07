@@ -28,4 +28,18 @@ public sealed class TextTests
         Assert.Contains("href=\"https://example.com\"", html, StringComparison.Ordinal);
         Assert.Contains("noopener", html, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData("/\\evil.com")]
+    [InlineData("//evil.com")]
+    [InlineData("<https:\\\\evil.com>")]
+    public void Markdown_keeps_no_link_that_leads_to_another_site(string url)
+    {
+        var renderer = new MarkdigRenderer(new RichTextSanitizer());
+
+        var html = renderer.ToHtml(url.StartsWith('<') ? url : $"[x]({url}) [own](/documents)");
+
+        Assert.DoesNotContain("evil.com\"", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("href=\"/\\", html, StringComparison.Ordinal);
+    }
 }

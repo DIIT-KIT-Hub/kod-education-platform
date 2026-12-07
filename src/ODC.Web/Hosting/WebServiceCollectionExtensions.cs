@@ -179,6 +179,10 @@ internal static class WebServiceCollectionExtensions
             {
                 var limits = settings.Value;
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+                options.OnRejected = static (rejected, _) => new ValueTask(TypedResults.Problem(
+                    detail: Texts.T("Забагато запитів. Спробуйте трохи пізніше."),
+                    statusCode: StatusCodes.Status429TooManyRequests,
+                    extensions: new Dictionary<string, object?> { ["code"] = "too_many_requests" }).ExecuteAsync(rejected.HttpContext));
                 options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
                 {
                     var client = ClientAddress.Key(context.Connection.RemoteIpAddress);

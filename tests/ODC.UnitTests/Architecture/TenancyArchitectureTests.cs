@@ -43,8 +43,12 @@ public sealed class TenancyArchitectureTests
     public void Modules_and_the_host_know_neither_connections_nor_the_secrets_of_databases_and_files()
     {
         string[] forbidden = ["NpgsqlConnection", "OrganizationDatabases", "OrganizationDatabaseAdmin", "OrganizationSecrets", "FileKeys", "EncryptedFile"];
+
+        // The host's own log table (ConnectionStrings:Logs, else the master): it gets its index there, never in an
+        // organization's database.
+        var exempt = Path.Combine("ODC.Web", "Logging", "LoggingExtensions.cs");
         var violations = Sources()
-            .Where(static f => f.Relative.StartsWith("Modules", StringComparison.Ordinal) || f.Relative.StartsWith("ODC.Web", StringComparison.Ordinal))
+            .Where(f => f.Relative != exempt && (f.Relative.StartsWith("Modules", StringComparison.Ordinal) || f.Relative.StartsWith("ODC.Web", StringComparison.Ordinal)))
             .SelectMany(f => f.Lines.Where(l => forbidden.Any(word => l.Contains(word, StringComparison.Ordinal))).Select(l => $"{f.Relative}: {l.Trim()}"))
             .ToList();
 

@@ -100,5 +100,7 @@
   "Такий запис щойно додав інший запит. Оновіть сторінку та перевірте.": "Another request has just added such a record. Refresh the page and check.",
   "Сторінка надто далеко: звузьте список пошуком або фільтрами.": "The page is too far: narrow the list with the search or filters.",
   "Облікові записи щойно змінилися: імпортуйте файл ще раз.": "The accounts have just changed: import the file again.",
-  "Сертифікат ключа видано іншій особі: РНОКПП у сертифікаті не збігається з указаним у картці працівника.": "The key certificate was issued to another person: the taxpayer ID in the certificate does not match the one on the employee's card."
+  "Сертифікат ключа видано іншій особі: РНОКПП у сертифікаті не збігається з указаним у картці працівника.": "The key certificate was issued to another person: the taxpayer ID in the certificate does not match the one on the employee's card.",
+  "Увійдіть, щоб продовжити.": "Sign in to continue.",
+  "Забагато запитів. Спробуйте трохи пізніше.": "Too many requests. Try again a little later."
 }

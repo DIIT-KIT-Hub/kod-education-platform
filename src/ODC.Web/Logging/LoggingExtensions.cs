@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
+using Npgsql;
 using NpgsqlTypes;
 using ODC.Web.Realtime;
 using Serilog;
@@ -12,7 +14,7 @@ namespace ODC.Web.Logging;
 /// of the database <c>ConnectionStrings:Logs</c> — a database of its own, kept out of the master's backups — or, without
 /// it, of the master database.
 /// </summary>
-internal static class LoggingExtensions
+internal static partial class LoggingExtensions
 {
     /// <param name="builder">The web application builder.</param>
     extension(WebApplicationBuilder builder)
@@ -25,9 +27,7 @@ internal static class LoggingExtensions
         {
             var options = builder.Configuration.GetSection(LoggingOptions.SectionName).Get<LoggingOptions>() ?? new LoggingOptions();
             var filePath = Path.GetFullPath(options.FilePath, builder.Environment.ContentRootPath);
-            var connectionString = builder.Configuration.GetConnectionString("Logs") is { Length: > 0 } logs
-                ? logs
-                : builder.Configuration.GetConnectionString("Database");
+            var connectionString = ConnectionStringOf(builder.Configuration);
 
             builder.Services.AddSerilog((services, logger) =>
             {
@@ -73,6 +73,38 @@ internal static class LoggingExtensions
     extension(WebApplication app)
     {
         /// <summary>
+        /// Creates the log table, when the sink has not yet, with an index on the time (review L30): the sink deletes the
+        /// rows past their retention by time and would read the whole table otherwise. A failure is logged and the start
+        /// goes on.
+        /// </summary>
+        /// <returns>A task that completes when done.</returns>
+        public async Task PrepareLogTableAsync()
+        {
+            var table = (app.Configuration.GetSection(LoggingOptions.SectionName).Get<LoggingOptions>() ?? new LoggingOptions()).DatabaseTable;
+            if (ConnectionStringOf(app.Configuration) is not { Length: > 0 } connectionString || !TableName().IsMatch(table))
+            {
+                return;
+            }
+
+            try
+            {
+                await using var connection = new NpgsqlConnection(connectionString);
+                await connection.OpenAsync(app.Lifetime.ApplicationStopping);
+                await using var command = new NpgsqlCommand(
+                    $"""
+                    CREATE TABLE IF NOT EXISTS "{table}" (timestamp timestamptz, level varchar(50), message text, message_template text, exception text, properties jsonb);
+                    CREATE INDEX IF NOT EXISTS "ix_{table}_timestamp" ON "{table}" (timestamp);
+                    """,
+                    connection);
+                await command.ExecuteNonQueryAsync(app.Lifetime.ApplicationStopping);
+            }
+            catch (Exception exception) when (exception is NpgsqlException or InvalidOperationException)
+            {
+                LogIndexFailed(app.Logger, table, exception);
+            }
+        }
+
+        /// <summary>
         /// Logs one line per HTTP request. Static files and the real-time connection are logged at the Debug level, so the
         /// Information log shows pages and API calls; slow requests are warnings and failures errors.
         /// </summary>
@@ -92,6 +124,30 @@ internal static class LoggingExtensions
             return app;
         }
     }
+
+    /// <summary>
+    /// Logs that the log table could not be prepared.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="table">The table.</param>
+    /// <param name="exception">The failure.</param>
+    [LoggerMessage(Level = Microsoft.Extensions.Logging.LogLevel.Warning, Message = "The log table {Table} or its index on the time could not be created")]
+    private static partial void LogIndexFailed(Microsoft.Extensions.Logging.ILogger logger, string table, Exception exception);
+
+    /// <summary>
+    /// The database of the log: <c>ConnectionStrings:Logs</c>, else the master's.
+    /// </summary>
+    /// <param name="configuration">The configuration.</param>
+    /// <returns>The connection string, or null.</returns>
+    private static string? ConnectionStringOf(IConfiguration configuration)
+        => configuration.GetConnectionString("Logs") is { Length: > 0 } logs ? logs : configuration.GetConnectionString("Database");
+
+    /// <summary>
+    /// A plain table name (lower-case letters, digits and underscores), safe to put into a statement.
+    /// </summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex("^[a-z_][a-z0-9_]{0,50}$")]
+    private static partial Regex TableName();
 
     /// <summary>
     /// Chooses the level of a request log line.

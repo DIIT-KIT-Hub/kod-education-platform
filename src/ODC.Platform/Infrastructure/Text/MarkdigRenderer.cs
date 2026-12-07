@@ -83,7 +83,14 @@ internal sealed class MarkdigRenderer(IRichTextSanitizer sanitizer) : IMarkdownR
             return false;
         }
 
+        // Browsers read a backslash as a slash and drop tabs and line breaks inside an address, so "/\evil.com" or
+        // "/<tab>/evil.com" would lead to another site: an address holding either is refused (review L13).
         var value = url.Trim();
+        if (value.Any(static c => c == '\\' || char.IsControl(c) || char.IsWhiteSpace(c)))
+        {
+            return false;
+        }
+
         if (value.StartsWith('/') && !value.StartsWith("//", StringComparison.Ordinal))
         {
             return true;

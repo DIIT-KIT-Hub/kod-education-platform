@@ -29,7 +29,7 @@ internal sealed class AntiforgeryEndpointFilter(IAntiforgery antiforgery) : IEnd
             return TypedResults.Problem(
                 detail: Texts.T("Сесію сторінки оновлено. Оновіть сторінку та повторіть дію."),
                 statusCode: StatusCodes.Status400BadRequest,
-                title: "antiforgery");
+                extensions: new Dictionary<string, object?> { ["code"] = "antiforgery" });
         }
 
         return await next(context);

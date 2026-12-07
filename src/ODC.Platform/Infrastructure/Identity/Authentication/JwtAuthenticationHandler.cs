@@ -9,6 +9,7 @@ using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.SharedKernel.Localization;
 
 namespace ODC.Platform.Infrastructure.Identity.Authentication;
 
@@ -168,16 +169,18 @@ public sealed partial class JwtAuthenticationHandler(
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {
         // The pages are the client application: every protected address is an API or a resource, so no redirects.
-        Response.StatusCode = StatusCodes.Status401Unauthorized;
-        return Task.CompletedTask;
+        return TypedResults.Problem(
+            detail: Texts.T("Увійдіть, щоб продовжити."),
+            statusCode: StatusCodes.Status401Unauthorized,
+            extensions: new Dictionary<string, object?> { ["code"] = "unauthenticated" }).ExecuteAsync(Context);
     }
 
     /// <inheritdoc />
     protected override Task HandleForbiddenAsync(AuthenticationProperties properties)
-    {
-        Response.StatusCode = StatusCodes.Status403Forbidden;
-        return Task.CompletedTask;
-    }
+        => TypedResults.Problem(
+            detail: Texts.T("Недостатньо прав для виконання дії."),
+            statusCode: StatusCodes.Status403Forbidden,
+            extensions: new Dictionary<string, object?> { ["code"] = "permission_required" }).ExecuteAsync(Context);
 
     /// <summary>
     /// Builds the attributes of the token cookies.

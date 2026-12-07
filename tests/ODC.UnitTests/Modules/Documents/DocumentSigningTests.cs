@@ -290,6 +290,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
     {
         var id = await CreateAsync(submit: true);
 
+        Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerS).SendAsync(new RejectDocumentCommand(id, "Не бачу"))).Failure());
         Assert.Equal(ErrorType.Validation, (await World.As(World.SignerA2).SendAsync(new RejectDocumentCommand(id, "Не моя черга"))).Failure());
         Assert.Equal(ErrorType.Validation, (await World.As(World.SignerA).SendAsync(new RejectDocumentCommand(id, " "))).Failure());
         Assert.True((await World.As(World.SignerA).SendAsync(new RejectDocumentCommand(id, "Невірні дати"))).IsSuccess);
