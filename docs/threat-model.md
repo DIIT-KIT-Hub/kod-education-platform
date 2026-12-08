@@ -85,7 +85,7 @@ Worker; the server verifies every signature it stores.
 
 | Threat | Mitigation | Kept by |
 | --- | --- | --- |
-| Password guessing, credential stuffing | 12–128 characters, breached-password check, throttle per address and client with doubling delays, account lockout after 30 failures an hour and again on every further one, mandatory TOTP 2FA (single-use codes) | `IdentityServiceTests`, `RateLimitTests` |
+| Password guessing, credential stuffing | 12–128 characters, breached-password check, every attempt reserved before hashing (parallel requests cannot pass a limit together), counted under Identity's normalization of the address, throttle per address and client with doubling delays, new devices locked after 30 failures an hour and again on every further one while the owner's known device (device cookie) keeps signing in, mandatory TOTP 2FA (single-use codes, a single-use pending sign-in) | `IdentityServiceTests`, `RateLimitTests`, `SignInThrottleTests`, `SignInGuardTests`, `SignInTests` |
 | Account enumeration | same answers, limits and timing for every address (sign-in, activation with a minimum duration) | `AccountActivationTests` |
 | Temporary passwords intercepted | none exist: accounts start without a password and are activated by an e-mailed code bound to the browser (nonce cookie) | `AccountActivationTests`, `ActivationTests` |
 | Stolen tokens (XSS, network) | tokens only in `__Host-` `HttpOnly` `Secure` `SameSite` cookies; ES256 with fixed `typ`/`iss`/`aud`/`kid`; access tokens live 5 minutes; refresh tokens rotate and reuse revokes the family; strict CSP | `JwtTokenTests`, `RefreshTokenRotationTests` |

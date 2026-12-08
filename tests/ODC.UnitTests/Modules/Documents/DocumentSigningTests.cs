@@ -1,4 +1,6 @@
 using System.Text;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using ODC.Modules.Documents.Documents.Commands.AddSignature;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
@@ -41,6 +43,30 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         Assert.True((await World.As(World.SignerA).SendAsync(new BeginSigningTurnCommand(id))).IsSuccess);
         Assert.True((await World.As(World.SignerA).SendAsync(new EndSigningTurnCommand(id))).IsSuccess);
         Assert.True((await World.As(World.SignerA2).SendAsync(new BeginSigningTurnCommand(id))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Two_signers_taking_the_turn_at_the_same_moment_get_it_once()
+    {
+        // Review M29: both read a document nobody holds and both take the turn; the row version lets one save win, and
+        // the other, reading again, finds the turn taken.
+        var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);
+        var gate = new SaveGate(2);
+        await using var first = World.OpenContext(new MeetBeforeSaving(gate));
+        await using var second = World.OpenContext(new MeetBeforeSaving(gate));
+        var signerA = World.As(World.SignerA, first);
+        var signerA2 = World.As(World.SignerA2, second);
+
+        var results = await Task.WhenAll(
+            Task.Run(() => signerA.SendAsync(new BeginSigningTurnCommand(id))),
+            Task.Run(() => signerA2.SendAsync(new BeginSigningTurnCommand(id))));
+
+        Assert.Single(results, static r => r.IsSuccess);
+        var refused = Assert.Single(results, static r => !r.IsSuccess);
+        Assert.Equal("signing_turn", refused.Error?.Code);
+        await using var check = World.OpenContext();
+        var holder = (await check.Documents.AsNoTracking().SingleAsync(d => d.Id == id, TestContext.Current.CancellationToken)).SigningTurnUserId;
+        Assert.Equal(results[0].IsSuccess ? World.SignerA.Id : World.SignerA2.Id, holder);
     }
 
     [Fact]
@@ -447,5 +473,60 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
 
         Assert.Equal(ErrorType.NotFound, (await World.As(World.SignerB).SendAsync(new GetSignatureFileQuery(id, signatureId))).Failure());
         Assert.Equal(ErrorType.NotFound, (await World.As(World.AuthorA).SendAsync(new GetSignatureFileQuery(id, Guid.NewGuid()))).Failure());
+    }
+
+    /// <summary>
+    /// Lets saves go on only once a number of them arrived (each from its own request), so their reads came first.
+    /// </summary>
+    /// <param name="parties">The saves to wait for.</param>
+    private sealed class SaveGate(int parties)
+    {
+        /// <summary>
+        /// Completes when every party arrived.
+        /// </summary>
+        private readonly TaskCompletionSource _all = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>
+        /// The parties that arrived.
+        /// </summary>
+        private int _arrived;
+
+        /// <summary>
+        /// Arrives and waits for the others.
+        /// </summary>
+        /// <returns>A task that completes when every party arrived.</returns>
+        public Task ArriveAsync()
+        {
+            if (Interlocked.Increment(ref _arrived) == parties)
+            {
+                _all.TrySetResult();
+            }
+
+            return _all.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Holds the first save of a context at the gate.
+    /// </summary>
+    /// <param name="gate">The gate.</param>
+    private sealed class MeetBeforeSaving(SaveGate gate) : SaveChangesInterceptor
+    {
+        /// <summary>
+        /// Whether the first save went through the gate.
+        /// </summary>
+        private bool _met;
+
+        /// <inheritdoc />
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (!_met)
+            {
+                _met = true;
+                await gate.ArriveAsync();
+            }
+
+            return result;
+        }
     }
 }

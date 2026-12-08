@@ -7,6 +7,7 @@ using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Accounts;
+using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.Passwords;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
@@ -212,7 +213,10 @@ public static class DependencyInjection
             services.AddSingleton<JwtSigningKey>();
             services.AddSingleton<JwtTokenService>();
             services.AddSingleton<RefreshTokenStore>();
+            services.AddSingleton<TwoFactorRedemptions>();
             services.AddHostedService<RefreshTokenCleanupService>();
+            services.AddSingleton<SignInGuardStore>();
+            services.AddHostedService<SignInGuardCleanupService>();
 
             return services;
         }

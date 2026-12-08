@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ODC.Platform.Infrastructure.Identity.Accounts;
+using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.Passwords;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.TwoFactor;
@@ -93,6 +94,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         services.AddSingleton<UserTokenProtector>();
         services.AddSingleton<TimeProvider>(_clock);
         services.AddScoped<IIdentityService, IdentityService>();
+        services.AddSingleton<SignInGuardStore>();
         _services = services.BuildServiceProvider();
         _scope = _services.CreateAsyncScope();
     }
@@ -351,8 +353,15 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         Assert.True(await Users.IsLockedOutAsync(user));
         Assert.False(await Identity.VerifyAuthenticatorCodeAsync(user, Code(secret, 0)));
 
+        // Wrong passwords from everywhere locked the address for new devices too.
+        var guards = _services.GetRequiredService<SignInGuardStore>();
+        var address = SignInGuardStore.AddressKey(user.NormalizedEmail);
+        await guards.ReserveAsync(address, new SignInGuardLimits(1, TimeSpan.FromHours(1), TimeSpan.FromMinutes(15)), TestContext.Current.CancellationToken);
+        Assert.NotNull(await guards.LockedUntilAsync(address, TestContext.Current.CancellationToken));
+
         await Identity.UnlockAsync(user);
         Assert.False(await Users.IsLockedOutAsync(user));
+        Assert.Null(await guards.LockedUntilAsync(address, TestContext.Current.CancellationToken));
         Assert.Equal(0, await Users.GetAccessFailedCountAsync(user));
         Assert.True(await Identity.VerifyAuthenticatorCodeAsync(user, Code(secret, 0)));
     }

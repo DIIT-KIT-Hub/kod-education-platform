@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.People.Users.Services;
+using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Messaging;
@@ -18,7 +19,8 @@ namespace ODC.Modules.People.Users.Queries.GetUser;
 /// commands (<see cref="UserDirectory.LoadForManagementAsync"/>): the account's permissions in every organization it
 /// works in must be the reader's too, and an account that also works elsewhere is changed as a whole only by a platform
 /// administrator (review R2-N05). The taxpayer number is shown only to the person and to whoever may change the
-/// account as a whole (review R2-T04).
+/// account as a whole (review R2-T04). The locks and the activation pause are shown to the administrators (review
+/// R1-T05).
 /// </summary>
 /// <param name="db">The master database (the account).</param>
 /// <param name="organization">The organization's database (individual permissions, units).</param>
@@ -28,6 +30,7 @@ namespace ODC.Modules.People.Users.Queries.GetUser;
 /// <param name="permissions">Resolves effective permissions.</param>
 /// <param name="users">The rules of user administration shared with the commands.</param>
 /// <param name="accessScope">The administration scopes.</param>
+/// <param name="guards">The sign-in locks of the addresses.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class GetUserHandler(
     MasterDbContext db,
@@ -38,6 +41,7 @@ internal sealed class GetUserHandler(
     IPermissionResolver permissions,
     UserDirectory users,
     IAccessScope accessScope,
+    SignInGuardStore guards,
     TimeProvider timeProvider) : IRequestHandler<GetUserQuery, Result<UserDetailsDto>>
 {
     /// <inheritdoc />
@@ -63,6 +67,7 @@ internal sealed class GetUserHandler(
         var withinHierarchy = id == currentUser.Id || await HoldsEverythingOfAsync(id, cancellationToken);
         var canEditAccount = withinHierarchy && manageScope.Covers(units) && await users.CanChangeWholeAccountAsync(id, manageScope, cancellationToken);
         var canManageSecurity = withinHierarchy && securityScope.Covers(units) && await users.CanChangeWholeAccountAsync(id, securityScope, cancellationToken);
+        var newDevicesLockedUntil = await guards.LockedUntilAsync(SignInGuardStore.AddressKey(user.NormalizedEmail), cancellationToken);
 
         return new UserDetailsDto(
             user.Id,
@@ -100,7 +105,11 @@ internal sealed class GetUserHandler(
             CanEditAccount: canEditAccount,
             CanEditPositions: withinHierarchy && manageScope.Overlaps(units),
             CanManageSecurity: canManageSecurity,
-            PhotoId: user.PhotoId);
+            PhotoId: user.PhotoId,
+            LockedOutUntil: user.LockoutEnd > now ? user.LockoutEnd : null,
+            NewDevicesLockedUntil: newDevicesLockedUntil,
+            ActivationPausedUntil: user.AwaitsActivation && !user.ActivationBlocked && user.ActivationPausedUntil > now ? user.ActivationPausedUntil : null,
+            ActivationBlocked: user.AwaitsActivation && user.ActivationBlocked);
     }
 
     /// <summary>

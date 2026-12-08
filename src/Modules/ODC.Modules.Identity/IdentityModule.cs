@@ -5,6 +5,7 @@ using ODC.Modules.Identity.Auth.Activation.Domain;
 using ODC.Modules.Identity.Auth.Activation.Endpoints;
 using ODC.Modules.Identity.Auth.Activation.Options;
 using ODC.Modules.Identity.Auth.Activation.Services;
+using ODC.Modules.Identity.Auth.Options;
 using ODC.Modules.Identity.Auth.Services;
 using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Modules;
@@ -30,8 +31,12 @@ public sealed class IdentityModule : IModule
     {
         services.AddScoped<ProfileAccount>();
         services.AddScoped<SignInFlow>();
+        services.AddScoped<KnownDevices>();
         services.AddSingleton<SignInThrottle>();
+        services.AddOptions<SignInThrottleOptions>().BindConfiguration(SignInThrottleOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<IValidateOptions<SignInThrottleOptions>, SignInSettings>();
         services.AddOptions<ActivationOptions>().BindConfiguration(ActivationOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<IValidateOptions<ActivationOptions>, ActivationSettings>();
         services.AddScoped<AccountActivationService>();
         services.AddHostedService<ActivationCleanupService>();
 

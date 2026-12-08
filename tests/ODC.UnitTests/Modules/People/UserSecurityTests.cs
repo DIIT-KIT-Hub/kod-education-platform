@@ -8,6 +8,7 @@ using ODC.Modules.People.Users.Queries.GetUserImportTemplate;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Email;
+using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Modules.People;
@@ -131,18 +132,20 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
     public async Task An_invitation_ends_the_pause_of_an_account_whose_codes_were_guessed()
     {
         var now = DateTimeOffset.UtcNow;
-        for (var i = 0; i < 15; i++)
+        for (var i = 0; i < 60; i++)
         {
-            _world.EmployeeA.RecordActivationFailure(now, 15, TimeSpan.FromMinutes(15), TimeSpan.FromHours(24));
+            _world.EmployeeA.RecordActivationFailure(now, 15, 60, TimeSpan.FromMinutes(15), TimeSpan.FromHours(24));
         }
 
         _world.Master.SaveChanges();
-        Assert.True(_world.EmployeeA.IsActivationPaused(now));
+        Assert.True(_world.EmployeeA.ActivationBlocked);
+        Assert.True(_world.EmployeeA.IsActivationPaused(now.AddYears(1)));
 
         Assert.True((await As(_world.HrA).SendAsync(new SendUserInvitationCommand(_world.EmployeeA.Id))).IsSuccess);
 
         _world.Master.Entry(_world.EmployeeA).Reload();
         Assert.Equal(0, _world.EmployeeA.ActivationFailures);
+        Assert.False(_world.EmployeeA.ActivationBlocked);
         Assert.False(_world.EmployeeA.IsActivationPaused(now));
         Assert.Contains($"Update {_world.EmployeeA.Email}", _identity.Calls);
         Assert.Single(_world.Emails.Sent);
@@ -156,7 +159,7 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
         var pauses = new List<TimeSpan>();
         for (var i = 1; i <= 15 * 10; i++)
         {
-            if (user.RecordActivationFailure(now, 15, TimeSpan.FromMinutes(15), TimeSpan.FromHours(24)))
+            if (user.RecordActivationFailure(now, 15, 0, TimeSpan.FromMinutes(15), TimeSpan.FromHours(24)) == ActivationFailureOutcome.Paused)
             {
                 pauses.Add(user.ActivationPausedUntil!.Value - now);
             }
@@ -167,6 +170,53 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
             pauses);
         user.ResetActivationFailures();
         Assert.False(user.IsActivationPaused(now));
+    }
+
+    [Fact]
+    public void After_the_ceiling_of_wrong_activation_codes_only_a_new_invitation_helps()
+    {
+        // R1-T02: the pauses alone allowed a few guesses a day forever.
+        var user = new User("ceiling@example.com", "Тест", "Тест", null);
+        var now = DateTimeOffset.UnixEpoch;
+        var outcomes = Enumerable.Range(1, 70).Select(_ => user.RecordActivationFailure(now, 15, 60, TimeSpan.FromMinutes(15), TimeSpan.FromHours(24))).ToList();
+
+        Assert.Equal(3, outcomes.Count(static o => o == ActivationFailureOutcome.Paused));
+        Assert.Equal(ActivationFailureOutcome.Blocked, outcomes[59]);
+        Assert.Single(outcomes, static o => o == ActivationFailureOutcome.Blocked);
+        Assert.True(user.ActivationBlocked);
+        Assert.Null(user.ActivationPausedUntil);
+        Assert.True(user.IsActivationPaused(DateTimeOffset.MaxValue));
+
+        user.ResetActivationFailures();
+        Assert.False(user.ActivationBlocked);
+        Assert.False(user.IsActivationPaused(now));
+    }
+
+    [Theory]
+    [InlineData(11)]
+    [InlineData(365)]
+    public void A_long_first_pause_never_overflows(int days)
+    {
+        // R1-T05: a first pause over ten days overflowed the shift and turned the pause off.
+        var user = new User("long@example.com", "Тест", "Тест", null);
+        var now = new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero);
+        var first = TimeSpan.FromDays(days);
+        var longest = TimeSpan.FromDays(365);
+        for (var i = 1; i <= 15 * 40; i++)
+        {
+            if (user.RecordActivationFailure(now, 15, 0, first, longest) == ActivationFailureOutcome.Paused)
+            {
+                var pause = user.ActivationPausedUntil!.Value - now;
+                Assert.InRange(pause, first, longest);
+            }
+        }
+
+        Assert.Equal(now + longest, user.ActivationPausedUntil);
+        Assert.Equal(TimeSpan.FromDays(365), Backoff.Doubling(TimeSpan.FromDays(days), int.MaxValue, TimeSpan.FromDays(365)));
+        Assert.Equal(TimeSpan.MaxValue, Backoff.Doubling(TimeSpan.FromDays(days), 1000, TimeSpan.MaxValue));
+        var max = new User("max@example.com", "Тест", "Тест", null);
+        Assert.Equal(ActivationFailureOutcome.Paused, max.RecordActivationFailure(now, 1, 0, TimeSpan.MaxValue, TimeSpan.MaxValue));
+        Assert.Equal(DateTimeOffset.MaxValue, max.ActivationPausedUntil);
     }
 
     [Fact]

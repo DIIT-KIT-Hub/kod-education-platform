@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207234759_AuditTrailArchive";
+    public override string LastMigrationId => "20261208100437_SignInGuardsAndActivationCeiling";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -378,6 +378,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("failed_attempts");
 
+                b.Property<bool>("ForOtherBrowser")
+                    .HasColumnType("boolean")
+                    .HasColumnName("for_other_browser");
+
                 b.Property<byte[]>("ProtectedCode")
                     .IsRequired()
                     .HasMaxLength(512)
@@ -483,6 +487,35 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("platform_secrets");
             });
 
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Identity.Guards.SignInGuard", b =>
+            {
+                b.Property<string>("Key")
+                    .HasMaxLength(64)
+                    .HasColumnType("character(64)")
+                    .HasColumnName("key")
+                    .IsFixedLength();
+
+                b.Property<int>("Failures")
+                    .HasColumnType("integer")
+                    .HasColumnName("failures");
+
+                b.Property<DateTimeOffset?>("LockedUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("locked_until");
+
+                b.Property<DateTimeOffset>("WindowEndsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("window_ends_at");
+
+                b.HasKey("Key")
+                    .HasName("pk_sign_in_guards");
+
+                b.HasIndex("WindowEndsAt")
+                    .HasDatabaseName("ix_sign_in_guards_window_ends_at");
+
+                b.ToTable("sign_in_guards");
+            });
+
         modelBuilder.Entity("ODC.Platform.Infrastructure.Identity.Tokens.RefreshTokenFamily", b =>
             {
                 b.Property<Guid>("Id")
@@ -555,6 +588,34 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_refresh_token_families_user_id");
 
                 b.ToTable("refresh_token_families");
+            });
+
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Identity.Tokens.TwoFactorRedemption", b =>
+            {
+                b.Property<string>("TokenId")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("token_id");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<DateTimeOffset>("HeldUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("held_until");
+
+                b.Property<DateTimeOffset?>("RedeemedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("redeemed_at");
+
+                b.HasKey("TokenId")
+                    .HasName("pk_two_factor_redemptions");
+
+                b.HasIndex("ExpiresAt")
+                    .HasDatabaseName("ix_two_factor_redemptions_expires_at");
+
+                b.ToTable("two_factor_redemptions");
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Outbox.InboxMessage", b =>
@@ -1091,6 +1152,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("AccessFailedCount")
                     .HasColumnType("integer")
                     .HasColumnName("access_failed_count");
+
+                b.Property<bool>("ActivationBlocked")
+                    .HasColumnType("boolean")
+                    .HasColumnName("activation_blocked");
 
                 b.Property<int>("ActivationFailures")
                     .HasColumnType("integer")

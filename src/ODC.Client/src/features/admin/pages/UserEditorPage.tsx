@@ -8,6 +8,7 @@ import {
     Check,
     Info,
     KeyRound,
+    Lock,
     LogOut,
     MailQuestion,
     Plus,
@@ -436,6 +437,11 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                 {t`Очікує активації`}
                             </Badge>
                         )}
+                        {hasSignInLimits(existing) && (
+                            <Badge tone="danger" icon={Lock}>
+                                {t`Вхід обмежено`}
+                            </Badge>
+                        )}
                     </div>
                 )}
             </PageHeader>
@@ -714,10 +720,32 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                         </>
                                     )}
                                 </div>
+                                {hasSignInLimits(existing) && (
+                                    <Alert tone="outline" icon={Lock} title={t`Вхід обмежено після невдалих спроб`}>
+                                        {t`Обмеження зникне саме в зазначений час. «Завершити всі сесії» знімає блокування входу, «Надіслати запрошення ще раз» — обмеження активації.`}
+                                    </Alert>
+                                )}
                                 <DescriptionList
                                     items={[
                                         [t`Створено`, formatDateTime(existing.createdAt)],
                                         [t`Останній вхід`, formatDateTime(existing.lastSignInAt)],
+                                        ...(existing.lockedOutUntil
+                                            ? [[t`Вхід заблоковано до`, formatDateTime(existing.lockedOutUntil)] as const]
+                                            : []),
+                                        ...(existing.newDevicesLockedUntil
+                                            ? [
+                                                  [
+                                                      t`Вхід з нових пристроїв заблоковано до`,
+                                                      formatDateTime(existing.newDevicesLockedUntil),
+                                                  ] as const,
+                                              ]
+                                            : []),
+                                        ...(existing.activationPausedUntil
+                                            ? [[t`Активацію призупинено до`, formatDateTime(existing.activationPausedUntil)] as const]
+                                            : []),
+                                        ...(existing.activationBlocked
+                                            ? [[t`Активація`, t`Заблоковано до нового запрошення`] as const]
+                                            : []),
                                     ]}
                                 />
                             </Card>
@@ -726,5 +754,19 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                 </form>
             </div>
         </>
+    );
+}
+
+/**
+ * Whether wrong passwords or codes limit the account's sign-in or activation now.
+ * @param user The account.
+ * @returns True when a lock, a lock of new devices, an activation pause or the activation ceiling holds.
+ */
+function hasSignInLimits(user: UserDetailsDto): boolean {
+    return (
+        user.lockedOutUntil !== null ||
+        user.newDevicesLockedUntil !== null ||
+        user.activationPausedUntil !== null ||
+        user.activationBlocked
     );
 }

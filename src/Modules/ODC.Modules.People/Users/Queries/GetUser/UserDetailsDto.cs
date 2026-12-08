@@ -25,6 +25,11 @@ namespace ODC.Modules.People.Users.Queries.GetUser;
 /// <param name="CanEditPositions">Whether the current user may change the positions in the organizations they manage.</param>
 /// <param name="CanManageSecurity">Whether the current user may reset the password and authenticator and end the sign-ins.</param>
 /// <param name="PhotoId">The profile photo, if uploaded.</param>
+/// <param name="LockedOutUntil">Until when wrong second-factor codes lock the account out everywhere (<see cref="IsLockedOut"/>), if they do now.</param>
+/// <param name="NewDevicesLockedUntil">Until when wrong passwords from everywhere lock the sign-in on devices the account has not signed in on
+/// before, if they do now (its known devices still sign in).</param>
+/// <param name="ActivationPausedUntil">Until when the account gets no activation codes after too many wrong ones, if it is paused now.</param>
+/// <param name="ActivationBlocked">Whether the wrong activation codes reached the ceiling: no codes until a new invitation or a password reset.</param>
 public sealed record UserDetailsDto(
     Guid Id,
     string Email,
@@ -47,4 +52,8 @@ public sealed record UserDetailsDto(
     bool CanEditAccount,
     bool CanEditPositions,
     bool CanManageSecurity,
-    Guid? PhotoId);
+    Guid? PhotoId,
+    DateTimeOffset? LockedOutUntil,
+    DateTimeOffset? NewDevicesLockedUntil,
+    DateTimeOffset? ActivationPausedUntil,
+    bool ActivationBlocked);

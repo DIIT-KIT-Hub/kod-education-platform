@@ -29,16 +29,24 @@ namespace ODC.Modules.Identity.Auth.Activation.Services;
 /// <para>
 /// Security (OWASP Authentication and Forgot Password cheat sheets, NIST SP 800-63B-4): six digits from a CSPRNG, kept
 /// encrypted, valid for <see cref="ActivationOptions.CodeLifetime"/>, single use, at most
-/// <see cref="ActivationOptions.MaxFailedAttempts"/> wrong guesses per code and
-/// <see cref="ActivationOptions.MaxFailedAttemptsPerAccount"/> per account until an administrator invites it again, a
-/// pause and an hourly limit per address (requests of one address are serialized), bound to the browser by an encrypted
-/// <c>HttpOnly</c> cookie with a nonce of its own: the browser that enters the right code is the only one that may choose
-/// the password, even when another one holds a ticket for the same request (a code alone is useless elsewhere).
+/// <see cref="ActivationOptions.MaxFailedAttempts"/> wrong guesses per code, a growing pause of the account after every
+/// <see cref="ActivationOptions.MaxFailedAttemptsPerAccount"/> and none at all after
+/// <see cref="ActivationOptions.MaxFailedAttemptsInTotal"/> until an administrator invites it again or resets the password
+/// (review R1-T02), a pause and an hourly limit per address (requests of one address are serialized), bound to the
+/// browser by an encrypted <c>HttpOnly</c> cookie with a nonce of its own: the browser that enters the right code is the
+/// only one that may choose the password.
+/// </para>
+/// <para>
+/// Another browser asking for a code while the last one still stands (the pause between codes) never gets a ticket to
+/// it (review R1-N01): it gets a request of its own that no code can match (<see cref="ActivationChallenge.ForOtherBrowser"/>,
+/// at most <see cref="ActivationOptions.MaxOtherBrowsersPerHour"/> an hour), so it can neither guess the owner's code
+/// nor use up its attempts. The same browser asking again keeps its request.
 /// </para>
 /// <para>
 /// No account enumeration: every valid address gets the same answer, the same limits and the same minimum duration; a
 /// request for an address without an account waiting for activation is stored too, but no e-mail is sent and no code
-/// can match it.
+/// can match it. A paused or blocked account behaves exactly like that (review R1-T04): no e-mail, codes that never match,
+/// the same answers to wrong codes — also at the moment its pause begins.
 /// </para>
 /// </remarks>
 /// <param name="db">The database context.</param>
@@ -96,12 +104,13 @@ public sealed partial class AccountActivationService(
     /// activation receives an e-mail.
     /// </summary>
     /// <param name="email">The address typed by the user.</param>
+    /// <param name="current">The activation this browser already holds (its cookie), if any.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The cookie value and the state, or an error (invalid address, too many requests, no e-mail).</returns>
-    public async Task<Result<ActivationStart>> StartAsync(string? email, CancellationToken cancellationToken)
+    public async Task<Result<ActivationStart>> StartAsync(string? email, ActivationFlow? current, CancellationToken cancellationToken)
     {
         var started = timeProvider.GetTimestamp();
-        var result = await IssueAsync(email, cancellationToken);
+        var result = await IssueAsync(email, current, cancellationToken);
         var remaining = Limits.MinimumRequestDuration - timeProvider.GetElapsedTime(started);
         if (remaining > TimeSpan.Zero)
         {
@@ -234,7 +243,8 @@ public sealed partial class AccountActivationService(
     /// <summary>
     /// Computes the stored form of an address: the hex SHA-256 of the normalized address.
     /// </summary>
-    /// <param name="normalizedEmail">The normalized address.</param>
+    /// <param name="normalizedEmail">The address as Identity normalizes it (<c>UserManager.NormalizeEmail</c>), so every
+    /// spelling that finds the same account shares its limits (review R1-T03).</param>
     /// <returns>The hash.</returns>
     internal static string HashEmail(string normalizedEmail)
         => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(normalizedEmail)));
@@ -269,6 +279,20 @@ public sealed partial class AccountActivationService(
     private static partial void LogNotEligible(ILogger logger);
 
     /// <summary>
+    /// Logs a code request for an account whose activation is paused or blocked (the address is not logged).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "An activation code was requested for an account whose activation is paused after too many wrong codes; no e-mail was sent")]
+    private static partial void LogPaused(ILogger logger);
+
+    /// <summary>
+    /// The error of an address that asked for too many codes.
+    /// </summary>
+    /// <returns>The error.</returns>
+    private static Error TooManyCodes()
+        => new("too_many_codes", Texts.T("Забагато запитів коду для цієї адреси. Спробуйте пізніше."), ErrorType.TooManyRequests);
+
+    /// <summary>
     /// Checks a code. A wrong code counts toward the limits of its request and its account; the right one opens the
     /// password step for this browser only.
     /// </summary>
@@ -298,12 +322,10 @@ public sealed partial class AccountActivationService(
                 return challenge.IsVerifiedBy(BrowserOf(flow)) && user is { IsActive: true, AwaitsActivation: true } ? Activated(user) : Expired();
             }
 
-            if (user is not null && user.IsActivationPaused(now))
-            {
-                return Expired();
-            }
-
-            if (user is not null && Matches(challenge, digits))
+            // A paused or blocked account answers like an address without one: its codes never match and the guesses
+            // are counted by the request only (review R1-T04).
+            var silent = user is null || user.IsActivationPaused(now);
+            if (!silent && user is not null && Matches(challenge, digits))
             {
                 if (!user.IsActive || !user.AwaitsActivation)
                 {
@@ -320,7 +342,9 @@ public sealed partial class AccountActivationService(
             }
 
             challenge.RecordFailure();
-            var paused = user?.RecordActivationFailure(now, Limits.MaxFailedAttemptsPerAccount, Limits.FirstAccountPause, Limits.LongestAccountPause) ?? false;
+            var outcome = silent
+                ? ActivationFailureOutcome.Counted
+                : user!.RecordActivationFailure(now, Limits.MaxFailedAttemptsPerAccount, Limits.MaxFailedAttemptsInTotal, Limits.FirstAccountPause, Limits.LongestAccountPause);
             if (!await TrySaveAsync(challenge, cancellationToken))
             {
                 continue;
@@ -328,15 +352,10 @@ public sealed partial class AccountActivationService(
 
             if (user is not null)
             {
-                await audit.WriteAsync(AuditActions.ActivationFailed, user.Id, user.FullName, $"Спроба {challenge.FailedAttempts} (усього {user.ActivationFailures})", cancellationToken);
-                if (paused)
-                {
-                    // No codes during the pause (or until an administrator invites the account again).
-                    await audit.WriteAsync(AuditActions.ActivationLocked, user.Id, user.FullName, $"{user.ActivationFailures}, до {user.ActivationPausedUntil:O}", cancellationToken);
-                    return Expired();
-                }
+                await AuditFailureAsync(user, challenge, silent, outcome, cancellationToken);
             }
 
+            // The pause begins without a word: the answer is the one of any wrong code (review R1-T04).
             var left = Limits.MaxFailedAttempts - challenge.FailedAttempts;
             return left <= 0
                 ? Expired()
@@ -350,9 +369,10 @@ public sealed partial class AccountActivationService(
     /// Creates a code request (or reuses the last one during the pause) and sends the code to an eligible account.
     /// </summary>
     /// <param name="email">The address typed by the user.</param>
+    /// <param name="current">The activation this browser already holds, if any.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The cookie value and the state, or an error.</returns>
-    private async Task<Result<ActivationStart>> IssueAsync(string? email, CancellationToken cancellationToken)
+    private async Task<Result<ActivationStart>> IssueAsync(string? email, ActivationFlow? current, CancellationToken cancellationToken)
     {
         var normalized = EmailAddress.Normalize(email);
         if (normalized is null)
@@ -365,9 +385,9 @@ public sealed partial class AccountActivationService(
             return new Error("email_unavailable", Texts.T("Надсилання листів не налаштовано, тому активація зараз недоступна. Зверніться до адміністратора."), ErrorType.Unavailable);
         }
 
-        var hash = HashEmail(normalized);
+        var hash = HashEmail(userManager.NormalizeEmail(normalized));
         var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
-        var issued = await ModelRules.InTransactionAsync(db, ct => IssueInTransactionAsync(hash, normalized, code, ct), cancellationToken);
+        var issued = await ModelRules.InTransactionAsync(db, ct => IssueInTransactionAsync(hash, normalized, code, current, ct), cancellationToken);
         if (issued.Recipient is { } user)
         {
             await audit.WriteAsync(AuditActions.ActivationCodeSent, user.Id, user.FullName, null, cancellationToken);
@@ -388,9 +408,10 @@ public sealed partial class AccountActivationService(
     /// <param name="hash">The stored form of the address.</param>
     /// <param name="normalized">The normalized address.</param>
     /// <param name="code">The new code.</param>
+    /// <param name="current">The activation this browser already holds, if any.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The answer, whether a request was stored and the account the code goes to.</returns>
-    private async Task<(Result<ActivationStart> Result, bool Created, User? Recipient)> IssueInTransactionAsync(string hash, string normalized, string code, CancellationToken cancellationToken)
+    private async Task<(Result<ActivationStart> Result, bool Created, User? Recipient)> IssueInTransactionAsync(string hash, string normalized, string code, ActivationFlow? current, CancellationToken cancellationToken)
     {
         if (db.Database.IsNpgsql())
         {
@@ -402,25 +423,51 @@ public sealed partial class AccountActivationService(
         var recent = await db.ActivationChallenges
             .Where(c => c.EmailHash == hash && c.CreatedAt > hourAgo)
             .OrderByDescending(static c => c.CreatedAt)
-            .Select(static c => new { c.Id, c.CreatedAt, c.VerifiedAt })
+            .Select(static c => new { c.Id, c.CreatedAt, c.VerifiedAt, c.ForOtherBrowser })
             .ToListAsync(cancellationToken);
+        var codes = recent.Where(static c => !c.ForOtherBrowser).ToList();
 
-        // During the pause the last request stays: the same code still works and no new e-mail goes out. The new ticket
-        // has a nonce of its own, so only the browser that enters the code continues.
-        if (recent.Count > 0 && recent[0].VerifiedAt is null && recent[0].CreatedAt + Limits.ResendInterval > now)
+        // During the pause the last request stays: the same code still works and no new e-mail goes out.
+        if (codes.Count > 0 && codes[0].VerifiedAt is null && codes[0].CreatedAt + Limits.ResendInterval > now)
         {
-            return (Started(recent[0].Id, normalized, ActivationStage.Code, ResendAfter(recent[0].CreatedAt, now)), false, null);
+            var latest = codes[0];
+            var resendAfter = ResendAfter(latest.CreatedAt, now);
+
+            // The same browser keeps its request (and its nonce): the one of the code, or its own one made since.
+            if (current is not null
+                && recent.FirstOrDefault(c => c.Id == current.ChallengeId) is { VerifiedAt: null } mine
+                && (mine.Id == latest.Id || (mine.ForOtherBrowser && mine.CreatedAt >= latest.CreatedAt)))
+            {
+                return (Started(mine.Id, normalized, ActivationStage.Code, resendAfter, current.Nonce), false, null);
+            }
+
+            // Another browser gets a request of its own that no code matches: never a ticket to the owner's (review
+            // R1-N01). It asks again for a real code once the pause is over.
+            if (recent.Count - codes.Count >= Limits.MaxOtherBrowsersPerHour)
+            {
+                return (TooManyCodes(), false, null);
+            }
+
+            var decoy = new ActivationChallenge(hash, null, _codeProtector.Protect(Encoding.UTF8.GetBytes(code)), now, now + Limits.CodeLifetime, forOtherBrowser: true);
+            db.ActivationChallenges.Add(decoy);
+            await db.SaveChangesAsync(cancellationToken);
+            return (Started(decoy.Id, normalized, ActivationStage.Code, resendAfter), false, null);
         }
 
-        if (recent.Count >= Limits.MaxCodesPerHour)
+        if (codes.Count >= Limits.MaxCodesPerHour)
         {
-            return (new Error("too_many_codes", Texts.T("Забагато запитів коду для цієї адреси. Спробуйте пізніше."), ErrorType.TooManyRequests), false, null);
+            return (TooManyCodes(), false, null);
         }
 
         // An account whose codes were guessed too often gets none during its pause (or until an administrator invites it
         // again); the answer stays the same (no enumeration).
         var user = await userManager.FindByEmailAsync(normalized);
         var eligible = user is { IsActive: true, AwaitsActivation: true } && !user.IsActivationPaused(now);
+        if (user is not null && !eligible && user.AwaitsActivation && user.IsActivationPaused(now))
+        {
+            LogPaused(logger);
+        }
+
         var challenge = new ActivationChallenge(hash, eligible ? user!.Id : null, _codeProtector.Protect(Encoding.UTF8.GetBytes(code)), now, now + Limits.CodeLifetime);
         db.ActivationChallenges.Add(challenge);
         if (eligible)
@@ -440,11 +487,38 @@ public sealed partial class AccountActivationService(
     /// <param name="email">The address.</param>
     /// <param name="stage">The stage.</param>
     /// <param name="resendAfter">Seconds until another code can be requested.</param>
+    /// <param name="nonce">The browser's nonce, kept when the browser asks again; a new one otherwise.</param>
     /// <returns>The answer.</returns>
-    private ActivationStart Started(Guid challengeId, string email, ActivationStage stage, int resendAfter)
+    private ActivationStart Started(Guid challengeId, string email, ActivationStage stage, int resendAfter, string? nonce = null)
         => new(
-            _ticketProtector.Protect(string.Create(CultureInfo.InvariantCulture, $"{challengeId:N}|{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16))}|{email}"), TicketLifetime),
+            _ticketProtector.Protect(string.Create(CultureInfo.InvariantCulture, $"{challengeId:N}|{nonce ?? Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16))}|{email}"), TicketLifetime),
             new ActivationStatus(stage, email, resendAfter));
+
+    /// <summary>
+    /// Audits a wrong code of an account: the attempt and, when it started one, the pause or the end of the codes.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <param name="challenge">The request.</param>
+    /// <param name="silent">Whether the account was paused or blocked already (the code was not compared).</param>
+    /// <param name="outcome">What the wrong code started.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task AuditFailureAsync(User user, ActivationChallenge challenge, bool silent, ActivationFailureOutcome outcome, CancellationToken cancellationToken)
+    {
+        var details = silent
+            ? $"Спроба {challenge.FailedAttempts} під час паузи (код не перевіряється)"
+            : $"Спроба {challenge.FailedAttempts} (усього {user.ActivationFailures})";
+        await audit.WriteAsync(AuditActions.ActivationFailed, user.Id, user.FullName, details, cancellationToken);
+        switch (outcome)
+        {
+            case ActivationFailureOutcome.Paused:
+                await audit.WriteAsync(AuditActions.ActivationLocked, user.Id, user.FullName, $"{user.ActivationFailures}, до {user.ActivationPausedUntil:O}", cancellationToken);
+                break;
+            case ActivationFailureOutcome.Blocked:
+                await audit.WriteAsync(AuditActions.ActivationLocked, user.Id, user.FullName, $"{user.ActivationFailures}, до нового запрошення або скидання пароля", cancellationToken);
+                break;
+        }
+    }
 
     /// <summary>
     /// Computes the seconds until another code can be requested.
@@ -462,7 +536,7 @@ public sealed partial class AccountActivationService(
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns><see langword="true"/> when replaced.</returns>
     private Task<bool> IsReplacedAsync(ActivationChallenge challenge, CancellationToken cancellationToken)
-        => db.ActivationChallenges.AnyAsync(c => c.EmailHash == challenge.EmailHash && c.CreatedAt > challenge.CreatedAt, cancellationToken);
+        => db.ActivationChallenges.AnyAsync(c => c.EmailHash == challenge.EmailHash && c.CreatedAt > challenge.CreatedAt && !c.ForOtherBrowser, cancellationToken);
 
     /// <summary>
     /// Compares a typed code with the stored one in constant time.
@@ -500,9 +574,10 @@ public sealed partial class AccountActivationService(
         }
         catch (DbUpdateConcurrencyException exception)
         {
-            // The request and its account are read again on the next attempt.
+            // The request and its account are read again on the next attempt: the account too, or the count the failed
+            // save added to it would be added again (review M29).
             db.Entry(challenge).State = EntityState.Detached;
-            foreach (var entry in exception.Entries)
+            foreach (var entry in exception.Entries.Concat(db.ChangeTracker.Entries<User>().Where(static e => e.State == EntityState.Modified)).ToList())
             {
                 entry.State = EntityState.Detached;
             }

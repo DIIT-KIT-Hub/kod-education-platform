@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
 using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Modules.Identity.Auth.Dtos;
+using ODC.Modules.Identity.Auth.Options;
 using ODC.Modules.Identity.Auth.Services;
+using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
@@ -13,23 +16,36 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Identity.Auth.Commands.SignIn;
 
 /// <summary>
-/// Verifies the password. Wrong passwords slow down their source (<see cref="SignInThrottle"/>) instead of locking the
-/// account, so nobody can keep somebody else's account locked; only guessing from everywhere locks it for a while.
+/// Verifies the password. Every attempt is reserved before its password is hashed (review R1-T01): first by its source
+/// (<see cref="SignInThrottle"/>: typed address and client, a growing wait), then by the shared guard
+/// (<see cref="SignInGuardStore"/>): on a browser that signed in to the account before (<see cref="KnownDevices"/>)
+/// by that device, elsewhere by the address. Guessing from everywhere locks the address for unknown devices only, so
+/// nobody can lock the owner out of their own browser (review L2); a known device that guesses too often counts as
+/// unknown. The right password takes both reservations back; a refused attempt answers like a wrong password.
 /// </summary>
 /// <param name="signInManager">The sign-in manager.</param>
 /// <param name="userManager">The user manager.</param>
 /// <param name="audit">The audit logger.</param>
-/// <param name="flow">The shared sign-in steps.</param>
-/// <param name="throttle">The wrong password counters.</param>
+/// <param name="throttle">The wrong passwords of the sources.</param>
+/// <param name="guards">The wrong passwords of the addresses and known devices.</param>
+/// <param name="devices">The browsers that signed in successfully.</param>
+/// <param name="options">The limits.</param>
 /// <param name="currentUser">The request (the client's address).</param>
 internal sealed class SignInHandler(
     SignInManager<User> signInManager,
     UserManager<User> userManager,
     IAuditLogger audit,
-    SignInFlow flow,
     SignInThrottle throttle,
+    SignInGuardStore guards,
+    KnownDevices devices,
+    IOptions<SignInThrottleOptions> options,
     ICurrentUser currentUser) : IRequestHandler<SignInCommand, Result<LoginResponseDto>>
 {
+    /// <summary>
+    /// The audit details of an attempt refused by the lock for unknown devices.
+    /// </summary>
+    private const string LockedDetails = "Спроба входу під час блокування";
+
     /// <inheritdoc />
     public async Task<Result<LoginResponseDto>> HandleAsync(SignInCommand request, CancellationToken cancellationToken)
     {
@@ -38,23 +54,30 @@ internal sealed class SignInHandler(
         var password = request.Password ?? string.Empty;
         var source = currentUser.IpAddress;
 
-        // Counted by the typed address whether or not it exists, so the wait reveals nothing.
-        if (throttle.Wait(email, source) is { } wait)
+        // Keyed exactly as Identity finds the account (review R1-T03), whether or not it exists, so the wait reveals
+        // nothing and every spelling of one address counts together.
+        var normalized = userManager.NormalizeEmail(email) ?? string.Empty;
+        var addressKey = SignInGuardStore.AddressKey(normalized);
+        if (!throttle.TryReserve(addressKey, source, out var wait))
         {
             return SignInThrottle.Delayed(wait);
         }
 
         var user = email.Length == 0 ? null : await userManager.FindByEmailAsync(email);
+        var reservation = await ReserveAsync(user, addressKey, cancellationToken);
+        if (!reservation.Allowed)
+        {
+            // The same answer and the same work as a wrong password: the lock tells a guesser nothing.
+            _ = userManager.PasswordHasher.HashPassword(user ?? new User("timing@odc.local", "-", "-", null), password);
+            await AuditFailureAsync(user, normalized, AuditActions.LockedOut, LockedDetails, cancellationToken);
+            return Error.Validation(SignInFlow.GenericError);
+        }
+
         if (user is null)
         {
             // Spend comparable time to avoid revealing which e-mails exist.
             _ = userManager.PasswordHasher.HashPassword(new User("timing@odc.local", "-", "-", null), password);
-            throttle.RecordPasswordFailure(email, source);
-
-            // Not the typed text itself (it is sometimes a password typed into the wrong field): a short hash still
-            // tells repeated attempts at one address apart.
-            var typed = "sha256:" + AccountActivationService.HashEmail(userManager.NormalizeEmail(email))[..16];
-            await audit.WriteAsync(AuditActions.SignInFailed, null, typed, "Невідомий обліковий запис", cancellationToken);
+            await AuditFailureAsync(null, normalized, AuditActions.SignInFailed, "Невідомий обліковий запис", cancellationToken);
             return Error.Validation(SignInFlow.GenericError);
         }
 
@@ -67,17 +90,17 @@ internal sealed class SignInHandler(
         var result = await signInManager.PasswordSignInAsync(user, password, request.RememberMe, lockoutOnFailure: false);
         if (result.RequiresTwoFactor || result.Succeeded)
         {
-            throttle.Forget(email, source);
+            await ReleaseAsync(reservation, addressKey, source);
             return new LoginResponseDto(user.TwoFactorEnabled ? LoginResponseDto.TwoFactor : LoginResponseDto.Setup);
         }
 
         if (result.IsLockedOut)
         {
-            // Identity reports a lockout before checking the password: answering differently would reveal the account
-            // and let a locked-out attacker keep testing passwords. Hash anyway so the timing matches.
+            // Wrong second-factor codes locked the account (Identity reports it before checking the password): answering
+            // differently would reveal the account and let a locked-out attacker keep testing passwords. Hash anyway so
+            // the timing matches; the attempt stays counted.
             _ = userManager.PasswordHasher.HashPassword(user, password);
-            throttle.RecordPasswordFailure(email, source);
-            await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, "Спроба входу під час блокування", cancellationToken);
+            await AuditFailureAsync(user, normalized, AuditActions.LockedOut, LockedDetails, cancellationToken);
             return Error.Validation(SignInFlow.GenericError);
         }
 
@@ -88,40 +111,95 @@ internal sealed class SignInHandler(
             if (await userManager.IsLockedOutAsync(user))
             {
                 _ = userManager.PasswordHasher.HashPassword(user, password);
-                throttle.RecordPasswordFailure(email, source);
-                await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, "Спроба входу під час блокування", cancellationToken);
+                await AuditFailureAsync(user, normalized, AuditActions.LockedOut, LockedDetails, cancellationToken);
                 return Error.Validation(SignInFlow.GenericError);
             }
 
             if (await userManager.CheckPasswordAsync(user, password))
             {
+                await ReleaseAsync(reservation, addressKey, source);
                 await audit.WriteAsync(AuditActions.SignInFailed, user.Id, user.FullName, "Обліковий запис заблоковано", cancellationToken);
                 return Error.Validation(Texts.T("Обліковий запис заблоковано. Зверніться до адміністратора."));
             }
 
-            await CountWrongPasswordAsync(user, email, source, "Неправильний пароль (заблокований обліковий запис)", cancellationToken);
+            await CountWrongPasswordAsync(user, reservation, "Неправильний пароль (заблокований обліковий запис)", cancellationToken);
             return Error.Validation(SignInFlow.GenericError);
         }
 
-        await CountWrongPasswordAsync(user, email, source, user.AwaitsActivation ? "Вхід до облікового запису, що чекає активації" : "Неправильний пароль", cancellationToken);
+        await CountWrongPasswordAsync(user, reservation, user.AwaitsActivation ? "Вхід до облікового запису, що чекає активації" : "Неправильний пароль", cancellationToken);
         return Error.Validation(SignInFlow.GenericError);
     }
 
     /// <summary>
-    /// Counts a wrong password and locks the account when the guessing comes from everywhere.
+    /// Reserves the attempt in the shared guard: by the device on a browser known to the account while that device is
+    /// not locked, otherwise by the typed address (an unknown account too: the answers must not tell them apart).
+    /// </summary>
+    /// <param name="user">The account, when the address has one.</param>
+    /// <param name="addressKey">The key of the typed address.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The reservation.</returns>
+    private async Task<SignInGuardReservation> ReserveAsync(User? user, string addressKey, CancellationToken cancellationToken)
+    {
+        var limits = options.Value;
+        if (user is not null && devices.Find(user.Id) is { } nonce)
+        {
+            var device = await guards.ReserveAsync(SignInGuardStore.DeviceKey(nonce), limits.DeviceLimits, cancellationToken);
+            if (device.Allowed)
+            {
+                return device;
+            }
+        }
+
+        return await guards.ReserveAsync(addressKey, limits.AddressLimits, cancellationToken);
+    }
+
+    /// <summary>
+    /// Takes the reservations of an attempt with the right password back.
+    /// </summary>
+    /// <param name="reservation">The guard's reservation.</param>
+    /// <param name="addressKey">The key of the typed address.</param>
+    /// <param name="source">The client's address.</param>
+    /// <returns>A task.</returns>
+    private async Task ReleaseAsync(SignInGuardReservation reservation, string addressKey, string? source)
+    {
+        throttle.Release(addressKey, source);
+
+        // Not the request's token: the password was right, a cancelled request must not leave a failure behind.
+        await guards.ReleaseAsync(reservation, CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Audits a wrong password and, when it started a lock, the lock.
     /// </summary>
     /// <param name="user">The account.</param>
-    /// <param name="email">The typed address.</param>
-    /// <param name="source">The client's address.</param>
+    /// <param name="reservation">The guard's reservation of the attempt.</param>
     /// <param name="details">The audit details.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    private async Task CountWrongPasswordAsync(User user, string email, string? source, string details, CancellationToken cancellationToken)
+    private async Task CountWrongPasswordAsync(User user, SignInGuardReservation reservation, string details, CancellationToken cancellationToken)
     {
         await audit.WriteAsync(AuditActions.SignInFailed, user.Id, user.FullName, details, cancellationToken);
-        if (throttle.RecordPasswordFailure(email, source))
+        if (reservation.Locks)
         {
-            await flow.LockAsync(user, SignInThrottle.AccountLockout, "Заблоковано: забагато неправильних паролів з різних адрес", cancellationToken);
+            var reason = reservation.Key == SignInGuardStore.DeviceKey(devices.Find(user.Id) ?? string.Empty)
+                ? "Заблоковано для цього пристрою: забагато неправильних паролів"
+                : "Заблоковано для нових пристроїв: забагато неправильних паролів з різних адрес";
+            await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, reason, cancellationToken);
         }
     }
+
+    /// <summary>
+    /// Audits a refused or failed attempt; an unknown address is named by a short hash, never by the typed text (it is
+    /// sometimes a password typed into the wrong field), which still tells repeated attempts at one address apart.
+    /// </summary>
+    /// <param name="user">The account, when the address has one.</param>
+    /// <param name="normalized">The normalized typed address.</param>
+    /// <param name="action">The audit action.</param>
+    /// <param name="details">The audit details.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private Task AuditFailureAsync(User? user, string normalized, string action, string details, CancellationToken cancellationToken)
+        => user is null
+            ? audit.WriteAsync(AuditActions.SignInFailed, null, "sha256:" + AccountActivationService.HashEmail(normalized)[..16], action == AuditActions.LockedOut ? "Невідомий обліковий запис (блокування)" : details, cancellationToken)
+            : audit.WriteAsync(action, user.Id, user.FullName, details, cancellationToken);
 }

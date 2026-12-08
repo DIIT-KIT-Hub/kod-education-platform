@@ -102,6 +102,30 @@ public sealed class ActivationTests(OdcApplication app)
         Assert.NotNull(client.Context?.User?.PhotoId);
     }
 
+    [Fact]
+    public async Task Another_browser_asking_for_the_same_address_gets_nothing_of_the_owners_code()
+    {
+        // Review R1-N01: a second browser asking during the pause between codes got a ticket to the owner's request: it
+        // could guess the code or use up its attempts.
+        const string email = "own.request@odc.local";
+        await CreateAccountAsync(email);
+        using var owner = app.CreateApiClient();
+        await ApiClient.ExpectAsync(await owner.PostAsync("/api/v1/auth/activation", new ActivationStartRequestDto(email)), HttpStatusCode.OK);
+        var code = await app.Mailbox.WaitForCodeAsync(email);
+
+        using var stranger = app.CreateApiClient();
+        await ApiClient.ExpectAsync(await stranger.PostAsync("/api/v1/auth/activation", new ActivationStartRequestDto(email)), HttpStatusCode.OK);
+        for (var i = 0; i < 4; i++)
+        {
+            using var guess = await stranger.PostAsync("/api/v1/auth/activation/code", new ActivationCodeRequestDto(code));
+            Assert.Equal("activation_invalid", await ApiClient.ProblemCodeAsync(guess));
+        }
+
+        await app.MailSettledAsync();
+        Assert.False(app.Mailbox.HasMailTo(email));
+        await owner.PostAsync<ActivationVerifiedResponseDto>("/api/v1/auth/activation/code", new ActivationCodeRequestDto(code));
+    }
+
     /// <summary>
     /// Creates an account waiting for activation in the first organization (the administrator's form) and takes its
     /// invitation out of the mailbox.

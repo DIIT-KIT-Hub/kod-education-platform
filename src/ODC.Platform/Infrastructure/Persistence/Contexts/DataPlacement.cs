@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Modules;
@@ -42,6 +43,8 @@ public static class DataPlacement
         typeof(MediaFile),
         typeof(AuditEntry),
         typeof(RefreshTokenFamily),
+        typeof(TwoFactorRedemption),
+        typeof(SignInGuard),
         typeof(DataProtectionKey),
         typeof(Organization),
         typeof(Membership),

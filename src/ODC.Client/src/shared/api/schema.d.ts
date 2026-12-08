@@ -7797,6 +7797,24 @@ export interface components {
              * @description The profile photo, if uploaded.
              */
             photoId: null | string;
+            /**
+             * Format: date-time
+             * @description Until when wrong second-factor codes lock the account out everywhere (IsLockedOut), if they do now.
+             */
+            lockedOutUntil: null | string;
+            /**
+             * Format: date-time
+             * @description Until when wrong passwords from everywhere lock the sign-in on devices the account has not signed in on
+             *     before, if they do now (its known devices still sign in).
+             */
+            newDevicesLockedUntil: null | string;
+            /**
+             * Format: date-time
+             * @description Until when the account gets no activation codes after too many wrong ones, if it is paused now.
+             */
+            activationPausedUntil: null | string;
+            /** @description Whether the wrong activation codes reached the ceiling: no codes until a new invitation or a password reset. */
+            activationBlocked: boolean;
         };
         /** @description Creates or updates a user account. */
         UserFormDto: {

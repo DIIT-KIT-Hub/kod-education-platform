@@ -13,29 +13,38 @@ namespace ODC.Platform.Infrastructure.Identity.Authentication;
 /// token in a <c>SameSite=Strict</c> cookie. Registered under <see cref="IdentityConstants.TwoFactorUserIdScheme"/>, the
 /// scheme <see cref="SignInManager{TUser}"/> uses between the two steps.
 /// </summary>
+/// <remarks>
+/// Every token is single-use (review I1, <see cref="TwoFactorRedemptions"/>): ending the pending sign-in — Identity does
+/// it right before it issues the session of a completed one, and a sign-out does it too — redeems the token, and a
+/// redeemed token is never accepted again. A database that cannot record it fails the request before any session is
+/// issued. Replacing the token (an authenticator key added to the pending sign-in) redeems nothing: the browser's next
+/// request already carries the new one, and parallel requests of the same page keep working.
+/// </remarks>
 /// <param name="options">The scheme options.</param>
 /// <param name="logger">The logger factory.</param>
 /// <param name="encoder">The URL encoder.</param>
 /// <param name="tokens">The token service.</param>
+/// <param name="redemptions">The uses of the tokens.</param>
 public sealed class TwoFactorJwtHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
-    JwtTokenService tokens) : SignInAuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    JwtTokenService tokens,
+    TwoFactorRedemptions redemptions) : SignInAuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     /// <inheritdoc />
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        if (Request.Cookies[JwtDefaults.TwoFactorCookie] is not { Length: > 0 } token)
+        if (await ReadCookieAsync() is not { } validated)
         {
             return AuthenticateResult.NoResult();
         }
 
-        var validated = await tokens.ValidateTwoFactorTokenAsync(token);
-        if (!validated.IsValid)
+        if (!validated.IsValid || JwtTokenService.ReadPendingToken(validated.ClaimsIdentity) is not { } pending
+            || await redemptions.IsRedeemedAsync(pending.Id, Context.RequestAborted))
         {
             DeleteCookie();
-            return AuthenticateResult.Fail("The second-factor token is not valid.");
+            return AuthenticateResult.Fail("The second-factor token is not valid or was used.");
         }
 
         // Identity (since .NET 11) checks the pending sign-in's security stamp claim. The token carries only the stamp's
@@ -73,10 +82,18 @@ public sealed class TwoFactorJwtHandler(
     }
 
     /// <inheritdoc />
-    protected override Task HandleSignOutAsync(AuthenticationProperties? properties)
+    protected override async Task HandleSignOutAsync(AuthenticationProperties? properties)
     {
+        // Identity ends the pending sign-in right before it issues the session of the completed one: the token is
+        // redeemed first, and a failure to record it fails the request before the session exists. A request that held
+        // the token to complete the sign-in must be the one that redeems it (a hold whose lease ran out while another
+        // request completed the same sign-in): otherwise no second session is issued.
+        if (await RedeemCurrentAsync() is false && TwoFactorRedemptions.IsRequired(Context))
+        {
+            throw new InvalidOperationException("The pending sign-in was completed by another request.");
+        }
+
         DeleteCookie();
-        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -93,6 +110,27 @@ public sealed class TwoFactorJwtHandler(
         IsEssential = true,
         Expires = expires,
     };
+
+    /// <summary>
+    /// Validates the token of the request's cookie.
+    /// </summary>
+    /// <returns>The validation, or <see langword="null"/> without a cookie.</returns>
+    private async Task<Microsoft.IdentityModel.Tokens.TokenValidationResult?> ReadCookieAsync()
+        => Request.Cookies[JwtDefaults.TwoFactorCookie] is { Length: > 0 } token ? await tokens.ValidateTwoFactorTokenAsync(token) : null;
+
+    /// <summary>
+    /// Redeems the valid token of the request's cookie, if there is one.
+    /// </summary>
+    /// <returns>Whether this request redeemed it, or <see langword="null"/> without a valid token.</returns>
+    private async Task<bool?> RedeemCurrentAsync()
+    {
+        if (await ReadCookieAsync() is { IsValid: true } validated && JwtTokenService.ReadPendingToken(validated.ClaimsIdentity) is { } pending)
+        {
+            return await redemptions.RedeemAsync(pending.Id, pending.ExpiresAt, CancellationToken.None);
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// Removes the cookie.

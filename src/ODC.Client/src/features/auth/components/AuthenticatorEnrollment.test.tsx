@@ -267,6 +267,17 @@ describe("AuthenticatorCodeForm", () => {
         expect(onVerified).not.toHaveBeenCalled();
     });
 
+    it("asks to wait while another attempt of the same sign-in is checked", async () => {
+        const detail = "Попередня спроба входу ще перевіряється. Зачекайте кілька секунд і спробуйте знову.";
+        mockApi("post", "/api/v1/auth/login/two-factor", () => problem(409, "sign_in_busy", detail));
+        const { user, onVerified } = renderForm();
+
+        await user.type(await screen.findByLabelText("Код підтвердження"), "333333");
+
+        expect(await screen.findByText(detail)).toBeInTheDocument();
+        expect(onVerified).not.toHaveBeenCalled();
+    });
+
     it("blocks the code and the button while the code is checked", async () => {
         let answer: (response: Response) => void = () => undefined;
         mockApi("post", "/api/v1/auth/login/two-factor", () => new Promise<Response>((resolve) => (answer = resolve)));

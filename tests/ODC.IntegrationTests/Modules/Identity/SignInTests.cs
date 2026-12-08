@@ -1,6 +1,14 @@
 using System.Net;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
+using ODC.Modules.Identity.Auth.Activation.Commands.SetActivationPassword;
+using ODC.Modules.Identity.Auth.Activation.Commands.StartActivation;
+using ODC.Modules.Identity.Auth.Activation.Commands.VerifyActivationCode;
 using ODC.Modules.Identity.Auth.Commands.SignIn;
 using ODC.Modules.Identity.Auth.Dtos;
+using ODC.Modules.People.Users.Queries.GetUser;
+using ODC.Platform.Infrastructure.Identity.TwoFactor;
+using ODC.Platform.Shared.Domain.Users;
 
 namespace ODC.IntegrationTests.Modules.Identity;
 
@@ -125,6 +133,131 @@ public sealed class SignInTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task Parallel_wrong_passwords_of_one_client_pass_only_the_free_attempts()
+    {
+        // Review R1-T01: the wait was checked before the password was hashed and the failure counted after it, so
+        // parallel requests all got through. Every attempt is reserved first now.
+        using var guesser = app.CreateApiClient();
+        await guesser.RefreshContextAsync();
+        var answers = await Task.WhenAll(Enumerable.Range(0, 12).Select(async _ =>
+        {
+            using var response = await guesser.PostAsync("/api/v1/auth/login", new LoginRequestDto("parallel.guess@odc.local", "Not-The-Password-1", RememberMe: false));
+            return response.StatusCode;
+        }));
+
+        Assert.Equal(5, answers.Count(static a => a == HttpStatusCode.BadRequest));
+        Assert.Equal(7, answers.Count(static a => a == HttpStatusCode.TooManyRequests));
+    }
+
+    [Fact]
+    public async Task Every_spelling_of_an_address_counts_toward_one_wait()
+    {
+        // Review R1-T03: the Kelvin sign finds the same account as a K, so it shares the counter.
+        using var guesser = app.CreateApiClient();
+        foreach (var spelling in new[] { "kelvin.guess@odc.local", "Kelvin.guess@odc.local", "KELVIN.GUESS@odc.local", "Kelvin.guess@odc.local", "kelvin.guess@odc.local" })
+        {
+            using var wrong = await guesser.PostAsync("/api/v1/auth/login", new LoginRequestDto(spelling, "Not-The-Password-1", RememberMe: false));
+            Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        }
+
+        using var waits = await guesser.PostAsync("/api/v1/auth/login", new LoginRequestDto("Kelvin.guess@odc.local", "Not-The-Password-1", RememberMe: false));
+        Assert.Equal(HttpStatusCode.TooManyRequests, waits.StatusCode);
+    }
+
+    [Fact]
+    public async Task Guessing_from_everywhere_locks_new_devices_but_never_the_owners_own_browser()
+    {
+        // Review L2: thirty wrong passwords from thirty addresses locked the account for everyone, the owner included.
+        // Now the owner's browser, known from an earlier sign-in, signs in during the lock; any other device does not.
+        const string email = "known.device@odc.local";
+        const string password = "Known-Device-Password-5";
+        Guid id;
+        using (var admin = await app.Accounts.AdminAsync())
+        {
+            id = await UserAdministration.CreateUserAsync(admin, email, "ORG", ODC.Platform.Shared.Domain.Access.SystemRoles.Employee);
+            await app.Mailbox.WaitForAsync(email);
+        }
+
+        using var owner = await app.Accounts.ActivateAsync(email, password);
+        for (var i = 0; i < 30; i++)
+        {
+            using var guesser = app.CreateApiClient();
+            using var wrong = await guesser.PostAsync("/api/v1/auth/login", new LoginRequestDto(email, $"Wrong-Password-{i}", RememberMe: false));
+            Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        }
+
+        // A new device with the right password gets the answer of a wrong one.
+        using var stranger = app.CreateApiClient();
+        using var refused = await stranger.PostAsync("/api/v1/auth/login", new LoginRequestDto(email, password, RememberMe: false));
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+
+        // The owner's browser signs in as usual.
+        var login = await owner.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(email, password, RememberMe: false));
+        await app.Accounts.CompleteSecondFactorAsync(owner, email, login.Next);
+        Assert.Equal(email, owner.Context?.User?.Email);
+
+        // The administrator sees the lock on the card (review R1-T05) and ends it.
+        using var administrator = await app.Accounts.AdminAsync();
+        var card = await administrator.GetAsync<UserDetailsDto>($"/api/v1/users/{id}");
+        Assert.NotNull(card.NewDevicesLockedUntil);
+        await ApiClient.ExpectAsync(await administrator.DeleteAsync($"/api/v1/users/{id}/sessions"), HttpStatusCode.NoContent);
+        Assert.Null((await administrator.GetAsync<UserDetailsDto>($"/api/v1/users/{id}")).NewDevicesLockedUntil);
+        using var later = app.CreateApiClient();
+        var unlocked = await later.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(email, password, RememberMe: false));
+        Assert.Equal(LoginResponseDto.TwoFactor, unlocked.Next);
+    }
+
+    [Fact]
+    public async Task A_completed_pending_sign_in_cannot_be_used_again()
+    {
+        // Review I1: the token of the password step stayed valid after the sign-in it completed, so a copy of it gave a
+        // second session with the next code.
+        using (await app.Accounts.SignInAsync(Demo.Deputy))
+        {
+        }
+
+        using var client = app.CreateApiClient();
+        await client.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(Demo.Deputy, app.DemoPassword, RememberMe: false));
+        var pending = client.Cookies.GetCookies(new Uri("https://localhost"))["__Host-odc.2fa"]!;
+        await ApiClient.ExpectAsync(await client.PostAsync("/api/v1/auth/login/two-factor", new CodeRequestDto(app.Accounts.NextCode(Demo.Deputy), RememberMe: false)), HttpStatusCode.NoContent);
+
+        using var copy = app.CreateApiClient();
+        copy.Cookies.Add(new Cookie(pending.Name, pending.Value, "/", "localhost") { Secure = true, HttpOnly = true });
+        await copy.RefreshContextAsync();
+        using var replayed = await copy.PostAsync("/api/v1/auth/login/two-factor", new CodeRequestDto(app.Accounts.NextCode(Demo.Deputy), RememberMe: false));
+        Assert.Equal(HttpStatusCode.Unauthorized, replayed.StatusCode);
+        Assert.Equal("no_pending_sign_in", await ApiClient.ProblemCodeAsync(replayed));
+        Assert.Null((await copy.RefreshContextAsync()).User);
+    }
+
+    [Fact]
+    public async Task A_completed_sign_in_forgets_the_wrong_codes_before_it()
+    {
+        // Review I1: wrong enrolment codes stayed counted after the sign-in and added up into a lockout later.
+        const string email = "wrong.code.first@odc.local";
+        using (var admin = await app.Accounts.AdminAsync())
+        {
+            await UserAdministration.CreateUserAsync(admin, email, "ORG", ODC.Platform.Shared.Domain.Access.SystemRoles.Employee);
+            await app.Mailbox.WaitForAsync(email);
+        }
+
+        using var client = app.CreateApiClient();
+        await ApiClient.ExpectAsync(await client.PostAsync("/api/v1/auth/activation", new ActivationStartRequestDto(email)), HttpStatusCode.OK, HttpStatusCode.NoContent);
+        await client.PostAsync<ActivationVerifiedResponseDto>("/api/v1/auth/activation/code", new ActivationCodeRequestDto(await app.Mailbox.WaitForCodeAsync(email)));
+        var login = await client.PostAsync<LoginResponseDto>("/api/v1/auth/activation/password", new NewPasswordRequestDto("Wrong-Code-First-3"));
+        Assert.Equal(LoginResponseDto.Setup, login.Next);
+        var setup = await client.GetAsync<AuthenticatorSetupResponseDto>("/api/v1/auth/login/authenticator");
+        var right = Totp.Compute(Totp.DecodeBase32(setup.SharedKey)!, Totp.TimeStep(app.Clock.GetUtcNow())).ToString("D6", System.Globalization.CultureInfo.InvariantCulture);
+        using var wrong = await client.PostAsync("/api/v1/auth/login/authenticator", new CodeRequestDto(right == "000000" ? "111111" : "000000", RememberMe: false));
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        Assert.Equal(1, await AccessFailedCountAsync(email));
+
+        await app.Accounts.EnrollAsync(client, email);
+
+        Assert.Equal(0, await AccessFailedCountAsync(email));
+    }
+
+    [Fact]
     public async Task Requests_without_a_sign_in_are_refused()
     {
         using var client = app.CreateApiClient();
@@ -144,4 +277,12 @@ public sealed class SignInTests(OdcApplication app)
         using var document = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         return document.RootElement.GetProperty("detail").GetString() ?? string.Empty;
     }
+
+    /// <summary>
+    /// Reads the wrong second-factor codes counted on an account.
+    /// </summary>
+    /// <param name="email">The account's e-mail.</param>
+    /// <returns>The count.</returns>
+    private Task<int> AccessFailedCountAsync(string email)
+        => app.InScopeAsync(async services => (await services.GetRequiredService<UserManager<User>>().FindByEmailAsync(email))!.AccessFailedCount);
 }

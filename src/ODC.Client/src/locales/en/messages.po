@@ -334,6 +334,14 @@ msgctxt "audit"
 msgid "Активацію заблоковано після невдалих кодів"
 msgstr "Activation locked after failed codes"
 
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Активацію призупинено до"
+msgstr "Activation paused until"
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Активація"
+msgstr "Activation"
+
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Активація облікового запису"
 msgstr "Account activation"
@@ -1097,6 +1105,10 @@ msgstr "Sign in to the cabinet"
 msgid "Вхід до облікового запису тимчасово заблоковано на 15 хвилин через кілька невдалих спроб. Спробуйте пізніше або зверніться до адміністратора."
 msgstr "Sign-in to this account is locked for 15 minutes after several failed attempts. Try again later or contact your administrator."
 
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Вхід з нових пристроїв заблоковано до"
+msgstr "Sign-in from new devices locked until"
+
 #: src/features/auth/pages/RecoveryPage.tsx
 msgid "Вхід за резервним кодом"
 msgstr "Sign in with a recovery code"
@@ -1106,10 +1118,22 @@ msgctxt "help"
 msgid "Вхід за резервним кодом"
 msgstr "Signing in with a recovery code"
 
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Вхід заблоковано до"
+msgstr "Sign-in locked until"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Вхід і безпека облікового запису"
 msgstr "Sign-in and account security"
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Вхід обмежено"
+msgstr "Sign-in limited"
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Вхід обмежено після невдалих спроб"
+msgstr "Sign-in limited after failed attempts"
 
 #: src/features/auth/pages/LockoutPage.tsx
 msgid "Вхід тимчасово заблоковано"
@@ -1671,6 +1695,10 @@ msgstr "Blocked"
 #: src/features/admin/pages/UsersPage.tsx
 msgid "Заблоковано"
 msgstr "Blocked"
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Заблоковано до нового запрошення"
+msgstr "Blocked until a new invitation"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Заблокувати"
@@ -3779,6 +3807,10 @@ msgstr "Accounts, positions, blocking, password and 2FA resets."
 #: src/features/admin/pages/AdminPage.tsx
 msgid "Облікові записи, ролі, організації та їхня структура, звернення користувачів, журнал подій."
 msgstr "Accounts, roles, organizations and their structure, requests of users, event log."
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Обмеження зникне саме в зазначений час. «Завершити всі сесії» знімає блокування входу, «Надіслати запрошення ще раз» — обмеження активації."
+msgstr "The limit ends by itself at the time shown. “Sign out all sessions” lifts the sign-in locks, “Send the invitation again” the activation limits."
 
 #: src/features/chats/components/PeoplePicker.tsx
 msgid "Обрані люди"

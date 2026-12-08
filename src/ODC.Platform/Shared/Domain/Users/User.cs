@@ -112,9 +112,17 @@ public sealed class User : IdentityUser<Guid>, IAuditable
 
     /// <summary>
     /// Gets until when the account gets no activation codes after too many wrong ones (anyone who knows the address can
-    /// type wrong codes, so this is a pause, never a lock only an administrator lifts).
+    /// type wrong codes, so this is a pause that ends by itself; only the overall ceiling, <see cref="ActivationBlocked"/>,
+    /// waits for an administrator).
     /// </summary>
     public DateTimeOffset? ActivationPausedUntil { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the wrong activation codes of the account reached the overall ceiling since its
+    /// last invitation: it gets no codes until an administrator invites it again or resets the password (review R1-T02:
+    /// the pauses alone would allow a few guesses a day forever).
+    /// </summary>
+    public bool ActivationBlocked { get; private set; }
 
     /// <summary>
     /// Gets the registration number of the taxpayer's account card (РНОКПП), when an administrator entered it: a
@@ -178,39 +186,51 @@ public sealed class User : IdentityUser<Guid>, IAuditable
 
     /// <summary>
     /// Counts a wrong activation code. Each time the wrong codes reach the limit again the account pauses: the first
-    /// pause, then twice as long each time, at most the longest one.
+    /// pause, then twice as long each time, at most the longest one (without overflow for any setting, review R1-T05);
+    /// once they reach the ceiling the account gets no codes until a new invitation.
     /// </summary>
     /// <param name="moment">The current moment.</param>
     /// <param name="limit">The wrong codes that start a pause.</param>
+    /// <param name="ceiling">The wrong codes after which only a new invitation lets the account be activated (0: none).</param>
     /// <param name="firstPause">The first pause.</param>
     /// <param name="longestPause">The longest pause.</param>
-    /// <returns><see langword="true"/> when this code started a pause.</returns>
-    public bool RecordActivationFailure(DateTimeOffset moment, int limit, TimeSpan firstPause, TimeSpan longestPause)
+    /// <returns>What this code started.</returns>
+    public ActivationFailureOutcome RecordActivationFailure(DateTimeOffset moment, int limit, int ceiling, TimeSpan firstPause, TimeSpan longestPause)
     {
-        ActivationFailures++;
-        if (limit <= 0 || ActivationFailures % limit != 0)
+        ActivationFailures = ActivationFailures == int.MaxValue ? int.MaxValue : ActivationFailures + 1;
+        if (ceiling > 0 && ActivationFailures >= ceiling)
         {
-            return false;
+            var newly = !ActivationBlocked;
+            ActivationBlocked = true;
+            ActivationPausedUntil = null;
+            return newly ? ActivationFailureOutcome.Blocked : ActivationFailureOutcome.Counted;
         }
 
-        var doublings = Math.Min((ActivationFailures / limit) - 1, 20);
-        ActivationPausedUntil = moment + TimeSpan.FromTicks(Math.Min(longestPause.Ticks, firstPause.Ticks << doublings));
-        return true;
+        if (limit <= 0 || ActivationFailures % limit != 0)
+        {
+            return ActivationFailureOutcome.Counted;
+        }
+
+        var paused = Backoff.Doubling(firstPause, (ActivationFailures / limit) - 1, longestPause);
+        ActivationPausedUntil = paused >= DateTimeOffset.MaxValue - moment ? DateTimeOffset.MaxValue : moment + paused;
+        return ActivationFailureOutcome.Paused;
     }
 
     /// <summary>
     /// Tells whether the account gets no activation codes at a moment.
     /// </summary>
     /// <param name="moment">The moment.</param>
-    /// <returns><see langword="true"/> during a pause.</returns>
-    public bool IsActivationPaused(DateTimeOffset moment) => ActivationPausedUntil > moment;
+    /// <returns><see langword="true"/> during a pause and after the ceiling.</returns>
+    public bool IsActivationPaused(DateTimeOffset moment) => ActivationBlocked || ActivationPausedUntil > moment;
 
     /// <summary>
-    /// Clears the wrong activation codes and the pause (a new invitation, a completed activation).
+    /// Clears the wrong activation codes, the pause and the ceiling (a new invitation, a password reset, a completed
+    /// activation).
     /// </summary>
     public void ResetActivationFailures()
     {
         ActivationFailures = 0;
         ActivationPausedUntil = null;
+        ActivationBlocked = false;
     }
 }

@@ -12,8 +12,8 @@ namespace ODC.Modules.Identity.Auth.Activation.Domain;
 /// the limits and the timing are the same for every address and reveal nothing about which accounts exist.
 /// </summary>
 /// <remarks>
-/// Only the newest request of an address is valid. Rows are deleted after the password is set and, at the latest, a day
-/// after the request (they are counted for the hourly limit until then).
+/// Only the newest request of an address is valid (the requests of other browsers aside). Rows are deleted after the
+/// password is set and, at the latest, a day after the request (they are counted for the hourly limit until then).
 /// </remarks>
 [AuditIgnore]
 public sealed class ActivationChallenge : Entity
@@ -31,13 +31,16 @@ public sealed class ActivationChallenge : Entity
     /// <param name="protectedCode">The code, encrypted with Data Protection.</param>
     /// <param name="createdAt">The moment of the request.</param>
     /// <param name="expiresAt">The end of the code's lifetime.</param>
-    public ActivationChallenge(string emailHash, Guid? userId, byte[] protectedCode, DateTimeOffset createdAt, DateTimeOffset expiresAt)
+    /// <param name="forOtherBrowser">Whether the request was made for another browser while the last code still stands:
+    /// it has no account and no code matches it.</param>
+    public ActivationChallenge(string emailHash, Guid? userId, byte[] protectedCode, DateTimeOffset createdAt, DateTimeOffset expiresAt, bool forOtherBrowser = false)
     {
         EmailHash = emailHash;
-        UserId = userId;
+        UserId = forOtherBrowser ? null : userId;
         ProtectedCode = protectedCode;
         CreatedAt = createdAt;
         ExpiresAt = expiresAt;
+        ForOtherBrowser = forOtherBrowser;
     }
 
     /// <summary>
@@ -73,6 +76,13 @@ public sealed class ActivationChallenge : Entity
     /// Gets the end of the code's lifetime or, once verified, of the time left to choose the password.
     /// </summary>
     public DateTimeOffset ExpiresAt { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the request was made by another browser during the pause between codes (review
+    /// R1-N01): it never belongs to an account, so no code matches it, it does not replace the last code and is not
+    /// counted among the codes of the hour (<c>MaxOtherBrowsersPerHour</c> limits these).
+    /// </summary>
+    public bool ForOtherBrowser { get; private set; }
 
     /// <summary>
     /// Gets the number of wrong codes entered.

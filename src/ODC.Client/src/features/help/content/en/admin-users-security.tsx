@@ -1,4 +1,4 @@
-import { Table } from "@/features/help/components/Manual";
+import { Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-users-security" (English).
@@ -75,6 +75,15 @@ export function Content() {
             <p>
                 Before resetting a password or an authenticator, make sure the request really comes from the account owner (in person or via
                 a known phone number). Below the card are the “Created” and “Last sign-in” dates. You cannot block your own account.
+            </p>
+            <p>
+                When failed attempts limit an account, the card's header shows <Ui>Sign-in limited</Ui>, and below the buttons until
+                when: <Ui>Sign-in locked until</Ui> (wrong authenticator codes), <Ui>Sign-in from new devices locked until</Ui> (password
+                guessing from many places; on devices the user has signed in on before they sign in as usual),{" "}
+                <Ui>Activation paused until</Ui> (wrong activation codes) or <Ui>Blocked until a new invitation</Ui> (too many wrong
+                activation codes in total). <Ui>Sign out all sessions</Ui> lifts the sign-in locks, <Ui>Send the invitation again</Ui>{" "}
+                the activation limits; otherwise they end by themselves. The activation page does not tell the user about a pause, so an
+                outsider cannot find out whether the account exists.
             </p>
         </>
     );
