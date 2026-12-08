@@ -5490,7 +5490,8 @@ export interface components {
             signedThisMonth: number;
             /**
              * Format: int32
-             * @description The number of files the user signed with the file signing tool this month (and keeps).
+             * @description The number of signatures of the file signing tool the user kept in the cabinet this month (verified by the server;
+             *     what was signed and only downloaded is not known to the server).
              */
             filesSignedThisMonth: number;
             /** @description The newest documents waiting for the user's signature. */
@@ -6157,7 +6158,7 @@ export interface components {
             chats: number;
             /**
              * Format: int32
-             * @description The files its people signed with the file signing tool and keep here.
+             * @description The signatures of the file signing tool its people keep here, verified by the server.
              */
             signedFiles: number;
             /**
@@ -6181,12 +6182,7 @@ export interface components {
              */
             lastActivityAt: null | string;
         };
-        /**
-         * @description How far the creation of an organization has come (review I7.7): the request only registers it, and the creation
-         *     runs in the background, recording each step, so the administrator's page shows the progress and a start or another
-         *     server finishes an interrupted one.
-         * @enum {unknown}
-         */
+        /** @enum {unknown} */
         OrganizationCreationStep: "Queued" | "Database" | "Schema" | "Structure";
         /**
          * @description An organization as the platform administrator inspects it: the registry, its database and files, what it holds,
@@ -6206,10 +6202,6 @@ export interface components {
             shortName: null | string;
             /** @description The state. */
             state: components["schemas"]["OrganizationState"];
-            /**
-             * @description How far its creation has come while it is being created (the page asks again until it
-             *     is active, or gone when the creation failed).
-             */
             creationStep: null | components["schemas"]["OrganizationCreationStep"];
             /**
              * Format: date-time
@@ -6280,7 +6272,6 @@ export interface components {
             shortName: null | string;
             /** @description The state. */
             state: components["schemas"]["OrganizationState"];
-            /** @description How far its creation has come while it is being created. */
             creationStep: null | components["schemas"]["OrganizationCreationStep"];
             /** @description The name of its database. */
             databaseName: string;
@@ -7767,7 +7758,7 @@ export interface components {
             fullName: string;
             /** @description The phone number. */
             phoneNumber: null | string;
-            /** @description The registration number of the taxpayer's account card (РНОКПП), when entered. */
+            /** @description The registration number of the taxpayer's account card (РНОКПП), when entered; shown only to the person and to whoever may change the account as a whole. */
             taxNumber: null | string;
             /** @description Whether the account is active. */
             isActive: boolean;
@@ -8089,6 +8080,7 @@ export type SignatureProfileDto = components['schemas']['SignatureProfileDto'];
 export type SignatureUploadFormDto = components['schemas']['SignatureUploadFormDto'];
 export type SignedFileDto = components['schemas']['SignedFileDto'];
 export type SignedFileFormDto = components['schemas']['SignedFileFormDto'];
+export type SignedFileLimitsDto = components['schemas']['SignedFileLimitsDto'];
 export type SignedFileOriginalDto = components['schemas']['SignedFileOriginalDto'];
 export type SignedFilesDto = components['schemas']['SignedFilesDto'];
 export type SignerCertificateDto = components['schemas']['SignerCertificateDto'];

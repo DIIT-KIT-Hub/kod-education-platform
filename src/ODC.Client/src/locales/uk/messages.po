@@ -395,6 +395,11 @@ msgstr "Анульовано {0}: {1}"
 msgid "Апаратні та хмарні ключі"
 msgstr "Апаратні та хмарні ключі"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Архівування журналу аудиту"
+msgstr "Архівування журналу аудиту"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Архівування та видалення"
@@ -4578,11 +4583,6 @@ msgstr "Підтвердження входу"
 msgctxt "audit"
 msgid "Підтверджено список довіри"
 msgstr "Підтверджено список довіри"
-
-#: src/shared/i18n/display.ts
-msgctxt "audit"
-msgid "Архівування журналу аудиту"
-msgstr "Архівування журналу аудиту"
 
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/shared/ui/ConfirmHost.tsx

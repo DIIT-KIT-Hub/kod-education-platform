@@ -395,6 +395,11 @@ msgstr "Annulled {0}: {1}"
 msgid "Апаратні та хмарні ключі"
 msgstr "Hardware tokens and cloud keys"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Архівування журналу аудиту"
+msgstr "Audit trail archived"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Архівування та видалення"
@@ -4578,11 +4583,6 @@ msgstr "Sign-in confirmation"
 msgctxt "audit"
 msgid "Підтверджено список довіри"
 msgstr "Trust list approved"
-
-#: src/shared/i18n/display.ts
-msgctxt "audit"
-msgid "Архівування журналу аудиту"
-msgstr "Audit trail archived"
 
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/shared/ui/ConfirmHost.tsx
