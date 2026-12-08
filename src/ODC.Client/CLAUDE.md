@@ -326,6 +326,9 @@ pnpm e2e                    # all specs; pnpm e2e e2e/chats.spec.ts for one; E2E
   pickup folder and demo password under `e2e/.state` (ignored by git), `Seed:AdminEmail=admin@odc.local`, no breached
   password check. `--fresh` drops only `…_e2e` and its `…_e2e_org_*` databases and roles (psql: `PSQL`, PATH or the
   newest PostgreSQL in Program Files) and `e2e/.state`. The launch configuration `odc-e2e` runs it with `--fresh`.
+- Reading the connection string (the database a `ConnectionStrings__Database` names, the `_e2e` suffix, the psql
+  environment of `--fresh`) lives in `scripts/connection-string.mjs`; `scripts/connection-string.test.mjs` runs with
+  `pnpm test` (a key such as `Database` once lost its letter s there and CI never started the server).
 - The global setup waits for the server and activates `admin@odc.local` through the e-mailed code once per database.
 - `e2e/support`: `accounts` (the demo e-mails), `signIn` / `signInPage` (password, authenticator, photo through the
   API: fast), `callApi` (a fresh antiforgery token per call, to prepare data), `nextCode` (TOTP, never a step twice:

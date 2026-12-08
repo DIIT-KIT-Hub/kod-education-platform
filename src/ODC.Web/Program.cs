@@ -17,6 +17,12 @@ try
 {
     // "migrate", "backup", "restore", "rotate-passwords", "trust-list": the operator's work, then stop (OperatorCommands).
     var (command, hostArguments) = OperatorCommands.Parse(args);
+    if (command is not null && OperatorCommands.RefuseAccount(!OperatingSystem.IsWindows() && Environment.IsPrivilegedProcess, Environment.GetEnvironmentVariable("ODC_ALLOW_ROOT")) is { } refusal)
+    {
+        await Console.Error.WriteLineAsync(refusal);
+        return 2;
+    }
+
     var builder = WebApplication.CreateBuilder(hostArguments);
     builder.AddApplicationLogging();
 

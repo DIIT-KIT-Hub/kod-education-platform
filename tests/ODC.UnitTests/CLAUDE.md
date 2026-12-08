@@ -86,5 +86,11 @@ their kind; in the test projects a namespace follows the folders and a folder ho
 - A new anonymous endpoint or a state-changing one without the antiforgery token must be added to the lists in
   `EndpointSecurityTests` on purpose; a new or changed endpoint rewrites the table of `docs/API.md`:
   `ODC_UPDATE_DOCS=1 dotnet test tests/ODC.UnitTests -c Lead --no-build -- --filter-class ODC.UnitTests.Architecture.ApiReferenceTests`; a new project of the server needs its layer in `ModuleArchitectureTests.MayReference` (a module or contracts project gets it from its name).
+- `MigrationListTests` pins the migrations of both databases against `Architecture/MigrationList.txt`: a new migration
+  is appended with `ODC_UPDATE_MIGRATION_LIST=1` (same command shape as `ODC_UPDATE_DOCS`), a removed, renamed or
+  reordered one always fails, and only a deliberate squash rewrites the file (`ODC_UPDATE_MIGRATION_LIST=rewrite`).
+  `LicenseNoticesTests` keeps `THIRD-PARTY-NOTICES.md`, `licenses/` and their publication by `ODC.Web.csproj` together;
+  `AdministrationAccountTests` runs creation, migration and the PostgreSQL 16+ role grant under an account with only
+  `CREATEDB` and `CREATEROLE` (CI runs the whole suite under such an account).
 - Sign-in, 2FA, sign-out and the activation endpoints (cookies, the sign-in manager) are covered by
   `tests/ODC.IntegrationTests` (the real host over HTTP).

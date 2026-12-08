@@ -33,6 +33,14 @@
     <None Include="Native\iit\$(IitModules)\*" Condition="'$(IitModules)' != ''" Link="iit\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
+  <!-- The licenses of what ships with the application (THIRD-PARTY-NOTICES.md: the LGPL texts for libvips and the native
+       libraries it bundles) are published next to it and copied to the output of a build. -->
+  <ItemGroup>
+    <None Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Include="..\..\licenses\*.txt" Link="licenses\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
   <!-- The host (docs/ARCHITECTURE.md): the platform and every module, put together in Program (ApplicationModules). -->
   <ItemGroup>
     <ProjectReference Include="..\ODC.Platform\ODC.Platform.csproj" />

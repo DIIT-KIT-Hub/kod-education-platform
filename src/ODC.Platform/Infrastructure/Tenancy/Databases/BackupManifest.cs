@@ -12,5 +12,6 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// <param name="CreatedAt">When the backup was made.</param>
 /// <param name="FileKey">The key the backup is encrypted with, as the registry keeps it (encrypted with the
 /// installation's Data Protection keys): once the organization is deleted its registry row is gone, and only this copy
-/// lets the installation open the backup again.</param>
+/// keeps the backup readable by the installation's keys. There is no operator command that restores the backup of a
+/// deleted organization (<c>restore</c> needs a suspended organization of the same identifier in the registry).</param>
 public sealed record BackupManifest(int Format, Guid OrganizationId, string Code, string Name, string DatabaseName, string? SchemaVersion, DateTimeOffset CreatedAt, string? FileKey = null);

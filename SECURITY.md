@@ -25,7 +25,7 @@ passed CI.
 - We acknowledge a report within five working days, keep you informed while we fix it and credit you in the fix's
   advisory unless you prefer otherwise. Please give us 90 days before disclosing it publicly.
 
-**In scope**: the server (`src/ODC.Web`), the React client (`src/ODC.Client`), the signing worker and relay, the
+**In scope**: the server (the host `src/ODC.Web`, the shared kernel `src/ODC.SharedKernel`, the platform `src/ODC.Platform` and the modules `src/Modules`), the React client (`src/ODC.Client`), the signing worker and relay, the
 deployment guidance in `docs/DEPLOYMENT.md`, the CI workflows.
 
 **Out of scope** (report to their vendors): vulnerabilities inside the IIT libraries (`src/ODC.Web/wwwroot/lib/eusign`,
@@ -36,9 +36,11 @@ exploitable; then report it here as well.
 
 - The repository holds no secrets. Development secrets live in the user secrets of `src/ODC.Web`
   (`ConnectionStrings:Database`, `Seed:DemoPassword`, `Email:*`); production settings, the Data Protection certificate
-  and the JWT signing key live on the server (`appsettings.Production.json`, files outside the repository; see
-  `docs/DEPLOYMENT.md`). `.gitignore` excludes `appsettings.Production.json`, `appsettings.*.local.json`, `*.pfx`,
-  `*.p12`, `*.pem`, `*.key`, `*.eml`, `.env*` and `App_Data/`.
+  and the JWT signing key live on the server (environment variables or `appsettings.Production.json`, files outside
+  the repository; see `docs/DEPLOYMENT.md`). `.gitignore` excludes `appsettings.Production.json`, `*.pfx`, `*.p12`,
+  `*.pem`, `*.key`, `*.eml`, `.env*` and `App_Data/`. The application reads only `appsettings.json`,
+  `appsettings.<Environment>.json`, environment variables, the command line and (Development) user secrets: a file such
+  as `appsettings.*.local.json` is **not** read, so it is not a place for secrets.
 - Nobody hands out passwords: accounts, including the first administrator, are created without one and activated by
   e-mail.
 - GitHub **secret scanning** and **push protection** must stay enabled in the repository settings (Settings → Code

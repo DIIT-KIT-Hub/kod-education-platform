@@ -81,14 +81,23 @@ before 2026-12-07 cannot be migrated: drop the master and every `<master>_org*` 
 `<master>_org_*_owner` / `_app`, and let the start create them again (ask the user first — it is their data). Never run
 `dotnet ef database update`: the design-time connection is the master's.
 
-Operator commands (the app with its usual settings does the work and stops; `docs/ORGANIZATION-DATABASES.md`):
+The migrations are pinned: `tests/ODC.UnitTests/Architecture/MigrationList.txt` names them in order
+(`MigrationListTests`); a new migration is appended with `ODC_UPDATE_MIGRATION_LIST=1` on that test class, and only a
+deliberate squash rewrites the file (`ODC_UPDATE_MIGRATION_LIST=rewrite`). Databases and backups made before a squash
+cannot be migrated or restored (`docs/DEPLOYMENT.md`).
+
+Operator commands (the app with its usual settings does the work and stops; run as the service's account, never as root:
+the command refuses with exit 2 unless `ODC_ALLOW_ROOT=true`; `docs/ORGANIZATION-DATABASES.md`):
 `dotnet run --project src/ODC.Web -c Lead -- migrate` | `backup CODE|--all` | `restore CODE FOLDER` |
 `rotate-passwords CODE|--all` | `trust-list [approve TAG]` | `audit-archive CODE|platform|--all YYYY-MM-DD` |
 `audit-archive show CODE|platform FILE` (`Hosting/OperatorCommands`).
 
-**CI** (`.github/workflows/ci.yml`, on pushes to `develop`, pull requests and by hand): the server job builds in
+**CI** (`.github/workflows/ci.yml`, on pushes to `develop` and `KOD/full-refactoring`, pull requests and by hand; a newer
+run of the same ref cancels the older one): the server job builds in
 Release (locked restores), checks that both models match their migrations (`dotnet ef migrations
-has-pending-model-changes`), runs the unit and integration tests on a PostgreSQL 18 service with `pg_dump` 18 (TRX and
+has-pending-model-changes`), runs the unit and integration tests — like the e2e job, under the account `odc_ci`
+(`CREATEDB`, `CREATEROLE`, never `SUPERUSER`, as in production; `AdministrationAccountTests` reproduces the PostgreSQL 16+
+`GRANT … WITH ADMIN OPTION`) — on a PostgreSQL 18 service with `pg_dump` 18 (TRX and
 Cobertura reports as artifacts; `.github/coverage/coverage-gate.mjs` fails a run below its minimum line coverage —
 raise the minimums in `ci.yml` when coverage grows) and lists vulnerable NuGet packages; the client job runs
 typecheck, lint, tests, the production build and `pnpm audit --prod`; the e2e job runs Playwright (`pnpm e2e`) on
@@ -230,8 +239,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   permission in an organization of theirs) while a slice validates; `AdmitAsync` is called only once the change passed
   its rules, right before the save: a copy in this organization's `members` (no membership, copied in a scope of its
   own) and the domain event `GuestsAdmitted`, so the `Participation` (master) is written by `GuestAdmission` only
-  after the request succeeded (a refused change grants nothing; a crash in between loses it until the route or the
-  chat is saved again); they work there as guests through `/o/{code}/…`. Nobody admits themselves, and only a member
+  after the request succeeded (a refused change grants nothing; the event goes through the outbox, so a crash in
+  between loses nothing: it is delivered again, and only a message that went dead leaves the participation out until
+  the route or the chat is saved again); they work there as guests through `/o/{code}/…`. Nobody admits themselves, and only a member
   (or a platform administrator, or the server) admits anyone: a guest neither finds nor brings in a third person.
   `EnsurePresentAsync` copies the profile and records a participation that is no admission
   (`Participation.Admitted` false: the copy is kept up to date and their notifications are read there, no powers) for

@@ -50,6 +50,19 @@ internal static class OperatorCommands
     }
 
     /// <summary>
+    /// Why a command must not run under this account: a command run as root (<c>sudo … restore</c>) writes backups, files
+    /// and folders the service's own account cannot read afterwards (review R5-T04). The service's account runs the
+    /// commands; a container that runs everything as root says so with <c>ODC_ALLOW_ROOT=true</c>.
+    /// </summary>
+    /// <param name="privileged">Whether the process runs as root (the superuser of a Unix system).</param>
+    /// <param name="allowRoot">The value of <c>ODC_ALLOW_ROOT</c>.</param>
+    /// <returns>The reason to refuse, or null when the command may run.</returns>
+    public static string? RefuseAccount(bool privileged, string? allowRoot)
+        => privileged && !string.Equals(allowRoot, "true", StringComparison.OrdinalIgnoreCase)
+            ? "Run the command as the account of the service (for example sudo -u odc dotnet ODC.Web.dll …), not as root: the files it writes would stay unreadable for the service. A container that runs the service as root may set ODC_ALLOW_ROOT=true."
+            : null;
+
+    /// <summary>
     /// Runs a command.
     /// </summary>
     /// <param name="root">The services of the application (built, not started).</param>

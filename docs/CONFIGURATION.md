@@ -22,7 +22,7 @@
 | `Signing:CheckRevocation`, `Signing:AdditionalTrustAnchors` | Перевірка відкликання сертифікатів підписувачів (OCSP/CRL, типово увімкнено) і додаткові довірені CA (PEM/DER-файли, напр. тестовий ЦСК); поза Development вимкнена перевірка або додаткові CA зупиняють старт |
 | `Authentication:Session:*` | `IdleTimeout` (1 год без активності) і `AbsoluteLifetime` (12 год від входу) — строк родини refresh-токенів |
 | `Authentication:Jwt:*` | `SigningKeyPath` / `SigningKeyPassword` (PEM-ключ ES256), `AccessTokenLifetime` (5 хв), `RefreshTokenReuseInterval` (30 с), `TwoFactorTokenLifetime` (10 хв), `ClockSkew` (30 с), `Issuer`, `Audience` |
-| `Authentication:Activation:*` | `CodeLifetime` (10 хв), `PasswordStepLifetime` (15 хв), `MaxFailedAttempts` (5), `ResendInterval` (60 с), `MaxCodesPerHour` (5), `MinimumRequestDuration` (0,5 с) |
+| `Authentication:Activation:*` | `CodeLifetime` (10 хв), `PasswordStepLifetime` (15 хв), `MaxFailedAttempts` (5 неправильних кодів одного коду), `MaxFailedAttemptsPerAccount` (15 неправильних кодів одного облікового запису за всі його коди, потім пауза), `FirstAccountPause` (15 хв; кожна наступна пауза вдвічі довша) і `LongestAccountPause` (24 год), `ResendInterval` (60 с), `MaxCodesPerHour` (5), `MinimumRequestDuration` (0,5 с) |
 | `Authentication:Passwords:*` | Максимальна довжина пароля, перевірка за базою витоків |
 | `DataProtection:CertificatePath`, `DataProtection:CertificatePassword` | PFX-сертифікат для шифрування ключів Data Protection (обов'язковий у Production на будь-якій ОС; в інших середовищах на Windows без нього — DPAPI) |
 | `DataProtection:PreviousCertificates` | Попередні сертифікати (`[{ "Path": …, "Password": … }]`): ключі, зашифровані ними, лишаються читабельними під час заміни сертифіката |

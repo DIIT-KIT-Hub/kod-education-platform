@@ -14,6 +14,7 @@ import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { databaseOf, parseConnection, withDatabaseSuffix } from "./connection-string.mjs";
 
 const client = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repository = resolve(client, "../..");
@@ -21,24 +22,6 @@ const web = join(repository, "src", "ODC.Web");
 const state = join(client, "e2e", ".state");
 const port = process.env.E2E_PORT ?? "7181";
 const configuration = process.env.E2E_CONFIGURATION ?? "Lead";
-
-/**
- * The database a connection string names.
- * @param connection The connection string.
- * @returns The database's name, or undefined.
- */
-function databaseOf(connection) {
-    const settings = Object.fromEntries(
-        connection
-            .split(";")
-            .filter((part) => part.includes("="))
-            .map((part) => {
-                const [key, ...value] = part.split("=");
-                return [key.trim().toLowerCase().replace(/s+/g, ""), value.join("=").trim()];
-            }),
-    );
-    return settings.database ?? settings.db;
-}
 
 /**
  * Reads the master database connection of the developer's user secrets and points it at the database of the tests.
@@ -62,21 +45,12 @@ function testDatabase() {
         throw new Error("No ConnectionStrings:Database in the user secrets of ODC.Web; set ConnectionStrings__Database.");
     }
 
-    let renamed = false;
-    const parts = connection.split(";").map((part) => {
-        const [key, ...value] = part.split("=");
-        if (key && /^\s*(database|db)\s*$/i.test(key)) {
-            renamed = true;
-            return `${key}=${value.join("=").trim()}_e2e`;
-        }
-
-        return part;
-    });
+    const renamed = withDatabaseSuffix(connection, "_e2e");
     if (!renamed) {
         throw new Error("The connection string of the user secrets names no database.");
     }
 
-    return parts.join(";");
+    return renamed;
 }
 
 /**
@@ -140,16 +114,8 @@ function psqlCommand() {
  * @param connection The connection string of the tests' master database.
  */
 function dropTestDatabases(connection) {
-    const settings = Object.fromEntries(
-        connection
-            .split(";")
-            .filter((part) => part.includes("="))
-            .map((part) => {
-                const [key, ...value] = part.split("=");
-                return [key.trim().toLowerCase().replace(/\s+/g, ""), value.join("=").trim()];
-            }),
-    );
-    const database = settings.database ?? settings.db;
+    const settings = parseConnection(connection);
+    const database = databaseOf(connection);
     if (!database?.endsWith("_e2e")) {
         throw new Error("--fresh drops only a database whose name ends with _e2e.");
     }

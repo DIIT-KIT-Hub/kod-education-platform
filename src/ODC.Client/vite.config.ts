@@ -39,7 +39,7 @@ export default defineConfig(({ mode }) => ({
     test: {
         environment: "happy-dom",
         environmentOptions: { happyDOM: { url: "https://localhost/" } },
-        include: ["src/**/*.test.{ts,tsx}"],
+        include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.mjs"],
         setupFiles: ["src/test/setup.ts"],
         // Long flows (activation, the manual's search) take several seconds when the whole suite runs in parallel.
         testTimeout: 20_000,

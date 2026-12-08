@@ -62,6 +62,26 @@ public sealed class OperatorCommandTests
         Assert.Empty(output.ToString());
     }
 
+    [Theory]
+    [InlineData(true, null, true)]
+    [InlineData(true, "false", true)]
+    [InlineData(true, "", true)]
+    [InlineData(true, "true", false)]
+    [InlineData(true, "TRUE", false)]
+    [InlineData(false, null, false)]
+    [InlineData(false, "false", false)]
+    public void A_command_does_not_run_as_root_unless_the_container_says_so(bool privileged, string? allowRoot, bool refused)
+    {
+        var reason = OperatorCommands.RefuseAccount(privileged, allowRoot);
+
+        Assert.Equal(refused, reason is not null);
+        if (refused)
+        {
+            Assert.Contains("not as root", reason, StringComparison.Ordinal);
+            Assert.Contains("ODC_ALLOW_ROOT", reason, StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public async Task The_trust_list_command_shows_the_held_list_and_approves_only_the_reviewed_one()
     {

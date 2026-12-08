@@ -8,8 +8,11 @@ namespace ODC.Platform.Infrastructure.Tenancy.Registry;
 /// <summary>
 /// The schema every organization's database must have to answer requests: the latest migration of
 /// <see cref="Persistence.Contexts.OrganizationDbContext"/>. An organization whose migration failed answers 503 until a start
-/// (or <c>migrate</c>) brings it up to date, and so does one whose preparation at this start failed otherwise (a missing
-/// database, a refused role) although the registry names the latest schema.
+/// of this server brings it up to date, and so does one whose preparation at this start failed otherwise (a missing
+/// database, a refused role) although the registry names the latest schema. The failure mark lives in the memory of the
+/// running server: only a start of that server or a resume of the organization (<see cref="Prepared"/>) clears it. The
+/// operator's <c>migrate</c> is a process of its own — it brings the database up to date but cannot clear the mark of a
+/// server that is running, which has to be restarted or told to resume the organization.
 /// </summary>
 public sealed class OrganizationSchema
 {

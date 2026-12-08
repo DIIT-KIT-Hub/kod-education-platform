@@ -90,7 +90,7 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
         Assert.True(
             current == table,
             "The REST API table of docs/API.md differs from the endpoints. Write it again: set ODC_UPDATE_DOCS=1 and run "
-            + "dotnet test tests/ODC.UnitTests -c Lead --no-build -- --filter-class ODC.UnitTests.Architecture.ApiReferenceTests");
+            + "dotnet test tests/ODC.UnitTests -c <your configuration> --no-build ----filter-class ODC.UnitTests.Architecture.ApiReferenceTests");
     }
 
     /// <summary>

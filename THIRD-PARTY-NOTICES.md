@@ -23,7 +23,7 @@ them with `dotnet list package --include-transitive` and `pnpm licenses list` (i
 | Npgsql, Npgsql.EntityFrameworkCore.PostgreSQL | PostgreSQL License |
 | EFCore.NamingConventions | Apache-2.0 |
 | NetVips | MIT |
-| NetVips.Native (libvips and the libraries it bundles) | LGPL-2.1-or-later (libvips) and the licenses of the bundled libraries |
+| NetVips.Native (libvips and the libraries it bundles) | LGPL-2.1-or-later (libvips); see "Native image libraries" below |
 | ClosedXML | MIT |
 | CsvHelper | MS-PL or Apache-2.0 |
 | HtmlSanitizer | MIT |
@@ -47,6 +47,46 @@ them with `dotnet list package --include-transitive` and `pnpm licenses list` (i
 | react-hook-form, `@hookform/resolvers` | MIT |
 | zod | MIT |
 | lucide-react | ISC |
+
+## Native image libraries (NetVips.Native)
+
+The image processing of ODC (`VipsImageProcessor`: every uploaded photo becomes AVIF) loads **libvips** through NetVips.
+A published build contains the prebuilt shared library of the target platform (`libvips.so.42` on Linux,
+`libvips-42.dll` on Windows, `libvips.42.dylib` on macOS) from the `NetVips.Native.<platform>` package
+(github.com/kleisauke/libvips-packaging, built from the libvips source at github.com/libvips/libvips). It bundles the
+libraries below, used under the terms listed; the package's own list is in its `THIRD-PARTY-NOTICES.md`.
+
+| Library | Used under the terms of |
+| --- | --- |
+| aom | BSD-2-Clause and the Alliance for Open Media Patent License 1.0 |
+| cairo | MPL-1.1 |
+| cgif, expat, harfbuzz, lcms, libffi, libnsgif, libultrahdr, libxml2, pixman | MIT |
+| fontconfig, freetype, libpng, libtiff | their own BSD-like licenses (fontconfig, FreeType, libpng, libtiff) |
+| highway | BSD-3-Clause |
+| libarchive, libimagequant | BSD-2-Clause |
+| libwebp | BSD-3-Clause |
+| mozjpeg | zlib, IJG and BSD-3-Clause |
+| zlib-ng | zlib |
+| **libvips** | **LGPL-2.1-or-later** |
+| **fribidi, glib, libexif, libheif, librsvg, pango, proxy-libintl** | **LGPL-3.0-or-later** (the package states LGPLv3, "via the any later version clause of the LGPLv2 or LGPLv2.1") |
+
+**The LGPL libraries are shared libraries, not part of ODC's own code.** ODC links to libvips dynamically (the library
+is a separate file next to the application: `runtimes/<platform>/native/` of a published build), so the library can be
+replaced by another build of libvips with the same interface (the `NetVips.Native` package version in
+`Directory.Packages.props`, or a libvips of the operating system) without rebuilding ODC; ODC does not modify the
+libraries. The texts of the licenses are in the `licenses` folder of the repository and of a published build:
+
+- `licenses/LGPL-2.1.txt` — GNU Lesser General Public License, version 2.1 (the terms libvips is offered under; later
+  versions may be chosen, which is how the libraries above that are LGPL-3.0 are used);
+- `licenses/GPL-3.0.txt` — GNU General Public License, version 3, which the LGPL-3.0 supplements (the text of the LGPL-3.0
+  itself: https://www.gnu.org/licenses/lgpl-3.0.txt);
+- MPL-1.1 (cairo): https://www.mozilla.org/MPL/1.1/ ; the Alliance for Open Media Patent License 1.0 (aom):
+  https://aomedia.org/license/patent-license/ .
+
+The source of the shipped binaries is available from the projects above (libvips-packaging builds each release from
+tagged sources); on request the operator of an ODC deployment passes the same references on to its users.
+
+A published build also contains this file and `LICENSE` at its root (`ODC.Web.csproj`).
 
 ## Fonts
 
