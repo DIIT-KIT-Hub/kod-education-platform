@@ -1,4 +1,5 @@
 using ODC.Modules.Notifications.Notifications.Domain;
+using ODC.Modules.Notifications.Notifications.Options;
 using ODC.Modules.Notifications.Notifications.Services;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Modules;
@@ -6,7 +7,7 @@ using ODC.Platform.Modules;
 namespace ODC.Modules.Notifications;
 
 /// <summary>
-/// The notifications of a person: the reactions to the events of the other modules, the inbox and its live updates.
+/// The notifications of a person: the reactions to the events of the other modules, the inbox and its live updates, and the retention of old notifications.
 /// </summary>
 public sealed class NotificationsModule : IModule
 {
@@ -30,5 +31,7 @@ public sealed class NotificationsModule : IModule
         services.AddScoped<NotificationRecipients>();
         services.AddScoped<IParticipationEvidence, NotificationParticipation>();
         services.AddSingleton<INotificationEvents, LiveNotificationEvents>();
+        services.AddOptions<NotificationRetentionOptions>().BindConfiguration(NotificationRetentionOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddHostedService<NotificationRetentionService>();
     }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
@@ -18,6 +19,9 @@ namespace ODC.Web.Hosting;
 /// <item><c>rotate-passwords CODE|--all</c>: new random passwords of an organization's database roles.</item>
 /// <item><c>trust-list</c>: the downloaded trust list held for the operator's approval, with the new CA certificates it
 /// brings; <c>trust-list approve TAG</c> makes it current (review R3-N01).</item>
+/// <item><c>audit-archive CODE|platform|--all YYYY-MM-DD</c>: archives the audit entries of a trail older than the day
+/// (UTC) into an encrypted file and removes them, recording the archiving in the trail (<see cref="AuditArchives"/>);
+/// <c>audit-archive show CODE|platform FILE</c> prints the entries of an archive.</item>
 /// </list>
 /// </summary>
 internal static class OperatorCommands
@@ -25,7 +29,7 @@ internal static class OperatorCommands
     /// <summary>
     /// The commands.
     /// </summary>
-    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "trust-list" };
+    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "trust-list", "audit-archive" };
 
     /// <summary>
     /// Splits the command (and its own arguments) from the host's settings (<c>--key=value</c>).
@@ -151,9 +155,89 @@ internal static class OperatorCommands
                     return 0;
                 }
 
-            default:
-                await error.WriteLineAsync("Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all | trust-list [approve TAG]".AsMemory(), cancellationToken);
-                return 2;
+            case "audit-archive" when command.Length == 3 && !string.Equals(command[1], "show", StringComparison.OrdinalIgnoreCase):
+                {
+                    if (!DateOnly.TryParseExact(command[2], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+                    {
+                        break;
+                    }
+
+                    var before = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+                    var archives = services.GetRequiredService<AuditArchives>();
+                    var platform = string.Equals(command[1], AuditArchives.PlatformTrail, StringComparison.OrdinalIgnoreCase) || command[1] == "--all";
+                    List<Organization> organizations = [];
+                    if (!string.Equals(command[1], AuditArchives.PlatformTrail, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (await ChooseOrganizationsAsync(services, command[1], cancellationToken) is not { } chosen)
+                        {
+                            return await ReportUnknownAsync(error, command[1]);
+                        }
+
+                        organizations = chosen;
+                    }
+
+                    var failed = 0;
+                    if (platform)
+                    {
+                        failed = await ReportArchiveAsync(AuditArchives.PlatformTrail, () => archives.ArchiveAsync(null, before, cancellationToken), output, error);
+                    }
+
+                    var organizationsFailed = await RunForEachAsync(organizations, error, async organization =>
+                    {
+                        if (await ReportArchiveAsync(organization.Code, () => archives.ArchiveAsync(organization, before, cancellationToken), output, error) != 0)
+                        {
+                            throw new InvalidOperationException("The trail was not archived.");
+                        }
+                    });
+                    return failed == 0 && organizationsFailed == 0 ? 0 : 1;
+                }
+
+            case "audit-archive" when command.Length == 4 && string.Equals(command[1], "show", StringComparison.OrdinalIgnoreCase):
+                {
+                    Organization? organization = null;
+                    if (!string.Equals(command[2], AuditArchives.PlatformTrail, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (await ChooseOrganizationsAsync(services, command[2], cancellationToken) is not [var chosen])
+                        {
+                            return await ReportUnknownAsync(error, command[2]);
+                        }
+
+                        organization = chosen;
+                    }
+
+                    await foreach (var entry in services.GetRequiredService<AuditArchives>().ReadAsync(organization, command[3], cancellationToken))
+                    {
+                        await output.WriteLineAsync(entry.AsMemory(), cancellationToken);
+                    }
+
+                    return 0;
+                }
+        }
+
+        await error.WriteLineAsync("Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE".AsMemory(), cancellationToken);
+        return 2;
+    }
+
+    /// <summary>
+    /// Archives one trail and reports it.
+    /// </summary>
+    /// <param name="trail">The trail's name.</param>
+    /// <param name="archive">The archiving.</param>
+    /// <param name="output">Where the results go.</param>
+    /// <param name="error">Where the failures go.</param>
+    /// <returns>0 when done, else 1.</returns>
+    private static async Task<int> ReportArchiveAsync(string trail, Func<Task<AuditArchive>> archive, TextWriter output, TextWriter error)
+    {
+        try
+        {
+            var done = await archive();
+            await output.WriteLineAsync(done.File is null ? $"{trail}: no entry that old" : $"{trail}: {done.Count} entries → {done.File} (SHA-256 {done.Sha256})");
+            return 0;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            await error.WriteLineAsync($"{trail}: FAILED: {exception.Message}");
+            return 1;
         }
     }
 

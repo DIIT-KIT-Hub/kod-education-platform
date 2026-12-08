@@ -190,6 +190,7 @@ export const auditCategories: readonly { readonly prefix: string; readonly name:
     { prefix: "news.", name: msg`Новини` },
     { prefix: "signing.", name: msg`Підписання файлів` },
     { prefix: "organizations.", name: msg`Організації` },
+    { prefix: "audit.", name: msg`Журнал аудиту` },
     { prefix: "data.", name: msg`Інші зміни даних` },
 ];
 
@@ -251,5 +252,6 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "signing.files-signed": msg({ message: "Підписано файли", context: "audit" }),
     "signing.signed-file-deleted": msg({ message: "Видалення підписаного файлу", context: "audit" }),
     "signing.trust-list-approved": msg({ message: "Підтверджено список довіри", context: "audit" }),
+    "audit.archived": msg({ message: "Архівування журналу аудиту", context: "audit" }),
     "data.changed": msg({ message: "Зміна даних", context: "audit" }),
 };

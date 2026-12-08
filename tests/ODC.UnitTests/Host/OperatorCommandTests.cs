@@ -45,6 +45,9 @@ public sealed class OperatorCommandTests
     [InlineData("rotate-passwords")]
     [InlineData("trust-list", "approve")]
     [InlineData("trust-list", "reject", "ABC")]
+    [InlineData("audit-archive", "ORG")]
+    [InlineData("audit-archive", "ORG", "01.06.2026")]
+    [InlineData("audit-archive", "show", "ORG")]
     [InlineData("vacuum", "ORG")]
     public async Task Wrong_arguments_print_the_usage_and_exit_with_two(params string[] command)
     {

@@ -91,6 +91,32 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         }
 
         Assert.True(await master.AuditEntries.AnyAsync(static e => e.Details == "Незмінний запис", TestContext.Current.CancellationToken));
+
+        // Only the operator's archive removes old entries of an organization's trail: as its owner, into a file of the
+        // organization's key, leaving an entry of its own; the newer entries stay.
+        var cut = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(-30), TimeSpan.Zero);
+        await using (var owner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(databases.OwnerConnectionStringOf(fund)) { Pooling = false }.ConnectionString))
+        {
+            await owner.OpenAsync(TestContext.Current.CancellationToken);
+            await using var old = new NpgsqlCommand("INSERT INTO audit_entries (id, occurred_at, action, details) VALUES (gen_random_uuid(), now() - interval '1 year', 'users.created', 'Давній запис')", owner);
+            await old.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+            await using var remove = new NpgsqlCommand("DELETE FROM audit_entries WHERE details = 'Давній запис'", owner);
+            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => remove.ExecuteNonQueryAsync(TestContext.Current.CancellationToken))).SqlState);
+        }
+
+        var before = await ScalarAsync<long>(own, "SELECT count(*) FROM audit_entries");
+        var archives = app.Services.GetRequiredService<AuditArchives>();
+        var archive = await archives.ArchiveAsync(fund, cut, TestContext.Current.CancellationToken);
+        Assert.Equal(1, archive.Count);
+        var lines = new List<string>();
+        await foreach (var line in archives.ReadAsync(fund, archive.File!, TestContext.Current.CancellationToken))
+        {
+            lines.Add(line);
+        }
+
+        Assert.Contains("Давній запис", Assert.Single(lines), StringComparison.Ordinal);
+        Assert.Equal(before, await ScalarAsync<long>(own, "SELECT count(*) FROM audit_entries"));
+        Assert.Equal(1, await ScalarAsync<long>(own, $"SELECT count(*) FROM audit_entries WHERE action = '{AuditActions.AuditArchived}'"));
     }
 
     [Fact]

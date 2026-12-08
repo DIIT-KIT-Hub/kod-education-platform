@@ -70,6 +70,7 @@ public static class DependencyInjection
             services.AddSingleton<FileKeys>();
             services.AddSingleton<OrganizationSchema>();
             services.AddSingleton<OrganizationBackups>();
+            services.AddSingleton<AuditArchives>();
             services.AddSingleton<OrganizationRegistry>();
             services.AddSingleton<OrganizationScopes>();
             services.AddSingleton<AccessCache>();

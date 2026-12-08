@@ -131,7 +131,7 @@ public static class AuditActions
     /// </summary>
     public const string DataChanged = "data.changed";
 
-    /// <summary>Files signed with the file signing tool and kept for the signer (the details name the files, the parameters and the server's check).</summary>
+    /// <summary>Files signed with the file signing tool and kept for the signer (the details count the files and name the parameters and the server's check, never the files: their names are personal).</summary>
     public const string FilesSigned = "signing.files-signed";
 
     /// <summary>The signer deleted a file signed with the file signing tool.</summary>
@@ -139,4 +139,11 @@ public static class AuditActions
 
     /// <summary>The operator approved a downloaded trust list that brought new CA certificates (the details name them).</summary>
     public const string TrustListApproved = "signing.trust-list-approved";
+
+    /// <summary>
+    /// The operator archived the entries of a trail older than a moment (operator command <c>audit-archive</c>): the
+    /// entity is the moment (ISO 8601) — the only rows the trail lets the same transaction delete —, the details name
+    /// the encrypted archive, its number of entries and the SHA-256 of its content.
+    /// </summary>
+    public const string AuditArchived = "audit.archived";
 }
