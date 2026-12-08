@@ -39,6 +39,11 @@ describe("a failure that is not a network failure", () => {
         expect(loadErrorMessage(error)).toBe("Не вдалося завантажити дані. Спробуйте ще раз.");
     });
 
+    it("knows the NetworkError of an environment that has no TypeError for it (happy-dom)", () => {
+        expect(isNetworkFailure(new DOMException("Network error", "NetworkError"))).toBe(true);
+        expect(isNetworkFailure(new DOMException("Aborted", "AbortError"))).toBe(false);
+    });
+
     it.each(["Failed to fetch", "NetworkError when attempting to fetch resource.", "Load failed", "fetch failed"])("knows the rejection of fetch: %s", (message) => {
         expect(isNetworkFailure(new TypeError(message))).toBe(true);
     });

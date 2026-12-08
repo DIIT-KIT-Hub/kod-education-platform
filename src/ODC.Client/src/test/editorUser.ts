@@ -37,7 +37,7 @@ export function withEditorFocus(user: UserEvent): UserEvent {
         get(target, property) {
             if (property === "click") {
                 return async (element: Element, ...rest: [] | [unknown]) => {
-                    await (target.click as (element: Element, ...rest: unknown[]) => Promise<void>)(element, ...rest);
+                    await target.click(element, ...(rest as []));
                     if (isEditor(element)) {
                         await editorTakesFocus();
                     }

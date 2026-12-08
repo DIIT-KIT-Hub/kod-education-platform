@@ -59,7 +59,7 @@ export function loadErrorMessage(error: unknown): string {
  * The messages with which `fetch` rejects when no answer came at all (Chrome, Firefox, Safari, Node's undici); the
  * script's own mistakes are TypeErrors too, so the message decides.
  */
-const networkFailure = /failed to fetch|networkerror|load failed|fetch failed|network request failed|network connection was lost/i;
+const networkFailure = /failed to fetch|network error|networkerror|load failed|fetch failed|network request failed|network connection was lost/i;
 
 /**
  * Tells whether a request failed because nothing answered (no connection, a dropped connection, a server that is down),
@@ -68,6 +68,10 @@ const networkFailure = /failed to fetch|networkerror|load failed|fetch failed|ne
  * @returns True for the rejection of `fetch`.
  */
 export function isNetworkFailure(error: unknown): boolean {
+    if (error instanceof DOMException) {
+        return error.name === "NetworkError";
+    }
+
     return error instanceof TypeError && networkFailure.test(error.message);
 }
 

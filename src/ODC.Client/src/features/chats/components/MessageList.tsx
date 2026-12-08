@@ -32,6 +32,11 @@ const estimatedRow = { message: 72, day: 48, edge: 40 } as const;
 const overscan = 8;
 
 /**
+ * How many of the newest rows stand in while the window has no size (nothing is laid out yet or it is hidden).
+ */
+const fallbackRows = 40;
+
+/**
  * The gap between two rows (the same as the grid's gap in the styles).
  */
 const rowGap = 2;
@@ -147,6 +152,8 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
     const everyoneLabel = kind === "Direct" && peerName ? t`Також видалити для ${peerName}` : t`Видалити для всіх учасників`;
     const editingIndex = editing === null ? -1 : rows.findIndex((row) => row.key === editing);
 
+    // The virtualizer is used as the library documents it; the component opts out of the compiler above.
+    // eslint-disable-next-line react-hooks/incompatible-library
     const virtualizer = useVirtualizer({
         count: rows.length,
         getScrollElement: () => scroller.current,
@@ -163,7 +170,10 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
             return editingIndex >= 0 && !wanted.includes(editingIndex) ? [...wanted, editingIndex].sort((a, b) => a - b) : wanted;
         },
     });
-    const items = virtualizer.getVirtualItems();
+    const measured = virtualizer.getVirtualItems();
+    // Without a laid-out window (a hidden pane, a test environment) the virtualizer shows nothing: the newest rows stand in.
+    const items: readonly { readonly index: number; readonly key: string | number | bigint }[] =
+        measured.length > 0 ? measured : rows.map((row, index) => ({ index, key: row.key })).slice(-fallbackRows);
     const totalSize = virtualizer.getTotalSize();
 
     /**
@@ -192,7 +202,7 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
      */
     function rememberAnchor(): void {
         const offset = virtualizer.scrollOffset ?? 0;
-        const first = items.find((item) => item.end > offset && rows[item.index]?.kind === "message");
+        const first = measured.find((item) => item.end > offset && rows[item.index]?.kind === "message");
         previous.current.anchor = first ? { key: String(first.key), offset: first.start - offset } : undefined;
     }
 
@@ -231,6 +241,8 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
         previous.current.first = first;
         previous.current.last = last?.id;
         // Only what the layout effect's own render knows: the window is read again after the scroll it causes.
+        // The effect reads the rows and the virtualizer of the render that changed the messages: it is meant to run only then.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [messages, me]);
 
     // Rows are measured as they are shown (images load, text wraps): the end stays in view while the user is there.
@@ -275,8 +287,8 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
         kind === "Direct" ? messages.filter((m) => !m.pending && m.author.id === me && m.sequence <= peerRead).at(-1)?.id : undefined;
     const today = t`Сьогодні`;
     const yesterday = t`Учора`;
-    const lead = items[0]?.start ?? 0;
-    const trail = items.length > 0 ? totalSize - (items.at(-1)?.end ?? 0) : 0;
+    const lead = measured[0]?.start ?? 0;
+    const trail = measured.length > 0 ? totalSize - (measured.at(-1)?.end ?? 0) : 0;
 
     return (
         <div className={styles.listWrap}>
