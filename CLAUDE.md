@@ -718,7 +718,13 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   submission and the receipt and no further back than the signing turn (`SignatureChain.TurnDuration`: a browser's
   clock moves a time without a stamp by minutes, not days; a ДСТУ time-stamp the IIT library verified is not read
   yet), else the receipt), and checks the certificate: signing key usage, qualified statements,
-  issued to the signer (the taxpayer number of the account, `User.TaxNumber`, ten digits with the check digit `TaxNumber` verifies, when an administrator entered it: the certificate's `TINUA-…` serialNumber or ДРФО attribute must equal it, `DocumentSignatureVerifier.TaxNumberOf`; otherwise the CN or surname + given names), in force at the signing time. ECDSA/RSA with SHA-2 are verified
+  issued to the signer (the taxpayer number of the account, `User.TaxNumber`, ten digits with the check digit `TaxNumber` verifies: the certificate's `TINUA-…` serialNumber or ДРФО attribute must equal it, `DocumentSignatureVerifier.TaxNumberOf`; the name decides nothing, and a certificate without a number is refused as `certificate_other_person`), in force at the signing time.
+  **The number is mandatory and unique**: an account without one cannot take the signing turn, add a signature or keep
+  a file of the signing tool (`SignerTaxNumbers`, 403 `tax_number_required`, before any key is read: the wizard says
+  so in its step); an administrator enters it in the user card (`UserDetailsDto.HasTaxNumber` shows its absence even
+  to one who may not see it) or in the import's РНОКПП column; one number belongs to one account
+  (`ix_users_tax_number`, 409 `tax_number_taken`: `UserDirectory.ValidateTaxNumberAsync`, the import per file and
+  database). The demo accounts are seeded with numbers (the director 1234567899). ECDSA/RSA with SHA-2 are verified
   by .NET with the chain to the CA certificates of the trust list (`QualifiedCertificateTrust`: only CA certificates of
   the bundle are anchors, plus `Signing:AdditionalTrustAnchors`; OCSP/CRL when `Signing:CheckRevocation`; outside Development the start refuses extra anchors or no revocation check, `SigningSettings`; a downloaded
   list that brings a CA certificate nobody trusted before — not in the shipped copy, the current list or
@@ -726,13 +732,22 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `ITrustListApproval`, operator command `trust-list [approve TAG]`, audit `signing.trust-list-approved`, readiness
   degraded; the download uses no system proxy and public addresses only); the
   national algorithms (ДСТУ 4145, ГОСТ 34.311, ДСТУ 7564) by the IIT native library on the server
-  (`IitSignatureVerifier`, `Signing:Iit:*`). What the server cannot verify (XAdES, a national algorithm without the
+  (`IitSignatureVerifier`, `Signing:Iit:*`; `EU_SIGN_INFO` is read through the packed `IitSignInfo`, whose layout
+  `IitSignInfoLayoutTests` pins). **The IIT library is pinned by SHA-256** (`src/ODC.Web/Native/iit/manifest.json`,
+  embedded as `IitManifest`; groups `browser`, `linux-x64`, `windows-x64`; the `*.ini` files the native library writes
+  are left out): the server loads no native module that differs from it, `SigningLibraryIntegrity` makes readiness
+  degraded for changed browser files, and the client builds the browser group's hashes in (`__EUSIGN_LIBRARY__`):
+  the worker fetches every script, checks it and runs it only from a `blob:` URL of the checked bytes, under the
+  workers' own CSP (`/assets/workers/`: `script-src blob:`, `connect-src 'self'`). A new release: replace the files,
+  run `IitManifestTests` with `ODC_UPDATE_IIT_MANIFEST=1`, review the diff (`src/ODC.Web/Native/iit/README.md`).
+  What the server cannot verify (XAdES, a national algorithm without the
   library) is refused with 503 `signature_unverifiable` in every environment (there is no mode that keeps a
   signature only the browser checked; `SignatureCheck.Library` marks only signatures an earlier version accepted, and
   the card shows them as not verified); `/health/ready` is degraded while the IIT library does not work. Error codes:
   `signature_unreadable`, `signature_signers`, `signature_chain`, `signature_document_mismatch`, `signature_pdf_changed`,
   `signature_coverage`, `signature_timestamp`, `signature_timestamp_untrusted`, `signature_busy`, `signature_invalid`, `signature_time`, `certificate_usage`, `certificate_not_qualified`, `certificate_other_person`,
-  `certificate_expired`, `certificate_untrusted`, `certificate_revoked`, `certificate_status_unknown`.
+  `certificate_expired`, `certificate_untrusted`, `certificate_revoked`, `certificate_status_unknown`, `tax_number_required`;
+  administration: `tax_number_taken`.
 - Before signing a document the browser checks the file's SHA-256 against the registered one.
 - **Signature chain** (`SignatureChain`, `Document.AddSignature`): the author sets the route's signature
   (`Document.SetSignatureProfile`: format, packaging, level; only a cumulative format — XAdES stays only where an
@@ -745,8 +760,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   previous version (signature count, same document, a PDF signed to its last byte by a range that is a signature's:
   `pdfSignedToTheEnd` counts only a `/ByteRange` starting at 0, leaving out exactly a `/Contents <hex>` string and
   written inside the bytes it covers; only the validation data a B-LT signer appends — a `/Type /DSS` store, the
-  catalog with nothing but its `/DSS` added, the document information — may follow it; the document time-stamps of
-  B-LTA are not accepted there yet). The server accepts only "previous version + exactly one signature + its long-term
+  catalog with nothing but its `/DSS` added, the document information — and the document time-stamps of B-LTA (a
+  dictionary `/SubFilter /ETSI.RFC3161`, `/Type /DocTimeStamp` or none, covering the file before it) may follow it;
+  every signature dictionary the reading finds must be one the library counts — `agreesWithLibrary`: its count of
+  signatures, or of signatures and time-stamps —, so a dictionary nobody signed fails the check). The server accepts only "previous version + exactly one signature + its long-term
   data" (`DocumentSignatureVerifier`). Removing a signer from the route drops the whole
   cumulative chain.
 - **Annulled signatures** (`AnnulledSignature`, review M7): a signature that stops counting (a new file, the signer
@@ -778,7 +795,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   that account that does not answer refuses the change (503, `IAccountPermissions.GetCompleteUnionAsync`); the import
   counts the same union for accounts that work elsewhere. The user card (`GetUser`) offers editing and the security
   actions only where these commands allow them, and shows the tax number only to the person and to whoever may change
-  the account as a whole.
+  the account as a whole (anyone who manages the person sees whether it is missing: `HasTaxNumber`).
   Platform-wide permissions are handed out only by holders of `roles.manage`; the last platform
   administrator cannot lose the position; the code of an organization (its root unit) changes only with
   `administration.all` (`OrganizationBoundaryTests`).
