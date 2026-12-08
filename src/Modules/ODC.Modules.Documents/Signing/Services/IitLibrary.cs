@@ -162,6 +162,41 @@ internal sealed unsafe class IitLibrary
     private readonly delegate* unmanaged<CULong, CULong, byte*> _getErrorLangDesc;
 
     /// <summary>
+    /// <c>EUCtxCreate(void** context)</c>.
+    /// </summary>
+    private readonly delegate* unmanaged<void**, CULong> _ctxCreate;
+
+    /// <summary>
+    /// <c>EUCtxFree(void* context)</c>.
+    /// </summary>
+    private readonly delegate* unmanaged<void*, void> _ctxFree;
+
+    /// <summary>
+    /// <c>EUCtxHashDataBegin(void* context, DWORD algorithm, BYTE* certificate, DWORD length, void** hash)</c>.
+    /// </summary>
+    private readonly delegate* unmanaged<void*, CULong, byte*, CULong, void**, CULong> _ctxHashDataBegin;
+
+    /// <summary>
+    /// <c>EUCtxHashDataContinue(void* hash, BYTE* data, DWORD length)</c>.
+    /// </summary>
+    private readonly delegate* unmanaged<void*, byte*, CULong, CULong> _ctxHashDataContinue;
+
+    /// <summary>
+    /// <c>EUCtxHashDataEnd(void* hash, BYTE** value, DWORD* length)</c>.
+    /// </summary>
+    private readonly delegate* unmanaged<void*, byte**, CULong*, CULong> _ctxHashDataEnd;
+
+    /// <summary>
+    /// <c>EUCtxFreeHash(void* hash)</c>.
+    /// </summary>
+    private readonly delegate* unmanaged<void*, void> _ctxFreeHash;
+
+    /// <summary>
+    /// <c>EUFreeMemory(BYTE* memory)</c>.
+    /// </summary>
+    private readonly delegate* unmanaged<byte*, void> _freeMemory;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="IitLibrary"/> class.
     /// </summary>
     /// <param name="handle">The loaded library.</param>
@@ -185,6 +220,13 @@ internal sealed unsafe class IitLibrary
         _checkCertificateByOcsp = (delegate* unmanaged<byte*, CULong, CULong>)Export(handle, "EUCheckCertificateByOCSP");
         _freeSignInfo = (delegate* unmanaged<byte*, void>)Export(handle, "EUFreeSignInfo");
         _getErrorLangDesc = (delegate* unmanaged<CULong, CULong, byte*>)Export(handle, "EUGetErrorLangDesc");
+        _ctxCreate = (delegate* unmanaged<void**, CULong>)Export(handle, "EUCtxCreate");
+        _ctxFree = (delegate* unmanaged<void*, void>)Export(handle, "EUCtxFree");
+        _ctxHashDataBegin = (delegate* unmanaged<void*, CULong, byte*, CULong, void**, CULong>)Export(handle, "EUCtxHashDataBegin");
+        _ctxHashDataContinue = (delegate* unmanaged<void*, byte*, CULong, CULong>)Export(handle, "EUCtxHashDataContinue");
+        _ctxHashDataEnd = (delegate* unmanaged<void*, byte**, CULong*, CULong>)Export(handle, "EUCtxHashDataEnd");
+        _ctxFreeHash = (delegate* unmanaged<void*, void>)Export(handle, "EUCtxFreeHash");
+        _freeMemory = (delegate* unmanaged<byte*, void>)Export(handle, "EUFreeMemory");
     }
 
     /// <summary>
@@ -386,6 +428,70 @@ internal sealed unsafe class IitLibrary
         fixed (byte* data = certificate)
         {
             return Code(_checkCertificateByOcsp(data, new CULong((nuint)certificate.Length)));
+        }
+    }
+
+    /// <summary>
+    /// Hashes data with an algorithm of the library (<c>EU_CTX_HASH_ALGO_*</c>: 1 ГОСТ 34.311 with the parameters of
+    /// the certificate or the default ones, 7–9 ДСТУ 7564 of 256, 384 and 512 bits), in chunks of a megabyte.
+    /// </summary>
+    /// <param name="algorithm">The algorithm.</param>
+    /// <param name="data">The data.</param>
+    /// <param name="certificate">The certificate whose parameters ГОСТ 34.311 uses, or null for the default ones.</param>
+    /// <param name="hash">The hash.</param>
+    /// <returns>The error code.</returns>
+    public int Hash(int algorithm, ReadOnlySpan<byte> data, byte[]? certificate, out byte[] hash)
+    {
+        const int Chunk = 1024 * 1024;
+        hash = [];
+        void* context = null;
+        var error = Code(_ctxCreate(&context));
+        if (error != ErrorNone)
+        {
+            return error;
+        }
+
+        void* state = null;
+        try
+        {
+            fixed (byte* parameters = certificate)
+            {
+                error = Code(_ctxHashDataBegin(context, new CULong((uint)algorithm), parameters, new CULong((nuint)(certificate?.Length ?? 0)), &state));
+            }
+
+            for (var at = 0; error == ErrorNone && at < data.Length; at += Chunk)
+            {
+                var part = data.Slice(at, Math.Min(Chunk, data.Length - at));
+                fixed (byte* bytes = part)
+                {
+                    error = Code(_ctxHashDataContinue(state, bytes, new CULong((nuint)part.Length)));
+                }
+            }
+
+            if (error != ErrorNone)
+            {
+                return error;
+            }
+
+            byte* value = null;
+            CULong length = default;
+            error = Code(_ctxHashDataEnd(state, &value, &length));
+            if (error == ErrorNone && value is not null)
+            {
+                hash = new ReadOnlySpan<byte>(value, checked((int)length.Value)).ToArray();
+                _freeMemory(value);
+            }
+
+            return error;
+        }
+        finally
+        {
+            if (state is not null)
+            {
+                _ctxFreeHash(state);
+            }
+
+            _ctxFree(context);
         }
     }
 

@@ -90,6 +90,47 @@ public sealed class IitSignatureVerifierTests : IDisposable
     }
 
     [Fact]
+    public void A_time_stamp_of_an_authority_the_trust_list_does_not_name_never_reaches_the_library()
+    {
+        var verifier = Verifier(new IitOptions { Enabled = false });
+        using var service = TimeStamping();
+        using var signer = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович"), DateTimeOffset.UtcNow.AddYears(-1), DateTimeOffset.UtcNow.AddYears(1));
+
+        Assert.Equal(NationalSignatureResult.Invalid, verifier.VerifyTimeStamp([1, 2, 3], Document));
+        Assert.Equal(NationalSignatureResult.Untrusted, verifier.VerifyTimeStamp(Token(Document, service), Document));
+        Assert.Equal(NationalSignatureResult.Untrusted, verifier.VerifyTimeStamp(Token(Document, signer), Document));
+    }
+
+    [Fact]
+    public void A_time_stamp_token_is_given_to_the_library_as_a_detached_signature_of_its_content()
+    {
+        using var service = TimeStamping();
+        var token = Token(Document, service);
+
+        Assert.False(TimeStampTokens.IsNational(token));
+        Assert.Null(TimeStampTokens.IsNational([1, 2, 3]));
+        Assert.Null(TimeStampTokens.IsNational(Sign(service)));
+        Assert.True(TimeStampTokens.IsTimeStamping(service));
+        Assert.False(TimeStampTokens.IsTimeStamping(_authority.Root));
+
+        // The content is the TSTInfo, the token without it still verifies over it, with the authority's certificate only
+        // (also when the token does not carry it and the trust list does).
+        var (detached, content, authority) = TimeStampTokens.Detach(token, [])!.Value;
+        Assert.True(Rfc3161TimestampTokenInfo.TryDecode(content, out var info, out _));
+        Assert.Equal(SHA256.HashData(Document), info!.GetMessageHash().ToArray());
+        Assert.Equal(service.Thumbprint, authority.Thumbprint);
+        var check = new SignedCms(new ContentInfo(new Oid("1.2.840.113549.1.9.16.1.4"), content), detached: true);
+        check.Decode(detached);
+        check.CheckSignature(verifySignatureOnly: true);
+        Assert.Equal([service.Thumbprint], check.Certificates.Select(static c => c.Thumbprint));
+
+        var bare = Token(Document, service, X509IncludeOption.None);
+        Assert.Null(TimeStampTokens.Detach(bare, []));
+        Assert.Equal(service.Thumbprint, TimeStampTokens.Detach(bare, [_authority.Root, service])!.Value.Authority.Thumbprint);
+        Assert.Null(TimeStampTokens.Detach([1, 2, 3], []));
+    }
+
+    [Fact]
     public void Without_the_modules_of_the_library_nothing_starts()
     {
         var (_, ready, detail) = Verifier(new IitOptions { LibraryPath = "missing" }).State();
@@ -193,6 +234,33 @@ public sealed class IitSignatureVerifierTests : IDisposable
         cms.ComputeSignature(new CmsSigner(certificate) { DigestAlgorithm = new Oid("2.16.840.1.101.3.4.2.1"), IncludeOption = X509IncludeOption.EndCertOnly });
         return cms.Encode();
     }
+
+    /// <summary>
+    /// An RFC 3161 time-stamp token of bytes (SHA-256).
+    /// </summary>
+    /// <param name="data">The bytes it covers.</param>
+    /// <param name="service">The certificate of the service with its key.</param>
+    /// <param name="include">The certificates the token carries.</param>
+    /// <returns>The token.</returns>
+    private static byte[] Token(byte[] data, X509Certificate2 service, X509IncludeOption include = X509IncludeOption.EndCertOnly)
+    {
+        var info = new Rfc3161TimestampTokenInfo(new Oid("1.2.3.4"), new Oid("2.16.840.1.101.3.4.2.1"), SHA256.HashData(data), new byte[] { 1, 2, 3 }, DateTimeOffset.UtcNow);
+        var token = new SignedCms(new ContentInfo(new Oid("1.2.840.113549.1.9.16.1.4"), info.Encode()));
+        token.ComputeSignature(new CmsSigner(service) { DigestAlgorithm = new Oid("2.16.840.1.101.3.4.2.1"), IncludeOption = include });
+        return token.Encode();
+    }
+
+    /// <summary>
+    /// A certificate of a time-stamping service of the test authority.
+    /// </summary>
+    /// <returns>The certificate with its private key.</returns>
+    private X509Certificate2 TimeStamping() => _authority.Issue(
+        new X500DistinguishedName("CN=Служба позначок часу"),
+        DateTimeOffset.UtcNow.AddYears(-1),
+        DateTimeOffset.UtcNow.AddYears(1),
+        usage: X509KeyUsageFlags.DigitalSignature,
+        qualified: false,
+        extensions: [new X509EnhancedKeyUsageExtension(new OidCollection { new Oid("1.3.6.1.5.5.7.3.8") }, critical: true)]);
 
     /// <summary>
     /// A verifier on the test folder with the bundled trust list, no revocation check and no download.

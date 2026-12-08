@@ -20,6 +20,15 @@ public interface INationalSignatures
     NationalSignatureResult Verify(byte[] signature, byte[] document, X509Certificate2 signer);
 
     /// <summary>
+    /// Verifies an RFC 3161 time-stamp token of the national algorithms over data: its imprint is the hash of the
+    /// data, and it is signed by a time-stamping authority whose certificate chains to a CA of the trust list.
+    /// </summary>
+    /// <param name="token">The token (a CMS SignedData of a <c>TSTInfo</c>).</param>
+    /// <param name="data">The data it stamps.</param>
+    /// <returns>The outcome (<see cref="NationalSignatureResult.Unavailable"/> while the verifier is not installed).</returns>
+    NationalSignatureResult VerifyTimeStamp(byte[] token, byte[] data);
+
+    /// <summary>
     /// Tells whether the verifier works (the readiness check: the signatures of the national algorithms are refused
     /// while it does not).
     /// </summary>

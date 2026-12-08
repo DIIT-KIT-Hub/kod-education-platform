@@ -40,17 +40,18 @@ internal sealed class PdfUpdate
     /// </summary>
     /// <param name="pdf">The whole file.</param>
     /// <param name="from">Where the update starts (the length of the signed version).</param>
+    /// <param name="end">Where the part read ends (the file's length, or the end of the bytes a signature covers).</param>
     /// <param name="before">The signed version.</param>
     /// <param name="budget">The budget of the check.</param>
     /// <returns>The update.</returns>
-    public static PdfUpdate Read(byte[] pdf, int from, PdfFile before, PdfBudget budget)
+    public static PdfUpdate Read(byte[] pdf, int from, int end, PdfFile before, PdfBudget budget)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(budget);
         var update = new PdfUpdate();
         var state = new Dictionary<int, PdfXrefEntry>();
-        var parser = new PdfParser(pdf, from, pdf.Length, budget);
+        var parser = new PdfParser(pdf, from, end, budget);
         var revision = new Revision { Start = from };
         while (!parser.AtEnd())
         {

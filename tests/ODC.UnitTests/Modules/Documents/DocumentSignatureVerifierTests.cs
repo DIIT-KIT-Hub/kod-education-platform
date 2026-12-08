@@ -246,6 +246,55 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     }
 
     [Fact]
+    public void A_long_term_pdf_signature_may_be_followed_by_document_time_stamps_of_a_trusted_authority()
+    {
+        using var service = TimeStamping(_authority);
+        var pdf = Encoding.Latin1.GetBytes(PdfBasis);
+        var first = LongTerm(Pdf(pdf, _signer), 4, service);
+
+        var verified = Verifier().Verify(Evidence(SignatureFormat.PAdES, first, document: pdf));
+        Assert.True(verified.IsSuccess, verified.Error?.Message);
+        Assert.Equal(SignatureCheck.Server, verified.Value!.Check);
+
+        // The next signer signs the whole B-LTA file and adds a time-stamp of their own: a time-stamp is no signer.
+        var second = LongTerm(Pdf(first, _signer, number: 9), 10, service);
+        var appended = Verifier().Verify(Evidence(SignatureFormat.PAdES, second, previous: first, document: pdf));
+        Assert.True(appended.IsSuccess, appended.Error?.Message);
+
+        // A second signature where a time-stamp may stand is a second signer.
+        Assert.Equal("signature_signers", Code(Verifier().Verify(Evidence(SignatureFormat.PAdES, Pdf(Pdf(pdf, _signer), _signer, number: 4), document: pdf))));
+    }
+
+    [Fact]
+    public void A_document_time_stamp_that_is_broken_untrusted_or_hides_a_change_is_refused()
+    {
+        using var service = TimeStamping(_authority);
+        using var stranger = new TestAuthority();
+        using var foreign = TimeStamping(stranger);
+        var pdf = Encoding.Latin1.GetBytes(PdfBasis);
+        var signed = Pdf(pdf, _signer);
+        string? Refusal(byte[] file) => Code(Verifier().Verify(Evidence(SignatureFormat.PAdES, file, document: pdf)));
+
+        // No token, a token whose signature was changed, a token of other bytes, one of a certificate not for time-stamping.
+        Assert.Equal("signature_timestamp", Refusal(LongTerm(signed, 4, service, token: _ => Garbage)));
+        Assert.Equal("signature_timestamp", Refusal(LongTerm(signed, 4, service, token: covered =>
+        {
+            var token = Token(covered, service, Now);
+            token[^1] ^= 1;
+            return token;
+        })));
+        Assert.Equal("signature_timestamp", Refusal(LongTerm(signed, 4, service, token: _ => Token(Document, service, Now))));
+        Assert.Equal("signature_timestamp", Refusal(LongTerm(signed, 4, service, token: covered => Token(covered, _signer, Now))));
+
+        // A time-stamping service the trust list does not know.
+        Assert.Equal("signature_timestamp_untrusted", Refusal(LongTerm(signed, 4, foreign)));
+
+        // The time-stamp's update changes what the document shows: another page tree, an annotation drawn over it.
+        Assert.Equal("signature_pdf_changed", Refusal(LongTerm(signed, 4, service, [(2, "<< /Type /Pages /Kids [] /Count 1 >>")])));
+        Assert.Equal("signature_pdf_changed", Refusal(LongTerm(signed, 4, service, [(20, "<< /Type /Annot /Subtype /FreeText /Rect [10 10 90 30] /Contents (900) >>")])));
+    }
+
+    [Fact]
     public void A_pdf_too_complex_or_broken_to_read_is_refused_as_unreadable()
     {
         // The signed version nests 300 000 arrays (R3-T02: the recursive reader overflowed the stack), or its
@@ -472,19 +521,51 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     /// </summary>
     /// <param name="pdf">The PDF.</param>
     /// <param name="certificate">The signer's certificate with its key.</param>
+    /// <param name="number">The number of the signature dictionary.</param>
     /// <returns>The signed PDF.</returns>
-    private static byte[] Pdf(byte[] pdf, X509Certificate2 certificate)
+    private static byte[] Pdf(byte[] pdf, X509Certificate2 certificate, int number = 3)
     {
         // The update holds the signature dictionary and ends with its cross-reference, which lists it.
         var update = PdfFixture.Append(
             Encoding.Latin1.GetString(pdf),
             "/Root 1 0 R",
-            [(3, $"<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached {PdfFixture.ByteRange} /Contents <{new string('0', 16384)}> >>")]);
+            [(number, $"<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached {PdfFixture.ByteRange} /Contents <{new string('0', 16384)}> >>")]);
         var (bytes, range) = PdfFixture.Sign(update);
         var signed = bytes.AsSpan(0, range.FirstLength).ToArray().Concat(bytes.AsSpan(range.SecondOffset).ToArray()).ToArray();
         var hex = Convert.ToHexString(Cades(signed, certificate));
         Encoding.ASCII.GetBytes(hex).CopyTo(bytes, range.FirstLength + 1);
         return bytes;
+    }
+
+    /// <summary>
+    /// Makes a PAdES B-LTA file of a signed PDF as a signer's library does: the validation data (the catalog with its
+    /// store), a document time-stamp over everything before it, then the validation data again.
+    /// </summary>
+    /// <param name="signed">The signed PDF.</param>
+    /// <param name="number">The first free object number.</param>
+    /// <param name="service">The certificate of the time-stamping service with its key.</param>
+    /// <param name="extra">More objects for the time-stamp's update.</param>
+    /// <param name="token">Makes the token of the bytes the time-stamp covers (a token of them when null).</param>
+    /// <returns>The file.</returns>
+    private static byte[] LongTerm(byte[] signed, int number, X509Certificate2 service, (int Number, string Body)[]? extra = null, Func<byte[], byte[]>? token = null)
+    {
+        (int, string)[] Store(int at) =>
+        [
+            (1, $"<< /Type /Catalog /Pages 2 0 R /DSS {at} 0 R >>"),
+            (at, $"<< /Type /DSS /Certs [{at + 1} 0 R] >>"),
+            (at + 1, "<< /Length 4 >> stream\nCERT\nendstream"),
+        ];
+
+        var text = PdfFixture.Append(Encoding.Latin1.GetString(signed), "/Root 1 0 R", Store(number));
+        text = PdfFixture.Append(
+            text,
+            "/Root 1 0 R",
+            [(number + 2, $"<< /Type /DocTimeStamp /Filter /Adobe.PPKLite /SubFilter /ETSI.RFC3161 {PdfFixture.ByteRange} /Contents <{new string('0', 16384)}> >>"), .. extra ?? []]);
+        var (bytes, range) = PdfFixture.Sign(text);
+        var covered = bytes.AsSpan(0, range.FirstLength).ToArray().Concat(bytes.AsSpan(range.SecondOffset).ToArray()).ToArray();
+        var hex = Convert.ToHexString(token?.Invoke(covered) ?? Token(covered, service, Now.AddMinutes(-1)));
+        Encoding.ASCII.GetBytes(hex).CopyTo(bytes, range.FirstLength + 1);
+        return Encoding.Latin1.GetBytes(PdfFixture.Append(Encoding.Latin1.GetString(bytes), "/Root 1 0 R", Store(number + 3)));
     }
 
     /// <summary>
@@ -571,13 +652,25 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         var cms = new SignedCms(new ContentInfo(Document), detached: true);
         cms.Decode(signature);
         var signer = cms.SignerInfos[0];
-        var info = new Rfc3161TimestampTokenInfo(new Oid("1.2.3.4"), new Oid("2.16.840.1.101.3.4.2.1"), SHA256.HashData(imprint ?? signer.GetSignature()), Garbage, at);
+        signer.AddUnsignedAttribute(new AsnEncodedData("1.2.840.113549.1.9.16.2.14", Token(imprint ?? signer.GetSignature(), service, at)));
+        return cms.Encode();
+    }
+
+    /// <summary>
+    /// An RFC 3161 time-stamp token of bytes (SHA-256), signed by a time-stamping service.
+    /// </summary>
+    /// <param name="data">The bytes it covers.</param>
+    /// <param name="service">The certificate of the service with its key.</param>
+    /// <param name="at">The time of the stamp.</param>
+    /// <returns>The token.</returns>
+    private static byte[] Token(byte[] data, X509Certificate2 service, DateTimeOffset at)
+    {
+        var info = new Rfc3161TimestampTokenInfo(new Oid("1.2.3.4"), new Oid("2.16.840.1.101.3.4.2.1"), SHA256.HashData(data), Garbage, at);
         var token = new SignedCms(new ContentInfo(new Oid("1.2.840.113549.1.9.16.1.4"), info.Encode()));
         var stamper = new CmsSigner(service) { DigestAlgorithm = new Oid("2.16.840.1.101.3.4.2.1"), IncludeOption = X509IncludeOption.EndCertOnly };
         stamper.SignedAttributes.Add(new AsnEncodedData("1.2.840.113549.1.9.16.2.47", SigningCertificate(service)));
         token.ComputeSignature(stamper);
-        signer.AddUnsignedAttribute(new AsnEncodedData("1.2.840.113549.1.9.16.2.14", token.Encode()));
-        return cms.Encode();
+        return token.Encode();
     }
 
     /// <summary>
@@ -627,6 +720,9 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     {
         /// <inheritdoc />
         public NationalSignatureResult Verify(byte[] signature, byte[] document, X509Certificate2 signer) => NationalSignatureResult.Unavailable;
+
+        /// <inheritdoc />
+        public NationalSignatureResult VerifyTimeStamp(byte[] token, byte[] data) => NationalSignatureResult.Unavailable;
 
         /// <inheritdoc />
         public NationalSignatureState Describe() => throw new NotSupportedException();

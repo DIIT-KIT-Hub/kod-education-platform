@@ -4664,6 +4664,10 @@ msgstr "Позначити прочитаним"
 msgid "Позначка часу"
 msgstr "Позначка часу"
 
+#: src/features/signing/components/SignedFiles.tsx
+msgid "позначку часу документа видав не довірений надавач"
+msgstr "позначку часу документа видав не довірений надавач"
+
 #: src/features/admin/pages/RoleEditorPage.tsx
 msgid "Позначте дозволи, які надає роль."
 msgstr "Позначте дозволи, які надає роль."

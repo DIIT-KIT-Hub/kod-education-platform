@@ -4664,6 +4664,10 @@ msgstr "Mark read"
 msgid "Позначка часу"
 msgstr "Timestamp"
 
+#: src/features/signing/components/SignedFiles.tsx
+msgid "позначку часу документа видав не довірений надавач"
+msgstr "the document time-stamp comes from an untrusted authority"
+
 #: src/features/admin/pages/RoleEditorPage.tsx
 msgid "Позначте дозволи, які надає роль."
 msgstr "Select the permissions this role grants."

@@ -42,6 +42,7 @@ const reasons: Record<string, MessageDescriptor> = {
     signature_signers: msg`у файлі кілька нових підписів`,
     signature_chain: msg`ланцюжок сертифікатів не підтверджено`,
     signature_coverage: msg`підпис PDF охоплює не весь файл`,
+    signature_timestamp_untrusted: msg`позначку часу документа видав не довірений надавач`,
 };
 
 /**

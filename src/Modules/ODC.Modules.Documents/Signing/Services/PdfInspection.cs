@@ -21,32 +21,33 @@ internal sealed class PdfInspection(PdfLimits limits, SemaphoreSlim gate) : IDis
     }
 
     /// <summary>
-    /// Checks a signed PDF: what follows the bytes the signature covers is validation data only, and the update after
-    /// the signed version changes nothing it shows.
+    /// Checks a signed PDF: the update after the signed version adds the signature and changes nothing it shows, and
+    /// what follows the bytes the signature covers is its long-term data only (validation data, document time-stamps).
     /// </summary>
     /// <param name="pdf">The whole signed file.</param>
     /// <param name="basisLength">The length of the signed version (the document or the previous signed version).</param>
     /// <param name="signature">The byte range of the new signature.</param>
     /// <returns>
-    /// The verdict, and whether it is about what follows the signed bytes (validation data) rather than the update.
+    /// The verdict, the part it is about and the byte ranges of the document time-stamps after the signature (their
+    /// tokens are for the caller to verify).
     /// </returns>
-    public (PdfCheck Verdict, bool AfterSignedBytes) Check(byte[] pdf, int basisLength, PdfByteRange signature)
+    public (PdfCheck Verdict, PdfPart Part, IReadOnlyList<PdfByteRange> Stamps) Check(byte[] pdf, int basisLength, PdfByteRange signature)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         if (!gate.Wait(limits.QueueWait))
         {
-            return (PdfCheck.Busy, false);
+            return (PdfCheck.Busy, PdfPart.Signature, []);
         }
 
         try
         {
             var budget = new PdfBudget(limits);
-            if (signature.End < pdf.Length && PdfIncrement.CheckValidationData(pdf, signature.End, budget) is var tail and not PdfCheck.Accepted)
+            if (PdfIncrement.CheckUpdate(pdf, basisLength, Math.Min(signature.End, pdf.Length), signature, budget) is var update and not PdfCheck.Accepted)
             {
-                return (tail, true);
+                return (update, PdfPart.Signature, []);
             }
 
-            return (PdfIncrement.CheckUpdate(pdf, basisLength, signature, budget), false);
+            return signature.End < pdf.Length ? PdfIncrement.CheckLongTerm(pdf, signature.End, budget) : (PdfCheck.Accepted, PdfPart.Signature, []);
         }
         finally
         {

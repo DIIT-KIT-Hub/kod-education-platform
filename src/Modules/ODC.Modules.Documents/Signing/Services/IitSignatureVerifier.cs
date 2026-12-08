@@ -53,6 +53,11 @@ internal sealed partial class IitSignatureVerifier(
     private readonly ConditionalWeakTable<TrustList, Dictionary<string, List<byte[]>>> _authorities = [];
 
     /// <summary>
+    /// The certificates of each trust list snapshot (the time-stamping authorities' among them; read once per snapshot).
+    /// </summary>
+    private readonly ConditionalWeakTable<TrustList, X509Certificate2Collection> _bundles = [];
+
+    /// <summary>
     /// The library once it started.
     /// </summary>
     private IitLibrary? _library;
@@ -118,58 +123,34 @@ internal sealed partial class IitSignatureVerifier(
             return NationalSignatureResult.Invalid;
         }
 
-        var checkRevocation = options.Value.CheckRevocation;
-        if (!_gate.TryEnter(GateWait))
+        return Gated(list, library => VerifyWith(library, stripped, document, signer));
+    }
+
+    /// <inheritdoc />
+    public NationalSignatureResult VerifyTimeStamp(byte[] token, byte[] data)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        ArgumentNullException.ThrowIfNull(data);
+        var list = store.Current;
+        var bundle = _bundles.GetValue(list, static l => Bundle(l.Certificates));
+        if (TimeStampTokens.Detach(token, bundle) is not { } parts
+            || !Rfc3161TimestampTokenInfo.TryDecode(parts.Content, out var info, out _))
         {
-            LogBusy(logger, GateWait.TotalSeconds);
-            return NationalSignatureResult.Unavailable;
+            return NationalSignatureResult.Invalid;
         }
 
-        try
+        // The authority's certificate of the trust list itself (as the IIT tokens name it) may name the central
+        // certification body's servers; one the token brings must name the providers' only.
+        var authority = parts.Authority;
+        var listed = bundle.Any(c => c.RawDataMemory.Span.SequenceEqual(authority.RawDataMemory.Span));
+        if (!TimeStampTokens.IsTimeStamping(authority) || !IssuedByListed(authority, list) || (!listed && !NamesProviderServers(authority, list)))
         {
-            if (Start() is not { } library || !Stock(library, list))
-            {
-                return NationalSignatureResult.Unavailable;
-            }
-
-            var error = library.Verify(document, stripped, offline: !checkRevocation, noCrls: true, out var verified);
-            if (error != IitLibrary.ErrorNone)
-            {
-                var result = Outcome(error);
-                if (result == NationalSignatureResult.Unavailable)
-                {
-                    LogLibraryError(logger, "verify", library.Describe(error));
-                }
-
-                return result;
-            }
-
-            if (!SameSerial(verified.Serial, signer.SerialNumber))
-            {
-                LogOtherSigner(logger, verified.Serial, signer.SerialNumber);
-                return NationalSignatureResult.Invalid;
-            }
-
-            if (!checkRevocation)
-            {
-                return NationalSignatureResult.Verified;
-            }
-
-            error = library.CheckByOcsp(signer.RawData);
-            if (error == IitLibrary.ErrorNone)
-            {
-                return NationalSignatureResult.Verified;
-            }
-
-            LogLibraryError(logger, "ocsp", library.Describe(error));
-            return error is IitLibrary.ErrorCertificateBadByOcsp or IitLibrary.ErrorCertificateInCrl
-                ? NationalSignatureResult.Revoked
-                : NationalSignatureResult.RevocationUnknown;
+            return NationalSignatureResult.Untrusted;
         }
-        finally
-        {
-            _gate.Exit();
-        }
+
+        return Gated(list, library => ImprintOf(library, info.HashAlgorithmId.Value, data) is { } imprint && CryptographicOperations.FixedTimeEquals(imprint, info.GetMessageHash().Span)
+            ? VerifyWith(library, parts.Detached, parts.Content, authority)
+            : NationalSignatureResult.Invalid);
     }
 
     /// <summary>
@@ -187,6 +168,21 @@ internal sealed partial class IitSignatureVerifier(
         // failed request or download.
         0x0037 or 0x0051 or 0x0052 or 0x0054 or 0x0055 or 0x0005 or 0x000A or 0x000D => NationalSignatureResult.RevocationUnknown,
         _ => NationalSignatureResult.Unavailable,
+    };
+
+    /// <summary>
+    /// The library's algorithm of a hash identifier of the national algorithms (ГОСТ 34.311, ДСТУ 7564 of 256, 384 and
+    /// 512 bits).
+    /// </summary>
+    /// <param name="oid">The identifier.</param>
+    /// <returns>The algorithm, or <see langword="null"/> for another one.</returns>
+    internal static int? LibraryHash(string? oid) => oid switch
+    {
+        "1.2.804.2.1.1.1.1.2.1" => 1,
+        "1.2.804.2.1.1.1.1.2.2.1" => 7,
+        "1.2.804.2.1.1.1.1.2.2.2" => 8,
+        "1.2.804.2.1.1.1.1.2.2.3" => 9,
+        _ => null,
     };
 
     /// <summary>
@@ -255,6 +251,18 @@ internal sealed partial class IitSignatureVerifier(
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// The certificates of a bundle.
+    /// </summary>
+    /// <param name="bundle">The PKCS#7 bundle.</param>
+    /// <returns>The certificates.</returns>
+    private static X509Certificate2Collection Bundle(byte[] bundle)
+    {
+        var cms = new SignedCms();
+        cms.Decode(bundle);
+        return cms.Certificates;
     }
 
     /// <summary>
@@ -386,6 +394,111 @@ internal sealed partial class IitSignatureVerifier(
     /// <param name="carried">The serial of the certificate in the signature.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "The IIT library verified a signature with certificate {Verified}, not with the certificate it carries ({Carried})")]
     private static partial void LogOtherSigner(ILogger logger, string verified, string carried);
+
+    /// <summary>
+    /// Runs work with the library (under the lock, with the store holding the trust list).
+    /// </summary>
+    /// <param name="list">The trust list.</param>
+    /// <param name="work">The work.</param>
+    /// <returns>Its outcome, or <see cref="NationalSignatureResult.Unavailable"/>.</returns>
+    private NationalSignatureResult Gated(TrustList list, Func<IitLibrary, NationalSignatureResult> work)
+    {
+        if (!_gate.TryEnter(GateWait))
+        {
+            LogBusy(logger, GateWait.TotalSeconds);
+            return NationalSignatureResult.Unavailable;
+        }
+
+        try
+        {
+            return Start() is { } library && Stock(library, list) ? work(library) : NationalSignatureResult.Unavailable;
+        }
+        finally
+        {
+            _gate.Exit();
+        }
+    }
+
+    /// <summary>
+    /// The hash of data for an imprint: SHA-2 by .NET, the national algorithms by the library.
+    /// </summary>
+    /// <param name="library">The library.</param>
+    /// <param name="oid">The hash algorithm.</param>
+    /// <param name="data">The data.</param>
+    /// <returns>The hash, or <see langword="null"/> for an algorithm neither knows or a failure of the library.</returns>
+    private byte[]? ImprintOf(IitLibrary library, string? oid, byte[] data)
+    {
+        switch (oid)
+        {
+            case "2.16.840.1.101.3.4.2.1":
+                return SHA256.HashData(data);
+            case "2.16.840.1.101.3.4.2.2":
+                return SHA384.HashData(data);
+            case "2.16.840.1.101.3.4.2.3":
+                return SHA512.HashData(data);
+        }
+
+        if (LibraryHash(oid) is not { } algorithm)
+        {
+            return null;
+        }
+
+        var error = library.Hash(algorithm, data, certificate: null, out var hash);
+        if (error != IitLibrary.ErrorNone)
+        {
+            LogLibraryError(logger, "hash", library.Describe(error));
+            return null;
+        }
+
+        return hash;
+    }
+
+    /// <summary>
+    /// Verifies a detached signature with the library (under the lock): the value, the chain from the store and, when
+    /// revocation is checked, the signer's status by OCSP.
+    /// </summary>
+    /// <param name="library">The library.</param>
+    /// <param name="stripped">The signature carrying no certificate but the signer's.</param>
+    /// <param name="document">The signed bytes.</param>
+    /// <param name="signer">The signer's certificate.</param>
+    /// <returns>The outcome.</returns>
+    private NationalSignatureResult VerifyWith(IitLibrary library, byte[] stripped, byte[] document, X509Certificate2 signer)
+    {
+        var checkRevocation = options.Value.CheckRevocation;
+        var error = library.Verify(document, stripped, offline: !checkRevocation, noCrls: true, out var verified);
+        if (error != IitLibrary.ErrorNone)
+        {
+            var result = Outcome(error);
+            if (result == NationalSignatureResult.Unavailable)
+            {
+                LogLibraryError(logger, "verify", library.Describe(error));
+            }
+
+            return result;
+        }
+
+        if (!SameSerial(verified.Serial, signer.SerialNumber))
+        {
+            LogOtherSigner(logger, verified.Serial, signer.SerialNumber);
+            return NationalSignatureResult.Invalid;
+        }
+
+        if (!checkRevocation)
+        {
+            return NationalSignatureResult.Verified;
+        }
+
+        error = library.CheckByOcsp(signer.RawData);
+        if (error == IitLibrary.ErrorNone)
+        {
+            return NationalSignatureResult.Verified;
+        }
+
+        LogLibraryError(logger, "ocsp", library.Describe(error));
+        return error is IitLibrary.ErrorCertificateBadByOcsp or IitLibrary.ErrorCertificateInCrl
+            ? NationalSignatureResult.Revoked
+            : NationalSignatureResult.RevocationUnknown;
+    }
 
     /// <summary>
     /// Whether the certificate's issuer is a CA of the trust list (by name and, when the certificate names it, by the

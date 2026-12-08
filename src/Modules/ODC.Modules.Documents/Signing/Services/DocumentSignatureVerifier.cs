@@ -619,6 +619,41 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     }
 
     /// <summary>
+    /// Reads the value of a PDF signature: the DER (or BER) object at the start of the hexadecimal string the byte range
+    /// leaves out, without the padding after it.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <param name="range">The byte range.</param>
+    /// <returns>The value, or <see langword="null"/> when it cannot be read.</returns>
+    private static byte[]? ContentsOf(byte[] pdf, PdfByteRange range)
+    {
+        try
+        {
+            var contents = Convert.FromHexString(Encoding.ASCII.GetString(pdf, range.FirstLength + 1, range.SecondOffset - range.FirstLength - 2));
+            AsnDecoder.ReadEncodedValue(contents, AsnEncodingRules.BER, out _, out _, out var consumed);
+            return contents[..consumed];
+        }
+        catch (Exception exception) when (exception is FormatException or AsnContentException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Copies the bytes a PDF signature covers.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <param name="range">The byte range.</param>
+    /// <returns>The bytes.</returns>
+    private static byte[] Covered(byte[] pdf, PdfByteRange range)
+    {
+        var covered = new byte[range.FirstLength + range.SecondLength];
+        pdf.AsSpan(0, range.FirstLength).CopyTo(covered);
+        pdf.AsSpan(range.SecondOffset, range.SecondLength).CopyTo(covered.AsSpan(range.FirstLength));
+        return covered;
+    }
+
+    /// <summary>
     /// Reads an ASiC manifest: the signature it belongs to and its references with their digests.
     /// </summary>
     /// <param name="xml">The manifest.</param>
@@ -842,7 +877,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         ReadOnlySpan<byte> marker = "/ByteRange"u8;
         var tail = pdf.AsSpan(basis.Length);
         var at = tail.IndexOf(marker);
-        if (at < 0 || tail[(at + marker.Length)..].IndexOf(marker) >= 0)
+        if (at < 0)
         {
             return Refused("signature_signers", Texts.T("Файл має містити рівно один новий підпис."));
         }
@@ -857,13 +892,22 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return Refused("signature_coverage", Texts.T("Підпис PDF охоплює не весь файл: підпишіть останню версію ще раз."));
         }
 
-        // After the signed bytes only the validation data a B-LT signer adds (the document security store) may follow,
-        // and the update may add the signature, not change what the signed version shows (review H2, R3-T01). Both are
-        // read through the cross-reference within the limits of the PDF reading (R3-T02).
-        var (verdict, afterSignedBytes) = pdfInspection.Check(pdf, basis.Length, new PdfByteRange(length1, offset2, length2));
+        // The bytes the new signature covers hold no other signature; what follows them is read below.
+        if (pdf.AsSpan(basis.Length + at + marker.Length, offset2 + length2 - basis.Length - at - marker.Length).IndexOf(marker) >= 0)
+        {
+            return Refused("signature_signers", Texts.T("Файл має містити рівно один новий підпис."));
+        }
+
+        // The update may add the signature, not change what the signed version shows (review H2, R3-T01); after the
+        // signed bytes only the long-term data of a B-LT or B-LTA signer may follow: the validation data (the document
+        // security store) and document time-stamps, each added the same way. All of it is read through the
+        // cross-reference within the limits of the PDF reading (R3-T02).
+        var (verdict, part, stamps) = pdfInspection.Check(pdf, basis.Length, new PdfByteRange(length1, offset2, length2));
         switch (verdict)
         {
-            case PdfCheck.Changed when afterSignedBytes:
+            case PdfCheck.Changed when part == PdfPart.Signers:
+                return Refused("signature_signers", Texts.T("Файл має містити рівно один новий підпис."));
+            case PdfCheck.Changed when part == PdfPart.ValidationData:
                 return Refused("signature_coverage", Texts.T("Підпис PDF охоплює не весь файл: підпишіть останню версію ще раз."));
             case PdfCheck.Changed:
                 return Refused("signature_pdf_changed", Texts.T("Підписаний PDF змінює вміст документа, а не лише додає підпис."));
@@ -875,27 +919,76 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
                 return new Error(BusyCode, Texts.T("Сервер зараз перевіряє багато PDF. Спробуйте ще раз за хвилину."), ErrorType.Unavailable);
         }
 
-        byte[] contents;
+        foreach (var stamp in stamps)
+        {
+            if (CheckDocumentTimeStamp(pdf, stamp) is { } refused)
+            {
+                return refused;
+            }
+        }
+
+        var range = new PdfByteRange(length1, offset2, length2);
+        if (ContentsOf(pdf, range) is not { } contents || Decode(contents) is not { SignerInfos.Count: 1 })
+        {
+            return Unreadable();
+        }
+
+        return FromCms(contents, 0, Covered(pdf, range), dataChecked: true);
+    }
+
+    /// <summary>
+    /// Verifies a document time-stamp of a PAdES B-LTA signer (ETSI EN 319 142-1 §5.5): its structure was checked by
+    /// <see cref="PdfInspection"/> (the byte range covers the whole file before it but its own value), so here the RFC
+    /// 3161 token: its signature, its message imprint over the covered bytes and its authority — a time-stamping
+    /// certificate that chains to the trust list at the time it states. A token of the national algorithms is verified
+    /// by the provider's library. A time-stamp is no signer: it is not counted among the signatures.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <param name="range">The byte range of the time-stamp.</param>
+    /// <returns>The refusal, or <see langword="null"/> when the time-stamp is valid.</returns>
+    private Error? CheckDocumentTimeStamp(byte[] pdf, PdfByteRange range)
+    {
+        var broken = Refused("signature_timestamp", Texts.T("Позначка часу документа пошкоджена або не відповідає файлу."));
+        var untrusted = Refused("signature_timestamp_untrusted", Texts.T("Позначку часу документа видав не довірений надавач позначок часу."));
+        if (ContentsOf(pdf, range) is not { } token || TimeStampTokens.IsNational(token) is not { } isNational)
+        {
+            return broken;
+        }
+
+        var covered = Covered(pdf, range);
+        if (isNational)
+        {
+            return national.VerifyTimeStamp(token, covered) switch
+            {
+                NationalSignatureResult.Verified => null,
+                NationalSignatureResult.Invalid => broken,
+                NationalSignatureResult.Untrusted or NationalSignatureResult.Revoked => untrusted,
+                NationalSignatureResult.RevocationUnknown => StatusUnknown(),
+                _ => Unverified(),
+            };
+        }
+
         try
         {
-            contents = Convert.FromHexString(Encoding.ASCII.GetString(pdf, length1 + 1, offset2 - length1 - 2));
-            AsnDecoder.ReadEncodedValue(contents, AsnEncodingRules.BER, out _, out _, out var consumed);
-            contents = contents[..consumed];
-        }
-        catch (Exception exception) when (exception is FormatException or AsnContentException)
-        {
-            return Unreadable();
-        }
+            if (!Rfc3161TimestampToken.TryDecode(token, out var decoded, out _)
+                || !decoded.VerifySignatureForData(covered, out var authority)
+                || authority is null
+                || !TimeStampTokens.IsTimeStamping(authority))
+            {
+                return broken;
+            }
 
-        if (Decode(contents) is not { SignerInfos.Count: 1 })
-        {
-            return Unreadable();
+            return trust.Check(authority, decoded.AsSignedCms().Certificates, decoded.TokenInfo.Timestamp) switch
+            {
+                CertificateTrustResult.Trusted => null,
+                CertificateTrustResult.RevocationUnknown => StatusUnknown(),
+                _ => untrusted,
+            };
         }
-
-        var signed = new byte[length1 + length2];
-        pdf.AsSpan(0, length1).CopyTo(signed);
-        pdf.AsSpan(offset2, length2).CopyTo(signed.AsSpan(length1));
-        return FromCms(contents, 0, signed, dataChecked: true);
+        catch (CryptographicException)
+        {
+            return broken;
+        }
     }
 
     /// <summary>

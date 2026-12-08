@@ -17,9 +17,12 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// it has no appearance, or a zero-size or hidden rectangle (the "sneaky signature" attack draws over the page);</item>
 /// <item>a new object is never one the signed version already refers to (a dangling reference a viewer would follow),
 /// never a page, a catalog or another annotation; no other object of the signed version is defined again;</item>
-/// <item>the update holds exactly one signature dictionary, the one whose byte range was verified.</item>
+/// <item>the update holds exactly one signature dictionary, the one whose byte range was verified (a signature, not a
+/// document time-stamp).</item>
 /// </list>
-/// After the bytes a signature covers only validation data may follow (<see cref="CheckValidationData(byte[], int, PdfBudget)"/>).
+/// After the bytes a signature covers only its long-term data may follow (<see cref="CheckLongTerm"/>): validation data
+/// (<see cref="CheckValidationData(byte[], int, int, PdfBudget)"/>) and document time-stamps, each an update under the
+/// same rules.
 /// </summary>
 internal static class PdfIncrement
 {
@@ -62,18 +65,20 @@ internal static class PdfIncrement
     /// <param name="signature">The byte range the server verifies, or <see langword="null"/> to check only that there is one signature.</param>
     /// <returns>The verdict.</returns>
     public static PdfCheck CheckUpdate(byte[] pdf, int basisLength, PdfByteRange? signature = null)
-        => CheckUpdate(pdf, basisLength, signature, new PdfBudget(PdfLimits.Default));
+        => CheckUpdate(pdf, basisLength, pdf?.Length ?? 0, signature, new PdfBudget(PdfLimits.Default));
 
     /// <summary>
-    /// Checks the update that follows the signed version.
+    /// Checks the update that follows the signed version up to a point (the end of the bytes the new signature covers:
+    /// what follows is checked by <see cref="CheckLongTerm"/>).
     /// </summary>
     /// <param name="pdf">The whole signed file.</param>
     /// <param name="basisLength">The length of the signed version the update follows.</param>
+    /// <param name="end">Where the update ends.</param>
     /// <param name="signature">The byte range the server verifies, or <see langword="null"/> to check only that there is one signature.</param>
     /// <param name="budget">The budget of the check.</param>
     /// <returns>The verdict.</returns>
-    public static PdfCheck CheckUpdate(byte[] pdf, int basisLength, PdfByteRange? signature, PdfBudget budget)
-        => Run(pdf, basisLength, budget, change => IsHarmless(change, signature));
+    public static PdfCheck CheckUpdate(byte[] pdf, int basisLength, int end, PdfByteRange? signature, PdfBudget budget)
+        => Run(pdf, basisLength, end, budget, change => IsHarmless(change, signature, timeStamp: false));
 
     /// <summary>
     /// Checks what follows the bytes a signature covers, with the server's limits.
@@ -82,7 +87,72 @@ internal static class PdfIncrement
     /// <param name="signedLength">Where the bytes the newest signature covers end.</param>
     /// <returns>The verdict.</returns>
     public static PdfCheck CheckValidationData(byte[] pdf, int signedLength)
-        => CheckValidationData(pdf, signedLength, new PdfBudget(PdfLimits.Default));
+        => CheckValidationData(pdf, signedLength, pdf?.Length ?? 0, new PdfBudget(PdfLimits.Default));
+
+    /// <summary>
+    /// Checks the long-term part that follows the bytes the new signature covers (PAdES B-LT and B-LTA, ETSI EN 319
+    /// 142-1 §5.4–5.5): validation data (<see cref="CheckValidationData(byte[], int, int, PdfBudget)"/>) and document
+    /// time-stamps, each an update checked like the signature's own (<see cref="CheckUpdate(byte[], int, int, PdfByteRange?, PdfBudget)"/>:
+    /// only its dictionary with an invisible field and widget, nothing the document shows) whose dictionary is a
+    /// document time-stamp (<c>/Type /DocTimeStamp</c>, <c>/SubFilter /ETSI.RFC3161</c>) and whose byte range covers
+    /// everything before it to the end of its update. Each time-stamp starts the next part. Another signature there is a
+    /// second signer.
+    /// </summary>
+    /// <param name="pdf">The whole file.</param>
+    /// <param name="signedLength">Where the bytes the new signature covers end.</param>
+    /// <param name="budget">The budget of the check.</param>
+    /// <returns>The verdict, the part it is about and the byte ranges of the document time-stamps (the caller verifies their tokens).</returns>
+    public static (PdfCheck Verdict, PdfPart Part, IReadOnlyList<PdfByteRange> Stamps) CheckLongTerm(byte[] pdf, int signedLength, PdfBudget budget)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+        ArgumentNullException.ThrowIfNull(budget);
+        var stamps = new List<PdfByteRange>();
+        for (var at = signedLength; at < pdf.Length;)
+        {
+            PdfUpdate.Revision? stamped;
+            try
+            {
+                var rest = PdfUpdate.Read(pdf, at, pdf.Length, PdfFile.Read(pdf, at, budget), budget);
+                stamped = rest.Revisions.FirstOrDefault(static r => r.Objects.Any(static o => IsSignatureDictionary(o.Value)));
+            }
+            catch (PdfStructureException exception)
+            {
+                return (exception.TooComplex ? PdfCheck.TooComplex : PdfCheck.Malformed, PdfPart.ValidationData, stamps);
+            }
+
+            if (stamped is null)
+            {
+                return (CheckValidationData(pdf, at, pdf.Length, budget), PdfPart.ValidationData, stamps);
+            }
+
+            if (stamped.Start > at && CheckValidationData(pdf, at, stamped.Start, budget) is var data and not PdfCheck.Accepted)
+            {
+                return (data, PdfPart.ValidationData, stamps);
+            }
+
+            var dictionary = stamped.Objects.First(static o => IsSignatureDictionary(o.Value)).Value;
+            if (!ClaimsTimeStamp(dictionary))
+            {
+                return (PdfCheck.Changed, PdfPart.Signers, stamps);
+            }
+
+            if (!IsDocumentTimeStamp(dictionary) || RangeOf(dictionary) is not { } range || range.End <= stamped.Start || range.End > pdf.Length)
+            {
+                return (PdfCheck.Changed, PdfPart.TimeStamp, stamps);
+            }
+
+            var verdict = Run(pdf, stamped.Start, range.End, budget, change => IsHarmless(change, range, timeStamp: true));
+            if (verdict != PdfCheck.Accepted)
+            {
+                return (verdict, PdfPart.TimeStamp, stamps);
+            }
+
+            stamps.Add(range);
+            at = range.End;
+        }
+
+        return (PdfCheck.Accepted, PdfPart.ValidationData, stamps);
+    }
 
     /// <summary>
     /// Checks what follows the bytes a signature covers: only the validation data a signer adds after signing (PAdES
@@ -92,24 +162,26 @@ internal static class PdfIncrement
     /// </summary>
     /// <param name="pdf">The whole file.</param>
     /// <param name="signedLength">Where the bytes the newest signature covers end.</param>
+    /// <param name="end">Where the validation data end (the file's length, or the start of a document time-stamp's update).</param>
     /// <param name="budget">The budget of the check.</param>
     /// <returns>The verdict.</returns>
-    public static PdfCheck CheckValidationData(byte[] pdf, int signedLength, PdfBudget budget)
-        => Run(pdf, signedLength, budget, IsValidationData);
+    public static PdfCheck CheckValidationData(byte[] pdf, int signedLength, int end, PdfBudget budget)
+        => Run(pdf, signedLength, end, budget, IsValidationData);
 
     /// <summary>
     /// Reads the signed version and the update and applies a rule to them.
     /// </summary>
     /// <param name="pdf">The whole file.</param>
     /// <param name="boundary">Where the signed version ends.</param>
+    /// <param name="end">Where the update ends.</param>
     /// <param name="budget">The budget of the check.</param>
     /// <param name="rule">The rule.</param>
     /// <returns>The verdict.</returns>
-    private static PdfCheck Run(byte[] pdf, int boundary, PdfBudget budget, Func<Change, bool> rule)
+    private static PdfCheck Run(byte[] pdf, int boundary, int end, PdfBudget budget, Func<Change, bool> rule)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         ArgumentNullException.ThrowIfNull(budget);
-        if (boundary <= 0 || boundary >= pdf.Length)
+        if (boundary <= 0 || boundary >= end || end > pdf.Length)
         {
             return PdfCheck.Malformed;
         }
@@ -117,7 +189,7 @@ internal static class PdfIncrement
         try
         {
             var before = PdfFile.Read(pdf, boundary, budget);
-            var update = PdfUpdate.Read(pdf, boundary, before, budget);
+            var update = PdfUpdate.Read(pdf, boundary, end, before, budget);
             return rule(new Change(before, update, budget)) ? PdfCheck.Accepted : PdfCheck.Changed;
         }
         catch (PdfStructureException exception)
@@ -131,8 +203,9 @@ internal static class PdfIncrement
     /// </summary>
     /// <param name="change">The signed version and the update.</param>
     /// <param name="signature">The byte range the server verifies, or null.</param>
+    /// <param name="timeStamp">Whether the update adds a document time-stamp rather than a signature.</param>
     /// <returns>Whether the update changes nothing the signed version shows.</returns>
-    private static bool IsHarmless(Change change, PdfByteRange? signature)
+    private static bool IsHarmless(Change change, PdfByteRange? signature, bool timeStamp)
     {
         if (!TrailersKeep(change))
         {
@@ -142,7 +215,9 @@ internal static class PdfIncrement
         var signatures = 0;
         foreach (var defined in change.Update.Objects)
         {
-            if (IsSignatureDictionary(defined.Value) && (++signatures > 1 || !IsTheSignature(defined, signature)))
+            if (IsSignatureDictionary(defined.Value)
+                && (++signatures > 1 || !IsTheSignature(defined, signature)
+                    || (timeStamp ? !IsDocumentTimeStamp(defined.Value) : ClaimsTimeStamp(defined.Value))))
             {
                 return false;
             }
@@ -470,6 +545,41 @@ internal static class PdfIncrement
     /// <returns>Whether it is.</returns>
     private static bool IsSignatureDictionary(PdfValue? value)
         => value is { IsDictionary: true } && (value["ByteRange"] is not null || value.NameAt("Type") is "Sig" or "DocTimeStamp");
+
+    /// <summary>
+    /// Tells whether a signature dictionary says it is a document time-stamp (its type or its sub-filter).
+    /// </summary>
+    /// <param name="value">The signature dictionary.</param>
+    /// <returns>Whether it does.</returns>
+    private static bool ClaimsTimeStamp(PdfValue value)
+        => value.NameAt("Type") == "DocTimeStamp" || value.NameAt("SubFilter") == "ETSI.RFC3161";
+
+    /// <summary>
+    /// Tells whether a signature dictionary is a document time-stamp (ISO 32000-2 §12.8.5): the sub-filter
+    /// <c>/ETSI.RFC3161</c> (its <c>/Contents</c> an RFC 3161 token) and the type <c>/DocTimeStamp</c> or none.
+    /// </summary>
+    /// <param name="value">The signature dictionary.</param>
+    /// <returns>Whether it is.</returns>
+    private static bool IsDocumentTimeStamp(PdfValue value)
+        => value.NameAt("SubFilter") == "ETSI.RFC3161" && (value["Type"] is null || value.NameAt("Type") == "DocTimeStamp");
+
+    /// <summary>
+    /// Reads the byte range of a signature dictionary: <c>[0 a b c]</c> with a gap between the two parts.
+    /// </summary>
+    /// <param name="value">The signature dictionary.</param>
+    /// <returns>The byte range, or <see langword="null"/> when it is no such range.</returns>
+    private static PdfByteRange? RangeOf(PdfValue value)
+    {
+        if (value["ByteRange"] is not { IsArray: true, Items: [var a, var b, var c, var d] }
+            || !a.TryInteger(out var start) || start != 0
+            || !b.TryInteger(out var first) || !c.TryInteger(out var second) || !d.TryInteger(out var rest)
+            || first <= 0 || second <= first || second > int.MaxValue || rest < 0 || rest > int.MaxValue - second)
+        {
+            return null;
+        }
+
+        return new PdfByteRange((int)first, (int)second, (int)rest);
+    }
 
     /// <summary>
     /// Checks that a signature dictionary is the one the server verifies: in the file itself, its <c>/ByteRange</c>

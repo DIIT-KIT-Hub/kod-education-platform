@@ -103,6 +103,21 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
     }
 
     [Fact]
+    public async Task A_pdf_with_a_broken_document_time_stamp_is_refused_and_one_of_an_unknown_authority_kept_unverified()
+    {
+        World.Verifier.Refusal = Error.Validation("Позначка часу документа пошкоджена або не відповідає файлу.", "signature_timestamp");
+        var broken = await SaveAsync(SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-LTA", ("order.pdf", "%PDF order"));
+        Assert.Equal("signature_timestamp", broken.Error?.Code);
+        Assert.Empty(World.Files.Stored);
+
+        World.Verifier.Refusal = Error.Validation("Позначку часу документа видав не довірений надавач позначок часу.", "signature_timestamp_untrusted");
+        var id = (await SaveAsync(SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-LTA", ("order.pdf", "%PDF order"))).Ok();
+        var file = Assert.Single((await World.As(World.ToolUser).SendAsync(new ListSignedFilesQuery())).Ok().Files.Items);
+        Assert.Equal(id, file.Id);
+        Assert.Equal("signature_timestamp_untrusted", file.Unverified);
+    }
+
+    [Fact]
     public async Task A_pdf_the_server_is_too_busy_to_check_is_not_kept_as_not_verified()
     {
         World.Verifier.Refusal = new Error(DocumentSignatureVerifier.BusyCode, "Сервер зараз перевіряє багато PDF. Спробуйте ще раз за хвилину.", ErrorType.Unavailable);

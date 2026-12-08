@@ -65,7 +65,7 @@ internal sealed class SaveSignedFileHandler(
     /// (a certificate of someone else, an untrusted or expired one, a format the server cannot check) keeps the file as
     /// not verified, with the reason.
     /// </summary>
-    private static readonly string[] Broken = ["signature_unreadable", "signature_invalid", "signature_document_mismatch", DocumentSignatureVerifier.BusyCode];
+    private static readonly string[] Broken = ["signature_unreadable", "signature_invalid", "signature_document_mismatch", "signature_timestamp", DocumentSignatureVerifier.BusyCode];
 
     /// <inheritdoc />
     public async Task<Result<Guid>> HandleAsync(SaveSignedFileCommand request, CancellationToken cancellationToken)

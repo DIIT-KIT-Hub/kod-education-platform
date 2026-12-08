@@ -47,6 +47,14 @@ public sealed class PdfIncrementTests
         (14, "<< /Producer (IIT) /CreationDate (D:20261207) >>"),
     ];
 
+    /// <summary>The validation data written again after a document time-stamp (object 15), with a store of its own.</summary>
+    private static readonly (int Number, string Body)[] StoreAgain =
+    [
+        (1, "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R 8 0 R 15 0 R] /SigFlags 3 >> /DSS 19 0 R >>"),
+        (19, "<< /Type /DSS /Certs [20 0 R] >>"),
+        (20, "<< /Length 4 >> stream\nCERT\nendstream"),
+    ];
+
     /// <summary>The appearance of a visible signature, as object 10.</summary>
     private static readonly (int Number, string Body) Appearance = (10, "<< /Type /XObject /Subtype /Form /BBox [0 0 190 50] /Length 3 >> stream\nq Q\nendstream");
 
@@ -225,8 +233,8 @@ public sealed class PdfIncrementTests
         Assert.Equal(PdfCheck.Accepted, PdfIncrement.CheckUpdate(pdf, Basis.Length, range));
 
         using var inspection = new PdfInspection(PdfLimits.Default);
-        Assert.Equal((PdfCheck.Accepted, false), inspection.Check(pdf, Basis.Length, range));
-        Assert.Equal((PdfCheck.Changed, true), inspection.Check(Validated([.. LongTerm, (15, "<< /Type /Page /Parent 2 0 R >>")]).Pdf, Basis.Length, range));
+        Assert.Equal((PdfCheck.Accepted, PdfPart.ValidationData), Verdict(inspection.Check(pdf, Basis.Length, range)));
+        Assert.Equal((PdfCheck.Changed, PdfPart.ValidationData), Verdict(inspection.Check(Validated([.. LongTerm, (15, "<< /Type /Page /Parent 2 0 R >>")]).Pdf, Basis.Length, range)));
     }
 
     [Theory]
@@ -245,6 +253,69 @@ public sealed class PdfIncrementTests
 
         var (pdf, signedLength, _) = Validated([.. LongTerm.Where(o => o.Number != number), (number, body)]);
         Assert.Equal(PdfCheck.Changed, PdfIncrement.CheckValidationData(pdf, signedLength));
+    }
+
+    [Fact]
+    public void Document_time_stamps_may_follow_the_signed_bytes_with_their_validation_data()
+    {
+        // B-LTA as the IIT library writes it: the validation data, a document time-stamp with its invisible field, the
+        // validation data again; the time-stamp's range covers everything before it.
+        var (pdf, range) = LongTermFile(LongTerm, Stamp(15), StoreAgain);
+        var (verdict, _, stamps) = Inspect(pdf, range);
+        Assert.Equal(PdfCheck.Accepted, verdict);
+        var stamp = Assert.Single(stamps);
+        Assert.Equal(LongTermFile(LongTerm, Stamp(15)).Pdf.Length, stamp.End);
+        Assert.Equal((byte)'<', pdf[stamp.FirstLength]);
+
+        // A time-stamp right after the signed bytes; two time-stamps, each over the one before.
+        Assert.Single(Inspect(LongTermFile(Stamp(15, dss: string.Empty)).Pdf, range).Stamps);
+        var (twice, _) = LongTermFile(LongTerm, Stamp(15), StoreAgain, Stamp(21, "6 0 R 8 0 R 15 0 R", " /DSS 19 0 R"));
+        var both = Inspect(twice, range);
+        Assert.Equal(PdfCheck.Accepted, both.Verdict);
+        Assert.Equal(2, both.Stamps.Count);
+        Assert.Equal(twice.Length, both.Stamps[1].End);
+    }
+
+    [Theory]
+    [InlineData("a visible widget", 15, "<< /FT /Sig /T (Timestamp15) /Type /Annot /Subtype /Widget /Rect [0 0 595 842] /F 4 /V 16 0 R /P 3 0 R /AP << /N 4 0 R >> >>")]
+    [InlineData("an action on the widget", 15, "<< /FT /Sig /T (Timestamp15) /Type /Annot /Subtype /Widget /Rect [0 0 0 0] /F 132 /V 16 0 R /P 3 0 R /A << /S /JavaScript /JS (app.alert(1)) >> >>")]
+    [InlineData("a content stream redefined", 4, "<< /Length 29 >> stream\nBT /F1 12 Tf (Pay 900) Tj ET\nendstream")]
+    [InlineData("an annotation drawn over the page", 21, "<< /Type /Annot /Subtype /FreeText /Rect [10 10 90 30] /Contents (900) /P 3 0 R >>")]
+    [InlineData("the catalog with an action on opening", 1, "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R 8 0 R 15 0 R] /SigFlags 3 >> /DSS 11 0 R /OpenAction 21 0 R >>")]
+    [InlineData("a signature of the time-stamp's sub-filter", 16, $"<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.RFC3161 {PdfFixture.ByteRange} /Contents <00000000> >>")]
+    [InlineData("a time-stamp of another sub-filter", 16, $"<< /Type /DocTimeStamp /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached {PdfFixture.ByteRange} /Contents <00000000> >>")]
+    [InlineData("a second time-stamp in the update", 21, "<< /Type /DocTimeStamp /SubFilter /ETSI.RFC3161 /ByteRange [0 1 2 3] /Contents <00> >>")]
+    public void A_document_time_stamp_that_changes_anything_else_is_refused(string change, int number, string body)
+    {
+        var (accepted, range) = LongTermFile(LongTerm, Stamp(15));
+        Assert.True(Inspect(accepted, range).Verdict == PdfCheck.Accepted, change);
+
+        var (pdf, _) = LongTermFile(LongTerm, [.. Stamp(15).Where(o => o.Number != number), (number, body)]);
+        Assert.Equal((PdfCheck.Changed, PdfPart.TimeStamp), Verdict(Inspect(pdf, range)));
+    }
+
+    [Fact]
+    public void A_document_time_stamp_must_cover_everything_before_it_and_be_no_signature()
+    {
+        var (pdf, range) = LongTermFile(LongTerm, Stamp(15));
+        var text = Encoding.Latin1.GetString(pdf);
+        var at = text.LastIndexOf("/ByteRange [0 ", StringComparison.Ordinal);
+
+        // A range that leaves out the start of the file, or the end of the time-stamp's update.
+        var notFromTheStart = Encoding.Latin1.GetBytes(string.Concat(text.AsSpan(0, at), "/ByteRange [1 ", text.AsSpan(at + "/ByteRange [0 ".Length)));
+        Assert.Equal((PdfCheck.Changed, PdfPart.TimeStamp), Verdict(Inspect(notFromTheStart, range)));
+        var length = text.Substring(at + 36, 10);
+        var shorter = string.Create(CultureInfo.InvariantCulture, $"{int.Parse(length, CultureInfo.InvariantCulture) - 20:D10}");
+        var notToTheEnd = Encoding.Latin1.GetBytes(string.Concat(text.AsSpan(0, at + 36), shorter, text.AsSpan(at + 46)));
+        Assert.NotEqual(PdfCheck.Accepted, Inspect(notToTheEnd, range).Verdict);
+
+        // A signature after the signed bytes is a second signer, not a time-stamp.
+        var (second, _) = LongTermFile(LongTerm, [.. Stamp(15).Where(o => o.Number != 16), (16, $"<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached {PdfFixture.ByteRange} /Contents <00000000> >>")]);
+        Assert.Equal((PdfCheck.Changed, PdfPart.Signers), Verdict(Inspect(second, range)));
+
+        // Validation data before the time-stamp is checked as such.
+        var (changed, _) = LongTermFile([.. LongTerm, (21, "<< /Type /Page /Parent 2 0 R >>")], Stamp(15));
+        Assert.Equal((PdfCheck.Changed, PdfPart.ValidationData), Verdict(Inspect(changed, range)));
     }
 
     [Fact]
@@ -321,10 +392,10 @@ public sealed class PdfIncrementTests
 
         // Another check holds the only place.
         gate.Wait(TestContext.Current.CancellationToken);
-        Assert.Equal((PdfCheck.Busy, false), inspection.Check(pdf, Basis.Length, range));
+        Assert.Equal((PdfCheck.Busy, PdfPart.Signature), Verdict(inspection.Check(pdf, Basis.Length, range)));
 
         gate.Release();
-        Assert.Equal((PdfCheck.Accepted, false), inspection.Check(pdf, Basis.Length, range));
+        Assert.Equal((PdfCheck.Accepted, PdfPart.Signature), Verdict(inspection.Check(pdf, Basis.Length, range)));
     }
 
     /// <summary>
@@ -349,6 +420,58 @@ public sealed class PdfIncrementTests
             (7, "<< /Producer (Word) /ModDate (D:20261201) >>"));
 
     /// <summary>
+    /// The update of a document time-stamp as the IIT library writes it: the catalog and the page with its invisible
+    /// field and widget, the time-stamp dictionary.
+    /// </summary>
+    /// <param name="number">The number of the field (the dictionary takes the next one).</param>
+    /// <param name="fields">The fields (and the page's annotations) before it.</param>
+    /// <param name="dss">The catalog's store.</param>
+    /// <returns>The objects.</returns>
+    private static (int Number, string Body)[] Stamp(int number, string fields = "6 0 R 8 0 R", string dss = " /DSS 11 0 R") =>
+    [
+        (1, string.Create(CultureInfo.InvariantCulture, $"<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [{fields} {number} 0 R] /SigFlags 3 >>{dss} >>")),
+        (3, string.Create(CultureInfo.InvariantCulture, $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> /Annots [{fields} {number} 0 R] >>")),
+        (number, string.Create(CultureInfo.InvariantCulture, $"<< /FT /Sig /T (Timestamp{number}) /Type /Annot /Subtype /Widget /Rect [0 0 0 0] /F 132 /V {number + 1} 0 R /P 3 0 R >>")),
+        (number + 1, $"<< /Type /DocTimeStamp /Filter /Adobe.PPKLite /SubFilter /ETSI.RFC3161 {PdfFixture.ByteRange} /Contents <{new string('0', 64)}> >>"),
+    ];
+
+    /// <summary>
+    /// The signed version followed by updates, each signed in turn when it holds a signature dictionary to fill in.
+    /// </summary>
+    /// <param name="updates">The updates.</param>
+    /// <returns>The file and the range of the signature (of the signed version, not of the updates).</returns>
+    private static (byte[] Pdf, PdfByteRange Range) LongTermFile(params (int Number, string Body)[][] updates)
+    {
+        var (signed, range) = PdfFixture.Sign(PdfFixture.Append(Basis, Trailer, Signer));
+        var text = Encoding.Latin1.GetString(signed);
+        foreach (var update in updates)
+        {
+            text = Encoding.Latin1.GetString(PdfFixture.Sign(PdfFixture.Append(text, Trailer, update)).Pdf);
+        }
+
+        return (Encoding.Latin1.GetBytes(text), range);
+    }
+
+    /// <summary>
+    /// Checks a signed file as the server does.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <param name="range">The new signature's range.</param>
+    /// <returns>The verdict, its part and the document time-stamps.</returns>
+    private static (PdfCheck Verdict, PdfPart Part, IReadOnlyList<PdfByteRange> Stamps) Inspect(byte[] pdf, PdfByteRange range)
+    {
+        using var inspection = new PdfInspection(PdfLimits.Default);
+        return inspection.Check(pdf, Basis.Length, range);
+    }
+
+    /// <summary>
+    /// The verdict and its part of a check.
+    /// </summary>
+    /// <param name="check">The check.</param>
+    /// <returns>The verdict and its part.</returns>
+    private static (PdfCheck Verdict, PdfPart Part) Verdict((PdfCheck Verdict, PdfPart Part, IReadOnlyList<PdfByteRange> Stamps) check) => (check.Verdict, check.Part);
+
+    /// <summary>
     /// The signature with its widget written another way.
     /// </summary>
     /// <param name="entries">The widget's rectangle, flags and appearance.</param>
@@ -370,7 +493,7 @@ public sealed class PdfIncrementTests
     {
         basis ??= Basis;
         var (pdf, range) = PdfFixture.Sign(PdfFixture.Append(basis, trailer, objects, entries));
-        return PdfIncrement.CheckUpdate(pdf, basis.Length, signed ? range : null, new PdfBudget(limits ?? PdfLimits.Default));
+        return PdfIncrement.CheckUpdate(pdf, basis.Length, pdf.Length, signed ? range : null, new PdfBudget(limits ?? PdfLimits.Default));
     }
 
     /// <summary>
