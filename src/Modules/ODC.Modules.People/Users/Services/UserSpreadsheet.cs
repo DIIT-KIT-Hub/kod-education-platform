@@ -25,7 +25,7 @@ internal sealed class UserSpreadsheet : IUserSpreadsheet
     /// The column headers written to files, in order.
     /// </summary>
     private static readonly string[] Headers =
-        ["Email", "Прізвище", "Ім'я", "По батькові", "Телефон", "Код підрозділу", "Код ролі", "Посада", "Статус"];
+        ["Email", "Прізвище", "Ім'я", "По батькові", "Телефон", "Код підрозділу", "Код ролі", "Посада", "Статус", "РНОКПП"];
 
     /// <summary>
     /// Maps accepted header spellings (Ukrainian and English) to column indexes of <see cref="Headers"/>.
@@ -41,6 +41,7 @@ internal sealed class UserSpreadsheet : IUserSpreadsheet
         ["код ролі"] = 6, ["роль"] = 6, ["role"] = 6, ["role_code"] = 6, ["role code"] = 6,
         ["посада"] = 7, ["position"] = 7, ["title"] = 7,
         ["статус"] = 8, ["status"] = 8,
+        ["рнокпп"] = 9, ["іпн"] = 9, ["ідентифікаційний код"] = 9, ["податковий номер"] = 9, ["tax number"] = 9, ["tax_number"] = 9, ["taxnumber"] = 9,
     }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
     /// <inheritdoc />
@@ -67,7 +68,7 @@ internal sealed class UserSpreadsheet : IUserSpreadsheet
                 continue;
             }
 
-            rows.Add(new UserSheetRow(i + 1, Cell(0) ?? string.Empty, Cell(1) ?? string.Empty, Cell(2) ?? string.Empty, Cell(3), Cell(4), Cell(5), Cell(6), Cell(7), Cell(8)));
+            rows.Add(new UserSheetRow(i + 1, Cell(0) ?? string.Empty, Cell(1) ?? string.Empty, Cell(2) ?? string.Empty, Cell(3), Cell(4), Cell(5), Cell(6), Cell(7), Cell(8), Cell(9)));
             if (rows.Count > MaxRows)
             {
                 throw new InvalidDataException(Texts.T("Файл містить більше {0} рядків.", MaxRows));
@@ -81,7 +82,7 @@ internal sealed class UserSpreadsheet : IUserSpreadsheet
     public byte[] Write(IEnumerable<UserSheetRow> rows, SpreadsheetFormat format)
     {
         ArgumentNullException.ThrowIfNull(rows);
-        var data = rows.Select(static r => new[] { r.Email, r.LastName, r.FirstName, r.MiddleName, r.PhoneNumber, r.UnitCode, r.RoleCode, r.PositionTitle, r.Status });
+        var data = rows.Select(static r => new[] { r.Email, r.LastName, r.FirstName, r.MiddleName, r.PhoneNumber, r.UnitCode, r.RoleCode, r.PositionTitle, r.Status, r.TaxNumber });
         return format == SpreadsheetFormat.Csv ? WriteCsv(Headers, data) : WriteXlsx("Користувачі", Headers, data);
     }
 

@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Classic Web Worker that hosts the official IIT EUSignCP-JS library ("Користувач ЦСК", euscp.ex.js).
  *
@@ -17,24 +18,134 @@
  * Library messages follow the `language` passed to "init".
  */
 
-/* global EUSignCP, EndUserReference, EU_UA_LANG, EU_EN_LANG, EU_SIGN_TYPE_PARAMETER, EU_SIGN_TYPE_CADES_BES, EU_SIGN_TYPE_CADES_T,
-   EU_SIGN_TYPE_CADES_X_LONG, EU_SIGN_TYPE_CADES_X_LONG_TRUSTED, EU_XADES_TYPE_DETACHED, EU_XADES_TYPE_ENVELOPING,
-   EU_XADES_SIGN_LEVEL_B_B, EU_XADES_SIGN_LEVEL_B_T, EU_XADES_SIGN_LEVEL_B_LT, EU_XADES_SIGN_LEVEL_B_LTA,
-   EU_PADES_SIGN_LEVEL_B_B, EU_PADES_SIGN_LEVEL_B_T, EU_PADES_SIGN_LEVEL_B_LT, EU_PADES_SIGN_LEVEL_B_LTA,
-   EU_ASIC_TYPE_S, EU_ASIC_TYPE_E, EU_ASIC_SIGN_TYPE_CADES, EU_ASIC_SIGN_TYPE_XADES, EU_CERT_KEY_TYPE_DSTU4145,
-   EU_CERT_KEY_TYPE_RSA, EU_CERT_KEY_TYPE_ECDSA, EU_KEY_USAGE_DIGITAL_SIGNATURE, EU_CTX_SIGN_DSTU4145_WITH_GOST34311,
-   EU_CTX_SIGN_DSTU4145_WITH_DSTU7564, EU_CTX_SIGN_RSA_WITH_SHA, EU_CTX_SIGN_ECDSA_WITH_SHA */
-
 "use strict";
 
 // The rules for the version a signature is added to live in a pure module (with tests); Vite bundles it into the worker.
 import { checkPrevious, pdfSignedToTheEnd } from "./previousVersion";
+// Every script of the library runs only when its SHA-256 matches the one built into the bundle (review I10).
+import { importVerified } from "./libraryIntegrity";
+
+/**
+ * A method of the IIT library (untyped JavaScript of the vendor).
+ * @typedef {(...args: any[]) => any} IitMethod
+ */
+
+/**
+ * The instance of the IIT library: the methods this worker uses.
+ * @typedef {object} EUSignLibrary
+ * @property {IitMethod} Initialize
+ * @property {IitMethod} SetErrorMessageLanguage
+ * @property {IitMethod} SetXMLHTTPProxyService
+ * @property {IitMethod} CreateFileStoreSettings
+ * @property {IitMethod} SetFileStoreSettings
+ * @property {IitMethod} CreateProxySettings
+ * @property {IitMethod} SetProxySettings
+ * @property {IitMethod} CreateModeSettings
+ * @property {IitMethod} SetModeSettings
+ * @property {IitMethod} CreateTSPSettings
+ * @property {IitMethod} SetTSPSettings
+ * @property {IitMethod} CreateOCSPSettings
+ * @property {IitMethod} SetOCSPSettings
+ * @property {IitMethod} CreateCMPSettings
+ * @property {IitMethod} SetCMPSettings
+ * @property {IitMethod} CreateLDAPSettings
+ * @property {IitMethod} SetLDAPSettings
+ * @property {IitMethod} CreateOCSPAccessInfoModeSettings
+ * @property {IitMethod} SetOCSPAccessInfoModeSettings
+ * @property {IitMethod} CreateOCSPAccessInfoSettings
+ * @property {IitMethod} SetOCSPAccessInfoSettings
+ * @property {IitMethod} SaveCertificates
+ * @property {IitMethod} SaveCertificate
+ * @property {IitMethod} GetKeyInfoBinary
+ * @property {IitMethod} GetCertificatesByKeyInfo
+ * @property {IitMethod} EnumJKSPrivateKeys
+ * @property {IitMethod} GetJKSPrivateKey
+ * @property {IitMethod} CtxCreate
+ * @property {IitMethod} CtxFree
+ * @property {IitMethod} CtxReadPrivateKeyBinary
+ * @property {IitMethod} CtxFreePrivateKey
+ * @property {IitMethod} CtxGetOwnCertificate
+ * @property {IitMethod} CtxGetSignsCount
+ * @property {IitMethod} CtxSignData
+ * @property {IitMethod} CtxAppendSign
+ * @property {IitMethod} CtxXAdESSignData
+ * @property {IitMethod} CtxPDFSignData
+ * @property {IitMethod} CtxASiCSignData
+ * @property {IitMethod} CtxASiCAppendSign
+ * @property {IitMethod} SetRuntimeParameter
+ * @property {IitMethod} IsDataInSignedDataAvailable
+ * @property {IitMethod} GetDataFromSignedData
+ * @property {IitMethod} VerifyDataInternalOnTimeEx
+ * @property {IitMethod} VerifyDataOnTimeEx
+ * @property {IitMethod} PDFGetSignsCount
+ * @property {IitMethod} PDFVerifyData
+ * @property {IitMethod} ASiCGetSignsCount
+ * @property {IitMethod} ASiCVerifyData
+ * @property {IitMethod} XAdESGetSignsCount
+ * @property {IitMethod} XAdESVerifyData
+ */
+
+/**
+ * The global scope of this classic worker with what the IIT library reads (its settings) and defines once its scripts
+ * ran (the factory, the reference type and the constants).
+ * @typedef {object} WorkerScope
+ * @property {(...urls: string[]) => void} importScripts
+ * @property {(message: unknown, transfer?: Transferable[]) => void} postMessage
+ * @property {((event: MessageEvent) => void) | null} onmessage
+ * @property {number} EU_MAX_DATA_SIZE_MB
+ * @property {boolean} EU_MODULE_INITIALIZE_ON_LOAD
+ * @property {(() => void) | undefined} EUSignCPModuleLoaded
+ * @property {() => EUSignLibrary} EUSignCP
+ * @property {new (name: string, data: Uint8Array) => unknown} EndUserReference
+ * @property {number} EU_UA_LANG
+ * @property {number} EU_EN_LANG
+ * @property {string} EU_SIGN_TYPE_PARAMETER
+ * @property {number} EU_SIGN_TYPE_CADES_BES
+ * @property {number} EU_SIGN_TYPE_CADES_T
+ * @property {number} EU_SIGN_TYPE_CADES_X_LONG
+ * @property {number} EU_SIGN_TYPE_CADES_X_LONG_TRUSTED
+ * @property {number} EU_XADES_TYPE_DETACHED
+ * @property {number} EU_XADES_TYPE_ENVELOPING
+ * @property {number} EU_XADES_SIGN_LEVEL_B_B
+ * @property {number} EU_XADES_SIGN_LEVEL_B_T
+ * @property {number} EU_XADES_SIGN_LEVEL_B_LT
+ * @property {number} EU_XADES_SIGN_LEVEL_B_LTA
+ * @property {number} EU_PADES_SIGN_LEVEL_B_B
+ * @property {number} EU_PADES_SIGN_LEVEL_B_T
+ * @property {number} EU_PADES_SIGN_LEVEL_B_LT
+ * @property {number} EU_PADES_SIGN_LEVEL_B_LTA
+ * @property {number} EU_ASIC_TYPE_S
+ * @property {number} EU_ASIC_TYPE_E
+ * @property {number} EU_ASIC_SIGN_TYPE_CADES
+ * @property {number} EU_ASIC_SIGN_TYPE_XADES
+ * @property {number} EU_CERT_KEY_TYPE_DSTU4145
+ * @property {number} EU_CERT_KEY_TYPE_RSA
+ * @property {number} EU_CERT_KEY_TYPE_ECDSA
+ * @property {number} EU_KEY_USAGE_DIGITAL_SIGNATURE
+ * @property {number} EU_CTX_SIGN_DSTU4145_WITH_GOST34311
+ * @property {number} EU_CTX_SIGN_DSTU4145_WITH_DSTU7564
+ * @property {number} EU_CTX_SIGN_RSA_WITH_SHA
+ * @property {number} EU_CTX_SIGN_ECDSA_WITH_SHA
+ */
+
+/**
+ * A file the page sends.
+ * @typedef {{name: string, data: ArrayBuffer}} WorkerFile
+ */
+
+/**
+ * A file as bytes.
+ * @typedef {{name: string, data: Uint8Array<ArrayBuffer>}} LoadedFile
+ */
+
+/** The global scope (the page's DOM types do not describe a worker's, nor the library's globals). */
+const scope = /** @type {WorkerScope} */ (/** @type {unknown} */ (self));
 
 /** Maximum size of data the library accepts (MB); the heap is 128 + 8 × this value. */
-self.EU_MAX_DATA_SIZE_MB = 25;
+scope.EU_MAX_DATA_SIZE_MB = 25;
 
 /** The library is initialized explicitly after loading. */
-self.EU_MODULE_INITIALIZE_ON_LOAD = false;
+scope.EU_MODULE_INITIALIZE_ON_LOAD = false;
 
 /**
  * Marks a Ukrainian message for translation; the page translates it (client.ts) when the error arrives.
@@ -47,12 +158,10 @@ const t = (text) => text;
  * Creates an error whose message has `{0}`… placeholders, filled (after translation) on the page.
  * @param {string} message The Ukrainian message.
  * @param {...(string|number)} args The placeholder values.
- * @returns {Error} The error.
+ * @returns {Error & {args: (string|number)[]}} The error.
  */
 function formatError(message, ...args) {
-    const error = new Error(message);
-    error.args = args;
-    return error;
+    return Object.assign(new Error(message), { args });
 }
 
 /** Error code of "end of enumeration". */
@@ -61,7 +170,7 @@ const END_OF_ENUM = 0x0007;
 /** Error code of "certificate not found". */
 const CERT_NOT_FOUND = 0x0033;
 
-/** @type {any} The EUSignCP instance. */
+/** @type {EUSignLibrary | null} The EUSignCP instance. */
 let euSign = null;
 
 /** @type {Array<any>} The qualified trust service providers (CAs.json). */
@@ -83,7 +192,37 @@ let verifyContext = null;
 let loaded = null;
 
 /**
- * Loads the library scripts and waits for the asm.js core to start.
+ * The started library.
+ * @returns {EUSignLibrary} The instance.
+ * @throws {Error} Before "init" succeeded.
+ */
+function library() {
+    if (!euSign) {
+        throw new Error(t("Бібліотеку підпису не запущено."));
+    }
+
+    return euSign;
+}
+
+/**
+ * The first file of a command.
+ * @param {LoadedFile[]} files The files.
+ * @returns {LoadedFile} The first one.
+ * @throws {Error} When the page sent none.
+ */
+function firstOf(files) {
+    const [first] = files;
+    if (!first) {
+        throw new Error(t("Не передано жодного файлу."));
+    }
+
+    return first;
+}
+
+/**
+ * Loads the library scripts and waits for the asm.js core to start. Each script is fetched, checked against the
+ * SHA-256 built into the bundle and run from a `blob:` URL of the checked bytes (the worker's Content-Security-Policy
+ * allows no other scripts), so a script changed on the server or on the way never runs next to the private key.
  * @param {string[]} scripts Absolute URLs: types, module, core.
  * @returns {Promise<void>} Resolves when the core is ready.
  */
@@ -94,15 +233,14 @@ function loadLibrary(scripts) {
 
     loaded = new Promise((resolve, reject) => {
         // Called by the library (euscpm.js postRun) once the core is running.
-        self.EUSignCPModuleLoaded = () => resolve();
-        try {
-            self.importScripts(...scripts);
-        } catch (error) {
-            reject(error);
-        }
+        scope.EUSignCPModuleLoaded = () => resolve();
+        importVerified(scripts, {
+            fetchBytes: (url) => fetchResource(url, "bytes"),
+            importScripts: (...urls) => scope.importScripts(...urls),
+        }).catch(reject);
     });
 
-    // A failed load (no network, a blocked script) is tried again by the next "init" instead of failing forever.
+    // A failed load (no network, a blocked or changed script) is tried again by the next "init" instead of failing forever.
     loaded.catch(() => {
         loaded = null;
     });
@@ -111,12 +249,24 @@ function loadLibrary(scripts) {
 }
 
 /**
+ * The code of an error of the library (it throws objects with `errorCode`).
+ * @param {unknown} error The thrown value.
+ * @returns {number | undefined} The code, or undefined for another error.
+ */
+function errorCodeOf(error) {
+    return typeof error === "object" && error !== null && "errorCode" in error && typeof error.errorCode === "number"
+        ? error.errorCode
+        : undefined;
+}
+
+/**
  * Converts any thrown value into a plain, transferable error.
  * @param {any} error The error.
  * @returns {{code: number, message: string, args?: string[]}} The normalized error.
  */
 function normalizeError(error) {
-    const code = error && typeof error.errorCode === "number" ? error.errorCode : -1;
+    const code = errorCodeOf(error) ?? -1;
+    /** @type {Record<number, string>} */
     const known = {
         0x0005: t("Немає зв'язку з сервером надавача (ЦСК). Перевірте з'єднання та спробуйте ще раз."),
         0x0018: t("Неправильний пароль або пошкоджений файл ключа."),
@@ -127,9 +277,9 @@ function normalizeError(error) {
         0x0051: t("Не вдалося перевірити статус сертифіката (OCSP). Спробуйте пізніше."),
         0x0053: t("Сертифікат ключа визнано недійсним за відповіддю OCSP."),
     };
-    const message =
-        known[code] || (error && (error.message || (error.toString && error.toString()))) || t("Невідома помилка бібліотеки підпису.");
-    const args = !known[code] && error && Array.isArray(error.args) ? error.args.map(String) : undefined;
+    const own = Object.hasOwn(known, code) ? known[code] : undefined;
+    const message = own || (error && (error.message || (error.toString && error.toString()))) || t("Невідома помилка бібліотеки підпису.");
+    const args = !own && error && Array.isArray(error.args) ? error.args.map(String) : undefined;
     return { code, message: String(message), args };
 }
 
@@ -153,42 +303,42 @@ async function fetchResource(url, kind) {
  * @param {string} proxy The relay URL.
  */
 function applyBaseSettings(proxy) {
-    euSign.SetXMLHTTPProxyService(proxy);
+    library().SetXMLHTTPProxyService(proxy);
 
-    let settings = euSign.CreateFileStoreSettings();
+    let settings = library().CreateFileStoreSettings();
     settings.SetPath("");
     settings.SetSaveLoadedCerts(true);
-    euSign.SetFileStoreSettings(settings);
+    library().SetFileStoreSettings(settings);
 
-    euSign.SetProxySettings(euSign.CreateProxySettings());
+    library().SetProxySettings(library().CreateProxySettings());
 
-    settings = euSign.CreateModeSettings();
+    settings = library().CreateModeSettings();
     settings.SetOfflineMode(false);
-    euSign.SetModeSettings(settings);
+    library().SetModeSettings(settings);
 
-    euSign.SetTSPSettings(euSign.CreateTSPSettings());
+    library().SetTSPSettings(library().CreateTSPSettings());
 
-    settings = euSign.CreateOCSPSettings();
+    settings = library().CreateOCSPSettings();
     settings.SetUseOCSP(true);
     settings.SetBeforeStore(true);
     settings.SetAddress("");
     settings.SetPort("80");
-    euSign.SetOCSPSettings(settings);
+    library().SetOCSPSettings(settings);
 
-    euSign.SetCMPSettings(euSign.CreateCMPSettings());
-    euSign.SetLDAPSettings(euSign.CreateLDAPSettings());
+    library().SetCMPSettings(library().CreateCMPSettings());
+    library().SetLDAPSettings(library().CreateLDAPSettings());
 
-    settings = euSign.CreateOCSPAccessInfoModeSettings();
+    settings = library().CreateOCSPAccessInfoModeSettings();
     settings.SetEnabled(true);
-    euSign.SetOCSPAccessInfoModeSettings(settings);
+    library().SetOCSPAccessInfoModeSettings(settings);
 
-    settings = euSign.CreateOCSPAccessInfoSettings();
+    settings = library().CreateOCSPAccessInfoSettings();
     for (const provider of providers) {
         settings.SetAddress(provider.ocspAccessPointAddress);
         settings.SetPort(provider.ocspAccessPointPort);
         for (const issuer of provider.issuerCNs) {
             settings.SetIssuerCN(issuer);
-            euSign.SetOCSPAccessInfoSettings(settings);
+            library().SetOCSPAccessInfoSettings(settings);
         }
     }
 }
@@ -201,16 +351,16 @@ function applyProviderSettings(provider) {
     const offline = !provider || provider.address === "";
     const useCmp = !offline && provider.cmpAddress !== "";
 
-    let settings = euSign.CreateTSPSettings();
+    let settings = library().CreateTSPSettings();
     if (!offline) {
         settings.SetGetStamps(true);
         settings.SetAddress(provider.tspAddress);
         settings.SetPort(provider.tspAddressPort || "80");
     }
 
-    euSign.SetTSPSettings(settings);
+    library().SetTSPSettings(settings);
 
-    settings = euSign.CreateOCSPSettings();
+    settings = library().CreateOCSPSettings();
     if (!offline) {
         settings.SetUseOCSP(true);
         settings.SetBeforeStore(true);
@@ -218,17 +368,17 @@ function applyProviderSettings(provider) {
         settings.SetPort(provider.ocspAccessPointPort || "80");
     }
 
-    euSign.SetOCSPSettings(settings);
+    library().SetOCSPSettings(settings);
 
-    settings = euSign.CreateCMPSettings();
+    settings = library().CreateCMPSettings();
     settings.SetUseCMP(useCmp);
     if (useCmp) {
         settings.SetAddress(provider.cmpAddress);
         settings.SetPort("80");
     }
 
-    euSign.SetCMPSettings(settings);
-    euSign.SetLDAPSettings(euSign.CreateLDAPSettings());
+    library().SetCMPSettings(settings);
+    library().SetLDAPSettings(library().CreateLDAPSettings());
 }
 
 /**
@@ -237,7 +387,7 @@ function applyProviderSettings(provider) {
 function releaseKey() {
     if (privateKey) {
         try {
-            euSign.CtxFreePrivateKey(privateKey);
+            library().CtxFreePrivateKey(privateKey);
         } catch {
             /* Already released. */
         }
@@ -245,7 +395,7 @@ function releaseKey() {
 
     if (keyContext) {
         try {
-            euSign.CtxFree(keyContext);
+            library().CtxFree(keyContext);
         } catch {
             /* Already released. */
         }
@@ -261,15 +411,16 @@ function releaseKey() {
  * @returns {{info: any, algorithm: number}} The certificate info and algorithm.
  */
 function resolveSigningCertificate() {
+    /** @type {[number, number | null][]} */
     const candidates = [
-        [EU_CERT_KEY_TYPE_DSTU4145, null],
-        [EU_CERT_KEY_TYPE_RSA, EU_CTX_SIGN_RSA_WITH_SHA],
-        [EU_CERT_KEY_TYPE_ECDSA, EU_CTX_SIGN_ECDSA_WITH_SHA],
+        [scope.EU_CERT_KEY_TYPE_DSTU4145, null],
+        [scope.EU_CERT_KEY_TYPE_RSA, scope.EU_CTX_SIGN_RSA_WITH_SHA],
+        [scope.EU_CERT_KEY_TYPE_ECDSA, scope.EU_CTX_SIGN_ECDSA_WITH_SHA],
     ];
 
     for (const [keyType, algorithm] of candidates) {
         try {
-            const certificate = euSign.CtxGetOwnCertificate(privateKey, keyType, EU_KEY_USAGE_DIGITAL_SIGNATURE);
+            const certificate = library().CtxGetOwnCertificate(privateKey, keyType, scope.EU_KEY_USAGE_DIGITAL_SIGNATURE);
             const info = certificate.GetInfoEx();
             if (algorithm !== null) {
                 return { info, algorithm };
@@ -277,7 +428,7 @@ function resolveSigningCertificate() {
 
             // DSTU 7564 (Kupyna) hash types are 7, 8 and 9; otherwise GOST 34.311.
             const kupyna = [7, 8, 9].includes(info.certHashType);
-            return { info, algorithm: kupyna ? EU_CTX_SIGN_DSTU4145_WITH_DSTU7564 : EU_CTX_SIGN_DSTU4145_WITH_GOST34311 };
+            return { info, algorithm: kupyna ? scope.EU_CTX_SIGN_DSTU4145_WITH_DSTU7564 : scope.EU_CTX_SIGN_DSTU4145_WITH_GOST34311 };
         } catch {
             /* Try the next key type. */
         }
@@ -294,21 +445,21 @@ function resolveSigningCertificate() {
  * @returns {any} The private key context.
  */
 function readPrivateKey(keyBytes, password, provider) {
-    keyContext = euSign.CtxCreate();
+    keyContext = library().CtxCreate();
     try {
-        return euSign.CtxReadPrivateKeyBinary(keyContext, keyBytes, password);
+        return library().CtxReadPrivateKeyBinary(keyContext, keyBytes, password);
     } catch (error) {
-        if (!error || error.errorCode !== CERT_NOT_FOUND) {
+        if (errorCodeOf(error) !== CERT_NOT_FOUND) {
             throw error;
         }
     }
 
     // Key-6.dat usually carries no certificates: ask the CMP servers of the chosen (or every) provider.
     const servers = (provider ? [provider] : providers).filter((p) => p.cmpAddress).map((p) => `${p.cmpAddress}:80`);
-    const keyInfo = euSign.GetKeyInfoBinary(keyBytes, password);
-    const certificates = euSign.GetCertificatesByKeyInfo(keyInfo, servers);
-    euSign.SaveCertificates(certificates);
-    return euSign.CtxReadPrivateKeyBinary(keyContext, keyBytes, password);
+    const keyInfo = library().GetKeyInfoBinary(keyBytes, password);
+    const certificates = library().GetCertificatesByKeyInfo(keyInfo, servers);
+    library().SaveCertificates(certificates);
+    return library().CtxReadPrivateKeyBinary(keyContext, keyBytes, password);
 }
 
 /**
@@ -426,29 +577,39 @@ function sendTokenToRelay(proxy) {
     const open = XMLHttpRequest.prototype.open;
     const send = XMLHttpRequest.prototype.send;
 
+    /** @type {WeakSet<XMLHttpRequest>} The requests that go to the relay. */
+    const toRelay = new WeakSet();
+
     /**
      * Remembers whether the request goes to the relay.
+     * @this {XMLHttpRequest}
      * @param {string} method The method.
      * @param {string | URL} url The address.
      * @param {...unknown} rest The other arguments.
      * @returns {void}
      */
     XMLHttpRequest.prototype.open = function openWithToken(method, url, ...rest) {
-        this.toRelay = String(url).startsWith(proxy);
-        return open.call(this, method, url, ...rest);
+        if (String(url).startsWith(proxy)) {
+            toRelay.add(this);
+        } else {
+            toRelay.delete(this);
+        }
+
+        Reflect.apply(open, this, [method, url, ...rest]);
     };
 
     /**
      * Adds the token to a request to the relay.
+     * @this {XMLHttpRequest}
      * @param {Document | XMLHttpRequestBodyInit | null} [body] The body.
      * @returns {void}
      */
     XMLHttpRequest.prototype.send = function sendWithToken(body) {
-        if (this.toRelay && relayToken) {
+        if (toRelay.has(this) && relayToken) {
             this.setRequestHeader("X-CSRF-TOKEN", relayToken);
         }
 
-        return send.call(this, body);
+        send.call(this, body);
     };
 }
 
@@ -469,14 +630,14 @@ const handlers = {
         sendTokenToRelay(params.proxy);
         await loadLibrary(params.scripts);
         try {
-            euSign = EUSignCP();
+            euSign = scope.EUSignCP();
             euSign.Initialize();
-            euSign.SetErrorMessageLanguage(params.language === "en" ? EU_EN_LANG : EU_UA_LANG);
+            euSign.SetErrorMessageLanguage(params.language === "en" ? scope.EU_EN_LANG : scope.EU_UA_LANG);
 
             providers = await fetchResource(params.casUrl, "json");
             applyBaseSettings(params.proxy);
-            euSign.SaveCertificates(await fetchResource(params.certificatesUrl, "bytes"));
-            verifyContext = euSign.CtxCreate();
+            library().SaveCertificates(await fetchResource(params.certificatesUrl, "bytes"));
+            verifyContext = library().CtxCreate();
         } catch (error) {
             // A half-initialized library would make the next "init" return early and every later call fail
             // strangely: forget it, so the next attempt starts over.
@@ -501,14 +662,14 @@ const handlers = {
 
         try {
             for (const certificate of params.certificates || []) {
-                euSign.SaveCertificates(new Uint8Array(certificate));
+                library().SaveCertificates(new Uint8Array(certificate));
             }
 
             if (/\.jks$/i.test(params.fileName)) {
-                const alias = euSign.EnumJKSPrivateKeys(keyBytes, 0);
-                const jks = euSign.GetJKSPrivateKey(keyBytes, alias);
+                const alias = library().EnumJKSPrivateKeys(keyBytes, 0);
+                const jks = library().GetJKSPrivateKey(keyBytes, alias);
                 for (let i = 0; i < jks.GetCertificatesCount(); i++) {
-                    euSign.SaveCertificate(jks.GetCertificate(i));
+                    library().SaveCertificate(jks.GetCertificate(i));
                 }
 
                 keyBytes = jks.GetPrivateKey();
@@ -528,7 +689,7 @@ const handlers = {
             return describeOwner(owner, info);
         } catch (error) {
             releaseKey();
-            if (error && error.errorCode === END_OF_ENUM) {
+            if (errorCodeOf(error) === END_OF_ENUM) {
                 throw { errorCode: 0x0018 };
             }
 
@@ -540,7 +701,8 @@ const handlers = {
 
     /**
      * Signs data with the loaded key.
-     * @param {{format: string, packaging: string, level: string, files: {name: string, data: ArrayBuffer}[]}} params The parameters.
+     * @param {{format: string, packaging: string, level: string, files: WorkerFile[], previous?: {data: ArrayBuffer, signatures: number} | null}} params
+     * The parameters (previous: the signed version to add the signature to and the number of signatures it must hold).
      * @returns {{signature: Uint8Array, signedAt: string}} The signature.
      */
     sign(params) {
@@ -549,52 +711,61 @@ const handlers = {
         }
 
         const files = params.files.map((f) => ({ name: f.name, data: new Uint8Array(f.data) }));
-        const references = () => files.map((f) => new EndUserReference(f.name, f.data));
+        const first = firstOf(files);
+        const references = () => files.map((f) => new scope.EndUserReference(f.name, f.data));
 
         // A document already signed in a cumulative format: the new signature is added to the newest signed version,
         // so one file ends up holding every signature. XAdES has no append operation and stays independent.
-        const previous = params.previous && params.format !== "XAdES" ? new Uint8Array(params.previous.data) : null;
-        if (previous) {
-            checkPrevious(params.format, previous, files[0].data, params.previous.signatures, {
-                pdfSignatures: (bytes) => euSign.PDFGetSignsCount(bytes),
-                cadesSignatures: (bytes) => euSign.CtxGetSignsCount(verifyContext, bytes),
-                asicSignatures: (bytes) => euSign.ASiCGetSignsCount(bytes),
-                cadesContent: (bytes) => (euSign.IsDataInSignedDataAvailable(bytes) ? euSign.GetDataFromSignedData(bytes) : null),
+        const prior = params.format !== "XAdES" ? params.previous : null;
+        const previous = prior ? new Uint8Array(prior.data) : null;
+        if (prior && previous) {
+            checkPrevious(params.format, previous, first.data, prior.signatures, {
+                pdfSignatures: (bytes) => library().PDFGetSignsCount(bytes),
+                cadesSignatures: (bytes) => library().CtxGetSignsCount(verifyContext, bytes),
+                asicSignatures: (bytes) => library().ASiCGetSignsCount(bytes),
+                cadesContent: (bytes) => (library().IsDataInSignedDataAvailable(bytes) ? library().GetDataFromSignedData(bytes) : null),
             });
         }
         const detached = params.packaging === "Detached";
-        const cades = {
-            "B-B": EU_SIGN_TYPE_CADES_BES,
-            "B-T": EU_SIGN_TYPE_CADES_T,
-            "B-LT": EU_SIGN_TYPE_CADES_X_LONG,
-            "B-LTA": EU_SIGN_TYPE_CADES_X_LONG | EU_SIGN_TYPE_CADES_X_LONG_TRUSTED,
-        }[params.level];
-        const xades = {
-            "B-B": EU_XADES_SIGN_LEVEL_B_B,
-            "B-T": EU_XADES_SIGN_LEVEL_B_T,
-            "B-LT": EU_XADES_SIGN_LEVEL_B_LT,
-            "B-LTA": EU_XADES_SIGN_LEVEL_B_LTA,
-        }[params.level];
-        const pades = {
-            "B-B": EU_PADES_SIGN_LEVEL_B_B,
-            "B-T": EU_PADES_SIGN_LEVEL_B_T,
-            "B-LT": EU_PADES_SIGN_LEVEL_B_LT,
-            "B-LTA": EU_PADES_SIGN_LEVEL_B_LTA,
-        }[params.level];
+        /** @type {Record<string, number>} */
+        const cadesLevels = {
+            "B-B": scope.EU_SIGN_TYPE_CADES_BES,
+            "B-T": scope.EU_SIGN_TYPE_CADES_T,
+            "B-LT": scope.EU_SIGN_TYPE_CADES_X_LONG,
+            "B-LTA": scope.EU_SIGN_TYPE_CADES_X_LONG | scope.EU_SIGN_TYPE_CADES_X_LONG_TRUSTED,
+        };
+        /** @type {Record<string, number>} */
+        const xadesLevels = {
+            "B-B": scope.EU_XADES_SIGN_LEVEL_B_B,
+            "B-T": scope.EU_XADES_SIGN_LEVEL_B_T,
+            "B-LT": scope.EU_XADES_SIGN_LEVEL_B_LT,
+            "B-LTA": scope.EU_XADES_SIGN_LEVEL_B_LTA,
+        };
+        /** @type {Record<string, number>} */
+        const padesLevels = {
+            "B-B": scope.EU_PADES_SIGN_LEVEL_B_B,
+            "B-T": scope.EU_PADES_SIGN_LEVEL_B_T,
+            "B-LT": scope.EU_PADES_SIGN_LEVEL_B_LT,
+            "B-LTA": scope.EU_PADES_SIGN_LEVEL_B_LTA,
+        };
+
+        const cades = cadesLevels[params.level];
+        const xades = xadesLevels[params.level];
+        const pades = padesLevels[params.level];
 
         let signature;
         switch (params.format) {
             case "CAdES":
-                euSign.SetRuntimeParameter(EU_SIGN_TYPE_PARAMETER, cades);
+                library().SetRuntimeParameter(scope.EU_SIGN_TYPE_PARAMETER, cades);
                 signature = previous
-                    ? euSign.CtxAppendSign(privateKey, signAlgorithm, detached ? files[0].data : null, previous, true, false)
-                    : euSign.CtxSignData(privateKey, signAlgorithm, files[0].data, detached, true, false);
+                    ? library().CtxAppendSign(privateKey, signAlgorithm, detached ? first.data : null, previous, true, false)
+                    : library().CtxSignData(privateKey, signAlgorithm, first.data, detached, true, false);
                 break;
             case "XAdES":
-                signature = euSign.CtxXAdESSignData(
+                signature = library().CtxXAdESSignData(
                     privateKey,
                     signAlgorithm,
-                    detached ? EU_XADES_TYPE_DETACHED : EU_XADES_TYPE_ENVELOPING,
+                    detached ? scope.EU_XADES_TYPE_DETACHED : scope.EU_XADES_TYPE_ENVELOPING,
                     xades,
                     references(),
                     false,
@@ -602,17 +773,17 @@ const handlers = {
                 break;
             case "PAdES":
                 // Signing the signed PDF adds an incremental signature; the earlier ones stay intact.
-                signature = euSign.CtxPDFSignData(privateKey, signAlgorithm, previous || files[0].data, pades, false);
+                signature = library().CtxPDFSignData(privateKey, signAlgorithm, previous || first.data, pades, false);
                 break;
             case "AsicS":
-                euSign.SetRuntimeParameter(EU_SIGN_TYPE_PARAMETER, cades);
+                library().SetRuntimeParameter(scope.EU_SIGN_TYPE_PARAMETER, cades);
                 signature = previous
-                    ? euSign.CtxASiCAppendSign(privateKey, signAlgorithm, cades, null, previous, false)
-                    : euSign.CtxASiCSignData(
+                    ? library().CtxASiCAppendSign(privateKey, signAlgorithm, cades, null, previous, false)
+                    : library().CtxASiCSignData(
                           privateKey,
                           signAlgorithm,
-                          EU_ASIC_TYPE_S,
-                          EU_ASIC_SIGN_TYPE_CADES,
+                          scope.EU_ASIC_TYPE_S,
+                          scope.EU_ASIC_SIGN_TYPE_CADES,
                           cades,
                           references().slice(0, 1),
                           false,
@@ -620,12 +791,12 @@ const handlers = {
                 break;
             case "AsicE":
                 signature = previous
-                    ? euSign.CtxASiCAppendSign(privateKey, signAlgorithm, xades, null, previous, false)
-                    : euSign.CtxASiCSignData(
+                    ? library().CtxASiCAppendSign(privateKey, signAlgorithm, xades, null, previous, false)
+                    : library().CtxASiCSignData(
                           privateKey,
                           signAlgorithm,
-                          EU_ASIC_TYPE_E,
-                          EU_ASIC_SIGN_TYPE_XADES,
+                          scope.EU_ASIC_TYPE_E,
+                          scope.EU_ASIC_SIGN_TYPE_XADES,
                           xades,
                           references(),
                           false,
@@ -640,12 +811,12 @@ const handlers = {
 
     /**
      * Verifies a signature container (CAdES, XAdES, PAdES or ASiC) with optional detached data.
-     * @param {{files: {name: string, data: ArrayBuffer}[]}} params The files.
+     * @param {{files: WorkerFile[]}} params The files.
      * @returns {object} The verification result.
      */
     verify(params) {
         const files = params.files.map((f) => ({ name: f.name, data: new Uint8Array(f.data) }));
-        const container = files.find((f) => /\.(p7s|pdf|xml|asics|asice|scs|sce|zip)$/i.test(f.name)) || files[0];
+        const container = files.find((f) => /\.(p7s|pdf|xml|asics|asice|scs|sce|zip)$/i.test(f.name)) ?? firstOf(files);
         const data = files.filter((f) => f !== container);
         const signatures = [];
         let format = "CAdES";
@@ -664,43 +835,44 @@ const handlers = {
                 );
             }
 
-            const count = euSign.PDFGetSignsCount(container.data);
+            const count = library().PDFGetSignsCount(container.data);
             for (let i = 0; i < count; i++) {
-                signatures.push(describeSignature(euSign.PDFVerifyData(i, container.data), claimed[i] || null));
+                signatures.push(describeSignature(library().PDFVerifyData(i, container.data), claimed[i] || null));
             }
 
-            changedAfterSigning = !pdfSignedToTheEnd(container.data);
+            // Tied to the signatures the library reports: a dictionary written to look like a signature is none (R6-N01).
+            changedAfterSigning = !pdfSignedToTheEnd(container.data, count);
         } else if (/\.(asics|asice|scs|sce|zip)$/i.test(container.name)) {
             format = "ASiC";
-            const count = euSign.ASiCGetSignsCount(container.data);
+            const count = library().ASiCGetSignsCount(container.data);
             for (let i = 0; i < count; i++) {
-                signatures.push(describeSignature(euSign.ASiCVerifyData(i, container.data)));
+                signatures.push(describeSignature(library().ASiCVerifyData(i, container.data)));
             }
         } else if (/\.xml$/i.test(container.name)) {
             format = "XAdES";
-            const references = data.length > 0 ? data.map((f) => new EndUserReference(f.name, f.data)) : null;
-            const count = euSign.XAdESGetSignsCount(container.data);
+            const references = data.length > 0 ? data.map((f) => new scope.EndUserReference(f.name, f.data)) : null;
+            const count = library().XAdESGetSignsCount(container.data);
             for (let i = 0; i < count; i++) {
-                signatures.push(describeSignature(euSign.XAdESVerifyData(references, i, container.data)));
+                signatures.push(describeSignature(library().XAdESVerifyData(references, i, container.data)));
             }
         } else {
-            const internal = euSign.IsDataInSignedDataAvailable(container.data);
+            const internal = library().IsDataInSignedDataAvailable(container.data);
             if (!internal && data.length === 0) {
                 throw new Error(t("Це зовнішній підпис: додайте також файл, який було підписано."));
             }
 
-            const count = euSign.CtxGetSignsCount(verifyContext, container.data);
+            const count = library().CtxGetSignsCount(verifyContext, container.data);
             for (let i = 0; i < count; i++) {
                 const info = internal
-                    ? euSign.VerifyDataInternalOnTimeEx(i, container.data, null, false, false)
-                    : euSign.VerifyDataOnTimeEx(data[0].data, i, container.data, null, false, false);
+                    ? library().VerifyDataInternalOnTimeEx(i, container.data, null, false, false)
+                    : library().VerifyDataOnTimeEx(firstOf(data).data, i, container.data, null, false, false);
                 signatures.push(describeSignature(info));
             }
 
             if (internal) {
                 content = {
                     name: container.name.replace(/\.p7s$/i, "") || "data.bin",
-                    data: euSign.GetDataFromSignedData(container.data),
+                    data: library().GetDataFromSignedData(container.data),
                 };
             }
         }
@@ -722,15 +894,25 @@ const handlers = {
     },
 };
 
-self.onmessage = async (event) => {
+/** @type {Record<string, (params: any) => unknown>} The commands by name. */
+const commands = handlers;
+
+/**
+ * Runs a command of the page and answers it.
+ * @param {MessageEvent} event The message: `{ id, cmd, params }`.
+ * @returns {Promise<void>} Resolves when answered.
+ */
+scope.onmessage = async (event) => {
     const { id, cmd, params } = event.data || {};
     try {
-        const handler = handlers[cmd];
+        // A command name comes from outside: never a member of Object.prototype.
+        const handler = typeof cmd === "string" && Object.hasOwn(commands, cmd) ? commands[cmd] : undefined;
         if (!handler) {
-            throw new Error(`Unknown command ${cmd}`);
+            throw new Error(`Unknown command ${String(cmd)}`);
         }
 
-        const result = await handler(params || {});
+        const result = /** @type {any} */ (await handler(params || {}));
+        /** @type {Transferable[]} */
         const transfer = [];
         if (result && result.signature instanceof Uint8Array) {
             transfer.push(result.signature.buffer);
@@ -740,8 +922,8 @@ self.onmessage = async (event) => {
             transfer.push(result.content.data.buffer);
         }
 
-        self.postMessage({ id, result }, transfer);
+        scope.postMessage({ id, result }, transfer);
     } catch (error) {
-        self.postMessage({ id, error: normalizeError(error) });
+        scope.postMessage({ id, error: normalizeError(error) });
     }
 };

@@ -53,7 +53,7 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
 
         // The server checked the uploaded file itself, as the person who signed it, behind the signatures of documents.
         Assert.Equal("%PDF contract", Encoding.UTF8.GetString(World.Verifier.Last!.Document.Span));
-        Assert.Equal("Литвин", World.Verifier.Last.LastName);
+        Assert.Equal(World.ToolUser.TaxNumber, World.Verifier.Last.TaxNumber);
         Assert.Equal(NationalSignaturePriority.Low, World.Verifier.Last.Priority);
         Assert.Null(World.Verifier.Last.Files);
         Assert.Single(World.Files.In("signed"));
@@ -98,6 +98,22 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
 
         Assert.Equal("certificate_other_person", result.Error?.Code);
         Assert.Empty((await World.As(World.ToolUser).SendAsync(new ListSignedFilesQuery())).Ok().Files.Items);
+        Assert.Empty(World.Files.Stored);
+        Assert.Empty(World.Audit.Entries);
+        Assert.Empty(World.Db.SignedFileReservations);
+    }
+
+    [Fact]
+    public async Task A_signer_without_a_taxpayer_number_keeps_nothing()
+    {
+        var user = World.World.Master.Users.Single(u => u.Id == World.ToolUser.Id);
+        user.SetTaxNumber(null);
+        await World.World.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var result = await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Enveloped, null, ("order.pdf", "%PDF order"));
+
+        Assert.Equal("tax_number_required", result.Error?.Code);
+        Assert.Null(World.Verifier.Last);
         Assert.Empty(World.Files.Stored);
         Assert.Empty(World.Audit.Entries);
         Assert.Empty(World.Db.SignedFileReservations);

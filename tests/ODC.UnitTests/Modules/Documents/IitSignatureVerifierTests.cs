@@ -140,6 +140,63 @@ public sealed class IitSignatureVerifierTests : IDisposable
     }
 
     [Theory]
+    [InlineData("changed")]
+    [InlineData("added")]
+    [InlineData("missing")]
+    public void Modules_that_are_not_the_checked_release_are_never_loaded(string tampering)
+    {
+        var modules = Directory.CreateDirectory(Path.Combine(_folder.Path, "modules")).FullName;
+        var shipped = Path.Combine(AppContext.BaseDirectory, "iit");
+        foreach (var file in Directory.EnumerateFiles(shipped))
+        {
+            File.Copy(file, Path.Combine(modules, Path.GetFileName(file)));
+        }
+
+        var other = Directory.EnumerateFiles(modules).Select(Path.GetFileName).First(static f => f != IitLibrary.FileName && f!.EndsWith(OperatingSystem.IsWindows() ? ".dll" : ".so", StringComparison.Ordinal))!;
+        var named = tampering switch
+        {
+            "changed" => Change(Path.Combine(modules, other)),
+            "added" => Add(Path.Combine(modules, "extra" + Path.GetExtension(other))),
+            _ => Remove(Path.Combine(modules, other)),
+        };
+
+        var (_, ready, detail) = Verifier(new IitOptions { LibraryPath = modules }).State();
+
+        Assert.False(ready);
+        Assert.Contains("not the checked release", detail, StringComparison.Ordinal);
+        Assert.Contains(named, detail, StringComparison.Ordinal);
+
+        static string Change(string path)
+        {
+            var bytes = File.ReadAllBytes(path);
+            bytes[^1] ^= 0x01;
+            File.WriteAllBytes(path, bytes);
+            return Path.GetFileName(path);
+        }
+
+        static string Add(string path)
+        {
+            File.WriteAllBytes(path, [0x7F, 0x45, 0x4C, 0x46]);
+            return Path.GetFileName(path);
+        }
+
+        static string Remove(string path)
+        {
+            File.Delete(path);
+            return Path.GetFileName(path);
+        }
+    }
+
+    [Fact]
+    public void The_shipped_modules_are_the_checked_release()
+    {
+        var group = IitManifest.NativeGroup;
+        Assert.NotNull(group);
+
+        Assert.Empty(IitManifest.Shipped.Compare(group, Path.Combine(AppContext.BaseDirectory, "iit")));
+    }
+
+    [Theory]
     [InlineData(IitLibrary.ErrorBadSignature, NationalSignatureResult.Invalid)]
     [InlineData(IitLibrary.ErrorMalformed, NationalSignatureResult.Invalid)]
     [InlineData(IitLibrary.ErrorBadCertificate, NationalSignatureResult.Untrusted)]

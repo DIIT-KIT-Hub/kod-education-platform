@@ -15,6 +15,7 @@ using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -69,6 +70,16 @@ internal sealed class UserDirectory(
     /// The error shown when an account also has positions in organizations the current user does not manage.
     /// </summary>
     public const string SharedAccountMessage = "Користувач також обіймає посади в організаціях, якими Ви не керуєте. Особисті дані, e-mail, статус і безпеку такого облікового запису змінює адміністратор, що керує всіма його організаціями; Ви можете змінювати лише посади у своїх організаціях.";
+
+    /// <summary>
+    /// The error shown when another account already has the taxpayer number.
+    /// </summary>
+    public const string TaxNumberTakenMessage = "Цей РНОКПП уже вказано в обліковому записі іншої людини: одна людина має один обліковий запис, і підпис її ключем належить лише йому.";
+
+    /// <summary>
+    /// The error code of a taxpayer number another account already has.
+    /// </summary>
+    public const string TaxNumberTakenCode = "tax_number_taken";
 
     /// <summary>
     /// Gets a value indicating whether e-mails can be sent.
@@ -258,6 +269,34 @@ internal sealed class UserDirectory(
         return forbidden is null
             ? null
             : Error.Forbidden(Texts.T("Ви не можете призначати роль «{0}», оскільки вона надає більше прав, ніж маєте Ви.", Texts.T(forbidden.Name)));
+    }
+
+    /// <summary>
+    /// Validates a taxpayer number typed for an account: ten digits with the right check digit, and no other account's
+    /// (a certificate ties a signature to one account only: <see cref="User.TaxNumberIndex"/>). An empty one is valid.
+    /// </summary>
+    /// <param name="taxNumber">The number as typed.</param>
+    /// <param name="accountId">The account it is for, or <see langword="null"/> for a new one.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>An error or <see langword="null"/>.</returns>
+    public async Task<Error?> ValidateTaxNumberAsync(string? taxNumber, Guid? accountId, CancellationToken cancellationToken)
+    {
+        string? normalized;
+        try
+        {
+            normalized = TaxNumber.Normalize(taxNumber);
+        }
+        catch (DomainException exception)
+        {
+            return Error.Validation(exception.Message);
+        }
+
+        if (normalized is null || !await db.Users.AnyAsync(u => u.TaxNumber == normalized && u.Id != accountId, cancellationToken))
+        {
+            return null;
+        }
+
+        return Error.Conflict(Texts.T(TaxNumberTakenMessage), TaxNumberTakenCode);
     }
 
     /// <summary>

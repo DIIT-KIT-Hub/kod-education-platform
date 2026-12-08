@@ -234,6 +234,7 @@ internal sealed class DocumentWorld : IDisposable
     public User Person(string email, string lastName, string firstName, OrganizationUnit unit, Role role, bool save = true)
     {
         var user = new User(email, lastName, firstName, null) { NormalizedEmail = email.ToUpperInvariant() };
+        user.SetTaxNumber(TestTaxNumbers.Next());
         World.Master.Users.Add(user);
         var member = new Member(MemberProfile.Of(user));
         member.SetPositions([(unit.Id, role.Id, (string?)null, true)]);

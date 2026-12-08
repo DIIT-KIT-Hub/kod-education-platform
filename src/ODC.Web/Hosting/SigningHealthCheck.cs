@@ -4,17 +4,25 @@ using ODC.Platform.Shared.Signatures;
 namespace ODC.Web.Hosting;
 
 /// <summary>
-/// The readiness of the server-side verification of signatures (<c>/health/ready</c>): degraded while the IIT library
-/// for the national algorithms does not start or has no CA certificates of the trust list — every signature of a
-/// national algorithm is refused then —, and while a downloaded trust list with new CA certificates waits for the
-/// operator's approval (signers of those authorities are refused until then). The first check starts the library; the
-/// answer is kept for a minute so the probes never wait on the library's lock. Why it does not work is in the log.
+/// The readiness of the signing (<c>/health/ready</c>): degraded while the IIT library for the national algorithms does
+/// not start (its modules are not the checked release among the reasons) or has no CA certificates of the trust list —
+/// every signature of a national algorithm is refused then —, while the signing library given to browsers is not the
+/// checked release (browsers refuse to sign with it), and while a downloaded trust list with new CA certificates waits
+/// for the operator's approval (signers of those authorities are refused until then). The first check starts the
+/// library; the answer is kept for a minute so the probes never wait on the library's lock. Why it does not work is in
+/// the log.
 /// </summary>
 /// <param name="national">The verifier of the national algorithms.</param>
+/// <param name="library">The integrity of the browser's signing library.</param>
 /// <param name="approval">The approval of downloaded trust lists.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The logger.</param>
-internal sealed partial class SigningHealthCheck(INationalSignatures national, ITrustListApproval approval, TimeProvider timeProvider, ILogger<SigningHealthCheck> logger) : IHealthCheck
+internal sealed partial class SigningHealthCheck(
+    INationalSignatures national,
+    ISigningLibraryIntegrity library,
+    ITrustListApproval approval,
+    TimeProvider timeProvider,
+    ILogger<SigningHealthCheck> logger) : IHealthCheck
 {
     /// <summary>
     /// How long an answer is kept.
@@ -38,6 +46,11 @@ internal sealed partial class SigningHealthCheck(INationalSignatures national, I
         if (!state.Ready)
         {
             return HealthCheckResult.Degraded("The verification of national signatures does not work.");
+        }
+
+        if (!(await Task.Run(library.Check, cancellationToken)).Intact)
+        {
+            return HealthCheckResult.Degraded("The signing library given to browsers is not the checked release.");
         }
 
         return approval.GetPending() is null

@@ -82,6 +82,11 @@ internal sealed class UpdateUserHandler(
             return positionError;
         }
 
+        if (wholeAccount && await directory.ValidateTaxNumberAsync(command.TaxNumber, id, cancellationToken) is { } taxNumberError)
+        {
+            return taxNumberError;
+        }
+
         if (await directory.IsLastPlatformAdministratorDroppedAsync(id, [.. foreign.Select(static p => p.RoleId), .. managed.Select(static p => p.RoleId)], cancellationToken))
         {
             return Error.Validation(Texts.T("Це останній адміністратор усіх організацій: спершу призначте іншого, а тоді змінюйте його посади."));

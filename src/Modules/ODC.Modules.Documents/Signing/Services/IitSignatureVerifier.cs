@@ -614,6 +614,13 @@ internal sealed partial class IitSignatureVerifier(
                 throw new FileNotFoundException($"{IitLibrary.FileName} is not in {folder}");
             }
 
+            // Nothing of the folder is loaded unless it holds exactly the modules this version was checked with.
+            var problems = IitManifest.NativeGroup is { } group ? IitManifest.Shipped.Compare(group, folder) : ["no checked modules for this platform"];
+            if (problems.Count > 0)
+            {
+                throw new InvalidOperationException($"the modules in {folder} are not the checked release ({string.Join("; ", problems)})");
+            }
+
             var library = IitLibrary.Load(folder);
             Directory.CreateDirectory(OwnFolder());
             Require(library, library.SetSettingsFile(Path.Combine(OwnFolder(), "settings.ini")), "set the settings file");

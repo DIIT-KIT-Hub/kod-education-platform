@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setAntiforgeryToken } from "@/shared/api/client";
 import { SigningClient, SigningError } from "./client";
+import { libraryChanged } from "./libraryIntegrity";
 
 /**
  * A message the page posted to the worker.
@@ -204,6 +205,31 @@ describe("SigningClient", () => {
         expect(error.code).toBe(51);
         expect(error.message).toBe("Помилка ASN.1");
         expect(error.name).toBe("SigningError");
+    });
+
+    it("never takes a member of Object.prototype for a translation (I10)", async () => {
+        const client = await started();
+
+        for (const message of ["constructor", "toString", "hasOwnProperty", "__proto__", "valueOf"]) {
+            const call = client.verify([]);
+            worker().reply({ id: worker().last().id, error: { code: 7, message } });
+            const error = (await call.catch((failure: unknown) => failure)) as SigningError;
+            expect(error).toEqual(new SigningError(7, message));
+        }
+    });
+
+    it("names the script of the library that is not the checked one", async () => {
+        const client = await started();
+
+        const call = client.verify([]);
+        worker().reply({
+            id: worker().last().id,
+            error: { code: -1, message: libraryChanged, args: ["euscp.ex.js"] },
+        });
+
+        await expect(call).rejects.toThrow(
+            "Файл бібліотеки підпису euscp.ex.js не збігається з перевіреною версією. Підписання неможливе: повідомте адміністратора кабінету.",
+        );
     });
 
     it("starts afresh after a failed start and refuses calls without a worker", async () => {

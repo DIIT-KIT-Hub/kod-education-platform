@@ -1,8 +1,22 @@
 import { lingui } from "@lingui/vite-plugin";
 import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+
+/**
+ * The SHA-256 of the scripts of the IIT signing library, from the manifest of ODC.Web that the server checks the same
+ * files against (`Native/iit/manifest.json`, group `browser`). The signing worker runs a script only when its bytes
+ * have this hash (`shared/signing/libraryIntegrity.ts`).
+ * @returns The hashes by file name.
+ */
+function eusignLibraryHashes(): Record<string, string> {
+    const manifest = JSON.parse(readFileSync(new URL("../ODC.Web/Native/iit/manifest.json", import.meta.url), "utf8")) as {
+        browser: Record<string, string>;
+    };
+    return Object.fromEntries(Object.entries(manifest.browser).filter(([file]) => /^[^/]+\.js$/.test(file)));
+}
 
 /**
  * The application is served by ODC.Web from the same origin as the API, in development too (`pnpm dev` rebuilds into
@@ -10,6 +24,19 @@ import { defineConfig } from "vitest/config";
  */
 export default defineConfig(({ mode }) => ({
     base: "/",
+    define: {
+        __EUSIGN_LIBRARY__: JSON.stringify(eusignLibraryHashes()),
+    },
+    worker: {
+        // Workers get a Content-Security-Policy of their own from ODC.Web (SecurityHeadersMiddleware.WorkersPath):
+        // scripts only from blob: URLs of what they checked.
+        rolldownOptions: {
+            output: {
+                entryFileNames: "assets/workers/[name]-[hash].js",
+                chunkFileNames: "assets/workers/[name]-[hash].js",
+            },
+        },
+    },
     resolve: {
         alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
     },

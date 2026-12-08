@@ -66,6 +66,11 @@ internal sealed class CreateUserHandler(
             return positionError;
         }
 
+        if (await directory.ValidateTaxNumberAsync(command.TaxNumber, null, cancellationToken) is { } taxNumberError)
+        {
+            return taxNumberError;
+        }
+
         return await DomainErrors.RunGuardedAsync<Guid>(async () =>
         {
             var user = new User(email, command.LastName, command.FirstName, command.MiddleName);

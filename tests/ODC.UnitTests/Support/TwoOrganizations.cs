@@ -392,6 +392,7 @@ internal sealed class TwoOrganizations : IDisposable
     private User Person(string email, params (OrganizationUnit Unit, Role Role, bool IsPrimary)[] positions)
     {
         var user = new User(email, "Тест", email.Split('@')[0], null) { NormalizedEmail = email.ToUpperInvariant() };
+        user.SetTaxNumber(TestTaxNumbers.Next());
         Master.Users.Add(user);
         var member = new Member(MemberProfile.Of(user));
         member.SetPositions(positions.Select(static p => (p.Unit.Id, p.Role.Id, (string?)null, p.IsPrimary)));

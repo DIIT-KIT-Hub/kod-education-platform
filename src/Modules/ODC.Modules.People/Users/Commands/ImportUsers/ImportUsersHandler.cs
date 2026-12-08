@@ -96,6 +96,25 @@ internal sealed class ImportUsersHandler(
                 continue;
             }
 
+            // The taxpayer number: one per person, valid, empty keeps the stored one.
+            var typed = group.Select(static r => r.TaxNumber?.Trim()).Where(static n => !string.IsNullOrEmpty(n)).Distinct(StringComparer.Ordinal).ToList();
+            if (typed.Count > 1)
+            {
+                errors.Add(new ImportRowErrorDto(first.RowNumber, email, Texts.T("Рядки однієї пошти мають різні РНОКПП.")));
+                continue;
+            }
+
+            string? taxNumber;
+            try
+            {
+                taxNumber = TaxNumber.Normalize(typed.FirstOrDefault());
+            }
+            catch (DomainException exception)
+            {
+                errors.Add(new ImportRowErrorDto(first.RowNumber, email, exception.Message));
+                continue;
+            }
+
             var positions = new List<PositionInputDto>();
             var positionRows = group.Where(static r => !string.IsNullOrWhiteSpace(r.UnitCode) || !string.IsNullOrWhiteSpace(r.RoleCode)).ToList();
             foreach (var row in positionRows)
@@ -128,7 +147,7 @@ internal sealed class ImportUsersHandler(
             }
 
             var isActive = !BlockedStatuses.Contains(first.Status?.Trim().ToLowerInvariant());
-            plans.Add(new UserImportPlan(first.RowNumber, email, first, positions, positionRows.Count > 0, isActive));
+            plans.Add(new UserImportPlan(first.RowNumber, email, first, positions, positionRows.Count > 0, isActive, taxNumber));
         }
 
         var emails = plans.Select(static p => p.Email.ToUpperInvariant()).ToList();
@@ -147,6 +166,22 @@ internal sealed class ImportUsersHandler(
         foreach (var id in await directory.GetAccountsWorkingElsewhereAsync([.. existing.Values.Select(static u => u.Id)], cancellationToken))
         {
             permissionsOf[id] = await directory.GetPermissionsEverywhereAsync(id, cancellationToken);
+        }
+
+        // A taxpayer number names one person: never two rows of the file, never another account (User.TaxNumberIndex).
+        var numbers = plans.Where(static p => p.TaxNumber is not null).Select(static p => p.TaxNumber!).ToList();
+        var holders = await db.Users.AsNoTracking()
+            .Where(u => u.TaxNumber != null && numbers.Contains(u.TaxNumber))
+            .Select(static u => new { u.TaxNumber, u.Email })
+            .ToDictionaryAsync(static u => u.TaxNumber!, static u => u.Email!, StringComparer.Ordinal, cancellationToken);
+        foreach (var repeated in plans.Where(static p => p.TaxNumber is not null).GroupBy(static p => p.TaxNumber!, StringComparer.Ordinal).Where(static g => g.Count() > 1))
+        {
+            errors.AddRange(repeated.Skip(1).Select(static p => new ImportRowErrorDto(p.Row, p.Email, Texts.T("Цей РНОКПП уже вказано в іншому рядку файлу."))));
+        }
+
+        foreach (var plan in plans.Where(p => p.TaxNumber is not null && holders.TryGetValue(p.TaxNumber, out var holder) && !string.Equals(holder, p.Email, StringComparison.OrdinalIgnoreCase)))
+        {
+            errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T(UserDirectory.TaxNumberTakenMessage)));
         }
 
         foreach (var plan in plans)
@@ -228,6 +263,11 @@ internal sealed class ImportUsersHandler(
                         if (existing.TryGetValue(plan.Email, out var user))
                         {
                             user.UpdatePersonalData(data.LastName, data.FirstName, data.MiddleName, data.PhoneNumber ?? user.PhoneNumber);
+                            if (plan.TaxNumber is not null)
+                            {
+                                user.SetTaxNumber(plan.TaxNumber);
+                            }
+
                             if (plan.Positions.Count > 0)
                             {
                                 assigned.Add((user, plan.Positions));
@@ -251,6 +291,7 @@ internal sealed class ImportUsersHandler(
                         {
                             var created = new User(plan.Email, data.LastName, data.FirstName, data.MiddleName);
                             created.UpdatePersonalData(data.LastName, data.FirstName, data.MiddleName, data.PhoneNumber);
+                            created.SetTaxNumber(plan.TaxNumber);
                             assigned.Add((created, plan.Positions));
                             created.SetActive(plan.IsActive);
                             var result = await identity.CreateAsync(created);

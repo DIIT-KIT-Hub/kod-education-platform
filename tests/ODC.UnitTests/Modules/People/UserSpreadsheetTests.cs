@@ -22,7 +22,7 @@ public sealed class UserSpreadsheetTests
     {
         UserSheetRow[] rows =
         [
-            new(0, "ivan@example.com", "Петренко", "Іван", "Олегович", "+380501234567", "SALES", "head", "Начальник відділу; продажі", "активний"),
+            new(0, "ivan@example.com", "Петренко", "Іван", "Олегович", "+380501234567", "SALES", "head", "Начальник відділу; продажі", "активний", "1234567899"),
             new(0, "olena@example.com", "Коваль", "Олена", null, null, "HR", "employee", "Інспектор \"А\"", "заблокований"),
         ];
 
@@ -40,8 +40,8 @@ public sealed class UserSpreadsheetTests
 
         Assert.Equal([0xEF, 0xBB, 0xBF], bytes[..3]);
         var lines = Encoding.UTF8.GetString(bytes[3..]).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
-        Assert.Equal("Email;Прізвище;Ім'я;По батькові;Телефон;Код підрозділу;Код ролі;Посада;Статус", lines[0]);
-        Assert.Equal("a@example.com;Бондар;Олег;;;;;;", lines[1]);
+        Assert.Equal("Email;Прізвище;Ім'я;По батькові;Телефон;Код підрозділу;Код ролі;Посада;Статус;РНОКПП", lines[0]);
+        Assert.Equal("a@example.com;Бондар;Олег;;;;;;;", lines[1]);
     }
 
     [Theory]
@@ -72,6 +72,17 @@ public sealed class UserSpreadsheetTests
         var row = Assert.Single(_spreadsheet.Read(Utf8(text, bom: false), SpreadsheetFormat.Csv));
 
         Assert.Equal(("a@example.com", "Бондар", "Олег", "employee"), (row.Email, row.LastName, row.FirstName, row.RoleCode));
+    }
+
+    [Theory]
+    [InlineData("РНОКПП")]
+    [InlineData("ІПН")]
+    [InlineData("tax number")]
+    public void The_taxpayer_number_column_is_read_under_its_usual_names(string header)
+    {
+        var row = Assert.Single(_spreadsheet.Read(Utf8($"Email;Прізвище;Ім'я;{header}\r\na@example.com;Бондар;Олег; 1234567899 \r\n", bom: false), SpreadsheetFormat.Csv));
+
+        Assert.Equal("1234567899", row.TaxNumber);
     }
 
     [Fact]

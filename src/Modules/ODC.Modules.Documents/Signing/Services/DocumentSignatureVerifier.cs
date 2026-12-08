@@ -137,21 +137,6 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             : memory.ToArray();
 
     /// <summary>
-    /// Whether a certificate's owner is a person: the names compared without case, apostrophe forms and extra spaces; a
-    /// certificate without the patronymic matches by the surname and the first name.
-    /// </summary>
-    /// <param name="certificateName">The owner's name in the certificate.</param>
-    /// <param name="lastName">The person's surname.</param>
-    /// <param name="firstName">The person's first name.</param>
-    /// <param name="middleName">The person's patronymic.</param>
-    /// <returns>Whether it is the person.</returns>
-    internal static bool BelongsTo(string certificateName, string lastName, string firstName, string? middleName)
-    {
-        var owner = Normalize(certificateName);
-        return owner.Length > 0 && (owner == Normalize($"{lastName} {firstName} {middleName}") || owner == Normalize($"{lastName} {firstName}"));
-    }
-
-    /// <summary>
     /// Reads the taxpayer number (РНОКПП) a certificate carries: the subject's serialNumber «TINUA-…» (or ten digits
     /// alone), else the ДРФО code of the subject directory attributes.
     /// </summary>
@@ -877,33 +862,6 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             .FirstOrDefault(static v => !string.IsNullOrWhiteSpace(v));
 
     /// <summary>
-    /// A name for comparing: lower case, one apostrophe, single spaces.
-    /// </summary>
-    /// <param name="name">The name.</param>
-    /// <returns>The normalized name.</returns>
-    private static string Normalize(string name)
-    {
-        var text = new StringBuilder(name.Length);
-        foreach (var c in name.Trim().ToLower(CultureInfo.GetCultureInfo("uk-UA")))
-        {
-            var mapped = c is '’' or 'ʼ' or '`' or '‘' ? '\'' : c;
-            if (char.IsWhiteSpace(mapped))
-            {
-                if (text.Length > 0 && text[^1] != ' ')
-                {
-                    text.Append(' ');
-                }
-
-                continue;
-            }
-
-            text.Append(mapped);
-        }
-
-        return text.ToString().TrimEnd();
-    }
-
-    /// <summary>
     /// The refusal of a file that is not a signature the server can read.
     /// </summary>
     /// <returns>The error.</returns>
@@ -1103,25 +1061,17 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return unqualified;
         }
 
-        // The taxpayer number identifies the owner when the account has one (a namesake's certificate carries another);
-        // otherwise the name must match (review C1).
+        // The taxpayer number identifies the owner: a namesake's certificate carries another one, and a certificate
+        // without one cannot be tied to the account at all (review C1).
         var described = Describe(certificate);
-        if (evidence.TaxNumber is { } taxNumber)
+        if (TaxNumberOf(certificate) is not { } carried)
         {
-            if (!string.Equals(TaxNumberOf(certificate), taxNumber, StringComparison.Ordinal))
-            {
-                return Refused("certificate_other_person", Texts.T("Сертифікат ключа видано іншій особі: РНОКПП у сертифікаті не збігається з указаним у картці працівника."));
-            }
+            return Refused("certificate_other_person", Texts.T("У сертифікаті ключа немає РНОКПП, тому підпис не можна пов'язати з Вашим обліковим записом. Підпишіть ключем, у сертифікаті якого є Ваш РНОКПП."));
         }
-        else
+
+        if (!string.Equals(carried, evidence.TaxNumber, StringComparison.Ordinal))
         {
-            var surname = Attribute(certificate.SubjectName, "2.5.4.4");
-            var given = Attribute(certificate.SubjectName, "2.5.4.42");
-            if (!BelongsTo(described.SubjectFullName ?? string.Empty, evidence.LastName, evidence.FirstName, evidence.MiddleName)
-                && !BelongsTo($"{surname} {given}", evidence.LastName, evidence.FirstName, evidence.MiddleName))
-            {
-                return Refused("certificate_other_person", Texts.T("Сертифікат ключа видано іншій особі: підпишіть власним ключем."));
-            }
+            return Refused("certificate_other_person", Texts.T("Сертифікат ключа видано іншій особі: РНОКПП у сертифікаті не збігається з указаним у картці працівника."));
         }
 
         // A verified time-stamp of a trusted authority is the best evidence of the time; then the time the signer's

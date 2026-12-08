@@ -120,6 +120,47 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
     }
 
     [Fact]
+    public async Task The_taxpayer_number_is_imported_once_per_person_and_an_empty_cell_keeps_the_stored_one()
+    {
+        var kept = _world.Master.Users.AsNoTracking().Single(u => u.Id == _world.EmployeeS.Id).TaxNumber;
+        var taken = _world.Master.Users.AsNoTracking().Single(u => u.Id == _world.EmployeeB.Id).TaxNumber!;
+
+        // Refused: a malformed number, a wrong check digit, two numbers for one person, one number for two people, the
+        // number of an account the file does not name.
+        _world.SheetRows =
+        [
+            Row(2, "short@example.com", "A-HR") with { TaxNumber = "12345" },
+            Row(3, "digit@example.com", "A-HR") with { TaxNumber = "1234567890" },
+            Row(4, "twice@example.com", "A-HR") with { TaxNumber = "1234567899" },
+            Row(5, "twice@example.com", "S-DEV") with { TaxNumber = "3000011113" },
+            Row(6, "first@example.com", "A-HR") with { TaxNumber = "3000022229" },
+            Row(7, "second@example.com", "A-HR") with { TaxNumber = "3000022229" },
+            Row(8, "other@example.com", "A-HR") with { TaxNumber = taken },
+        ];
+        var refused = (await _world.As(_world.HrA).SendAsync(new ImportUsersCommand(File("users.csv"), DryRun: true))).Ok();
+        Assert.Equal([2, 3, 4, 7, 8], refused.Errors.Select(static e => e.Row));
+        Assert.Contains("10 цифр", refused.Errors[0].Message, StringComparison.Ordinal);
+        Assert.Contains("контрольна цифра", refused.Errors[1].Message, StringComparison.Ordinal);
+        Assert.Contains("різні РНОКПП", refused.Errors[2].Message, StringComparison.Ordinal);
+        Assert.Contains("іншому рядку", refused.Errors[3].Message, StringComparison.Ordinal);
+        Assert.Contains("іншої людини", refused.Errors[4].Message, StringComparison.Ordinal);
+
+        // Applied: a new account gets its number, an existing one a new number, and an empty cell keeps the stored one.
+        var identity = new ScriptedIdentity(_world.Master);
+        _world.SheetRows =
+        [
+            Row(2, "new@example.com", "A-HR") with { TaxNumber = " 3000033334 " },
+            Row(3, _world.EmployeeA.Email!, "A-HR") with { TaxNumber = "3000044440" },
+            Row(4, _world.EmployeeS.Email!, "S-DEV"),
+        ];
+        Assert.True((await _world.As(_world.HrA, identity.Register).SendAsync(new ImportUsersCommand(File("users.csv"), DryRun: false))).Ok().Applied);
+        var numbers = _world.Master.Users.AsNoTracking().ToDictionary(static u => u.Email!, static u => u.TaxNumber);
+        Assert.Equal("3000033334", numbers["new@example.com"]);
+        Assert.Equal("3000044440", numbers[_world.EmployeeA.Email!]);
+        Assert.Equal(kept, numbers[_world.EmployeeS.Email!]);
+    }
+
+    [Fact]
     public async Task An_account_the_identity_store_refuses_stops_the_whole_import()
     {
         var identity = new ScriptedIdentity(_world.Master) { Outcome = Error.Validation("Пошта вже зайнята.") };

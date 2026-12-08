@@ -278,6 +278,12 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                     return;
                 }
 
+                // Without a taxpayer number in the account the server would refuse the signature: say so in the step,
+                // before the key is read.
+                if (failure instanceof ApiError && failure.code === "tax_number_required") {
+                    throw new DataStepError(failure.detail || t`Попросіть адміністратора внести РНОКПП у Вашу картку працівника.`, true);
+                }
+
                 if (failure instanceof ApiError && failure.code === "signing_turn") {
                     setData({ kind: "waiting", detail: failure.detail });
                     await delay(5000);

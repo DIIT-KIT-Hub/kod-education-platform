@@ -18,3 +18,6 @@ src/ODC.Web/wwwroot/lib/eusign/** -text -diff linguist-vendored
 
 # The vendor's native modules (the IIT signing library) stay byte for byte.
 src/ODC.Web/Native/** -text -diff
+
+# The signed sample of the national algorithms: the signature covers these exact bytes.
+tests/ODC.UnitTests/Modules/Documents/Fixtures/** -text -diff

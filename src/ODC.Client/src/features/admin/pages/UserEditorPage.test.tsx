@@ -289,6 +289,28 @@ describe("UserEditorPage — an existing account", () => {
         expect(screen.queryByRole("button", { name: "Скинути пароль" })).not.toBeInTheDocument();
     });
 
+    it("warns that an account without a taxpayer number cannot sign and where it is entered", async () => {
+        renderExisting(makeUserDetails({ hasTaxNumber: false }));
+
+        expect(await screen.findByText("Не може підписувати документи")).toBeInTheDocument();
+        expect(screen.getByText("Без РНОКПП")).toBeInTheDocument();
+        expect(screen.getByText(/Внесіть його в поле «РНОКПП» нижче/)).toBeInTheDocument();
+    });
+
+    it("tells who enters the taxpayer number when the viewer cannot change the whole account", async () => {
+        renderExisting(makeUserDetails({ hasTaxNumber: false, canEditAccount: false, canManageSecurity: false }));
+
+        expect(await screen.findByText(/Внести його може адміністратор, що керує всіма організаціями користувача/)).toBeInTheDocument();
+    });
+
+    it("says nothing about the taxpayer number when the account has one, even if the viewer cannot see it", async () => {
+        renderExisting(makeUserDetails({ taxNumber: null, hasTaxNumber: true }));
+
+        expect(await screen.findByRole("textbox", { name: /Прізвище/ })).toBeInTheDocument();
+        expect(screen.queryByText("Не може підписувати документи")).not.toBeInTheDocument();
+        expect(screen.queryByText("Без РНОКПП")).not.toBeInTheDocument();
+    });
+
     it("hides the security actions from someone without the security permission", async () => {
         renderExisting(makeUserDetails(), userWith(Permissions.usersView, Permissions.usersManage));
 

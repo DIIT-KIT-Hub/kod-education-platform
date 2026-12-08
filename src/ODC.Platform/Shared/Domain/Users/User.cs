@@ -23,6 +23,11 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     public const int EmailMaxLength = 256;
 
     /// <summary>
+    /// The unique index of the taxpayer numbers: the number a certificate carries ties a signature to one account only.
+    /// </summary>
+    public const string TaxNumberIndex = "ix_users_tax_number";
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="User"/> class.
     /// </summary>
     /// <param name="email">The e-mail address, also used as the login.</param>
@@ -125,9 +130,10 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     public bool ActivationBlocked { get; private set; }
 
     /// <summary>
-    /// Gets the registration number of the taxpayer's account card (РНОКПП), when an administrator entered it: a
-    /// signature is then accepted only with a certificate that carries the same number (<see cref="Users.TaxNumber"/>).
-    /// Personal data, so the audit records only that it changed.
+    /// Gets the registration number of the taxpayer's account card (РНОКПП), entered by an administrator: a signature is
+    /// accepted only with a certificate that carries the same number (<see cref="Users.TaxNumber"/>), so without it the
+    /// person cannot sign. Unique among the accounts (<see cref="TaxNumberIndex"/>). Personal data, so the audit records
+    /// only that it changed.
     /// </summary>
     [AuditMask]
     public string? TaxNumber { get; private set; }

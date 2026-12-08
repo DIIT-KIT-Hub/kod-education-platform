@@ -187,8 +187,14 @@ there is none, `GET login/pending` (password already set → the authenticator s
   (`routeFormats`: the formats a route may take),
   the checks of the signed version a signature is added to in `previousVersion.ts` (pure: the worker passes the
   library's functions in; Vite bundles it into the worker).
-  The worker (`eusign.worker.js`, plain JS) is bundled by Vite (`new Worker(new URL(...))`); the IIT library stays in
-  `ODC.Web/wwwroot/lib/eusign` (16 MB, served compressed by `MapStaticAssets`; the trust list fallback lives there too).
+  The worker (`eusign.worker.js`, plain JS under `// @ts-check`: `pnpm typecheck` checks it against its JSDoc) is
+  bundled by Vite (`new Worker(new URL(...))`) into `assets/workers/`, which the server answers with a CSP of its own
+  (`script-src blob:`, `connect-src 'self'`). The IIT library stays in `ODC.Web/wwwroot/lib/eusign` (16 MB, served
+  compressed by `MapStaticAssets`; the trust list fallback lives there too); `vite.config.ts` builds the SHA-256 of
+  its scripts from `ODC.Web/Native/iit/manifest.json` into `__EUSIGN_LIBRARY__`, and `libraryIntegrity.ts` fetches
+  every script, checks them all and only then runs them from `blob:` URLs of the checked bytes (a mismatch stops the
+  worker before any key is read). The signing session answers 403 `tax_number_required` for an account without a
+  taxpayer number; the wizard shows it in its first step and reads no key.
   Keep the order: key read only on the last step, released after signing / going back / closing / leaving. The private
   key and its password never leave the worker.
 - **Manual** (`features/help`, routes `/help` and `/help/:topicId`): a user guide, not technical documentation. It is

@@ -122,7 +122,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     [Fact]
     public void The_certificate_must_be_the_signers_qualified_signing_certificate_in_force()
     {
-        using var other = _authority.Issue(TestAuthority.Person("Франко", "Іван Якович"), Now.AddYears(-1), Now.AddYears(1));
+        using var other = _authority.Issue(TestAuthority.Person("Франко", "Іван Якович", "3000011113"), Now.AddYears(-1), Now.AddYears(1));
         using var encryption = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович"), Now.AddYears(-1), Now.AddYears(1), usage: X509KeyUsageFlags.DataEncipherment);
         using var unqualified = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович"), Now.AddYears(-1), Now.AddYears(1), qualified: false);
         using var future = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович"), Now.AddDays(1), Now.AddYears(1));
@@ -134,21 +134,25 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     }
 
     [Fact]
-    public void A_taxpayer_number_on_the_card_must_be_the_certificates()
+    public void The_certificate_must_carry_the_taxpayer_number_of_the_account()
     {
-        using var namesake = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович", "2222222222"), Now.AddYears(-1), Now.AddYears(1));
+        using var namesake = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович", "3000011113"), Now.AddYears(-1), Now.AddYears(1));
         using var without = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович", taxNumber: null), Now.AddYears(-1), Now.AddYears(1));
         using var renamed = _authority.Issue(TestAuthority.Person("Коваленко", "Тарас Григорович"), Now.AddYears(-1), Now.AddYears(1));
 
-        // Without a number on the card the name decides, so a namesake passes the owner check; with one, it is refused.
-        Assert.True(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, namesake))).IsSuccess);
-        Assert.Equal("certificate_other_person", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, namesake), taxNumber: "1234567899"))));
-        Assert.Equal("certificate_other_person", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, without), taxNumber: "1234567899"))));
-        Assert.True(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, _signer), taxNumber: "1234567899")).IsSuccess);
+        // A namesake's certificate carries another number, and one without a number cannot be tied to the account: the
+        // name alone never decides (review C1).
+        var other = Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, namesake)));
+        var none = Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, without)));
+        Assert.Equal("certificate_other_person", Code(other));
+        Assert.Contains("не збігається", other.Error!.Message, StringComparison.Ordinal);
+        Assert.Equal("certificate_other_person", Code(none));
+        Assert.Contains("немає РНОКПП", none.Error!.Message, StringComparison.Ordinal);
+        Assert.True(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, _signer))).IsSuccess);
+        Assert.Equal("certificate_other_person", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, _signer), taxNumber: "3000011113"))));
 
         // The number identifies the owner even when the name in the certificate is another one (a changed surname).
-        Assert.True(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, renamed), taxNumber: "1234567899")).IsSuccess);
-        Assert.Equal("certificate_other_person", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, renamed)))));
+        Assert.True(Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, renamed))).IsSuccess);
     }
 
     [Fact]
@@ -505,15 +509,6 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         Assert.Equal(Now.AddMinutes(-1).ToUnixTimeSeconds(), elsewhere.Value!.SignedAt.ToUnixTimeSeconds());
     }
 
-    [Theory]
-    [InlineData("Шевченко Тарас Григорович", true)]
-    [InlineData("  ШЕВЧЕНКО   тарас  григорович ", true)]
-    [InlineData("Шевченко Тарас", true)]
-    [InlineData("Шевченко Тарас Іванович", false)]
-    [InlineData("", false)]
-    public void The_owner_of_a_certificate_is_matched_by_name(string name, bool matches)
-        => Assert.Equal(matches, DocumentSignatureVerifier.BelongsTo(name, "Шевченко", "Тарас", "Григорович"));
-
     /// <summary>
     /// The error code of a refusal.
     /// </summary>
@@ -528,10 +523,10 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     /// <param name="signed">The signature file.</param>
     /// <param name="previous">The previous version.</param>
     /// <param name="document">The document (the default one when null).</param>
-    /// <param name="taxNumber">The taxpayer number on the signer's card, or none.</param>
+    /// <param name="taxNumber">The taxpayer number on the signer's card (the test signer's by default).</param>
     /// <returns>The evidence.</returns>
-    private static SignatureEvidence Evidence(SignatureFormat format, byte[] signed, byte[]? previous = null, byte[]? document = null, string? taxNumber = null)
-        => new(format, document ?? Document, signed, previous is null ? null : new ReadOnlyMemory<byte>?(previous), Now.AddDays(-1), Now.AddMinutes(10), Now, "Шевченко", "Тарас", "Григорович", taxNumber);
+    private static SignatureEvidence Evidence(SignatureFormat format, byte[] signed, byte[]? previous = null, byte[]? document = null, string taxNumber = "1234567899")
+        => new(format, document ?? Document, signed, previous is null ? null : new ReadOnlyMemory<byte>?(previous), Now.AddDays(-1), Now.AddMinutes(10), Now, taxNumber);
 
     /// <summary>
     /// The evidence of a signature of several files (the file signing tool), the first one being the document.

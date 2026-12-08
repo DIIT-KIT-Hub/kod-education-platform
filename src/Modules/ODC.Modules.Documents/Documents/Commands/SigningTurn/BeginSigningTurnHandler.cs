@@ -3,6 +3,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Identity;
@@ -18,8 +19,9 @@ namespace ODC.Modules.Documents.Documents.Commands.SigningTurn;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules (who sees a document).</param>
+/// <param name="taxNumbers">The taxpayer number the signer signs under (none: the window says so before the key is read).</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, TimeProvider timeProvider) : IRequestHandler<BeginSigningTurnCommand, Result<SigningSessionDto>>
+internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, SignerTaxNumbers taxNumbers, TimeProvider timeProvider) : IRequestHandler<BeginSigningTurnCommand, Result<SigningSessionDto>>
 {
     /// <summary>
     /// The error code of "another signer holds the signing turn" (the browser waits and asks again).
@@ -54,6 +56,12 @@ internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrent
             if (!document.IsAwaitingSignatureFrom(me))
             {
                 return Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."));
+            }
+
+            // Without a taxpayer number the server would refuse the signature: the signer learns it before their key.
+            if (attempt == 1 && await taxNumbers.RequireAsync(me, cancellationToken) is { IsSuccess: false } missing)
+            {
+                return missing.Error;
             }
 
             var now = timeProvider.GetUtcNow();

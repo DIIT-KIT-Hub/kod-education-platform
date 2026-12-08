@@ -29,7 +29,7 @@ namespace ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
 /// Only a signature the server verified is kept: anything else is refused and leaves nothing behind.
 /// </summary>
 /// <param name="db">The database context.</param>
-/// <param name="master">The master database (the signer's taxpayer number).</param>
+/// <param name="taxNumbers">The taxpayer number the signer signs under.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="verifier">Verifies the signature against the signed files.</param>
@@ -40,7 +40,7 @@ namespace ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
 /// <param name="timeProvider">The clock.</param>
 internal sealed class SaveSignedFileHandler(
     OrganizationDbContext db,
-    MasterDbContext master,
+    SignerTaxNumbers taxNumbers,
     ICurrentUser currentUser,
     IFileStorage fileStorage,
     ISignatureVerifier verifier,
@@ -84,16 +84,16 @@ internal sealed class SaveSignedFileHandler(
             return refused;
         }
 
-        var signer = await db.Members.AsNoTracking()
-            .Where(m => m.Id == me)
-            .Select(static m => new { m.LastName, m.FirstName, m.MiddleName })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (signer is null)
+        if (!await db.Members.AnyAsync(m => m.Id == me, cancellationToken))
         {
             return Error.Forbidden();
         }
 
-        var taxNumber = await master.Users.AsNoTracking().Where(u => u.Id == me).Select(static u => u.TaxNumber).FirstOrDefaultAsync(cancellationToken);
+        var taxNumber = await taxNumbers.RequireAsync(me, cancellationToken);
+        if (!taxNumber.IsSuccess)
+        {
+            return taxNumber.Error;
+        }
 
         // Only a detached signature (CAdES: XAdES is refused above) needs the files beside it.
         var packaging = SignatureChain.PackagingOf(request.Format, request.Packaging);
@@ -133,10 +133,7 @@ internal sealed class SaveSignedFileHandler(
                 now - AllowedClockSkew,
                 now + AllowedClockSkew,
                 now,
-                signer.LastName,
-                signer.FirstName,
-                signer.MiddleName,
-                taxNumber,
+                taxNumber.Value,
                 NationalSignaturePriority.Low,
                 data.Count > 1 ? [.. data.Select(static d => (ReadOnlyMemory<byte>)d)] : null));
             if (!verified.IsSuccess)

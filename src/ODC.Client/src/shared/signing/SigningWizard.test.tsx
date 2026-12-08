@@ -275,6 +275,19 @@ describe("SigningWizard", () => {
             expect(screen.getByText("Документ зараз підписує інша особа.")).toBeInTheDocument();
         });
 
+        it("says in the step that an account without a taxpayer number cannot sign, before any key is read", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            const sessions = mockApi("post", "/api/v1/documents/{id}/signing-session", () =>
+                problem(403, "tax_number_required", "У Вашому обліковому записі не вказано РНОКПП, тому підписати не можна."),
+            );
+            renderPage(<Host target={await documentTarget()} />);
+
+            expect(await screen.findByText("У Вашому обліковому записі не вказано РНОКПП, тому підписати не можна.")).toBeInTheDocument();
+            expect(screen.queryByText("Цілісність підтверджено")).not.toBeInTheDocument();
+            expect(sessions).toHaveLength(1);
+            expect(signingCommands()).not.toContain("readKey");
+        });
+
         it("adds the signature to the newest signed version after checking its checksum", async () => {
             mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
             mockApi("get", "/api/v1/documents/{id}/signatures/{signatureId}/file", () => file("order.pdf.p7s", signedText));

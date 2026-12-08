@@ -17,10 +17,10 @@ export function Content() {
                     <Ui>Taxpayer ID</Ui>, <Ui>Email (login)</Ui> (required, unique).
                 </li>
                 <li>
-                    The <Ui>Taxpayer ID</Ui> (RNOKPP, 10 digits; the cabinet checks the last one, the check digit) is optional, but we
-                    recommend entering it: the server then accepts this person's signature only with a key whose certificate carries the
-                    same number, so a namesake with another key cannot sign for them. Without it, the key's owner is matched by the full
-                    name.
+                    The <Ui>Taxpayer ID</Ui> (RNOKPP, 10 digits; the cabinet checks the last one, the check digit) is needed by everyone
+                    who signs: the server accepts a person's signature only with a key whose certificate carries the same number, so a
+                    namesake with another key cannot sign for them. Without it the person cannot sign documents, and the card shows the
+                    mark <Ui>No taxpayer ID</Ui>. One taxpayer ID can be on one account only.
                 </li>
                 <li>
                     Add at least one position (see “<Ref to="admin-users-edit">Personal details and positions</Ref>”) — without a position
