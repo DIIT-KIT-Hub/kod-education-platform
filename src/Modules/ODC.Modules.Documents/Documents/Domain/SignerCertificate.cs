@@ -1,3 +1,5 @@
+using ODC.SharedKernel.Auditing;
+
 namespace ODC.Modules.Documents.Documents.Domain;
 
 /// <summary>
@@ -13,7 +15,7 @@ namespace ODC.Modules.Documents.Documents.Domain;
 public sealed record SignerCertificate(
     string SubjectFullName,
     string? SubjectOrganization,
-    string? SubjectTaxId,
+    [property: AuditMask] string? SubjectTaxId,
     string IssuerName,
     string SerialNumber,
     DateTimeOffset? ValidFrom,

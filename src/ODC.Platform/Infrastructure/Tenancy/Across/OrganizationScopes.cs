@@ -20,6 +20,35 @@ namespace ODC.Platform.Infrastructure.Tenancy.Across;
 public sealed partial class OrganizationScopes(IServiceScopeFactory scopes, OrganizationSchema schema, ILogger<OrganizationScopes> logger)
 {
     /// <summary>
+    /// Runs the server's own work in a scope of its own as the system, even inside a request (the reactions to the
+    /// request's events: their unit of work and their audit are theirs, not the person's): the organization entered
+    /// with <see cref="OrganizationAccess.System"/>, or none for the master database's work.
+    /// </summary>
+    /// <param name="scopes">Creates the scope.</param>
+    /// <param name="organization">The organization, or <see langword="null"/> for the master database's work.</param>
+    /// <param name="work">The work, given the scope's services.</param>
+    /// <returns>A task.</returns>
+    public static async Task RunAsServerAsync(IServiceScopeFactory scopes, Organization? organization, Func<IServiceProvider, Task> work)
+    {
+        ArgumentNullException.ThrowIfNull(scopes);
+        ArgumentNullException.ThrowIfNull(work);
+        await using var scope = scopes.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        if (services.GetService<ICurrentUser>() is CurrentUser current)
+        {
+            // Nobody signed in, whatever request the work was started from.
+            current.Use(new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity()));
+        }
+
+        if (organization is not null)
+        {
+            services.GetRequiredService<OrganizationContext>().Enter(organization, OrganizationAccess.System);
+        }
+
+        await work(services);
+    }
+
+    /// <summary>
     /// Runs work in an organization.
     /// </summary>
     /// <typeparam name="T">The result type.</typeparam>

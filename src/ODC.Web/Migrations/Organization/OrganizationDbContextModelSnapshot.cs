@@ -17,7 +17,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207231159_FormerMembers";
+    public override string LastMigrationId => "20261207234834_AuditTrailArchive";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1358,6 +1358,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("link");
 
                 b.Property<Guid?>("OriginId")
+                    .IsConcurrencyToken()
                     .HasColumnType("uuid")
                     .HasColumnName("origin_id");
 
@@ -1386,10 +1387,6 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ActorId")
                     .HasDatabaseName("ix_notifications_actor_id");
 
-                b.HasIndex("OriginId")
-                    .HasDatabaseName("ix_notifications_origin_id")
-                    .HasFilter("origin_id IS NOT NULL");
-
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_notifications_user_id_unread")
                     .HasFilter("read_at IS NULL");
@@ -1399,6 +1396,11 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("UserId", "EntityId")
                     .HasDatabaseName("ix_notifications_user_id_entity_id");
+
+                b.HasIndex("OriginId", "UserId", "Kind")
+                    .IsUnique()
+                    .HasDatabaseName("ix_notifications_origin_id_user_id_kind")
+                    .HasFilter("origin_id IS NOT NULL");
 
                 b.ToTable("notifications");
             });
@@ -1471,6 +1473,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_outbox_messages");
+
+                b.HasIndex("DeadAt")
+                    .HasDatabaseName("ix_outbox_messages_dead_at")
+                    .HasFilter("dead_at IS NOT NULL");
 
                 b.HasIndex("NextAttemptAt")
                     .HasDatabaseName("ix_outbox_messages_next_attempt_at")

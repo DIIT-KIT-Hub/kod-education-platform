@@ -34,7 +34,7 @@ internal sealed class ResetUserPasswordHandler(ICurrentUser currentUser, IIdenti
         }
 
         await audit.WriteAsync(AuditActions.PasswordReset, currentUser.Id, currentUser.DisplayName, $"Скинуто пароль {user.Value.Email}", cancellationToken);
-        directory.NotifyPasswordReset(user.Value);
+        await directory.NotifyPasswordResetAsync(user.Value, cancellationToken);
         return Result.Success();
     }
 }

@@ -1619,6 +1619,7 @@ msgstr "Журнал"
 
 #: src/features/admin/pages/AdminPage.tsx
 #: src/features/admin/pages/AuditPage.tsx
+#: src/shared/i18n/display.ts
 msgid "Журнал аудиту"
 msgstr "Журнал аудиту"
 
@@ -4577,6 +4578,11 @@ msgstr "Підтвердження входу"
 msgctxt "audit"
 msgid "Підтверджено список довіри"
 msgstr "Підтверджено список довіри"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Архівування журналу аудиту"
+msgstr "Архівування журналу аудиту"
 
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/shared/ui/ConfirmHost.tsx

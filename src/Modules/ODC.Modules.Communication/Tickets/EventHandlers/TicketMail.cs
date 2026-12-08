@@ -21,7 +21,7 @@ namespace ODC.Modules.Communication.Tickets.EventHandlers;
 /// </summary>
 /// <param name="db">The master database (requests, accounts).</param>
 /// <param name="across">Finds who handles requests (in every organization) and the author's home organization.</param>
-/// <param name="outbox">Sends the e-mails in the background.</param>
+/// <param name="outbox">Stores the e-mails for the sender.</param>
 /// <param name="options">The e-mail settings (the address of the cabinet).</param>
 internal sealed class TicketMail(MasterDbContext db, IAcrossOrganizations across, IEmailOutbox outbox, IOptions<EmailOptions> options) : IDomainEventHandler<TicketSubmitted>
 {
@@ -71,9 +71,10 @@ internal sealed class TicketMail(MasterDbContext db, IAcrossOrganizations across
         var description = domainEvent.Description;
         var quote = description.Length > QuoteLength ? description[..QuoteLength].TrimEnd() + "…" : description;
 
+        var messages = new List<EmailMessage>();
         foreach (var recipient in recipients)
         {
-            outbox.Enqueue(EmailLayout.InLanguage(recipient.Language, () => EmailLayout.Render(recipient.Email, recipient.Name, new EmailContent(
+            messages.Add(EmailLayout.InLanguage(recipient.Language, () => EmailLayout.Render(recipient.Email, recipient.Name, new EmailContent(
                 Texts.T("Нове звернення №{0}: {1}", ticket.Number, ticket.Subject),
                 Texts.T("Нове звернення"),
                 ticket.Subject,
@@ -90,6 +91,9 @@ internal sealed class TicketMail(MasterDbContext db, IAcrossOrganizations across
                 url,
                 Texts.T("Ви отримали цей лист, бо опрацьовуєте звернення в КОД. Лист надіслано автоматично, відповідати на нього не потрібно.")))));
         }
+
+        // Stored before the reaction counts as done: a failure is a failed attempt the outbox tries again.
+        await outbox.SendAsync(messages, cancellationToken);
     }
 
     /// <summary>

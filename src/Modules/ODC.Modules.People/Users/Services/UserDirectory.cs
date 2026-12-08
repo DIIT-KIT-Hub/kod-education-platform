@@ -505,14 +505,17 @@ internal sealed class UserDirectory(
     }
 
     /// <summary>
-    /// Sends an account the invitation to activate it (when e-mail is configured).
+    /// Sends accounts the invitation to activate them (when e-mail is configured): stored in the e-mail outbox before
+    /// this returns, so a request that answers has lost none.
     /// </summary>
-    /// <param name="user">The user.</param>
-    public void Invite(User user)
+    /// <param name="users">The users.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task InviteAsync(IReadOnlyCollection<User> users, CancellationToken cancellationToken)
     {
         if (outbox.IsEnabled)
         {
-            outbox.Enqueue(AccountEmails.Invitation(user, emailOptions.Value.SiteUrl));
+            await outbox.SendAsync([.. users.Select(user => AccountEmails.Invitation(user, emailOptions.Value.SiteUrl))], cancellationToken);
         }
     }
 
@@ -520,11 +523,13 @@ internal sealed class UserDirectory(
     /// Tells the owner that the password was reset (when e-mail is configured and the account is active).
     /// </summary>
     /// <param name="user">The user.</param>
-    public void NotifyPasswordReset(User user)
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task NotifyPasswordResetAsync(User user, CancellationToken cancellationToken)
     {
         if (outbox.IsEnabled && user.IsActive)
         {
-            outbox.Enqueue(AccountEmails.PasswordReset(user, emailOptions.Value.SiteUrl));
+            await outbox.SendAsync([AccountEmails.PasswordReset(user, emailOptions.Value.SiteUrl)], cancellationToken);
         }
     }
 

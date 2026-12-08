@@ -62,6 +62,44 @@ public sealed class AcrossOrganizations(
     }
 
     /// <inheritdoc />
+    public async Task<List<Gathered<T>>> ReadForEachAsync<T>(IReadOnlyCollection<Guid> userIds, Func<OrganizationDbContext, IReadOnlyList<Guid>, Task<T>> work, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        ArgumentNullException.ThrowIfNull(work);
+        var people = new Dictionary<Guid, (Organization Organization, List<Guid> People)>();
+        if (context.Current is { } here)
+        {
+            people[here.Id] = (here, [.. userIds.Distinct()]);
+        }
+
+        foreach (var (user, places) in await workplaces.GetWorkplacesOfAsync(userIds, cancellationToken))
+        {
+            foreach (var place in places)
+            {
+                if (!people.TryGetValue(place.Id, out var group))
+                {
+                    group = (place, []);
+                    people[place.Id] = group;
+                }
+
+                if (!group.People.Contains(user))
+                {
+                    group.People.Add(user);
+                }
+            }
+        }
+
+        return await RunInEachOfAsync(
+            [.. people.Values.Select(static g => g.Organization)],
+            services => work(services.GetRequiredService<OrganizationDbContext>(), people[services.GetRequiredService<OrganizationContext>().Require().Id].People),
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<Guid, Organization>> GetHomesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+        => (await workplaces.GetWorkplacesOfAsync(userIds, cancellationToken)).ToDictionary(static p => p.Key, static p => p.Value[0]);
+
+    /// <inheritdoc />
     public async Task RunInEachAsync(Guid userId, Func<OrganizationDbContext, Task> work, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(work);

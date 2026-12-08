@@ -11,22 +11,23 @@ using ODC.Platform.Shared.Email;
 namespace ODC.Platform.Infrastructure.Email;
 
 /// <summary>
-/// Moves the queued e-mails of <see cref="EmailOutbox"/> into the master table <c>email_outbox</c> and sends the due
-/// ones from there over SMTP (MailKit), up to <see cref="BatchSize"/> through one connection. A sent message and one the
+/// Sends the due e-mails of the master table <c>email_outbox</c> (written by <see cref="EmailOutbox"/>; woken by it, else every
+/// few seconds)
+/// over SMTP (MailKit), up to <see cref="BatchSize"/> through one connection. A sent message and one the
 /// server refuses for good (a 5xx answer, a malformed address) are deleted; a failed connection or a temporary refusal
 /// tries the message again later (<see cref="OutboxEmail.Failed"/>: a growing pause, at most
 /// <see cref="OutboxEmail.MaxAttempts"/> times). The rows are claimed for a lease in one statement (<c>FOR UPDATE SKIP
 /// LOCKED</c>), so two instances never send one message at once. Addresses are never logged. With <see cref="EmailOptions.PickupDirectory"/>
 /// the messages are written as <c>.eml</c> files instead (development, tests).
 /// </summary>
-/// <param name="outbox">The outbox.</param>
+/// <param name="queue">The encryption of the messages and the wake signal of the outbox.</param>
 /// <param name="scopes">Creates scopes of the master database.</param>
 /// <param name="options">The e-mail settings.</param>
 /// <param name="environment">The host environment (the pickup folder).</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class SmtpEmailSender(
-    EmailOutbox outbox,
+    EmailQueue queue,
     IServiceScopeFactory scopes,
     IOptions<EmailOptions> options,
     IHostEnvironment environment,
@@ -54,39 +55,9 @@ internal sealed partial class SmtpEmailSender(
     private static readonly TimeSpan Poll = TimeSpan.FromSeconds(15);
 
     /// <summary>
-    /// Wakes the sender when messages reached the table.
-    /// </summary>
-    private readonly SemaphoreSlim _wake = new(0);
-
-    /// <summary>
     /// When the failed messages were last cleared.
     /// </summary>
     private DateTimeOffset _cleared;
-
-    /// <inheritdoc />
-    public override async Task StopAsync(CancellationToken cancellationToken)
-    {
-        await base.StopAsync(cancellationToken);
-
-        // Whatever is still queued goes into the table before the process ends.
-        var rest = new List<EmailMessage>();
-        while (outbox.Reader.TryRead(out var message))
-        {
-            rest.Add(message);
-        }
-
-        if (rest.Count > 0)
-        {
-            await StoreAsync(rest, cancellationToken);
-        }
-    }
-
-    /// <inheritdoc />
-    public override void Dispose()
-    {
-        _wake.Dispose();
-        base.Dispose();
-    }
 
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -96,7 +67,7 @@ internal sealed partial class SmtpEmailSender(
             LogNotConfigured(logger);
         }
 
-        await Task.WhenAll(SaveQueuedAsync(stoppingToken), SendAsync(stoppingToken));
+        await SendAsync(stoppingToken);
     }
 
     /// <summary>
@@ -132,14 +103,6 @@ internal sealed partial class SmtpEmailSender(
     private static partial void LogRefused(ILogger logger, Exception exception);
 
     /// <summary>
-    /// Logs a failure of the table.
-    /// </summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="exception">The failure.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "The e-mail outbox table failed; the messages wait in memory and are tried again")]
-    private static partial void LogStoreFailed(ILogger logger, Exception exception);
-
-    /// <summary>
     /// Logs a failed round of sending.
     /// </summary>
     /// <param name="logger">The logger.</param>
@@ -167,52 +130,6 @@ internal sealed partial class SmtpEmailSender(
     }
 
     /// <summary>
-    /// Moves the queued messages into the table as they come.
-    /// </summary>
-    /// <param name="stoppingToken">Stops the loop.</param>
-    /// <returns>A task.</returns>
-    private async Task SaveQueuedAsync(CancellationToken stoppingToken)
-    {
-        var reader = outbox.Reader;
-        while (await reader.WaitToReadAsync(stoppingToken))
-        {
-            var batch = new List<EmailMessage>();
-            while (batch.Count < 500 && reader.TryRead(out var message))
-            {
-                batch.Add(message);
-            }
-
-            try
-            {
-                // Not cancelled by the stop: a batch taken from the queue is stored or put back.
-                await StoreAsync(batch, CancellationToken.None);
-                _wake.Release();
-            }
-            catch (Exception exception) when (exception is not OutOfMemoryException)
-            {
-                LogStoreFailed(logger, exception);
-                outbox.Requeue(batch);
-                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Writes messages into the table.
-    /// </summary>
-    /// <param name="messages">The messages.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A task.</returns>
-    private async Task StoreAsync(List<EmailMessage> messages, CancellationToken cancellationToken)
-    {
-        await using var scope = scopes.CreateAsyncScope();
-        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
-        var now = time.GetUtcNow();
-        master.OutboxEmails.AddRange(messages.Select(m => new OutboxEmail(outbox.Seal(m), now)));
-        await master.SaveChangesAsync(cancellationToken);
-    }
-
-    /// <summary>
     /// Sends the due messages whenever new ones arrive or the poll interval passes.
     /// </summary>
     /// <param name="stoppingToken">Stops the loop.</param>
@@ -223,7 +140,7 @@ internal sealed partial class SmtpEmailSender(
         {
             try
             {
-                await _wake.WaitAsync(Poll, stoppingToken);
+                await queue.WaitAsync(Poll, stoppingToken);
             }
             catch (OperationCanceledException)
             {
@@ -304,7 +221,7 @@ internal sealed partial class SmtpEmailSender(
         {
             try
             {
-                messages.Add((row, outbox.Open(row.Payload)));
+                messages.Add((row, queue.Open(row.Payload)));
             }
             catch (Exception exception) when (exception is CryptographicException or InvalidDataException or System.Text.Json.JsonException)
             {

@@ -1,9 +1,12 @@
+using ODC.SharedKernel.Auditing;
+
 namespace ODC.Modules.Communication.Chats.Domain;
 
 /// <summary>
 /// A message a member deleted only for themselves: the others still see it, the member gets an empty placeholder that
 /// keeps the numbering of the conversation without gaps.
 /// </summary>
+[AuditBrief]
 public sealed class HiddenChatMessage
 {
     /// <summary>

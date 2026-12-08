@@ -93,6 +93,32 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         }
 
         Assert.True(await master.AuditEntries.AnyAsync(static e => e.Details == "Незмінний запис", TestContext.Current.CancellationToken));
+
+        // Only the operator's archive removes old entries of an organization's trail: as its owner, into a file of the
+        // organization's key, leaving an entry of its own; the newer entries stay.
+        var cut = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(-30), TimeSpan.Zero);
+        await using (var owner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(databases.OwnerConnectionStringOf(fund)) { Pooling = false }.ConnectionString))
+        {
+            await owner.OpenAsync(TestContext.Current.CancellationToken);
+            await using var old = new NpgsqlCommand("INSERT INTO audit_entries (id, occurred_at, action, details) VALUES (gen_random_uuid(), now() - interval '1 year', 'users.created', 'Давній запис')", owner);
+            await old.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+            await using var remove = new NpgsqlCommand("DELETE FROM audit_entries WHERE details = 'Давній запис'", owner);
+            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => remove.ExecuteNonQueryAsync(TestContext.Current.CancellationToken))).SqlState);
+        }
+
+        var before = await ScalarAsync<long>(own, "SELECT count(*) FROM audit_entries");
+        var archives = app.Services.GetRequiredService<AuditArchives>();
+        var archive = await archives.ArchiveAsync(fund, cut, TestContext.Current.CancellationToken);
+        Assert.Equal(1, archive.Count);
+        var lines = new List<string>();
+        await foreach (var line in archives.ReadAsync(fund, archive.File!, TestContext.Current.CancellationToken))
+        {
+            lines.Add(line);
+        }
+
+        Assert.Contains("Давній запис", Assert.Single(lines), StringComparison.Ordinal);
+        Assert.Equal(before, await ScalarAsync<long>(own, "SELECT count(*) FROM audit_entries"));
+        Assert.Equal(1, await ScalarAsync<long>(own, $"SELECT count(*) FROM audit_entries WHERE action = '{AuditActions.AuditArchived}'"));
     }
 
     [Fact]
@@ -237,12 +263,12 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         var file = details[(details.LastIndexOf(' ') + 1)..];
         using var output = new StringWriter();
         using var error = new StringWriter();
-        Assert.Equal(0, await ODC.Web.Hosting.OperatorCommands.RunAsync(app.Services, ["audit-archive", file], output, error, TestContext.Current.CancellationToken));
+        Assert.Equal(0, await ODC.Web.Hosting.OperatorCommands.RunAsync(app.Services, ["audit-archive", "show", AuditArchives.PlatformTrail, file], output, error, TestContext.Current.CancellationToken));
         var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
         Assert.Contains(lines, static l => l.Contains("\"action\":\"structure.changed\"", StringComparison.Ordinal));
         Assert.All(lines, static l => JsonDocument.Parse(l).Dispose());
-        Assert.Equal(1, await ODC.Web.Hosting.OperatorCommands.RunAsync(app.Services, ["audit-archive", "missing.jsonl.odc"], output, error, TestContext.Current.CancellationToken));
-        var archive = app.Services.CreateScope().ServiceProvider.GetRequiredService<AuditTrailArchive>();
+        Assert.Equal(1, await ODC.Web.Hosting.OperatorCommands.RunAsync(app.Services, ["audit-archive", "show", AuditArchives.PlatformTrail, "missing.jsonl.odc"], output, error, TestContext.Current.CancellationToken));
+        var archive = app.Services.GetRequiredService<AuditArchives>();
         Assert.DoesNotContain("structure.changed", Encoding.UTF8.GetString(await File.ReadAllBytesAsync(Path.Combine(archive.Folder, file), TestContext.Current.CancellationToken)), StringComparison.Ordinal);
         await using var connection = new NpgsqlConnection(app.AdministrationConnectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);

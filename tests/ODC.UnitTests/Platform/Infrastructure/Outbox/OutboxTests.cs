@@ -5,10 +5,13 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Contracts.Events;
+using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Identity;
@@ -28,6 +31,11 @@ namespace ODC.UnitTests.Platform.Infrastructure.Outbox;
 /// <param name="database">The throwaway databases.</param>
 public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<PostgresDatabase>, IDisposable
 {
+    /// <summary>
+    /// The reactions of this file to <see cref="LeftOrganization"/>.
+    /// </summary>
+    private const int Handlers = 7;
+
     /// <summary>
     /// The clock of the outbox.
     /// </summary>
@@ -54,18 +62,28 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
     private ServiceProvider Provider => _provider ??= new ServiceCollection()
         .AddLogging()
         .AddSingleton<TimeProvider>(_time)
-        .AddSingleton<ICurrentUser, Anonymous>()
+        .AddSingleton<ICurrentUser, SomeoneSignedIn>()
         .AddSingleton<Journal>()
+        .AddSingleton<OutboxSchedule>()
         .AddScoped<OrganizationContext>()
         .AddScoped<OutboxLedger>()
         .AddScoped<OutboxInterceptor>()
         .AddScoped<OutboxDelivery>()
         .AddScoped<DeliveredMessage>()
+        .AddScoped<PendingAudit>()
+        .AddScoped<PendingAuditInterceptor>()
         .AddScoped<IIntegrationEventOutbox>(static provider => provider.GetRequiredService<OutboxDelivery>())
-        .AddScoped(provider => new MasterDbContext(new DbContextOptionsBuilder<MasterDbContext>(database.MasterOptions).AddInterceptors(provider.GetRequiredService<OutboxInterceptor>()).Options))
+        .AddScoped(provider => new MasterDbContext(new DbContextOptionsBuilder<MasterDbContext>(database.MasterOptions)
+            .AddInterceptors(provider.GetRequiredService<PendingAuditInterceptor>(), provider.GetRequiredService<OutboxInterceptor>())
+            .Options))
         .AddScoped<IDomainEventSource>(static provider => provider.GetRequiredService<MasterDbContext>())
         .AddMessaging(typeof(OutboxTests).Assembly)
         .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+
+    /// <summary>
+    /// Gets the schedule of the dispatcher.
+    /// </summary>
+    private OutboxSchedule Schedule => Provider.GetRequiredService<OutboxSchedule>();
 
     public void Dispose() => _provider?.Dispose();
 
@@ -83,7 +101,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         Assert.Contains(person.ToString(), message.Payload, StringComparison.Ordinal);
         Assert.Equal(_time.GetUtcNow(), message.ProcessedAt);
         Assert.Equal(0, message.Attempts);
-        Assert.Equal(4, await InboxAsync(message.Id));
+        Assert.Equal(Handlers, await InboxAsync(message.Id));
 
         // A later round finds nothing due: the message is processed.
         Assert.Equal(0, (await RoundAsync()).Processed);
@@ -138,7 +156,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         Assert.Null(failed.ProcessedAt);
         Assert.Equal(1, failed.Attempts);
         Assert.Contains("The reaction broke.", failed.Error, StringComparison.Ordinal);
-        Assert.Equal(3, await InboxAsync(failed.Id));
+        Assert.Equal(Handlers - 1, await InboxAsync(failed.Id));
 
         // Not due yet (five seconds after the first failure).
         Assert.Equal(0, (await RoundAsync()).Processed);
@@ -152,7 +170,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         var processed = Assert.Single(await MessagesAsync());
         Assert.NotNull(processed.ProcessedAt);
         Assert.Null(processed.Error);
-        Assert.Equal(4, await InboxAsync(processed.Id));
+        Assert.Equal(Handlers, await InboxAsync(processed.Id));
     }
 
     [Fact]
@@ -289,7 +307,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         _time.Advance(TimeSpan.FromDays(7) - TimeSpan.FromMinutes(1));
         await RoundAsync();
         var message = Assert.Single(await MessagesAsync());
-        Assert.Equal(4, await InboxAsync(message.Id));
+        Assert.Equal(Handlers, await InboxAsync(message.Id));
 
         _time.Advance(TimeSpan.FromMinutes(2));
         await RoundAsync();
@@ -312,11 +330,165 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         await other.Database.OpenConnectionAsync(Token);
         Assert.True(await other.Database.SqlQuery<bool>($"SELECT pg_try_advisory_lock({OutboxDispatcher.LockKey}) AS \"Value\"").SingleAsync(Token));
 
-        Assert.Equal(default, await RoundAsync());
+        var skipped = await RoundAsync();
+        Assert.Equal((0, 1L), (skipped.Processed, skipped.Pending));
         Assert.Empty(Log.Entries);
 
+        // The visit is planned again in a moment.
+        Assert.Equal(_time.GetUtcNow() + OutboxDispatcher.Period, Schedule.ExpectedAt(OutboxSchedule.Master));
+
         await other.Database.ExecuteSqlAsync($"SELECT pg_advisory_unlock({OutboxDispatcher.LockKey})", Token);
+        Assert.Equal(1, (await RoundAsync(sweep: false)).Processed);
+    }
+
+    [Fact]
+    public async Task A_sweep_of_a_database_with_nothing_due_reads_it_once_without_its_lock_and_plans_the_visit()
+    {
+        database.Reset();
+        await using (var setup = new MasterDbContext(database.MasterOptions))
+        {
+            setup.Add(IntegrationEvents.ToMessage(new LeftOrganization(Guid.NewGuid()), _time.GetUtcNow()));
+            await setup.SaveChangesAsync(Token);
+        }
+
+        // Another server holds the lock: a sweep that finds nothing due never asks for it.
+        await using var other = new MasterDbContext(database.MasterOptions);
+        await other.Database.OpenConnectionAsync(Token);
+        Assert.True(await other.Database.SqlQuery<bool>($"SELECT pg_try_advisory_lock({OutboxDispatcher.LockKey}) AS \"Value\"").SingleAsync(Token));
+
+        Assert.Equal(new OutboxDispatcher.RoundCounts(0, 1, 0), await RoundAsync());
+        Assert.Equal(_time.GetUtcNow() + OutboxMessage.Grace, Schedule.ExpectedAt(OutboxSchedule.Master));
+        Assert.False(Schedule.TakeDue(OutboxSchedule.Master, _time.GetUtcNow()));
+        Assert.True(Schedule.TakeDue(OutboxSchedule.Master, _time.GetUtcNow() + OutboxMessage.Grace));
+        Assert.Null(Schedule.ExpectedAt(OutboxSchedule.Master));
+        await other.Database.ExecuteSqlAsync($"SELECT pg_advisory_unlock({OutboxDispatcher.LockKey})", Token);
+    }
+
+    [Fact]
+    public async Task A_request_and_a_failed_delivery_tell_the_dispatcher_when_to_look()
+    {
+        database.Reset();
+        Log.FlakyFailures = 1;
+
+        await SendAsync(new Leave(Guid.NewGuid()));
+
+        // Written now (due for the dispatcher after the grace), failed now (due again after five seconds): the earlier.
+        var failed = Assert.Single(await MessagesAsync());
+        Assert.Equal(failed.NextAttemptAt, Schedule.ExpectedAt(OutboxSchedule.Master));
+        Assert.Equal(_time.GetUtcNow() + TimeSpan.FromSeconds(5), failed.NextAttemptAt);
+    }
+
+    [Fact]
+    public async Task A_message_added_to_a_save_directly_tells_the_dispatcher_too()
+    {
+        database.Reset();
+        await using var scope = Provider.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var message = IntegrationEvents.ToMessage(new LeftOrganization(Guid.NewGuid()), _time.GetUtcNow() - OutboxMessage.Grace);
+        master.Add(message);
+        await master.SaveChangesAsync(Token);
+
+        // Due at once: the next visit takes it, no sweep needed.
+        Assert.Equal(message.NextAttemptAt, Schedule.ExpectedAt(OutboxSchedule.Master));
+        Assert.Equal(1, (await RoundAsync(sweep: false)).Processed);
+    }
+
+    [Fact]
+    public async Task A_reaction_that_wipes_its_unit_of_work_and_keeps_failing_is_counted_paused_and_given_up_while_newer_messages_go_through()
+    {
+        database.Reset();
+        var stuck = Guid.NewGuid();
+        Log.WipeFor = stuck;
+
+        await SendAsync(new Leave(stuck));
+        var first = Assert.Single(await MessagesAsync());
+        Assert.Equal(1, first.Attempts);
+        Assert.Contains("The reaction wiped its work.", first.Error, StringComparison.Ordinal);
+        Assert.Equal(Handlers - 1, await InboxAsync(first.Id));
+
+        // Every later round counts an attempt with its pause; a newer message is delivered meanwhile.
+        var later = Guid.NewGuid();
+        await SendAsync(new Leave(later));
+        var round = default(OutboxDispatcher.RoundCounts);
+        for (var attempt = 2; attempt <= OutboxMessage.MaxAttempts; attempt++)
+        {
+            _time.Advance(TimeSpan.FromHours(1));
+            round = await RoundAsync();
+            Assert.Equal(attempt, (await MessagesAsync()).Single(m => m.Id == first.Id).Attempts);
+        }
+
+        var dead = (await MessagesAsync()).Single(m => m.Id == first.Id);
+        Assert.NotNull(dead.DeadAt);
+        Assert.NotNull((await MessagesAsync()).Single(m => m.Id != first.Id).ProcessedAt);
+        Assert.Equal((0L, 1L), (round.Pending, round.Dead));
+        Assert.Contains($"recorded {later}", Log.Entries);
+
+        // What the failing reaction wrote before it wiped its unit of work never reached the database.
+        await using var check = new MasterDbContext(database.MasterOptions);
+        Assert.Empty(await check.UnitTypes.Where(t => t.Name == stuck.ToString()).ToListAsync(Token));
+    }
+
+    [Fact]
+    public async Task A_delivery_stopped_by_the_server_stopping_is_no_failed_attempt()
+    {
+        database.Reset();
+        var person = Guid.NewGuid();
+        await using (var setup = new MasterDbContext(database.MasterOptions))
+        {
+            setup.Add(IntegrationEvents.ToMessage(new LeftOrganization(person), _time.GetUtcNow() - OutboxMessage.Grace));
+            await setup.SaveChangesAsync(Token);
+        }
+
+        Log.HangFor = person;
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        stopping.CancelAfter(TimeSpan.FromSeconds(2));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RoundAsync(token: stopping.Token));
+
+        var message = Assert.Single(await MessagesAsync());
+        Assert.Equal((0, null), (message.Attempts, message.Error));
+        Assert.Null(message.ProcessedAt);
+
+        // The reactions that had it before the stop keep their inbox rows; the next round runs only the rest.
+        var before = await InboxAsync(message.Id);
+        Assert.InRange(before, 0, Handlers - 1);
+        Log.HangFor = null;
         Assert.Equal(1, (await RoundAsync()).Processed);
+        Assert.Equal(Handlers, await InboxAsync(message.Id));
+    }
+
+    [Fact]
+    public async Task A_reaction_is_audited_as_the_system_naming_the_event_and_the_reaction()
+    {
+        database.Reset();
+        var person = Guid.NewGuid();
+        Log.WriteFor = person;
+
+        await SendAsync(new Leave(person));
+
+        await using var check = new MasterDbContext(database.MasterOptions);
+        var entry = Assert.Single(await check.AuditEntries.ToListAsync(Token));
+        Assert.Equal(AuditActions.DataChanged, entry.Action);
+        Assert.Null(entry.UserId);
+        Assert.Null(entry.UserName);
+        Assert.Null(entry.IpAddress);
+        Assert.Equal("people.left-organization → Writer", entry.Details);
+        Assert.Equal(nameof(UnitType), entry.EntityType);
+        var type = await check.UnitTypes.SingleAsync(t => t.Name == person.ToString(), Token);
+        Assert.Equal(type.Id.ToString(), entry.EntityId);
+    }
+
+    [Fact]
+    public async Task Admissions_go_before_the_other_events_of_their_change()
+    {
+        database.Reset();
+        var person = Guid.NewGuid();
+        var admitted = new GuestsAdmitted(Guid.NewGuid(), [person]);
+
+        var ordered = IntegrationEventOrder.Sort<IIntegrationEvent>([new LeftOrganization(person), admitted, new LeftOrganization(Guid.NewGuid())]);
+
+        Assert.Same(admitted, ordered[0]);
+        Assert.IsType<LeftOrganization>(ordered[1]);
+        Assert.Equal(person, ((LeftOrganization)ordered[1]).UserId);
     }
 
     [Fact]
@@ -375,12 +547,14 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
     /// <summary>
     /// Runs one dispatcher round over the master database in a scope of its own.
     /// </summary>
+    /// <param name="sweep">Whether the round is a sweep (reads the counts first).</param>
+    /// <param name="token">The cancellation token (the test's by default).</param>
     /// <returns>The counts of the round.</returns>
-    private async Task<OutboxDispatcher.RoundCounts> RoundAsync()
+    private async Task<OutboxDispatcher.RoundCounts> RoundAsync(bool sweep = true, CancellationToken? token = null)
     {
         await using var scope = Provider.CreateAsyncScope();
-        var dispatcher = new OutboxDispatcher(Provider.GetRequiredService<IServiceScopeFactory>(), null!, null!, null!, new OutboxStatus(), _time, NullLogger<OutboxDispatcher>.Instance);
-        return await dispatcher.DispatchRoundAsync(scope.ServiceProvider, scope.ServiceProvider.GetRequiredService<MasterDbContext>(), Token);
+        var dispatcher = new OutboxDispatcher(Provider.GetRequiredService<IServiceScopeFactory>(), null!, null!, null!, new OutboxStatus(), Schedule, _time, NullLogger<OutboxDispatcher>.Instance);
+        return await dispatcher.DispatchRoundAsync(scope.ServiceProvider, scope.ServiceProvider.GetRequiredService<MasterDbContext>(), null, sweep, token ?? Token);
     }
 
     /// <summary>
@@ -443,6 +617,21 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         /// Gets or sets a value indicating whether <see cref="Watcher"/> records the message being delivered.
         /// </summary>
         public bool WatchDelivery { get; set; }
+
+        /// <summary>
+        /// Gets or sets the person whose departure <see cref="Wiper"/> fails on, after wiping its unit of work.
+        /// </summary>
+        public Guid? WipeFor { get; set; }
+
+        /// <summary>
+        /// Gets or sets the person whose departure <see cref="Hanger"/> waits on until the delivery is cancelled.
+        /// </summary>
+        public Guid? HangFor { get; set; }
+
+        /// <summary>
+        /// Gets or sets the person whose departure <see cref="Writer"/> records as a unit type in the master database.
+        /// </summary>
+        public Guid? WriteFor { get; set; }
     }
 
     /// <summary>
@@ -562,21 +751,76 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
     }
 
     /// <summary>
-    /// Nobody is signed in (the request needs no permission).
+    /// A reaction that writes into its unit of work, wipes it (like a slice retrying a race) and fails, for one person.
     /// </summary>
-    private sealed class Anonymous : ICurrentUser
+    /// <param name="journal">The journal.</param>
+    /// <param name="db">The master database of the reaction's scope.</param>
+    internal sealed class Wiper(Journal journal, MasterDbContext db) : IDomainEventHandler<LeftOrganization>
     {
         /// <inheritdoc />
-        public bool IsAuthenticated => false;
+        public Task HandleAsync(LeftOrganization domainEvent, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(domainEvent);
+            if (journal.WipeFor != domainEvent.UserId)
+            {
+                return Task.CompletedTask;
+            }
+
+            db.UnitTypes.Add(new UnitType($"w{Guid.NewGuid():N}"[..20], domainEvent.UserId.ToString(), isOrganization: false));
+            db.DiscardChanges();
+            throw new InvalidOperationException("The reaction wiped its work.");
+        }
+    }
+
+    /// <summary>
+    /// A reaction that waits for one person until its delivery is cancelled (the server stops).
+    /// </summary>
+    /// <param name="journal">The journal.</param>
+    internal sealed class Hanger(Journal journal) : IDomainEventHandler<LeftOrganization>
+    {
+        /// <inheritdoc />
+        public Task HandleAsync(LeftOrganization domainEvent, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(domainEvent);
+            return journal.HangFor == domainEvent.UserId ? Task.Delay(Timeout.Infinite, cancellationToken) : Task.CompletedTask;
+        }
+    }
+
+    /// <summary>
+    /// A reaction that saves a unit type named after one person (a change of data the audit records).
+    /// </summary>
+    /// <param name="journal">The journal.</param>
+    /// <param name="db">The master database of the reaction's scope.</param>
+    internal sealed class Writer(Journal journal, MasterDbContext db) : IDomainEventHandler<LeftOrganization>
+    {
+        /// <inheritdoc />
+        public async Task HandleAsync(LeftOrganization domainEvent, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(domainEvent);
+            if (journal.WriteFor == domainEvent.UserId)
+            {
+                db.UnitTypes.Add(new UnitType($"r{Guid.NewGuid():N}"[..20], domainEvent.UserId.ToString(), isOrganization: false));
+                await db.SaveChangesAsync(cancellationToken);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A person signed in who sent the request (the reactions act as the system all the same).
+    /// </summary>
+    private sealed class SomeoneSignedIn : ICurrentUser
+    {
+        /// <inheritdoc />
+        public bool IsAuthenticated => true;
 
         /// <inheritdoc />
-        public Guid? Id => null;
+        public Guid? Id { get; } = Guid.NewGuid();
 
         /// <inheritdoc />
-        public string? DisplayName => null;
+        public string? DisplayName => "Хтось";
 
         /// <inheritdoc />
-        public string? IpAddress => null;
+        public string? IpAddress => "192.0.2.1";
 
         /// <inheritdoc />
         public IReadOnlySet<string> Permissions { get; } = new HashSet<string>();

@@ -26,7 +26,9 @@ Worker; the server verifies every signature it stores.
 | One organization's data (people, documents, chats, audit trail) | must never be seen or changed from another organization |
 | Permissions and positions | privilege escalation |
 | Secrets: Data Protection keys, the JWT signing key, organization database passwords, file keys, SMTP | each opens the assets above |
-| Audit trails | accountability; must not be altered by the application role, and must outlive a deleted organization (exported, encrypted, before its database is dropped) |
+| Audit trails | accountability; must not be altered by the application role, and must outlive a deleted organization (kept with the platform's key before its database is dropped) |
+| Audit archives (`BackupRoot/audit`) | the entries an operator archived out of a trail: encrypted with the trail's key like backups, the only copy of those entries (a deleted organization's whole trail is the platform's) |
+| The e-mail queue (`email_outbox`) | activation codes and invitations, encrypted with Data Protection; a lost row is a lost e-mail |
 | Availability of each organization | one organization's failure must not stop the others |
 
 ## Actors
@@ -129,7 +131,10 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 | A reaction runs in the wrong organization or as the wrong person | the dispatcher delivers an organization's messages in a scope of that organization; handlers get only what the event carries (no current user, no HTTP context) | `OutboxTests` (`Reactions_to_integration_events_depend_on_nothing_of_the_request`), `OutboxDeliveryTests` |
 | A poisoned or unknown message blocks delivery or is silently dropped | a failing message waits with growing pauses and is dead after 10 attempts (logged, `/health/ready` degraded); an unknown name counts as a failed attempt | `OutboxTests` |
 | Event payloads expose personal data | payloads carry identifiers and short facts, stay in the database of their organization (encrypted backups as any data), processed rows are deleted after 7 days and dead ones after 30 | `OutboxDispatcher` cleanup, `OutboxTests` |
-| Two servers deliver the same message at once | a PostgreSQL advisory lock per database for the dispatcher; the inbox makes a double delivery harmless | `OutboxTests` (another server's lock) |
+| Two servers deliver the same message at once | a PostgreSQL advisory lock per database for the dispatcher; the inbox makes a double delivery harmless; a unique index `(origin_id, user_id, kind)` keeps one notification per message and recipient even when two deliveries race | `OutboxTests` (another server's lock), `NotificationTests` |
+| A failing reaction corrupts the delivery of others (a cleared change tracker, a failed save) | every handler runs in a scope of its own; the bookkeeping lives in a context of its own, saved per message | `OutboxTests` |
+| Someone who left an organization keeps hearing of its documents and chats | the recipients of a notification about an organization are its members and admitted guests at the moment of delivery, live messages included | `NotificationTests` |
+| A reaction's changes escape the audit | every save of a reaction is audited as the system, naming the event | `OutboxTests`, `AuditChangesTests` |
 
 ### Files, images and input
 
@@ -148,6 +153,8 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 | Development settings in production | settings validated at start (https site address, no demo data, no `.local` administrator, Data Protection certificate) | `SettingsValidationTests`, `ProductionTests` |
 | Backups leaking data | `pg_dump` encrypted with the organization's key, files already encrypted, restore only into a suspended organization after a full check | `OrganizationDatabaseTests` |
 | Personal data in logs | no e-mail addresses in logs; audit details without document contents; the request log keeps no text of a request (`RequestValues`) | review rule (`CLAUDE.md`), `RequestLoggingTests` |
+| The audit trail is erased or rewritten (a bug, a compromised application role) | the trigger `audit_entries_append_only` in the master and every organization refuses updates, truncation and deletions, except deleting entries older than the moment of an `audit.archived` entry of the same transaction — which only the operator's `audit-archive` writes after the encrypted export was read back and compared; the application role has no `UPDATE`/`DELETE` on an organization's trail at all | `AuditArchiveTests`, `OrganizationLifecycleTests` |
+| An e-mail is lost in a restart | the message is stored in `email_outbox` before the request answers (in the same save as the change where there is one); memory only wakes the sender | `EmailTests` |
 | Secrets in the audit trail's record of changes | the entities before and after are readable by `audit.view`: secrets are left out or masked (`[AuditIgnore]`, `[AuditMask]`, Identity's hash and stamp, the tables of tokens and keys) | `AuditChangesTests` |
 | Vulnerable dependencies | CI lists vulnerable NuGet packages, `pnpm audit --prod`, CodeQL gate, Dependabot with a cooldown | `.github/workflows/ci.yml` |
 

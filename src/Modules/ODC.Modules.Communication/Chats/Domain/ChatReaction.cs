@@ -1,10 +1,12 @@
 using ODC.Platform.Shared.Domain.Reactions;
+using ODC.SharedKernel.Auditing;
 
 namespace ODC.Modules.Communication.Chats.Domain;
 
 /// <summary>
 /// The emotion a member shows on a message (one per member and message, the same set as under news).
 /// </summary>
+[AuditBrief]
 public sealed class ChatReaction
 {
     /// <summary>

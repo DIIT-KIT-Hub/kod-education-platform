@@ -102,7 +102,7 @@ internal sealed class UpdateProfileHandler(
 
         if (saved.IsSuccess && emailChanged && previous is not null && outbox.IsEnabled)
         {
-            outbox.Enqueue(AccountEmails.EmailChanged(user, previous, emailOptions.Value.SiteUrl));
+            await outbox.SendAsync([AccountEmails.EmailChanged(user, previous, emailOptions.Value.SiteUrl)], cancellationToken);
         }
 
         return saved;

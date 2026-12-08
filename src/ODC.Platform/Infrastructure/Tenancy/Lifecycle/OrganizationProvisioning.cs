@@ -48,7 +48,7 @@ namespace ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 /// <param name="currentUser">Who asks for a new organization.</param>
 /// <param name="queue">Wakes the background work of creations.</param>
 /// <param name="audit">Records a creation that failed and the export of a deleted organization's trail.</param>
-/// <param name="archive">Keeps the audit trail of a deleted organization.</param>
+/// <param name="archives">Keeps the audit trail of a deleted organization.</param>
 /// <param name="logger">The logger.</param>
 /// <param name="timeProvider">The clock.</param>
 public sealed partial class OrganizationProvisioning(
@@ -69,7 +69,7 @@ public sealed partial class OrganizationProvisioning(
     ICurrentUser currentUser,
     OrganizationCreationQueue queue,
     IAuditLogger audit,
-    AuditTrailArchive archive,
+    AuditArchives archives,
     ILogger<OrganizationProvisioning> logger,
     TimeProvider timeProvider) : IOrganizationProvisioning
 {
@@ -319,7 +319,7 @@ public sealed partial class OrganizationProvisioning(
 
     /// <summary>
     /// Deletes a suspended organization for good: its database, roles, files and key, its memberships, participations,
-    /// news in the index and news images. Its audit trail is kept by the platform (<see cref="AuditTrailArchive"/>);
+    /// news in the index and news images. Its audit trail is kept by the platform (<see cref="AuditArchives.KeepTrailOfAsync"/>);
     /// backups made before stay with the operator.
     /// </summary>
     /// <param name="id">The organization.</param>
@@ -352,8 +352,11 @@ public sealed partial class OrganizationProvisioning(
         ArgumentNullException.ThrowIfNull(organization);
         if (organization.State == OrganizationState.Deleting && await admin.DatabaseExistsAsync(organization, cancellationToken))
         {
-            var (file, entries) = await archive.ExportAsync(organization, cancellationToken);
-            audit.Add(AuditActions.OrganizationTrailExported, nameof(Organization), organization.Id.ToString(), $"Журнал аудиту організації {organization.Code} ({entries} записів) збережено перед видаленням бази: {file}", AuditTrail.Platform);
+            var kept = await archives.KeepTrailOfAsync(organization, cancellationToken);
+            var details = kept.File is { } file
+                ? $"Журнал аудиту організації {organization.Code} ({kept.Count} записів, SHA-256 {kept.Sha256}) збережено перед видаленням бази: {Path.GetFileName(file)}"
+                : $"Журнал аудиту організації {organization.Code} порожній: зберігати нічого";
+            audit.Add(AuditActions.OrganizationTrailExported, nameof(Organization), organization.Id.ToString(), details, AuditTrail.Platform);
             await master.SaveChangesAsync(cancellationToken);
         }
 

@@ -1,3 +1,5 @@
+using ODC.SharedKernel.Auditing;
+
 namespace ODC.Modules.Communication.News.Domain;
 
 /// <summary>
@@ -6,6 +8,7 @@ namespace ODC.Modules.Communication.News.Domain;
 /// <param name="articleId">The article.</param>
 /// <param name="userId">The reader.</param>
 /// <param name="viewedAt">The moment of the first view.</param>
+[AuditBrief]
 public sealed class NewsView(Guid articleId, Guid userId, DateTimeOffset viewedAt)
 {
     /// <summary>

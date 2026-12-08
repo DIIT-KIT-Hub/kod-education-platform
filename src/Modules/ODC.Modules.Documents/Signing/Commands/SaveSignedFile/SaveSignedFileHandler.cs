@@ -165,7 +165,7 @@ internal sealed class SaveSignedFileHandler(
                 db.SignedFiles.Add(file);
                 db.SignedFileReservations.Remove(reservation);
                 var parameters = level is null ? request.Format.ToString() : $"{request.Format} {level}";
-                audit.Add(AuditActions.FilesSigned, nameof(SignedFile), file.Id.ToString(), $"{file.Title}: {parameters}, {check.Check}");
+                audit.Add(AuditActions.FilesSigned, nameof(SignedFile), file.Id.ToString(), $"Файлів: {file.FileCount}; {parameters}, {check.Check}");
                 await db.SaveChangesAsync(cancellationToken);
                 return file.Id;
             });

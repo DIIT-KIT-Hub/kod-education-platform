@@ -7,6 +7,7 @@ namespace ODC.Modules.Communication.Chats.Domain;
 /// <summary>
 /// A file or a photo of a chat message, kept in the private storage and served only to the members of the chat.
 /// </summary>
+[AuditBrief]
 public sealed class ChatAttachment : Entity
 {
     /// <summary>

@@ -1,5 +1,6 @@
 using ODC.Modules.Communication.Contracts.Events;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 
@@ -98,6 +99,7 @@ public sealed class NewsComment : AuditableEntity
     /// <summary>
     /// Gets the plain text (empty once deleted).
     /// </summary>
+    [AuditMask]
     public string Body { get; private set; }
 
     /// <summary>

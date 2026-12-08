@@ -83,7 +83,8 @@ before 2026-12-07 cannot be migrated: drop the master and every `<master>_org*` 
 
 Operator commands (the app with its usual settings does the work and stops; `docs/ORGANIZATION-DATABASES.md`):
 `dotnet run --project src/ODC.Web -c Lead -- migrate` | `backup CODE|--all` | `restore CODE FOLDER` |
-`rotate-passwords CODE|--all` | `trust-list [approve TAG]` | `audit-archive FILE` (`Hosting/OperatorCommands`).
+`rotate-passwords CODE|--all` | `trust-list [approve TAG]` | `audit-archive CODE|platform|--all YYYY-MM-DD` |
+`audit-archive show CODE|platform FILE` (`Hosting/OperatorCommands`).
 
 **CI** (`.github/workflows/ci.yml`, on pushes to `develop`, pull requests and by hand): the server job builds in
 Release (locked restores), checks that both models match their migrations (`dotnet ef migrations
@@ -151,12 +152,19 @@ tests/ODC.IntegrationTests  The real host over HTTP (WebApplicationFactory) on a
   `OrganizationDbContext`; a module reads its own entities with `Set<T>()`). Events other modules react to are integration
   events (`IIntegrationEvent` + a stable `[IntegrationEvent("module.event")]` name): the **transactional outbox**
   (`Infrastructure/Outbox`) writes them into `outbox_messages` of the database being saved, in the same save, the
-  request delivers them right after it succeeded, and `OutboxDispatcher` (every 5 s, every ready organization in its
-  own scope, an advisory lock per database) delivers what is left after a minute, with growing pauses, dead after 10
-  failures (the health check turns degraded). `inbox_messages` remembers which handler had which message, so a retry
-  runs only the others. Their handlers get only what the event carries (no current user) and must bear a second
-  delivery: one that writes into another database keys what it writes by the message (`DeliveredMessage.Id`, scoped;
-  notifications keep it as `OriginId` and a second delivery notifies nobody twice). Reading a payload or creating a
+  request delivers them right after it succeeded (`OutboxDelivery`: every handler in a scope of its own as the
+  system with the message's organization entered — `OrganizationScopes.RunAsServerAsync` —, the bookkeeping in a context
+  of its own saved per message, so a handler that fails or clears its change tracker spoils nothing else; a
+  cancellation is no failed attempt), and `OutboxDispatcher` delivers what is left after a minute, with growing pauses,
+  dead after 10 failures (the health check turns degraded): every 5 s it visits only the databases `OutboxSchedule`
+  expects a due message in (a save that wrote messages, a failed delivery's next attempt, the next message a visit
+  saw), and once a minute it sweeps the master and every ready organization with one indexed read each (an advisory
+  lock per database for a visit). The events of one change go in `IntegrationEventOrder` (`First = true`:
+  `GuestsAdmitted` before the rest). `inbox_messages` remembers which handler had which message, so a retry runs only
+  the others. Their handlers get only what the event carries (no current user), are audited as the system naming the
+  event (`PendingAudit.BeginReaction`) and must bear a second delivery: one that writes into another database keys
+  what it writes by the message (`DeliveredMessage.Id`, scoped; notifications keep it as `OriginId`, unique with the
+  recipient and kind, so even two deliveries at once notify nobody twice). Reading a payload or creating a
   handler happens per message, so a failure there is one failed attempt of that message (a handler that needs an
   organization's database cannot be created in the master's round), and the master's round failing never keeps the
   organizations' messages back.
@@ -283,9 +291,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   its audit trail merged with the platform's entries about it); a suspended one shows its people from their accounts. A
   start finishes an interrupted creation or deletion. `Organization` has an `xmin` row version (a concurrent change
   answers 409 `concurrency`); only a suspended organization is deleted (a failed creation removes itself), and before its
-  database is dropped its audit trail is exported (`AuditTrailArchive`: JSON lines encrypted with the platform's key in
-  `{PrivateRoot}/platform/audit-archives`, audited as `organizations.trail-exported`; operator command
-  `audit-archive FILE`); a rotation of the
+  database is dropped its whole audit trail is kept (`AuditArchives.KeepTrailOfAsync`: JSON lines in
+  `Organizations:BackupRoot/audit` encrypted with the platform's key, read back before the drop, audited as
+  `organizations.trail-exported`; operator command `audit-archive show platform FILE`); a rotation of the
   passwords has two phases (`PendingOwnerPassword`/`PendingAppPassword` stored, the roles changed, then made current;
   the start settles an interrupted one by trying which passwords sign in: `SettlePasswordChangeAsync`).
 - **PostgreSQL roles** (`OrganizationDatabaseAdmin`, with the administration account: `ConnectionStrings:Administration`,
@@ -296,8 +304,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   existing role with `SUPERUSER`, `CREATEDB`, `CREATEROLE`, `REPLICATION` or `BYPASSRLS` is refused. The
   administration account is made a member of both roles (to create, drop and end their connections). Outside
   Development a start warns when the master's own account holds `SUPERUSER`, `CREATEDB`, `CREATEROLE` or `BYPASSRLS`
-  (`DatabaseInitializer.ReportPowersAsync`); the platform's trail in the master is append-only by a trigger
-  (`audit_entries_append_only`: no update, deletion or truncation). Passwords (256 bits) live in the
+  (`DatabaseInitializer.ReportPowersAsync`); every audit trail (the master's and each organization's) is append-only
+  by a trigger (`audit_entries_append_only`, `AuditArchives.AppendOnlySql`: no update or truncation, and a deletion
+  only of entries older than the moment of an `audit.archived` entry of the same transaction — the operator's
+  `audit-archive`, which first writes an encrypted, read-back export to `BackupRoot/audit`). Passwords (256 bits) live in the
   registry encrypted with Data Protection, a purpose per organization (`OrganizationSecrets`);
   `OrganizationDatabases.ConnectionStringOf` builds the app role's connection once per organization and password (a
   pool of `Organizations:MaxPoolSize`, 10, per server; the app role's `CONNECTION LIMIT` is the pools of
@@ -379,15 +389,20 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   hash, the security stamp, the sign-in's tokens (`user_tokens`: the authenticator's key, recovery codes) and
   `[AuditMask]` (the organizations' role passwords and file key; and content an auditor has no business reading: chat
   messages and attachment names, a document's description, a signer's comment, the title of a file signed with the
-  tool). A value the database generates in the save (an
-  identity column) shows as null; `ExecuteUpdate`/`ExecuteDelete` are not seen. The audit page opens the record
+  tool, a news comment's and a request message's body, a request attachment's name, the signing tool's files and
+  signature, a certificate's taxpayer number). Complex properties are recorded under their path
+  (`Certificate.SerialNumber`; `[AuditMask]` on one masks all of it); `[AuditBrief]` (chat messages, attachments and
+  reactions, hidden messages, news reactions and views) records only keys, foreign keys and the names of the changed
+  properties; what a type records is read from the model once (`AuditChanges.ShapeOf`). A value the database
+  generates in the save (an identity column) shows as null; `ExecuteUpdate`/`ExecuteDelete` are not seen. The audit page opens the record
   ("Зміни": field, before, after). A new entity holding a secret needs one of the attributes.
 - **Every command is audited** (`AuditScopeDecorator` marks `PendingAudit.Command` while the outermost command and
   the reactions to its events run): a save that changes recorded data and finds no waiting entry still writes one with
   its own changes — the action of the command's first entry again (a later step of the same action: the second phase
   of a rotation of passwords), else `data.changed` with the command's name in the details (category "Інші зміни
-  даних"). The trail is only added to, never updated. Outside a command (background services, the server's own scopes,
-  sign-in events written with `WriteAsync`) nothing is added.
+  даних"), naming the first entity that save changed. The reactions to integration events are audited the same way,
+  as the system with the event's name. The trail is only added to, never updated. Outside a command or a reaction
+  (background services, the server's own scopes, sign-in events written with `WriteAsync`) nothing is added.
 - No foreign key crosses the databases (e.g. `media_files.news_article_id`): the code keeps those references.
 
 ### Hosting
@@ -569,8 +584,10 @@ e-mail is configured.
   returns the history entries to add. `Number` is an identity column. Plain-text bodies; files go through
   `AttachmentStore` (shared with chats: `FileRules.ChatFileTypes`, photos → AVIF + thumbnail) into `IFileStorage`
   (`tickets/…`), served only to the author and handlers. Client allow-list: `shared/lib/attachments.ts`.
-- **E-mail** (`IEmailOutbox` → `EmailOutbox` channel → the master table `email_outbox` (`OutboxEmail`, the message
-  encrypted with Data Protection) → `SmtpEmailSender` background service, MailKit: due rows claimed for a lease with
+- **E-mail** (`IEmailOutbox`, scoped: `Enqueue` adds the message to the master's unit of work, saved with the change
+  that caused it; `SendAsync` saves it at once, before the request answers → the master table `email_outbox`
+  (`OutboxEmail`, the message encrypted with Data Protection) → `SmtpEmailSender` background service, woken by
+  `EmailQueue` after a save and else every 15 s (memory holds no message), MailKit: due rows claimed for a lease with
   `FOR UPDATE SKIP LOCKED`, a failure tried again after a growing pause up to 10 times, a permanent refusal dropped,
   so a restart or a mail server that is down loses nothing; settings
   `Email:*` in `EmailOptions`, password only in user secrets): requests never wait for SMTP; nothing is sent without
@@ -580,11 +597,14 @@ e-mail is configured.
   except the author.
 - **Notifications** (`Notification`, module Notifications, client `features/notifications`): other modules never call
   them. They raise events and `ODC.Modules.Notifications/Notifications/EventHandlers` turns them into notifications through the
-  internal `INotifier` (`NotifyAsync(draft, recipients)`: saves separately, skips the actor, inactive accounts and
-  whoever the same outbox message already notified, and throws on a failure so the outbox tries again; the
+  internal `INotifier` (`NotifyAsync(draft, recipients)`: saves separately, skips the actor, inactive accounts,
+  whoever the same outbox message already notified and whoever does not belong where the notification lives
+  (`NotificationRecipients`: members and admitted guests; visitors only for replies under news; everyone for requests
+  to the platform; one read per organization), and throws on a failure so the outbox tries again; the
   organization's database is resolved only when written, so a reaction in the master's scope notifies people in
   their organizations) after the request succeeded; `ItemSeen` (document/ticket opened, chat read to the end
-  or gone) marks the user's notifications about it read. `Collect` folds chat
+  or gone) marks the user's notifications about it read. `NotificationRetentionService` deletes read notifications
+  after `Notifications:Retention:ReadDays` (180) and unread ones after `UnreadDays` (365) in every ready organization. `Collect` folds chat
   messages into one unread notification per chat (`Count`); `OnceSince` tells a signer once per submission. Titles are
   built on the client from `Kind` (`features/notifications/lib/display.ts`); `Code` carries a machine value (the new ticket
   state). Live: `LiveNotificationEvents` → `NotificationReceived(dto, unreadCount)` / `NotificationsChanged(unreadCount)`

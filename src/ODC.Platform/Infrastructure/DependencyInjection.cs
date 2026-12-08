@@ -70,6 +70,7 @@ public static class DependencyInjection
             services.AddSingleton<FileKeys>();
             services.AddSingleton<OrganizationSchema>();
             services.AddSingleton<OrganizationBackups>();
+            services.AddSingleton<AuditArchives>();
             services.AddSingleton<OrganizationRegistry>();
             services.AddSingleton<OrganizationScopes>();
             services.AddSingleton<AccessCache>();
@@ -84,7 +85,6 @@ public static class DependencyInjection
             services.AddScoped<IAcrossOrganizations, AcrossOrganizations>();
             services.AddScoped<OrganizationProvisioning>();
             services.AddScoped<IOrganizationProvisioning>(static provider => provider.GetRequiredService<OrganizationProvisioning>());
-            services.AddScoped<AuditTrailArchive>();
             services.AddSingleton<OrganizationCreationQueue>();
             services.AddSingleton<OrganizationCreationService>();
             services.AddHostedService(static provider => provider.GetRequiredService<OrganizationCreationService>());
@@ -97,6 +97,7 @@ public static class DependencyInjection
             services.AddScoped<DeliveredMessage>();
             services.AddScoped<IIntegrationEventOutbox>(static provider => provider.GetRequiredService<OutboxDelivery>());
             services.AddSingleton<OutboxStatus>();
+            services.AddSingleton<OutboxSchedule>();
             services.AddHostedService<OutboxDispatcher>();
             services.AddScoped(static provider =>
             {
@@ -155,8 +156,8 @@ public static class DependencyInjection
             services.AddSingleton<IImageProcessor, VipsImageProcessor>();
             services.AddSingleton<IMediaStorage, LocalMediaStorage>();
             services.AddHostedService<MediaCleanupService>();
-            services.AddSingleton<EmailOutbox>();
-            services.AddSingleton<IEmailOutbox>(static provider => provider.GetRequiredService<EmailOutbox>());
+            services.AddSingleton<EmailQueue>();
+            services.AddScoped<IEmailOutbox, EmailOutbox>();
             services.AddHostedService<SmtpEmailSender>();
 
             return services;

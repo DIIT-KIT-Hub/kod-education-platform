@@ -100,23 +100,28 @@ internal sealed class PendingAuditInterceptor(
 
     /// <summary>
     /// The entry of a save inside a command that found no waiting entry: a later step of the action the command already
-    /// wrote (same action, entity and details), else a change of data naming the command and the first entity changed.
+    /// wrote (same action and details), else a change of data naming the command. Either way the entry names the entity
+    /// of this save — one of the kind the action is about when the save changes one, else its first — never the entity
+    /// of an earlier save (an import of 300 people leaves 300 entries, each with its person). A reaction to an event is
+    /// audited as the system: no person, no address.
     /// </summary>
-    /// <param name="command">The name of the command.</param>
+    /// <param name="command">The name of the command or of the reaction.</param>
     /// <param name="changes">What the save changes.</param>
     /// <returns>The entry.</returns>
     private AuditEntry Unannounced(string command, List<AuditChange> changes)
     {
         var first = pending.Written;
+        var subject = (first?.EntityType is { } kind ? changes.Find(c => c.Entity == kind) : null) ?? changes[0];
+        var person = !pending.IsReaction;
         return new AuditEntry(
             timeProvider.GetUtcNow(),
             first?.Action ?? AuditActions.DataChanged,
-            currentUser.Id ?? first?.UserId,
-            currentUser.DisplayName ?? first?.UserName,
-            first is null ? Fit(changes[0].Entity) : first.EntityType,
-            first is null ? Fit(changes[0].Key) : first.EntityId,
+            person ? currentUser.Id ?? first?.UserId : null,
+            person ? currentUser.DisplayName ?? first?.UserName : null,
+            Fit(subject.Entity),
+            Fit(subject.Key),
             first?.Details ?? command,
-            currentUser.IpAddress);
+            person ? currentUser.IpAddress : null);
     }
 
     /// <summary>

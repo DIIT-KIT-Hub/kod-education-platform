@@ -553,6 +553,13 @@ internal sealed class TwoOrganizations : IDisposable
 
         /// <inheritdoc />
         public void Enqueue(EmailMessage message) => Sent.Add(message);
+
+        /// <inheritdoc />
+        public Task SendAsync(IReadOnlyCollection<EmailMessage> messages, CancellationToken cancellationToken)
+        {
+            Sent.AddRange(messages);
+            return Task.CompletedTask;
+        }
     }
 
     /// <summary>

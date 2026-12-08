@@ -13,18 +13,26 @@ namespace ODC.Platform.Infrastructure.Outbox;
 /// those of the tracked entities and, for the organization's database (the master one when the request has no
 /// organization), those a slice raised through <see cref="DomainEvents"/>. Only a save that succeeded hands its messages to
 /// <see cref="OutboxLedger"/>, which the request delivers once it succeeded: the messages of a failed save stay in the
-/// context and count only if a later save (a retry of the slice) writes them.
+/// context and count only if a later save (a retry of the slice) writes them. A save that wrote messages — these, or rows
+/// of <see cref="OutboxMessage"/> added to the context directly — tells <see cref="OutboxSchedule"/> when they become the
+/// dispatcher's.
 /// </summary>
 /// <param name="domainEvents">The events the request's slices raised.</param>
 /// <param name="ledger">The messages the request wrote.</param>
 /// <param name="organization">The request's organization.</param>
 /// <param name="time">The clock.</param>
-internal sealed class OutboxInterceptor(DomainEvents domainEvents, OutboxLedger ledger, OrganizationContext organization, TimeProvider time) : SaveChangesInterceptor
+/// <param name="schedule">When each database's outbox may have a message due.</param>
+internal sealed class OutboxInterceptor(DomainEvents domainEvents, OutboxLedger ledger, OrganizationContext organization, TimeProvider time, OutboxSchedule schedule) : SaveChangesInterceptor
 {
     /// <summary>
     /// The messages added to a save that has not succeeded yet.
     /// </summary>
     private readonly List<(DbContext Database, OutboxMessage Message, IIntegrationEvent Event)> _pending = [];
+
+    /// <summary>
+    /// The messages added to a save directly (not from an event raised in this scope): only their time is planned.
+    /// </summary>
+    private readonly List<(DbContext Database, OutboxMessage Message)> _added = [];
 
     /// <inheritdoc />
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
@@ -68,6 +76,13 @@ internal sealed class OutboxInterceptor(DomainEvents domainEvents, OutboxLedger 
         {
             ledger.Add(written.Database, written.Message, written.Event);
             _pending.Remove(written);
+            schedule.Expect(written.Database is OrganizationDbContext ? organization.Require().Id : OutboxSchedule.Master, written.Message.NextAttemptAt);
+        }
+
+        foreach (var added in _added.Where(p => p.Database == context && p.Database.Entry(p.Message).State == EntityState.Unchanged).ToList())
+        {
+            _added.Remove(added);
+            schedule.Expect(added.Database is OrganizationDbContext ? organization.Require().Id : OutboxSchedule.Master, added.Message.NextAttemptAt);
         }
     }
 
@@ -82,6 +97,14 @@ internal sealed class OutboxInterceptor(DomainEvents domainEvents, OutboxLedger 
             return;
         }
 
+        foreach (var entry in context.ChangeTracker.Entries<OutboxMessage>().Where(static e => e.State == EntityState.Added))
+        {
+            if (!_pending.Exists(p => p.Message == entry.Entity) && !_added.Exists(p => p.Message == entry.Entity))
+            {
+                _added.Add((context, entry.Entity));
+            }
+        }
+
         var events = context.ChangeTracker.Entries<Entity>().SelectMany(static e => e.Entity.TakeIntegrationEvents()).ToList();
         if (context is OrganizationDbContext || organization.Current is null)
         {
@@ -89,7 +112,7 @@ internal sealed class OutboxInterceptor(DomainEvents domainEvents, OutboxLedger 
         }
 
         var now = time.GetUtcNow();
-        foreach (var integrationEvent in events)
+        foreach (var integrationEvent in IntegrationEventOrder.Sort(events))
         {
             var message = IntegrationEvents.ToMessage(integrationEvent, now);
             context.Add(message);

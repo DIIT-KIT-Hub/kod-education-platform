@@ -13,6 +13,11 @@ namespace ODC.Platform.Messaging;
 internal sealed partial class DomainEventDispatcher(IServiceProvider provider, ILogger<DomainEventDispatcher> logger)
 {
     /// <summary>
+    /// How many rounds of events raised by reactions are delivered before giving up (a guard against a cycle).
+    /// </summary>
+    private const int MaxRounds = 4;
+
+    /// <summary>
     /// The open generic delivery method.
     /// </summary>
     private static readonly MethodInfo DeliverMethod = typeof(DomainEventDispatcher).GetMethod(nameof(DeliverAsync), BindingFlags.NonPublic | BindingFlags.Instance)!;
@@ -27,6 +32,37 @@ internal sealed partial class DomainEventDispatcher(IServiceProvider provider, I
     /// the outermost one delivers the events (<see cref="DomainEventsDecorator{TRequest, TResponse}"/>).
     /// </summary>
     public int Depth { get; set; }
+
+    /// <summary>
+    /// Delivers everything raised in the scope so far, after its change was saved: the integration events go through
+    /// the outbox (written, then delivered at once), the others to their handlers here; events the reactions raise are
+    /// delivered too, for <see cref="MaxRounds"/> rounds at most (a guard against a cycle).
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token of the reactions.</param>
+    /// <returns>A task that completes when the reactions ran.</returns>
+    public async Task DeliverRaisedAsync(CancellationToken cancellationToken)
+    {
+        var outbox = provider.GetRequiredService<IIntegrationEventOutbox>();
+        for (var round = 0; round < MaxRounds; round++)
+        {
+            var events = IntegrationEventOrder.Sort(TakeRaised());
+            await outbox.WriteAsync([.. events.OfType<IIntegrationEvent>()], cancellationToken);
+            var delivered = await outbox.DeliverAsync(cancellationToken);
+            var local = events.Where(static e => e is not IIntegrationEvent).ToList();
+            if (local.Count == 0 && !delivered)
+            {
+                break;
+            }
+
+            await PublishAsync(local, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Takes the events waiting in every source of the scope (the database contexts and <see cref="DomainEvents"/>).
+    /// </summary>
+    /// <returns>The events, oldest first.</returns>
+    public List<IDomainEvent> TakeRaised() => [.. provider.GetServices<IDomainEventSource>().SelectMany(static s => s.TakeDomainEvents())];
 
     /// <summary>
     /// Delivers events.

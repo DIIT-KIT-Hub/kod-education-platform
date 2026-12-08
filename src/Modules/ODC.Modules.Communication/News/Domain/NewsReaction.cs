@@ -1,4 +1,5 @@
 using ODC.Platform.Shared.Domain.Reactions;
+using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Domain;
 
 namespace ODC.Modules.Communication.News.Domain;
@@ -7,6 +8,7 @@ namespace ODC.Modules.Communication.News.Domain;
 /// A reader's reaction to an article (<see cref="CommentId"/> is <see langword="null"/>) or to one of its comments.
 /// A reader has at most one reaction per target.
 /// </summary>
+[AuditBrief]
 public sealed class NewsReaction : Entity
 {
     /// <summary>

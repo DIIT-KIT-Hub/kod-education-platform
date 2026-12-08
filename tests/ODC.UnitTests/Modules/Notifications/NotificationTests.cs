@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.Communication.Chats.Commands.PostChatMessage;
 using ODC.Modules.Communication.News.Discussion.Commands.CommentOnNews;
 using ODC.Modules.Notifications.Notifications.Commands.DeleteNotification;
@@ -6,10 +8,13 @@ using ODC.Modules.Notifications.Notifications.Commands.MarkAllNotificationsRead;
 using ODC.Modules.Notifications.Notifications.Commands.MarkNotificationRead;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Dtos;
+using ODC.Modules.Notifications.Notifications.Options;
 using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
 using ODC.Modules.Notifications.Notifications.Queries.ListNotifications;
 using ODC.Modules.Notifications.Notifications.Services;
 using ODC.Platform.Infrastructure.Outbox;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Modules.Notifications;
@@ -25,6 +30,11 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
     private readonly TwoOrganizations _world;
 
     /// <summary>
+    /// The test databases of the class.
+    /// </summary>
+    private readonly PostgresDatabase _database;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="NotificationTests"/> class on emptied PostgreSQL test databases.
     /// </summary>
     /// <param name="database">The test databases of the class.</param>
@@ -32,6 +42,7 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
     {
         ArgumentNullException.ThrowIfNull(database);
         database.Reset();
+        _database = database;
         _world = new TwoOrganizations(database.MasterOptions, database.OrganizationOptions);
     }
 
@@ -120,6 +131,113 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
         delivered.Id = Guid.NewGuid();
         await notifier.NotifyAsync(draft, [_world.EmployeeB.Id], TestContext.Current.CancellationToken);
         Assert.Equal(2, Assert.Single((await reader.SendAsync(new ListNotificationsQuery())).Items).Count);
+    }
+
+    [Fact]
+    public async Task Only_members_and_admitted_guests_hear_of_the_organization_and_its_visitors_only_of_replies_under_news()
+    {
+        var former = _world.AddPerson("former@odc.local");
+        var guest = _world.AddPerson("guest@odc.local");
+        var visitor = _world.AddPerson("visitor@odc.local");
+        _world.Master.Participations.Add(new Participation(guest.Id, _world.A.Id, DateTimeOffset.UtcNow, admitted: true));
+        _world.Master.Participations.Add(new Participation(visitor.Id, _world.A.Id, DateTimeOffset.UtcNow, admitted: false));
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var context = _world.As(_world.EmployeeA);
+        Guid[] everyone = [_world.EmployeeS.Id, former.Id, guest.Id, visitor.Id];
+
+        async Task<Guid[]> ToldOfAsync(NotificationKind kind)
+        {
+            _world.NotificationEvents.Received.Clear();
+            context.Get<DeliveredMessage>().Id = Guid.NewGuid();
+            await context.Get<INotifier>().NotifyAsync(new NotificationDraft(kind, _world.EmployeeA.Id, Guid.NewGuid(), "Тема", null, "/x"), everyone, TestContext.Current.CancellationToken);
+            return [.. _world.NotificationEvents.Received.Select(static r => r.UserId).Order()];
+        }
+
+        Assert.Equal(new[] { _world.EmployeeS.Id, guest.Id }.Order(), await ToldOfAsync(NotificationKind.DocumentToSign));
+        Assert.Equal(new[] { _world.EmployeeS.Id, guest.Id }.Order(), await ToldOfAsync(NotificationKind.ChatMessage));
+        Assert.Equal(new[] { _world.EmployeeS.Id, guest.Id, visitor.Id }.Order(), await ToldOfAsync(NotificationKind.NewsReply));
+        Assert.Equal(everyone.Order(), await ToldOfAsync(NotificationKind.TicketReply));
+    }
+
+    [Fact]
+    public async Task Two_deliveries_of_one_message_at_the_same_moment_leave_one_notification()
+    {
+        var origin = Guid.NewGuid();
+        var draft = new NotificationDraft(NotificationKind.DocumentToSign, _world.EmployeeA.Id, Guid.NewGuid(), "Наказ", null, "/documents");
+
+        // Two servers, each with databases of its own, deliver the same outbox message.
+        await using var firstMaster = new MasterDbContext(_database.MasterOptions);
+        await using var firstDb = new OrganizationDbContext(_database.OrganizationOptions);
+        await using var secondMaster = new MasterDbContext(_database.MasterOptions);
+        await using var secondDb = new OrganizationDbContext(_database.OrganizationOptions);
+        var first = Server(firstMaster, firstDb);
+        var second = Server(secondMaster, secondDb);
+
+        await Task.WhenAll(
+            Task.Run(() => first.NotifyAsync(draft, [_world.EmployeeB.Id, _world.EmployeeS.Id], TestContext.Current.CancellationToken), TestContext.Current.CancellationToken),
+            Task.Run(() => second.NotifyAsync(draft, [_world.EmployeeB.Id, _world.EmployeeS.Id], TestContext.Current.CancellationToken), TestContext.Current.CancellationToken));
+
+        Assert.Equal(1, (await _world.As(_world.EmployeeB).SendAsync(new ListNotificationsQuery())).TotalCount);
+        Assert.Equal(1, (await _world.As(_world.EmployeeS).SendAsync(new ListNotificationsQuery())).TotalCount);
+
+        INotifier Server(MasterDbContext master, OrganizationDbContext db)
+        {
+            var server = _world.As(_world.EmployeeA, services =>
+            {
+                services.AddSingleton(master);
+                services.AddSingleton(db);
+            });
+            server.Get<DeliveredMessage>().Id = origin;
+            return server.Get<INotifier>();
+        }
+    }
+
+    [Fact]
+    public async Task Read_notifications_go_after_their_retention_and_unread_ones_after_the_longer_one()
+    {
+        var now = new DateTimeOffset(2026, 12, 8, 3, 0, 0, TimeSpan.Zero);
+        var retention = new NotificationRetentionOptions { ReadDays = 30, UnreadDays = 90 };
+        var readLongAgo = Add(now.AddDays(-100), now.AddDays(-31));
+        var readRecently = Add(now.AddDays(-100), now.AddDays(-29));
+        var unreadOld = Add(now.AddDays(-91), null);
+        var unreadYoung = Add(now.AddDays(-89), null);
+        await _world.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await using var db = new OrganizationDbContext(_database.OrganizationOptions);
+        Assert.Equal(2, await NotificationRetentionService.PruneAsync(db, retention, now, TestContext.Current.CancellationToken));
+        var left = await db.Set<Notification>().Select(n => n.Id).ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(new[] { readRecently, unreadYoung }.Order(), left.Order());
+        Assert.DoesNotContain(readLongAgo, left);
+        Assert.DoesNotContain(unreadOld, left);
+
+        Assert.Equal(0, await NotificationRetentionService.PruneAsync(db, new NotificationRetentionOptions { ReadDays = 0, UnreadDays = 0 }, now.AddYears(10), TestContext.Current.CancellationToken));
+        Assert.Equal(2, await db.Set<Notification>().CountAsync(TestContext.Current.CancellationToken));
+
+        Assert.Empty(Invalid(new NotificationRetentionOptions()));
+        Assert.Empty(Invalid(new NotificationRetentionOptions { ReadDays = 0, UnreadDays = 0 }));
+        Assert.Empty(Invalid(new NotificationRetentionOptions { ReadDays = 30, UnreadDays = 0 }));
+        Assert.NotEmpty(Invalid(new NotificationRetentionOptions { ReadDays = 90, UnreadDays = 30 }));
+        Assert.NotEmpty(Invalid(new NotificationRetentionOptions { ReadDays = 0, UnreadDays = 30 }));
+        Assert.NotEmpty(Invalid(new NotificationRetentionOptions { ReadDays = -1 }));
+
+        Guid Add(DateTimeOffset created, DateTimeOffset? read)
+        {
+            var notification = new Notification(_world.EmployeeA.Id, NotificationKind.DocumentToSign, _world.EmployeeB.Id, Guid.NewGuid(), "Наказ", null, null, "/documents", created);
+            if (read is { } moment)
+            {
+                notification.MarkRead(moment);
+            }
+
+            _world.Db.Add(notification);
+            return notification.Id;
+        }
+
+        static List<System.ComponentModel.DataAnnotations.ValidationResult> Invalid(NotificationRetentionOptions options)
+        {
+            var results = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
+            System.ComponentModel.DataAnnotations.Validator.TryValidateObject(options, new System.ComponentModel.DataAnnotations.ValidationContext(options), results, validateAllProperties: true);
+            return results;
+        }
     }
 
     /// <summary>

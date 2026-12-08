@@ -208,11 +208,15 @@ public sealed class PostgresServer : IAsyncDisposable
 
         /// <summary>
         /// Builds the statement that deletes every row of the tables, in their order. Deleting the few rows of a test is
-        /// much faster than TRUNCATE (which rewrites every table); the names come from the models, never from input.
+        /// much faster than TRUNCATE (which rewrites every table); the names come from the models, never from input. The
+        /// trail's append-only trigger a test installed (AuditArchiveTests) goes first, so a failed test leaves no slot that
+        /// cannot be emptied.
         /// </summary>
         /// <param name="tables">The names.</param>
         /// <returns>The statement.</returns>
-        private static string DeleteAll(List<string> tables) => string.Concat(tables.Select(static t => $"DELETE FROM \"{t}\";"));
+        private static string DeleteAll(List<string> tables) =>
+            "DROP TRIGGER IF EXISTS audit_entries_append_only ON audit_entries;DROP TRIGGER IF EXISTS audit_entries_no_truncate ON audit_entries;"
+            + string.Concat(tables.Select(static t => $"DELETE FROM \"{t}\";"));
 
         /// <summary>
         /// Orders the tables so that every table comes before the tables it references (rows can be deleted in this

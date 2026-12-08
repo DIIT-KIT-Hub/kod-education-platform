@@ -1619,6 +1619,7 @@ msgstr "Trail"
 
 #: src/features/admin/pages/AdminPage.tsx
 #: src/features/admin/pages/AuditPage.tsx
+#: src/shared/i18n/display.ts
 msgid "Журнал аудиту"
 msgstr "Audit log"
 
@@ -4577,6 +4578,11 @@ msgstr "Sign-in confirmation"
 msgctxt "audit"
 msgid "Підтверджено список довіри"
 msgstr "Trust list approved"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Архівування журналу аудиту"
+msgstr "Audit trail archived"
 
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/shared/ui/ConfirmHost.tsx

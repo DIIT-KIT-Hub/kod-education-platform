@@ -22,7 +22,11 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
         // The panel reads the newest of a user; the badge counts the unread ones; a chat finds its unread notification.
         builder.HasIndex(static n => new { n.UserId, n.CreatedAt });
         builder.HasIndex(static n => new { n.UserId, n.EntityId });
-        builder.HasIndex(static n => n.OriginId).HasFilter("origin_id IS NOT NULL");
+
+        // One outbox message tells a person a thing once, even when two deliveries of it run at the same moment; a
+        // collected notification changes only while it still names the message it last counted.
+        builder.HasIndex(static n => new { n.OriginId, n.UserId, n.Kind }).IsUnique().HasFilter("origin_id IS NOT NULL");
+        builder.Property(static n => n.OriginId).IsConcurrencyToken();
         builder.HasIndex(static n => n.UserId).HasFilter("read_at IS NULL").HasDatabaseName("ix_notifications_user_id_unread");
 
         builder.HasOne<Member>()

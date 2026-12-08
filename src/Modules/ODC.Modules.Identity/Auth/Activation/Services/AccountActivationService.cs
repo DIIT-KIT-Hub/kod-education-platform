@@ -370,7 +370,6 @@ public sealed partial class AccountActivationService(
         var issued = await ModelRules.InTransactionAsync(db, ct => IssueInTransactionAsync(hash, normalized, code, ct), cancellationToken);
         if (issued.Recipient is { } user)
         {
-            outbox.Enqueue(AccountEmails.ActivationCode(user, code, Limits.CodeLifetime, emailOptions.Value.SiteUrl));
             await audit.WriteAsync(AuditActions.ActivationCodeSent, user.Id, user.FullName, null, cancellationToken);
         }
         else if (issued.Result.IsSuccess && issued.Created)
@@ -383,7 +382,8 @@ public sealed partial class AccountActivationService(
 
     /// <summary>
     /// Decides inside a transaction whether a new code goes out. Requests of one address wait for each other (an advisory
-    /// lock on PostgreSQL), so parallel requests cannot pass the pause or the hourly limit together.
+    /// lock on PostgreSQL), so parallel requests cannot pass the pause or the hourly limit together. The e-mail with the
+    /// code is written into the outbox by the same save.
     /// </summary>
     /// <param name="hash">The stored form of the address.</param>
     /// <param name="normalized">The normalized address.</param>
@@ -423,6 +423,12 @@ public sealed partial class AccountActivationService(
         var eligible = user is { IsActive: true, AwaitsActivation: true } && !user.IsActivationPaused(now);
         var challenge = new ActivationChallenge(hash, eligible ? user!.Id : null, _codeProtector.Protect(Encoding.UTF8.GetBytes(code)), now, now + Limits.CodeLifetime);
         db.ActivationChallenges.Add(challenge);
+        if (eligible)
+        {
+            // The code goes out with the request that stores it, in the same transaction: neither without the other.
+            outbox.Enqueue(AccountEmails.ActivationCode(user!, code, Limits.CodeLifetime, emailOptions.Value.SiteUrl));
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         return (Started(challenge.Id, normalized, ActivationStage.Code, ResendAfter(now, now)), true, eligible ? user : null);
     }

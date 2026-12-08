@@ -39,7 +39,7 @@ internal sealed class DeleteSignedFileHandler(OrganizationDbContext db, ICurrent
 
         var keys = file.StorageKeys().ToList();
         db.SignedFiles.Remove(file);
-        audit.Add(AuditActions.SignedFileDeleted, nameof(SignedFile), file.Id.ToString(), file.Title);
+        audit.Add(AuditActions.SignedFileDeleted, nameof(SignedFile), file.Id.ToString(), $"Файлів: {file.FileCount}; {file.Format}");
         await db.SaveChangesAsync(cancellationToken);
         foreach (var key in keys)
         {

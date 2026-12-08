@@ -44,7 +44,7 @@ internal sealed class RejectDocumentHandler(OrganizationDbContext db, ICurrentUs
         return await DomainErrors.RunGuardedAsync(async () =>
         {
             document.Reject(me, request.Reason, timeProvider.GetUtcNow());
-            audit.Add(AuditActions.DocumentRejected, nameof(Document), document.Id.ToString(), $"{document.RegistrationNumber}: {request.Reason}");
+            audit.Add(AuditActions.DocumentRejected, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();
         });

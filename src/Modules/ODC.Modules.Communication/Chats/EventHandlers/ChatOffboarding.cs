@@ -5,6 +5,7 @@ using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.Chats.EventHandlers;
 
@@ -41,7 +42,7 @@ internal sealed class ChatOffboarding(OrganizationDbContext db, ChatService room
                 continue;
             }
 
-            await room.UpdateChatAsAsync(
+            var left = await room.UpdateChatAsAsync(
                 chatId,
                 person,
                 static (chat, actor) =>
@@ -50,6 +51,13 @@ internal sealed class ChatOffboarding(OrganizationDbContext db, ChatService room
                     return Task.FromResult<ChatService.ChatChange?>(new ChatService.ChatChange(ChatEvent.MemberLeft, null, [actor]));
                 },
                 cancellationToken);
+
+            // Gone already (another delivery, the person left the chat meanwhile) is done; any other refusal is a failed
+            // attempt the outbox logs and tries again, never a person quietly left reading the chat.
+            if (left.Error is { Type: not ErrorType.NotFound } refused)
+            {
+                throw new InvalidOperationException($"Chat {chatId} refused to let a person who left the organization go: {refused.Code}.");
+            }
         }
     }
 
