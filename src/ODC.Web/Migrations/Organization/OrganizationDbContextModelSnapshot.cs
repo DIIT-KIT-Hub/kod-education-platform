@@ -17,7 +17,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207180806_RouteSignatureProfile";
+    public override string LastMigrationId => "20261207224151_SignedFileReservations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1122,6 +1122,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(32)")
                     .HasColumnName("packaging");
 
+                b.Property<DateTimeOffset?>("RemoveAfter")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("remove_after");
+
                 b.Property<DateTimeOffset?>("SignedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("signed_at");
@@ -1217,6 +1221,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_signed_files");
 
+                b.HasIndex("RemoveAfter")
+                    .HasDatabaseName("ix_signed_files_remove_after")
+                    .HasFilter("remove_after IS NOT NULL");
+
                 b.HasIndex("OwnerId", "CreatedAt")
                     .HasDatabaseName("ix_signed_files_owner_id_created_at");
 
@@ -1274,6 +1282,36 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_signed_file_originals_signed_file_id");
 
                 b.ToTable("signed_file_originals");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Signing.Domain.SignedFileReservation", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id");
+
+                b.Property<long>("Size")
+                    .HasColumnType("bigint")
+                    .HasColumnName("size");
+
+                b.HasKey("Id")
+                    .HasName("pk_signed_file_reservations");
+
+                b.HasIndex("ExpiresAt")
+                    .HasDatabaseName("ix_signed_file_reservations_expires_at");
+
+                b.HasIndex("OwnerId")
+                    .HasDatabaseName("ix_signed_file_reservations_owner_id");
+
+                b.ToTable("signed_file_reservations");
             });
 
         modelBuilder.Entity("ODC.Modules.Notifications.Notifications.Domain.Notification", b =>
@@ -1988,6 +2026,16 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_signed_file_originals_signed_files_signed_file_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Signing.Domain.SignedFileReservation", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_signed_file_reservations_members_owner_id");
             });
 
         modelBuilder.Entity("ODC.Modules.Notifications.Notifications.Domain.Notification", b =>

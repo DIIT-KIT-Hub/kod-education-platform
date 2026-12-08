@@ -8,7 +8,7 @@ namespace ODC.Modules.Organizations.Organizations.Queries.GetOrganization;
 /// <param name="DocumentsByStatus">Its documents by status (the status name → how many).</param>
 /// <param name="News">Its news.</param>
 /// <param name="Chats">Its chats.</param>
-/// <param name="SignedFiles">The files its people signed with the file signing tool and keep here.</param>
+/// <param name="SignedFiles">The signatures of the file signing tool its people keep here, verified by the server.</param>
 /// <param name="ActiveLast30Days">Its people who signed in during the last 30 days.</param>
 /// <param name="AwaitingActivation">Its people who have not activated their accounts yet.</param>
 /// <param name="Blocked">Its blocked people.</param>

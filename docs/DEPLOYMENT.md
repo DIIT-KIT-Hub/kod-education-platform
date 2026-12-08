@@ -64,7 +64,8 @@ server {
     server_name odc.example.gov.ua;
     ssl_certificate     /etc/ssl/odc/fullchain.pem;
     ssl_certificate_key /etc/ssl/odc/privkey.pem;
-    client_max_body_size 60m;
+    # The largest request of the API but one: a chat message or a request with its files (50 MB + 1 MB of form).
+    client_max_body_size 51m;
 
     location / {
         proxy_pass http://127.0.0.1:5000;
@@ -76,6 +77,18 @@ server {
         proxy_set_header Connection $connection_upgrade;
         proxy_read_timeout 120s;
     }
+
+    # A copy of a signature kept with the file signing tool: 2 × Signing:SignedFiles:MaxFilesMegabytes + 5 MB
+    # (the files, a signature up to 4 MB larger, 1 MB of form) — 125m for the default 60.
+    location ~ ^(/o/[^/]+)?/api/v1/signing/files$ {
+        client_max_body_size 125m;
+        proxy_pass http://127.0.0.1:5000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+    }
 }
 
 map $http_upgrade $connection_upgrade { default upgrade; '' close; }
@@ -83,6 +96,8 @@ server { listen 80; server_name odc.example.gov.ua; return 301 https://$host$req
 ```
 
 `X-Forwarded-For` перезаписується адресою клієнта (`$remote_addr`), а не доповнюється: застосунок довіряє лише одному проксі.
+
+`client_max_body_size` повторює ліміти застосунку: кожна кінцева точка з файлами задає свій найбільший запит, а найбільший — у збереження копії підпису інструмента файлів, `2 × Signing:SignedFiles:MaxFilesMegabytes + 5` МБ (125 МБ типово; `docs/SIGNING.md`). Змінивши `MaxFilesMegabytes`, змініть і значення в `location` для `/api/v1/signing/files`: менше значення nginx відхилить збереження з 413 раніше за застосунок.
 
 **Оновлення й повернення до попередньої версії.** Міграції йдуть лише вперед: кожен запуск доводить майстер-базу й бази організацій до міграцій своєї версії, а відкочувати схему застосунок не вміє.
 

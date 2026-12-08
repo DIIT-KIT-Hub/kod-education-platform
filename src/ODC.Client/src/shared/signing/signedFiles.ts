@@ -20,7 +20,20 @@ export interface SignedFileFilters {
 export const signedFileKeys = {
     all: ["signed-files"] as const,
     list: (filters: SignedFileFilters) => ["signed-files", filters] as const,
+    limits: ["signed-files", "limits"] as const,
 };
+
+/**
+ * The current user's space for signed files and the limits of one save, as the server enforces them (read before the
+ * user chooses to keep a copy, so nothing is uploaded that would be refused for its size).
+ * @returns The query.
+ */
+export function signedFileLimitsQuery() {
+    return queryOptions({
+        queryKey: signedFileKeys.limits,
+        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/signing/files/limits", { signal })),
+    });
+}
 
 /**
  * A page of the current user's signed files with the space they take.
@@ -42,8 +55,9 @@ export function signedFilesQuery(filters: SignedFileFilters) {
 }
 
 /**
- * Keeps a signature the signing tool made with the files it signed (the server reads the certificate and the time from
- * the signature itself and keeps the files only beside a detached signature).
+ * Keeps a copy of a signature the signing tool made, with the files it signed, when the user chose to: the server
+ * verifies it against the files as the user's (refusing what it cannot verify), reads the certificate and the time from
+ * the signature itself and keeps the files only beside a detached signature.
  * @param signature The signature file.
  * @param files The signed files.
  * @param meta The format, packaging and level.

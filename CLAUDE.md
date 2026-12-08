@@ -628,11 +628,18 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 - The private key and its password never leave the browser: they go only to the Web Worker
   (`src/ODC.Client/src/shared/signing/eusign.worker.js`, IIT EUSignCP-JS). The server receives the finished signature
   file only (never certificate data or a time reported by the browser), public OCSP/TSP/CMP messages through
-  `/api/v1/eusign/proxy`, and from the file signing tool the finished signature with the files it signed
-  (`POST /api/v1/signing/files` → `SignedFile`: the server reads the certificate and the time from the signature, verifies
-  a single detached or enveloped file like a document's signature and keeps the rest marked as not verified; a broken or
-  mismatching signature is refused; quotas `Signing:SignedFiles:*` per person and organization; audit
-  `signing.files-signed` / `signing.signed-file-deleted`; only the owner lists, downloads and deletes them).
+  `/api/v1/eusign/proxy`, and from the file signing tool — only when the user ticks "keep a copy in the cabinet", and
+  only after the wizard released the key (it releases it right after signing, before any upload, documents too) — the
+  finished signature with the files it signed (`POST /api/v1/signing/files` → `SignedFile`: the server keeps only a
+  signature it verified as the signer's like a document's — one file, or several in ASiC-E through the manifest's SHA-2
+  digests — and refuses the rest, XAdES included (`signed_file_format`); the space is reserved first under an advisory
+  lock (`SignedFileQuota`, `signed_file_reservations`), so parallel saves cannot pass the quotas `Signing:SignedFiles:*`;
+  every limit follows `MaxFilesMegabytes` (`SignedFilesOptions.MaxRequest`, the endpoint's request size limit); a rate
+  limit of saves per person and a server-wide lane (`SignedFileChecks`, 503 `signing_busy`); DSTU checks of the tool
+  take the IIT library only while no document signature waits (`IitGate`, `NationalSignaturePriority`); copies of
+  people who left are deleted after `RetentionDaysAfterDeparture` (`SignedFileRetention`, audit
+  `signing.signed-file-expired`); audit `signing.files-signed` / `signing.signed-file-deleted`; only the owner lists,
+  downloads and deletes them).
 - **The relay** (`EuSignProxyEndpoint`) asks for the antiforgery token (the worker adds `X-CSRF-TOKEN` to the library's
   requests, `sendTokenToRelay`), contacts only hosts of the trust list or `Signing:AllowedHosts` (DNS names with a dot)
   on the configured ports, and connects only to public addresses (`PublicAddresses.ConnectAsync`: loopback, private and

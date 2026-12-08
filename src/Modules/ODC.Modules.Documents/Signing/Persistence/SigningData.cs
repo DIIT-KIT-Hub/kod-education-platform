@@ -15,5 +15,10 @@ internal static class SigningData
         /// Gets the files signed with the file signing tool.
         /// </summary>
         public DbSet<SignedFile> SignedFiles => db.Set<SignedFile>();
+
+        /// <summary>
+        /// Gets the space saves under way hold.
+        /// </summary>
+        public DbSet<SignedFileReservation> SignedFileReservations => db.Set<SignedFileReservation>();
     }
 }

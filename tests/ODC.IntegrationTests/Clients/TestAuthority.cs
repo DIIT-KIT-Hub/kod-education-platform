@@ -1,5 +1,6 @@
 using System.Formats.Asn1;
 using System.Security.Cryptography;
+using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 
 namespace ODC.IntegrationTests.Clients;
@@ -54,6 +55,22 @@ public sealed class TestAuthority : IDisposable
         name.AddCommonName($"{surname} {givenNames}");
         name.Add("2.5.4.5", "TINUA-1234567899", UniversalTagNumber.PrintableString);
         return name.Build();
+    }
+
+    /// <summary>
+    /// Makes a detached CAdES signature of bytes with a signing time.
+    /// </summary>
+    /// <param name="certificate">The certificate with its key.</param>
+    /// <param name="data">The signed bytes.</param>
+    /// <param name="at">The signing time.</param>
+    /// <returns>The signature.</returns>
+    public static byte[] Sign(X509Certificate2 certificate, byte[] data, DateTimeOffset at)
+    {
+        var cms = new SignedCms(new ContentInfo(data), detached: true);
+        var signer = new CmsSigner(SubjectIdentifierType.IssuerAndSerialNumber, certificate) { IncludeOption = X509IncludeOption.EndCertOnly };
+        signer.SignedAttributes.Add(new Pkcs9SigningTime(at.UtcDateTime));
+        cms.ComputeSignature(signer);
+        return cms.Encode();
     }
 
     /// <summary>

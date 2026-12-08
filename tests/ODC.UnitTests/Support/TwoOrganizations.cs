@@ -6,6 +6,7 @@ using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.News.Domain;
 using ODC.Modules.Communication.News.Persistence;
+using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.Notifications.Notifications.Services;
 using ODC.Modules.People.Users.Dtos;
@@ -275,6 +276,10 @@ internal sealed class TwoOrganizations : IDisposable
         services.AddSingleton<IMarkdownRenderer, FakeMarkdown>();
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
         services.AddSingleton(Options.Create(new EmailOptions { SiteUrl = "https://odc.test/" }));
+
+        // The default signing settings (their validation in production needs the host's environment): a departure
+        // reaches the life of the signing tool's copies too.
+        services.AddSingleton(Options.Create(new SigningOptions()));
         configure?.Invoke(services);
 
         var provider = services.BuildServiceProvider();

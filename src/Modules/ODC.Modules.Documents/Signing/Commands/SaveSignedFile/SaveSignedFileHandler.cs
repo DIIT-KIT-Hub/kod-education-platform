@@ -13,19 +13,28 @@ using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Errors;
 using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Identity;
+using ODC.Platform.Shared.Signatures;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
 
 /// <summary>
-/// Reads the signature on the server, checks the quotas, stores the files and audits it.
+/// Keeps a signature the file signing tool made when its signer chose to keep a copy in the cabinet. The checks that
+/// need nothing but the request come first; then the bytes are reserved against both quotas under the lock of the
+/// organization's signed files (<see cref="SignedFileQuota"/>: parallel saves cannot pass the quotas together); then,
+/// in a turn of the server's lane (<see cref="SignedFileChecks"/>: a bounded number of saves holds files in memory at
+/// once), the signature and the files are read once, verified as the signer's (with low priority at the verifier of
+/// the national algorithms, so documents go first) and stored; the kept file replaces the reservation in one save.
+/// Only a signature the server verified is kept: anything else is refused and leaves nothing behind.
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="master">The master database (the signer's taxpayer number).</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="fileStorage">The private file storage.</param>
-/// <param name="verifier">Verifies the signature against the signed file.</param>
+/// <param name="verifier">Verifies the signature against the signed files.</param>
+/// <param name="quota">Reserves the space.</param>
+/// <param name="checks">The server's lane of the saves.</param>
 /// <param name="options">The signing settings.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="timeProvider">The clock.</param>
@@ -35,6 +44,8 @@ internal sealed class SaveSignedFileHandler(
     ICurrentUser currentUser,
     IFileStorage fileStorage,
     ISignatureVerifier verifier,
+    SignedFileQuota quota,
+    SignedFileChecks checks,
     IOptions<SigningOptions> options,
     IAuditLogger audit,
     TimeProvider timeProvider) : IRequestHandler<SaveSignedFileCommand, Result<Guid>>
@@ -42,7 +53,7 @@ internal sealed class SaveSignedFileHandler(
     /// <summary>
     /// The most files one signature may cover.
     /// </summary>
-    private const int MaxFiles = 50;
+    internal const int MaxFiles = 50;
 
     /// <summary>
     /// The storage folder of the signed files.
@@ -59,14 +70,6 @@ internal sealed class SaveSignedFileHandler(
     /// </summary>
     private static readonly string[] Levels = ["B-B", "B-T", "B-LT", "B-LTA"];
 
-    /// <summary>
-    /// The refusals that mean the upload is not a signature of these files at all (or cannot be checked right now: the
-    /// server is busy with other PDFs, try again): it is not kept. Any other refusal
-    /// (a certificate of someone else, an untrusted or expired one, a format the server cannot check) keeps the file as
-    /// not verified, with the reason.
-    /// </summary>
-    private static readonly string[] Broken = ["signature_unreadable", "signature_invalid", "signature_document_mismatch", "signature_timestamp", DocumentSignatureVerifier.BusyCode];
-
     /// <inheritdoc />
     public async Task<Result<Guid>> HandleAsync(SaveSignedFileCommand request, CancellationToken cancellationToken)
     {
@@ -76,26 +79,9 @@ internal sealed class SaveSignedFileHandler(
             return Error.Unauthorized();
         }
 
-        var settings = options.Value.SignedFiles;
-        var level = string.IsNullOrWhiteSpace(request.Level) ? null : request.Level.Trim();
-        if (!Enum.IsDefined(request.Format) || !Enum.IsDefined(request.Packaging) || (level is not null && !Levels.Contains(level, StringComparer.Ordinal)))
+        if (Refusal(request, options.Value.SignedFiles) is { } refused)
         {
-            return Error.Validation(Texts.T("Некоректні параметри підпису."));
-        }
-
-        if (request.Files.Count is 0 or > MaxFiles || request.Files.Any(static f => f.Length <= 0))
-        {
-            return Error.Validation(Texts.T("Некоректний перелік підписаних файлів."));
-        }
-
-        if (request.Files.Sum(static f => f.Length) > settings.MaxFiles())
-        {
-            return Error.Validation(Texts.T("Підписані файли завеликі: разом не більше {0} МБ.", settings.MaxFilesMegabytes), "file_too_large");
-        }
-
-        if (request.Signature.Length is <= 0 or > FileRules.MaxSignatureSize)
-        {
-            return Error.Validation(Texts.T("Некоректний розмір файлу підпису."));
+            return refused;
         }
 
         var signer = await db.Members.AsNoTracking()
@@ -109,28 +95,40 @@ internal sealed class SaveSignedFileHandler(
 
         var taxNumber = await master.Users.AsNoTracking().Where(u => u.Id == me).Select(static u => u.TaxNumber).FirstOrDefaultAsync(cancellationToken);
 
-        var keep = request.Packaging == SignaturePackaging.Detached && request.Format is SignatureFormat.CAdES or SignatureFormat.XAdES;
+        // Only a detached signature (CAdES: XAdES is refused above) needs the files beside it.
+        var packaging = SignatureChain.PackagingOf(request.Format, request.Packaging);
+        var keep = packaging == SignaturePackaging.Detached;
         var size = request.Signature.Length + (keep ? request.Files.Sum(static f => f.Length) : 0);
-        if (await QuotaExceededAsync(me, size, settings, cancellationToken) is { } exceeded)
+        var reserved = await quota.ReserveAsync(me, size, cancellationToken);
+        if (!reserved.IsSuccess)
         {
-            return exceeded;
+            return reserved.Error;
         }
 
-        var signed = await ReadAsync(request.Signature.Content, request.Signature.Length, cancellationToken);
-        var data = new List<byte[]>(request.Files.Count);
-        foreach (var file in request.Files)
+        var reservation = reserved.Value;
+        var stored = new List<string>();
+        var saved = false;
+        try
         {
-            data.Add(await ReadAsync(file.Content, file.Length, cancellationToken));
-        }
+            using var turn = await checks.EnterAsync(cancellationToken);
+            if (turn is null)
+            {
+                return new Error("signing_busy", Texts.T("Сервер зараз перевіряє багато підписів. Спробуйте зберегти файл трохи пізніше."), ErrorType.Unavailable);
+            }
 
-        var now = timeProvider.GetUtcNow();
-        SignedFileVerification verification;
-        if (data is [var single])
-        {
+            // Each upload is read once: the verifier takes these arrays without copying them, and the storage streams them.
+            var signature = await ReadAsync(request.Signature, cancellationToken);
+            var data = new List<byte[]>(request.Files.Count);
+            foreach (var file in request.Files)
+            {
+                data.Add(await ReadAsync(file, cancellationToken));
+            }
+
+            var now = timeProvider.GetUtcNow();
             var verified = verifier.Verify(new SignatureEvidence(
                 request.Format,
-                single,
-                signed,
+                data[0],
+                signature,
                 null,
                 now - AllowedClockSkew,
                 now + AllowedClockSkew,
@@ -138,27 +136,16 @@ internal sealed class SaveSignedFileHandler(
                 signer.LastName,
                 signer.FirstName,
                 signer.MiddleName,
-                taxNumber));
-            if (!verified.IsSuccess && Broken.Contains(verified.Error.Code, StringComparer.Ordinal))
+                taxNumber,
+                NationalSignaturePriority.Low,
+                data.Count > 1 ? [.. data.Select(static d => (ReadOnlyMemory<byte>)d)] : null));
+            if (!verified.IsSuccess)
             {
                 return verified.Error;
             }
 
-            verification = verified.IsSuccess
-                ? SignedFileVerification.Verified(verified.Value.Certificate, verified.Value.SignedAt, verified.Value.Check)
-                : SignedFileVerification.NotVerified(verified.Error.Code);
-        }
-        else
-        {
-            // A signature of several files (XAdES, ASiC-E) is not verified on the server.
-            verification = SignedFileVerification.NotVerified("signature_unverifiable");
-        }
-
-        var names = request.Files.Select(static f => SafeName(f.FileName)).ToList();
-        var stored = new List<string>();
-        try
-        {
-            var signatureBlob = await SaveAsync(signed, stored, cancellationToken);
+            var names = request.Files.Select(static f => SafeName(f.FileName)).ToList();
+            var signatureBlob = await SaveAsync(signature, stored, cancellationToken);
             var originals = new List<StoredFile>();
             if (keep)
             {
@@ -169,42 +156,79 @@ internal sealed class SaveSignedFileHandler(
                 }
             }
 
+            var level = string.IsNullOrWhiteSpace(request.Level) ? null : request.Level.Trim();
+            var check = verified.Value;
             var result = await DomainErrors.RunGuardedAsync<Guid>(async () =>
             {
-                var signatureFile = new StoredFile(SignatureFileName(request.Format, names), DocumentService.GetSignatureContentType(request.Format), signatureBlob.Size, signatureBlob.Sha256, signatureBlob.StorageKey);
-                var file = new SignedFile(me, request.Format, request.Packaging, level, names, signatureFile, originals, verification, now);
+                var signatureFile = new StoredFile(SignedFileName.For(names[0], request.Format), DocumentService.GetSignatureContentType(request.Format), signatureBlob.Size, signatureBlob.Sha256, signatureBlob.StorageKey);
+                var file = new SignedFile(me, request.Format, packaging, level, names, signatureFile, originals, SignedFileVerification.Verified(check.Certificate, check.SignedAt, check.Check), now);
                 db.SignedFiles.Add(file);
+                db.SignedFileReservations.Remove(reservation);
                 var parameters = level is null ? request.Format.ToString() : $"{request.Format} {level}";
-                var check = verification.Check is { } by ? by.ToString() : $"не перевірено ({verification.Reason})";
-                audit.Add(AuditActions.FilesSigned, nameof(SignedFile), file.Id.ToString(), $"{file.Title}: {parameters}, {check}");
+                audit.Add(AuditActions.FilesSigned, nameof(SignedFile), file.Id.ToString(), $"{file.Title}: {parameters}, {check.Check}");
                 await db.SaveChangesAsync(cancellationToken);
                 return file.Id;
             });
-            if (result.IsSuccess)
-            {
-                stored.Clear();
-            }
-
+            saved = result.IsSuccess;
             return result;
         }
         finally
         {
-            // Files of a refused or failed save go away.
-            foreach (var key in stored)
+            if (!saved)
             {
-                await fileStorage.DeleteAsync(key, CancellationToken.None);
+                // A refused or failed save leaves nothing behind: its files go and its space is given back.
+                foreach (var key in stored)
+                {
+                    await fileStorage.DeleteAsync(key, CancellationToken.None);
+                }
+
+                await quota.ReleaseAsync(reservation);
             }
         }
     }
 
     /// <summary>
-    /// Names the signature file after the signed files (the same rule as the client's <c>signatureFileName</c>).
+    /// The refusal of a request that cannot be kept whatever its content: wrong parameters, a format the server cannot
+    /// verify, too many or too large files.
     /// </summary>
-    /// <param name="format">The format.</param>
-    /// <param name="names">The signed file names.</param>
-    /// <returns>The name.</returns>
-    private static string SignatureFileName(SignatureFormat format, List<string> names)
-        => format == SignatureFormat.XAdES && names.Count > 1 ? "signature.xml" : SignedFileName.For(names[0], format);
+    /// <param name="request">The request.</param>
+    /// <param name="settings">The settings.</param>
+    /// <returns>The refusal, or <see langword="null"/>.</returns>
+    private static Error? Refusal(SaveSignedFileCommand request, SignedFilesOptions settings)
+    {
+        var level = string.IsNullOrWhiteSpace(request.Level) ? null : request.Level.Trim();
+        if (!Enum.IsDefined(request.Format) || !Enum.IsDefined(request.Packaging) || (level is not null && !Levels.Contains(level, StringComparer.Ordinal)))
+        {
+            return Error.Validation(Texts.T("Некоректні параметри підпису."));
+        }
+
+        // The server never verifies XAdES: keeping it would store files nobody checked (review R3-T04).
+        if (request.Format == SignatureFormat.XAdES)
+        {
+            return Error.Validation(
+                Texts.T("Кабінет зберігає лише підписи, які перевіряє сервер: CAdES, PAdES, ASiC-S або ASiC-E. Підпис XAdES завантажте на свій пристрій."),
+                "signed_file_format");
+        }
+
+        if (request.Files.Count is 0 or > MaxFiles || request.Files.Any(static f => f.Length <= 0))
+        {
+            return Error.Validation(Texts.T("Некоректний перелік підписаних файлів."));
+        }
+
+        if (request.Files.Count > 1 && request.Format != SignatureFormat.AsicE)
+        {
+            return Error.Validation(Texts.T("Підпис кількох файлів кабінет зберігає лише в контейнері ASiC-E."), "signed_file_format");
+        }
+
+        if (request.Files.Sum(static f => f.Length) > settings.MaxFiles())
+        {
+            return Error.Validation(Texts.T("Підписані файли завеликі: разом не більше {0} МБ.", settings.MaxFilesMegabytes), "file_too_large");
+        }
+
+        return request.Signature.Length is <= 0 || request.Signature.Length > settings.MaxSignature()
+            ? Error.Validation(Texts.T("Некоректний розмір файлу підпису."))
+            : null;
+    }
 
     /// <summary>
     /// Keeps only the name of a file, without control characters, cut to the longest file name.
@@ -223,45 +247,21 @@ internal sealed class SaveSignedFileHandler(
     }
 
     /// <summary>
-    /// Reads an upload whole.
+    /// Reads an upload whole, once.
     /// </summary>
-    /// <param name="content">The stream.</param>
-    /// <param name="length">Its length.</param>
+    /// <param name="upload">The upload.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The bytes.</returns>
-    private static async Task<byte[]> ReadAsync(Stream content, long length, CancellationToken cancellationToken)
+    private static async Task<byte[]> ReadAsync(FileUpload upload, CancellationToken cancellationToken)
     {
-        var bytes = new byte[length];
-        await content.ReadExactlyAsync(bytes, cancellationToken);
+        var bytes = new byte[upload.Length];
+        await upload.Content.ReadExactlyAsync(bytes, cancellationToken);
         return bytes;
     }
 
     /// <summary>
-    /// Refuses a save that would take the person or the organization over the quota.
-    /// </summary>
-    /// <param name="me">The person.</param>
-    /// <param name="size">The bytes the save adds.</param>
-    /// <param name="settings">The settings.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The refusal, or <see langword="null"/>.</returns>
-    private async Task<Error?> QuotaExceededAsync(Guid me, long size, SignedFilesOptions settings, CancellationToken cancellationToken)
-    {
-        var mine = await db.SignedFiles.AsNoTracking().Where(f => f.OwnerId == me).SumAsync(static f => (long?)f.TotalSize, cancellationToken) ?? 0;
-        if (mine + size > settings.PersonQuota())
-        {
-            return Error.Conflict(
-                Texts.T("Місце для Ваших підписаних файлів вичерпано ({0} МБ). Видаліть непотрібні файли й спробуйте ще раз.", settings.PersonQuotaMegabytes),
-                "signed_files_quota");
-        }
-
-        var all = await db.SignedFiles.AsNoTracking().SumAsync(static f => (long?)f.TotalSize, cancellationToken) ?? 0;
-        return all + size > settings.OrganizationQuota()
-            ? Error.Conflict(Texts.T("Місце для підписаних файлів організації вичерпано. Зверніться до адміністратора."), "signed_files_quota")
-            : null;
-    }
-
-    /// <summary>
-    /// Stores bytes and remembers the key, so a failed save removes them.
+    /// Streams bytes into the storage (encrypted and hashed on the way) and remembers the key, so a failed save removes
+    /// them.
     /// </summary>
     /// <param name="bytes">The bytes.</param>
     /// <param name="stored">The keys stored so far.</param>

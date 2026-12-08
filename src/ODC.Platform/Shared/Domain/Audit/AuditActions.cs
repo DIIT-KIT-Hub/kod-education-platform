@@ -137,6 +137,9 @@ public static class AuditActions
     /// <summary>The signer deleted a file signed with the file signing tool.</summary>
     public const string SignedFileDeleted = "signing.signed-file-deleted";
 
+    /// <summary>A file signed with the file signing tool was deleted because its signer left the organization and its time came.</summary>
+    public const string SignedFileExpired = "signing.signed-file-expired";
+
     /// <summary>The operator approved a downloaded trust list that brought new CA certificates (the details name them).</summary>
     public const string TrustListApproved = "signing.trust-list-approved";
 }

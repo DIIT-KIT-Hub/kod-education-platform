@@ -7,10 +7,24 @@ using ODC.Platform.Shared.Domain.Users;
 namespace ODC.Modules.Documents.Signing.Persistence;
 
 /// <summary>
-/// Maps the files signed with the file signing tool (<c>signed_files</c>, <c>signed_file_originals</c>).
+/// Maps the files signed with the file signing tool (<c>signed_files</c>, <c>signed_file_originals</c>) and the space
+/// saves under way hold (<c>signed_file_reservations</c>).
 /// </summary>
-internal sealed class SignedFileConfiguration : IEntityTypeConfiguration<SignedFile>, IEntityTypeConfiguration<SignedFileOriginal>
+internal sealed class SignedFileConfiguration
+    : IEntityTypeConfiguration<SignedFile>, IEntityTypeConfiguration<SignedFileOriginal>, IEntityTypeConfiguration<SignedFileReservation>
 {
+    /// <inheritdoc />
+    public void Configure(EntityTypeBuilder<SignedFileReservation> builder)
+    {
+        builder.ToTable("signed_file_reservations");
+        builder.HasIndex(static r => r.OwnerId);
+        builder.HasIndex(static r => r.ExpiresAt);
+        builder.HasOne<Member>()
+            .WithMany()
+            .HasForeignKey(static r => r.OwnerId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<SignedFile> builder)
     {
@@ -19,6 +33,7 @@ internal sealed class SignedFileConfiguration : IEntityTypeConfiguration<SignedF
         builder.Property(static f => f.Level).HasMaxLength(SignedFile.LevelMaxLength);
         builder.Property(static f => f.Unverified).HasMaxLength(SignedFile.ReasonMaxLength);
         builder.HasIndex(static f => new { f.OwnerId, f.CreatedAt });
+        builder.HasIndex(static f => f.RemoveAfter).HasFilter("remove_after IS NOT NULL");
 
         builder.ComplexProperty(static f => f.Signature, static file =>
         {

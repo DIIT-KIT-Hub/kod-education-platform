@@ -38,8 +38,11 @@ export function Content() {
                         <td>“Signed by me”</td>
                     </tr>
                     <tr>
-                        <td>Files signed this month</td>
-                        <td>Files you have signed on the “Signing” page since the beginning of the month and keep in the cabinet.</td>
+                        <td>Signed files saved this month</td>
+                        <td>
+                            Copies of signatures you have saved in the cabinet on the “Signing” page since the beginning of the month, after
+                            the server verified them (files signed only on your device are not counted).
+                        </td>
                         <td>“My signed files” on the “Signing” page</td>
                     </tr>
                 </tbody>

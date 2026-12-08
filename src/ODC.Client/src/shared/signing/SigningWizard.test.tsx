@@ -99,6 +99,22 @@ async function readKey(user: ReturnType<typeof renderPage>["user"]): Promise<voi
 }
 
 /**
+ * The limits of keeping signed files, as the server answers them by default.
+ * @param overrides The fields to change.
+ * @returns The limits.
+ */
+function limits(overrides: Partial<Schemas["SignedFileLimitsDto"]> = {}): Schemas["SignedFileLimitsDto"] {
+    return {
+        usedBytes: 0,
+        quotaBytes: 500 * 1024 * 1024,
+        maxFilesBytes: 60 * 1024 * 1024,
+        maxSignatureBytes: 64 * 1024 * 1024,
+        maxFiles: 50,
+        ...overrides,
+    };
+}
+
+/**
  * The sign call the wizard made.
  * @returns The call.
  */
@@ -177,7 +193,11 @@ describe("SigningWizard", () => {
         it("checks the file, takes the turn, reads the key on the last step and uploads the signature", async () => {
             mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
             const sessions = mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
-            const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
+            let commandsAtUpload: string[] = [];
+            const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", () => {
+                commandsAtUpload = signingCommands();
+                return json({});
+            });
             const onSigned = vi.fn();
             const { user } = renderPage(<Host target={await documentTarget()} onSigned={onSigned} />);
 
@@ -221,8 +241,8 @@ describe("SigningWizard", () => {
             expect((form.get("signature") as File).name).toBe("order.pdf.p7s");
             expect(form.get("baseSignatureId")).toBeNull();
 
-            // The key goes away after signing.
-            expect(signingCommands().slice(signingCommands().indexOf("sign"))).toContain("reset");
+            // The key goes away right after signing, before the signature is uploaded.
+            expect(commandsAtUpload.slice(commandsAtUpload.indexOf("sign"))).toContain("reset");
         });
 
         it("refuses a file whose checksum is not the registered one and takes no turn", async () => {
@@ -371,14 +391,40 @@ describe("SigningWizard", () => {
     });
 
     describe("local files", () => {
+        it("signs on the device and uploads nothing unless the user keeps a copy", async () => {
+            const { user } = renderPage(<Host target={{ kind: "files" }} />);
+
+            pick("Перетягніть файли або натисніть, щоб обрати", new File(["текст"], "note.txt"));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            expect(screen.getByRole("checkbox", { name: /Зберегти копію в кабінеті/ })).not.toBeChecked();
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            expect(screen.getByText("Не зберігати")).toBeInTheDocument();
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            // No request reached the server (an unmocked one would fail the test): neither the limits nor the files.
+            expect(await screen.findByText("Файл підписано")).toBeInTheDocument();
+            expect(screen.getByText("Підписаний файл є лише на цьому пристрої: завантажте його.")).toBeInTheDocument();
+            expect(signCall().files).toEqual([{ name: "note.txt", text: "текст" }]);
+            expect(signingCommands().slice(signingCommands().indexOf("sign"))).toContain("reset");
+            expect(screen.getByRole("button", { name: "Завантажити підписаний файл" })).toBeInTheDocument();
+        });
+
         it("signs the picked files on the device, keeps the signature with its file in the cabinet and offers it", async () => {
-            const saved = mockApi("post", "/api/v1/signing/files", json({ id: "f1" }, 201));
+            mockApi("get", "/api/v1/signing/files/limits", json(limits()));
+            let commandsAtUpload: string[] = [];
+            const saved = mockApi("post", "/api/v1/signing/files", () => {
+                commandsAtUpload = signingCommands();
+                return json({ id: "f1" }, 201);
+            });
             const { user } = renderPage(<Host target={{ kind: "files" }} />);
 
             pick("Перетягніть файли або натисніть, щоб обрати", new File(["текст"], "note.txt"));
             expect(await screen.findByText("note.txt", { selector: "span" })).toBeInTheDocument();
             await user.click(screen.getByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("checkbox", { name: /Зберегти копію в кабінеті/ }));
             await user.click(screen.getByRole("button", { name: "Далі" }));
+            expect(await screen.findByText("Зберегти після перевірки сервером")).toBeInTheDocument();
             await readKey(user);
             await user.click(screen.getByRole("button", { name: "Підписати" }));
 
@@ -402,24 +448,45 @@ describe("SigningWizard", () => {
             expect(await kept[0]?.text()).toBe("текст");
             expect(await screen.findByText("Збережено в розділі «Мої підписані файли» нижче.")).toBeInTheDocument();
             expect(screen.getByRole("button", { name: "Підписати інші файли" })).toBeInTheDocument();
+
+            // The key was released before the upload began.
+            expect(commandsAtUpload.slice(commandsAtUpload.indexOf("sign"))).toContain("reset");
+        });
+
+        it("explains why a copy cannot be kept and then uploads nothing", async () => {
+            mockApi("get", "/api/v1/signing/files/limits", json(limits({ usedBytes: 500 * 1024 * 1024 - 3 })));
+            const { user } = renderPage(<Host target={{ kind: "files" }} />);
+
+            // Several files: XAdES first, which the server does not verify; ASiC-E would be kept but the space is gone.
+            pick("Перетягніть файли або натисніть, щоб обрати", new File(["текст"], "a.txt"), new File(["інше"], "b.txt"));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("checkbox", { name: /Зберегти копію в кабінеті/ }));
+            expect(screen.getByText(/Підпис XAdES сервер не перевіряє/)).toBeInTheDocument();
+            await user.click(screen.getByRole("radio", { name: /ASiC-E/ }));
+            expect(await screen.findByText(/Місця для Ваших підписаних файлів не вистачає/)).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            expect(screen.getByText("Не зберігати")).toBeInTheDocument();
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(await screen.findByText("Підписаний файл є лише на цьому пристрої: завантажте його.")).toBeInTheDocument();
+            expect(signCall().format).toBe("AsicE");
         });
 
         it("still offers the signed file when the cabinet refuses to keep it", async () => {
-            mockApi(
-                "post",
-                "/api/v1/signing/files",
-                problem(409, "signed_files_quota", "Місце для Ваших підписаних файлів вичерпано (500 МБ)."),
-            );
+            mockApi("get", "/api/v1/signing/files/limits", json(limits()));
+            mockApi("post", "/api/v1/signing/files", problem(400, "certificate_other_person", "Сертифікат видано іншій особі."));
             const { user } = renderPage(<Host target={{ kind: "files" }} />);
 
             pick("Перетягніть файли або натисніть, щоб обрати", new File(["текст"], "note.txt"));
             await user.click(screen.getByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("checkbox", { name: /Зберегти копію в кабінеті/ }));
             await user.click(screen.getByRole("button", { name: "Далі" }));
             await readKey(user);
             await user.click(screen.getByRole("button", { name: "Підписати" }));
 
             expect(await screen.findByText("Файл не збережено в кабінеті")).toBeInTheDocument();
-            expect(screen.getByText(/Місце для Ваших підписаних файлів вичерпано/)).toBeInTheDocument();
+            expect(screen.getByText(/Сертифікат видано іншій особі/)).toBeInTheDocument();
             expect(screen.getByRole("button", { name: "Завантажити підписаний файл" })).toBeInTheDocument();
         });
 

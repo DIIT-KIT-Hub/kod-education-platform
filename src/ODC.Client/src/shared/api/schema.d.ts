@@ -1556,6 +1556,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/signing/files/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SignedFileLimitsDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/signing/files/{id}/signature": {
         parameters: {
             query?: never;
@@ -7082,6 +7117,34 @@ export interface components {
             packaging?: components["schemas"]["SignaturePackaging"];
             /** @description Gets or sets the signature level (e.g. `B-LT`). */
             level?: null | string;
+        };
+        /** @description The limits of keeping a copy of a signature made with the file signing tool. */
+        SignedFileLimitsDto: {
+            /**
+             * Format: int64
+             * @description The bytes the user keeps here (and holds in saves under way).
+             */
+            usedBytes: number;
+            /**
+             * Format: int64
+             * @description The bytes the user may keep here.
+             */
+            quotaBytes: number;
+            /**
+             * Format: int64
+             * @description The most bytes the signed files of one save may take together.
+             */
+            maxFilesBytes: number;
+            /**
+             * Format: int64
+             * @description The largest signature file of one save.
+             */
+            maxSignatureBytes: number;
+            /**
+             * Format: int32
+             * @description The most files one signature kept here may cover.
+             */
+            maxFiles: number;
         };
         /** @description A signed file kept beside a detached signature. */
         SignedFileOriginalDto: {

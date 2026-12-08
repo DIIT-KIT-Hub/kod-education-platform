@@ -1,23 +1,33 @@
 using System.Text;
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Home.Queries.GetDashboard;
 using ODC.Modules.Documents.PublicApi;
 using ODC.Modules.Documents.Signing.Commands.DeleteSignedFile;
 using ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
+using ODC.Modules.Documents.Signing.Domain;
+using ODC.Modules.Documents.Signing.EventHandlers;
+using ODC.Modules.Documents.Signing.Persistence;
 using ODC.Modules.Documents.Signing.Queries.DownloadSignedFile;
+using ODC.Modules.Documents.Signing.Queries.GetSignedFileLimits;
 using ODC.Modules.Documents.Signing.Queries.ListSignedFiles;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Modules.Organizations.Contracts.Dtos;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
+using ODC.Platform.Shared.Signatures;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Modules.Documents;
 
 /// <summary>
-/// The files signed with the file signing tool: kept for their signer with what the server read from the signature,
-/// within the quotas, audited, counted and seen by nobody else.
+/// The files signed with the file signing tool: kept for their signer only when the server verified the signature,
+/// within quotas no parallel saves can pass, in a bounded lane, audited, counted, seen by nobody else and deleted some
+/// time after their owner left the organization.
 /// </summary>
 /// <param name="database">The PostgreSQL test database of the class.</param>
 public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBase(database), IClassFixture<PostgresDatabase>
@@ -41,10 +51,13 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
         Assert.Equal(file.TotalSize, list.UsedBytes);
         Assert.Equal(World.Signing.SignedFiles.PersonQuota(), list.QuotaBytes);
 
-        // The server checked the uploaded file itself, as the person who signed it.
+        // The server checked the uploaded file itself, as the person who signed it, behind the signatures of documents.
         Assert.Equal("%PDF contract", Encoding.UTF8.GetString(World.Verifier.Last!.Document.Span));
         Assert.Equal("Литвин", World.Verifier.Last.LastName);
+        Assert.Equal(NationalSignaturePriority.Low, World.Verifier.Last.Priority);
+        Assert.Null(World.Verifier.Last.Files);
         Assert.Single(World.Files.In("signed"));
+        Assert.Empty(World.Db.SignedFileReservations);
 
         var entry = Assert.Single(World.Audit.Entries, static e => e.Action == AuditActions.FilesSigned);
         Assert.Equal(id.ToString(), entry.EntityId);
@@ -52,6 +65,7 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
 
         var counts = await World.As(World.ToolUser).Get<DocumentFacts>().CountAsync(TestContext.Current.CancellationToken);
         Assert.Equal(1, Assert.Single(counts, static c => c.Kind == ContentKinds.SignedFiles).Count);
+        Assert.Equal(1, (await DashboardAsync()).FilesSignedThisMonth);
     }
 
     [Fact]
@@ -76,18 +90,17 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
     }
 
     [Fact]
-    public async Task A_signature_the_server_cannot_accept_as_the_signers_is_kept_as_not_verified_with_the_reason()
+    public async Task A_signature_the_server_cannot_accept_as_the_signers_is_refused_and_nothing_is_kept()
     {
         World.Verifier.Refusal = Error.Validation("Сертифікат видано іншій особі.", "certificate_other_person");
 
-        var id = (await SaveAsync(SignatureFormat.PAdES, SignaturePackaging.Enveloped, null, ("order.pdf", "%PDF order"))).Ok();
+        var result = await SaveAsync(SignatureFormat.PAdES, SignaturePackaging.Enveloped, null, ("order.pdf", "%PDF order"));
 
-        var file = Assert.Single((await World.As(World.ToolUser).SendAsync(new ListSignedFilesQuery())).Ok().Files.Items);
-        Assert.Equal(id, file.Id);
-        Assert.Null(file.Check);
-        Assert.Equal("certificate_other_person", file.Unverified);
-        Assert.Null(file.SignerName);
-        Assert.Contains("не перевірено (certificate_other_person)", Assert.Single(World.Audit.Entries).Details, StringComparison.Ordinal);
+        Assert.Equal("certificate_other_person", result.Error?.Code);
+        Assert.Empty((await World.As(World.ToolUser).SendAsync(new ListSignedFilesQuery())).Ok().Files.Items);
+        Assert.Empty(World.Files.Stored);
+        Assert.Empty(World.Audit.Entries);
+        Assert.Empty(World.Db.SignedFileReservations);
     }
 
     [Fact]
@@ -100,25 +113,25 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
         Assert.Equal("signature_document_mismatch", result.Error?.Code);
         Assert.Empty(World.Files.Stored);
         Assert.Empty(World.Audit.Entries);
+        Assert.Empty(World.Db.SignedFileReservations);
     }
 
     [Fact]
-    public async Task A_pdf_with_a_broken_document_time_stamp_is_refused_and_one_of_an_unknown_authority_kept_unverified()
+    public async Task A_pdf_whose_document_time_stamp_is_broken_or_of_an_unknown_authority_is_not_kept()
     {
         World.Verifier.Refusal = Error.Validation("Позначка часу документа пошкоджена або не відповідає файлу.", "signature_timestamp");
         var broken = await SaveAsync(SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-LTA", ("order.pdf", "%PDF order"));
-        Assert.Equal("signature_timestamp", broken.Error?.Code);
-        Assert.Empty(World.Files.Stored);
-
         World.Verifier.Refusal = Error.Validation("Позначку часу документа видав не довірений надавач позначок часу.", "signature_timestamp_untrusted");
-        var id = (await SaveAsync(SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-LTA", ("order.pdf", "%PDF order"))).Ok();
-        var file = Assert.Single((await World.As(World.ToolUser).SendAsync(new ListSignedFilesQuery())).Ok().Files.Items);
-        Assert.Equal(id, file.Id);
-        Assert.Equal("signature_timestamp_untrusted", file.Unverified);
+        var untrusted = await SaveAsync(SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-LTA", ("order.pdf", "%PDF order"));
+
+        Assert.Equal("signature_timestamp", broken.Error?.Code);
+        Assert.Equal("signature_timestamp_untrusted", untrusted.Error?.Code);
+        Assert.Empty(World.Files.Stored);
+        Assert.Empty(World.Db.SignedFileReservations);
     }
 
     [Fact]
-    public async Task A_pdf_the_server_is_too_busy_to_check_is_not_kept_as_not_verified()
+    public async Task A_pdf_the_server_is_too_busy_to_check_is_not_kept()
     {
         World.Verifier.Refusal = new Error(DocumentSignatureVerifier.BusyCode, "Сервер зараз перевіряє багато PDF. Спробуйте ще раз за хвилину.", ErrorType.Unavailable);
 
@@ -131,22 +144,37 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
     }
 
     [Fact]
-    public async Task A_signature_of_several_files_is_kept_unverified_with_every_file_beside_a_detached_one()
+    public async Task A_signature_the_server_never_verifies_is_refused_before_anything_is_read()
     {
-        await SaveAsync(SignatureFormat.XAdES, SignaturePackaging.Detached, "B-B", ("a.txt", "a"), ("b.txt", "bb"));
+        var xades = await SaveAsync(SignatureFormat.XAdES, SignaturePackaging.Detached, "B-B", ("a.txt", "a"));
+        var severalInCades = await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, ("a.txt", "a"), ("b.txt", "bb"));
+
+        Assert.Equal("signed_file_format", xades.Error?.Code);
+        Assert.Equal("signed_file_format", severalInCades.Error?.Code);
+        Assert.Null(World.Verifier.Last);
+        Assert.Empty(World.Files.Stored);
+        Assert.Empty(World.Db.SignedFileReservations);
+    }
+
+    [Fact]
+    public async Task A_container_of_several_files_is_verified_against_every_file_and_kept_without_copies()
+    {
+        await SaveAsync(SignatureFormat.AsicE, SignaturePackaging.Detached, "B-B", ("a.txt", "a"), ("b.txt", "bb"));
+
+        // The verifier got every file, to match the container's manifest.
+        Assert.Equal(["a", "bb"], World.Verifier.Last!.Files!.Select(static f => Encoding.UTF8.GetString(f.Span)));
 
         var file = Assert.Single((await World.As(World.ToolUser).SendAsync(new ListSignedFilesQuery { Search = "B.TXT" })).Ok().Files.Items);
         Assert.Equal("a.txt, b.txt", file.Title);
         Assert.Equal(2, file.FileCount);
-        Assert.Equal("signature.xml", file.SignatureFileName);
-        Assert.Equal("signature_unverifiable", file.Unverified);
-        Assert.Equal(["a.txt", "b.txt"], file.Originals.Select(static o => o.FileName));
-        Assert.Equal(3, World.Files.In("signed").Count);
+        Assert.Equal(SignatureCheck.Server, file.Check);
+        Assert.Empty(file.Originals);
+        Assert.Single(World.Files.In("signed"));
         Assert.Empty((await World.As(World.ToolUser).SendAsync(new ListSignedFilesQuery { Search = "nothing" })).Ok().Files.Items);
     }
 
     [Fact]
-    public async Task The_quota_of_a_person_refuses_what_does_not_fit_and_the_limit_of_one_upload_holds()
+    public async Task The_quota_of_a_person_refuses_what_does_not_fit_and_the_limits_of_one_upload_hold()
     {
         World.Signing.SignedFiles.PersonQuotaMegabytes = 1;
         World.Signing.SignedFiles.MaxFilesMegabytes = 1;
@@ -165,6 +193,147 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
 
         var big = await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Enveloped, null, ("big.txt", new string('x', 1100 * 1024)));
         Assert.Equal("file_too_large", big.Error?.Code);
+
+        // The signature may be larger than its files by the settings' margin only.
+        var signature = new FileUpload(new MemoryStream(DocumentWorld.ScriptedSignatureVerifier.File("S1")), "s.p7s", "application/octet-stream", World.Signing.SignedFiles.MaxSignature() + 1);
+        var tooLarge = await World.As(World.ToolUser).SendAsync(new SaveSignedFileCommand(SignatureFormat.CAdES, SignaturePackaging.Enveloped, null, signature, [Upload("a.txt", "a")]));
+        Assert.Equal(ErrorType.Validation, tooLarge.Failure());
+        Assert.Empty(World.Db.SignedFileReservations);
+    }
+
+    [Fact]
+    public async Task Parallel_saves_cannot_pass_the_quota_together()
+    {
+        World.Signing.SignedFiles.PersonQuotaMegabytes = 1;
+        var half = new string('x', 600 * 1024);
+        using var verifying = new SemaphoreSlim(0);
+        using var resume = new SemaphoreSlim(0);
+
+        // The first save holds its reservation while it is being verified; the second one comes meanwhile.
+        World.Verifier.During = _ =>
+        {
+            verifying.Release();
+            resume.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        };
+        _ = World.As(World.ToolUser);
+        var first = Task.Run(() => SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, ("one.txt", half)), TestContext.Current.CancellationToken);
+        Assert.True(await verifying.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+        World.Verifier.During = null;
+
+        await using var other = World.OpenContext();
+        var second = await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, World.ToolUser, other, ("two.txt", half));
+        resume.Release();
+
+        Assert.Equal("signed_files_quota", second.Error?.Code);
+        Assert.True((await first).IsSuccess);
+        Assert.Single((await World.As(World.ToolUser).SendAsync(new ListSignedFilesQuery())).Ok().Files.Items);
+        Assert.Empty(World.Db.SignedFileReservations);
+    }
+
+    [Fact]
+    public async Task A_reservation_counts_against_both_quotas_until_it_expires()
+    {
+        World.Signing.SignedFiles.PersonQuotaMegabytes = 1;
+        World.Signing.SignedFiles.OrganizationQuotaMegabytes = 1;
+        var half = new string('x', 600 * 1024);
+
+        // A save of another person under way fills the organization's space.
+        World.Db.SignedFileReservations.Add(new SignedFileReservation(World.RegistrarA.Id, 600 * 1024, DocumentWorld.Start + TimeSpan.FromMinutes(30)));
+
+        // A save of the person's own that crashed an hour ago holds nothing any more.
+        World.Db.SignedFileReservations.Add(new SignedFileReservation(World.ToolUser.Id, 900 * 1024, DocumentWorld.Start - TimeSpan.FromMinutes(1)));
+        await World.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var refused = await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, ("one.txt", half));
+        Assert.Equal("signed_files_quota", refused.Error?.Code);
+        Assert.Contains("організації", refused.Error?.Message, StringComparison.Ordinal);
+
+        World.Clock.Now += TimeSpan.FromMinutes(31);
+        Assert.True((await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, ("one.txt", half))).IsSuccess);
+        Assert.Empty(await World.Db.SignedFileReservations.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken));
+
+        var limits = (await World.As(World.ToolUser).SendAsync(new GetSignedFileLimitsQuery())).Ok();
+        Assert.Equal((await World.As(World.ToolUser).SendAsync(new ListSignedFilesQuery())).Ok().UsedBytes, limits.UsedBytes);
+        Assert.Equal(World.Signing.SignedFiles.PersonQuota(), limits.QuotaBytes);
+        Assert.Equal(World.Signing.SignedFiles.MaxFiles(), limits.MaxFilesBytes);
+        Assert.Equal(World.Signing.SignedFiles.MaxSignature(), limits.MaxSignatureBytes);
+        Assert.Equal(SaveSignedFileHandler.MaxFiles, limits.MaxFiles);
+    }
+
+    [Fact]
+    public async Task A_save_that_gets_no_turn_of_the_lane_is_refused_for_now_and_gives_its_space_back()
+    {
+        World.Signing.SignedFiles.ConcurrentChecks = 1;
+        World.Signing.SignedFiles.CheckWaitSeconds = 1;
+        var checks = World.As(World.ToolUser).Get<SignedFileChecks>();
+
+        using (var turn = await checks.EnterAsync(TestContext.Current.CancellationToken))
+        {
+            Assert.NotNull(turn);
+            var busy = await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, ("a.txt", "a"));
+            Assert.Equal(ErrorType.Unavailable, busy.Failure());
+            Assert.Equal("signing_busy", busy.Error?.Code);
+            Assert.Null(World.Verifier.Last);
+            Assert.Empty(World.Db.SignedFileReservations);
+        }
+
+        Assert.True((await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, ("a.txt", "a"))).IsSuccess);
+        Assert.Equal(1, checks.Free);
+    }
+
+    [Fact]
+    public async Task The_files_of_a_person_who_left_are_deleted_after_the_retention_and_audited()
+    {
+        World.Signing.SignedFiles.RetentionDaysAfterDeparture = 30;
+        var id = (await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, ("a.txt", "a"))).Ok();
+        await LeaveAsync(World.ToolUser);
+
+        var retention = World.As(World.ToolUser).Get<SignedFileRetention>();
+        World.Clock.Now += TimeSpan.FromDays(29);
+        Assert.Equal(0, await retention.SweepAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(2, World.Files.Stored.Count);
+
+        World.Clock.Now += TimeSpan.FromDays(2);
+        Assert.Equal(1, await retention.SweepAsync(TestContext.Current.CancellationToken));
+        Assert.Empty(await World.Db.SignedFiles.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken));
+        Assert.Empty(World.Files.Stored);
+        Assert.Equal(2, World.Files.Deleted.Count);
+        Assert.Contains(World.Audit.Entries, e => e.Action == AuditActions.SignedFileExpired && e.EntityId == id.ToString() && e.Details == "a.txt");
+    }
+
+    [Fact]
+    public async Task The_files_of_a_person_who_comes_back_are_kept()
+    {
+        World.Signing.SignedFiles.RetentionDaysAfterDeparture = 1;
+        await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, ("a.txt", "a"));
+        var positions = await World.Db.StaffPositions.AsNoTracking().Where(p => p.UserId == World.ToolUser.Id).ToListAsync(TestContext.Current.CancellationToken);
+        await LeaveAsync(World.ToolUser);
+        Assert.NotNull((await World.Db.SignedFiles.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken)).RemoveAfter);
+
+        // A departure delivered again changes nothing; a position again keeps the files.
+        await LeaveAsync(World.ToolUser);
+        foreach (var position in positions)
+        {
+            World.Db.StaffPositions.Add(new StaffPosition(position.UserId, position.OrganizationUnitId, position.RoleId, position.Title, position.IsPrimary));
+        }
+
+        await World.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        World.Clock.Now += TimeSpan.FromDays(2);
+        Assert.Equal(0, await World.As(World.ToolUser).Get<SignedFileRetention>().SweepAsync(TestContext.Current.CancellationToken));
+        Assert.Null((await World.Db.SignedFiles.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken)).RemoveAfter);
+        Assert.Equal(2, World.Files.Stored.Count);
+    }
+
+    [Fact]
+    public async Task A_signature_an_earlier_version_kept_unverified_is_listed_but_not_counted()
+    {
+        await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, ("a.txt", "a"));
+        await World.Db.SignedFiles.ExecuteUpdateAsync(static s => s.SetProperty(static f => f.Check, (SignatureCheck?)null), TestContext.Current.CancellationToken);
+
+        Assert.Single((await World.As(World.ToolUser).SendAsync(new ListSignedFilesQuery())).Ok().Files.Items);
+        var counts = await World.As(World.ToolUser).Get<DocumentFacts>().CountAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(0, Assert.Single(counts, static c => c.Kind == ContentKinds.SignedFiles).Count);
+        Assert.Equal(0, (await DashboardAsync()).FilesSignedThisMonth);
     }
 
     [Fact]
@@ -184,11 +353,30 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
     [Fact]
     public async Task Only_users_of_the_signing_tool_keep_signed_files_and_wrong_parameters_are_refused()
     {
-        Assert.Equal(ErrorType.Forbidden, (await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, World.ReaderA, ("a.txt", "a"))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, World.ReaderA, null, ("a.txt", "a"))).Failure());
         Assert.Equal(ErrorType.Validation, (await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, "<script>", ("a.txt", "a"))).Failure());
         Assert.Equal(ErrorType.Validation, (await SaveAsync((SignatureFormat)42, SignaturePackaging.Detached, null, ("a.txt", "a"))).Failure());
         Assert.Equal(ErrorType.Validation, (await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null)).Failure());
         Assert.Empty(World.Files.Stored);
+    }
+
+    /// <summary>
+    /// Reads the home page of the user of the signing tool, who also views documents.
+    /// </summary>
+    /// <returns>The figures.</returns>
+    private Task<DashboardSummaryDto> DashboardAsync()
+        => World.As(World.ToolUser, permissions: new HashSet<string>([Permissions.Signing.Use, Permissions.Documents.View])).SendAsync(new GetDashboardQuery());
+
+    /// <summary>
+    /// Takes every position of a person away and delivers their departure to the reactions of the module.
+    /// </summary>
+    /// <param name="user">The person.</param>
+    /// <returns>A task.</returns>
+    private async Task LeaveAsync(User user)
+    {
+        await World.Db.StaffPositions.Where(p => p.UserId == user.Id).ExecuteDeleteAsync(TestContext.Current.CancellationToken);
+        var reaction = World.As(user).Get<IEnumerable<IDomainEventHandler<LeftOrganization>>>().OfType<SignedFileOffboarding>().Single();
+        await reaction.HandleAsync(new LeftOrganization(user.Id), TestContext.Current.CancellationToken);
     }
 
     /// <summary>
@@ -200,7 +388,7 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
     /// <param name="files">The signed files (name and text).</param>
     /// <returns>The result.</returns>
     private Task<Result<Guid>> SaveAsync(SignatureFormat format, SignaturePackaging packaging, string? level, params (string Name, string Text)[] files)
-        => SaveAsync(format, packaging, level, World.ToolUser, files);
+        => SaveAsync(format, packaging, level, World.ToolUser, null, files);
 
     /// <summary>
     /// Saves a signature of files as a user.
@@ -209,13 +397,14 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
     /// <param name="packaging">The packaging.</param>
     /// <param name="level">The level.</param>
     /// <param name="user">The user.</param>
+    /// <param name="db">The database context of the request (the shared one by default).</param>
     /// <param name="files">The signed files (name and text).</param>
     /// <returns>The result.</returns>
-    private Task<Result<Guid>> SaveAsync(SignatureFormat format, SignaturePackaging packaging, string? level, User user, params (string Name, string Text)[] files)
+    private Task<Result<Guid>> SaveAsync(SignatureFormat format, SignaturePackaging packaging, string? level, User user, OrganizationDbContext? db, params (string Name, string Text)[] files)
     {
         var signature = DocumentWorld.ScriptedSignatureVerifier.File("S1");
         var uploads = files.Select(static f => Upload(f.Name, f.Text)).ToList();
-        return World.As(user).SendAsync(new SaveSignedFileCommand(
+        return World.As(user, db).SendAsync(new SaveSignedFileCommand(
             format,
             packaging,
             level,

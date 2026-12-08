@@ -64,6 +64,7 @@
 | `/eusign/providers` | `GET` |
 | `/eusign/proxy` | `GET`, `POST` |
 | `/signing/files` | `GET`, `POST` |
+| `/signing/files/limits` | `GET` |
 | `/signing/files/{id}` | `DELETE` |
 | `/signing/files/{id}/originals/{originalId}` | `GET` |
 | `/signing/files/{id}/signature` | `GET` |

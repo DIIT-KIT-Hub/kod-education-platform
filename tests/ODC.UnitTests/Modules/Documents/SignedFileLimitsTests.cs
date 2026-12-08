@@ -1,0 +1,75 @@
+using System.Net;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Routing;
+using ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
+using ODC.Modules.Documents.Signing.Options;
+
+namespace ODC.UnitTests.Modules.Documents;
+
+/// <summary>
+/// Every limit of a save of the file signing tool comes from one setting, the size of the files (review R3-T03,
+/// R5-T05): the signature, the request Kestrel and the form reader take, and the saves one person has under way.
+/// </summary>
+public sealed class SignedFileLimitsTests
+{
+    [Fact]
+    public void The_limits_of_one_request_follow_the_size_of_the_files()
+    {
+        var settings = new SignedFilesOptions();
+
+        Assert.Equal(60L * 1024 * 1024, settings.MaxFiles());
+        Assert.Equal(64L * 1024 * 1024, settings.MaxSignature());
+        Assert.Equal(125L * 1024 * 1024, settings.MaxRequest());
+
+        settings.MaxFilesMegabytes = 10;
+        Assert.Equal(14L * 1024 * 1024, settings.MaxSignature());
+        Assert.Equal(25L * 1024 * 1024, settings.MaxRequest());
+    }
+
+    [Fact]
+    public async Task The_endpoint_takes_requests_as_large_as_the_settings_allow_and_limits_saves_under_way()
+    {
+        await using var pipeline = new RealPipeline(new Dictionary<string, string?> { ["Signing:SignedFiles:MaxFilesMegabytes"] = "10" });
+
+        var endpoint = pipeline.Endpoints().Single(static e =>
+            e.RoutePattern.RawText!.Trim('/') == "api/v1/signing/files"
+            && e.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Contains("POST") == true);
+
+        Assert.Equal(25L * 1024 * 1024, endpoint.Metadata.GetMetadata<IRequestSizeLimitMetadata>()?.MaxRequestBodySize);
+        Assert.Equal(25L * 1024 * 1024, endpoint.Metadata.GetMetadata<IFormOptionsMetadata>()?.MultipartBodyLengthLimit);
+        Assert.Equal(SaveSignedFileEndpoint.RateLimitPolicy, endpoint.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName);
+    }
+
+    [Fact]
+    public async Task A_person_has_at_most_the_configured_saves_under_way_and_others_are_not_held_back()
+    {
+        var person = Request(Guid.NewGuid());
+        var partition = SaveSignedFileEndpoint.Partition(person, 2);
+        Assert.Equal(partition.PartitionKey, SaveSignedFileEndpoint.Partition(Request(Guid.Parse(person.User.FindFirst("sub")!.Value)), 2).PartitionKey);
+        Assert.NotEqual(partition.PartitionKey, SaveSignedFileEndpoint.Partition(Request(Guid.NewGuid()), 2).PartitionKey);
+
+        await using var limiter = partition.Factory(partition.PartitionKey);
+        using var first = await limiter.AcquireAsync(1, TestContext.Current.CancellationToken);
+        using var second = await limiter.AcquireAsync(1, TestContext.Current.CancellationToken);
+        using var third = await limiter.AcquireAsync(1, TestContext.Current.CancellationToken);
+
+        Assert.True(first.IsAcquired);
+        Assert.True(second.IsAcquired);
+        Assert.False(third.IsAcquired);
+    }
+
+    /// <summary>
+    /// A request of a signed-in person.
+    /// </summary>
+    /// <param name="person">The person.</param>
+    /// <returns>The request.</returns>
+    private static DefaultHttpContext Request(Guid person)
+    {
+        var context = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", person.ToString())], "Jwt")) };
+        context.Connection.RemoteIpAddress = IPAddress.Loopback;
+        return context;
+    }
+}

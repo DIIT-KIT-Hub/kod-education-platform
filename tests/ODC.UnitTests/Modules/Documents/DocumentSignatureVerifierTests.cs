@@ -369,6 +369,47 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     }
 
     [Fact]
+    public void An_asic_e_container_of_several_files_is_verified_against_every_one_of_them()
+    {
+        var annex = Encoding.UTF8.GetBytes("Додаток до наказу");
+        var other = Encoding.UTF8.GetBytes("Інше");
+        var manifest = ManifestOf(("наказ.txt", Document), ("додаток.txt", annex));
+        var container = Container(manifest, ("наказ.txt", Document), ("додаток.txt", annex));
+
+        var verified = Verifier().Verify(Several(SignatureFormat.AsicE, container, annex, Document));
+        Assert.True(verified.IsSuccess, verified.Error?.Message);
+        Assert.Equal(SignatureCheck.Server, verified.Value!.Check);
+
+        // A file left out, one too many, another content.
+        Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Several(SignatureFormat.AsicE, container, Document))));
+        Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Several(SignatureFormat.AsicE, container, Document, annex, annex))));
+        Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Several(SignatureFormat.AsicE, container, Document, other))));
+
+        // A manifest that leaves a file out or names other bytes, an ASiC-S container.
+        var partial = ManifestOf(("наказ.txt", Document));
+        Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Several(SignatureFormat.AsicE, Container(partial, ("наказ.txt", Document), ("додаток.txt", annex)), Document, annex))));
+        var wrong = ManifestOf(("наказ.txt", Document), ("додаток.txt", other));
+        Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Several(SignatureFormat.AsicE, Container(wrong, ("наказ.txt", Document), ("додаток.txt", annex)), Document, annex))));
+        Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Several(SignatureFormat.AsicS, container, Document, annex))));
+    }
+
+    [Fact]
+    public void A_container_of_several_files_with_a_national_digest_is_refused()
+    {
+        var annex = Encoding.UTF8.GetBytes("Додаток до наказу");
+        var manifest = Encoding.UTF8.GetBytes(
+            "<asic:ASiCManifest xmlns:asic=\"http://uri.etsi.org/02918/v1.2.1#\" xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\">"
+            + "<asic:SigReference URI=\"META-INF/signature001.p7s\" MimeType=\"application/pkcs7-signature\"/>"
+            + $"<asic:DataObjectReference URI=\"наказ.txt\"><ds:DigestMethod Algorithm=\"{Sha256}\"/><ds:DigestValue>{Convert.ToBase64String(SHA256.HashData(Document))}</ds:DigestValue></asic:DataObjectReference>"
+            + $"<asic:DataObjectReference URI=\"додаток.txt\"><ds:DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#gost34311\"/><ds:DigestValue>{Convert.ToBase64String(Garbage)}</ds:DigestValue></asic:DataObjectReference>"
+            + "</asic:ASiCManifest>");
+
+        var refused = Verifier().Verify(Several(SignatureFormat.AsicE, Container(manifest, ("наказ.txt", Document), ("додаток.txt", annex)), Document, annex));
+
+        Assert.Equal("signature_unverifiable", Code(refused));
+    }
+
+    [Fact]
     public void A_manifest_digest_the_server_cannot_compute_is_refused()
     {
         var container = AsicE(Manifest("наказ.txt", "http://www.w3.org/2001/04/xmldsig-more#gost34311", Garbage));
@@ -491,6 +532,27 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     /// <returns>The evidence.</returns>
     private static SignatureEvidence Evidence(SignatureFormat format, byte[] signed, byte[]? previous = null, byte[]? document = null, string? taxNumber = null)
         => new(format, document ?? Document, signed, previous is null ? null : new ReadOnlyMemory<byte>?(previous), Now.AddDays(-1), Now.AddMinutes(10), Now, "Шевченко", "Тарас", "Григорович", taxNumber);
+
+    /// <summary>
+    /// The evidence of a signature of several files (the file signing tool), the first one being the document.
+    /// </summary>
+    /// <param name="format">The format.</param>
+    /// <param name="signed">The signature file.</param>
+    /// <param name="files">The signed files.</param>
+    /// <returns>The evidence.</returns>
+    private static SignatureEvidence Several(SignatureFormat format, byte[] signed, params byte[][] files)
+        => Evidence(format, signed, document: files[0]) with { Files = [.. files.Select(static f => (ReadOnlyMemory<byte>)f)] };
+
+    /// <summary>
+    /// Builds an ASiC manifest of several data files with their SHA-256 digests.
+    /// </summary>
+    /// <param name="files">The data files (name and content).</param>
+    /// <returns>The XML.</returns>
+    private static byte[] ManifestOf(params (string Name, byte[] Content)[] files) => Encoding.UTF8.GetBytes(
+        "<asic:ASiCManifest xmlns:asic=\"http://uri.etsi.org/02918/v1.2.1#\" xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\">"
+        + "<asic:SigReference URI=\"META-INF/signature001.p7s\" MimeType=\"application/pkcs7-signature\"/>"
+        + string.Concat(files.Select(static f => $"<asic:DataObjectReference URI=\"{f.Name}\"><ds:DigestMethod Algorithm=\"{Sha256}\"/><ds:DigestValue>{Convert.ToBase64String(SHA256.HashData(f.Content))}</ds:DigestValue></asic:DataObjectReference>"))
+        + "</asic:ASiCManifest>");
 
     /// <summary>
     /// Signs bytes with CAdES (SHA-256, a signing time, the signer's certificate only).
@@ -708,6 +770,20 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         (signature, Cades(manifest, _signer)));
 
     /// <summary>
+    /// An ASiC-E container of data files whose manifest the signer signed.
+    /// </summary>
+    /// <param name="manifest">The manifest.</param>
+    /// <param name="files">The data files (name and content).</param>
+    /// <returns>The container.</returns>
+    private byte[] Container(byte[] manifest, params (string Name, byte[] Content)[] files) => Asic(
+        [
+            ("mimetype", Encoding.ASCII.GetBytes("application/vnd.etsi.asic-e+zip")),
+            .. files,
+            ("META-INF/ASiCManifest001.xml", manifest),
+            ("META-INF/signature001.p7s", Cades(manifest, _signer)),
+        ]);
+
+    /// <summary>
     /// The verifier with the test authority as the trust list and no library for the national algorithms.
     /// </summary>
     /// <returns>The verifier.</returns>
@@ -719,10 +795,10 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     private sealed class NoNationalLibrary : INationalSignatures
     {
         /// <inheritdoc />
-        public NationalSignatureResult Verify(byte[] signature, byte[] document, X509Certificate2 signer) => NationalSignatureResult.Unavailable;
+        public NationalSignatureResult Verify(byte[] signature, byte[] document, X509Certificate2 signer, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
 
         /// <inheritdoc />
-        public NationalSignatureResult VerifyTimeStamp(byte[] token, byte[] data) => NationalSignatureResult.Unavailable;
+        public NationalSignatureResult VerifyTimeStamp(byte[] token, byte[] data, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
 
         /// <inheritdoc />
         public NationalSignatureState Describe() => throw new NotSupportedException();
