@@ -13,11 +13,9 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <param name="NotBefore">The earliest acceptable signing time (the document's submission, less a skew).</param>
 /// <param name="NotAfter">The latest acceptable signing time (now, plus a skew).</param>
 /// <param name="Now">The current moment (the signing time of a signature that names none).</param>
-/// <param name="LastName">The signer's surname in the cabinet.</param>
-/// <param name="FirstName">The signer's first name in the cabinet.</param>
-/// <param name="MiddleName">The signer's patronymic in the cabinet.</param>
 /// <param name="TaxNumber">
-/// The signer's taxpayer number (РНОКПП) in the cabinet, when entered: the certificate must then carry the same one.
+/// The signer's taxpayer number (РНОКПП) in the cabinet: the certificate must carry the same one. Nobody signs without
+/// it (<see cref="SignerTaxNumbers"/>), so a namesake's certificate never passes for the signer's (review C1).
 /// </param>
 /// <param name="Priority">
 /// Whose turn comes first at the verifier of the national algorithms: a document's signature (high) or one the file
@@ -36,9 +34,6 @@ public sealed record SignatureEvidence(
     DateTimeOffset NotBefore,
     DateTimeOffset NotAfter,
     DateTimeOffset Now,
-    string LastName,
-    string FirstName,
-    string? MiddleName,
-    string? TaxNumber = null,
+    string TaxNumber,
     NationalSignaturePriority Priority = NationalSignaturePriority.High,
     IReadOnlyList<ReadOnlyMemory<byte>>? Files = null);

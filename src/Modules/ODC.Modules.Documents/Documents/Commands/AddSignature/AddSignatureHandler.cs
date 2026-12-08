@@ -20,21 +20,21 @@ namespace ODC.Modules.Documents.Documents.Commands.AddSignature;
 /// Verifies the signature on the server, stores it and tells the next signers or the author.
 /// </summary>
 /// <param name="db">The database context.</param>
-/// <param name="master">The master database (the signer's taxpayer number).</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="verifier">Verifies the signature file against the document.</param>
 /// <param name="desk">The shared document rules (who sees a document).</param>
 /// <param name="audit">The audit logger.</param>
+/// <param name="taxNumbers">The taxpayer number the signer signs under.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class AddSignatureHandler(
     OrganizationDbContext db,
-    MasterDbContext master,
     ICurrentUser currentUser,
     IFileStorage fileStorage,
     ISignatureVerifier verifier,
     DocumentService desk,
     IAuditLogger audit,
+    SignerTaxNumbers taxNumbers,
     TimeProvider timeProvider) : IRequestHandler<AddSignatureCommand, Result<Guid>>
 {
     /// <summary>
@@ -85,16 +85,16 @@ internal sealed class AddSignatureHandler(
             return Error.Validation(Texts.T("Підпишіть документ у форматі, типі й рівні підпису, які задав автор маршруту."));
         }
 
-        var signer = await db.Members.AsNoTracking()
-            .Where(m => m.Id == me)
-            .Select(static m => new { m.LastName, m.FirstName, m.MiddleName })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (signer is null)
+        if (!await db.Members.AnyAsync(m => m.Id == me, cancellationToken))
         {
             return DocumentService.CannotSign();
         }
 
-        var taxNumber = await master.Users.AsNoTracking().Where(u => u.Id == me).Select(static u => u.TaxNumber).FirstOrDefaultAsync(cancellationToken);
+        var taxNumber = await taxNumbers.RequireAsync(me, cancellationToken);
+        if (!taxNumber.IsSuccess)
+        {
+            return taxNumber.Error;
+        }
 
         // The new file must be the previous version plus exactly one signature (the chain rules themselves are
         // enforced by Document.AddSignature, again after any reload).
@@ -129,10 +129,7 @@ internal sealed class AddSignatureHandler(
             earliest - AllowedClockSkew,
             now + AllowedClockSkew,
             now,
-            signer.LastName,
-            signer.FirstName,
-            signer.MiddleName,
-            taxNumber));
+            taxNumber.Value));
         if (!verified.IsSuccess)
         {
             return verified.Error;

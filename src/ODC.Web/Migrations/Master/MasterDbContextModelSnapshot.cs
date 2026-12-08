@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207234759_AuditTrailArchive";
+    public override string LastMigrationId => "20261208161426_UniqueTaxNumbers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1217,6 +1217,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("PhotoId")
                     .HasDatabaseName("ix_users_photo_id");
+
+                b.HasIndex("TaxNumber")
+                    .IsUnique()
+                    .HasDatabaseName("ix_users_tax_number");
 
                 b.HasIndex("LastName", "FirstName")
                     .HasDatabaseName("ix_users_last_name_first_name");

@@ -266,6 +266,33 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
     }
 
     [Fact]
+    public async Task Nobody_signs_without_a_taxpayer_number_on_the_card()
+    {
+        var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);
+        var signer = World.World.Master.Users.Single(u => u.Id == World.SignerA.Id);
+        signer.SetTaxNumber(null);
+        await World.World.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        // The signing window learns it when it opens, before the key is read; a signature sent anyway is refused before
+        // it is read or verified.
+        var turn = await World.As(World.SignerA).SendAsync(new BeginSigningTurnCommand(id));
+        Assert.Equal(ErrorType.Forbidden, turn.Failure());
+        Assert.Equal("tax_number_required", turn.Error!.Code);
+        Assert.Contains("РНОКПП", turn.Error.Message, StringComparison.Ordinal);
+        var signed = await SignAsync(World.SignerA, id);
+        Assert.Equal("tax_number_required", signed.Error!.Code);
+        Assert.Null(World.Verifier.Last);
+        Assert.Empty((await GetAsync(World.AuthorA, id)).Signatures);
+
+        // Once an administrator enters it, the same signer signs, and the check gets that number.
+        signer.SetTaxNumber("1234567899");
+        await World.World.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Assert.True((await World.As(World.SignerA).SendAsync(new BeginSigningTurnCommand(id))).IsSuccess);
+        (await SignAsync(World.SignerA, id)).Ok();
+        Assert.Equal("1234567899", World.Verifier.Last!.TaxNumber);
+    }
+
+    [Fact]
     public async Task The_signing_time_lies_within_the_turn_and_the_number_on_the_card_goes_to_the_check()
     {
         var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);
@@ -290,9 +317,9 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         World.Verifier.Check = SignatureCheck.Library;
         (await SignAsync(World.SignerA, id)).Ok();
 
-        // The verifier saw the registered document and the signer's name in the cabinet.
+        // The verifier saw the registered document and the taxpayer number of the signer's account.
         var evidence = World.Verifier.Last!;
-        Assert.Equal(World.SignerA.LastName, evidence.LastName);
+        Assert.Equal(World.SignerA.TaxNumber, evidence.TaxNumber);
         Assert.True(evidence.Document.Length > 0);
         Assert.Null(evidence.Previous);
 

@@ -29,6 +29,9 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.HasIndex(static u => new { u.LastName, u.FirstName });
 
+        // One account per taxpayer number: the number a certificate carries names exactly one signer (review C1).
+        builder.HasIndex(static u => u.TaxNumber).IsUnique().HasDatabaseName(User.TaxNumberIndex);
+
         // The Identity indexes (EmailIndex, UserNameIndex) in the snake_case style of the database.
         builder.HasIndex(static u => u.NormalizedEmail).HasDatabaseName("ix_users_normalized_email");
         builder.HasIndex(static u => u.NormalizedUserName).HasDatabaseName("ix_users_normalized_user_name");

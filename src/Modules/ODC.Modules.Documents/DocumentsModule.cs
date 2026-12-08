@@ -70,6 +70,7 @@ public sealed class DocumentsModule : IModule
         });
         services.AddSingleton<SignedFileChecks>();
         services.AddScoped<SignedFileQuota>();
+        services.AddScoped<SignerTaxNumbers>();
         services.AddScoped<SignedFileRetention>();
         services.AddHostedService<SignedFileRetentionService>();
 
