@@ -246,14 +246,16 @@ test.describe("administration", () => {
         await page.getByRole("textbox", { name: /^Повна назва/ }).fill(name);
         await page.getByRole("textbox", { name: /^Код/ }).fill(code);
         await page.getByRole("button", { name: "Зберегти", exact: true }).click();
-        // Creating the database takes a while on a busy server: wait for the redirect, not for the short toast.
-        await expect(page).toHaveURL(/\/admin\/units$/, { timeout: 150_000 });
+        // The request only registers the organization: its page follows the creation in the background until it works
+        // (creating the database takes a while on a busy server).
+        await expectPlace(page, `/admin/organizations/${code}`);
+        await expect(page.getByRole("heading", { name })).toBeVisible();
+        await expect(page.getByText("Працює").first()).toBeVisible({ timeout: 150_000 });
 
         await page.goto("/admin/organizations");
         await expect(page.getByRole("link", { name })).toBeVisible();
         await page.goto(`/admin/organizations/${code}`);
         await expect(page.getByRole("heading", { name })).toBeVisible();
-        await expect(page.getByText("Працює").first()).toBeVisible();
 
         await page.getByRole("button", { name: "Призупинити" }).click();
         await page

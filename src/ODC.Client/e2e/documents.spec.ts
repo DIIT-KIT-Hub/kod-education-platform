@@ -172,15 +172,17 @@ test.describe.serial("documents", () => {
         const { statSync } = await import("node:fs");
         expect(statSync(path).size).toBe(smallPdf(title).length);
 
-        // The signing window: the integrity step, the parameters, the key step; no key is available, so it is closed.
+        // The signing window: the integrity step, then the key step with the signature the author chose for the route (no
+        // parameters to choose); no key is available, so it is closed.
         await page.getByRole("button", { name: "Підписати" }).click();
         const dialog = page.getByRole("dialog", { name: "Підписання документа" });
         await expect(dialog).toBeVisible();
         await expect(dialog.getByText("Цілісність підтверджено")).toBeVisible();
         await dialog.getByRole("button", { name: "Далі" }).click();
-        await expect(dialog.getByText("Формат підпису").first()).toBeVisible();
-        await dialog.getByRole("button", { name: "Далі" }).click();
         await expect(dialog.locator(`[aria-current="step"]`)).toContainText("Ключ і підпис");
+        await expect(dialog.getByText("Формат, тип і рівень підпису задав автор маршруту", { exact: false })).toBeVisible();
+        await expect(dialog.getByText("PAdES", { exact: true })).toBeVisible();
+        await expect(dialog.getByText("Формат підпису")).toHaveCount(0);
         await dialog.getByRole("button", { name: "Закрити" }).first().click();
         await expect(dialog).toBeHidden();
         await expect(page.getByText("Документ очікує Вашого підпису")).toBeVisible();
