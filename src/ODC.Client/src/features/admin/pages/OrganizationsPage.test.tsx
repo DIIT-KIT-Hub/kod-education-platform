@@ -1,8 +1,8 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
-import { mockApi, problem } from "@/test/server";
+import { json, mockApi, problem } from "@/test/server";
 import { answerConfirm, clearToastsAfterEach, findToast } from "@/features/admin/testing/helpers";
 import { OrganizationsPage } from "./OrganizationsPage";
 
@@ -20,6 +20,7 @@ function makeOrganization(overrides: Partial<Schemas["OrganizationListItemDto"]>
         name: "Перша організація",
         shortName: "ПО",
         state: "Active",
+        creationStep: null,
         databaseName: "odc_org_org",
         schemaVersion: "20261111213522_InitialCreate",
         isCurrent: true,
@@ -62,6 +63,29 @@ describe("OrganizationsPage", () => {
         expect(within(org).getByRole("link", { name: "Перша організація" })).toHaveAttribute("href", "/admin/organizations/ORG");
         expect(within(org).getByText(/листопада 2026/)).toBeInTheDocument();
     });
+
+    it("follows an organization that is being created until it works", async () => {
+        const college = { id: "o-3", code: "COL", name: "Коледж", shortName: null, memberCount: 0 };
+        const asked = mockApi("get", "/api/v1/organizations", () =>
+            json([
+                fund,
+                asked.length === 1
+                    ? makeOrganization({ ...college, state: "Creating", creationStep: "Schema", isCurrent: false })
+                    : makeOrganization(college),
+            ]),
+        );
+        renderPage(<OrganizationsPage />, { path: "/admin/organizations" });
+
+        const creating = await rowOf("Коледж");
+        expect(within(creating).getByText("Створюється")).toBeInTheDocument();
+        expect(within(creating).getByText("Створення таблиць бази")).toBeInTheDocument();
+
+        await waitFor(() => expect(within(creating).getByText("Працює")).toBeInTheDocument(), { timeout: 4500 });
+        expect(within(creating).queryByText("Створення таблиць бази")).not.toBeInTheDocument();
+        const answered = asked.length;
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+        expect(asked).toHaveLength(answered);
+    }, 20_000);
 
     it("sums up the registry", async () => {
         mockApi("get", "/api/v1/organizations", [makeOrganization(), fund]);

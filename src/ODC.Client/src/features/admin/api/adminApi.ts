@@ -268,7 +268,7 @@ export function auditQuery(filters: AuditFilters) {
 }
 
 /**
- * The identifier of a created item (`201 { id }`).
+ * The identifier of a created item (`201 { id }`, or `202 { id }` for an organization created in the background).
  * @param result The response body.
  * @returns The identifier.
  */
@@ -276,19 +276,23 @@ function createdId(result: unknown): string {
     return (result as { id: string }).id;
 }
 
+/** How often a page asks again while an organization is being created in the background (ms). */
+export const organizationProgressInterval = 2000;
+
 /**
- * Changes of the administration data.
- */
-/**
- * The registry of organizations (platform administrators).
+ * The registry of organizations (platform administrators); asked again while one is being created, so its
+ * state follows the background work.
  */
 export const organizationsQuery = queryOptions({
     queryKey: adminKeys.organizations,
     queryFn: ({ signal }) => unwrap(api.GET("/api/v1/organizations", { signal })),
+    refetchInterval: (query) =>
+        query.state.data?.some((organization) => organization.state === "Creating") ? organizationProgressInterval : false,
 });
 
 /**
- * One organization in detail (platform administrators), by its code; an unknown one is shown as such by the page.
+ * One organization in detail (platform administrators), by its code; an unknown one is shown as such by the page. It is
+ * asked again while the organization is being created in the background.
  * @param code The code of the organization.
  * @returns The query.
  */
@@ -297,9 +301,16 @@ export function organizationQuery(code: string) {
         queryKey: adminKeys.organization(code),
         queryFn: ({ signal }) => unwrap(api.GET("/api/v1/organizations/{code}", { signal, params: { path: { code } } })),
         meta: { loadErrors: "refusal-is-content" },
+        refetchInterval: (query) =>
+            // A failed creation removes the organization: the 404 ends the asking (the page keeps the last answer).
+            query.state.status === "success" && query.state.data?.state === "Creating" ? organizationProgressInterval : false,
     });
 }
 
+/**
+ * Changes of the administration data. Creating a unit at the top level (no parent) registers a new organization, which
+ * the server creates in the background (202): its page shows the progress.
+ */
 export const adminApi = {
     createUnit: async (command: UnitFormDto) => createdId(await unwrap(api.POST("/api/v1/organization-units", { body: command }))),
     updateUnit: (id: string, command: UnitFormDto) =>

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Permissions } from "@/shared/session/session";
 import { makePage } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
-import { mockApi, problem, type RecordedRequest } from "@/test/server";
+import { json, mockApi, problem, type RecordedRequest } from "@/test/server";
 import {
     choose,
     clearToastsAfterEach,
@@ -151,16 +151,18 @@ describe("UnitEditorPage", () => {
         expect(await screen.findByRole("combobox", { name: /Батьківський підрозділ/ })).toHaveTextContent("Університет");
     });
 
-    it("creates a top-level organization with an organization type", async () => {
-        const created = mockApi("post", "/api/v1/organization-units", { id: "u-new" });
+    it("registers a top-level organization and follows its creation in the background on its page", async () => {
+        const created = mockApi("post", "/api/v1/organization-units", json({ id: "u-new" }, 202));
         const page = renderNew("top=true");
 
         expect(await screen.findByRole("heading", { name: "Нова організація" })).toBeInTheDocument();
         await page.user.type(screen.getByRole("textbox", { name: /Повна назва/ }), "Коледж");
-        await page.user.type(screen.getByRole("textbox", { name: /Код/ }), "COL");
+        await page.user.type(screen.getByRole("textbox", { name: /Код/ }), "col");
         await page.user.click(screen.getByRole("button", { name: "Зберегти" }));
 
-        await waitFor(() => expect(created[0]?.body).toMatchObject({ parentId: null, typeId: ids.organizationType }));
+        await findToast("Організацію зареєстровано. Сервер створює її базу даних — це може тривати кілька хвилин.");
+        expect(await navigatedTo()).toBe("/admin/organizations/COL");
+        expect(created[0]?.body).toMatchObject({ code: "col", parentId: null, typeId: ids.organizationType });
     });
 
     it("does not let an organization's administrator create a top-level organization", async () => {

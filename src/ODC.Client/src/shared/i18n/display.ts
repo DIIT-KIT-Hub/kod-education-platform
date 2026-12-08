@@ -6,6 +6,7 @@ import type {
     DocumentKind,
     DocumentStatus,
     NewsCategory,
+    OrganizationCreationStep,
     OrganizationState,
     ReactionKind,
     SignatureCheck,
@@ -204,6 +205,16 @@ export const organizationStateNames: Record<OrganizationState, MessageDescriptor
 };
 
 /**
+ * The steps of the creation of an organization, which runs in the background.
+ */
+export const organizationCreationStepNames: Record<OrganizationCreationStep, MessageDescriptor> = {
+    Queued: msg`У черзі на створення`,
+    Database: msg`Створення бази даних і її ролей`,
+    Schema: msg`Створення таблиць бази`,
+    Structure: msg`Запис кореневого підрозділу`,
+};
+
+/**
  * The names of audit events by their codes (the server catalog is ODC.Platform.Shared.Domain.Audit.AuditActions); an unknown code is
  * shown as it is.
  */
@@ -234,6 +245,8 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "organizations.resumed": msg({ message: "Відновлення організації", context: "audit" }),
     "organizations.deleted": msg({ message: "Видалення організації", context: "audit" }),
     "organizations.passwords-rotated": msg({ message: "Нові паролі бази організації", context: "audit" }),
+    "organizations.creation-failed": msg({ message: "Невдале створення організації", context: "audit" }),
+    "organizations.trail-exported": msg({ message: "Журнал аудиту збережено перед видаленням бази", context: "audit" }),
     "structure.changed": msg({ message: "Зміна структури", context: "audit" }),
     "structure.type-changed": msg({ message: "Зміна типу підрозділу", context: "audit" }),
     "structure.type-deleted": msg({ message: "Видалення типу підрозділу", context: "audit" }),
