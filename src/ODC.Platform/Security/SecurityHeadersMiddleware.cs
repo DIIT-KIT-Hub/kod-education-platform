@@ -6,7 +6,10 @@ namespace ODC.Platform.Security;
 /// No inline <c>&lt;style&gt;</c> either (the editors' base styles are in the client's global stylesheet); only style
 /// attributes stay allowed (<c>style-src-attr</c>): the sanitized news HTML keeps text alignment and table column widths.
 /// <c>connect-src 'self'</c> covers the site's own WebSocket (CSP Level 3), so no host from the request goes into the
-/// policy. API answers are never cached unless the endpoint chose otherwise (they carry personal data).
+/// policy. API answers are never cached unless the endpoint chose otherwise (they carry personal data). The client's
+/// Web Workers (<c>/assets/workers/</c>) get a policy of their own (a dedicated worker takes the policy of its script's
+/// response): the signing worker runs the IIT library only from <c>blob:</c> URLs of the bytes it checked against their
+/// SHA-256 (review I10), so nothing it did not check can be imported there.
 /// </summary>
 /// <param name="next">The next middleware.</param>
 public sealed class SecurityHeadersMiddleware(RequestDelegate next)
@@ -18,6 +21,18 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next)
         "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; " +
         "font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; " +
         "form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests";
+
+    /// <summary>
+    /// The Content-Security-Policy of the client's Web Workers: scripts only from <c>blob:</c> (the checked library),
+    /// requests only to the site itself (the trust list, the relay), nothing else.
+    /// </summary>
+    public const string WorkerContentSecurityPolicy =
+        "default-src 'none'; script-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+    /// <summary>
+    /// The folder of the client's Web Workers (the client's build writes them there: <c>vite.config.ts</c>).
+    /// </summary>
+    public const string WorkersPath = "/assets/workers";
 
     /// <summary>
     /// Processes the request.
@@ -42,7 +57,9 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next)
         var http = (HttpContext)state;
         var headers = http.Response.Headers;
 
-        headers.ContentSecurityPolicy = ContentSecurityPolicy;
+        headers.ContentSecurityPolicy = http.Request.Path.StartsWithSegments(WorkersPath, StringComparison.OrdinalIgnoreCase)
+            ? WorkerContentSecurityPolicy
+            : ContentSecurityPolicy;
         headers.XContentTypeOptions = "nosniff";
         headers.XFrameOptions = "DENY";
         headers["Referrer-Policy"] = "strict-origin-when-cross-origin";

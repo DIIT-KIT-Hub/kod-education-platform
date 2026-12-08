@@ -61,6 +61,41 @@ public sealed class SecurityTests
     }
 
     [Theory]
+    [InlineData("/assets/workers/eusign.worker-AbC123.js")]
+    [InlineData("/ASSETS/Workers/eusign.worker-AbC123.js")]
+    public async Task A_worker_runs_scripts_only_from_blob_urls_and_talks_only_to_the_site(string path)
+    {
+        var context = Context(path, https: true, host: "odc.example.com");
+
+        await new SecurityHeadersMiddleware(static _ => Task.CompletedTask).InvokeAsync(context);
+        await StartResponse(context);
+
+        var csp = context.Response.Headers.ContentSecurityPolicy.ToString();
+        Assert.Equal(SecurityHeadersMiddleware.WorkerContentSecurityPolicy, csp);
+        Assert.Contains("default-src 'none';", csp, StringComparison.Ordinal);
+        Assert.Contains("script-src blob:;", csp, StringComparison.Ordinal);
+        Assert.Contains("connect-src 'self';", csp, StringComparison.Ordinal);
+        Assert.DoesNotContain("'self' blob:", csp, StringComparison.Ordinal);
+        Assert.DoesNotContain("unsafe", csp, StringComparison.Ordinal);
+        Assert.Equal("nosniff", context.Response.Headers.XContentTypeOptions.ToString());
+    }
+
+    [Theory]
+    [InlineData("/assets/index-AbC123.js")]
+    [InlineData("/assets/workersx/a.js")]
+    [InlineData("/lib/eusign/euscp.ex.js")]
+    public async Task Other_scripts_keep_the_page_policy_without_blob_scripts(string path)
+    {
+        var context = Context(path, https: true, host: "odc.example.com");
+
+        await new SecurityHeadersMiddleware(static _ => Task.CompletedTask).InvokeAsync(context);
+        await StartResponse(context);
+
+        Assert.Equal(SecurityHeadersMiddleware.ContentSecurityPolicy, context.Response.Headers.ContentSecurityPolicy.ToString());
+        Assert.DoesNotContain("blob:;", SecurityHeadersMiddleware.ContentSecurityPolicy.Split("script-src")[1].Split(';')[0] + ";", StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("/api/v1/documents", null, "no-store")]
     [InlineData("/api/v1/documents/1/file", "private, max-age=60", "private, max-age=60")]
     [InlineData("/documents", null, "")]

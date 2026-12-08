@@ -3287,6 +3287,10 @@ msgstr "Not verified by the server: {0}"
 msgid "Не перевірено сервером: прийнято без криптографічної перевірки"
 msgstr "Not verified by the server: accepted without a cryptographic check"
 
+#: src/shared/signing/client.ts
+msgid "Не передано жодного файлу."
+msgstr "No file was passed."
+
 #: src/shared/i18n/display.ts
 msgid "Не подобається"
 msgstr "Dislike"
@@ -6201,6 +6205,10 @@ msgstr "The file “{0}” is larger than {1}."
 #: src/features/tickets/components/FilePicker.tsx
 msgid "Файл «{0}» має недозволений тип."
 msgstr "The file “{0}” has a type that is not allowed."
+
+#: src/shared/signing/client.ts
+msgid "Файл бібліотеки підпису {0} не збігається з перевіреною версією. Підписання неможливе: повідомте адміністратора кабінету."
+msgstr "The signing library file {0} does not match the checked version. Signing is not possible: tell the administrator of the cabinet."
 
 #. placeholder {0}: tooLarge.name
 #: src/features/chats/components/Composer.tsx
