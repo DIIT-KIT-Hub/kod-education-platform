@@ -134,8 +134,10 @@ internal sealed class RenameChatEndpoint : IEndpoint              // RenameChatE
   `[IntegrationEvent("module.event")]`, in the raising module's contracts or, for the platform's own, in
   `Shared/Domain`): `OutboxInterceptor` writes them into the `outbox_messages` of the database being saved in the same
   save (those raised after the last save are written by the decorator), `OutboxDelivery` delivers the request's
-  messages at once with an inbox row per handler, and `OutboxDispatcher` delivers what is still due after
-  `OutboxMessage.Grace` (a crash, a failed handler) in the scope of the database's organization. So their handlers never
+  messages at once — every handler in a scope of its own as the system, the bookkeeping (message state, an inbox row
+  per handler) in a context of its own —, and `OutboxDispatcher` delivers what is still due after
+  `OutboxMessage.Grace` (a crash, a failed handler) in the scope of the database's organization, visiting only the
+  databases `OutboxSchedule` expects a due message in and sweeping all of them once a minute. So their handlers never
   use `ICurrentUser` (`OutboxTests` checks it), the event carries the actor, and a handler bears a second delivery.
   `ItemSeen` (`Notifications.Contracts`) stays in-process (a lost read mark costs nothing). docs/ARCHITECTURE.md,
   section 4, lists the events and their subscribers.
@@ -159,8 +161,9 @@ internal sealed class RenameChatEndpoint : IEndpoint              // RenameChatE
 - Secrets at rest go through Data Protection (application `ODC`, purposes `ODC.*`); keys live in the database and are
   protected by a certificate (required in production; `DataProtection:PreviousCertificates` during a rotation) or,
   elsewhere, DPAPI. Identity changes go through `UserManager` (validators, security stamp); never write `PasswordHash`. Accounts are created without a password (`IIdentityService.CreateAsync`), resets remove it.
-- Side effects after the save: domain events (notifications, mail), `IEmailOutbox.Enqueue` (queued, stored encrypted in
-  the master table `email_outbox` and sent in the background with retries; check `outbox.IsEnabled`), `IAuditLogger`.
+- Side effects after the save: domain events (notifications, mail), `IEmailOutbox` (`Enqueue` adds the message to the
+  master's unit of work, so it is stored encrypted in `email_outbox` with the change; `SendAsync` stores it at once —
+  either way before the request answers; sent in the background with retries; check `outbox.IsEnabled`), `IAuditLogger`.
   A concurrent write of the same unique key is a race, not a failure: `DatabaseErrors.IsUniqueViolation` / `IsRace`,
   read again and retry (`Memberships`); otherwise `DomainErrors.RunGuardedAsync` answers 409 `duplicate`. Aggregates that
   several people change carry an `xmin` row version (`Document`, `Chat`, `Ticket`, `NewsArticle`,
