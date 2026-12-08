@@ -107,8 +107,11 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
         var signature = new StoredFile("contract.pdf.p7s", "application/pkcs7-signature", 10, new string('a', 64), "signed/contract-key");
         var original = new StoredFile("contract.pdf", "application/pdf", 20, new string('b', 64), "signed/original-key");
         var verified = new SignedFile(Guid.NewGuid(), SignatureFormat.CAdES, SignaturePackaging.Detached, null, ["contract.pdf"], signature, [original], new SignedFileVerification(certificate, DateTimeOffset.UtcNow, SignatureCheck.Server, null), DateTimeOffset.UtcNow);
-        var unverified = new SignedFile(Guid.NewGuid(), SignatureFormat.XAdES, SignaturePackaging.Enveloped, null, ["act.xml"], signature, [], new SignedFileVerification(null, null, null, "Формат"), DateTimeOffset.UtcNow);
+        var unverified = new SignedFile(Guid.NewGuid(), SignatureFormat.CAdES, SignaturePackaging.Enveloped, null, ["act.xml"], signature, [], SignedFileVerification.Verified(certificate, DateTimeOffset.UtcNow, SignatureCheck.Server), DateTimeOffset.UtcNow);
         _organization.AddRange(verified, unverified);
+
+        // A copy an earlier version kept without the server's check has no certificate: the nullable complex property.
+        _organization.Entry(unverified).ComplexProperty(nameof(SignedFile.Certificate)).CurrentValue = null;
 
         var changes = AuditChanges.Describe(_organization.ChangeTracker);
 
@@ -132,7 +135,8 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
     public void A_complex_property_that_changed_is_named_by_its_path()
     {
         var file = new StoredFile("old.pdf", "application/pdf", 1, new string('a', 64), "documents/old");
-        var signature = new SignedFile(Guid.NewGuid(), SignatureFormat.CAdES, SignaturePackaging.Enveloped, null, ["a.txt"], file, [], new SignedFileVerification(null, null, null, "Формат"), DateTimeOffset.UtcNow);
+        var before = new SignerCertificate("Литвин Олена", null, null, "Тестовий КНЕДП", "0B", null, null);
+        var signature = new SignedFile(Guid.NewGuid(), SignatureFormat.CAdES, SignaturePackaging.Enveloped, null, ["a.txt"], file, [], SignedFileVerification.Verified(before, DateTimeOffset.UtcNow, SignatureCheck.Server), DateTimeOffset.UtcNow);
         _organization.Attach(signature);
         _organization.Entry(signature).ComplexProperty(static s => s.Certificate).CurrentValue = new SignerCertificate("Литвин Олена", null, null, "Тестовий КНЕДП", "0C", null, null);
 
@@ -140,7 +144,7 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
 
         Assert.Equal("Modified", change.State);
         Assert.Contains("Certificate.SerialNumber", change.Changed!);
-        Assert.Null(change.Before!["Certificate.SerialNumber"]);
+        Assert.Equal("0B", change.Before!["Certificate.SerialNumber"]);
         Assert.Equal("0C", change.After!["Certificate.SerialNumber"]);
     }
 
