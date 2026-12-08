@@ -30,15 +30,15 @@ public sealed class SignatureVerificationTests(OdcApplication app)
         var now = app.Clock.GetUtcNow();
 
         // A certificate with every qualified extension but issued by nobody the cabinet trusts.
-        using var forgedKey = TestAuthority.SelfSigned(TestAuthority.Person("Шевченко", "Олександр Іванович"), now.AddDays(-1), now.AddYears(1));
+        using var forgedKey = TestAuthority.SelfSigned(TestAuthority.Person("Шевченко", "Олександр Іванович", "1234567899"), now.AddDays(-1), now.AddYears(1));
         Assert.Equal("certificate_untrusted", await RefusalAsync(director, id, Sign(forgedKey, bytes, now)));
 
         // A qualified key of another person.
-        using var otherKey = app.Authority.Issue(TestAuthority.Person("Бондаренко", "Андрій Сергійович"), now.AddDays(-1), now.AddYears(1));
+        using var otherKey = app.Authority.Issue(TestAuthority.Person("Бондаренко", "Андрій Сергійович", "3000022229"), now.AddDays(-1), now.AddYears(1));
         Assert.Equal("certificate_other_person", await RefusalAsync(director, id, Sign(otherKey, bytes, now)));
 
         // The director's own key over other bytes.
-        using var key = app.Authority.Issue(TestAuthority.Person("Шевченко", "Олександр Іванович"), now.AddDays(-1), now.AddYears(1), rsa: true);
+        using var key = app.Authority.Issue(TestAuthority.Person("Шевченко", "Олександр Іванович", "1234567899"), now.AddDays(-1), now.AddYears(1), rsa: true);
         Assert.Equal("signature_document_mismatch", await RefusalAsync(director, id, Sign(key, Encoding.UTF8.GetBytes("Інший текст"), now)));
 
         // The route asks for CAdES: a signature in another format is refused before anything is verified.

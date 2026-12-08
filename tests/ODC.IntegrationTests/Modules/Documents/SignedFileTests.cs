@@ -21,8 +21,8 @@ public sealed class SignedFileTests(OdcApplication app)
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
         var now = app.Clock.GetUtcNow();
         var text = Encoding.UTF8.GetBytes($"Акт {Guid.NewGuid():N}");
-        using var key = app.Authority.Issue(TestAuthority.Person("Коваленко", "Марія Андріївна"), now.AddDays(-1), now.AddYears(1));
-        using var otherKey = app.Authority.Issue(TestAuthority.Person("Бондаренко", "Андрій Сергійович"), now.AddDays(-1), now.AddYears(1));
+        using var key = app.Authority.Issue(TestAuthority.Person("Коваленко", "Марія Андріївна", "3000055555"), now.AddDays(-1), now.AddYears(1));
+        using var otherKey = app.Authority.Issue(TestAuthority.Person("Бондаренко", "Андрій Сергійович", "3000022229"), now.AddDays(-1), now.AddYears(1));
 
         var limits = await engineer.GetAsync<SignedFileLimitsDto>("/api/v1/signing/files/limits");
         Assert.Equal(60L * 1024 * 1024, limits.MaxFilesBytes);

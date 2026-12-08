@@ -45,15 +45,17 @@ public sealed class TestAuthority : IDisposable
     /// </summary>
     /// <param name="surname">The surname.</param>
     /// <param name="givenNames">The given names.</param>
+    /// <param name="taxNumber">The taxpayer number (РНОКПП) of the person: the server accepts a signature only when it is
+    /// the number of the signer's account (the demo accounts' numbers are in <c>DatabaseInitializer.DemoStaff</c>).</param>
     /// <returns>The name.</returns>
-    public static X500DistinguishedName Person(string surname, string givenNames)
+    public static X500DistinguishedName Person(string surname, string givenNames, string taxNumber)
     {
         var name = new X500DistinguishedNameBuilder();
         name.AddOrganizationName("Моя організація");
         name.Add("2.5.4.4", surname, UniversalTagNumber.UTF8String);
         name.Add("2.5.4.42", givenNames, UniversalTagNumber.UTF8String);
         name.AddCommonName($"{surname} {givenNames}");
-        name.Add("2.5.4.5", "TINUA-1234567899", UniversalTagNumber.PrintableString);
+        name.Add("2.5.4.5", $"TINUA-{taxNumber}", UniversalTagNumber.PrintableString);
         return name.Build();
     }
 
