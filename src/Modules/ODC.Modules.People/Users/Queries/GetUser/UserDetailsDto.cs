@@ -11,6 +11,7 @@ namespace ODC.Modules.People.Users.Queries.GetUser;
 /// <param name="FullName">The full name.</param>
 /// <param name="PhoneNumber">The phone number.</param>
 /// <param name="TaxNumber">The registration number of the taxpayer's account card (РНОКПП), when entered; shown only to the person and to whoever may change the account as a whole.</param>
+/// <param name="HasTaxNumber">Whether the account has a taxpayer number: without it the person cannot sign (shown to every reader of the card, so whoever manages the person learns why).</param>
 /// <param name="IsActive">Whether the account is active.</param>
 /// <param name="TwoFactorEnabled">Whether the authenticator is enrolled.</param>
 /// <param name="AwaitsActivation">Whether the account waits for its owner to activate it (no password yet).</param>
@@ -34,6 +35,7 @@ public sealed record UserDetailsDto(
     string FullName,
     string? PhoneNumber,
     string? TaxNumber,
+    bool HasTaxNumber,
     bool IsActive,
     bool TwoFactorEnabled,
     bool AwaitsActivation,

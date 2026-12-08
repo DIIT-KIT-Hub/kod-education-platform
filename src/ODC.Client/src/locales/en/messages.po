@@ -451,6 +451,14 @@ msgid "Без посади користувач не матиме доступу
 msgstr "Without a position, the user won't have access to any modules."
 
 #: src/features/admin/pages/UserEditorPage.tsx
+msgid "Без РНОКПП"
+msgstr "No taxpayer ID"
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Без РНОКПП людина не може підписувати: сервер приймає лише підпис ключем, у сертифікаті якого той самий РНОКПП. Один РНОКПП — один обліковий запис."
+msgstr "Without a taxpayer ID the person cannot sign: the server accepts only a signature made with a key whose certificate carries the same taxpayer ID. One taxpayer ID, one account."
+
+#: src/features/admin/pages/UserEditorPage.tsx
 msgid "Без фото"
 msgstr "No photo"
 
@@ -3270,6 +3278,10 @@ msgstr "Do not keep"
 msgid "Не знайшли відповіді?"
 msgstr "Could not find the answer?"
 
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Не може підписувати документи"
+msgstr "Cannot sign documents"
+
 #: src/features/chats/components/MessageItem.tsx
 msgid "Не надіслано"
 msgstr "Not sent"
@@ -4848,6 +4860,10 @@ msgstr "Previous year"
 msgid "Попередня сторінка"
 msgstr "Previous page"
 
+#: src/shared/signing/SigningWizard.tsx
+msgid "Попросіть адміністратора внести РНОКПП у Вашу картку працівника."
+msgstr "Ask the administrator to enter your taxpayer ID on your employee card."
+
 #: src/features/help/components/Manual.tsx
 msgid "Порада"
 msgstr "Tip"
@@ -6037,6 +6053,14 @@ msgstr "You don't have access to this section"
 msgid "у відповідь {parentName}"
 msgstr "in reply to {parentName}"
 
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "У картці немає РНОКПП: сервер приймає лише підпис ключем, у сертифікаті якого РНОКПП облікового запису. Внесіть його в поле «РНОКПП» нижче."
+msgstr "The card has no taxpayer ID: the server accepts only a signature made with a key whose certificate carries the account's taxpayer ID. Enter it in the “Taxpayer ID” field below."
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "У картці немає РНОКПП: сервер приймає лише підпис ключем, у сертифікаті якого РНОКПП облікового запису. Внести його може адміністратор, що керує всіма організаціями користувача."
+msgstr "The card has no taxpayer ID: the server accepts only a signature made with a key whose certificate carries the account's taxpayer ID. It can be entered by an administrator who manages all of the user's organizations."
+
 #: src/features/signing/components/SignedFiles.tsx
 msgid "у файлі кілька нових підписів"
 msgstr "the file holds several new signatures"
@@ -6572,10 +6596,6 @@ msgstr "How electronic signatures work in ODC"
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Як рівень називається у Вашій організації: «Департамент», «Кафедра», «Відділення», «Цех»…"
 msgstr "What the level is called in your organization: “Department”, “Faculty”, “Ward”, “Workshop”…"
-
-#: src/features/admin/pages/UserEditorPage.tsx
-msgid "Якщо вказано, людина підписує лише ключем, у сертифікаті якого той самий РНОКПП."
-msgstr "When entered, the person signs only with a key whose certificate carries the same taxpayer ID."
 
 #: src/app/pages/RouteError.tsx
 msgid "Якщо доступ потрібен для роботи, зверніться до керівника підрозділу або системного адміністратора."

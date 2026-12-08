@@ -73,11 +73,16 @@ export function Content() {
                         <td>The selected file doesn't contain a signature — make sure you uploaded the signed file.</td>
                     </tr>
                     <tr>
-                        <td>The key certificate was issued to another person: sign with your own key.</td>
+                        <td>Your account has no taxpayer ID, so you cannot sign: …</td>
                         <td>
-                            The server compares the certificate's owner with your name in the cabinet. Choose your own key; if your profile
-                            name differs from the certificate, contact the administrator.
+                            The server ties a signature to you only by the taxpayer ID, so without one on your employee card you cannot sign
+                            (the signing window says so before you choose a key). Ask the administrator of the cabinet to enter your taxpayer
+                            ID.
                         </td>
+                    </tr>
+                    <tr>
+                        <td>The key certificate carries no taxpayer ID, so the signature cannot be tied to your account. …</td>
+                        <td>Sign with a key whose certificate carries your taxpayer ID (qualified keys of persons are issued that way).</td>
                     </tr>
                     <tr>
                         <td>

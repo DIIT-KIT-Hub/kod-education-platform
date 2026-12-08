@@ -198,6 +198,33 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     }
 
     [Fact]
+    public async Task A_taxpayer_number_belongs_to_one_account_and_its_absence_shows_on_the_card()
+    {
+        var users = _world.As(_world.HrA);
+        var position = new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true);
+        Assert.True((await users.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = "1234567899" }))).IsSuccess);
+
+        // A certificate carries one number, so it may name only one account: neither a new account nor another one takes it.
+        var created = await users.SendAsync(new CreateUserCommand(NewUser("twin@example.com", position) with { TaxNumber = "1234567899" }));
+        Assert.Equal("tax_number_taken", created.Error?.Code);
+        Assert.False(_world.Master.Users.Any(u => u.Email == "twin@example.com"));
+        var other = await _world.As(_world.Admin).SendAsync(new UpdateUserCommand(_world.HrA.Id, Command(_world.HrA, new PositionInputDto(_world.AHr.Id, _world.Hr.Id, null, true), new PositionInputDto(_world.BProj.Id, _world.Employee.Id, null, false)) with { TaxNumber = "1234567899" }));
+        Assert.Equal("tax_number_taken", other.Error?.Code);
+
+        // Saving the account with its own number again is no conflict.
+        Assert.True((await users.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = "1234567899" }))).IsSuccess);
+
+        // Without a number the person cannot sign: the card says so even to whoever does not see the number itself.
+        Assert.True((await users.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = string.Empty }))).IsSuccess);
+        var details = (await users.SendAsync(new GetUserQuery(_world.EmployeeA.Id))).Ok();
+        Assert.False(details.HasTaxNumber);
+        Assert.Null(details.TaxNumber);
+        var shared = (await users.SendAsync(new GetUserQuery(_world.Shared.Id))).Ok();
+        Assert.Null(shared.TaxNumber);
+        Assert.True(shared.HasTaxNumber);
+    }
+
+    [Fact]
     public async Task Details_offer_the_whole_account_only_where_the_commands_allow_it()
     {
         var users = _world.As(_world.HrA);

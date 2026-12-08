@@ -11,4 +11,5 @@ namespace ODC.Modules.People.Users.Commands.ImportUsers;
 /// <param name="Positions">The valid positions.</param>
 /// <param name="HasPositionRows">Whether the file has any position rows for the e-mail.</param>
 /// <param name="IsActive">The account state.</param>
-internal sealed record UserImportPlan(int Row, string Email, UserSheetRow Data, List<PositionInputDto> Positions, bool HasPositionRows, bool IsActive);
+/// <param name="TaxNumber">The taxpayer number to set (normalized), or <see langword="null"/> to keep the stored one.</param>
+internal sealed record UserImportPlan(int Row, string Email, UserSheetRow Data, List<PositionInputDto> Positions, bool HasPositionRows, bool IsActive, string? TaxNumber);

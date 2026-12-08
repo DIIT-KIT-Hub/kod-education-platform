@@ -6,6 +6,7 @@ import {
     Briefcase,
     Camera,
     Check,
+    FileWarning,
     Info,
     KeyRound,
     LogOut,
@@ -436,11 +437,23 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                 {t`Очікує активації`}
                             </Badge>
                         )}
+                        {!existing.hasTaxNumber && (
+                            <Badge tone="dashed" icon={FileWarning}>
+                                {t`Без РНОКПП`}
+                            </Badge>
+                        )}
                     </div>
                 )}
             </PageHeader>
 
             <div className={layout.stackLg}>
+                {existing && !existing.hasTaxNumber && (
+                    <Alert tone="outline" icon={FileWarning} title={t`Не може підписувати документи`}>
+                        {canEditAccount
+                            ? t`У картці немає РНОКПП: сервер приймає лише підпис ключем, у сертифікаті якого РНОКПП облікового запису. Внесіть його в поле «РНОКПП» нижче.`
+                            : t`У картці немає РНОКПП: сервер приймає лише підпис ключем, у сертифікаті якого РНОКПП облікового запису. Внести його може адміністратор, що керує всіма організаціями користувача.`}
+                    </Alert>
+                )}
                 {canEditPositions && !canEditAccount && (
                     <Alert tone="outline" icon={Info} title={t`Обліковий запис кількох організацій`}>
                         {t`Користувач також обіймає посади в організаціях, якими Ви не керуєте. Ви можете змінювати лише його посади у своїх організаціях; особисті дані, e-mail, статус і безпеку облікового запису змінює адміністратор, що керує всіма його організаціями.`}
@@ -467,7 +480,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                 </Field>
                                 <Field
                                     label={t`РНОКПП`}
-                                    hint={t`Якщо вказано, людина підписує лише ключем, у сертифікаті якого той самий РНОКПП.`}
+                                    hint={t`Без РНОКПП людина не може підписувати: сервер приймає лише підпис ключем, у сертифікаті якого той самий РНОКПП. Один РНОКПП — один обліковий запис.`}
                                     error={formState.errors.taxNumber?.message}
                                     className={styles.full}
                                 >

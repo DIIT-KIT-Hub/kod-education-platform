@@ -13,6 +13,10 @@ namespace ODC.Modules.People.Users.Dtos;
 /// <param name="RoleCode">The role code.</param>
 /// <param name="PositionTitle">The official position title.</param>
 /// <param name="Status">The account state: «активний» / «заблокований» (or active / blocked).</param>
+/// <param name="TaxNumber">
+/// The registration number of the taxpayer's account card (РНОКПП) an import sets; empty keeps the stored one. Exports
+/// leave it empty: the number is shown only in the card of whoever may change the account.
+/// </param>
 public sealed record UserSheetRow(
     int RowNumber,
     string Email,
@@ -23,4 +27,5 @@ public sealed record UserSheetRow(
     string? UnitCode,
     string? RoleCode,
     string? PositionTitle,
-    string? Status);
+    string? Status,
+    string? TaxNumber = null);

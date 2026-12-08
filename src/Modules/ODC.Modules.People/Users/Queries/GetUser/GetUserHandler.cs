@@ -73,6 +73,7 @@ internal sealed class GetUserHandler(
             user.FullName,
             user.PhoneNumber,
             id == currentUser.Id || canEditAccount ? user.TaxNumber : null,
+            user.TaxNumber is not null,
             user.IsActive,
             user.TwoFactorEnabled,
             user.AwaitsActivation,

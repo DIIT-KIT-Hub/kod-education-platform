@@ -7760,6 +7760,8 @@ export interface components {
             phoneNumber: null | string;
             /** @description The registration number of the taxpayer's account card (РНОКПП), when entered; shown only to the person and to whoever may change the account as a whole. */
             taxNumber: null | string;
+            /** @description Whether the account has a taxpayer number: without it the person cannot sign (shown to every reader of the card, so whoever manages the person learns why). */
+            hasTaxNumber: boolean;
             /** @description Whether the account is active. */
             isActive: boolean;
             /** @description Whether the authenticator is enrolled. */
