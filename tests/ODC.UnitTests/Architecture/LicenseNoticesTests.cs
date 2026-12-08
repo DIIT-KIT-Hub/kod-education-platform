@@ -18,7 +18,7 @@ public sealed class LicenseNoticesTests
             Assert.Contains(library, notices, StringComparison.Ordinal);
         }
 
-        foreach (var text in (string[])["licenses/LGPL-2.1.txt", "licenses/GPL-3.0.txt"])
+        foreach (var text in (string[])["licenses/LGPL-2.1.txt", "licenses/LGPL-3.0.txt", "licenses/GPL-3.0.txt", "licenses/MPL-1.1.txt"])
         {
             Assert.Contains(text, notices, StringComparison.Ordinal);
             var file = Path.Combine(root, text.Replace('/', Path.DirectorySeparatorChar));
@@ -27,6 +27,8 @@ public sealed class LicenseNoticesTests
 
         Assert.Contains("GNU LESSER GENERAL PUBLIC LICENSE", File.ReadAllText(Path.Combine(root, "licenses", "LGPL-2.1.txt")), StringComparison.OrdinalIgnoreCase);
         Assert.Contains("GNU GENERAL PUBLIC LICENSE", File.ReadAllText(Path.Combine(root, "licenses", "GPL-3.0.txt")), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Version 3", File.ReadAllText(Path.Combine(root, "licenses", "LGPL-3.0.txt")), StringComparison.Ordinal);
+        Assert.Contains("MOZILLA PUBLIC LICENSE", File.ReadAllText(Path.Combine(root, "licenses", "MPL-1.1.txt")), StringComparison.Ordinal);
     }
 
     [Fact]

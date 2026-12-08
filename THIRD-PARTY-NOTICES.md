@@ -78,10 +78,10 @@ libraries. The texts of the licenses are in the `licenses` folder of the reposit
 
 - `licenses/LGPL-2.1.txt` — GNU Lesser General Public License, version 2.1 (the terms libvips is offered under; later
   versions may be chosen, which is how the libraries above that are LGPL-3.0 are used);
-- `licenses/GPL-3.0.txt` — GNU General Public License, version 3, which the LGPL-3.0 supplements (the text of the LGPL-3.0
-  itself: https://www.gnu.org/licenses/lgpl-3.0.txt);
-- MPL-1.1 (cairo): https://www.mozilla.org/MPL/1.1/ ; the Alliance for Open Media Patent License 1.0 (aom):
-  https://aomedia.org/license/patent-license/ .
+- `licenses/LGPL-3.0.txt` — GNU Lesser General Public License, version 3 (the libraries above that are LGPL-3.0);
+- `licenses/GPL-3.0.txt` — GNU General Public License, version 3, which the LGPL-3.0 supplements;
+- `licenses/MPL-1.1.txt` — Mozilla Public License, version 1.1 (cairo);
+- the Alliance for Open Media Patent License 1.0 (aom): https://aomedia.org/license/patent-license/ .
 
 The source of the shipped binaries is available from the projects above (libvips-packaging builds each release from
 tagged sources); on request the operator of an ODC deployment passes the same references on to its users.
