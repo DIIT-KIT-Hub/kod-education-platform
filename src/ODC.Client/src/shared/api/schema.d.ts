@@ -1159,6 +1159,15 @@ export interface paths {
                         "application/json": components["schemas"]["CreatedIdDto"];
                     };
                 };
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedIdDto"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -6173,6 +6182,13 @@ export interface components {
             lastActivityAt: null | string;
         };
         /**
+         * @description How far the creation of an organization has come (review I7.7): the request only registers it, and the creation
+         *     runs in the background, recording each step, so the administrator's page shows the progress and a start or another
+         *     server finishes an interrupted one.
+         * @enum {unknown}
+         */
+        OrganizationCreationStep: "Queued" | "Database" | "Schema" | "Structure";
+        /**
          * @description An organization as the platform administrator inspects it: the registry, its database and files, what it holds,
          *     its administrators, its people and its latest events.
          */
@@ -6190,6 +6206,11 @@ export interface components {
             shortName: null | string;
             /** @description The state. */
             state: components["schemas"]["OrganizationState"];
+            /**
+             * @description How far its creation has come while it is being created (the page asks again until it
+             *     is active, or gone when the creation failed).
+             */
+            creationStep: null | components["schemas"]["OrganizationCreationStep"];
             /**
              * Format: date-time
              * @description When it was created.
@@ -6259,6 +6280,8 @@ export interface components {
             shortName: null | string;
             /** @description The state. */
             state: components["schemas"]["OrganizationState"];
+            /** @description How far its creation has come while it is being created. */
+            creationStep: null | components["schemas"]["OrganizationCreationStep"];
             /** @description The name of its database. */
             databaseName: string;
             /** @description The last migration of its database. */
@@ -8024,6 +8047,7 @@ export type NotificationKind = components['schemas']['NotificationKind'];
 export type OpenDirectChatRequestDto = components['schemas']['OpenDirectChatRequestDto'];
 export type OrganizationAccess = components['schemas']['OrganizationAccess'];
 export type OrganizationContentDto = components['schemas']['OrganizationContentDto'];
+export type OrganizationCreationStep = components['schemas']['OrganizationCreationStep'];
 export type OrganizationDetailsDto = components['schemas']['OrganizationDetailsDto'];
 export type OrganizationEventDto = components['schemas']['OrganizationEventDto'];
 export type OrganizationListItemDto = components['schemas']['OrganizationListItemDto'];

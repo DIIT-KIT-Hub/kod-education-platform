@@ -107,26 +107,43 @@ public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeP
             catch (DbUpdateException exception) when (attempt < Attempts && DatabaseErrors.IsRace(exception))
             {
                 Forget<Membership>();
+                Forget<Participation>();
             }
         }
     }
 
     /// <summary>
-    /// Brings the memberships of an organization in line with the positions in its database (at every start, so a lost
-    /// write or a restored database leaves no one with access they lost or without access they hold).
+    /// Brings the memberships of an organization in line with the positions in its database (at every start and resume,
+    /// so a lost write or a restored database leaves no one with access they lost or without access they hold). The
+    /// people whose membership the positions no longer hold are announced first (<paramref name="announce"/>: their
+    /// departure in the organization's database), and only the memberships of those announced end, so a failure in
+    /// between leaves a membership the next start ends and announces again, never an ended one nobody announced
+    /// (review R5-T03).
     /// </summary>
     /// <param name="organizationId">The organization.</param>
     /// <param name="positioned">The people who hold a position there.</param>
+    /// <param name="announce">Announces the departures of the given people and returns those it announced
+    /// (<see cref="Departures"/>).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>How many memberships were added, and the people whose membership ended (to be announced:
-    /// <see cref="Departures"/>).</returns>
-    public async Task<(int Added, IReadOnlyList<Guid> Left)> ReconcileAsync(Guid organizationId, IReadOnlyCollection<Guid> positioned, CancellationToken cancellationToken)
+    /// <returns>How many memberships were added, and the people whose membership ended.</returns>
+    public async Task<(int Added, IReadOnlyList<Guid> Left)> ReconcileAsync(
+        Guid organizationId,
+        IReadOnlyCollection<Guid> positioned,
+        Func<IReadOnlyCollection<Guid>, Task<IReadOnlyCollection<Guid>>> announce,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(positioned);
+        ArgumentNullException.ThrowIfNull(announce);
         var members = await master.Memberships.AsNoTracking().Where(m => m.OrganizationId == organizationId).Select(static m => m.UserId).ToListAsync(cancellationToken);
         var holding = positioned.ToHashSet();
         var added = holding.Except(members).ToList();
         var removed = members.Where(id => !holding.Contains(id)).ToList();
+        if (removed.Count > 0)
+        {
+            var announced = (await announce(removed)).ToHashSet();
+            removed = [.. removed.Where(announced.Contains)];
+        }
+
         if (added.Count == 0 && removed.Count == 0)
         {
             return (0, []);
@@ -265,6 +282,17 @@ public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeP
             {
                 master.Memberships.Remove(ended);
                 left.Add(userId);
+            }
+        }
+
+        // Whatever admitted a person who leaves (a route, a chat — also as a guest before they were hired) gives them
+        // nothing any more, in the same save: only what a member lets them into afterwards admits them again (review
+        // R2-T01).
+        if (left.Count > 0)
+        {
+            foreach (var participation in await master.Participations.Where(p => p.OrganizationId == organizationId && p.Admitted && left.Contains(p.UserId)).ToListAsync(cancellationToken))
+            {
+                participation.Withdraw();
             }
         }
 

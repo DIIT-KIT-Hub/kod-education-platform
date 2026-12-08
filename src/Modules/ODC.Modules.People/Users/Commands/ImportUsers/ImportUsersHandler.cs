@@ -138,9 +138,16 @@ internal sealed class ImportUsersHandler(
         var existingUnits = await directory.GetPositionUnitsAsync([.. existing.Values.Select(static u => u.Id)], cancellationToken);
         var elsewhere = await directory.GetAccountsElsewhereAsync([.. existing.Values.Select(static u => u.Id)], scope, cancellationToken);
 
-        // An account that works elsewhere is refused below unless the importer administers every organization (and so
-        // holds every permission): the permissions here are what the check needs, read in one go for all rows.
-        var permissionsOf = await directory.GetPermissionsHereAsync([.. existing.Values.Select(static u => u.Id)], cancellationToken);
+        // The hierarchy rule counts what an account holds in every organization it works in, as the editor does: an
+        // account that works elsewhere is refused below unless the importer administers every organization, and such an
+        // importer may still lack a permission (an individual denial), so its permissions elsewhere are read too
+        // (review R2-N03). The rest hold permissions only here, read in one go for all rows.
+        var permissionsOf = (await directory.GetPermissionsHereAsync([.. existing.Values.Select(static u => u.Id)], cancellationToken))
+            .ToDictionary(static p => p.Key, static p => (IEnumerable<string>)p.Value);
+        foreach (var id in await directory.GetAccountsWorkingElsewhereAsync([.. existing.Values.Select(static u => u.Id)], cancellationToken))
+        {
+            permissionsOf[id] = await directory.GetPermissionsEverywhereAsync(id, cancellationToken);
+        }
 
         foreach (var plan in plans)
         {

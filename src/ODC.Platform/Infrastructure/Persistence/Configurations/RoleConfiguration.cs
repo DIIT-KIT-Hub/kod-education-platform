@@ -25,8 +25,8 @@ internal sealed class RoleConfiguration : IEntityTypeConfiguration<Role>, IEntit
         builder.Property(static r => r.ConcurrencyStamp).IsConcurrencyToken();
         builder.Property(static r => r.Description).HasMaxLength(Role.DescriptionMaxLength);
         builder.Ignore(static r => r.IsAdministrator);
-        builder.HasIndex(static r => r.Code).IsUnique();
-        builder.HasIndex(static r => r.NormalizedName).HasDatabaseName("ix_roles_normalized_name");
+        builder.HasIndex(static r => r.Code).IsUnique().HasDatabaseName(Role.CodeIndex);
+        builder.HasIndex(static r => r.NormalizedName).IsUnique().HasDatabaseName(Role.NameIndex);
         builder.HasMany(static r => r.Permissions)
             .WithOne()
             .HasForeignKey(static p => p.RoleId)

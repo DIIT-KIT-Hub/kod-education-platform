@@ -9,7 +9,6 @@ using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Errors;
 using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Identity;
-using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.Documents.Commands.DeleteDocument;
@@ -30,7 +29,7 @@ internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUs
     {
         ArgumentNullException.ThrowIfNull(request);
         var id = request.Id;
-        if (currentUser.Id is not { } me)
+        if (currentUser.Id is null)
         {
             return Error.Unauthorized();
         }
@@ -45,7 +44,7 @@ internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUs
             return DocumentService.NotFound();
         }
 
-        if (document.AuthorId != me && !currentUser.Has(Permissions.Documents.Manage))
+        if (!desk.MayManage(document))
         {
             return Error.Forbidden();
         }

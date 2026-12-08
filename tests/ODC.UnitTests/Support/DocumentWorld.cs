@@ -199,20 +199,23 @@ internal sealed class DocumentWorld : IDisposable
     /// <param name="user">The current user.</param>
     /// <param name="db">The database context the services use (the shared one by default).</param>
     /// <param name="permissions">Permissions that replace the effective ones.</param>
+    /// <param name="access">Why the user acts in organization A (a guest: a person of another organization or one who
+    /// left it).</param>
     /// <returns>The services.</returns>
-    public Session As(User? user, OrganizationDbContext? db = null, IReadOnlySet<string>? permissions = null)
+    public Session As(User? user, OrganizationDbContext? db = null, IReadOnlySet<string>? permissions = null, OrganizationAccess access = OrganizationAccess.Member)
     {
         // The services of a user on the shared context are built once (building them and resolving the permissions
         // costs a database round trip and the reflection of the pipeline).
-        if (db is null && permissions is null && user is not null && _sessions.TryGetValue(user.Id, out var cached))
+        var shared = db is null && permissions is null && user is not null && access == OrganizationAccess.Member;
+        if (shared && _sessions.TryGetValue(user!.Id, out var cached))
         {
             return cached;
         }
 
-        var session = Build(user, db, permissions);
-        if (db is null && permissions is null && user is not null)
+        var session = Build(user, db, permissions, access);
+        if (shared)
         {
-            _sessions[user.Id] = session;
+            _sessions[user!.Id] = session;
         }
 
         return session;
@@ -250,8 +253,9 @@ internal sealed class DocumentWorld : IDisposable
     /// <param name="user">The current user.</param>
     /// <param name="db">The database context the services use (the shared one by default).</param>
     /// <param name="permissions">Permissions that replace the effective ones.</param>
+    /// <param name="access">Why the user acts in organization A.</param>
     /// <returns>The services.</returns>
-    private Session Build(User? user, OrganizationDbContext? db, IReadOnlySet<string>? permissions)
+    private Session Build(User? user, OrganizationDbContext? db, IReadOnlySet<string>? permissions, OrganizationAccess access)
     {
         db ??= Db;
         permissions ??= user is null
@@ -282,7 +286,7 @@ internal sealed class DocumentWorld : IDisposable
 
         // The request works in organization A; signers from elsewhere are admitted as in production.
         var organization = new OrganizationContext();
-        organization.Enter(new Organization(World.A.Id, World.A.Code, World.A.Name, "odc_tests_org_a"), OrganizationAccess.Member);
+        organization.Enter(new Organization(World.A.Id, World.A.Code, World.A.Name, "odc_tests_org_a"), access);
         services.AddSingleton(organization);
         services.AddSingleton<IAccountPermissions>(static provider => new ResolvedPermissions(provider.GetRequiredService<IPermissionResolver>()));
         services.AddSingleton<ExternalParticipants>();

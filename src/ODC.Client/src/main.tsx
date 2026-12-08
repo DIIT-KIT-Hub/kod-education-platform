@@ -4,9 +4,11 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router";
 import { z } from "zod";
+import { signInAfterExpiry } from "@/app/router/guards";
 import { router } from "@/app/router/router";
 import { queryClient } from "@/app/providers/queryClient";
 import { onUnauthorized } from "@/shared/api/client";
+import { organizationBase } from "@/shared/api/organization";
 import { activateLocale, i18n } from "@/shared/i18n/i18n";
 import { disconnectLive } from "@/shared/realtime/live";
 import { forgetSignedOut, reloadAuthContext } from "@/shared/session/session";
@@ -25,7 +27,7 @@ let signingOut = false;
 
 // The sign-in ended while the application was open (signed out elsewhere, blocked, expired): the data of that person
 // leaves the cache — the next one in this tab must not see it — and the page goes back to the sign-in. The router's
-// location is the route without the organization's prefix, which the router adds again.
+// location carries the organization's prefix, which the router adds again: signInAfterExpiry leaves it out.
 onUnauthorized(() => {
     if (signingOut) {
         return;
@@ -33,10 +35,10 @@ onUnauthorized(() => {
 
     signingOut = true;
     void disconnectLive();
-    const { pathname, search } = router.state.location;
+    const signIn = signInAfterExpiry(router.state.location, organizationBase);
     forgetSignedOut(queryClient);
     void reloadAuthContext(queryClient)
-        .then(() => router.navigate(`/account/login?returnUrl=${encodeURIComponent(pathname + search)}`, { replace: true }))
+        .then(() => router.navigate(signIn, { replace: true }))
         .finally(() => {
             signingOut = false;
         });

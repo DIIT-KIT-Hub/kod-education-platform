@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.People.Audit.Queries.ListAuditEntries;
 using ODC.Modules.People.Structure.Units.Commands.UpdateUnit;
 using ODC.Modules.People.Structure.Units.Dtos;
@@ -8,6 +9,7 @@ using ODC.Modules.People.Users.Commands.SetUserStatus;
 using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Access;
@@ -135,6 +137,23 @@ public sealed class OrganizationBoundaryTests : IClassFixture<PostgresDatabase>,
         Assert.Equal(ErrorType.Forbidden, recoded.Failure());
         Assert.True(renamed.IsSuccess);
         Assert.True(byAdmin.IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_person_who_leaves_is_announced_with_the_moment_and_loses_every_admission_of_the_organization()
+    {
+        // A guest signer of A first, then hired there (review R2-T01: that admission must not outlive the job).
+        var person = _world.AddPerson("hired@example.com", (_world.AHr, _world.Employee, true));
+        _world.Master.Participations.Add(new Participation(person.Id, _world.A.Id, DateTimeOffset.UtcNow, admitted: true));
+        _world.Master.Memberships.Add(new Membership(person.Id, _world.A.Id, DateTimeOffset.UtcNow));
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        Assert.True((await _world.As(_world.Admin).SendAsync(new UpdateUserCommand(person.Id, Command(person, person.Email!)))).IsSuccess);
+
+        var member = await _world.Db.Members.AsNoTracking().SingleAsync(m => m.Id == person.Id, TestContext.Current.CancellationToken);
+        Assert.NotNull(member.LeftAt);
+        Assert.False(await _world.Master.Memberships.AnyAsync(m => m.UserId == person.Id, TestContext.Current.CancellationToken));
+        Assert.False((await _world.Master.Participations.AsNoTracking().SingleAsync(p => p.UserId == person.Id, TestContext.Current.CancellationToken)).Admitted);
     }
 
     /// <summary>

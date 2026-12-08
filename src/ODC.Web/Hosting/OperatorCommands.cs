@@ -18,6 +18,8 @@ namespace ODC.Web.Hosting;
 /// <item><c>rotate-passwords CODE|--all</c>: new random passwords of an organization's database roles.</item>
 /// <item><c>trust-list</c>: the downloaded trust list held for the operator's approval, with the new CA certificates it
 /// brings; <c>trust-list approve TAG</c> makes it current (review R3-N01).</item>
+/// <item><c>audit-archive FILE</c>: writes the kept audit trail of a deleted organization (the file the audit entry
+/// of its deletion names) to the output, one JSON entry per line (review I8.4).</item>
 /// </list>
 /// </summary>
 internal static class OperatorCommands
@@ -25,7 +27,7 @@ internal static class OperatorCommands
     /// <summary>
     /// The commands.
     /// </summary>
-    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "trust-list" };
+    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "trust-list", "audit-archive" };
 
     /// <summary>
     /// Splits the command (and its own arguments) from the host's settings (<c>--key=value</c>).
@@ -151,8 +153,26 @@ internal static class OperatorCommands
                     return 0;
                 }
 
+            case "audit-archive" when command.Length == 2:
+                {
+                    await using var archive = await services.GetRequiredService<AuditTrailArchive>().OpenAsync(command[1], cancellationToken);
+                    if (archive is null)
+                    {
+                        await error.WriteLineAsync($"No archive {command[1]} in {services.GetRequiredService<AuditTrailArchive>().Folder}.".AsMemory(), cancellationToken);
+                        return 1;
+                    }
+
+                    using var reader = new StreamReader(archive);
+                    while (await reader.ReadLineAsync(cancellationToken) is { } line)
+                    {
+                        await output.WriteLineAsync(line.AsMemory(), cancellationToken);
+                    }
+
+                    return 0;
+                }
+
             default:
-                await error.WriteLineAsync("Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all | trust-list [approve TAG]".AsMemory(), cancellationToken);
+                await error.WriteLineAsync("Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all | trust-list [approve TAG] | audit-archive FILE".AsMemory(), cancellationToken);
                 return 2;
         }
     }

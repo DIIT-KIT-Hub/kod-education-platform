@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { authContextQuery, Permissions } from "@/shared/session/session";
 import { makeAuthContext, makeUser, type Schemas } from "@/test/factories";
-import { requireActivation, requireAnonymous, requirePermission, requireReadyUser, requireUser, returnPathOf } from "./guards";
+import {
+    requireActivation,
+    requireAnonymous,
+    requirePermission,
+    requireReadyUser,
+    requireUser,
+    returnPathOf,
+    signInAfterExpiry,
+} from "./guards";
 import { queryClient } from "@/app/providers/queryClient";
 
 /**
@@ -137,6 +145,19 @@ describe("requirePermission", () => {
         signedIn(null);
 
         expect(await refusalOf(requirePermission(Permissions.usersView))).toBe(403);
+    });
+});
+
+describe("signInAfterExpiry", () => {
+    it("comes back to the page of another organization without doubling its prefix (review M24)", () => {
+        expect(signInAfterExpiry({ pathname: "/o/fund/documents/1", search: "?tab=2" }, "/o/fund")).toBe(
+            "/account/login?returnUrl=%2Fdocuments%2F1%3Ftab%3D2",
+        );
+        expect(signInAfterExpiry({ pathname: "/o/fund", search: "" }, "/o/fund")).toBe("/account/login?returnUrl=%2F");
+    });
+
+    it("keeps the page of the default organization as it is", () => {
+        expect(signInAfterExpiry({ pathname: "/chats", search: "?id=5" }, "")).toBe("/account/login?returnUrl=%2Fchats%3Fid%3D5");
     });
 });
 

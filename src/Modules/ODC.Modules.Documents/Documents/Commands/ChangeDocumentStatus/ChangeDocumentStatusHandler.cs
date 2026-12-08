@@ -8,7 +8,6 @@ using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Errors;
 using ODC.Platform.Shared.Identity;
-using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -55,7 +54,7 @@ internal sealed class ChangeDocumentStatusHandler(OrganizationDbContext db, ICur
     /// <returns>The result.</returns>
     private async Task<Result> ArchiveDocumentAsync(Guid id, CancellationToken cancellationToken)
     {
-        if (currentUser.Id is not { } me)
+        if (currentUser.Id is null)
         {
             return Error.Unauthorized();
         }
@@ -66,7 +65,7 @@ internal sealed class ChangeDocumentStatusHandler(OrganizationDbContext db, ICur
             return DocumentService.NotFound();
         }
 
-        if (document.AuthorId != me && !currentUser.Has(Permissions.Documents.Manage))
+        if (!desk.MayManage(document))
         {
             return Error.Forbidden();
         }

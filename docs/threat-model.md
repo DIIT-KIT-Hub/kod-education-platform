@@ -22,11 +22,11 @@ Worker; the server verifies every signature it stores.
 | Signers' private keys and their passwords | a stolen key signs anything in the owner's name (legal effect) |
 | Documents, signatures, annulled signatures, the signing tool's kept files | integrity and confidentiality of an organization's records; non-repudiation |
 | Accounts: password hashes, authenticator keys, recovery codes, refresh token families | taking over an account |
-| Taxpayer numbers (РНОКПП) on the accounts | a personal identifier: kept only in the master database (not copied to the organizations), shown only on the account's administration page (`users.view` in its organizations), masked in the audit trail, never exported or logged; ties a signature to its owner |
+| Taxpayer numbers (РНОКПП) on the accounts | a personal identifier: kept only in the master database (not copied to the organizations), shown only on the account's administration page (`users.view` in its organizations), masked in the audit trail, never exported or logged; shown only to the person and to whoever may change the account as a whole; ties a signature to its owner |
 | One organization's data (people, documents, chats, audit trail) | must never be seen or changed from another organization |
 | Permissions and positions | privilege escalation |
 | Secrets: Data Protection keys, the JWT signing key, organization database passwords, file keys, SMTP | each opens the assets above |
-| Audit trails | accountability; must not be altered by the application role |
+| Audit trails | accountability; must not be altered by the application role, and must outlive a deleted organization (exported, encrypted, before its database is dropped) |
 | Availability of each organization | one organization's failure must not stop the others |
 
 ## Actors
@@ -35,13 +35,16 @@ Worker; the server verifies every signature it stores.
 - **Member** — a person with positions in an organization; acts there with the permissions of their positions.
 - **Guest** — a person of another organization a member admitted as a signer or a chat member; at most
   `documents.view`, `documents.sign`, `chats.use`, `news.view` there, and data rules narrow what they see. A guest
-  admits nobody. A reader who reacts to or comments on the news of the whole cabinet, and a person who left (out of
-  the organization's group and one-to-one chats), keep only `news.view`.
+  admits nobody and finds only the people of their chats (or one person by the whole e-mail address). A reader who
+  reacts to or comments on the news of the whole cabinet, and a person who left (out of the organization's group and
+  one-to-one chats, their admissions there ended), keep only `news.view`.
+- **Former member** — a person who left an organization and was let in again as a guest: only what a member admitted
+  them to after they left (`Member.LeftAt`, `DocumentSigner.AdmittedAt`); nothing they wrote or signed as a member.
 - **Organization administrator** — administration permissions scoped to the organizations of their positions.
 - **Platform administrator** (`administration.all`) — every permission everywhere; their work in an organization they do
   not belong to is audited twice.
 - **Operator** — runs the server, PostgreSQL and the operator commands (`migrate`, `backup`, `restore`,
-  `rotate-passwords`); holds the production secrets.
+  `rotate-passwords`, `trust-list`, `audit-archive`); holds the production secrets.
 - **External attacker** — on the network, with a malicious page in the same browser, or with a stolen password.
 - **Malicious insider** — a legitimate user of one organization who tries to reach another one or more rights.
 
@@ -71,6 +74,10 @@ Worker; the server verifies every signature it stores.
 | Permissions of one organization used in another | the token carries the union, `OrganizationMiddleware` replaces the permission claims with those of the chosen organization; guests get a fixed narrow set | `UserSecurityTests`, `CrossOrganizationTests` |
 | A hub call or background work runs in the wrong organization | `OrganizationHubFilter` enters the organization of the connection, server work uses `OrganizationScopes.RunAsync` | `TenancyArchitectureTests`, isolation matrix (hub) |
 | One organization's database down or behind stops everyone | walks across organizations skip and log a failing one; decisions that need every organization answer 503 | `ResilienceTests` |
+| A guest uses an admission to reach other work of the organization (its directory, chats of others, comments of its own news, objects named in a body) | data rules per guest: the documents a member put them on, the chats they are in, the people of those chats; every identifier in a body is checked against what the person takes part in where it exists | `IsolationMatrixTests` (a guest of the fund; identifiers in bodies where they exist), `ChatTests` |
+| A person who left keeps reaching their former work through a new admission | the departure is recorded with its event in one save and ends the admissions of that organization; a former member sees, signs and changes only what they were admitted to after leaving | `FormerMemberAccessTests`, `IsolationMatrixTests` (the former member) |
+| A dropped browser connection leaves an organization half created, or two servers create it at once | the request only registers it; a background service finishes it step by step under an advisory lock per organization, a start finishes an interrupted one with the stored choice of the root, a failure removes everything and is audited | `OrganizationLifecycleTests`, `OrganizationDomainTests` |
+| Deleting an organization destroys the evidence of what was done in it | its audit trail is exported (encrypted with the platform's key) and the export audited before the database is dropped | `OrganizationLifecycleTests` |
 
 ### Identity and sessions
 
@@ -91,7 +98,8 @@ Worker; the server verifies every signature it stores.
 | An endpoint without a check | deny by default (fallback policy), every request type names its permission or why it needs none | `EndpointSecurityTests`, `ModuleArchitectureTests` |
 | A module reaches another module's data around its rules | a module is an assembly that references only the platform and other modules' contracts: another module's entities, sets and internals do not compile; the platform references no module | `ModuleArchitectureTests` (project and assembly references, `InternalsVisibleTo` only for tests) |
 | Privilege escalation through roles or imports | no role with more rights than the administrator's without `roles.manage`; platform-wide permissions only from `roles.manage` holders; scoped administration | `ScopedAdministrationTests`, `OrganizationBoundaryTests` |
-| An account shared with another organization changed by a local administrator | such an account changes as a whole only by a platform administrator | `OrganizationBoundaryTests` |
+| An account shared with another organization changed by a local administrator | such an account changes as a whole only by a platform administrator; the user card offers only what the commands allow, and the import counts what an account holds in every organization | `OrganizationBoundaryTests`, `ScopedAdministrationTests` |
+| Two administrators create roles of one name at the same moment | unique indexes on the role's code and normalized name; the lost race answers 409 | `RoleAndAuditTests` |
 
 ### Signing
 

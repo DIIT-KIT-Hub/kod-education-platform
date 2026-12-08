@@ -41,7 +41,7 @@ internal sealed class CreateUnitHandler(OrganizationDbContext db, Catalog catalo
                 return Error.Forbidden(Texts.T(UnitTree.TopLevelMessage));
             }
 
-            audit.Add(AuditActions.UnitChanged, nameof(OrganizationUnit), null, $"Створено організацію {data.Code} «{data.Name}»", AuditTrail.Platform);
+            audit.Add(AuditActions.UnitChanged, nameof(OrganizationUnit), null, $"Створюється організація {data.Code} «{data.Name}»", AuditTrail.Platform);
             return await DomainErrors.RunGuardedAsync(() => provisioning.CreateAsync(data.Code, data.Name, data.ShortName, data.TypeId, data.SortOrder, cancellationToken));
         }
         else if (!scope.Contains(parentId))

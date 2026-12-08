@@ -18,7 +18,7 @@ import { useNavigate, useParams } from "react-router";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { openInOrganization } from "@/shared/api/organization";
 import type { DocumentStatus, OrganizationDetailsDto, OrganizationPersonDto } from "@/shared/api/schema";
-import { auditActionNames, documentStatusNames } from "@/shared/i18n/display";
+import { auditActionNames, documentStatusNames, organizationCreationStepNames } from "@/shared/i18n/display";
 import { formatAgo, formatDate, formatDateTime, formatFileSize, formatNumber } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
@@ -61,6 +61,24 @@ export function OrganizationPage() {
         { text: t`Організації`, to: "/admin/organizations" },
     ];
 
+    if (isRefusal(details.error) && details.data?.state === "Creating") {
+        // It was being created and is gone: the background work failed and removed what it had begun.
+        return (
+            <>
+                <PageHeader title={details.data.name} breadcrumbs={breadcrumbs} />
+                <EmptyState
+                    icon={Building2}
+                    title={t`Не вдалося створити організацію`}
+                    text={t`Сервер прибрав усе, що встиг створити. Причина — у журналі аудиту («Невдале створення організації») та в журналі сервера; спробуйте створити її ще раз.`}
+                >
+                    <ButtonLink to="/admin/organizations" variant="secondary">
+                        {t`До організацій`}
+                    </ButtonLink>
+                </EmptyState>
+            </>
+        );
+    }
+
     if (isRefusal(details.error)) {
         return (
             <>
@@ -94,7 +112,11 @@ export function OrganizationPage() {
                     <span className={layout.cluster}>
                         {organization.shortName && <span>{organization.shortName}</span>}
                         <span>{organization.code}</span>
-                        <OrganizationStateBadge state={organization.state} isCurrent={organization.storage.isCurrent} />
+                        <OrganizationStateBadge
+                            state={organization.state}
+                            isCurrent={organization.storage.isCurrent}
+                            step={organization.creationStep}
+                        />
                     </span>
                 }
                 breadcrumbs={[...breadcrumbs, { text: organization.shortName ?? organization.name }]}
@@ -171,7 +193,7 @@ interface PartProps {
  * @returns The notice, or nothing for an organization that works.
  */
 function StateNotice({ organization }: PartProps) {
-    const { t } = useLingui();
+    const { t, i18n } = useLingui();
     if (organization.state === "Suspended") {
         return (
             <Alert tone="outline">
@@ -192,8 +214,17 @@ function StateNotice({ organization }: PartProps) {
         return <Alert tone="danger">{t`Не вдалося прочитати базу організації. Подробиці — у журналі сервера.`}</Alert>;
     }
 
-    if (organization.state === "Creating" || organization.state === "Deleting") {
-        return <Alert tone="outline">{t`Організація створюється або видаляється: сервер завершить це під час наступного запуску.`}</Alert>;
+    if (organization.state === "Creating") {
+        const step = i18n._(organizationCreationStepNames[organization.creationStep ?? "Queued"]);
+        return (
+            <Alert tone="outline">
+                {t`Організація створюється у фоні (крок: ${step}). Сторінка оновиться сама, щойно організація запрацює.`}
+            </Alert>
+        );
+    }
+
+    if (organization.state === "Deleting") {
+        return <Alert tone="outline">{t`Організація видаляється: сервер завершить це під час наступного запуску.`}</Alert>;
     }
 
     return null;

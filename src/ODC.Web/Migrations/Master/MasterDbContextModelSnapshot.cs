@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207154052_InitialCreate";
+    public override string LastMigrationId => "20261207234322_OrganizationCreationProgress";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -694,6 +694,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_roles_code");
 
                 b.HasIndex("NormalizedName")
+                    .IsUnique()
                     .HasDatabaseName("ix_roles_normalized_name");
 
                 b.ToTable("roles");
@@ -957,6 +958,11 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
+                b.Property<string>("CreationStep")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("creation_step");
+
                 b.Property<string>("DatabaseName")
                     .IsRequired()
                     .HasMaxLength(57)
@@ -992,6 +998,18 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(1024)
                     .HasColumnType("character varying(1024)")
                     .HasColumnName("pending_owner_password");
+
+                b.Property<Guid?>("RequestedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("requested_by");
+
+                b.Property<int>("RootSortOrder")
+                    .HasColumnType("integer")
+                    .HasColumnName("root_sort_order");
+
+                b.Property<Guid?>("RootTypeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("root_type_id");
 
                 b.Property<string>("SchemaVersion")
                     .HasMaxLength(150)

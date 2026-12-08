@@ -29,7 +29,9 @@ internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUse
             return Error.Unauthorized();
         }
 
-        var documents = db.Documents.AsNoTracking();
+        // Every section is a part of what the user sees: a former member who came back as a guest finds none of the
+        // documents they authored or signed while they worked here (review R2-T01).
+        var documents = await visibility.FilterVisibleAsync(db.Documents.AsNoTracking(), cancellationToken);
         documents = request.Scope switch
         {
             DocumentScope.AwaitingMe => documents.Where(d =>
@@ -40,7 +42,7 @@ internal sealed class ListDocumentsHandler(OrganizationDbContext db, ICurrentUse
             DocumentScope.Authored => documents.Where(d => d.AuthorId == me),
             DocumentScope.Involved => documents.Where(d => d.Signers.Any(s => s.UserId == me)),
             DocumentScope.SignedByMe => documents.Where(d => d.Signers.Any(s => s.UserId == me && s.Status == SignerStatus.Signed)),
-            _ => await visibility.FilterVisibleAsync(documents, cancellationToken),
+            _ => documents,
         };
 
         if (request.Status is { } status)

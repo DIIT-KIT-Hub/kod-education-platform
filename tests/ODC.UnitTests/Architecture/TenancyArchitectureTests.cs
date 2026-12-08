@@ -81,7 +81,8 @@ public sealed class TenancyArchitectureTests
     public void Organization_files_are_stored_only_through_the_storage()
     {
         // The private folder is reached through LocalFileStorage / LocalMediaStorage (encrypted, per owner); the lifecycle
-        // and the backups move whole organization folders; the usage adds up their sizes.
+        // and the backups move whole organization folders; the usage adds up their sizes; the archive of a deleted
+        // organization's audit trail is encrypted with the platform's key.
         string[] allowed =
         [
             Path.Combine("ODC.Platform", "Infrastructure", "Files", "LocalFileStorage.cs"),
@@ -90,6 +91,7 @@ public sealed class TenancyArchitectureTests
             Path.Combine("ODC.Platform", "Infrastructure", "Media", "LocalMediaStorage.cs"),
             Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "Lifecycle", "OrganizationProvisioning.cs"),
             Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "Databases", "OrganizationBackups.cs"),
+            Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "Lifecycle", "AuditTrailArchive.cs"),
         ];
         var violations = Sources()
             .Where(f => !allowed.Contains(f.Relative))

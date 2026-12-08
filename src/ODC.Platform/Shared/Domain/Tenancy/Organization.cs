@@ -129,6 +129,27 @@ public sealed class Organization : IAuditable
     [AuditMask]
     public string? FileKey { get; private set; }
 
+    /// <summary>
+    /// Gets the unit type the administrator chose for the root unit (kept from the registration, so a creation finished
+    /// in the background or by a start uses it, review I8.1; null for organizations registered before it was kept).
+    /// </summary>
+    public Guid? RootTypeId { get; private set; }
+
+    /// <summary>
+    /// Gets the display order the administrator chose for the root unit.
+    /// </summary>
+    public int RootSortOrder { get; private set; }
+
+    /// <summary>
+    /// Gets how far the creation has come (null once the organization exists).
+    /// </summary>
+    public OrganizationCreationStep? CreationStep { get; private set; }
+
+    /// <summary>
+    /// Gets who asked for the organization (the platform administrator; null when the server created it).
+    /// </summary>
+    public Guid? RequestedBy { get; private set; }
+
     /// <inheritdoc />
     public DateTimeOffset CreatedAt { get; set; }
 
@@ -156,13 +177,34 @@ public sealed class Organization : IAuditable
     /// <param name="ownerPassword">The encrypted password of the owner role (null: the master's credentials).</param>
     /// <param name="appPassword">The encrypted password of the application role (null: the master's credentials).</param>
     /// <param name="fileKey">The encrypted key of the files.</param>
-    public void BeginCreation(string? ownerPassword, string? appPassword, string fileKey)
+    /// <param name="rootTypeId">The unit type of the root unit (null: the first organization type when it is written).</param>
+    /// <param name="rootSortOrder">The display order of the root unit.</param>
+    /// <param name="requestedBy">Who asked for the organization.</param>
+    public void BeginCreation(string? ownerPassword, string? appPassword, string fileKey, Guid? rootTypeId = null, int rootSortOrder = 0, Guid? requestedBy = null)
     {
+        ArgumentException.ThrowIfNullOrEmpty(fileKey);
         State = OrganizationState.Creating;
+        CreationStep = OrganizationCreationStep.Queued;
         OwnerPassword = ownerPassword;
         AppPassword = appPassword;
-        ArgumentException.ThrowIfNullOrEmpty(fileKey);
         FileKey = fileKey;
+        RootTypeId = rootTypeId;
+        RootSortOrder = rootSortOrder;
+        RequestedBy = requestedBy;
+    }
+
+    /// <summary>
+    /// Records the step the creation has reached.
+    /// </summary>
+    /// <param name="step">The step.</param>
+    public void Advance(OrganizationCreationStep step)
+    {
+        if (State != OrganizationState.Creating)
+        {
+            throw new InvalidOperationException("Only an organization being created advances its creation.");
+        }
+
+        CreationStep = step;
     }
 
     /// <summary>
@@ -241,6 +283,7 @@ public sealed class Organization : IAuditable
         }
 
         State = OrganizationState.Active;
+        CreationStep = null;
     }
 
     /// <summary>

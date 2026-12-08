@@ -6,7 +6,9 @@ using ODC.Platform.Infrastructure.Tenancy.Members;
 namespace ODC.Modules.Documents.Documents.Services;
 
 /// <summary>
-/// The signers of the organization's documents: a person on a route was let in by a member.
+/// The signers of the organization's documents: a person on a route was let in by a member — of a former member, only a
+/// route they were put on after they left (what they signed as a member, or as a guest before they were hired, admits
+/// them no more: review R2-T01). A person on older routes only is still known there (their name stays on the documents).
 /// </summary>
 /// <param name="db">The organization's database.</param>
 internal sealed class RouteParticipation(OrganizationDbContext db) : IParticipationEvidence
@@ -17,9 +19,13 @@ internal sealed class RouteParticipation(OrganizationDbContext db) : IParticipat
         var ids = people.ToList();
         var signers = await db.Set<DocumentSigner>().AsNoTracking()
             .Where(s => ids.Contains(s.UserId))
-            .Select(static s => s.UserId)
+            .Select(s => new
+            {
+                s.UserId,
+                Admitted = !db.Members.Any(m => m.Id == s.UserId && m.LeftAt != null && m.LeftAt >= s.AdmittedAt),
+            })
             .Distinct()
             .ToListAsync(cancellationToken);
-        return signers.ToDictionary(static id => id, static _ => true);
+        return signers.GroupBy(static s => s.UserId).ToDictionary(static g => g.Key, static g => g.Any(static s => s.Admitted));
     }
 }

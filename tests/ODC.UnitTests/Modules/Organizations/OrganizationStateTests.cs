@@ -125,6 +125,8 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         services.AddSingleton(Options.Create(new StorageOptions()));
         services.AddSingleton<IHostEnvironment>(new HostingEnvironment { EnvironmentName = Environments.Development });
         services.AddScoped<OrganizationProvisioning>();
+        services.AddSingleton<OrganizationCreationQueue>();
+        services.AddScoped<AuditTrailArchive>();
     }
 
     /// <summary>

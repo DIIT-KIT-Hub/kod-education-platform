@@ -20,6 +20,21 @@ export function returnPathOf(url: string, base: string): string {
 }
 
 /**
+ * The sign-in page to show when a sign-in ended while the application was open, with the page to come back to. The
+ * router's own location keeps the organization's prefix (`/o/{code}`), which the router adds again when it navigates,
+ * so it is left out here (review M24).
+ * @param location The router's location.
+ * @param location.pathname The path, with the organization's prefix.
+ * @param location.search The query string.
+ * @param base The organization's prefix of the page (empty for the default organization).
+ * @returns The address of the sign-in page.
+ */
+export function signInAfterExpiry(location: { pathname: string; search: string }, base: string): string {
+    const back = returnPathOf(new URL(location.pathname + location.search, "https://localhost").href, base);
+    return `/account/login?returnUrl=${encodeURIComponent(back)}`;
+}
+
+/**
  * The address of the requested page, for `returnUrl`.
  * @param request The navigation request.
  * @returns The path with the query string.

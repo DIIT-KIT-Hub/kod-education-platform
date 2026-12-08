@@ -145,6 +145,14 @@ function UnitForm({ existing, units, types }: UnitFormProps) {
                 await adminApi.createUnit(command);
             }
 
+            if (!existing && command.parentId === null) {
+                // A new organization is created in the background: its page follows the progress.
+                await queryClient.invalidateQueries({ queryKey: adminKeys.all });
+                toast(t`Організацію зареєстровано. Сервер створює її базу даних — це може тривати кілька хвилин.`);
+                await navigate(`/admin/organizations/${command.code.trim().toUpperCase()}`, { replace: true });
+                return;
+            }
+
             await queryClient.invalidateQueries({ queryKey: adminKeys.all });
             await queryClient.invalidateQueries({ queryKey: ["structure"] });
             toast(t`Підрозділ збережено`);

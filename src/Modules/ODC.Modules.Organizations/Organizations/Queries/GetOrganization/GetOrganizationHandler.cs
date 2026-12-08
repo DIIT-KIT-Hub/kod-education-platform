@@ -95,6 +95,7 @@ internal sealed partial class GetOrganizationHandler(
             organization.Name,
             organization.ShortName,
             organization.State,
+            organization.CreationStep,
             organization.CreatedAt,
             organization.UpdatedAt,
             stored,

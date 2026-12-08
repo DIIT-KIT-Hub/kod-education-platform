@@ -28,6 +28,17 @@ public sealed class Role : IdentityRole<Guid>, IAuditable
     public const int DescriptionMaxLength = 512;
 
     /// <summary>
+    /// The name of the database's unique index of the codes (a save that loses a race names it).
+    /// </summary>
+    public const string CodeIndex = "ix_roles_code";
+
+    /// <summary>
+    /// The name of the database's unique index of the normalized names: two requests creating or renaming roles at the
+    /// same moment cannot leave two roles of one name (review I8.3).
+    /// </summary>
+    public const string NameIndex = "ix_roles_normalized_name";
+
+    /// <summary>
     /// The permissions granted by the role.
     /// </summary>
     private readonly List<RolePermission> _permissions = [];
@@ -113,6 +124,28 @@ public sealed class Role : IdentityRole<Guid>, IAuditable
     {
         ArgumentNullException.ThrowIfNull(name);
         return name.Trim().Normalize().ToUpperInvariant();
+    }
+
+    /// <summary>
+    /// A name for a new predefined role that no other role has (names are unique): its own, else followed by its code,
+    /// else numbered. A role an administrator made may already have the name a later release gives a predefined one.
+    /// </summary>
+    /// <param name="name">The role's own name.</param>
+    /// <param name="code">The role's code.</param>
+    /// <param name="roles">The roles that exist or are being added.</param>
+    /// <returns>The free name.</returns>
+    public static string FreeName(string name, string code, IEnumerable<Role> roles)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(roles);
+        var taken = roles.Select(static r => r.NormalizedName).ToHashSet(StringComparer.Ordinal);
+        var candidate = name;
+        for (var number = 1; taken.Contains(NormalizeName(candidate)); number++)
+        {
+            candidate = number == 1 ? $"{name} ({code})" : $"{name} ({code} {number})";
+        }
+
+        return candidate;
     }
 
     /// <summary>

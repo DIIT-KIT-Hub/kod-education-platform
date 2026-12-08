@@ -104,6 +104,13 @@ public sealed class Member
     public DateTimeOffset? LastSignInAt { get; private set; }
 
     /// <summary>
+    /// Gets when the person last left the organization (their last position there went), or null when they never
+    /// worked there or never left. Whatever let them in before that moment (a route they were put on, a chat) gives a
+    /// former member nothing as a guest: only what a member admits them to afterwards does (review R2-T01).
+    /// </summary>
+    public DateTimeOffset? LeftAt { get; private set; }
+
+    /// <summary>
     /// Gets the full name: «Прізвище Ім'я По батькові».
     /// </summary>
     public string FullName => PersonName.Full(LastName, FirstName, MiddleName);
@@ -156,6 +163,13 @@ public sealed class Member
         LastSignInAt = profile.LastSignInAt;
         return changed;
     }
+
+    /// <summary>
+    /// Records that the person left the organization: their last position there went. Written in the same save as the
+    /// announcement of the departure (<see cref="LeftOrganization"/>), so the two never part.
+    /// </summary>
+    /// <param name="moment">When they left.</param>
+    public void Leave(DateTimeOffset moment) => LeftAt = moment;
 
     /// <summary>
     /// Replaces the positions held in the organization.

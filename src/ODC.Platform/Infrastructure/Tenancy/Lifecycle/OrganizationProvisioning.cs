@@ -10,6 +10,8 @@ using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
+using ODC.Platform.Shared.Auditing;
+using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Domain.Users;
@@ -22,10 +24,12 @@ namespace ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 
 /// <summary>
 /// The life of an organization (OWASP: tenant onboarding and offboarding): creation (the registry row in the state
-/// <see cref="OrganizationState.Creating"/> with new secrets, the roles, the database, the migrations, the root unit,
-/// then <see cref="OrganizationState.Active"/>), suspension, resumption, rotation of the passwords and deletion (the
-/// database, its roles, its files and its key). A failed creation removes what was created; every step can run again,
-/// so a start finishes an interrupted creation or deletion.
+/// <see cref="OrganizationState.Creating"/> with new secrets and the administrator's choice of the root unit, then in
+/// the background the roles, the database, the migrations, the root unit, each step recorded, then
+/// <see cref="OrganizationState.Active"/>), suspension, resumption, rotation of the passwords and deletion (the
+/// database, its roles, its files and its key). A failed creation removes what was created and is audited; every step
+/// can run again, so the background work (<see cref="OrganizationCreationService"/>, at every start too) finishes an
+/// interrupted creation, and a start an interrupted deletion.
 /// </summary>
 /// <param name="master">The master database.</param>
 /// <param name="databases">Where the databases of organizations are.</param>
@@ -41,8 +45,13 @@ namespace ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 /// <param name="storage">The storage settings.</param>
 /// <param name="removals">What the modules keep of an organization outside its database.</param>
 /// <param name="environment">The host environment.</param>
+/// <param name="currentUser">Who asks for a new organization.</param>
+/// <param name="queue">Wakes the background work of creations.</param>
+/// <param name="audit">Records a creation that failed and the export of a deleted organization's trail.</param>
+/// <param name="archive">Keeps the audit trail of a deleted organization.</param>
+/// <param name="logger">The logger.</param>
 /// <param name="timeProvider">The clock.</param>
-public sealed class OrganizationProvisioning(
+public sealed partial class OrganizationProvisioning(
     MasterDbContext master,
     OrganizationDatabases databases,
     OrganizationDatabaseAdmin admin,
@@ -57,39 +66,55 @@ public sealed class OrganizationProvisioning(
     IOptions<StorageOptions> storage,
     IEnumerable<IOrganizationRemoval> removals,
     IHostEnvironment environment,
+    ICurrentUser currentUser,
+    OrganizationCreationQueue queue,
+    IAuditLogger audit,
+    AuditTrailArchive archive,
+    ILogger<OrganizationProvisioning> logger,
     TimeProvider timeProvider) : IOrganizationProvisioning
 {
+    /// <summary>
+    /// The most characters of a failure's message the audit entry of a failed creation keeps.
+    /// </summary>
+    private const int FailureMessageLength = 300;
+
     /// <inheritdoc />
     public async Task<Result<Guid>> CreateAsync(string code, string name, string? shortName, Guid typeId, int sortOrder, CancellationToken cancellationToken)
     {
-        var normalized = Guard.Code(code, OrganizationUnit.CodeMaxLength);
-        var databaseName = databases.NameFor(normalized);
-        if (await master.Organizations.AnyAsync(o => o.Code == normalized || o.DatabaseName == databaseName, cancellationToken))
+        // The request only registers the organization (review I7.7): creating the database and running its migrations
+        // take long, and a client that goes away must not cancel them halfway. The background work does it.
+        var registered = await RegisterAsync(code, name, shortName, typeId, sortOrder, currentUser.Id, cancellationToken);
+        if (!registered.IsSuccess)
         {
-            return Error.Conflict(Texts.T("Організація з кодом «{0}» вже існує.", normalized));
+            return registered.Error;
         }
 
-        var organization = new Organization(Guid.CreateVersion7(), normalized, name, databaseName, shortName);
+        queue.Signal();
+        return registered.Value.Id;
+    }
 
-        // A database or roles of that name that the registry does not know are someone else's (or a deleted
-        // organization's that a restore may still need): a new organization never takes them over, and its failure
-        // would drop them.
-        if (await admin.ExistsAsync(organization, cancellationToken))
+    /// <summary>
+    /// Creates an organization at once, in this call (the server's own first organization at a start).
+    /// </summary>
+    /// <param name="code">The code.</param>
+    /// <param name="name">The name.</param>
+    /// <param name="shortName">The abbreviation.</param>
+    /// <param name="typeId">The unit type of the root.</param>
+    /// <param name="sortOrder">The display order of the root.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The organization's identifier, or an error.</returns>
+    public async Task<Result<Guid>> CreateNowAsync(string code, string name, string? shortName, Guid typeId, int sortOrder, CancellationToken cancellationToken)
+    {
+        var registered = await RegisterAsync(code, name, shortName, typeId, sortOrder, null, cancellationToken);
+        if (!registered.IsSuccess)
         {
-            return Error.Conflict(Texts.T("На сервері вже є база даних або ролі «{0}». Нова організація не займає їх: оберіть інший код або приберіть їх.", databaseName));
+            return registered.Error;
         }
 
-        organization.BeginCreation(
-            databases.SeparateRoles ? secrets.ProtectPassword(organization.Id, NewPassword()) : null,
-            databases.SeparateRoles ? secrets.ProtectPassword(organization.Id, NewPassword()) : null,
-            keys.NewFor(organization.Id));
-        master.Organizations.Add(organization);
-        await master.SaveChangesAsync(cancellationToken);
-        registry.Invalidate();
-
+        var organization = registered.Value;
         try
         {
-            await CompleteCreationAsync(organization, typeId, sortOrder, cancellationToken);
+            await CompleteCreationAsync(organization, cancellationToken);
         }
         catch
         {
@@ -101,26 +126,70 @@ public sealed class OrganizationProvisioning(
     }
 
     /// <summary>
+    /// Finishes the creation of a registered organization unless another server (or the start) works on it: a lock of
+    /// that organization is held on a connection of its own for the whole work. A failure removes what was created and
+    /// is audited in the platform's trail; a cancellation (the server stopping) leaves it for the next round.
+    /// </summary>
+    /// <param name="id">The organization.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether this call finished the creation.</returns>
+    public async Task<bool> FinishCreationAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(master.Database.GetConnectionString()) { Pooling = false };
+        await using var connection = new NpgsqlConnection(builder.ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using (var command = new NpgsqlCommand("SELECT pg_try_advisory_lock(hashtextextended(@key, 0))", connection))
+        {
+            command.Parameters.AddWithValue("key", $"odc.organization-creation:{id:N}");
+            if (await command.ExecuteScalarAsync(cancellationToken) is not true)
+            {
+                return false;
+            }
+        }
+
+        // Read after the lock: the holder before may have finished or removed it.
+        if (await master.Organizations.FirstOrDefaultAsync(o => o.Id == id, cancellationToken) is not { State: OrganizationState.Creating } organization)
+        {
+            return false;
+        }
+
+        try
+        {
+            await CompleteCreationAsync(organization, cancellationToken);
+            LogCreated(logger, organization.Code);
+            return true;
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            await FailCreationAsync(organization, exception);
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Finishes the creation of an organization: the roles, the database, the migrations and the root unit, whatever of
-    /// them is missing, then opens it.
+    /// them is missing, recording each step, then opens it. The root unit gets the type and order chosen at the
+    /// registration (review I8.1).
     /// </summary>
     /// <param name="organization">The organization (tracked by the master context of this scope).</param>
-    /// <param name="typeId">The unit type of the root.</param>
-    /// <param name="sortOrder">The display order of the root.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    public async Task CompleteCreationAsync(Organization organization, Guid typeId, int sortOrder, CancellationToken cancellationToken)
+    public async Task CompleteCreationAsync(Organization organization, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
+        var typeId = organization.RootTypeId ?? await master.UnitTypes.Where(static t => t.IsOrganization).OrderBy(static t => t.SortOrder).Select(static t => t.Id).FirstAsync(cancellationToken);
+        await StepAsync(organization, OrganizationCreationStep.Database, cancellationToken);
         await admin.CreateAsync(organization, cancellationToken);
+        await StepAsync(organization, OrganizationCreationStep.Schema, cancellationToken);
         organization.Migrated(await admin.MigrateAsync(organization, cancellationToken), timeProvider.GetUtcNow());
+        await StepAsync(organization, OrganizationCreationStep.Structure, cancellationToken);
         await scopes.RunAsync(organization, async services =>
         {
             var db = services.GetRequiredService<OrganizationDbContext>();
             if (!await db.OrganizationUnits.AnyAsync(u => u.Id == organization.Id, cancellationToken))
             {
                 var root = OrganizationUnit.Root(organization.Id, organization.Code, organization.Name, typeId);
-                root.Update(organization.Code, organization.Name, organization.ShortName, typeId, sortOrder);
+                root.Update(organization.Code, organization.Name, organization.ShortName, typeId, organization.RootSortOrder);
                 db.OrganizationUnits.Add(root);
                 await db.SaveChangesAsync(cancellationToken);
             }
@@ -237,12 +306,7 @@ public sealed class OrganizationProvisioning(
         }
 
         // A restored backup may hold other positions than the memberships say.
-        var positioned = await scopes.RunAsync(organization, services => services.GetRequiredService<OrganizationDbContext>().StaffPositions
-            .Select(static p => p.UserId)
-            .Distinct()
-            .ToListAsync(cancellationToken));
-        var (_, left) = await memberships.ReconcileAsync(id, positioned, cancellationToken);
-        await Departures.AnnounceAsync(scopes, organization, left, timeProvider, cancellationToken);
+        await Departures.ReconcileAsync(scopes, memberships, organization, timeProvider, cancellationToken);
 
         // Profiles changed while it was suspended were not copied there.
         var people = await master.Memberships.Where(m => m.OrganizationId == id).Select(static m => m.UserId)
@@ -255,7 +319,8 @@ public sealed class OrganizationProvisioning(
 
     /// <summary>
     /// Deletes a suspended organization for good: its database, roles, files and key, its memberships, participations,
-    /// news in the index and news images. Backups made before stay with the operator.
+    /// news in the index and news images. Its audit trail is kept by the platform (<see cref="AuditTrailArchive"/>);
+    /// backups made before stay with the operator.
     /// </summary>
     /// <param name="id">The organization.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -275,7 +340,9 @@ public sealed class OrganizationProvisioning(
     }
 
     /// <summary>
-    /// Finishes the deletion of an organization (also of one whose creation failed): whatever of it still exists.
+    /// Finishes the deletion of an organization (also of one whose creation failed): whatever of it still exists. The
+    /// audit trail of a deleted one is exported first, and nothing is dropped unless the export succeeded (review I8.4);
+    /// a creation that failed has nothing to keep.
     /// </summary>
     /// <param name="organization">The organization (tracked by the master context of this scope).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -283,6 +350,13 @@ public sealed class OrganizationProvisioning(
     public async Task RemoveAsync(Organization organization, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
+        if (organization.State == OrganizationState.Deleting && await admin.DatabaseExistsAsync(organization, cancellationToken))
+        {
+            var (file, entries) = await archive.ExportAsync(organization, cancellationToken);
+            audit.Add(AuditActions.OrganizationTrailExported, nameof(Organization), organization.Id.ToString(), $"Журнал аудиту організації {organization.Code} ({entries} записів) збережено перед видаленням бази: {file}", AuditTrail.Platform);
+            await master.SaveChangesAsync(cancellationToken);
+        }
+
         await admin.DropAsync(organization, cancellationToken);
         var folder = StorageOptions.OrganizationFolder(StorageOptions.RootOf(storage.Value, environment), organization.Id);
         if (Directory.Exists(folder))
@@ -383,4 +457,124 @@ public sealed class OrganizationProvisioning(
     /// </summary>
     /// <returns>The password.</returns>
     private static string NewPassword() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    /// <summary>
+    /// Logs that the background work created an organization.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="code">The organization's code.</param>
+    [LoggerMessage(Level = LogLevel.Information, Message = "The organization {Code} was created")]
+    private static partial void LogCreated(ILogger logger, string code);
+
+    /// <summary>
+    /// Logs that a creation failed (what it created is removed).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="code">The organization's code.</param>
+    /// <param name="exception">The failure.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "The creation of the organization {Code} failed; what it created is removed")]
+    private static partial void LogCreationFailed(ILogger logger, string code, Exception exception);
+
+    /// <summary>
+    /// Logs that what a failed creation created could not be removed (the next round tries the creation again).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="code">The organization's code.</param>
+    /// <param name="exception">The failure.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "What the failed creation of the organization {Code} created could not be removed; it is tried again")]
+    private static partial void LogRemovalFailed(ILogger logger, string code, Exception exception);
+
+    /// <summary>
+    /// Registers a new organization: checks the code, the database and roles of that name, and saves the registry row
+    /// (state <see cref="OrganizationState.Creating"/>) with new secrets and the choice of the root unit.
+    /// </summary>
+    /// <param name="code">The code.</param>
+    /// <param name="name">The name.</param>
+    /// <param name="shortName">The abbreviation.</param>
+    /// <param name="typeId">The unit type of the root.</param>
+    /// <param name="sortOrder">The display order of the root.</param>
+    /// <param name="requestedBy">Who asks for it.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The registered organization (tracked), or an error.</returns>
+    private async Task<Result<Organization>> RegisterAsync(string code, string name, string? shortName, Guid typeId, int sortOrder, Guid? requestedBy, CancellationToken cancellationToken)
+    {
+        var normalized = Guard.Code(code, OrganizationUnit.CodeMaxLength);
+        var databaseName = databases.NameFor(normalized);
+        if (await master.Organizations.AnyAsync(o => o.Code == normalized || o.DatabaseName == databaseName, cancellationToken))
+        {
+            return Error.Conflict(Texts.T("Організація з кодом «{0}» вже існує.", normalized));
+        }
+
+        var organization = new Organization(Guid.CreateVersion7(), normalized, name, databaseName, shortName);
+
+        // A database or roles of that name that the registry does not know are someone else's (or a deleted
+        // organization's that a restore may still need): a new organization never takes them over, and its failure
+        // would drop them.
+        if (await admin.ExistsAsync(organization, cancellationToken))
+        {
+            return Error.Conflict(Texts.T("На сервері вже є база даних або ролі «{0}». Нова організація не займає їх: оберіть інший код або приберіть їх.", databaseName));
+        }
+
+        organization.BeginCreation(
+            databases.SeparateRoles ? secrets.ProtectPassword(organization.Id, NewPassword()) : null,
+            databases.SeparateRoles ? secrets.ProtectPassword(organization.Id, NewPassword()) : null,
+            keys.NewFor(organization.Id),
+            typeId,
+            sortOrder,
+            requestedBy);
+        master.Organizations.Add(organization);
+        await master.SaveChangesAsync(cancellationToken);
+        registry.Invalidate();
+        return organization;
+    }
+
+    /// <summary>
+    /// Records the step a creation has reached (the administrator's page shows it).
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="step">The step.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task StepAsync(Organization organization, OrganizationCreationStep step, CancellationToken cancellationToken)
+    {
+        if (organization.CreationStep is { } reached && reached >= step)
+        {
+            return;
+        }
+
+        organization.Advance(step);
+        await master.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Removes what a failed creation created and records the failure in the platform's trail (the administrator who
+    /// asked for it no longer waits for an answer).
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="exception">The failure.</param>
+    /// <returns>A task.</returns>
+    private async Task FailCreationAsync(Organization organization, Exception exception)
+    {
+        LogCreationFailed(logger, organization.Code, exception);
+        var (code, name, requestedBy) = (organization.Code, organization.Name, organization.RequestedBy);
+        try
+        {
+            master.ChangeTracker.Clear();
+            var stored = await master.Organizations.FirstOrDefaultAsync(o => o.Id == organization.Id, CancellationToken.None);
+            if (stored is not null)
+            {
+                await RemoveAsync(stored, CancellationToken.None);
+            }
+        }
+        catch (Exception removal)
+        {
+            // The next round finds it still being created and tries again.
+            LogRemovalFailed(logger, code, removal);
+            return;
+        }
+
+        var reason = exception.Message.Length <= FailureMessageLength ? exception.Message : exception.Message[..FailureMessageLength];
+        var who = requestedBy is { } id ? await master.Users.AsNoTracking().Where(u => u.Id == id).Select(static u => u.Email).FirstOrDefaultAsync(CancellationToken.None) : null;
+        await audit.WriteAsync(AuditActions.OrganizationCreationFailed, requestedBy, who, $"Не вдалося створити організацію {code} «{name}»: {exception.GetType().Name}: {reason}", CancellationToken.None);
+    }
 }

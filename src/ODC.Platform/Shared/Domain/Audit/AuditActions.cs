@@ -83,6 +83,12 @@ public static class AuditActions
     /// <summary>New passwords of an organization's database roles.</summary>
     public const string OrganizationPasswordsRotated = "organizations.passwords-rotated";
 
+    /// <summary>The creation of an organization failed in the background; what it had created was removed.</summary>
+    public const string OrganizationCreationFailed = "organizations.creation-failed";
+
+    /// <summary>The audit trail of an organization exported before its database was deleted.</summary>
+    public const string OrganizationTrailExported = "organizations.trail-exported";
+
     /// <summary>Unit type created or changed.</summary>
     public const string UnitTypeChanged = "structure.type-changed";
 

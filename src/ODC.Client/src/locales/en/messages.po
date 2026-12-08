@@ -1627,6 +1627,11 @@ msgctxt "help"
 msgid "Журнал аудиту"
 msgstr "Audit log"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Журнал аудиту збережено перед видаленням бази"
+msgstr "Audit trail saved before the database was dropped"
+
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Журнал аудиту організації та записи журналу платформи про неї."
 msgstr "The organization's audit log and the platform's entries about it."
@@ -1808,6 +1813,10 @@ msgstr "Replace file"
 #: src/features/auth/pages/LoginPage.tsx
 msgid "Запам'ятати мене на цьому пристрої"
 msgstr "Remember me on this device"
+
+#: src/shared/i18n/display.ts
+msgid "Запис кореневого підрозділу"
+msgstr "Writing the root unit"
 
 #: src/shared/i18n/display.ts
 msgid "Запитання"
@@ -3235,6 +3244,10 @@ msgstr "Could not start signing."
 msgid "Не вдалося скопіювати"
 msgstr "Could not copy"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Не вдалося створити організацію"
+msgstr "The organization could not be created"
+
 #: src/features/auth/pages/LoginPage.tsx
 msgid "Не використовуйте на спільних комп'ютерах."
 msgstr "Don't use this on shared computers."
@@ -3289,6 +3302,11 @@ msgstr "Inactive units are kept for the document history."
 msgctxt "audit"
 msgid "Невдала спроба входу"
 msgstr "Failed sign-in attempt"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Невдале створення організації"
+msgstr "Organization creation failed"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -3905,6 +3923,10 @@ msgstr "The organization “{0}” was deleted."
 msgid "Організацію «{0}» призупинено."
 msgstr "The organization “{0}” was suspended."
 
+#: src/features/admin/pages/UnitEditorPage.tsx
+msgid "Організацію зареєстровано. Сервер створює її базу даних — це може тривати кілька хвилин."
+msgstr "The organization is registered. The server is creating its database — this may take a few minutes."
+
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Організацію не знайдено"
 msgstr "Organization not found"
@@ -3938,13 +3960,17 @@ msgstr "The organization “{0}” works again."
 msgid "Організація верхнього рівня"
 msgstr "Top-level organization"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Організація видаляється: сервер завершить це під час наступного запуску."
+msgstr "The organization is being deleted: the server will finish it at its next start."
+
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Організація перестане відповідати на запити, а люди, які працюють лише в ній, вийдуть з системи. Дані збережуться."
 msgstr "The organization stops answering requests, and the people who work only there are signed out. The data is kept."
 
 #: src/features/admin/pages/OrganizationPage.tsx
-msgid "Організація створюється або видаляється: сервер завершить це під час наступного запуску."
-msgstr "The organization is being created or deleted: the server finishes this at its next start."
+msgid "Організація створюється у фоні (крок: {step}). Сторінка оновиться сама, щойно організація запрацює."
+msgstr "The organization is being created in the background (step: {step}). The page updates itself as soon as the organization works."
 
 #. placeholder {0}: unit.organization.name
 #: src/features/structure/pages/UnitPage.tsx
@@ -5438,6 +5464,10 @@ msgstr "Row"
 msgid "сервер не перевіряє цей формат або підпис кількох файлів"
 msgstr "the server does not verify this format or a signature of several files"
 
+#: src/features/admin/pages/OrganizationPage.tsx
+msgid "Сервер прибрав усе, що встиг створити. Причина — у журналі аудиту («Невдале створення організації») та в журналі сервера; спробуйте створити її ще раз."
+msgstr "The server removed everything it had created. The reason is in the audit log (“Organization creation failed”) and the server log; try to create it again."
+
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "сертифікат №"
 msgstr "certificate No."
@@ -5698,6 +5728,10 @@ msgstr "Statuses and the document lifecycle"
 msgid "Створені мною"
 msgstr "Created by me"
 
+#: src/shared/i18n/display.ts
+msgid "Створення бази даних і її ролей"
+msgstr "Creating the database and its roles"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Створення документа"
@@ -5717,6 +5751,10 @@ msgstr "Creating an account"
 msgctxt "help"
 msgid "Створення та редагування публікації"
 msgstr "Creating and editing a post"
+
+#: src/shared/i18n/display.ts
+msgid "Створення таблиць бази"
+msgstr "Creating the database tables"
 
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx
@@ -6000,6 +6038,10 @@ msgstr "No signatures found in the file."
 #: src/shared/signing/client.ts
 msgid "У цьому PDF немає підписів. Якщо файл завантажено з картки документа, візьміть підписаний PDF у розділі «Підписи», а не оригінал документа."
 msgstr "This PDF has no signatures. If you downloaded it from a document card, take the signed PDF from the “Signatures” section, not the original document."
+
+#: src/shared/i18n/display.ts
+msgid "У черзі на створення"
+msgstr "Waiting to be created"
 
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Увесь журнал"

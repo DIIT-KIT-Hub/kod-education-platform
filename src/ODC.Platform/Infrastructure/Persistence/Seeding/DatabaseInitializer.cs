@@ -45,7 +45,7 @@ namespace ODC.Platform.Infrastructure.Persistence.Seeding;
 public sealed partial class DatabaseInitializer(
     MasterDbContext db,
     IServiceScopeFactory scopeFactory,
-    IOrganizationProvisioning provisioning,
+    OrganizationProvisioning provisioning,
     OrganizationRegistry registry,
     OrganizationScopes scopes,
     OrganizationSchema schema,
@@ -200,12 +200,12 @@ public sealed partial class DatabaseInitializer(
     private static partial void LogRootRestored(ILogger logger, string code);
 
     /// <summary>
-    /// Logs that an organization could not be prepared (it stays unavailable).
+    /// Logs that an organization could not be prepared (it stays unavailable until the next start or a resume).
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="code">The organization's code.</param>
     /// <param name="exception">The failure.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "The database of the organization {Code} could not be prepared; the organization is unavailable until the next start")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "The database of the organization {Code} could not be prepared; the organization is unavailable until the next start or a resume")]
     private static partial void LogPrepareFailed(ILogger logger, string code, Exception exception);
 
     /// <summary>
@@ -313,8 +313,11 @@ public sealed partial class DatabaseInitializer(
         {
             if (!existing.TryGetValue(definition.Code, out var role))
             {
-                role = new Role(definition.Code, definition.SourceName, definition.SourceDescription, isSystem: true);
-                role.Update(definition.SourceName, definition.SourceDescription, definition.IsLeadership);
+                // A role an administrator made may already have the name of a predefined role a later release brings:
+                // names are unique, so the new one takes its code as well (review I8.3).
+                var name = Role.FreeName(definition.SourceName, definition.Code, existing.Values);
+                role = new Role(definition.Code, name, definition.SourceDescription, isSystem: true);
+                role.Update(name, definition.SourceDescription, definition.IsLeadership);
                 role.SetPermissions(definition.Permissions);
                 db.Roles.Add(role);
                 existing[definition.Code] = role;
@@ -406,7 +409,7 @@ public sealed partial class DatabaseInitializer(
     /// <returns>The organization.</returns>
     private async Task<Organization> CreateOrganizationAsync(string code, string name, string? shortName, Guid typeId, int sortOrder, CancellationToken cancellationToken)
     {
-        var created = await provisioning.CreateAsync(code, name, shortName, typeId, sortOrder, cancellationToken);
+        var created = await provisioning.CreateNowAsync(code, name, shortName, typeId, sortOrder, cancellationToken);
         if (!created.IsSuccess)
         {
             throw new InvalidOperationException($"Cannot create the organization {code}: {created.Error.Message}");
@@ -493,9 +496,16 @@ public sealed partial class DatabaseInitializer(
                 await lifecycle.RemoveAsync(organization, cancellationToken);
                 return;
             case OrganizationState.Creating:
+                // Finished as the background work does it, in a scope of its own and under the lock of that
+                // organization (another server's background work may hold it), with the administrator's choice of the
+                // root unit (review I8.1); a failure removes what it created.
                 LogCreationFinished(logger, organization.Code);
-                await lifecycle.CompleteCreationAsync(organization, typeId, order, cancellationToken);
-                break;
+                await using (var creation = scopeFactory.CreateAsyncScope())
+                {
+                    await creation.ServiceProvider.GetRequiredService<OrganizationProvisioning>().FinishCreationAsync(id, cancellationToken);
+                }
+
+                return;
             default:
                 // A rotation of the passwords that was interrupted, then the roles and the privileges (a suspended
                 // database stays locked). A missing database is not created again empty: the organization stays
@@ -528,17 +538,11 @@ public sealed partial class DatabaseInitializer(
             return;
         }
 
-        var positioned = await scopes.RunAsync(organization, services => services.GetRequiredService<OrganizationDbContext>().StaffPositions
-            .Select(static p => p.UserId)
-            .Distinct()
-            .ToListAsync(cancellationToken));
-        var (added, left) = await scope.ServiceProvider.GetRequiredService<Memberships>().ReconcileAsync(id, positioned, cancellationToken);
-        if (added + left.Count > 0)
+        var (added, left) = await Departures.ReconcileAsync(scopes, scope.ServiceProvider.GetRequiredService<Memberships>(), organization, timeProvider, cancellationToken);
+        if (added + left > 0)
         {
-            LogMembershipsRepaired(logger, organization.Code, added, left.Count);
+            LogMembershipsRepaired(logger, organization.Code, added, left);
         }
-
-        await Departures.AnnounceAsync(scopes, organization, left, timeProvider, cancellationToken);
 
         var (gone, withdrawn) = await scope.ServiceProvider.GetRequiredService<Memberships>().SettleParticipationsAsync(
             id,
@@ -561,8 +565,9 @@ public sealed partial class DatabaseInitializer(
             // needs it.
             if (!await target.OrganizationUnits.AnyAsync(u => u.Id == id, cancellationToken))
             {
-                var root = OrganizationUnit.Root(id, organization.Code, organization.Name, typeId);
-                root.Update(organization.Code, organization.Name, organization.ShortName, typeId, order);
+                var rootType = organization.RootTypeId ?? typeId;
+                var root = OrganizationUnit.Root(id, organization.Code, organization.Name, rootType);
+                root.Update(organization.Code, organization.Name, organization.ShortName, rootType, organization.RootTypeId is null ? order : organization.RootSortOrder);
                 target.OrganizationUnits.Add(root);
                 await target.SaveChangesAsync(cancellationToken);
                 LogRootRestored(logger, organization.Code);

@@ -38,6 +38,7 @@ namespace ODC.Modules.People.Users.Services;
 /// <param name="outbox">The e-mail outbox.</param>
 /// <param name="emailOptions">The e-mail settings (site address for the links).</param>
 /// <param name="domainEvents">The domain events of the request (a person who left the organization).</param>
+/// <param name="timeProvider">The clock (when a person left the organization).</param>
 internal sealed class UserDirectory(
     MasterDbContext db,
     OrganizationDbContext organization,
@@ -51,7 +52,8 @@ internal sealed class UserDirectory(
     IAcrossOrganizations across,
     IEmailOutbox outbox,
     IOptions<EmailOptions> emailOptions,
-    DomainEvents domainEvents)
+    DomainEvents domainEvents,
+    TimeProvider timeProvider)
 {
     /// <summary>
     /// The error shown when a position is placed outside the organizations the current user manages.
@@ -260,7 +262,8 @@ internal sealed class UserDirectory(
 
     /// <summary>
     /// Determines whether the command keeps everything of the account except its positions: e-mail, personal data and,
-    /// for owners of <c>roles.manage</c>, the individual permissions.
+    /// for owners of <c>roles.manage</c>, the individual permissions. A missing taxpayer number keeps the stored one: the
+    /// account's page does not show it to whoever may change only the positions (review R2-T04).
     /// </summary>
     /// <param name="user">The stored account.</param>
     /// <param name="member">The account's member with the individual permissions.</param>
@@ -273,7 +276,7 @@ internal sealed class UserDirectory(
             && Same(user.FirstName, command.FirstName)
             && Same(user.MiddleName, command.MiddleName)
             && Same(user.PhoneNumber, command.PhoneNumber)
-            && Same(user.TaxNumber, command.TaxNumber)
+            && (command.TaxNumber is null || Same(user.TaxNumber, command.TaxNumber))
             && (!currentUser.Has(Permissions.Roles.Manage)
                 || (Overrides(member, PermissionClaimTypes.Permission).SetEquals(command.GrantedPermissions)
                     && Overrides(member, PermissionClaimTypes.DeniedPermission).SetEquals(command.DeniedPermissions)));
@@ -362,7 +365,20 @@ internal sealed class UserDirectory(
     {
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(scope);
-        if (scope.IsCabinetWide || ids.Count == 0)
+        return scope.IsCabinetWide ? new HashSet<Guid>() : await GetAccountsWorkingElsewhereAsync(ids, cancellationToken);
+    }
+
+    /// <summary>
+    /// The accounts among the given ones that also hold positions in another organization, whatever the scope (their
+    /// permissions there count for the hierarchy rule).
+    /// </summary>
+    /// <param name="ids">The accounts.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The accounts that work in other organizations too.</returns>
+    public async Task<IReadOnlySet<Guid>> GetAccountsWorkingElsewhereAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        if (ids.Count == 0)
         {
             return new HashSet<Guid>();
         }
@@ -471,6 +487,12 @@ internal sealed class UserDirectory(
         var leaving = await memberships.GetMembersAmongAsync(here, [.. people.Where(id => !placed.Contains(id))], cancellationToken);
         if (leaving.Count > 0)
         {
+            var now = timeProvider.GetUtcNow();
+            foreach (var member in organization.ChangeTracker.Entries<Member>().Select(static e => e.Entity).Where(m => leaving.Contains(m.Id)))
+            {
+                member.Leave(now);
+            }
+
             foreach (var left in leaving)
             {
                 domainEvents.Raise(new LeftOrganization(left));

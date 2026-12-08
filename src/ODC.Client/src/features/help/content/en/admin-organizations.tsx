@@ -1,6 +1,6 @@
 import adminOrganizationImage from "@/features/help/images/en/admin-organization.webp";
 import adminOrganizationsImage from "@/features/help/images/en/admin-organizations.webp";
-import { Access, Figure, Ref, Steps, Ui, Warning } from "@/features/help/components/Manual";
+import { Access, Figure, Note, Ref, Steps, Ui, Warning } from "@/features/help/components/Manual";
 
 /**
  * The manual page "admin-organizations" (English).
@@ -76,9 +76,15 @@ export function Content() {
             <h2>A new organization</h2>
             <p>
                 The <Ui>New organization</Ui> button opens the unit form: choose a type marked as an organization and leave the parent unit
-                empty (see “<Ref to="structure-manage">Managing the structure</Ref>”). The cabinet creates the organization's database, its
-                accounts and its key and adds the root of the structure.
+                empty (see “<Ref to="structure-manage">Managing the structure</Ref>”). Saving opens the new organization's page in the state{" "}
+                <Ui>Being created</Ui>: the cabinet creates its database, accounts and key in the background and adds the root of the
+                structure with the type and order you chose. The page shows the current step and updates itself; it may take a few minutes,
+                and you may close the page at any time — the creation goes on.
             </p>
+            <Note>
+                If the organization could not be created, the cabinet removes everything it had created, the page says so, and the audit log
+                gets an <Ui>Organization creation failed</Ui> entry. Look for the reason in the server log and try again.
+            </Note>
             <h2>Suspending and resuming</h2>
             <Steps>
                 <li>
@@ -110,6 +116,11 @@ export function Content() {
                     Click <Ui>Delete for good</Ui>.
                 </li>
             </Steps>
+            <p>
+                The organization's audit log does not go with it: before its database is dropped, the cabinet keeps it as an encrypted
+                archive of the platform, and the audit log gets an <Ui>Audit trail saved before the database was dropped</Ui> entry naming
+                the file. The server's operator can read the archive.
+            </p>
             <p>Each of these actions is recorded in the platform's audit log.</p>
         </>
     );

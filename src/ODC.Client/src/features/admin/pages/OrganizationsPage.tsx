@@ -41,7 +41,9 @@ export function OrganizationsPage() {
         {
             key: "state",
             title: t`Стан`,
-            render: (organization) => <OrganizationStateBadge state={organization.state} isCurrent={organization.isCurrent} />,
+            render: (organization) => (
+                <OrganizationStateBadge state={organization.state} isCurrent={organization.isCurrent} step={organization.creationStep} />
+            ),
         },
         {
             key: "database",

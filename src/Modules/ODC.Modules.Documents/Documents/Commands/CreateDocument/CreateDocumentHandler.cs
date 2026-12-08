@@ -82,7 +82,7 @@ internal sealed class CreateDocumentHandler(
                 var number = await numbers.GetNextAsync(cancellationToken);
                 var file = new StoredFile(command.File.FileName, contentType, blob.Size, blob.Sha256, blob.StorageKey);
                 var document = new Document(number, command.Title, command.Description, command.Kind, me, command.OrganizationUnitId, command.SigningMode, file);
-                document.SetRoute(signerIds, command.SigningMode);
+                document.SetRoute(signerIds, command.SigningMode, timeProvider.GetUtcNow());
                 document.SetSignatureProfile(
                     command.Signature.Format ?? SignatureChain.DefaultFormat(file.IsPdf),
                     command.Signature.Packaging ?? SignatureChain.DefaultPackaging,

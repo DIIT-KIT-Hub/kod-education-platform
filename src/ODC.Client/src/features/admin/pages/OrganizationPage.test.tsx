@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
-import { mockApi, problem } from "@/test/server";
+import { json, mockApi, problem } from "@/test/server";
 import { answerConfirm, clearToastsAfterEach, findToast, toastTone } from "@/features/admin/testing/helpers";
 import { OrganizationPage } from "./OrganizationPage";
 
@@ -41,6 +41,7 @@ function makeDetails(overrides: Partial<Schemas["OrganizationDetailsDto"]> = {})
         name: "Перша організація",
         shortName: "ПО",
         state: "Active",
+        creationStep: null,
         createdAt: "2026-11-11T21:40:00Z",
         updatedAt: "2026-11-12T08:00:00Z",
         storage: {
@@ -230,11 +231,55 @@ describe("OrganizationPage — states and details", () => {
         expect(screen.queryByRole("heading", { name: "Документи за станом" })).not.toBeInTheDocument();
     });
 
-    it("explains an organization that is being created or deleted and offers no actions on it", async () => {
+    it("follows a creation in the background step by step until the organization works", async () => {
+        const answers = [
+            makeDetails({ state: "Creating", creationStep: "Database", content: null }),
+            makeDetails({ state: "Creating", creationStep: "Schema", content: null }),
+            makeDetails(),
+        ];
+        const asked = mockApi("get", "/api/v1/organizations/{code}", () => json(answers[Math.min(asked.length - 1, 2)] ?? {}));
+        renderOrganization();
+
+        expect(await screen.findByText(/Організація створюється у фоні \(крок: Створення бази даних і її ролей\)/)).toBeInTheDocument();
+        expect(screen.getAllByText("Створення бази даних і її ролей").length).toBeGreaterThan(0);
+        expect(screen.queryByRole("button", { name: "Призупинити" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Перейти в організацію" })).not.toBeInTheDocument();
+
+        expect(await screen.findByText(/крок: Створення таблиць бази/, undefined, { timeout: 4500 })).toBeInTheDocument();
+        expect(await screen.findByText("Працює", undefined, { timeout: 4500 })).toBeInTheDocument();
+        expect(screen.queryByText(/Організація створюється у фоні/)).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Перейти в організацію" })).toBeInTheDocument();
+
+        // A working organization is not asked about again.
+        const answered = asked.length;
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+        expect(asked).toHaveLength(answered);
+    }, 20_000);
+
+    it("says that a creation failed when the organization it followed is gone", async () => {
+        const asked = mockApi("get", "/api/v1/organizations/{code}", () =>
+            asked.length === 1
+                ? json(makeDetails({ state: "Creating", creationStep: "Queued", content: null }))
+                : problem(404, "organization_not_found", "Організацію не знайдено."),
+        );
+        renderOrganization();
+
+        expect(await screen.findByText(/крок: У черзі на створення/)).toBeInTheDocument();
+        expect(await screen.findByText("Не вдалося створити організацію", undefined, { timeout: 4500 })).toBeInTheDocument();
+        expect(screen.getByText(/Невдале створення організації/)).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "До організацій" })).toHaveAttribute("href", "/admin/organizations");
+
+        // The refusal ends the asking.
+        const answered = asked.length;
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+        expect(asked).toHaveLength(answered);
+    }, 20_000);
+
+    it("explains an organization that is being deleted and offers no actions on it", async () => {
         mockApi("get", "/api/v1/organizations/{code}", makeDetails({ state: "Deleting" }));
         renderOrganization();
 
-        expect(await screen.findByText(/Організація створюється або видаляється/)).toBeInTheDocument();
+        expect(await screen.findByText(/Організація видаляється: сервер завершить це під час наступного запуску/)).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Призупинити" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Відновити" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Нові паролі бази" })).not.toBeInTheDocument();

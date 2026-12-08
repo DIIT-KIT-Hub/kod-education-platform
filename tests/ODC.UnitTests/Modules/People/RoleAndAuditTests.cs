@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.People.Audit.Queries.ListAuditEntries;
 using ODC.Modules.People.Roles.Commands.CreateRole;
 using ODC.Modules.People.Roles.Commands.DeleteRole;
@@ -6,6 +7,8 @@ using ODC.Modules.People.Roles.Dtos;
 using ODC.Modules.People.Roles.Queries.GetRole;
 using ODC.Modules.People.Roles.Queries.ListRoleOptions;
 using ODC.Modules.People.Roles.Queries.ListRoles;
+using ODC.Modules.People.Roles.Services;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Text;
@@ -25,6 +28,11 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     private readonly TwoOrganizations _world;
 
     /// <summary>
+    /// The test databases (a second connection saves what another request would).
+    /// </summary>
+    private readonly PostgresDatabase _database;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="RoleAndAuditTests"/> class on emptied PostgreSQL test databases.
     /// </summary>
     /// <param name="database">The test databases of the class.</param>
@@ -32,6 +40,7 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     {
         ArgumentNullException.ThrowIfNull(database);
         database.Reset();
+        _database = database;
         _world = new TwoOrganizations(database.MasterOptions, database.OrganizationOptions);
     }
 
@@ -76,6 +85,42 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
         Assert.Equal(ErrorType.Conflict, sameCode.Failure());
         Assert.Equal(ErrorType.Conflict, sameName.Failure());
         Assert.Contains("редактор", sameName.Error?.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_role_saved_at_the_same_moment_as_another_of_its_name_or_code_is_refused_with_the_conflict()
+    {
+        // Review I8.3: the check before the save cannot see a role another request is saving at that moment; the
+        // unique indexes refuse the second one, answered with the conflict of the check.
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using (var other = new MasterDbContext(_database.MasterOptions))
+        {
+            other.Roles.Add(new Role("archivist", "Архіваріус", null, isSystem: false));
+            await other.SaveChangesAsync(cancellationToken);
+        }
+
+        var sameName = new Role("archivist-2", " архіваріус ", null, isSystem: false);
+        _world.Master.Roles.Add(sameName);
+        var byName = await RoleRules.SaveAsync(_world.Master, sameName, cancellationToken);
+        _world.Master.Entry(sameName).State = EntityState.Detached;
+        var sameCode = new Role("archivist", "Інший архіваріус", null, isSystem: false);
+        _world.Master.Roles.Add(sameCode);
+        var byCode = await RoleRules.SaveAsync(_world.Master, sameCode, cancellationToken);
+        _world.Master.Entry(sameCode).State = EntityState.Detached;
+
+        Assert.Equal((ErrorType.Conflict, "Роль із назвою «архіваріус» вже існує."), (byName?.Type, byName?.Message));
+        Assert.Equal((ErrorType.Conflict, "Роль із кодом «archivist» вже існує."), (byCode?.Type, byCode?.Message));
+        Assert.Equal(1, await _world.Master.Roles.CountAsync(static r => r.Code.StartsWith("archivist"), cancellationToken));
+    }
+
+    [Fact]
+    public void A_predefined_role_a_release_brings_takes_a_free_name()
+    {
+        // A role an administrator made already has the name of the new predefined role (names are unique).
+        Role[] roles = [new("my-admin", "Адміністратор", null, isSystem: false)];
+        Assert.Equal("Адміністратор (system-admin)", Role.FreeName("Адміністратор", SystemRoles.Administrator, roles));
+        Assert.Equal("Адміністратор (system-admin 2)", Role.FreeName("Адміністратор", SystemRoles.Administrator, [.. roles, new("x", "адміністратор (SYSTEM-ADMIN)", null, isSystem: false)]));
+        Assert.Equal("Працівник", Role.FreeName("Працівник", SystemRoles.Employee, roles));
     }
 
     [Fact]

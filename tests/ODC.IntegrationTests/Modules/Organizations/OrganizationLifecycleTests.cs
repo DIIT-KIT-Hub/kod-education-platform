@@ -7,6 +7,8 @@ using Npgsql;
 using ODC.Modules.Organizations.Organizations.Queries.GetOrganization;
 using ODC.Modules.Organizations.Organizations.Queries.ListOrganizations;
 using ODC.Modules.People.Audit.Queries.ListAuditEntries;
+using ODC.Platform.Endpoints;
+using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
@@ -185,6 +187,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
     {
         using var admin = await app.Accounts.AdminAsync();
         var (id, code) = await CreateOrganizationAsync(admin);
+        await AddUnitAsync(admin, code, id, $"D{Guid.NewGuid():N}"[..8].ToUpperInvariant());
         var created = Assert.Single(await admin.GetAsync<List<OrganizationListItemDto>>("/api/v1/organizations"), o => o.Id == id);
         Assert.Equal(OrganizationState.Active, created.State);
         Assert.True(created.IsCurrent);
@@ -226,10 +229,109 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
 
         await ExpectNoContentAsync(await admin.DeleteAsync($"/api/v1/organizations/{id}?confirmation={code}"));
         Assert.DoesNotContain(await admin.GetAsync<List<OrganizationListItemDto>>("/api/v1/organizations"), o => o.Id == id);
+
+        // Review I8.4: its audit trail was kept by the platform before the database went, and the operator reads it.
+        var exported = await app.InScopeAsync(services => services.GetRequiredService<MasterDbContext>().AuditEntries.AsNoTracking()
+            .SingleAsync(e => e.Action == AuditActions.OrganizationTrailExported && e.EntityId == id.ToString(), TestContext.Current.CancellationToken));
+        var details = exported.Details ?? string.Empty;
+        var file = details[(details.LastIndexOf(' ') + 1)..];
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        Assert.Equal(0, await ODC.Web.Hosting.OperatorCommands.RunAsync(app.Services, ["audit-archive", file], output, error, TestContext.Current.CancellationToken));
+        var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Contains(lines, static l => l.Contains("\"action\":\"structure.changed\"", StringComparison.Ordinal));
+        Assert.All(lines, static l => JsonDocument.Parse(l).Dispose());
+        Assert.Equal(1, await ODC.Web.Hosting.OperatorCommands.RunAsync(app.Services, ["audit-archive", "missing.jsonl.odc"], output, error, TestContext.Current.CancellationToken));
+        var archive = app.Services.CreateScope().ServiceProvider.GetRequiredService<AuditTrailArchive>();
+        Assert.DoesNotContain("structure.changed", Encoding.UTF8.GetString(await File.ReadAllBytesAsync(Path.Combine(archive.Folder, file), TestContext.Current.CancellationToken)), StringComparison.Ordinal);
         await using var connection = new NpgsqlConnection(app.AdministrationConnectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         Assert.Equal(0L, await ScalarAsync<long>(connection, "SELECT count(*) FROM pg_database WHERE datname = @a", created.DatabaseName));
         Assert.Equal(0L, await ScalarAsync<long>(connection, "SELECT count(*) FROM pg_roles WHERE starts_with(rolname, @a)", created.DatabaseName + "_"));
+    }
+
+    [Fact]
+    public async Task An_organization_is_created_in_the_background_with_the_administrators_choice_of_its_root()
+    {
+        // Review I7.7: the request only registers it; review I8.1: the root unit gets the type and order chosen, not the
+        // first organization type.
+        using var admin = await app.Accounts.AdminAsync();
+        var typeCode = $"F{Guid.NewGuid():N}"[..8].ToUpperInvariant();
+        var typeId = (await admin.PostAsync<CreatedIdDto>("/api/v1/unit-types", new { code = typeCode, name = $"Фонд {typeCode}", description = (string?)null, icon = (string?)null, isOrganization = true, sortOrder = 500 })).Id;
+        var code = $"B{Guid.NewGuid():N}"[..8].ToUpperInvariant();
+
+        var id = await RequestOrganizationAsync(admin, code, typeId, 42);
+        var registered = Assert.Single(await admin.GetAsync<List<OrganizationListItemDto>>("/api/v1/organizations"), o => o.Id == id);
+        Assert.True(registered.State == OrganizationState.Active || (registered.State == OrganizationState.Creating && registered.CreationStep is not null), $"{registered.State} {registered.CreationStep}");
+        await WaitUntilActiveAsync(admin, code);
+
+        var root = await admin.GetAsync<JsonElement>($"/o/{code}/api/v1/organization-units/{id}");
+        Assert.Equal((typeId, 42), (root.GetProperty("type").GetProperty("id").GetGuid(), root.GetProperty("sortOrder").GetInt32()));
+
+        // A creation a stopped server left (registered, nothing created yet) is finished by the next round with the
+        // stored choice as well.
+        var left = $"L{Guid.NewGuid():N}"[..8].ToUpperInvariant();
+        var leftId = await app.InScopeAsync(async services =>
+        {
+            var master = services.GetRequiredService<MasterDbContext>();
+            var organization = new Organization(Guid.CreateVersion7(), left, $"Перервана {left}", services.GetRequiredService<OrganizationDatabases>().NameFor(left));
+            var secrets = services.GetRequiredService<OrganizationSecrets>();
+            organization.BeginCreation(
+                secrets.ProtectPassword(organization.Id, $"owner-{Guid.NewGuid():N}"),
+                secrets.ProtectPassword(organization.Id, $"app-{Guid.NewGuid():N}"),
+                services.GetRequiredService<FileKeys>().NewFor(organization.Id),
+                typeId,
+                7);
+            master.Organizations.Add(organization);
+            await master.SaveChangesAsync(TestContext.Current.CancellationToken);
+            return organization.Id;
+        });
+        await app.Services.GetRequiredService<OrganizationCreationService>().RunOnceAsync(TestContext.Current.CancellationToken);
+        await WaitUntilActiveAsync(admin, left);
+        var leftRoot = await admin.GetAsync<JsonElement>($"/o/{left}/api/v1/organization-units/{leftId}");
+        Assert.Equal((typeId, 7), (leftRoot.GetProperty("type").GetProperty("id").GetGuid(), leftRoot.GetProperty("sortOrder").GetInt32()));
+    }
+
+    [Fact]
+    public async Task A_creation_that_fails_in_the_background_leaves_nothing_and_is_audited()
+    {
+        app.RequireServer();
+        using var admin = await app.Accounts.AdminAsync();
+        var code = $"E{Guid.NewGuid():N}"[..8].ToUpperInvariant();
+        var databases = app.Services.GetRequiredService<OrganizationDatabases>();
+
+        // Passwords the server cannot read: the roles cannot be created.
+        var id = await app.InScopeAsync(async services =>
+        {
+            var master = services.GetRequiredService<MasterDbContext>();
+            var adminId = await master.Users.Where(static u => u.Email == OdcApplication.AdminEmail).Select(static u => u.Id).SingleAsync(TestContext.Current.CancellationToken);
+            var type = await master.UnitTypes.Where(static t => t.IsOrganization).Select(static t => t.Id).FirstAsync(TestContext.Current.CancellationToken);
+            var organization = new Organization(Guid.CreateVersion7(), code, $"Невдала {code}", databases.NameFor(code));
+            organization.BeginCreation("not-a-protected-password", "not-a-protected-password", services.GetRequiredService<FileKeys>().NewFor(organization.Id), type, 1, adminId);
+            master.Organizations.Add(organization);
+            await master.SaveChangesAsync(TestContext.Current.CancellationToken);
+            return organization.Id;
+        });
+        await app.Services.GetRequiredService<OrganizationCreationService>().RunOnceAsync(TestContext.Current.CancellationToken);
+
+        await Eventually.UntilAsync(
+            async () => !(await admin.GetAsync<List<OrganizationListItemDto>>("/api/v1/organizations")).Exists(o => o.Id == id),
+            TimeSpan.FromSeconds(60),
+            "The failed creation was removed");
+        using (var gone = await admin.GetAsync($"/api/v1/organizations/{code}"))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
+        }
+
+        var failure = await app.InScopeAsync(services => services.GetRequiredService<MasterDbContext>().AuditEntries.AsNoTracking()
+            .Where(static e => e.Action == AuditActions.OrganizationCreationFailed)
+            .Where(e => e.Details!.Contains(code))
+            .SingleAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(OdcApplication.AdminEmail, failure.UserName, ignoreCase: true);
+        await using var connection = new NpgsqlConnection(app.AdministrationConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(0L, await ScalarAsync<long>(connection, "SELECT count(*) FROM pg_database WHERE datname = @a", databases.NameFor(code)));
+        Assert.Equal(0L, await ScalarAsync<long>(connection, "SELECT count(*) FROM pg_roles WHERE starts_with(rolname, @a)", databases.NameFor(code) + "_"));
     }
 
     [Fact]
@@ -468,13 +570,41 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         var types = await admin.GetAsync<JsonElement>("/api/v1/unit-types");
         var type = (types.ValueKind == JsonValueKind.Array ? types : types.GetProperty("items")).EnumerateArray().First(static t => t.GetProperty("isOrganization").GetBoolean());
         var code = $"T{Guid.NewGuid():N}"[..8].ToUpperInvariant();
+        var id = await RequestOrganizationAsync(admin, code, type.GetProperty("id").GetGuid(), 90);
+        await WaitUntilActiveAsync(admin, code);
+        return (id, code);
+    }
+
+    /// <summary>
+    /// Asks for a new organization: the request registers it and answers 202 with the organization's address; the
+    /// creation runs in the background.
+    /// </summary>
+    /// <param name="admin">The platform administrator.</param>
+    /// <param name="code">The code.</param>
+    /// <param name="typeId">The unit type of the root.</param>
+    /// <param name="sortOrder">The display order of the root.</param>
+    /// <returns>The organization's identifier.</returns>
+    private static async Task<Guid> RequestOrganizationAsync(ApiClient admin, string code, Guid typeId, int sortOrder)
+    {
         using var created = await admin.PostAsync(
             "/api/v1/organization-units",
-            new { code, name = $"Тестова організація {code}", shortName = (string?)null, typeId = type.GetProperty("id").GetGuid(), parentId = (Guid?)null, sortOrder = 90 });
-        await ApiClient.ExpectAsync(created, HttpStatusCode.Created);
-        var listed = Assert.Single(await admin.GetAsync<List<OrganizationListItemDto>>("/api/v1/organizations"), o => o.Code == code);
-        return (listed.Id, code);
+            new { code, name = $"Тестова організація {code}", shortName = (string?)null, typeId, parentId = (Guid?)null, sortOrder });
+        await ApiClient.ExpectAsync(created, HttpStatusCode.Accepted);
+        Assert.Equal($"/api/v1/organizations/{code}", created.Headers.Location?.OriginalString);
+        return (await created.Content.ReadFromJsonAsync<CreatedIdDto>(TestContext.Current.CancellationToken))!.Id;
     }
+
+    /// <summary>
+    /// Waits until the background work has created an organization.
+    /// </summary>
+    /// <param name="admin">The platform administrator.</param>
+    /// <param name="code">The code.</param>
+    /// <returns>A task.</returns>
+    private static Task WaitUntilActiveAsync(ApiClient admin, string code)
+        => Eventually.UntilAsync(
+            async () => (await admin.GetAsync<OrganizationDetailsDto>($"/api/v1/organizations/{code}")) is { State: OrganizationState.Active, CreationStep: null },
+            TimeSpan.FromSeconds(120),
+            $"The organization {code} was created in the background");
 
     /// <summary>
     /// Adds a division to an organization.
