@@ -127,6 +127,23 @@ public sealed class JwtTokenService
     }
 
     /// <summary>
+    /// Reads which <c>2fa+jwt</c> token a pending sign-in came from (its <c>jti</c> and expiry), to use it once
+    /// (<see cref="TwoFactorRedemptions"/>).
+    /// </summary>
+    /// <param name="identity">The identity of a validated second-factor token.</param>
+    /// <returns>The token, or <see langword="null"/> when the identity names none.</returns>
+    public static PendingSignInToken? ReadPendingToken(ClaimsIdentity? identity)
+    {
+        if (identity?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value is not { Length: > 0 and <= TwoFactorRedemption.TokenIdMaxLength } id
+            || !long.TryParse(identity.FindFirst(JwtRegisteredClaimNames.Exp)?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var expires))
+        {
+            return null;
+        }
+
+        return new PendingSignInToken(id, DateTimeOffset.FromUnixTimeSeconds(expires));
+    }
+
+    /// <summary>
     /// The fingerprint of a security stamp that a pending second-factor sign-in carries instead of the stamp itself.
     /// </summary>
     /// <param name="securityStamp">The account's security stamp.</param>

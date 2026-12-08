@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata;
 using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Shared.Auditing;
@@ -51,6 +52,8 @@ internal static class AuditChanges
         typeof(InboxMessage),
         typeof(IdentityUserLogin<Guid>),
         typeof(RefreshTokenFamily),
+        typeof(TwoFactorRedemption),
+        typeof(SignInGuard),
         typeof(DataProtectionKey),
         typeof(OutboxEmail),
         typeof(PlatformSecret));

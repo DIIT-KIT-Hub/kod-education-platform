@@ -50,17 +50,21 @@ internal sealed class StartActivationEndpoint : IEndpoint
     /// same for every address, so the endpoint does not reveal which accounts exist.
     /// </summary>
     /// <param name="start">The e-mail.</param>
+    /// <param name="activation">The activation engine (reads the cookie this browser already holds).</param>
     /// <param name="handler">The handler.</param>
+    /// <param name="request">The HTTP request.</param>
     /// <param name="response">The HTTP response (the activation cookie).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The state.</returns>
     private static async Task<Results<Ok<ActivationStatusResponseDto>, ProblemHttpResult>> StartAsync(
         ActivationStartRequestDto start,
+        AccountActivationService activation,
         IRequestHandler<StartActivationCommand, Result<ActivationStart>> handler,
+        HttpRequest request,
         HttpResponse response,
         CancellationToken cancellationToken)
     {
-        var result = await handler.HandleAsync(new StartActivationCommand(start.Email), cancellationToken);
+        var result = await handler.HandleAsync(new StartActivationCommand(start.Email, ActivationApi.CurrentFlow(request, activation)), cancellationToken);
         if (!result.IsSuccess)
         {
             return result.Error.ToProblem();

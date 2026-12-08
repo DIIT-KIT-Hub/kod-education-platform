@@ -1,5 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { formatDateTime } from "@/shared/i18n/format";
 import { Permissions } from "@/shared/session/session";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
@@ -393,6 +394,42 @@ describe("UserEditorPage — what the viewer may change", () => {
 
         expect(await screen.findByText("Без фото")).toBeInTheDocument();
         expect(screen.getByText("2FA не налаштовано")).toBeInTheDocument();
+        expect(screen.queryByText("Вхід обмежено")).not.toBeInTheDocument();
+        expect(screen.queryByText("Вхід обмежено після невдалих спроб")).not.toBeInTheDocument();
+    });
+
+    it("shows until when wrong passwords and codes lock the sign-in", async () => {
+        renderExisting(
+            makeUserDetails({
+                lockedOutUntil: "2026-12-08T10:15:00Z",
+                newDevicesLockedUntil: "2026-12-08T11:30:00Z",
+            }),
+        );
+
+        expect(await screen.findByText("Вхід обмежено")).toBeInTheDocument();
+        expect(screen.getByText("Вхід обмежено після невдалих спроб")).toBeInTheDocument();
+        expect(screen.getByText("Вхід заблоковано до")).toBeInTheDocument();
+        expect(screen.getByText(formatDateTime("2026-12-08T10:15:00Z"))).toBeInTheDocument();
+        expect(screen.getByText("Вхід з нових пристроїв заблоковано до")).toBeInTheDocument();
+        expect(screen.getByText(formatDateTime("2026-12-08T11:30:00Z"))).toBeInTheDocument();
+        expect(screen.queryByText("Активацію призупинено до")).not.toBeInTheDocument();
+    });
+
+    it("shows a paused activation and one blocked until a new invitation", async () => {
+        renderExisting(
+            makeUserDetails({ awaitsActivation: true, activationPausedUntil: "2026-12-08T12:00:00Z" }),
+        );
+
+        expect(await screen.findByText("Активацію призупинено до")).toBeInTheDocument();
+        expect(screen.getByText(formatDateTime("2026-12-08T12:00:00Z"))).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Надіслати запрошення ще раз" })).toBeInTheDocument();
+    });
+
+    it("says that only a new invitation lets an account that reached the ceiling activate", async () => {
+        renderExisting(makeUserDetails({ awaitsActivation: true, activationBlocked: true }));
+
+        expect(await screen.findByText("Заблоковано до нового запрошення")).toBeInTheDocument();
+        expect(screen.getByText("Вхід обмежено")).toBeInTheDocument();
     });
 
     it("marks the permissions that are in force now", async () => {

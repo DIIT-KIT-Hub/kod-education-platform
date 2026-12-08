@@ -20,6 +20,7 @@ using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Queries.GetUser;
 using ODC.Modules.People.Users.Queries.ListUsers;
+using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Shared.Access;
@@ -222,6 +223,50 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
         var platform = (await _world.As(_world.Admin).SendAsync(new GetUserQuery(_world.EmployeeA.Id))).Ok();
         Assert.True(platform.CanEditAccount && platform.CanManageSecurity);
         Assert.Equal("1234567899", platform.TaxNumber);
+    }
+
+    [Fact]
+    public async Task Details_show_the_sign_in_locks_and_the_activation_pause()
+    {
+        // Review R1-T05: an administrator sees why the owner cannot sign in or get a code.
+        var users = _world.As(_world.HrA);
+        var empty = (await users.SendAsync(new GetUserQuery(_world.EmployeeA.Id))).Ok();
+        Assert.Null(empty.LockedOutUntil);
+        Assert.Null(empty.NewDevicesLockedUntil);
+        Assert.Null(empty.ActivationPausedUntil);
+        Assert.False(empty.ActivationBlocked);
+
+        // Whole microseconds: what PostgreSQL keeps.
+        var now = DateTimeOffset.UtcNow;
+        now = now.AddTicks(-(now.Ticks % 10));
+        for (var i = 0; i < 15; i++)
+        {
+            _world.EmployeeA.RecordActivationFailure(now, 15, 60, TimeSpan.FromMinutes(15), TimeSpan.FromDays(1));
+        }
+
+        _world.EmployeeA.LockoutEnd = now.AddMinutes(10);
+        _world.Master.SaveChanges();
+        var guards = users.Get<SignInGuardStore>();
+        var address = SignInGuardStore.AddressKey(_world.EmployeeA.NormalizedEmail);
+        Assert.True((await guards.ReserveAsync(address, new SignInGuardLimits(1, TimeSpan.FromHours(1), TimeSpan.FromMinutes(15)), TestContext.Current.CancellationToken)).Locks);
+
+        var paused = (await users.SendAsync(new GetUserQuery(_world.EmployeeA.Id))).Ok();
+        Assert.Equal(_world.EmployeeA.ActivationPausedUntil, paused.ActivationPausedUntil);
+        Assert.Equal(_world.EmployeeA.LockoutEnd, paused.LockedOutUntil);
+        Assert.True(paused.IsLockedOut);
+        Assert.NotNull(paused.NewDevicesLockedUntil);
+        Assert.False(paused.ActivationBlocked);
+
+        // The ceiling: no pause to wait out, only a new invitation.
+        for (var i = 0; i < 45; i++)
+        {
+            _world.EmployeeA.RecordActivationFailure(now, 15, 60, TimeSpan.FromMinutes(15), TimeSpan.FromDays(1));
+        }
+
+        _world.Master.SaveChanges();
+        var blocked = (await users.SendAsync(new GetUserQuery(_world.EmployeeA.Id))).Ok();
+        Assert.True(blocked.ActivationBlocked);
+        Assert.Null(blocked.ActivationPausedUntil);
     }
 
     [Fact]

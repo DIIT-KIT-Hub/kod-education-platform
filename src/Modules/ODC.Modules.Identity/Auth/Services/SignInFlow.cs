@@ -3,7 +3,9 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
+using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Platform.Infrastructure.Identity.SignIn;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -14,13 +16,16 @@ namespace ODC.Modules.Identity.Auth.Services;
 
 /// <summary>
 /// The steps of a sign-in the slices share: the user who passed the password step (the short-lived <c>2fa+jwt</c>
-/// cookie), the stable error codes the client relies on and the record of a completed sign-in.
+/// cookie), held by one request at a time while its second factor is checked (<see cref="HoldAsync"/>), the stable error
+/// codes the client relies on and the record of a completed sign-in.
 /// </summary>
 /// <param name="signInManager">The sign-in manager.</param>
 /// <param name="userManager">The user manager.</param>
 /// <param name="userStore">The user store (saves an enrolled authenticator key).</param>
 /// <param name="dataProtection">Encrypts the authenticator key being enrolled.</param>
 /// <param name="audit">The audit logger.</param>
+/// <param name="redemptions">The uses of the pending sign-ins' tokens.</param>
+/// <param name="devices">The browsers that signed in successfully.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class SignInFlow(
     SignInManager<User> signInManager,
@@ -28,8 +33,15 @@ internal sealed class SignInFlow(
     IUserStore<User> userStore,
     IDataProtectionProvider dataProtection,
     IAuditLogger audit,
+    TwoFactorRedemptions redemptions,
+    KnownDevices devices,
     TimeProvider timeProvider)
 {
+    /// <summary>
+    /// The error code of a pending sign-in another request of it is completing.
+    /// </summary>
+    private const string BusyCode = "sign_in_busy";
+
     /// <summary>
     /// The error code of a temporarily locked account.
     /// </summary>
@@ -73,11 +85,60 @@ internal sealed class SignInFlow(
         => new(NoPendingSignInCode, Texts.T("Час на підтвердження входу минув. Увійдіть знову."), ErrorType.Unauthorized);
 
     /// <summary>
+    /// The error of a pending sign-in another request of it is checking right now.
+    /// </summary>
+    /// <returns>The error.</returns>
+    public static Error Busy()
+        => new(BusyCode, Texts.T("Попередня спроба входу ще перевіряється. Зачекайте кілька секунд і спробуйте знову."), ErrorType.Conflict);
+
+    /// <summary>
     /// Gets the active user who passed the password step.
     /// </summary>
     /// <returns>The user, or <see langword="null"/>.</returns>
     public async Task<User?> GetPendingUserAsync()
         => await signInManager.GetTwoFactorAuthenticationUserAsync() is { IsActive: true } user ? user : null;
+
+    /// <summary>
+    /// Holds the pending sign-in for this request while its second factor is checked (review I1): of parallel requests
+    /// of one pending sign-in only one checks a code at a time, and a pending sign-in that was completed is never
+    /// accepted again. The request is marked as the one that completes it, so ending it must redeem its token.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The held sign-in, or an error (no pending sign-in, another request holds it).</returns>
+    public async Task<Result<PendingSecondFactor>> HoldAsync(CancellationToken cancellationToken)
+    {
+        var context = signInManager.Context;
+        var pending = await context.AuthenticateAsync(IdentityConstants.TwoFactorUserIdScheme);
+        if (JwtTokenService.ReadPendingToken(pending.Principal?.Identity as ClaimsIdentity) is not { } token || await GetPendingUserAsync() is not { } user)
+        {
+            return NoPendingSignIn();
+        }
+
+        switch (await redemptions.HoldAsync(token.Id, token.ExpiresAt, cancellationToken))
+        {
+            case TwoFactorHold.Held:
+                TwoFactorRedemptions.Require(context);
+                return new PendingSecondFactor(user, token);
+            case TwoFactorHold.Busy:
+                return Busy();
+            default:
+                return NoPendingSignIn();
+        }
+    }
+
+    /// <summary>
+    /// Gives a held pending sign-in back after a wrong code (the next try may hold it at once). A completed one stays
+    /// redeemed.
+    /// </summary>
+    /// <param name="pending">The held sign-in.</param>
+    /// <returns>A task.</returns>
+    public async Task ReleaseAsync(PendingSecondFactor pending)
+    {
+        ArgumentNullException.ThrowIfNull(pending);
+
+        // Not the request's token: a cancelled request must still give its hold back.
+        await redemptions.ReleaseAsync(pending.Token.Id, CancellationToken.None);
+    }
 
     /// <summary>
     /// Gets the authenticator key being enrolled in this pending sign-in, creating it the first time. The key lives only
@@ -125,22 +186,8 @@ internal sealed class SignInFlow(
     }
 
     /// <summary>
-    /// Locks an account for a while (password guessing from everywhere).
-    /// </summary>
-    /// <param name="user">The account.</param>
-    /// <param name="duration">How long.</param>
-    /// <param name="reason">The audit details.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A task.</returns>
-    public async Task LockAsync(User user, TimeSpan duration, string reason, CancellationToken cancellationToken)
-    {
-        await userManager.SetLockoutEnabledAsync(user, true);
-        await userManager.SetLockoutEndDateAsync(user, timeProvider.GetUtcNow() + duration);
-        await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, reason, cancellationToken);
-    }
-
-    /// <summary>
-    /// Records a completed sign-in.
+    /// Records a completed sign-in: the moment, the wrong second-factor codes forgotten (review I1: they would otherwise
+    /// add up across sign-ins into a lockout) and this browser remembered as a known device of the account (review L2).
     /// </summary>
     /// <param name="user">The user.</param>
     /// <param name="method">How the user signed in (audit details).</param>
@@ -148,8 +195,15 @@ internal sealed class SignInFlow(
     /// <returns>A task that completes when recorded.</returns>
     public async Task RecordSignInAsync(User user, string method, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(user);
+        if (user.AccessFailedCount != 0 && userStore is IUserLockoutStore<User> lockouts)
+        {
+            await lockouts.ResetAccessFailedCountAsync(user, cancellationToken);
+        }
+
         user.RecordSignIn(timeProvider.GetUtcNow());
         await userManager.UpdateAsync(user);
+        devices.Remember(user.Id);
         await audit.WriteAsync(AuditActions.SignIn, user.Id, user.FullName, method, cancellationToken);
     }
 

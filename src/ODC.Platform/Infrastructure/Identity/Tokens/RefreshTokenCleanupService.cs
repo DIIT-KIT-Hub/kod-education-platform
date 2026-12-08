@@ -4,13 +4,16 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 namespace ODC.Platform.Infrastructure.Identity.Tokens;
 
 /// <summary>
-/// Periodically deletes expired refresh token families (idle timeout or absolute lifetime passed).
+/// Periodically deletes expired refresh token families (idle timeout or absolute lifetime passed) and the redemptions of
+/// expired second-factor tokens (<see cref="TwoFactorRedemptions.CleanAsync"/>).
 /// </summary>
 /// <param name="scopeFactory">Creates scopes for the database context.</param>
+/// <param name="redemptions">The uses of the second-factor tokens.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class RefreshTokenCleanupService(
     IServiceScopeFactory scopeFactory,
+    TwoFactorRedemptions redemptions,
     TimeProvider timeProvider,
     ILogger<RefreshTokenCleanupService> logger) : BackgroundService
 {
@@ -35,6 +38,8 @@ internal sealed partial class RefreshTokenCleanupService(
                 {
                     LogCleaned(logger, deleted);
                 }
+
+                await redemptions.CleanAsync(stoppingToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {

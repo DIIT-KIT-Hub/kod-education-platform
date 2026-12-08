@@ -1,77 +1,41 @@
+using Microsoft.Extensions.Options;
+using ODC.Modules.Identity.Auth.Options;
 using ODC.Platform.Security;
+using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Identity.Auth.Services;
 
 /// <summary>
-/// Slows down password guessing without letting anyone lock an account out from afar. Wrong passwords are counted per
-/// typed address and client (an IPv6 client by its /64): after <see cref="FreeFailures"/> that source waits, twice as long
-/// after every further failure, up to <see cref="MaxDelay"/> — the owner signing in from elsewhere is not affected. Only a
-/// guess from everywhere (<see cref="AccountLockThreshold"/> failures of one account within an hour, whatever the source)
-/// locks the account for <see cref="AccountLockout"/>, and so does every further failure while the guessing goes on: the
-/// hour is counted again from each of them, so a guesser gets one try per lockout, never a fresh allowance.
+/// Slows down password guessing from one source without locking anybody out from afar. Attempts are counted per typed
+/// address (the key of <see cref="ODC.Platform.Infrastructure.Identity.Guards.SignInGuardStore.AddressKey"/>: Identity's
+/// normalization) and client (an IPv6 client by its /64): after <see cref="SignInThrottleOptions.FreeFailures"/> that source
+/// waits, twice as long after every further failure, up to <see cref="SignInThrottleOptions.MaxDelay"/> — the owner signing in
+/// from elsewhere is not affected. The account as a whole is guarded in the database
+/// (<see cref="ODC.Platform.Infrastructure.Identity.Guards.SignInGuardStore"/>).
 /// </summary>
-/// <remarks>The counters live in the memory of this server (one instance; several need a shared store), at most
-/// <see cref="MaxCounters"/> of them: expired ones are dropped at most once a minute, then the sources that no longer
-/// wait.</remarks>
+/// <remarks>
+/// <para>
+/// An attempt is reserved before its password is hashed, under the same lock that checks the wait
+/// (<see cref="TryReserve"/>, review R1-T01): parallel requests of one source can never pass the free failures together.
+/// The right password takes the source's failures back (<see cref="Release"/>).
+/// </para>
+/// <para>
+/// The counters live in the memory of this server (a guess spread over several servers is still counted by the shared
+/// guard), at most <see cref="SignInThrottleOptions.MaxSources"/> of them (review R1-N03): a full map drops the forgotten ones
+/// and, when that is not enough, the tenth of the counters whose wait ends first — never more than the bound, whatever
+/// the load, and each insertion costs O(log n) amortized.
+/// </para>
+/// </remarks>
+/// <param name="options">The limits.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class SignInThrottle(TimeProvider timeProvider)
+internal sealed class SignInThrottle(IOptions<SignInThrottleOptions> options, TimeProvider timeProvider)
 {
     /// <summary>
     /// The error code of a source that has to wait.
     /// </summary>
     public const string WaitCode = "sign_in_delayed";
-
-    /// <summary>
-    /// The wrong passwords of one source answered without a wait.
-    /// </summary>
-    public const int FreeFailures = 5;
-
-    /// <summary>
-    /// The wrong passwords of one account within an hour, from any source, that lock it.
-    /// </summary>
-    public const int AccountLockThreshold = 30;
-
-    /// <summary>
-    /// The counters kept before the ones that no longer matter are dropped.
-    /// </summary>
-    public const int MaxCounters = 100_000;
-
-    /// <summary>
-    /// How long a guess from everywhere locks the account.
-    /// </summary>
-    public static readonly TimeSpan AccountLockout = TimeSpan.FromMinutes(15);
-
-    /// <summary>
-    /// The longest wait of one source.
-    /// </summary>
-    public static readonly TimeSpan MaxDelay = TimeSpan.FromMinutes(15);
-
-    /// <summary>
-    /// The counters at which expired ones are looked for.
-    /// </summary>
-    private const int PruneFrom = 10_000;
-
-    /// <summary>
-    /// The first wait after the free failures.
-    /// </summary>
-    private static readonly TimeSpan FirstDelay = TimeSpan.FromSeconds(30);
-
-    /// <summary>
-    /// How long a source's failures are remembered after its last wait.
-    /// </summary>
-    private static readonly TimeSpan SourceWindow = TimeSpan.FromMinutes(15);
-
-    /// <summary>
-    /// The window of an account's failures.
-    /// </summary>
-    private static readonly TimeSpan AccountWindow = TimeSpan.FromHours(1);
-
-    /// <summary>
-    /// The shortest time between two looks for expired counters.
-    /// </summary>
-    private static readonly TimeSpan PrunePeriod = TimeSpan.FromMinutes(1);
 
     /// <summary>
     /// Guards the counters.
@@ -84,14 +48,23 @@ internal sealed class SignInThrottle(TimeProvider timeProvider)
     private readonly Dictionary<string, Counter> _sources = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// The failures per typed address from any client.
+    /// Gets the number of counters kept (for the tests of the bound).
     /// </summary>
-    private readonly Dictionary<string, Counter> _accounts = new(StringComparer.Ordinal);
+    internal int Count
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _sources.Count;
+            }
+        }
+    }
 
     /// <summary>
-    /// When expired counters were last looked for.
+    /// Gets the limits.
     /// </summary>
-    private DateTimeOffset _prunedAt = DateTimeOffset.MinValue;
+    private SignInThrottleOptions Limits => options.Value;
 
     /// <summary>
     /// The answer to a source that has to wait.
@@ -102,116 +75,95 @@ internal sealed class SignInThrottle(TimeProvider timeProvider)
         => new(WaitCode, Texts.T("Забагато невдалих спроб входу. Спробуйте знову через {0} с.", (int)Math.Ceiling(wait.TotalSeconds)), ErrorType.TooManyRequests);
 
     /// <summary>
-    /// Gets how long a source still has to wait.
+    /// Reserves an attempt of a source: refused while it waits, otherwise counted as a failure at once (so the next
+    /// parallel attempt already sees it); the wait starts with the attempt that reaches the free failures.
     /// </summary>
-    /// <param name="email">The typed address.</param>
+    /// <param name="addressKey">The key of the typed address.</param>
     /// <param name="source">The client's address.</param>
-    /// <returns>The time left, or <see langword="null"/> when it may try now.</returns>
-    public TimeSpan? Wait(string email, string? source)
+    /// <param name="wait">The time left when refused.</param>
+    /// <returns><see langword="true"/> when the attempt may go on.</returns>
+    public bool TryReserve(string addressKey, string? source, out TimeSpan wait)
     {
         var now = timeProvider.GetUtcNow();
+        var key = SourceKey(addressKey, source);
+        var limits = Limits;
         lock (_gate)
         {
-            return _sources.TryGetValue(SourceKey(email, source), out var counter) && counter.Until > now ? counter.Until - now : null;
-        }
-    }
+            var known = _sources.TryGetValue(key, out var counter) && counter.Expires > now;
+            if (known && counter.Until > now)
+            {
+                wait = counter.Until - now;
+                return false;
+            }
 
-    /// <summary>
-    /// Counts a wrong password (or an unknown address: the answer must not tell them apart).
-    /// </summary>
-    /// <param name="email">The typed address.</param>
-    /// <param name="source">The client's address.</param>
-    /// <returns><see langword="true"/> when the account's failures from everywhere reached the lock threshold (this one or
-    /// a later one: each locks it again).</returns>
-    public bool RecordPasswordFailure(string email, string? source)
-    {
-        var now = timeProvider.GetUtcNow();
-        lock (_gate)
-        {
-            Prune(now);
-            var key = SourceKey(email, source);
-            var failures = (_sources.TryGetValue(key, out var known) && known.Expires > now ? known.Failures : 0) + 1;
-            var until = failures < FreeFailures
+            var failures = (known ? counter.Failures : 0) + 1;
+            var until = failures < limits.FreeFailures
                 ? now
-                : now + TimeSpan.FromTicks(Math.Min(MaxDelay.Ticks, FirstDelay.Ticks << Math.Min(failures - FreeFailures, 10)));
-            _sources[key] = new Counter(failures, until, (until > now ? until : now) + SourceWindow);
+                : now + Backoff.Doubling(limits.FirstDelay, failures - limits.FreeFailures, limits.MaxDelay);
+            if (!known)
+            {
+                MakeRoom(now);
+            }
 
-            var account = Normalize(email);
-            var counting = _accounts.TryGetValue(account, out var counted) && counted.Expires > now;
-            var total = (counting ? counted.Failures : 0) + 1;
-            var locks = total >= AccountLockThreshold;
-
-            // While the guessing goes on, the account's hour starts again with every failure past the threshold.
-            _accounts[account] = new Counter(total, now, counting && !locks ? counted.Expires : now + AccountWindow);
-            return locks;
+            _sources[key] = new Counter(failures, until, until + limits.SourceWindow);
+            wait = TimeSpan.Zero;
+            return true;
         }
     }
 
     /// <summary>
     /// Forgets a source's failures after the right password.
     /// </summary>
-    /// <param name="email">The typed address.</param>
+    /// <param name="addressKey">The key of the typed address.</param>
     /// <param name="source">The client's address.</param>
-    public void Forget(string email, string? source)
+    public void Release(string addressKey, string? source)
     {
         lock (_gate)
         {
-            _sources.Remove(SourceKey(email, source));
+            _sources.Remove(SourceKey(addressKey, source));
         }
     }
 
     /// <summary>
     /// Builds the key of a source.
     /// </summary>
-    /// <param name="email">The typed address.</param>
+    /// <param name="addressKey">The key of the typed address.</param>
     /// <param name="source">The client's address.</param>
     /// <returns>The key.</returns>
-    private static string SourceKey(string email, string? source) => Normalize(email) + "|" + ClientAddress.Key(source);
+    private static string SourceKey(string addressKey, string? source) => addressKey + "|" + ClientAddress.Key(source);
 
     /// <summary>
-    /// Removes the counters that match a condition.
-    /// </summary>
-    /// <param name="counters">The counters.</param>
-    /// <param name="match">The condition.</param>
-    private static void Remove(Dictionary<string, Counter> counters, Func<KeyValuePair<string, Counter>, bool> match)
-    {
-        foreach (var key in counters.Where(match).Select(static p => p.Key).ToList())
-        {
-            counters.Remove(key);
-        }
-    }
-
-    /// <summary>
-    /// Normalizes a typed address.
-    /// </summary>
-    /// <param name="email">The address.</param>
-    /// <returns>The normalized address.</returns>
-    private static string Normalize(string email) => email.Trim().ToUpperInvariant();
-
-    /// <summary>
-    /// Drops expired counters once there are many (at most once a minute: a look goes through all of them), and when
-    /// there are still too many, the sources that no longer wait (their failures would only lengthen a later wait).
+    /// Keeps the map below its bound before a new counter goes in: the forgotten counters go first, then the tenth whose
+    /// wait ends first (their failures would only lengthen a later wait; the shared guard still counts them).
     /// </summary>
     /// <param name="now">The current moment.</param>
-    private void Prune(DateTimeOffset now)
+    private void MakeRoom(DateTimeOffset now)
     {
-        var count = _sources.Count + _accounts.Count;
-        if (count < PruneFrom || (count < MaxCounters && now - _prunedAt < PrunePeriod))
+        var bound = Limits.MaxSources;
+        if (_sources.Count < bound)
         {
             return;
         }
 
-        _prunedAt = now;
-        Remove(_sources, p => p.Value.Expires <= now);
-        Remove(_accounts, p => p.Value.Expires <= now);
-        if (_sources.Count + _accounts.Count >= MaxCounters)
+        foreach (var key in _sources.Where(p => p.Value.Expires <= now).Select(static p => p.Key).ToList())
         {
-            Remove(_sources, p => p.Value.Until <= now);
+            _sources.Remove(key);
+        }
+
+        if (_sources.Count < bound)
+        {
+            return;
+        }
+
+        var excess = _sources.Count - bound + Math.Max(1, bound / 10);
+        foreach (var key in _sources.OrderBy(static p => p.Value.Until).Take(excess).Select(static p => p.Key).ToList())
+        {
+            _sources.Remove(key);
         }
     }
 
     /// <summary>
-    /// The failures of one source or account.
+    /// The failures of one source.
     /// </summary>
     /// <param name="Failures">The failures.</param>
     /// <param name="Until">The end of the wait.</param>

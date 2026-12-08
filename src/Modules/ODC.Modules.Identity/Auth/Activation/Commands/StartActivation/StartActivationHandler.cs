@@ -15,6 +15,6 @@ internal sealed class StartActivationHandler(AccountActivationService activation
     public Task<Result<ActivationStart>> HandleAsync(StartActivationCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return activation.StartAsync(request.Email, cancellationToken);
+        return activation.StartAsync(request.Email, request.Current, cancellationToken);
     }
 }

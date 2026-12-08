@@ -7,7 +7,7 @@ file (`FolderLayoutTests`).
 
 | Folder | What lives there |
 | --- | --- |
-| `Domain/` | `Entity` (Guid v7 `Id`, `Raise`, `TakeDomainEvents` / `TakeIntegrationEvents`), `AuditableEntity`, `IAuditable`, `Guard`, `DomainException` |
+| `Domain/` | `Entity` (Guid v7 `Id`, `Raise`, `TakeDomainEvents` / `TakeIntegrationEvents`), `AuditableEntity`, `IAuditable`, `Guard`, `DomainException`, `Backoff` (`Doubling`: a pause that doubles each round up to a limit, saturating instead of overflowing) |
 | `Results/` | `Result` / `Result<T>` / `Error` / `ErrorType` / `IOutcome` |
 | `Events/` | `IDomainEvent`, `IIntegrationEvent` + `[IntegrationEvent("module.event")]` |
 | `Messaging/` | the request markers `IRequest<T>`, `ICommand<T>`, `IQuery<T>` (the pipeline, the handlers and the decorators are the platform's) |

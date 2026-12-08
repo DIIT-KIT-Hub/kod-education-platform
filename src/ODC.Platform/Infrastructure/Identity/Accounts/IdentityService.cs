@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Localization;
@@ -10,7 +11,8 @@ namespace ODC.Platform.Infrastructure.Identity.Accounts;
 /// <see cref="IIdentityService"/> backed by <see cref="UserManager{TUser}"/>.
 /// </summary>
 /// <param name="userManager">The user manager.</param>
-internal sealed class IdentityService(UserManager<User> userManager) : IIdentityService
+/// <param name="guards">The wrong passwords per address and device (an unlock forgets the address's).</param>
+internal sealed class IdentityService(UserManager<User> userManager, SignInGuardStore guards) : IIdentityService
 {
     /// <inheritdoc />
     public async Task<Result> CreateAsync(User user)
@@ -103,8 +105,12 @@ internal sealed class IdentityService(UserManager<User> userManager) : IIdentity
     /// <inheritdoc />
     public async Task UnlockAsync(User user)
     {
+        ArgumentNullException.ThrowIfNull(user);
         await userManager.SetLockoutEndDateAsync(user, null);
         await userManager.ResetAccessFailedCountAsync(user);
+
+        // The lock of unknown devices after guessing from everywhere, and the failures that led to it.
+        await guards.ForgetAsync(SignInGuardStore.AddressKey(user.NormalizedEmail ?? userManager.NormalizeEmail(user.Email)), CancellationToken.None);
     }
 
     /// <summary>

@@ -23,6 +23,7 @@
   "Потрібно змінити тимчасовий пароль.": "You need to change your temporary password.",
   "Додайте фото профілю, щоб користуватися кабінетом.": "Add a profile photo to use the cabinet.",
   "Час на підтвердження входу минув. Увійдіть знову.": "The time to confirm the sign-in has run out. Sign in again.",
+  "Попередня спроба входу ще перевіряється. Зачекайте кілька секунд і спробуйте знову.": "The previous sign-in attempt is still being checked. Wait a few seconds and try again.",
   "Заголовок": "Title",
   "audit|Імпорт користувачів": "Users imported",
   "audit|Експорт користувачів": "Users exported",

@@ -11,7 +11,8 @@ export function Content() {
                 After <strong>5 wrong passwords</strong> from one device (network), sign-in to this account from it is slowed down: first
                 you wait 30 seconds, then twice as long after every further mistake, up to 15 minutes. The sign-in page tells you how long
                 to wait. On other devices you sign in as usual, so an outsider cannot lock you out by guessing your password. Only mass
-                attempts from many places (30 within an hour) lock the account for <strong>15 minutes</strong>.
+                attempts from many places (30 within an hour) lock sign-in for <strong>15 minutes</strong>, and only from new devices: a
+                browser you have signed in with before remembers it and lets you through.
             </p>
             <p>
                 After <strong>5 wrong codes</strong> in a row (authenticator or recovery codes), sign-in is temporarily blocked for{" "}
@@ -28,7 +29,8 @@ export function Content() {
                 account is blocked. Contact your administrator.”
             </p>
             <p>
-                An administrator can lift a temporary lockout earlier with the <Ui>Sign out all sessions</Ui> button on the user's page.
+                An administrator sees on the user's page until when the lockout lasts and can lift it earlier with the{" "}
+                <Ui>Sign out all sessions</Ui> button.
             </p>
         </>
     );

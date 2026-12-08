@@ -14,27 +14,57 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Identity.Auth.Commands.EnrollAuthenticator;
 
 /// <summary>
-/// Verifies the code (wrong codes count toward the lockout), enables the second factor and signs in.
+/// Verifies the code (wrong codes count toward the lockout), enables the second factor and signs in. The pending sign-in
+/// is held while the code is checked and redeemed before the authenticator is enabled, so it completes once (review I1).
 /// </summary>
 /// <param name="signInManager">The sign-in manager.</param>
 /// <param name="userManager">The user manager.</param>
 /// <param name="flow">The shared sign-in steps.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="httpContextAccessor">The current request (ends the password step cookie).</param>
-/// <param name="timeProvider">The clock.</param>
 internal sealed class EnrollAuthenticatorHandler(
     SignInManager<User> signInManager,
     UserManager<User> userManager,
     SignInFlow flow,
     IAuditLogger audit,
-    IHttpContextAccessor httpContextAccessor,
-    TimeProvider timeProvider) : IRequestHandler<EnrollAuthenticatorCommand, Result<RecoveryCodesResponseDto>>
+    IHttpContextAccessor httpContextAccessor) : IRequestHandler<EnrollAuthenticatorCommand, Result<RecoveryCodesResponseDto>>
 {
     /// <inheritdoc />
     public async Task<Result<RecoveryCodesResponseDto>> HandleAsync(EnrollAuthenticatorCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (await flow.GetPendingUserAsync() is not { TwoFactorEnabled: false } user)
+        var held = await flow.HoldAsync(cancellationToken);
+        if (!held.IsSuccess)
+        {
+            return held.Error;
+        }
+
+        var completed = false;
+        try
+        {
+            var result = await EnrollAsync(held.Value.User, request, cancellationToken);
+            completed = result.IsSuccess;
+            return result;
+        }
+        finally
+        {
+            if (!completed)
+            {
+                await flow.ReleaseAsync(held.Value);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Checks the code of the held pending sign-in and enrolls the authenticator.
+    /// </summary>
+    /// <param name="pendingUser">The user who passed the password step.</param>
+    /// <param name="request">The request.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The recovery codes, or an error.</returns>
+    private async Task<Result<RecoveryCodesResponseDto>> EnrollAsync(User pendingUser, EnrollAuthenticatorCommand request, CancellationToken cancellationToken)
+    {
+        if (pendingUser is not { TwoFactorEnabled: false } user)
         {
             return SignInFlow.NoPendingSignIn();
         }
@@ -67,16 +97,15 @@ internal sealed class EnrollAuthenticatorHandler(
             return SignInFlow.NoPendingSignIn();
         }
 
+        // The pending sign-in ends first: its token is redeemed, and a request that lost the race to another one
+        // fails here, before the authenticator is enabled or a session issued.
+        await httpContextAccessor.HttpContext!.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
         await userManager.SetTwoFactorEnabledAsync(user, true);
         var codes = await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10) ?? [];
-        user.RecordSignIn(timeProvider.GetUtcNow());
-        await userManager.UpdateAsync(user);
-
-        await httpContextAccessor.HttpContext!.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
         await signInManager.SignInWithClaimsAsync(user, request.RememberMe, [new Claim(AppClaimTypes.AuthenticationMethod, "mfa")]);
 
         await audit.WriteAsync(AuditActions.AuthenticatorEnrolled, user.Id, user.FullName, null, cancellationToken);
-        await audit.WriteAsync(AuditActions.SignIn, user.Id, user.FullName, "Пароль + новий автентифікатор", cancellationToken);
+        await flow.RecordSignInAsync(user, "Пароль + новий автентифікатор", cancellationToken);
         return new RecoveryCodesResponseDto([.. codes]);
     }
 }

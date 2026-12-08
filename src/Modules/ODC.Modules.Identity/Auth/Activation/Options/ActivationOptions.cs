@@ -1,9 +1,11 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace ODC.Modules.Identity.Auth.Activation.Options;
 
 /// <summary>
 /// Limits of account activation (section <c>Authentication:Activation</c>). The defaults follow OWASP (single use,
 /// short life, throttled guessing) and NIST SP 800-63B-4 for codes sent to an address of record (at least six random
-/// digits).
+/// digits). Every value is checked at the start (data annotations and <see cref="ActivationSettings"/>, review R1-T05).
 /// </summary>
 public sealed class ActivationOptions
 {
@@ -15,16 +17,19 @@ public sealed class ActivationOptions
     /// <summary>
     /// Gets or sets how long a code can be entered.
     /// </summary>
+    [Range(typeof(TimeSpan), "00:01:00", "1.00:00:00")]
     public TimeSpan CodeLifetime { get; set; } = TimeSpan.FromMinutes(10);
 
     /// <summary>
     /// Gets or sets how long the owner has to choose the password after entering the right code.
     /// </summary>
+    [Range(typeof(TimeSpan), "00:01:00", "1.00:00:00")]
     public TimeSpan PasswordStepLifetime { get; set; } = TimeSpan.FromMinutes(15);
 
     /// <summary>
     /// Gets or sets how many wrong codes end a code (a new one must be requested).
     /// </summary>
+    [Range(1, 100)]
     public int MaxFailedAttempts { get; set; } = 5;
 
     /// <summary>
@@ -32,31 +37,54 @@ public sealed class ActivationOptions
     /// (<see cref="FirstAccountPause"/>, growing): with six digits a guess succeeds with a chance of about 1.5·10⁻⁵ per
     /// pause, and a stranger who types wrong codes only delays the owner.
     /// </summary>
+    [Range(1, 1000)]
     public int MaxFailedAttemptsPerAccount { get; set; } = 15;
+
+    /// <summary>
+    /// Gets or sets the wrong codes of one account since its last invitation after which it gets no codes until an
+    /// administrator invites it again or resets the password (review R1-T02: without a ceiling the pauses would allow a
+    /// few guesses a day forever). With the defaults a guess succeeds with a chance of at most 6·10⁻⁵ per invitation, and
+    /// reaching the ceiling takes the pauses of about four hours.
+    /// </summary>
+    [Range(1, 100_000)]
+    public int MaxFailedAttemptsInTotal { get; set; } = 60;
 
     /// <summary>
     /// Gets or sets the first pause of an account whose codes were guessed too often (twice as long each time).
     /// </summary>
+    [Range(typeof(TimeSpan), "00:00:01", "365.00:00:00")]
     public TimeSpan FirstAccountPause { get; set; } = TimeSpan.FromMinutes(15);
 
     /// <summary>
     /// Gets or sets the longest pause of an account whose codes were guessed too often.
     /// </summary>
+    [Range(typeof(TimeSpan), "00:00:01", "365.00:00:00")]
     public TimeSpan LongestAccountPause { get; set; } = TimeSpan.FromHours(24);
 
     /// <summary>
     /// Gets or sets the pause between two codes for one address.
     /// </summary>
+    [Range(typeof(TimeSpan), "00:00:00", "1.00:00:00")]
     public TimeSpan ResendInterval { get; set; } = TimeSpan.FromSeconds(60);
 
     /// <summary>
     /// Gets or sets how many codes one address can request per hour.
     /// </summary>
+    [Range(1, 1000)]
     public int MaxCodesPerHour { get; set; } = 5;
+
+    /// <summary>
+    /// Gets or sets how many browsers other than the one that asked for the code may start an activation of one address
+    /// per hour while a code waits to be entered (each gets a request of its own that never receives a code, review
+    /// R1-N01): past it the answer is the same as for too many codes, for every address alike.
+    /// </summary>
+    [Range(1, 10_000)]
+    public int MaxOtherBrowsersPerHour { get; set; } = 20;
 
     /// <summary>
     /// Gets or sets the shortest time a code request takes, so a request for an existing account (which writes and sends
     /// more) cannot be told apart by its duration.
     /// </summary>
+    [Range(typeof(TimeSpan), "00:00:00", "00:00:10")]
     public TimeSpan MinimumRequestDuration { get; set; } = TimeSpan.FromMilliseconds(500);
 }
