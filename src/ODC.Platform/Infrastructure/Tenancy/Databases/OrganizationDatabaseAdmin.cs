@@ -4,6 +4,8 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Tenancy;
 
+#pragma warning disable RS0030 // Banned API (src/BannedSymbols.txt): the administration of the databases builds contexts on the owner's connection (migrations, backups, checks)
+
 namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 
 /// <summary>

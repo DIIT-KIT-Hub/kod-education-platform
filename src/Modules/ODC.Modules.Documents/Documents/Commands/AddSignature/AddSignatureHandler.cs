@@ -62,10 +62,7 @@ internal sealed class AddSignatureHandler(
             return Error.Validation(Texts.T("Некоректний розмір файлу підпису."));
         }
 
-        var document = await db.Documents
-            .Include(static d => d.Signers)
-            .Include(static d => d.Signatures)
-            .FirstOrDefaultAsync(d => d.Id == command.DocumentId, cancellationToken);
+        var document = await db.FirstOrDefaultSplitAsync(db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures), d => d.Id == command.DocumentId, cancellationToken);
 
         // Someone who cannot see the document learns nothing of it, not even that it exists: a signer who left the
         // organization and came back as a guest no longer sees the route they were on as a member (review R7-N02).
@@ -161,10 +158,7 @@ internal sealed class AddSignatureHandler(
                     // (XAdES) signature is still valid and is attached again; a cumulative one was made on a
                     // version that is no longer the newest, and AddSignature asks to sign the newest one instead.
                     db.DiscardChanges();
-                    document = await db.Documents
-                        .Include(static d => d.Signers)
-                        .Include(static d => d.Signatures)
-                        .FirstOrDefaultAsync(d => d.Id == command.DocumentId, cancellationToken);
+                    document = await db.FirstOrDefaultSplitAsync(db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures), d => d.Id == command.DocumentId, cancellationToken);
                     if (document is null)
                     {
                         return DocumentService.NotFound();

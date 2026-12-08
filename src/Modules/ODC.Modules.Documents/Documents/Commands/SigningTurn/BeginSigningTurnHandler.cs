@@ -42,10 +42,7 @@ internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrent
 
         for (var attempt = 1; ; attempt++)
         {
-            var document = await db.Documents
-                .Include(static d => d.Signers)
-                .Include(static d => d.Signatures)
-                .FirstOrDefaultAsync(d => d.Id == request.Id, cancellationToken);
+            var document = await db.FirstOrDefaultSplitAsync(db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures), d => d.Id == request.Id, cancellationToken);
 
             // Someone who cannot see the document learns nothing of it, not even that it exists: a signer who left the
             // organization and came back as a guest no longer sees the route they were on as a member (review R7-N02).

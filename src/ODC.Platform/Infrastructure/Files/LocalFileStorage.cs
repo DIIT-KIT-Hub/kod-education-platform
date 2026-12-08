@@ -8,6 +8,8 @@ using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 
+#pragma warning disable RS0030 // Banned API (src/BannedSymbols.txt): LocalFileStorage is the private folder's one door: it lays out the folder of an organization and encrypts every file
+
 namespace ODC.Platform.Infrastructure.Files;
 
 /// <summary>

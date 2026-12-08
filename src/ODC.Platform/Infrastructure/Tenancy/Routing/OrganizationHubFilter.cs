@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
 
+#pragma warning disable RS0030 // Banned API (src/BannedSymbols.txt): the hub filter chooses the organization of a hub call
+
 namespace ODC.Platform.Infrastructure.Tenancy.Routing;
 
 /// <summary>

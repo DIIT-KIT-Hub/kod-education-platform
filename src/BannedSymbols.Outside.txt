@@ -1,0 +1,11 @@
+# What the modules and the host may not use on top of src/BannedSymbols.txt: they know neither database connections nor
+# the secrets of databases and files (only the platform's infrastructure does). Applied to every project that imports
+# src/ODC.Server.props except the platform, and to the host.
+
+T:Npgsql.NpgsqlConnection;Modules and the host never open a database connection of their own: the contexts do (an organization's database only through its organization)
+T:Npgsql.NpgsqlDataSource;Modules and the host never open a database connection of their own: the contexts do (an organization's database only through its organization)
+T:ODC.Platform.Infrastructure.Tenancy.Databases.OrganizationDatabases;The connections of the organizations' databases belong to the platform's infrastructure
+T:ODC.Platform.Infrastructure.Tenancy.Databases.OrganizationDatabaseAdmin;The administration of the organizations' databases belongs to the platform's infrastructure
+T:ODC.Platform.Infrastructure.Tenancy.Registry.OrganizationSecrets;The secrets of the organizations' databases and files belong to the platform's infrastructure
+T:ODC.Platform.Infrastructure.Files.FileKeys;The keys of the files belong to the platform's infrastructure (IFileStorage encrypts)
+T:ODC.Platform.Infrastructure.Files.EncryptedFile;The format of the encrypted files belongs to the platform's infrastructure (IFileStorage encrypts)

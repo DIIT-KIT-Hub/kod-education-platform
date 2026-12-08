@@ -39,15 +39,20 @@ internal sealed class GetDocumentHandler(OrganizationDbContext db, PositionDirec
             return DocumentService.NotFound();
         }
 
-        var document = await db.Documents
-            .AsNoTracking()
-            .Include(static d => d.Author)
-            .Include(static d => d.OrganizationUnit)
-            .Include(static d => d.Signers).ThenInclude(static s => s.User)
-            .Include(static d => d.Signatures).ThenInclude(static s => s.User)
-            .Include(static d => d.AnnulledSignatures).ThenInclude(static s => s.User)
-            .AsSplitQuery()
-            .FirstAsync(d => d.Id == id, cancellationToken);
+        var document = await db.FirstOrDefaultSplitAsync(
+            db.Documents
+                .AsNoTracking()
+                .Include(static d => d.Author)
+                .Include(static d => d.OrganizationUnit)
+                .Include(static d => d.Signers).ThenInclude(static s => s.User)
+                .Include(static d => d.Signatures).ThenInclude(static s => s.User)
+                .Include(static d => d.AnnulledSignatures).ThenInclude(static s => s.User),
+            d => d.Id == id,
+            cancellationToken);
+        if (document is null)
+        {
+            return DocumentService.NotFound();
+        }
 
         var signerIds = document.Signers.Select(static s => s.UserId).ToList();
         var positions = (await directory.GetPrimaryAsync(signerIds, cancellationToken)).ToDictionary(static p => p.Key, static p => p.Value.InUnit);

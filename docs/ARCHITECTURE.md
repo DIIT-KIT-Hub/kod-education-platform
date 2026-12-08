@@ -205,7 +205,7 @@ ODC.Modules.<Module>.Contracts/
 | `ModuleArchitectureTests.Every_type_lives_in_the_namespace_of_its_assembly` | простір імен типу починається з назви збірки |
 | `ModuleArchitectureTests` (решта) | обробники й кінцеві точки модулів `internal sealed`, кожен запит має дозвіл чи причину без нього, рівно один обробник і реєстрацію; `Domain/` без EF, HTTP, конвеєра й інших модулів |
 | `LayerArchitectureTests` | усередині платформи: `Shared` знає з інфраструктури лише контексти, `Shared` і `Infrastructure` не знають `Endpoints` |
-| `TenancyArchitectureTests` | базу організації будує лише її адміністрування, організацію обирають лише конвеєр і scope сервера, модулі й хост не знають з'єднань і секретів |
+| `TenancyArchitectureTests` | правила тенантності тримає компілятор (`Microsoft.CodeAnalysis.BannedApiAnalyzers`, `src/BannedSymbols.txt` і `src/BannedSymbols.Outside.txt`; виняток — `#pragma warning disable RS0030` з причиною): базу організації будує лише її адміністрування, організацію обирають лише конвеєр і scope сервера, до приватної теки веде лише сховище, модулі й хост не знають з'єднань і секретів; тест перевіряє, що кожен проєкт читає списки і що кожен запис називає наявний символ |
 | `DataPlacementTests` | кожна сутність має базу; лише аудит і outbox в обох базах |
 | `OutboxTests`, `OutboxDeliveryTests` | запис разом зі збереженням, доставка раз, повтор, мертве повідомлення, диспетчер у scope організації |
 | `IsolationMatrixTests`, `OrganizationLifecycleTests` | межі організацій (головна сітка безпеки, не змінювалася) |

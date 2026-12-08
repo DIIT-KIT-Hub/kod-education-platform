@@ -128,6 +128,113 @@ public sealed class SigningProxyTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task A_message_of_several_megabytes_is_relayed_both_ways_intact()
+    {
+        using var client = await app.Accounts.SignInAsync(Demo.Engineer);
+        const string Path = "/relay-large/tsp";
+        var sent = Bytes(4_000_000, 7);
+        var answer = Bytes(5_000_000, 11);
+        try
+        {
+            app.CaServers.Answer = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(answer) };
+
+            using var response = await client.SendAsync(HttpMethod.Post, Address($"http://{CaServers.Host}{Path}", "application/timestamp-query"), Body(sent));
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal(answer, Convert.FromBase64String(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)));
+            Assert.Equal(sent, Assert.Single(app.CaServers.To(Path)).Body);
+        }
+        finally
+        {
+            app.CaServers.Answer = CaServers.Answers.Ok;
+        }
+    }
+
+    [Fact]
+    public async Task Base64_with_line_breaks_is_decoded_and_a_broken_message_leaves_nothing()
+    {
+        using var client = await app.Accounts.SignInAsync(Demo.Engineer);
+        const string Path = "/relay-lines/ocsp";
+        var message = Bytes(200_000, 3);
+        var wrapped = string.Join("\r\n", Convert.ToBase64String(message).Chunk(76).Select(static line => new string(line)));
+        var content = new StringContent(wrapped, Encoding.ASCII);
+        content.Headers.ContentType = MediaTypeHeaderValue.Parse(Base64);
+
+        using (var response = await client.SendAsync(HttpMethod.Post, Address($"http://{CaServers.Host}{Path}", "application/ocsp-request"), content))
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        Assert.Equal(message, Assert.Single(app.CaServers.To(Path)).Body);
+
+        // A character outside the alphabet far into a large message is found while it is read: nothing is sent on.
+        var broken = new StringContent(Convert.ToBase64String(Bytes(300_000, 5)).Insert(250_000, "!"), Encoding.ASCII);
+        broken.Headers.ContentType = MediaTypeHeaderValue.Parse(Base64);
+        await RefusedAsync(await client.SendAsync(HttpMethod.Post, Address($"http://{CaServers.Host}/relay-broken/ocsp", "application/ocsp-request"), broken));
+        Assert.Empty(app.CaServers.To("/relay-broken/ocsp"));
+    }
+
+    [Fact]
+    public async Task A_message_over_the_limit_is_refused_before_anything_leaves()
+    {
+        using var client = await app.Accounts.SignInAsync(Demo.Engineer);
+        const string Path = "/relay-too-large/tsp";
+
+        using var response = await client.SendAsync(HttpMethod.Post, Address($"http://{CaServers.Host}{Path}", "application/timestamp-query"), Body(Bytes(8_000_000, 1)));
+
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
+        Assert.Empty(app.CaServers.To(Path));
+    }
+
+    [Fact]
+    public async Task An_answer_over_the_limit_is_a_gateway_error_and_one_without_a_length_never_arrives_cut_short()
+    {
+        using var client = await app.Accounts.SignInAsync(Demo.Engineer);
+        try
+        {
+            // Declared too large: refused before a byte is sent.
+            app.CaServers.Answer = static _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[21_000_000]) };
+            using (var declared = await client.SendAsync(HttpMethod.Post, Address($"http://{CaServers.Host}/relay-huge/tsp", "application/timestamp-query"), Body("x"u8.ToArray())))
+            {
+                Assert.Equal(HttpStatusCode.BadGateway, declared.StatusCode);
+            }
+
+            // Without a length (chunked) the answer starts and then outgrows the limit: the connection ends, so the browser
+            // never takes a shorter message for the whole one.
+            app.CaServers.Answer = static _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new EndlessStream(21_000_000)) };
+            await Assert.ThrowsAnyAsync<Exception>(async () =>
+            {
+                using var chunked = await client.SendAsync(HttpMethod.Post, Address($"http://{CaServers.Host}/relay-endless/tsp", "application/timestamp-query"), Body("x"u8.ToArray()));
+                await chunked.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+            });
+        }
+        finally
+        {
+            app.CaServers.Answer = CaServers.Answers.Ok;
+        }
+    }
+
+    [Fact]
+    public async Task A_long_answer_without_a_length_is_relayed_whole()
+    {
+        using var client = await app.Accounts.SignInAsync(Demo.Engineer);
+        var answer = Bytes(3_000_001, 13);
+        try
+        {
+            app.CaServers.Answer = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new ReadOnlyStream(answer)) };
+
+            using var response = await client.SendAsync(HttpMethod.Post, Address($"http://{CaServers.Host}/relay-chunked/tsp", "application/timestamp-query"), Body("x"u8.ToArray()));
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal(answer, Convert.FromBase64String(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)));
+        }
+        finally
+        {
+            app.CaServers.Answer = CaServers.Answers.Ok;
+        }
+    }
+
+    [Fact]
     public async Task Anonymous_visitors_cannot_use_the_relay()
     {
         using var client = app.CreateApiClient();
@@ -189,6 +296,26 @@ public sealed class SigningProxyTests(OdcApplication app)
     }
 
     /// <summary>
+    /// Deterministic bytes that no compression or repetition makes shorter.
+    /// </summary>
+    /// <param name="length">The length.</param>
+    /// <param name="seed">The seed.</param>
+    /// <returns>The bytes.</returns>
+    private static byte[] Bytes(int length, int seed)
+    {
+        var bytes = new byte[length];
+        new Random(seed).NextBytes(bytes);
+        return bytes;
+    }
+
+    /// <summary>
+    /// A body as the library sends it, for bytes.
+    /// </summary>
+    /// <param name="message">The message.</param>
+    /// <returns>The body.</returns>
+    private static StringContent Body(byte[] message) => Body(message, Base64);
+
+    /// <summary>
     /// Asserts that the relay refused a request.
     /// </summary>
     /// <param name="response">The response (disposed here).</param>
@@ -199,5 +326,120 @@ public sealed class SigningProxyTests(OdcApplication app)
         {
             Assert.True(response.StatusCode == HttpStatusCode.BadRequest, $"{response.RequestMessage?.RequestUri}: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)}");
         }
+    }
+
+    /// <summary>
+    /// A stream of zeros without a length that cannot seek (so a body made of it is sent without a Content-Length).
+    /// </summary>
+    /// <param name="length">How many bytes it holds.</param>
+    private sealed class EndlessStream(long length) : Stream
+    {
+        /// <summary>
+        /// How many bytes were read.
+        /// </summary>
+        private long _read;
+
+        /// <inheritdoc />
+        public override bool CanRead => true;
+
+        /// <inheritdoc />
+        public override bool CanSeek => false;
+
+        /// <inheritdoc />
+        public override bool CanWrite => false;
+
+        /// <inheritdoc />
+        public override long Length => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        /// <inheritdoc />
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+        /// <inheritdoc />
+        public override int Read(Span<byte> buffer)
+        {
+            var count = (int)Math.Min(buffer.Length, length - _read);
+            buffer[..count].Clear();
+            _read += count;
+            return count;
+        }
+
+        /// <inheritdoc />
+        public override void Flush()
+        {
+        }
+
+        /// <inheritdoc />
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    /// <summary>
+    /// The bytes of an array as a stream that cannot seek.
+    /// </summary>
+    /// <param name="data">The bytes.</param>
+    private sealed class ReadOnlyStream(byte[] data) : Stream
+    {
+        /// <summary>
+        /// Where the next read starts.
+        /// </summary>
+        private int _at;
+
+        /// <inheritdoc />
+        public override bool CanRead => true;
+
+        /// <inheritdoc />
+        public override bool CanSeek => false;
+
+        /// <inheritdoc />
+        public override bool CanWrite => false;
+
+        /// <inheritdoc />
+        public override long Length => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        /// <inheritdoc />
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+        /// <inheritdoc />
+        public override int Read(Span<byte> buffer)
+        {
+            // Short reads on purpose: the relay must not take one read for the whole answer.
+            var count = Math.Min(Math.Min(buffer.Length, 10_000), data.Length - _at);
+            data.AsSpan(_at, count).CopyTo(buffer);
+            _at += count;
+            return count;
+        }
+
+        /// <inheritdoc />
+        public override void Flush()
+        {
+        }
+
+        /// <inheritdoc />
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }

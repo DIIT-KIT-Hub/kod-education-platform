@@ -4,6 +4,8 @@ using ODC.Platform.Security;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Identity;
 
+#pragma warning disable RS0030 // Banned API (src/BannedSymbols.txt): the server's own scopes choose the organization of their unit of work
+
 namespace ODC.Platform.Infrastructure.Tenancy.Across;
 
 /// <summary>

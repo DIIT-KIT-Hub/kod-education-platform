@@ -4,6 +4,12 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
+  <!-- The banned APIs (src/BannedSymbols*.txt, Microsoft.CodeAnalysis.BannedApiAnalyzers): the tenancy's rules for every
+       server project, and what the modules may not know on top of them (the platform's infrastructure does). -->
+  <ItemGroup>
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" Link="BannedSymbols.txt" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.Outside.txt" Link="BannedSymbols.Outside.txt" Condition="'$(MSBuildProjectName)' != 'ODC.Platform'" />
+  </ItemGroup>
   <ItemGroup>
     <Using Include="System.Net.Http.Json" />
     <Using Include="Microsoft.AspNetCore.Builder" />

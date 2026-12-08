@@ -9,6 +9,8 @@ using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.SharedKernel.Localization;
 
+#pragma warning disable RS0030 // Banned API (src/BannedSymbols.txt): the request pipeline chooses the organization of a request
+
 namespace ODC.Platform.Infrastructure.Tenancy.Routing;
 
 /// <summary>

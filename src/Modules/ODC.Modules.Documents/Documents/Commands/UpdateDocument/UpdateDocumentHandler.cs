@@ -41,11 +41,10 @@ internal sealed class UpdateDocumentHandler(
             return Error.Unauthorized();
         }
 
-        var document = await db.Documents
-            .Include(static d => d.Signers)
-            .Include(static d => d.Signatures)
-            .Include(static d => d.AnnulledSignatures)
-            .FirstOrDefaultAsync(d => d.Id == command.Id, cancellationToken);
+        var document = await db.FirstOrDefaultSplitAsync(
+            db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures).Include(static d => d.AnnulledSignatures),
+            d => d.Id == command.Id,
+            cancellationToken);
         if (document is null || !await desk.IsVisibleAsync(command.Id, cancellationToken))
         {
             return DocumentService.NotFound();

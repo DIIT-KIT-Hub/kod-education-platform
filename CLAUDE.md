@@ -264,6 +264,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - **News of the whole cabinet** stay in the organization they were written in; `GeneralArticle` (master, written after
   the save by `NewsService.UpdateIndexAsync`, rebuilt at every start) lets every other organization list them (`ListNews` merges
   them, `OrganizationCode` names where they open). A guest sees only the news of the whole cabinet of an organization.
+  The index only names the organizations that hold some (`GeneralNews.OthersAsync`: one row per organization, whatever the
+  number of articles); each organization's own database decides which of its articles are news of the whole cabinet
+  (published, written for no organization) and gives at most the end of the page, so no identifier list travels.
 - **Double audit**: what a platform administrator does in an organization they do not work in
   (`OrganizationAccess.Platform`; where they work they are a member) is audited there and, after its save, in the
   platform's trail with `[CODE]` in front of the details (`PendingAuditInterceptor`, `AuditEntry.CopyFor`; no other
@@ -513,7 +516,9 @@ e-mail is configured.
   allow-list, EXIF orientation, sRGB, metadata stripped, AVIF with quality/size lowered until the main rendition fits
   its budget — news 1600 px / 100 KB, avatars 320 px square; at most 50 MP for JPEG/WebP (shrink-on-load) and 25 MP
   for the formats decoded in full, at most 8 encodings, a 20 s deadline between the steps, its own queue for profile
-  photos; a full queue answers 503 `image_busy`, a missed deadline 400 `image_too_complex`) → `IMediaStorage` (`App_Data/storage/media/xx/{id}.avif` +
+  photos; a full queue answers 503 `image_busy`, a missed deadline 400 `image_too_complex`; `FairImageProcessor` in front
+  of it gives one person at most half the shared slots (one profile photo) and a short line of their own — `ImageFairness`,
+  a partitioned concurrency limiter —, so a burst waits behind itself and what overflows it is refused at once) → `IMediaStorage` (`App_Data/storage/media/xx/{id}.avif` +
   `.thumb.avif`). Served by `GET /media/{id}` and `/media/{id}/thumb` to signed-in users, `immutable` cache: avatars
   and chat photos to everyone, a news image to its uploader until an article uses it, then to whoever may read that
   article (`MediaFile.OrganizationId` names the organization, `INewsImageAccess` checks it there; older images without
@@ -802,6 +807,17 @@ exception by its type (the exception handler logs it once). Domain event handler
 Client-only gotchas (CSS modules, CSP and Vite, Vitest cache, the manual) are in `src/ODC.Client/CLAUDE.md`.
 
 
+- **Query splitting:** the contexts read with single queries (the EF default); an object with several collections
+  (`Document`: signers, signatures, annulled signatures; `Member`: positions, permission overrides) would repeat the rows of
+  each for every row of the others, so it is read through `context.FirstOrDefaultSplitAsync(query, predicate, ct)`
+  (`SplitReads`): one statement per collection in one repeatable-read transaction (`ModelRules.InSnapshotAsync`), so
+  the parts of a graph come from one moment (inside a transaction already open it joins it). A list that projects a costly
+  per-row subquery pages first (`ToPagedResultAsync(rows => rows.Select(…), request, ct)` counts and cuts the rows, then
+  projects the page's). `SqlRecorder` (unit tests) shows the SQL a test sends.
+- **Banned APIs** (`Microsoft.CodeAnalysis.BannedApiAnalyzers`): `src/BannedSymbols.txt` (every server project) and
+  `src/BannedSymbols.Outside.txt` (modules and host) hold what the tenancy forbids — building an organization's context by
+  hand, choosing the organization of a unit of work, the private folder, connections and secrets outside the platform;
+  RS0030 is an error, and a place allowed to break a rule says why in `#pragma warning disable RS0030 // reason`.
 - **EF Core:** filter before projecting into a record (`Where` on a projected record's property cannot be translated).
   Calling .NET methods (e.g. `Texts.T`, `StoredText.Display`) is fine only in the final projection. The unit and
   integration tests run every query on PostgreSQL, so a query that cannot be translated fails its test.

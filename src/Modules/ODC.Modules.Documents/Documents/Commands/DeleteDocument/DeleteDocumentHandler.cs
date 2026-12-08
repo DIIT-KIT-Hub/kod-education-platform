@@ -34,11 +34,10 @@ internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUs
             return Error.Unauthorized();
         }
 
-        var document = await db.Documents
-            .Include(static d => d.Signers)
-            .Include(static d => d.Signatures)
-            .Include(static d => d.AnnulledSignatures)
-            .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+        var document = await db.FirstOrDefaultSplitAsync(
+            db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures).Include(static d => d.AnnulledSignatures),
+            d => d.Id == id,
+            cancellationToken);
         if (document is null || !await desk.IsVisibleAsync(id, cancellationToken))
         {
             return DocumentService.NotFound();

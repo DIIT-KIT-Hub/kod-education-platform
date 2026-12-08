@@ -56,9 +56,9 @@ internal sealed class ListNewsHandler(OrganizationDbContext db, ICurrentUser cur
         var total = await articles.CountAsync(cancellationToken);
         var candidates = await Project(Order(articles, request), db).Take(upTo).ToListAsync(cancellationToken);
         foreach (var other in await general.ReadFromOthersAsync(
-            async (otherDb, ids) =>
+            async otherDb =>
             {
-                var theirs = Filter(otherDb.NewsArticles.AsNoTracking().Where(a => ids.Contains(a.Id) && a.OrganizationId == null), request, drafts: false);
+                var theirs = Filter(otherDb.NewsArticles.AsNoTracking().Where(static a => a.OrganizationId == null), request, drafts: false);
                 return (Count: await theirs.CountAsync(cancellationToken), Items: await Project(Order(theirs, request), otherDb).Take(upTo).ToListAsync(cancellationToken));
             },
             cancellationToken))

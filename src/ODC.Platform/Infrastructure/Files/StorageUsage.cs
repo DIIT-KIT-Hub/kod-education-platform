@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Options;
 
+#pragma warning disable RS0030 // Banned API (src/BannedSymbols.txt): adds up the sizes of the organizations' folders
+
 namespace ODC.Platform.Infrastructure.Files;
 
 /// <summary>

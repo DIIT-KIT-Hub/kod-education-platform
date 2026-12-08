@@ -190,10 +190,7 @@ internal sealed class DocumentService(
             return Error.Unauthorized();
         }
 
-        var document = await db.Documents
-            .Include(static d => d.Signers)
-            .Include(static d => d.Signatures)
-            .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+        var document = await db.FirstOrDefaultSplitAsync(db.Documents.Include(static d => d.Signers).Include(static d => d.Signatures), d => d.Id == id, cancellationToken);
 
         // A document the user cannot see does not exist for them (404 before 403, so nothing tells it apart).
         if (document is null || !await IsVisibleAsync(id, cancellationToken))

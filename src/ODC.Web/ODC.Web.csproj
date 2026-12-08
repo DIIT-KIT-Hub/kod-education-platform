@@ -5,6 +5,13 @@
     <UserSecretsId>odc-web-3b8f9c52-6a41-4e0b-9d7e-2f5c1a7e8d10</UserSecretsId>
   </PropertyGroup>
 
+  <!-- The banned APIs (Microsoft.CodeAnalysis.BannedApiAnalyzers): the tenancy's rules and what the host may not know
+       (the platform's infrastructure does); the modules take the same files through src/ODC.Server.props. -->
+  <ItemGroup>
+    <AdditionalFiles Include="..\BannedSymbols.txt" Link="BannedSymbols.txt" />
+    <AdditionalFiles Include="..\BannedSymbols.Outside.txt" Link="BannedSymbols.Outside.txt" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>

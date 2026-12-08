@@ -1,5 +1,7 @@
 using System.Globalization;
 
+#pragma warning disable RS0030 // Banned API (src/BannedSymbols.txt): the options class lays out the private folder (the root, an organization's folder)
+
 namespace ODC.Platform.Infrastructure.Files;
 
 /// <summary>

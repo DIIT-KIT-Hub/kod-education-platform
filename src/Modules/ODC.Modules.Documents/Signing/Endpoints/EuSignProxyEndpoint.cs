@@ -1,6 +1,6 @@
 using System.Buffers;
+using System.Buffers.Text;
 using System.Net.Http.Headers;
-using System.Text;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Signing.Options;
@@ -53,6 +53,17 @@ internal static partial class EuSignProxyEndpoint
     private const int MaxResponseSize = 20_000_000;
 
     /// <summary>
+    /// The bytes encoded and sent at a time (a multiple of three, so only the last block is padded). The first block is
+    /// read before the answer's status is chosen, so an upstream that fails at once still answers 502 / 504.
+    /// </summary>
+    private const int BlockSize = 48 * 1024;
+
+    /// <summary>
+    /// The name of the log category (the endpoint is a static class, which cannot be a type argument of a logger).
+    /// </summary>
+    private const string LogCategory = "ODC.Modules.Documents.Signing.EuSignProxy";
+
+    /// <summary>
     /// Maximum length of the <c>address</c> parameter.
     /// </summary>
     private const int MaxAddressLength = 255;
@@ -62,6 +73,21 @@ internal static partial class EuSignProxyEndpoint
     /// </summary>
     private static readonly HashSet<string> AllowedContentTypes =
         new([string.Empty, "application/timestamp-query", "application/ocsp-request", "application/json"], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// How reading a Base64 message ended.
+    /// </summary>
+    private enum Base64Result
+    {
+        /// <summary>The whole message was decoded.</summary>
+        Done,
+
+        /// <summary>The text is not Base64.</summary>
+        Invalid,
+
+        /// <summary>The text is longer than allowed.</summary>
+        TooLarge,
+    }
 
     /// <param name="endpoints">The endpoint route builder.</param>
     extension(IEndpointRouteBuilder endpoints)
@@ -88,7 +114,7 @@ internal static partial class EuSignProxyEndpoint
     /// <param name="options">The signing options.</param>
     /// <param name="trustList">The current trust list (servers of the listed providers are allowed).</param>
     /// <param name="antiforgery">Checks the antiforgery token.</param>
-    /// <param name="logger">The logger.</param>
+    /// <param name="loggerFactory">Makes the logger of the relay's own category.</param>
     /// <returns>The relay result.</returns>
     private static async Task<IResult> HandleAsync(
         HttpContext context,
@@ -96,8 +122,9 @@ internal static partial class EuSignProxyEndpoint
         IOptions<SigningOptions> options,
         TrustListStore trustList,
         IAntiforgery antiforgery,
-        ILogger<SigningOptions> logger)
+        ILoggerFactory loggerFactory)
     {
+        var logger = loggerFactory.CreateLogger(LogCategory);
         var cancellationToken = context.RequestAborted;
         try
         {
@@ -151,23 +178,21 @@ internal static partial class EuSignProxyEndpoint
                 return TypedResults.BadRequest();
             }
 
-            var text = await ReadBoundedTextAsync(context.Request.Body, MaxRequestLength, cancellationToken);
-            if (text is null)
+            if (context.Request.ContentLength > MaxRequestLength)
             {
                 return TypedResults.StatusCode(StatusCodes.Status413PayloadTooLarge);
             }
 
-            byte[] body;
-            try
+            var body = new ArrayBufferWriter<byte>();
+            switch (await DecodeBase64Async(context.Request.Body, body, MaxRequestLength, cancellationToken))
             {
-                body = Convert.FromBase64String(text);
-            }
-            catch (FormatException)
-            {
-                return TypedResults.BadRequest();
+                case Base64Result.TooLarge:
+                    return TypedResults.StatusCode(StatusCodes.Status413PayloadTooLarge);
+                case Base64Result.Invalid:
+                    return TypedResults.BadRequest();
             }
 
-            request.Content = new ByteArrayContent(body);
+            request.Content = new ReadOnlyMemoryContent(body.WrittenMemory);
             if (contentType.Length > 0)
             {
                 request.Content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
@@ -183,10 +208,13 @@ internal static partial class EuSignProxyEndpoint
                 return TypedResults.StatusCode(StatusCodes.Status502BadGateway);
             }
 
-            var data = await ReadBoundedBytesAsync(await response.Content.ReadAsStreamAsync(cancellationToken), MaxResponseSize, cancellationToken);
-            return data is null
-                ? TypedResults.StatusCode(StatusCodes.Status502BadGateway)
-                : TypedResults.Text(Convert.ToBase64String(data), Base64ContentType, Encoding.ASCII);
+            if (response.Content.Headers.ContentLength > MaxResponseSize)
+            {
+                LogUpstreamTooLarge(logger, uri.Host);
+                return TypedResults.StatusCode(StatusCodes.Status502BadGateway);
+            }
+
+            return await RelayAnswerAsync(context, await response.Content.ReadAsStreamAsync(cancellationToken), uri.Host, logger, cancellationToken);
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
         {
@@ -209,48 +237,106 @@ internal static partial class EuSignProxyEndpoint
     };
 
     /// <summary>
-    /// Reads at most <paramref name="maxLength"/> bytes of ASCII text.
+    /// Writes the upstream answer as Base64 text while it is read, one block at a time: nothing of it is held beyond the
+    /// block, and no string of it is made. The first block is read before the status is set, so an upstream that fails
+    /// at once is still a gateway error; past it the answer is under way, and one that outgrows the limit (it has no
+    /// declared length) ends the connection, which the browser sees as a failed request, never as a shorter message.
     /// </summary>
-    /// <param name="stream">The stream.</param>
-    /// <param name="maxLength">The limit.</param>
+    /// <param name="context">The HTTP context.</param>
+    /// <param name="upstream">The upstream answer's body.</param>
+    /// <param name="host">The CA host, for the log.</param>
+    /// <param name="logger">The logger.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The text, or <see langword="null"/> when the limit is exceeded.</returns>
-    private static async Task<string?> ReadBoundedTextAsync(Stream stream, int maxLength, CancellationToken cancellationToken)
+    /// <returns>The result (already written when the answer was sent).</returns>
+    private static async Task<IResult> RelayAnswerAsync(HttpContext context, Stream upstream, string host, ILogger logger, CancellationToken cancellationToken)
     {
-        var bytes = await ReadBoundedBytesAsync(stream, maxLength, cancellationToken);
-        return bytes is null ? null : Encoding.ASCII.GetString(bytes);
+        var block = ArrayPool<byte>.Shared.Rent(BlockSize);
+        var encoded = ArrayPool<byte>.Shared.Rent(Base64.GetMaxEncodedToUtf8Length(BlockSize));
+        try
+        {
+            var total = 0;
+            var read = await upstream.ReadAtLeastAsync(block.AsMemory(0, BlockSize), BlockSize, throwOnEndOfStream: false, cancellationToken);
+            context.Response.ContentType = Base64ContentType;
+            while (true)
+            {
+                total += read;
+                if (total > MaxResponseSize)
+                {
+                    LogUpstreamTooLarge(logger, host);
+                    context.Abort();
+                    return Results.Empty;
+                }
+
+                var last = read < BlockSize;
+                Base64.EncodeToUtf8(block.AsSpan(0, read), encoded, out _, out var written, isFinalBlock: true);
+                await context.Response.Body.WriteAsync(encoded.AsMemory(0, written), cancellationToken);
+                if (last)
+                {
+                    return Results.Empty;
+                }
+
+                read = await upstream.ReadAtLeastAsync(block.AsMemory(0, BlockSize), BlockSize, throwOnEndOfStream: false, cancellationToken);
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(block);
+            ArrayPool<byte>.Shared.Return(encoded);
+        }
     }
 
     /// <summary>
-    /// Reads at most <paramref name="maxLength"/> bytes.
+    /// Decodes Base64 text from a stream into a buffer while it is read: no text of the whole message and no second copy
+    /// are made (whitespace is skipped, anything else outside the alphabet is refused).
     /// </summary>
-    /// <param name="stream">The stream.</param>
-    /// <param name="maxLength">The limit.</param>
+    /// <param name="stream">The text.</param>
+    /// <param name="output">Receives the bytes.</param>
+    /// <param name="maxLength">The longest text allowed.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The bytes, or <see langword="null"/> when the limit is exceeded.</returns>
-    private static async Task<byte[]?> ReadBoundedBytesAsync(Stream stream, int maxLength, CancellationToken cancellationToken)
+    /// <returns>How it went.</returns>
+    private static async Task<Base64Result> DecodeBase64Async(Stream stream, ArrayBufferWriter<byte> output, int maxLength, CancellationToken cancellationToken)
     {
-        using var buffer = new MemoryStream();
-        var chunk = ArrayPool<byte>.Shared.Rent(64 * 1024);
+        var chunk = ArrayPool<byte>.Shared.Rent(BlockSize + 4);
         try
         {
-            int read;
-            while ((read = await stream.ReadAsync(chunk, cancellationToken)) > 0)
+            var held = 0;
+            long total = 0;
+            while (true)
             {
-                if (buffer.Length + read > maxLength)
+                var read = await stream.ReadAsync(chunk.AsMemory(held, BlockSize), cancellationToken);
+                total += read;
+                if (total > maxLength)
                 {
-                    return null;
+                    return Base64Result.TooLarge;
                 }
 
-                buffer.Write(chunk, 0, read);
+                var final = read == 0;
+                var available = held + read;
+                var status = Base64.DecodeFromUtf8(chunk.AsSpan(0, available), output.GetSpan(Base64.GetMaxDecodedFromUtf8Length(available)), out var consumed, out var written, final);
+                output.Advance(written);
+                if (status is OperationStatus.InvalidData || (final && status is not OperationStatus.Done))
+                {
+                    return Base64Result.Invalid;
+                }
+
+                if (final)
+                {
+                    return Base64Result.Done;
+                }
+
+                held = available - consumed;
+                if (held > 3)
+                {
+                    return Base64Result.Invalid;
+                }
+
+                chunk.AsSpan(consumed, held).CopyTo(chunk);
             }
         }
         finally
         {
             ArrayPool<byte>.Shared.Return(chunk);
         }
-
-        return buffer.ToArray();
     }
 
     /// <summary>
@@ -260,6 +346,14 @@ internal static partial class EuSignProxyEndpoint
     /// <param name="host">The requested host.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "Signing proxy rejected the destination host {Host}")]
     private static partial void LogRejected(ILogger logger, string host);
+
+    /// <summary>
+    /// Logs an upstream answer over the limit.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="host">The CA host.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "CA server {Host} answered more than the relay passes")]
+    private static partial void LogUpstreamTooLarge(ILogger logger, string host);
 
     /// <summary>
     /// Logs an upstream error status.
