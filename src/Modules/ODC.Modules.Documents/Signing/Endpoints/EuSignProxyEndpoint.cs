@@ -59,6 +59,12 @@ internal static partial class EuSignProxyEndpoint
     private const int BlockSize = 48 * 1024;
 
     /// <summary>
+    /// The most Base64 text a decoding step may leave for the next one: an incomplete quartet and the last whole one
+    /// (it may hold the padding, valid only once the message ends), with the line breaks around them.
+    /// </summary>
+    private const int MaxCarriedText = 256;
+
+    /// <summary>
     /// The name of the log category (the endpoint is a static class, which cannot be a type argument of a logger).
     /// </summary>
     private const string LogCategory = "ODC.Modules.Documents.Signing.EuSignProxy";
@@ -296,7 +302,7 @@ internal static partial class EuSignProxyEndpoint
     /// <returns>How it went.</returns>
     private static async Task<Base64Result> DecodeBase64Async(Stream stream, ArrayBufferWriter<byte> output, int maxLength, CancellationToken cancellationToken)
     {
-        var chunk = ArrayPool<byte>.Shared.Rent(BlockSize + 4);
+        var chunk = ArrayPool<byte>.Shared.Rent(BlockSize + MaxCarriedText);
         try
         {
             var held = 0;
@@ -312,7 +318,10 @@ internal static partial class EuSignProxyEndpoint
 
                 var final = read == 0;
                 var available = held + read;
-                var status = Base64.DecodeFromUtf8(chunk.AsSpan(0, available), output.GetSpan(Base64.GetMaxDecodedFromUtf8Length(available)), out var consumed, out var written, final);
+
+                // Padding is valid only in a final block: before the end, the last quartet waits for the next step.
+                var take = final ? available : BeforeLastQuartet(chunk.AsSpan(0, available));
+                var status = Base64.DecodeFromUtf8(chunk.AsSpan(0, take), output.GetSpan(Base64.GetMaxDecodedFromUtf8Length(take)), out var consumed, out var written, final);
                 output.Advance(written);
                 if (status is OperationStatus.InvalidData || (final && status is not OperationStatus.Done))
                 {
@@ -325,7 +334,7 @@ internal static partial class EuSignProxyEndpoint
                 }
 
                 held = available - consumed;
-                if (held > 3)
+                if (held > MaxCarriedText)
                 {
                     return Base64Result.Invalid;
                 }
@@ -337,6 +346,26 @@ internal static partial class EuSignProxyEndpoint
         {
             ArrayPool<byte>.Shared.Return(chunk);
         }
+    }
+
+    /// <summary>
+    /// Finds where the last four Base64 characters of a text begin (whitespace is not counted), so a step that is not the
+    /// last decodes no padding.
+    /// </summary>
+    /// <param name="text">The text read so far.</param>
+    /// <returns>The length to decode now (zero when the text holds fewer than four characters).</returns>
+    private static int BeforeLastQuartet(ReadOnlySpan<byte> text)
+    {
+        var characters = 0;
+        for (var index = text.Length - 1; index >= 0; index--)
+        {
+            if (text[index] is not ((byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n') && ++characters == 4)
+            {
+                return index;
+            }
+        }
+
+        return 0;
     }
 
     /// <summary>
