@@ -11,7 +11,7 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// run time from the folder of <see cref="IitOptions.LibraryPath"/>; our own minimal binding instead of the vendor's
 /// 40 000-line wrapper. The library keeps global state and is not thread-safe: <see cref="IitSignatureVerifier"/>
 /// calls it under one lock. Strings are windows-1251, a DWORD is a C <c>unsigned long</c> (<see cref="CULong"/>), and
-/// the structures are packed (64-bit processes only).
+/// the structures are packed (64-bit processes only; <see cref="IitSignInfo"/>).
 /// </summary>
 internal sealed unsafe class IitLibrary
 {
@@ -54,12 +54,6 @@ internal sealed unsafe class IitLibrary
     /// The OCSP server says the certificate is revoked or blocked.
     /// </summary>
     public const int ErrorCertificateBadByOcsp = 0x0053;
-
-    /// <summary>
-    /// The size of <c>EU_SIGN_INFO</c> (packed: a BOOL, 17 string pointers, two BOOLs and a SYSTEMTIME); allocated with
-    /// room to spare.
-    /// </summary>
-    private const int SignInfoSize = 256;
 
     /// <summary>
     /// The English language of the library's error descriptions.
@@ -144,7 +138,7 @@ internal sealed unsafe class IitLibrary
     /// <summary>
     /// EUVerifyDataOnTimeEx.
     /// </summary>
-    private readonly delegate* unmanaged<byte*, CULong, CULong, byte*, byte*, CULong, void*, int, int, byte*, CULong> _verifyDataOnTimeEx;
+    private readonly delegate* unmanaged<byte*, CULong, CULong, byte*, byte*, CULong, void*, int, int, IitSignInfo*, CULong> _verifyDataOnTimeEx;
 
     /// <summary>
     /// EUCheckCertificateByOCSP.
@@ -154,7 +148,7 @@ internal sealed unsafe class IitLibrary
     /// <summary>
     /// EUFreeSignInfo.
     /// </summary>
-    private readonly delegate* unmanaged<byte*, void> _freeSignInfo;
+    private readonly delegate* unmanaged<IitSignInfo*, void> _freeSignInfo;
 
     /// <summary>
     /// EUGetErrorLangDesc.
@@ -216,9 +210,9 @@ internal sealed unsafe class IitLibrary
         _setOcspAccessInfoModeSettings = (delegate* unmanaged<int, CULong>)Export(handle, "EUSetOCSPAccessInfoModeSettings");
         _setOcspAccessInfoSettings = (delegate* unmanaged<byte*, byte*, byte*, CULong>)Export(handle, "EUSetOCSPAccessInfoSettings");
         _saveCertificates = (delegate* unmanaged<byte*, CULong, CULong>)Export(handle, "EUSaveCertificates");
-        _verifyDataOnTimeEx = (delegate* unmanaged<byte*, CULong, CULong, byte*, byte*, CULong, void*, int, int, byte*, CULong>)Export(handle, "EUVerifyDataOnTimeEx");
+        _verifyDataOnTimeEx = (delegate* unmanaged<byte*, CULong, CULong, byte*, byte*, CULong, void*, int, int, IitSignInfo*, CULong>)Export(handle, "EUVerifyDataOnTimeEx");
         _checkCertificateByOcsp = (delegate* unmanaged<byte*, CULong, CULong>)Export(handle, "EUCheckCertificateByOCSP");
-        _freeSignInfo = (delegate* unmanaged<byte*, void>)Export(handle, "EUFreeSignInfo");
+        _freeSignInfo = (delegate* unmanaged<IitSignInfo*, void>)Export(handle, "EUFreeSignInfo");
         _getErrorLangDesc = (delegate* unmanaged<CULong, CULong, byte*>)Export(handle, "EUGetErrorLangDesc");
         _ctxCreate = (delegate* unmanaged<void**, CULong>)Export(handle, "EUCtxCreate");
         _ctxFree = (delegate* unmanaged<void*, void>)Export(handle, "EUCtxFree");
@@ -383,39 +377,31 @@ internal sealed unsafe class IitLibrary
     public int Verify(byte[] document, byte[] signature, bool offline, bool noCrls, out (string Issuer, string Serial) signer)
     {
         signer = (string.Empty, string.Empty);
-        var info = (byte*)NativeMemory.AllocZeroed(SignInfoSize);
+        IitSignInfo info = default;
+        int error;
+        fixed (byte* data = document, sign = signature)
+        {
+            error = Code(_verifyDataOnTimeEx(data, new CULong((nuint)document.Length), new CULong(0), null, sign, new CULong((nuint)signature.Length), null, Bool(offline), Bool(noCrls), &info));
+        }
+
+        if (error != ErrorNone)
+        {
+            return error;
+        }
+
         try
         {
-            int error;
-            fixed (byte* data = document, sign = signature)
+            if (info.Filled != 0)
             {
-                error = Code(_verifyDataOnTimeEx(data, new CULong((nuint)document.Length), new CULong(0), null, sign, new CULong((nuint)signature.Length), null, Bool(offline), Bool(noCrls), info));
+                signer = (Read(info.Issuer), Read(info.Serial));
             }
-
-            if (error != ErrorNone)
-            {
-                return error;
-            }
-
-            try
-            {
-                // filled (BOOL), then the string pointers issuer, issuerCN, serial, … without padding.
-                if (*(int*)info != 0)
-                {
-                    signer = (Read(*(byte**)(info + 4)), Read(*(byte**)(info + 4 + (2 * sizeof(nint)))));
-                }
-            }
-            finally
-            {
-                _freeSignInfo(info);
-            }
-
-            return ErrorNone;
         }
         finally
         {
-            NativeMemory.Free(info);
+            _freeSignInfo(&info);
         }
+
+        return ErrorNone;
     }
 
     /// <summary>
