@@ -270,7 +270,7 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: var(--ds-space-4);
+    padding: 0 var(--ds-space-4);
     overscroll-behavior: contain;
 }
 
@@ -279,10 +279,13 @@
     outline-offset: -2px;
 }
 
+/* The first row of the list: the start of the conversation or the older messages loading. Rows of the virtual list are
+   measured, so none has a margin (a margin is outside what is measured): spacing is padding. */
 .topSentinel {
     display: grid;
     place-items: center;
     min-height: 1.5rem;
+    padding-top: var(--ds-space-4);
     color: var(--ds-color-text-subtle);
     font-size: var(--ds-fs-xs);
 }
@@ -301,11 +304,16 @@
     list-style: none;
 }
 
+/* The empty last row: the space under the newest message. */
+.listEnd {
+    block-size: var(--ds-space-4);
+}
+
 .day {
     display: flex;
     align-items: center;
     gap: var(--ds-space-3);
-    margin: var(--ds-space-4) 0 var(--ds-space-2);
+    padding: var(--ds-space-4) 0 var(--ds-space-2);
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-xs);
     font-weight: 700;
@@ -347,7 +355,7 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: var(--ds-space-2);
-    margin: var(--ds-space-2) 0;
+    padding: var(--ds-space-2) 0;
     color: var(--ds-color-text-muted);
     font-size: var(--ds-fs-sm);
     text-align: center;
@@ -362,13 +370,18 @@
     display: flex;
     align-items: flex-start;
     gap: var(--ds-space-2);
-    margin-top: var(--ds-space-3);
+    padding-top: var(--ds-space-3);
     padding-right: 15%;
+}
+
+/* Only a message that has just arrived fades in: a row of the virtual list is created again whenever it is scrolled
+   into view. */
+.message[data-fresh] {
     animation: var(--ds-anim-fade-up-fast);
 }
 
 .message[data-compact] {
-    margin-top: 0;
+    padding-top: 0;
 }
 
 .message[data-mine] {
