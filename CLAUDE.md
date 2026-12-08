@@ -83,7 +83,7 @@ before 2026-12-07 cannot be migrated: drop the master and every `<master>_org*` 
 
 Operator commands (the app with its usual settings does the work and stops; `docs/ORGANIZATION-DATABASES.md`):
 `dotnet run --project src/ODC.Web -c Lead -- migrate` | `backup CODE|--all` | `restore CODE FOLDER` |
-`rotate-passwords CODE|--all` | `trust-list [approve TAG]` (`Hosting/OperatorCommands`).
+`rotate-passwords CODE|--all` | `trust-list [approve TAG]` | `audit-archive FILE` (`Hosting/OperatorCommands`).
 
 **CI** (`.github/workflows/ci.yml`, on pushes to `develop`, pull requests and by hand): the server job builds in
 Release (locked restores), checks that both models match their migrations (`dotnet ef migrations
@@ -193,7 +193,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   permission everywhere and the platform-wide ones (`roles.manage`, `tickets.manage`) follow the person;
   anyone else is a **guest**: admitted there by a member (`Participation.Admitted`: a signer, a chat member) at most
   `documents.view`, `documents.sign`, `chats.use`, `news.view` (data rules decide what they see: the documents they
-  sign, the chats they are in), otherwise — a reader who reacted to or commented on its news, someone who lost their
+  sign, the chats they are in; in the chat picker only the people of their chats, or one person by the whole e-mail
+  address: `SearchChatPeople`), otherwise — a reader who reacted to or commented on its news, someone who lost their
   positions there — only `news.view` (`OrganizationPermissions.Visitor`: the news of the whole
   cabinet) plus the platform-wide ones. `OrganizationMiddleware.EnterAsync` decides it; `OrganizationScopes` uses it for
   work across organizations on behalf of a person, so the pipeline checks their permissions *there* (else `System`).
@@ -210,7 +211,13 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   other person keeps such a chat as history (`ChatMemberDto.HasLeft`, no new messages) until a member opens the
   conversation again, which admits the person like a new chat would. Their documents stay. A profile copy without a
   position is no member for the pickers and the signers' check: such a person is found and admitted only as anyone of
-  another organization.
+  another organization. The departure is recorded (`Member.LeftAt`, written with the `LeftOrganization` event in one
+  save of the organization's database) and the admissions of that organization end in the same save of the master's
+  memberships; a start or a resume announces departures before it ends the memberships it announced. A former member
+  let in again is a guest: they see only the routes a member put them on after they left (`DocumentSigner.AdmittedAt`
+  after `LeftAt`; `DocumentVisibility`), never what they authored or signed as a member — not to read, archive, delete,
+  take the signing turn of or sign. Archiving and deleting a document need `documents.create` (one's own) or
+  `documents.manage` (any), submitting and withdrawing `documents.create`: a guest holds neither.
 - **People of other organizations** (`ExternalParticipants`): `IsEligibleAsync` checks (an active account holding the
   permission in an organization of theirs) while a slice validates; `AdmitAsync` is called only once the change passed
   its rules, right before the save: a copy in this organization's `members` (no membership, copied in a scope of its
@@ -260,9 +267,14 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   the next start (`DatabaseInitializer.TryInitializeAsync`); the news index keeps the entries of an organization it could
   not read.
 - **Creating an organization** = creating a top-level unit (`CreateUnit` → `IOrganizationProvisioning`,
-  `OrganizationProvisioning`): the registry row (`Creating`, new secrets), the roles, the database, the migrations as
-  the owner, the root unit, then `Active`; a failure removes it all, so a database or roles of that name that already
-  exist on the server are refused (409) before anything is created. Renaming the root unit renames the organization; a
+  `OrganizationProvisioning`): the request only registers it — the registry row (`Creating`, `CreationStep` `Queued`,
+  new secrets, the root's type and sort order the administrator chose, who asked) — and answers 202 with
+  `/api/v1/organizations/{CODE}`; `OrganizationCreationService` (woken by `OrganizationCreationQueue`, else every 30 s,
+  and a start) finishes it in the background, one server per organization (an advisory lock): the roles, the database
+  (`Database`), the migrations as the owner (`Schema`), the root unit (`Structure`), then `Active`. A failure removes it
+  all and is audited in the platform's trail (`organizations.creation-failed`, by the person who asked), so a database
+  or roles of that name that already exist on the server are refused (409) before anything is registered. The
+  administrator's page asks again while it is being created. Seeding uses `CreateNowAsync` (the same steps at once). Renaming the root unit renames the organization; a
   unit never moves between organizations. The platform administrator suspends, resumes, deletes (a suspended one, the
   code typed again) and rotates the passwords on `/admin/organizations` (module Organizations, audited in the
   platform's trail). `/admin/organizations/{code}` (`GetOrganization`, addressed by the code) shows one in detail: the registry, the size of its
@@ -270,7 +282,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   database holds (read in a scope of that organization: counts, people with positions, the holders of `users.manage`,
   its audit trail merged with the platform's entries about it); a suspended one shows its people from their accounts. A
   start finishes an interrupted creation or deletion. `Organization` has an `xmin` row version (a concurrent change
-  answers 409 `concurrency`); only a suspended organization is deleted (a failed creation removes itself); a rotation of the
+  answers 409 `concurrency`); only a suspended organization is deleted (a failed creation removes itself), and before its
+  database is dropped its audit trail is exported (`AuditTrailArchive`: JSON lines encrypted with the platform's key in
+  `{PrivateRoot}/platform/audit-archives`, audited as `organizations.trail-exported`; operator command
+  `audit-archive FILE`); a rotation of the
   passwords has two phases (`PendingOwnerPassword`/`PendingAppPassword` stored, the roles changed, then made current;
   the start settles an interrupted one by trying which passwords sign in: `SettlePasswordChangeAsync`).
 - **PostgreSQL roles** (`OrganizationDatabaseAdmin`, with the administration account: `ConnectionStrings:Administration`,
@@ -401,7 +416,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 ### Identity tables and authentication
 
 - `MasterDbContext` is an `IdentityUserContext<User, Guid, …>` (users, logins, tokens; no Identity role store:
-  `ProtectedUserStore : UserOnlyStore`). `Role : IdentityRole` (`Name` = unique display name, `NormalizedName` via
+  `ProtectedUserStore : UserOnlyStore`). `Role : IdentityRole` (`Name` = unique display name — `ix_roles_normalized_name`
+  and `ix_roles_code` are unique indexes, a lost race answers 409 (`RoleRules.SaveAsync`) and a predefined role a release
+  brings takes a free name (`Role.FreeName`) —, `NormalizedName` via
   `Role.NormalizeName`; `Code` stays the stable key) and `RolePermission : IdentityRoleClaim` are mapped by
   `RoleConfiguration`, never through a `RoleManager`. Permission claim types are in `PermissionClaimTypes`
   (`odc:permission` granted, `odc:permission.denied`); query them through `ClaimType`/`ClaimValue` in LINQ. Positions
@@ -707,7 +724,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   An account that also works in another organization (a membership elsewhere) is changed as a whole (e-mail, name,
   status, password, authenticator) only by a platform administrator; an organization's administrator changes its
   positions there. Nobody manages an account that holds more anywhere than they do here; an active organization of
-  that account that does not answer refuses the change (503, `IAccountPermissions.GetCompleteUnionAsync`).
+  that account that does not answer refuses the change (503, `IAccountPermissions.GetCompleteUnionAsync`); the import
+  counts the same union for accounts that work elsewhere. The user card (`GetUser`) offers editing and the security
+  actions only where these commands allow them, and shows the tax number only to the person and to whoever may change
+  the account as a whole.
   Platform-wide permissions are handed out only by holders of `roles.manage`; the last platform
   administrator cannot lose the position; the code of an organization (its root unit) changes only with
   `administration.all` (`OrganizationBoundaryTests`).
