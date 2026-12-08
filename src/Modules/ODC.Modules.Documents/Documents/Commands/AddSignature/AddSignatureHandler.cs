@@ -66,19 +66,16 @@ internal sealed class AddSignatureHandler(
             .Include(static d => d.Signers)
             .Include(static d => d.Signatures)
             .FirstOrDefaultAsync(d => d.Id == command.DocumentId, cancellationToken);
-        if (document is null)
+
+        // Someone who cannot see the document learns nothing of it, not even that it exists: a signer who left the
+        // organization and came back as a guest no longer sees the route they were on as a member (review R7-N02).
+        if (document is null || !await desk.IsVisibleAsync(document.Id, cancellationToken))
         {
             return DocumentService.NotFound();
         }
 
         if (!document.IsAwaitingSignatureFrom(me))
         {
-            // Someone who cannot see the document learns nothing of it, not even that it exists.
-            if (!await desk.IsVisibleAsync(document.Id, cancellationToken))
-            {
-                return DocumentService.NotFound();
-            }
-
             return Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."));
         }
 

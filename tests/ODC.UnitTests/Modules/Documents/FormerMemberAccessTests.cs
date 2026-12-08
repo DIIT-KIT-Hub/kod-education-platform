@@ -1,5 +1,8 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Commands.AddSignature;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
+using ODC.Modules.Documents.Documents.Commands.SigningTurn;
 using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
@@ -10,6 +13,7 @@ using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Home.Queries.GetDashboard;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
 
@@ -84,6 +88,38 @@ public sealed class FormerMemberAccessTests(PostgresDatabase database) : Documen
         // A guest who never worked here sees every route a member put them on.
         var outsider = World.As(World.SignerA2, permissions: Guest, access: OrganizationAccess.Guest);
         Assert.Equal([before], (await outsider.SendAsync(new ListDocumentsQuery())).Ok().Items.Select(static d => d.Id));
+    }
+
+    [Fact]
+    public async Task A_former_signer_neither_takes_the_turn_nor_signs_a_route_of_their_membership()
+    {
+        // Review R7-N02: the route still names them and awaits their signature, but they left; the signing session and
+        // the signature answer as for a document that does not exist, not with the route's own errors.
+        var before = await CreateAsync(submit: true, signers: [World.SignerA]);
+        Leave(World.SignerA);
+        var guest = World.As(World.SignerA, permissions: Guest, access: OrganizationAccess.Guest);
+
+        Assert.Equal(ErrorType.NotFound, (await guest.SendAsync(new BeginSigningTurnCommand(before))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await guest.SendAsync(new EndSigningTurnCommand(before))).Failure());
+        var bytes = DocumentWorld.ScriptedSignatureVerifier.File([World.SignerA.Email!]);
+        var signed = await guest.SendAsync(new AddSignatureCommand(
+            before,
+            SignatureFormat.CAdES,
+            SignaturePackaging.Detached,
+            "B-LT",
+            KeyMediaType.File,
+            new FileUpload(new MemoryStream(bytes), "signature.p7s", "application/pkcs7-signature", bytes.Length),
+            null));
+        Assert.Equal(ErrorType.NotFound, signed.Failure());
+        var document = await GetAsync(World.AuthorA, before);
+        Assert.Empty(document.Signatures);
+        Assert.Null(World.Db.Set<Document>().AsNoTracking().Single(d => d.Id == before).SigningTurnUserId);
+
+        // A member put on a route after the departure signs it as before.
+        World.Clock.Now += TimeSpan.FromMinutes(1);
+        var after = await CreateAsync(submit: true, signers: [World.SignerA]);
+        Assert.True((await guest.SendAsync(new BeginSigningTurnCommand(after))).IsSuccess);
+        Assert.True((await guest.SendAsync(new EndSigningTurnCommand(after))).IsSuccess);
     }
 
     [Fact]
