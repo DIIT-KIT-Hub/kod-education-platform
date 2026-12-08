@@ -28,6 +28,7 @@ internal sealed class ListOrganizationsHandler(MasterDbContext db, OrganizationS
                 o.Name,
                 o.ShortName,
                 o.State,
+                o.CreationStep,
                 o.DatabaseName,
                 o.SchemaVersion,
                 schema.IsCurrent(o),

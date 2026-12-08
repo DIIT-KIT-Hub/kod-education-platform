@@ -84,6 +84,10 @@ public static class DependencyInjection
             services.AddScoped<IAcrossOrganizations, AcrossOrganizations>();
             services.AddScoped<OrganizationProvisioning>();
             services.AddScoped<IOrganizationProvisioning>(static provider => provider.GetRequiredService<OrganizationProvisioning>());
+            services.AddScoped<AuditTrailArchive>();
+            services.AddSingleton<OrganizationCreationQueue>();
+            services.AddSingleton<OrganizationCreationService>();
+            services.AddHostedService(static provider => provider.GetRequiredService<OrganizationCreationService>());
             services.AddSingleton<AuditableEntityInterceptor>();
             services.AddScoped<PendingAudit>();
             services.AddScoped<PendingAuditInterceptor>();

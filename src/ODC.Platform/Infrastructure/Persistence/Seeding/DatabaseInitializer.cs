@@ -45,7 +45,7 @@ namespace ODC.Platform.Infrastructure.Persistence.Seeding;
 public sealed partial class DatabaseInitializer(
     MasterDbContext db,
     IServiceScopeFactory scopeFactory,
-    IOrganizationProvisioning provisioning,
+    OrganizationProvisioning provisioning,
     OrganizationRegistry registry,
     OrganizationScopes scopes,
     OrganizationSchema schema,
@@ -409,7 +409,7 @@ public sealed partial class DatabaseInitializer(
     /// <returns>The organization.</returns>
     private async Task<Organization> CreateOrganizationAsync(string code, string name, string? shortName, Guid typeId, int sortOrder, CancellationToken cancellationToken)
     {
-        var created = await provisioning.CreateAsync(code, name, shortName, typeId, sortOrder, cancellationToken);
+        var created = await provisioning.CreateNowAsync(code, name, shortName, typeId, sortOrder, cancellationToken);
         if (!created.IsSuccess)
         {
             throw new InvalidOperationException($"Cannot create the organization {code}: {created.Error.Message}");
@@ -496,9 +496,16 @@ public sealed partial class DatabaseInitializer(
                 await lifecycle.RemoveAsync(organization, cancellationToken);
                 return;
             case OrganizationState.Creating:
+                // Finished as the background work does it, in a scope of its own and under the lock of that
+                // organization (another server's background work may hold it), with the administrator's choice of the
+                // root unit (review I8.1); a failure removes what it created.
                 LogCreationFinished(logger, organization.Code);
-                await lifecycle.CompleteCreationAsync(organization, typeId, order, cancellationToken);
-                break;
+                await using (var creation = scopeFactory.CreateAsyncScope())
+                {
+                    await creation.ServiceProvider.GetRequiredService<OrganizationProvisioning>().FinishCreationAsync(id, cancellationToken);
+                }
+
+                return;
             default:
                 // A rotation of the passwords that was interrupted, then the roles and the privileges (a suspended
                 // database stays locked). A missing database is not created again empty: the organization stays
@@ -558,8 +565,9 @@ public sealed partial class DatabaseInitializer(
             // needs it.
             if (!await target.OrganizationUnits.AnyAsync(u => u.Id == id, cancellationToken))
             {
-                var root = OrganizationUnit.Root(id, organization.Code, organization.Name, typeId);
-                root.Update(organization.Code, organization.Name, organization.ShortName, typeId, order);
+                var rootType = organization.RootTypeId ?? typeId;
+                var root = OrganizationUnit.Root(id, organization.Code, organization.Name, rootType);
+                root.Update(organization.Code, organization.Name, organization.ShortName, rootType, organization.RootTypeId is null ? order : organization.RootSortOrder);
                 target.OrganizationUnits.Add(root);
                 await target.SaveChangesAsync(cancellationToken);
                 LogRootRestored(logger, organization.Code);

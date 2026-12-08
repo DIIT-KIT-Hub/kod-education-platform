@@ -11,6 +11,8 @@ namespace ODC.Modules.Organizations.Organizations.Queries.GetOrganization;
 /// <param name="Name">The name.</param>
 /// <param name="ShortName">The abbreviation.</param>
 /// <param name="State">The state.</param>
+/// <param name="CreationStep">How far its creation has come while it is being created (the page asks again until it
+/// is active, or gone when the creation failed).</param>
 /// <param name="CreatedAt">When it was created.</param>
 /// <param name="UpdatedAt">When the registry entry last changed (a rename, a suspension, new passwords).</param>
 /// <param name="Storage">Its database and files.</param>
@@ -27,6 +29,7 @@ public sealed record OrganizationDetailsDto(
     string Name,
     string? ShortName,
     OrganizationState State,
+    OrganizationCreationStep? CreationStep,
     DateTimeOffset CreatedAt,
     DateTimeOffset? UpdatedAt,
     OrganizationStorageDto Storage,

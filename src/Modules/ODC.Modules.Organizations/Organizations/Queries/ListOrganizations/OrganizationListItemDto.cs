@@ -10,6 +10,7 @@ namespace ODC.Modules.Organizations.Organizations.Queries.ListOrganizations;
 /// <param name="Name">The name.</param>
 /// <param name="ShortName">The abbreviation.</param>
 /// <param name="State">The state.</param>
+/// <param name="CreationStep">How far its creation has come while it is being created.</param>
 /// <param name="DatabaseName">The name of its database.</param>
 /// <param name="SchemaVersion">The last migration of its database.</param>
 /// <param name="IsCurrent">Whether its database has the latest schema (otherwise it answers no requests).</param>
@@ -23,6 +24,7 @@ public sealed record OrganizationListItemDto(
     string Name,
     string? ShortName,
     OrganizationState State,
+    OrganizationCreationStep? CreationStep,
     string DatabaseName,
     string? SchemaVersion,
     bool IsCurrent,

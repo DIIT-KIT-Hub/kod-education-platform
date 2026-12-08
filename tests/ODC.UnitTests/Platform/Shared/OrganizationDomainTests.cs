@@ -1,3 +1,4 @@
+using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.SharedKernel.Domain;
 
@@ -53,6 +54,38 @@ public sealed class OrganizationDomainTests
         Assert.Equal(OrganizationState.Deleting, organization.State);
         Assert.Equal("Організацію вже видаляють.", Assert.Throws<DomainException>(organization.Activate).Message);
         Assert.Throws<DomainException>(organization.BeginDeletion);
+    }
+
+    [Fact]
+    public void A_creation_keeps_the_choice_of_the_root_unit_and_records_its_steps()
+    {
+        // Reviews I8.1 and I7.7: the choice is kept from the registration, the steps show the progress.
+        var organization = new Organization(Guid.CreateVersion7(), "ORG", "Організація", "odc_org_org");
+        Assert.Throws<InvalidOperationException>(() => organization.Advance(OrganizationCreationStep.Database));
+        var type = Guid.CreateVersion7();
+        var requester = Guid.CreateVersion7();
+
+        organization.BeginCreation("owner", "app", "files", type, 42, requester);
+        Assert.Equal((type, 42, requester, (OrganizationCreationStep?)OrganizationCreationStep.Queued), (organization.RootTypeId, organization.RootSortOrder, organization.RequestedBy, organization.CreationStep));
+        organization.Advance(OrganizationCreationStep.Schema);
+        Assert.Equal(OrganizationCreationStep.Schema, organization.CreationStep);
+
+        organization.Activate();
+        Assert.Null(organization.CreationStep);
+        Assert.Throws<InvalidOperationException>(() => organization.Advance(OrganizationCreationStep.Structure));
+    }
+
+    [Fact]
+    public async Task Signals_of_new_organizations_wake_the_background_work_once()
+    {
+        using var queue = new OrganizationCreationQueue();
+        Assert.False(await queue.WaitAsync(TimeSpan.FromMilliseconds(10), TestContext.Current.CancellationToken));
+
+        queue.Signal();
+        queue.Signal();
+
+        Assert.True(await queue.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+        Assert.False(await queue.WaitAsync(TimeSpan.FromMilliseconds(10), TestContext.Current.CancellationToken));
     }
 
     [Fact]

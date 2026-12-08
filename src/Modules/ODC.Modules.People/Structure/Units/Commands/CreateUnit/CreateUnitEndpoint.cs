@@ -17,15 +17,29 @@ internal sealed class CreateUnitEndpoint : IEndpoint
     public void Map(IEndpointRouteBuilder api) => api.MapUnits().MapPost(string.Empty, HandleAsync).RequirePermission(Permissions.Structure.Manage);
 
     /// <summary>
-    /// Creates a unit.
+    /// Creates a unit. A unit at the top level is a new organization: it is registered and created in the background,
+    /// so the answer is 202 with the address of the organization, whose state and step show the progress.
     /// </summary>
     /// <param name="unit">The unit.</param>
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>201 with the new identifier.</returns>
-    private static async Task<Results<Created<CreatedIdDto>, ProblemHttpResult>> HandleAsync(
+    /// <returns>201 with the new identifier, or 202 for a new organization.</returns>
+    private static async Task<Results<Created<CreatedIdDto>, Accepted<CreatedIdDto>, ProblemHttpResult>> HandleAsync(
         UnitFormDto unit,
         IRequestHandler<CreateUnitCommand, Result<Guid>> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new CreateUnitCommand(unit), cancellationToken)).ToCreated(static id => $"{ApiEndpoints.Base}/organization-units/{id}");
+    {
+        var result = await handler.HandleAsync(new CreateUnitCommand(unit), cancellationToken);
+        if (!result.IsSuccess)
+        {
+            return result.Error.ToProblem();
+        }
+
+        if (unit.ParentId is null)
+        {
+            return TypedResults.Accepted($"{ApiEndpoints.Base}/organizations/{unit.Code.Trim().ToUpperInvariant()}", new CreatedIdDto(result.Value));
+        }
+
+        return TypedResults.Created($"{ApiEndpoints.Base}/organization-units/{result.Value}", new CreatedIdDto(result.Value));
+    }
 }
