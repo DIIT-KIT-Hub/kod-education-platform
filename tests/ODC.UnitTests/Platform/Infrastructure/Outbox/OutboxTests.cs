@@ -379,6 +379,21 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
     }
 
     [Fact]
+    public async Task A_message_added_to_a_save_directly_tells_the_dispatcher_too()
+    {
+        database.Reset();
+        await using var scope = Provider.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var message = IntegrationEvents.ToMessage(new LeftOrganization(Guid.NewGuid()), _time.GetUtcNow() - OutboxMessage.Grace);
+        master.Add(message);
+        await master.SaveChangesAsync(Token);
+
+        // Due at once: the next visit takes it, no sweep needed.
+        Assert.Equal(message.NextAttemptAt, Schedule.ExpectedAt(OutboxSchedule.Master));
+        Assert.Equal(1, (await RoundAsync(sweep: false)).Processed);
+    }
+
+    [Fact]
     public async Task A_reaction_that_wipes_its_unit_of_work_and_keeps_failing_is_counted_paused_and_given_up_while_newer_messages_go_through()
     {
         database.Reset();
