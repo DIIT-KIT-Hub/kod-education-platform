@@ -25,7 +25,9 @@ public static class ModelRules
     public static void ApplyConfigurations(ModelBuilder builder, IReadOnlySet<Type> entities)
     {
         builder.HasPostgresExtension("citext");
-        foreach (var assembly in ModuleCatalog.Assemblies)
+
+        // Only the assemblies holding a configuration of this database: EF Core warns about every scan that applies none.
+        foreach (var assembly in ModuleCatalog.Assemblies.Where(a => a.GetTypes().Any(t => Applies(t, entities))))
         {
             builder.ApplyConfigurationsFromAssembly(assembly, type => DataPlacement.Configures(type, entities));
         }
@@ -119,4 +121,14 @@ public static class ModelRules
             verifySucceeded: null,
             cancellationToken);
     }
+
+    /// <summary>
+    /// Whether a type is a configuration EF Core would apply to a database: a concrete class that configures only its
+    /// entities.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <param name="entities">The entities of the database.</param>
+    /// <returns>Whether it is.</returns>
+    private static bool Applies(Type type, IReadOnlySet<Type> entities)
+        => type is { IsClass: true, IsAbstract: false, IsGenericTypeDefinition: false } && DataPlacement.Configures(type, entities);
 }

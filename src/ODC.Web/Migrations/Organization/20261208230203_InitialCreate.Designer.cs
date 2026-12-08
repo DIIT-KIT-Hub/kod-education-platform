@@ -13,8 +13,8 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 namespace ODC.Web.Migrations.Organization;
 
 [DbContext(typeof(OrganizationDbContext))]
-[Migration("20261207231159_FormerMembers")]
-partial class _20261207231159_FormerMembers
+[Migration("20261208230203_InitialCreate")]
+partial class _20261208230203_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -793,7 +793,7 @@ partial class _20261207231159_FormerMembers
                     .ValueGeneratedOnAdd()
                     .HasMaxLength(8)
                     .HasColumnType("character varying(8)")
-                    .HasDefaultValue("B-LT")
+                    .HasDefaultValue("XL-CSK")
                     .HasColumnName("signature_level");
 
                 b.Property<string>("SignaturePackaging")
@@ -1124,6 +1124,10 @@ partial class _20261207231159_FormerMembers
                     .HasColumnType("character varying(32)")
                     .HasColumnName("packaging");
 
+                b.Property<DateTimeOffset?>("RemoveAfter")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("remove_after");
+
                 b.Property<DateTimeOffset?>("SignedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("signed_at");
@@ -1219,6 +1223,10 @@ partial class _20261207231159_FormerMembers
                 b.HasKey("Id")
                     .HasName("pk_signed_files");
 
+                b.HasIndex("RemoveAfter")
+                    .HasDatabaseName("ix_signed_files_remove_after")
+                    .HasFilter("remove_after IS NOT NULL");
+
                 b.HasIndex("OwnerId", "CreatedAt")
                     .HasDatabaseName("ix_signed_files_owner_id_created_at");
 
@@ -1278,6 +1286,36 @@ partial class _20261207231159_FormerMembers
                 b.ToTable("signed_file_originals");
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.Signing.Domain.SignedFileReservation", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id");
+
+                b.Property<long>("Size")
+                    .HasColumnType("bigint")
+                    .HasColumnName("size");
+
+                b.HasKey("Id")
+                    .HasName("pk_signed_file_reservations");
+
+                b.HasIndex("ExpiresAt")
+                    .HasDatabaseName("ix_signed_file_reservations_expires_at");
+
+                b.HasIndex("OwnerId")
+                    .HasDatabaseName("ix_signed_file_reservations_owner_id");
+
+                b.ToTable("signed_file_reservations");
+            });
+
         modelBuilder.Entity("ODC.Modules.Notifications.Notifications.Domain.Notification", b =>
             {
                 b.Property<Guid>("Id")
@@ -1318,6 +1356,7 @@ partial class _20261207231159_FormerMembers
                     .HasColumnName("link");
 
                 b.Property<Guid?>("OriginId")
+                    .IsConcurrencyToken()
                     .HasColumnType("uuid")
                     .HasColumnName("origin_id");
 
@@ -1346,10 +1385,6 @@ partial class _20261207231159_FormerMembers
                 b.HasIndex("ActorId")
                     .HasDatabaseName("ix_notifications_actor_id");
 
-                b.HasIndex("OriginId")
-                    .HasDatabaseName("ix_notifications_origin_id")
-                    .HasFilter("origin_id IS NOT NULL");
-
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_notifications_user_id_unread")
                     .HasFilter("read_at IS NULL");
@@ -1359,6 +1394,11 @@ partial class _20261207231159_FormerMembers
 
                 b.HasIndex("UserId", "EntityId")
                     .HasDatabaseName("ix_notifications_user_id_entity_id");
+
+                b.HasIndex("OriginId", "UserId", "Kind")
+                    .IsUnique()
+                    .HasDatabaseName("ix_notifications_origin_id_user_id_kind")
+                    .HasFilter("origin_id IS NOT NULL");
 
                 b.ToTable("notifications");
             });
@@ -1431,6 +1471,10 @@ partial class _20261207231159_FormerMembers
 
                 b.HasKey("Id")
                     .HasName("pk_outbox_messages");
+
+                b.HasIndex("DeadAt")
+                    .HasDatabaseName("ix_outbox_messages_dead_at")
+                    .HasFilter("dead_at IS NOT NULL");
 
                 b.HasIndex("NextAttemptAt")
                     .HasDatabaseName("ix_outbox_messages_next_attempt_at")
@@ -1994,6 +2038,16 @@ partial class _20261207231159_FormerMembers
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_signed_file_originals_signed_files_signed_file_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Signing.Domain.SignedFileReservation", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_signed_file_reservations_members_owner_id");
             });
 
         modelBuilder.Entity("ODC.Modules.Notifications.Notifications.Domain.Notification", b =>

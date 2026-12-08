@@ -12,8 +12,8 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 namespace ODC.Web.Migrations.Master;
 
 [DbContext(typeof(MasterDbContext))]
-[Migration("20261208100437_SignInGuardsAndActivationCeiling")]
-partial class _20261208100437_SignInGuardsAndActivationCeiling
+[Migration("20261208230143_InitialCreate")]
+partial class _20261208230143_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1280,6 +1280,10 @@ partial class _20261208100437_SignInGuardsAndActivationCeiling
 
                 b.HasIndex("PhotoId")
                     .HasDatabaseName("ix_users_photo_id");
+
+                b.HasIndex("TaxNumber")
+                    .IsUnique()
+                    .HasDatabaseName("ix_users_tax_number");
 
                 b.HasIndex("LastName", "FirstName")
                     .HasDatabaseName("ix_users_last_name_first_name");

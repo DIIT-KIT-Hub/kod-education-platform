@@ -1,12 +1,17 @@
 using System;
 using Microsoft.EntityFrameworkCore.Migrations;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
 
 #nullable disable
 
 namespace ODC.Web.Migrations.Organization;
 
-/// <inheritdoc />
-public partial class _20261207154057_InitialCreate : Migration
+/// <summary>
+/// An organization's database: its structure and members, documents with their signatures, news, chats, notifications,
+/// the outbox and its audit trail, append-only by a trigger also for the database's owner
+/// (<see cref="AuditArchives.AppendOnlySql"/>), except for the rows an archiving entry of the same transaction covers.
+/// </summary>
+public partial class _20261208230203_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -83,7 +88,8 @@ public partial class _20261207154057_InitialCreate : Migration
                 photo_id = table.Column<Guid>(type: "uuid", nullable: true),
                 is_active = table.Column<bool>(type: "boolean", nullable: false),
                 awaits_activation = table.Column<bool>(type: "boolean", nullable: false),
-                last_sign_in_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+                last_sign_in_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                left_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
             },
             constraints: table =>
             {
@@ -263,6 +269,26 @@ public partial class _20261207154057_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "signed_file_reservations",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                owner_id = table.Column<Guid>(type: "uuid", nullable: false),
+                size = table.Column<long>(type: "bigint", nullable: false),
+                expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_signed_file_reservations", x => x.id);
+                table.ForeignKey(
+                    name: "fk_signed_file_reservations_members_owner_id",
+                    column: x => x.owner_id,
+                    principalTable: "members",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
             name: "signed_files",
             columns: table => new
             {
@@ -278,6 +304,7 @@ public partial class _20261207154057_InitialCreate : Migration
                 unverified = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
                 total_size = table.Column<long>(type: "bigint", nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                remove_after = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 cert_issuer = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
                 cert_serial = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: true),
                 cert_subject = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
@@ -313,6 +340,9 @@ public partial class _20261207154057_InitialCreate : Migration
                 kind = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
                 status = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
                 signing_mode = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                signature_format = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                signature_packaging = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                signature_level = table.Column<string>(type: "character varying(8)", maxLength: 8, nullable: false, defaultValue: "XL-CSK"),
                 author_id = table.Column<Guid>(type: "uuid", nullable: false),
                 organization_unit_id = table.Column<Guid>(type: "uuid", nullable: false),
                 submitted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -622,6 +652,7 @@ public partial class _20261207154057_InitialCreate : Migration
                 document_id = table.Column<Guid>(type: "uuid", nullable: false),
                 user_id = table.Column<Guid>(type: "uuid", nullable: false),
                 order = table.Column<int>(type: "integer", nullable: false),
+                admitted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 status = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
                 decided_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 comment = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true)
@@ -959,9 +990,10 @@ public partial class _20261207154057_InitialCreate : Migration
             column: "actor_id");
 
         migrationBuilder.CreateIndex(
-            name: "ix_notifications_origin_id",
+            name: "ix_notifications_origin_id_user_id_kind",
             table: "notifications",
-            column: "origin_id",
+            columns: new[] { "origin_id", "user_id", "kind" },
+            unique: true,
             filter: "origin_id IS NOT NULL");
 
         migrationBuilder.CreateIndex(
@@ -997,6 +1029,12 @@ public partial class _20261207154057_InitialCreate : Migration
             column: "type_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_outbox_messages_dead_at",
+            table: "outbox_messages",
+            column: "dead_at",
+            filter: "dead_at IS NOT NULL");
+
+        migrationBuilder.CreateIndex(
             name: "ix_outbox_messages_next_attempt_at",
             table: "outbox_messages",
             column: "next_attempt_at",
@@ -1019,9 +1057,25 @@ public partial class _20261207154057_InitialCreate : Migration
             column: "signed_file_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_signed_file_reservations_expires_at",
+            table: "signed_file_reservations",
+            column: "expires_at");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_signed_file_reservations_owner_id",
+            table: "signed_file_reservations",
+            column: "owner_id");
+
+        migrationBuilder.CreateIndex(
             name: "ix_signed_files_owner_id_created_at",
             table: "signed_files",
             columns: new[] { "owner_id", "created_at" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_signed_files_remove_after",
+            table: "signed_files",
+            column: "remove_after",
+            filter: "remove_after IS NOT NULL");
 
         migrationBuilder.CreateIndex(
             name: "ix_staff_positions_organization_unit_id",
@@ -1038,11 +1092,22 @@ public partial class _20261207154057_InitialCreate : Migration
             table: "staff_positions",
             columns: new[] { "user_id", "organization_unit_id", "role_id" },
             unique: true);
+
+        // The audit trail is only added to: no update, no truncation, and a deletion only of the rows older than an
+        // archiving entry the same transaction wrote (the operator's audit-archive).
+        migrationBuilder.Sql(AuditArchives.AppendOnlySql);
     }
 
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.Sql(
+            """
+            DROP TRIGGER IF EXISTS audit_entries_no_truncate ON audit_entries;
+            DROP TRIGGER IF EXISTS audit_entries_append_only ON audit_entries;
+            DROP FUNCTION IF EXISTS audit_entries_append_only();
+            """);
+
         migrationBuilder.DropTable(
             name: "annulled_signatures");
 
@@ -1087,6 +1152,9 @@ public partial class _20261207154057_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "signed_file_originals");
+
+        migrationBuilder.DropTable(
+            name: "signed_file_reservations");
 
         migrationBuilder.DropTable(
             name: "staff_positions");

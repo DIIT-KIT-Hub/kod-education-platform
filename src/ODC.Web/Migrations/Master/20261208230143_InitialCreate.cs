@@ -1,13 +1,18 @@
 using System;
 using Microsoft.EntityFrameworkCore.Migrations;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
 namespace ODC.Web.Migrations.Master;
 
-/// <inheritdoc />
-public partial class _20261207154052_InitialCreate : Migration
+/// <summary>
+/// The master database: accounts and their sign-in state, the registry of organizations with memberships and
+/// participations, the shared catalogs, images, requests to the support, the e-mail queue, the outbox and the platform's
+/// audit trail, append-only by a trigger (<see cref="AuditArchives.AppendOnlySql"/>).
+/// </summary>
+public partial class _20261208230143_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -116,6 +121,10 @@ public partial class _20261207154052_InitialCreate : Migration
                 pending_owner_password = table.Column<string>(type: "character varying(1024)", maxLength: 1024, nullable: true),
                 pending_app_password = table.Column<string>(type: "character varying(1024)", maxLength: 1024, nullable: true),
                 file_key = table.Column<string>(type: "character varying(1024)", maxLength: 1024, nullable: true),
+                root_type_id = table.Column<Guid>(type: "uuid", nullable: true),
+                root_sort_order = table.Column<int>(type: "integer", nullable: false),
+                creation_step = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
+                requested_by = table.Column<Guid>(type: "uuid", nullable: true),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false)
@@ -178,6 +187,34 @@ public partial class _20261207154052_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "sign_in_guards",
+            columns: table => new
+            {
+                key = table.Column<string>(type: "character(64)", fixedLength: true, maxLength: 64, nullable: false),
+                failures = table.Column<int>(type: "integer", nullable: false),
+                window_ends_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                locked_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_sign_in_guards", x => x.key);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "two_factor_redemptions",
+            columns: table => new
+            {
+                token_id = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                held_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                redeemed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_two_factor_redemptions", x => x.token_id);
+            });
+
+        migrationBuilder.CreateTable(
             name: "unit_types",
             columns: table => new
             {
@@ -210,6 +247,7 @@ public partial class _20261207154052_InitialCreate : Migration
                 photo_id = table.Column<Guid>(type: "uuid", nullable: true),
                 activation_failures = table.Column<int>(type: "integer", nullable: false),
                 activation_paused_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                activation_blocked = table.Column<bool>(type: "boolean", nullable: false),
                 tax_number = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: true),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -289,6 +327,7 @@ public partial class _20261207154052_InitialCreate : Migration
                 protected_code = table.Column<byte[]>(type: "bytea", maxLength: 512, nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                for_other_browser = table.Column<bool>(type: "boolean", nullable: false),
                 failed_attempts = table.Column<int>(type: "integer", nullable: false),
                 verified_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 verified_browser = table.Column<string>(type: "character(64)", fixedLength: true, maxLength: 64, nullable: true),
@@ -611,6 +650,12 @@ public partial class _20261207154052_InitialCreate : Migration
             unique: true);
 
         migrationBuilder.CreateIndex(
+            name: "ix_outbox_messages_dead_at",
+            table: "outbox_messages",
+            column: "dead_at",
+            filter: "dead_at IS NOT NULL");
+
+        migrationBuilder.CreateIndex(
             name: "ix_outbox_messages_next_attempt_at",
             table: "outbox_messages",
             column: "next_attempt_at",
@@ -651,7 +696,13 @@ public partial class _20261207154052_InitialCreate : Migration
         migrationBuilder.CreateIndex(
             name: "ix_roles_normalized_name",
             table: "roles",
-            column: "normalized_name");
+            column: "normalized_name",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_sign_in_guards_window_ends_at",
+            table: "sign_in_guards",
+            column: "window_ends_at");
 
         migrationBuilder.CreateIndex(
             name: "ix_ticket_attachments_message_id",
@@ -693,6 +744,11 @@ public partial class _20261207154052_InitialCreate : Migration
             name: "ix_tickets_status_last_activity_at",
             table: "tickets",
             columns: new[] { "status", "last_activity_at" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_two_factor_redemptions_expires_at",
+            table: "two_factor_redemptions",
+            column: "expires_at");
 
         migrationBuilder.CreateIndex(
             name: "ix_unit_types_code",
@@ -737,21 +793,15 @@ public partial class _20261207154052_InitialCreate : Migration
             table: "users",
             column: "photo_id");
 
-        // The platform's audit trail is append-only (review M16): a trigger refuses every update, deletion and truncation
-        // of audit_entries in the master database, whose account serves the requests (the organizations' trails are kept
-        // so by the privileges of their application roles). Only the owner of the table can take the trigger away again.
-        migrationBuilder.Sql(
-            """
-            CREATE FUNCTION audit_entries_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
-            BEGIN
-                RAISE EXCEPTION 'audit_entries is append-only' USING ERRCODE = 'insufficient_privilege';
-            END
-            $$;
-            CREATE TRIGGER audit_entries_append_only BEFORE UPDATE OR DELETE ON audit_entries
-                FOR EACH ROW EXECUTE FUNCTION audit_entries_append_only();
-            CREATE TRIGGER audit_entries_no_truncate BEFORE TRUNCATE ON audit_entries
-                FOR EACH STATEMENT EXECUTE FUNCTION audit_entries_append_only();
-            """);
+        migrationBuilder.CreateIndex(
+            name: "ix_users_tax_number",
+            table: "users",
+            column: "tax_number",
+            unique: true);
+
+        // The audit trail is only added to: no update, no truncation, and a deletion only of the rows older than an
+        // archiving entry the same transaction wrote (the operator's audit-archive).
+        migrationBuilder.Sql(AuditArchives.AppendOnlySql);
     }
 
     /// <inheritdoc />
@@ -759,9 +809,9 @@ public partial class _20261207154052_InitialCreate : Migration
     {
         migrationBuilder.Sql(
             """
-            DROP TRIGGER audit_entries_no_truncate ON audit_entries;
-            DROP TRIGGER audit_entries_append_only ON audit_entries;
-            DROP FUNCTION audit_entries_append_only();
+            DROP TRIGGER IF EXISTS audit_entries_no_truncate ON audit_entries;
+            DROP TRIGGER IF EXISTS audit_entries_append_only ON audit_entries;
+            DROP FUNCTION IF EXISTS audit_entries_append_only();
             """);
 
         migrationBuilder.DropTable(
@@ -801,7 +851,13 @@ public partial class _20261207154052_InitialCreate : Migration
             name: "role_claims");
 
         migrationBuilder.DropTable(
+            name: "sign_in_guards");
+
+        migrationBuilder.DropTable(
             name: "ticket_attachments");
+
+        migrationBuilder.DropTable(
+            name: "two_factor_redemptions");
 
         migrationBuilder.DropTable(
             name: "unit_types");
