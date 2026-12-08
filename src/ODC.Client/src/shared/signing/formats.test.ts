@@ -1,10 +1,185 @@
 import { describe, expect, it } from "vitest";
-import { availableFormats, effectivePackaging, signatureFileName } from "./formats";
+import {
+    algorithms,
+    asLevel,
+    availableFormats,
+    breaksChain,
+    defaultLevel,
+    effectivePackaging,
+    formats,
+    levelName,
+    levels,
+    levelsOf,
+    packagings,
+    preferredFormat,
+    routeFormats,
+    signatureFileName,
+    signatureKind,
+    signatureName,
+} from "./formats";
+
+/**
+ * The Ukrainian source of a descriptor (the catalog keys are the texts themselves).
+ * @param descriptor The descriptor.
+ * @param descriptor.message Its source text.
+ * @returns The text.
+ */
+const source = (descriptor: { readonly message?: string | undefined }) => descriptor.message;
+
+describe("Дія's options", () => {
+    it("offers the formats in Дія's order with its descriptions, ASiC-E recommended", () => {
+        expect(formats.map((format) => format.id)).toEqual(["XAdES", "PAdES", "CAdES", "AsicE", "AsicS"]);
+        expect(formats.map((format) => source(format.label))).toEqual([
+            "XAdES. Дані та підпис зберігаються в XML файлі (*.xml)",
+            "PAdES. Дані та підпис зберігаються в PDF файлі (*.pdf)",
+            "CAdES. Дані та підпис зберігаються в CMS файлі (*.p7s)",
+            "ASIC-E. Дані та підпис зберігаються в архіві (розширений формат)",
+            "ASIC-S. Дані та підпис зберігаються в архіві (простий формат)",
+        ]);
+        expect(formats.filter((format) => format.recommended).map((format) => format.id)).toEqual(["AsicE"]);
+    });
+
+    it("offers the algorithms and the types of signature with Дія's names", () => {
+        expect(algorithms.map((item) => [item.id, source(item.title)])).toEqual([
+            ["DSTU7564", "ДСТУ 4145 з ДСТУ 7564"],
+            ["GOST34311", "ДСТУ 4145 з ГОСТ 34.311"],
+        ]);
+        expect(packagings.map((item) => [item.id, source(item.title)])).toEqual([
+            ["Detached", "Підпис та дані в окремих файлах (detached)"],
+            ["Enveloped", "Підпис та дані в одному файлі (enveloped)"],
+        ]);
+    });
+
+    it("offers exactly Дія's levels of each kind in its order", () => {
+        expect(levels.CAdES.map((item) => [item.id, source(item.title)])).toEqual([
+            ["XL-CSK", "CAdES-X Long – Довгостроковий з повними даними ЦСК для перевірки"],
+            ["XL", "CAdES-X Long – Довгостроковий з повними даними для перевірки"],
+            ["C", "CAdES-C – додається посилання на повні дані для перевірки"],
+            ["T", "CAdES-T – додається час підписання файлу КЕП"],
+            ["BES", "CAdES-BES – базова перевірка достовірності і цілісності даних"],
+        ]);
+        expect(levels.XAdES.map((item) => [item.id, source(item.title)])).toEqual([
+            ["B-LTA", "XAdES-B-LTA – е-підпис для тривалого (архівного) зберігання"],
+            ["B-LT", "XAdES-B-LT – додаються повні дані для перевірки"],
+            ["B-T", "XAdES-B-T – додається час підписання файлу КЕП"],
+            ["B-B", "XAdES-B-B – базова перевірка достовірності і цілісності даних"],
+        ]);
+        expect(levels.PAdES.map((item) => [item.id, source(item.title)])).toEqual([
+            ["B-LTA", "PAdES-B-LTA – е-підпис для тривалого (архівного) зберігання"],
+            ["B-LT", "PAdES-B-LT – додаються повні дані для перевірки"],
+            ["B-T", "PAdES-B-T – додається час підписання файлу КЕП"],
+            ["B-B", "PAdES-B-B – базова перевірка достовірності і цілісності даних"],
+        ]);
+    });
+
+    it.each([
+        ["CAdES", null, ["XL-CSK", "XL", "C", "T", "BES"]],
+        ["XAdES", null, ["B-LTA", "B-LT", "B-T", "B-B"]],
+        ["PAdES", null, ["B-LTA", "B-LT", "B-T", "B-B"]],
+        ["AsicE", "B-LT", ["B-LTA", "B-LT", "B-T", "B-B"]],
+        ["AsicE", "T", ["XL-CSK", "XL", "C", "T", "BES"]],
+        ["AsicS", "XL-CSK", ["XL-CSK", "XL", "C", "T", "BES"]],
+        ["AsicS", "B-B", ["B-LTA", "B-LT", "B-T", "B-B"]],
+    ] as const)("%s with %s offers the levels %j", (format, level, expected) => {
+        expect(levelsOf(format, level).map((item) => item.id)).toEqual(expected);
+    });
+
+    it("takes the kind of signature inside ASiC from the level", () => {
+        expect(signatureKind("AsicS", "XL-CSK")).toBe("CAdES");
+        expect(signatureKind("AsicE", "B-LTA")).toBe("XAdES");
+        expect(signatureKind("PAdES", "B-LT")).toBe("PAdES");
+        expect(signatureKind("CAdES", "B-LT")).toBe("CAdES");
+    });
+});
+
+describe("levels", () => {
+    it.each([
+        ["CAdES", "XL-CSK"],
+        ["AsicS", "XL-CSK"],
+        ["XAdES", "B-LT"],
+        ["PAdES", "B-LT"],
+        ["AsicE", "B-LT"],
+    ] as const)("%s defaults to %s", (format, expected) => {
+        expect(defaultLevel(format)).toBe(expected);
+        expect(asLevel(format, null)).toBe(expected);
+    });
+
+    it("keeps a level that fits the format and falls back to the format's default otherwise", () => {
+        expect(asLevel("CAdES", "T")).toBe("T");
+        expect(asLevel("CAdES", "B-LT")).toBe("XL-CSK");
+        expect(asLevel("PAdES", "XL")).toBe("B-LT");
+        expect(asLevel("PAdES", "B-LTA")).toBe("B-LTA");
+        expect(asLevel("AsicE", "BES")).toBe("BES");
+        expect(asLevel("AsicS", "B-T")).toBe("B-T");
+        expect(asLevel("AsicE", "constructor")).toBe("B-LT");
+    });
+
+    it("names the levels briefly", () => {
+        expect(levelName("CAdES", "XL-CSK")).toBe("CAdES-X Long (повні дані ЦСК)");
+        expect(levelName("CAdES", "XL")).toBe("CAdES-X Long");
+        expect(levelName("CAdES", "C")).toBe("CAdES-C");
+        expect(levelName("AsicS", "T")).toBe("CAdES-T");
+        expect(levelName("CAdES", "BES")).toBe("CAdES-BES");
+        expect(levelName("XAdES", "B-LT")).toBe("XAdES-B-LT");
+        expect(levelName("AsicE", "B-B")).toBe("XAdES-B-B");
+        expect(levelName("PAdES", "B-LTA")).toBe("PAdES-B-LTA");
+        expect(levelName("CAdES", "B-LT")).toBe("B-LT");
+        expect(levelName("PAdES", "X")).toBe("X");
+        expect(levelName("PAdES", null)).toBe("");
+    });
+
+    it("names a signature by its level, a container by both", () => {
+        expect(signatureName("CAdES", "T")).toBe("CAdES-T");
+        expect(signatureName("PAdES", "B-LT")).toBe("PAdES-B-LT");
+        expect(signatureName("AsicE", "B-LT")).toBe("ASiC-E XAdES-B-LT");
+        expect(signatureName("AsicS", "XL")).toBe("ASiC-S CAdES-X Long");
+        expect(signatureName("CAdES", "B-LT")).toBe("CAdES B-LT");
+        expect(signatureName("PAdES", null)).toBe("PAdES");
+    });
+});
+
+describe("the chain of a route", () => {
+    it("annuls the signatures for another format, packaging or kind of signature inside ASiC", () => {
+        expect(
+            breaksChain(
+                { format: "CAdES", packaging: "Detached", level: "XL" },
+                { format: "PAdES", packaging: "Enveloped", level: "B-LT" },
+            ),
+        ).toBe(true);
+        expect(
+            breaksChain({ format: "CAdES", packaging: "Detached", level: "XL" }, { format: "CAdES", packaging: "Enveloped", level: "XL" }),
+        ).toBe(true);
+        expect(
+            breaksChain(
+                { format: "AsicE", packaging: "Enveloped", level: "B-LT" },
+                { format: "AsicE", packaging: "Enveloped", level: "XL-CSK" },
+            ),
+        ).toBe(true);
+    });
+
+    it("keeps them for another level of the same kind", () => {
+        expect(
+            breaksChain({ format: "CAdES", packaging: "Detached", level: "XL" }, { format: "CAdES", packaging: "Detached", level: "T" }),
+        ).toBe(false);
+        expect(
+            breaksChain(
+                { format: "AsicS", packaging: "Enveloped", level: "XL-CSK" },
+                { format: "AsicS", packaging: "Enveloped", level: "BES" },
+            ),
+        ).toBe(false);
+        expect(
+            breaksChain(
+                { format: "PAdES", packaging: "Enveloped", level: "B-LT" },
+                { format: "PAdES", packaging: "Enveloped", level: "B-LTA" },
+            ),
+        ).toBe(false);
+    });
+});
 
 describe("availableFormats", () => {
     it("offers PAdES only for PDF files", () => {
-        expect(availableFormats(["order.pdf"], null)).toEqual(["CAdES", "XAdES", "PAdES", "AsicS", "AsicE"]);
-        expect(availableFormats(["order.docx"], null)).toEqual(["CAdES", "XAdES", "AsicS", "AsicE"]);
+        expect(availableFormats(["order.pdf"], null)).toEqual(["XAdES", "PAdES", "CAdES", "AsicE", "AsicS"]);
+        expect(availableFormats(["order.docx"], null)).toEqual(["XAdES", "CAdES", "AsicE", "AsicS"]);
     });
 
     it("offers only multi-file formats for several files", () => {
@@ -12,7 +187,18 @@ describe("availableFormats", () => {
     });
 
     it("keeps the format of the first signature", () => {
-        expect(availableFormats(["order.pdf"], { format: "CAdES", packaging: "Enveloped", level: "B-LT" })).toEqual(["CAdES"]);
+        expect(availableFormats(["order.pdf"], { format: "CAdES", packaging: "Enveloped", level: "XL-CSK" })).toEqual(["CAdES"]);
+    });
+
+    it("offers a route the cumulative formats in Дія's order", () => {
+        expect(routeFormats(true)).toEqual(["PAdES", "CAdES", "AsicE", "AsicS"]);
+        expect(routeFormats(false)).toEqual(["CAdES", "AsicE", "AsicS"]);
+    });
+
+    it("prefers the chosen format, else the recommended ASiC-E", () => {
+        expect(preferredFormat("PAdES", ["XAdES", "PAdES", "CAdES", "AsicE", "AsicS"])).toBe("PAdES");
+        expect(preferredFormat("PAdES", ["XAdES", "CAdES", "AsicE", "AsicS"])).toBe("AsicE");
+        expect(preferredFormat("AsicE", ["CAdES"])).toBe("CAdES");
     });
 });
 

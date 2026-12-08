@@ -35,14 +35,14 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
     [Fact]
     public async Task A_signature_holding_its_file_is_verified_kept_alone_listed_audited_and_counted()
     {
-        var id = (await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Enveloped, "B-LT", ("C:\\Users\\me\\contract.pdf", "%PDF contract"))).Ok();
+        var id = (await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Enveloped, "XL-CSK", ("C:\\Users\\me\\contract.pdf", "%PDF contract"))).Ok();
 
         var list = (await World.As(World.ToolUser).SendAsync(new ListSignedFilesQuery())).Ok();
         var file = Assert.Single(list.Files.Items);
         Assert.Equal(id, file.Id);
         Assert.Equal("contract.pdf", file.Title);
         Assert.Equal("contract.pdf.p7s", file.SignatureFileName);
-        Assert.Equal("B-LT", file.Level);
+        Assert.Equal("XL-CSK", file.Level);
         Assert.Equal(SignatureCheck.Server, file.Check);
         Assert.Null(file.Unverified);
         Assert.Equal("Підписант S1", file.SignerName);
@@ -61,7 +61,7 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
 
         var entry = Assert.Single(World.Audit.Entries, static e => e.Action == AuditActions.FilesSigned);
         Assert.Equal(id.ToString(), entry.EntityId);
-        Assert.Equal("Файлів: 1; CAdES B-LT, Server", entry.Details);
+        Assert.Equal("Файлів: 1; CAdES XL-CSK, Server", entry.Details);
 
         var counts = await World.As(World.ToolUser).Get<DocumentFacts>().CountAsync(TestContext.Current.CancellationToken);
         Assert.Equal(1, Assert.Single(counts, static c => c.Kind == ContentKinds.SignedFiles).Count);
@@ -160,16 +160,50 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
     }
 
     [Fact]
-    public async Task A_signature_the_server_never_verifies_is_refused_before_anything_is_read()
+    public async Task Several_files_outside_XAdES_and_ASiC_E_and_a_level_of_another_format_are_refused_before_anything_is_read()
     {
-        var xades = await SaveAsync(SignatureFormat.XAdES, SignaturePackaging.Detached, "B-B", ("a.txt", "a"));
         var severalInCades = await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, ("a.txt", "a"), ("b.txt", "bb"));
+        var severalInAsicS = await SaveAsync(SignatureFormat.AsicS, SignaturePackaging.Enveloped, null, ("a.txt", "a"), ("b.txt", "bb"));
+        var baselineCades = await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, "B-B", ("a.txt", "a"));
+        var cadesPades = await SaveAsync(SignatureFormat.PAdES, SignaturePackaging.Enveloped, "XL", ("order.pdf", "%PDF order"));
 
-        Assert.Equal("signed_file_format", xades.Error?.Code);
         Assert.Equal("signed_file_format", severalInCades.Error?.Code);
+        Assert.Equal("signed_file_format", severalInAsicS.Error?.Code);
+        Assert.Equal(ErrorType.Validation, baselineCades.Failure());
+        Assert.Equal(ErrorType.Validation, cadesPades.Failure());
         Assert.Null(World.Verifier.Last);
         Assert.Empty(World.Files.Stored);
         Assert.Empty(World.Db.SignedFileReservations);
+    }
+
+    [Fact]
+    public async Task A_detached_XAdES_signature_of_several_files_is_verified_against_each_by_name_and_keeps_them()
+    {
+        var id = (await SaveAsync(SignatureFormat.XAdES, SignaturePackaging.Detached, "B-LTA", ("C:\\docs\\a.txt", "a"), ("b.txt", "bb"))).Ok();
+
+        // The verifier got every file with the name the signature's references use.
+        Assert.Equal(["a", "bb"], World.Verifier.Last!.Files!.Select(static f => Encoding.UTF8.GetString(f.Span)));
+        Assert.Equal(["a.txt", "b.txt"], World.Verifier.Last.FileNames);
+
+        var file = Assert.Single((await World.As(World.ToolUser).SendAsync(new ListSignedFilesQuery())).Ok().Files.Items);
+        Assert.Equal(id, file.Id);
+        Assert.Equal("a.txt.xml", file.SignatureFileName);
+        Assert.Equal("B-LTA", file.Level);
+        Assert.Equal(["a.txt", "b.txt"], file.Originals.Select(static o => o.FileName));
+        Assert.Equal(3, World.Files.In("signed").Count);
+    }
+
+    [Fact]
+    public async Task An_enveloped_XAdES_signature_holds_its_file_and_keeps_no_copy()
+    {
+        await SaveAsync(SignatureFormat.XAdES, SignaturePackaging.Enveloped, "B-B", ("act.txt", "act"));
+
+        Assert.Null(World.Verifier.Last!.Files);
+        Assert.Equal(["act.txt"], World.Verifier.Last.FileNames);
+        var file = Assert.Single((await World.As(World.ToolUser).SendAsync(new ListSignedFilesQuery())).Ok().Files.Items);
+        Assert.Equal(SignatureFormat.XAdES, file.Format);
+        Assert.Empty(file.Originals);
+        Assert.Single(World.Files.In("signed"));
     }
 
     [Fact]

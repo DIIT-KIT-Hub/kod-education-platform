@@ -161,10 +161,10 @@ describe("SigningClient", () => {
         await expect(owner).resolves.toEqual({ fullName: "Тарас" });
 
         const file = { name: "a.pdf", data: new ArrayBuffer(3) };
-        const signed = client.sign("PAdES", "Enveloped", "B-T", [file], { data: new ArrayBuffer(1), signatures: 1 });
+        const signed = client.sign("PAdES", "Enveloped", "B-T", "GOST34311", [file], { data: new ArrayBuffer(1), signatures: 1 });
         expect(worker().last()).toMatchObject({
             cmd: "sign",
-            params: { format: "PAdES", packaging: "Enveloped", level: "B-T", files: [file] },
+            params: { format: "PAdES", packaging: "Enveloped", level: "B-T", algorithm: "GOST34311", files: [file] },
         });
         worker().reply({ id: worker().last().id, result: { signature: new Uint8Array([1]), signedAt: "2026-12-01T10:00:00Z" } });
         await expect(signed).resolves.toMatchObject({ signedAt: "2026-12-01T10:00:00Z" });
@@ -197,6 +197,14 @@ describe("SigningClient", () => {
             error: { code: -1, message: "Не вдалося завантажити {0} ({1}).", args: ["euscp.js", 404] },
         });
         await expect(download).rejects.toThrow("Не вдалося завантажити euscp.js (404).");
+
+        // A level the format has no value of is refused by the worker with a message of its own.
+        const unknownLevel = client.sign("CAdES", "Detached", "B-LT", "DSTU7564", [], null);
+        worker().reply({
+            id: worker().last().id,
+            error: { code: -1, message: "Невідомий рівень підпису {0} для формату {1}.", args: ["B-LT", "CAdES"] },
+        });
+        await expect(unknownLevel).rejects.toThrow("Невідомий рівень підпису B-LT для формату CAdES.");
 
         const library = client.verify([]);
         worker().reply({ id: worker().last().id, error: { code: 51, message: "Помилка ASN.1" } });
@@ -267,7 +275,7 @@ describe("SigningClient", () => {
         expect(preventDefault).toHaveBeenCalledOnce();
 
         const other = await started();
-        const signing = other.sign("CAdES", "Detached", "B-B", [], null);
+        const signing = other.sign("CAdES", "Detached", "BES", "DSTU7564", [], null);
         const current = worker();
         other.dispose();
         await expect(signing).rejects.toThrow("Скасовано.");

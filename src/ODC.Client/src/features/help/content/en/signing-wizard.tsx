@@ -28,30 +28,38 @@ export function Content() {
             <h2>Step 2. Parameters</h2>
             <Steps>
                 <li>
-                    Choose the <Ui>Signature format</Ui>. Formats unavailable for the selected files are disabled (for example, PAdES is
-                    only for PDF; CAdES and ASiC-S are only for a single file).
+                    In the list <Ui>Choose the format to sign the document in</Ui>, choose a format — the same ones as in the Diia app,
+                    under the same names. Only the formats available for the selected files are shown (PAdES only for PDF; CAdES and ASIC-S
+                    only for a single file). <Ui>ASIC-E</Ui> with the <Ui>Recommended</Ui> badge is chosen at first.
                 </li>
                 <li>
-                    For CAdES and XAdES, choose the <Ui>Signature type</Ui>: <Ui>Detached</Ui> (the signature file sits next to the
-                    document) or <Ui>Enveloped</Ui> (the data is inside the signature).
+                    Choose the <Ui>Signature algorithm</Ui>: <Ui>DSTU 4145 with DSTU 7564</Ui> (at first) or{" "}
+                    <Ui>DSTU 4145 with GOST 34.311</Ui>. It applies to DSTU 4145 keys; ECDSA and RSA keys sign with their own algorithm.
                 </li>
                 <li>
-                    Choose the <Ui>Signature level</Ui>. <strong>B-LT</strong> is recommended — it contains everything needed for
-                    verification years later.
+                    Choose the <Ui>Signature type</Ui>: for CAdES and XAdES — <Ui>Signature and data in separate files (detached)</Ui> or{" "}
+                    <Ui>Signature and data in one file (enveloped)</Ui>; for ASIC-E and ASIC-S — the signature inside the container,{" "}
+                    <Ui>CAdES</Ui> or <Ui>XAdES</Ui>. PAdES has no type.
+                </li>
+                <li>
+                    Choose the <Ui>Signature format</Ui>. For CAdES, <Ui>CAdES-X Long – Long-term with full CA data for verification</Ui> is
+                    chosen at first, for XAdES and PAdES B-LT (<Ui>XAdES-B-LT – full verification data are added</Ui>): they contain
+                    everything needed for verification years later.
                 </li>
                 <li>
                     If you wish, tick <Ui>Keep a copy in the cabinet</Ui>. Without it neither the files nor the signature leave your device.
-                    If a copy cannot be kept (the XAdES format, several files outside ASiC-E, files too large or not enough space), the
+                    If a copy cannot be kept (several files outside XAdES or ASiC-E, files too large or not enough space), the
                     explanation <Ui>The copy will not be kept</Ui> appears below the box.
                 </li>
                 <li>
-                    Click <Ui>Next</Ui>. How to choose a format — see “<Ref to="signing-formats">Signature formats and levels</Ref>”.
+                    Click <Ui>Next</Ui>. What each option means — see “<Ref to="signing-formats">Signature formats and levels</Ref>”.
                 </li>
             </Steps>
             <h2>Step 3. Key and signature</h2>
             <Steps>
                 <li>
-                    Check the summary at the top: which files, format and level will be used, and whether a copy is kept in the cabinet.
+                    Check the summary at the top: which files, format, signature type, signature format and algorithm will be used, and
+                    whether a copy is kept in the cabinet.
                 </li>
                 <li>
                     Key type — <Ui>File key</Ui>. Leave the provider set to <Ui>Detect automatically</Ui>.
@@ -72,9 +80,9 @@ export function Content() {
                     Click <Ui>Sign</Ui>. The key is released from memory right after signing — before anything is sent to the server.
                 </li>
                 <li>
-                    After successful signing, “File signed” appears with the format, level and time. Click <Ui>Download …</Ui> to save the
-                    result. If you did not keep a copy in the cabinet, the signed file exists only on this device — download it right away.
-                    To sign other files, click <Ui>Sign other files</Ui> — you'll need to read the key again.
+                    After successful signing, “File signed” appears with the format, signature format and time. Click <Ui>Download …</Ui> to
+                    save the result. If you did not keep a copy in the cabinet, the signed file exists only on this device — download it
+                    right away. To sign other files, click <Ui>Sign other files</Ui> — you'll need to read the key again.
                 </li>
             </Steps>
             <h2>My signed files</h2>

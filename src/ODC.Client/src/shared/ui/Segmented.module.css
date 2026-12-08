@@ -4,6 +4,15 @@
     gap: var(--ds-space-2);
 }
 
+/* One option under another: labels too long for a card of a row. */
+.stacked {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.stacked .label {
+    font-weight: 600;
+}
+
 .option {
     position: relative;
     border-radius: var(--ds-radius-md);

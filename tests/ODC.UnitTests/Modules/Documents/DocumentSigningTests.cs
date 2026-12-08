@@ -116,7 +116,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         var session = (await World.As(World.SignerA2).SendAsync(new BeginSigningTurnCommand(id))).Ok();
         Assert.Equal(first, session.BaseSignatureId);
         Assert.Equal(1, session.SignatureCount);
-        Assert.Equal(new SignatureProfileDto(SignatureFormat.CAdES, SignaturePackaging.Detached, "B-LT"), session.Profile);
+        Assert.Equal(new SignatureProfileDto(SignatureFormat.CAdES, SignaturePackaging.Detached, "XL-CSK"), session.Profile);
 
         (await SignAsync(World.SignerA2, id)).Ok();
 
@@ -180,7 +180,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
             id,
             SignatureFormat.CAdES,
             SignaturePackaging.Detached,
-            "B-LT",
+            SignatureChain.CadesLongTermCa,
             KeyMediaType.File,
             new FileUpload(new MemoryStream(bytes), "s.p7s", "application/pkcs7-signature", bytes.Length),
             null));
@@ -195,6 +195,10 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         var id = (await World.As(World.AuthorA).SendAsync(Create([World.SignerA]) with { Signature = SignatureChoiceDto.Default })).Ok();
 
         Assert.Equal(new SignatureProfileDto(SignatureFormat.PAdES, SignaturePackaging.Enveloped, SignatureChain.DefaultLevel), (await GetAsync(World.AuthorA, id)).Signature);
+
+        // Any other file gets CAdES at CAdES-X Long with the full data of the CA, as Дія offers it.
+        var docx = (await World.As(World.AuthorA).SendAsync(Create([World.SignerA], file: Upload("order.docx", "PK\u0003\u0004docx")) with { Signature = SignatureChoiceDto.Default })).Ok();
+        Assert.Equal(new SignatureProfileDto(SignatureFormat.CAdES, SignaturePackaging.Enveloped, SignatureChain.CadesLongTermCa), (await GetAsync(World.AuthorA, docx)).Signature);
     }
 
     [Fact]
@@ -215,10 +219,12 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         var xades = await World.As(World.AuthorA).SendAsync(Create([World.SignerA], format: SignatureFormat.XAdES));
         var docx = await World.As(World.AuthorA).SendAsync(Create([World.SignerA], file: Upload("order.docx", "PK\u0003\u0004docx"), format: SignatureFormat.PAdES));
         var level = await World.As(World.AuthorA).SendAsync(Create([World.SignerA]) with { Signature = Cades with { Level = "B-X" } });
+        var baseline = await World.As(World.AuthorA).SendAsync(Create([World.SignerA]) with { Signature = Cades with { Level = "B-LT" } });
 
         Assert.Equal(ErrorType.Validation, xades.Failure());
         Assert.Equal(ErrorType.Validation, docx.Failure());
         Assert.Equal(ErrorType.Validation, level.Failure());
+        Assert.Equal(ErrorType.Validation, baseline.Failure());
         Assert.Empty(World.Db.Documents);
     }
 
@@ -231,10 +237,10 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         UpdateDocumentCommand Update(SignatureChoiceDto profile)
             => new(id, "Наказ про відпустки", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id, World.SignerA2.Id], profile, false, null);
 
-        Assert.True((await World.As(World.AuthorA).SendAsync(Update(Cades with { Level = "B-LTA" }))).IsSuccess);
+        Assert.True((await World.As(World.AuthorA).SendAsync(Update(Cades with { Level = "T" }))).IsSuccess);
         var kept = await GetAsync(World.AuthorA, id);
         Assert.Single(kept.Signatures);
-        Assert.Equal("B-LTA", kept.Signature.Level);
+        Assert.Equal("T", kept.Signature.Level);
 
         Assert.True((await World.As(World.AuthorA).SendAsync(Update(Profile(SignatureFormat.PAdES)))).IsSuccess);
         var changed = await GetAsync(World.AuthorA, id);
@@ -283,7 +289,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
             id,
             SignatureFormat.CAdES,
             SignaturePackaging.Detached,
-            "B-LT",
+            SignatureChain.CadesLongTermCa,
             KeyMediaType.File,
             new FileUpload(new MemoryStream(bytes), "s.p7s", "application/pkcs7-signature", bytes.Length),
             null));

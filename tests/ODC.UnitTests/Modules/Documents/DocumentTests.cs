@@ -195,7 +195,7 @@ public sealed class DocumentTests
 
         // A signature made on the original instead of the signed version would drop the first signature.
         Assert.Throws<DomainException>(() => document.AddSignature(
-            Second, SignatureFormat.CAdES, SignaturePackaging.Detached, "B-LT", KeyMediaType.File, SignatureFile(), Certificate(), Now, Now.AddMinutes(1), null, SignatureCheck.Server));
+            Second, SignatureFormat.CAdES, SignaturePackaging.Detached, document.SignatureLevel, KeyMediaType.File, SignatureFile(), Certificate(), Now, Now.AddMinutes(1), null, SignatureCheck.Server));
 
         var second = Sign(document, Second);
         Assert.Equal(first.Id, second.BaseSignatureId);
@@ -211,7 +211,7 @@ public sealed class DocumentTests
 
         Assert.Throws<DomainException>(() => Sign(document, First, SignatureFormat.AsicS));
         Assert.Throws<DomainException>(() => document.AddSignature(
-            First, SignatureFormat.CAdES, SignaturePackaging.Detached, "B-T", KeyMediaType.File, SignatureFile(), Certificate(), Now, Now, null, SignatureCheck.Server));
+            First, SignatureFormat.CAdES, SignaturePackaging.Detached, "T", KeyMediaType.File, SignatureFile(), Certificate(), Now, Now, null, SignatureCheck.Server));
         Sign(document, First);
     }
 
@@ -223,6 +223,11 @@ public sealed class DocumentTests
         Assert.Throws<DomainException>(() => document.SetSignatureProfile(SignatureFormat.XAdES, SignaturePackaging.Detached, "B-LT"));
         Assert.Throws<DomainException>(() => document.SetSignatureProfile(SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-LT"));
         Assert.Throws<DomainException>(() => document.SetSignatureProfile(SignatureFormat.CAdES, SignaturePackaging.Detached, "B-X"));
+
+        // CAdES takes the levels of CAdES (as Дія names them), never a baseline level of XAdES and PAdES.
+        Assert.Throws<DomainException>(() => document.SetSignatureProfile(SignatureFormat.CAdES, SignaturePackaging.Detached, "B-LT"));
+        document.SetSignatureProfile(SignatureFormat.CAdES, SignaturePackaging.Detached, "C");
+        Assert.Equal("C", document.SignatureLevel);
         Assert.Throws<DomainException>(() => document.SetSignatureProfile((SignatureFormat)42, SignaturePackaging.Detached, "B-LT"));
 
         // Only CAdES has a choice of packaging.
@@ -238,10 +243,56 @@ public sealed class DocumentTests
         Sign(document, First);
         document.Reject(Second, "Інший формат", Now);
 
-        Assert.Empty(document.SetSignatureProfile(SignatureFormat.CAdES, SignaturePackaging.Detached, "B-T"));
+        Assert.Empty(document.SetSignatureProfile(SignatureFormat.CAdES, SignaturePackaging.Detached, "T"));
         Assert.Single(document.Signatures);
-        Assert.Single(document.SetSignatureProfile(SignatureFormat.CAdES, SignaturePackaging.Enveloped, "B-T"));
+        Assert.Single(document.SetSignatureProfile(SignatureFormat.CAdES, SignaturePackaging.Enveloped, "T"));
         Assert.Empty(document.Signatures);
+    }
+
+    [Fact]
+    public void Another_signature_inside_an_asic_container_removes_the_chain()
+    {
+        var document = CreateDocument(SigningMode.Parallel);
+        document.SetSignatureProfile(SignatureFormat.AsicE, SignaturePackaging.Enveloped, "B-LT");
+        document.Submit(Now);
+        Sign(document, First, SignatureFormat.AsicE);
+        document.Reject(Second, "Інший підпис", Now);
+
+        // Another XAdES level keeps the container; a CAdES level puts another signature inside it.
+        Assert.Empty(document.SetSignatureProfile(SignatureFormat.AsicE, SignaturePackaging.Enveloped, "B-B"));
+        Assert.Single(document.Signatures);
+        Assert.Single(document.SetSignatureProfile(SignatureFormat.AsicE, SignaturePackaging.Enveloped, "XL"));
+        Assert.Empty(document.Signatures);
+    }
+
+    [Fact]
+    public void Every_format_offers_the_levels_of_diia()
+    {
+        Assert.Equal(["XL-CSK", "XL", "C", "T", "BES"], SignatureChain.LevelsOf(SignatureFormat.CAdES));
+        Assert.Equal(["B-LTA", "B-LT", "B-T", "B-B"], SignatureChain.LevelsOf(SignatureFormat.XAdES));
+        Assert.Equal(["B-LTA", "B-LT", "B-T", "B-B"], SignatureChain.LevelsOf(SignatureFormat.PAdES));
+        Assert.Equal(["XL-CSK", "XL", "C", "T", "BES", "B-LTA", "B-LT", "B-T", "B-B"], SignatureChain.LevelsOf(SignatureFormat.AsicS));
+        Assert.Equal(SignatureChain.LevelsOf(SignatureFormat.AsicS), SignatureChain.LevelsOf(SignatureFormat.AsicE));
+
+        // Дія's defaults: CAdES-X Long with the CA's data, XAdES-B-LT and PAdES-B-LT; ASiC-E holds XAdES, ASiC-S CAdES.
+        Assert.Equal("XL-CSK", SignatureChain.DefaultLevelOf(SignatureFormat.CAdES));
+        Assert.Equal("XL-CSK", SignatureChain.DefaultLevelOf(SignatureFormat.AsicS));
+        Assert.Equal("B-LT", SignatureChain.DefaultLevelOf(SignatureFormat.XAdES));
+        Assert.Equal("B-LT", SignatureChain.DefaultLevelOf(SignatureFormat.PAdES));
+        Assert.Equal("B-LT", SignatureChain.DefaultLevelOf(SignatureFormat.AsicE));
+        Assert.Equal(SignatureFormat.CAdES, SignatureChain.InsideOf("BES"));
+        Assert.Equal(SignatureFormat.XAdES, SignatureChain.InsideOf("B-LTA"));
+        Assert.True(SignatureChain.IsLevelOf(SignatureFormat.AsicE, "T"));
+        Assert.False(SignatureChain.IsLevelOf(SignatureFormat.PAdES, "XL"));
+        Assert.False(SignatureChain.IsLevelOf(SignatureFormat.XAdES, "b-lt"));
+    }
+
+    [Fact]
+    public void A_new_document_begins_with_the_default_of_cades()
+    {
+        var document = CreateDocument(SigningMode.Parallel);
+
+        Assert.Equal((SignatureFormat.CAdES, "XL-CSK"), (document.SignatureFormat, document.SignatureLevel));
     }
 
     [Fact]
@@ -253,10 +304,16 @@ public sealed class DocumentTests
         document.ChooseSignature(null, null, "B-T");
         Assert.Equal((SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-T"), (document.SignatureFormat, document.SignaturePackaging, document.SignatureLevel));
 
-        // A file that is no longer a PDF cannot keep PAdES: it gets the default format and keeps the rest.
+        // A file that is no longer a PDF cannot keep PAdES: it gets the default format and its default level (CAdES has
+        // no B-T), and keeps the packaging.
         document.ReplaceFile(DocumentFile());
         document.ChooseSignature(null, null, null);
-        Assert.Equal((SignatureFormat.CAdES, SignaturePackaging.Enveloped, "B-T"), (document.SignatureFormat, document.SignaturePackaging, document.SignatureLevel));
+        Assert.Equal((SignatureFormat.CAdES, SignaturePackaging.Enveloped, "XL-CSK"), (document.SignatureFormat, document.SignaturePackaging, document.SignatureLevel));
+
+        // A level the author chose stays when the format keeps it.
+        document.ChooseSignature(null, null, "BES");
+        document.ChooseSignature(null, SignaturePackaging.Detached, null);
+        Assert.Equal((SignatureFormat.CAdES, SignaturePackaging.Detached, "BES"), (document.SignatureFormat, document.SignaturePackaging, document.SignatureLevel));
     }
 
     [Fact]
@@ -307,7 +364,7 @@ public sealed class DocumentTests
     }
 
     private static DocumentSignature Sign(Document document, Guid signer, SignatureFormat format = SignatureFormat.CAdES)
-        => document.AddSignature(signer, format, SignaturePackaging.Detached, "B-LT", KeyMediaType.File, SignatureFile(), Certificate(), Now, Now.AddSeconds(document.Signatures.Count), SignatureChain.IsCumulative(format) ? document.LatestSignature?.Id : null, SignatureCheck.Server);
+        => document.AddSignature(signer, format, document.SignaturePackaging, document.SignatureLevel, KeyMediaType.File, SignatureFile(), Certificate(), Now, Now.AddSeconds(document.Signatures.Count), SignatureChain.IsCumulative(format) ? document.LatestSignature?.Id : null, SignatureCheck.Server);
 
     private static StoredFile DocumentFile() => new("order.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 1024, new string('a', 64), "documents/2026/10/" + new string('0', 32));
 

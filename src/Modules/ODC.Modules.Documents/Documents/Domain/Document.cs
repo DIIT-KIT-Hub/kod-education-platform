@@ -127,9 +127,10 @@ public sealed class Document : AuditableEntity
     public SignaturePackaging SignaturePackaging { get; private set; }
 
     /// <summary>
-    /// Gets the signature level of the route (one of <see cref="SignatureChain.Levels"/>).
+    /// Gets the signature level of the route (one of <see cref="SignatureChain.LevelsOf"/> its format; for an ASiC
+    /// container it also says which signature the container holds: <see cref="SignatureChain.InsideOf"/>).
     /// </summary>
-    public string SignatureLevel { get; private set; } = SignatureChain.DefaultLevel;
+    public string SignatureLevel { get; private set; } = SignatureChain.DefaultLevelOf(SignatureFormat.CAdES);
 
     /// <summary>
     /// Gets the author's user identifier.
@@ -304,7 +305,8 @@ public sealed class Document : AuditableEntity
 
     /// <summary>
     /// Takes the author's choice of the route's signature for a corrected document: what the choice leaves out stays
-    /// as it is, except PAdES, which a file that is no longer a PDF cannot keep (it gets the default format).
+    /// as it is, except PAdES, which a file that is no longer a PDF cannot keep (it gets the default format), and a kept
+    /// level the new format does not have (it gets that format's default).
     /// </summary>
     /// <param name="format">The signature format, or <see langword="null"/> to keep it.</param>
     /// <param name="packaging">The packaging, or <see langword="null"/> to keep it.</param>
@@ -313,18 +315,21 @@ public sealed class Document : AuditableEntity
     public IReadOnlyList<DocumentSignature> ChooseSignature(SignatureFormat? format, SignaturePackaging? packaging, string? level)
     {
         var kept = SignatureFormat == SignatureFormat.PAdES && !File.IsPdf ? SignatureChain.DefaultFormat(File.IsPdf) : SignatureFormat;
-        return SetSignatureProfile(format ?? kept, packaging ?? SignaturePackaging, level ?? SignatureLevel);
+        var chosen = format ?? kept;
+        var keptLevel = SignatureChain.IsLevelOf(chosen, SignatureLevel) ? SignatureLevel : SignatureChain.DefaultLevelOf(chosen);
+        return SetSignatureProfile(chosen, packaging ?? SignaturePackaging, level ?? keptLevel);
     }
 
     /// <summary>
     /// Sets the signature format, packaging and level every signer of the route signs with. Only a cumulative format
     /// may be chosen, so the route ends with one file that holds the document with every signature (XAdES stays only
-    /// where an earlier version chose it). Signatures of another format or packaging cannot be continued: the whole
-    /// chain is removed (the caller keeps it with <see cref="Annul"/>); another level keeps them.
+    /// where an earlier version chose it). Signatures of another format or packaging, or of another kind inside an ASiC
+    /// container, cannot be continued: the whole chain is removed (the caller keeps it with <see cref="Annul"/>);
+    /// another level of the same kind keeps them (<see cref="SignatureChain.Continues"/>).
     /// </summary>
     /// <param name="format">The signature format.</param>
     /// <param name="packaging">The packaging (CAdES only; the other formats envelop the data).</param>
-    /// <param name="level">The signature level.</param>
+    /// <param name="level">The signature level (one of <see cref="SignatureChain.LevelsOf"/> the format).</param>
     /// <returns>The removed signatures.</returns>
     public IReadOnlyList<DocumentSignature> SetSignatureProfile(SignatureFormat format, SignaturePackaging packaging, string level)
     {
@@ -339,9 +344,9 @@ public sealed class Document : AuditableEntity
             throw new DomainException(Texts.T("Формат PAdES доступний лише для PDF-документів."));
         }
 
-        if (!SignatureChain.Levels.Contains(level))
+        if (!SignatureChain.IsLevelOf(format, level))
         {
-            throw new DomainException(Texts.T("Оберіть рівень підпису: B-B, B-T, B-LT або B-LTA."));
+            throw new DomainException(Texts.T("Оберіть формат підпису, який відповідає обраному формату файлу."));
         }
 
         if (!Enum.IsDefined(packaging))
@@ -354,7 +359,7 @@ public sealed class Document : AuditableEntity
         SignaturePackaging = packaging;
         SignatureLevel = level;
 
-        if (!_signatures.Exists(s => s.Format != format || s.Packaging != packaging))
+        if (_signatures.TrueForAll(s => SignatureChain.Continues(s.Format, s.Packaging, s.Level, format, packaging, level)))
         {
             return [];
         }

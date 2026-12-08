@@ -121,17 +121,9 @@ msgstr "{name} створює чат «{details}»"
 msgid "{toRemove, plural, one {Підписи накладено на попередній файл. Після збереження # підпис буде анульовано (він лишиться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.} few {Підписи накладено на попередній файл. Після збереження всі # підписи буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.} many {Підписи накладено на попередній файл. Після збереження всі # підписів буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.} other {Підписи накладено на попередній файл. Після збереження всі # підпису буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.}}"
 msgstr "{toRemove, plural, one {Підписи накладено на попередній файл. Після збереження # підпис буде анульовано (він лишиться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.} few {Підписи накладено на попередній файл. Після збереження всі # підписи буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.} many {Підписи накладено на попередній файл. Після збереження всі # підписів буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.} other {Підписи накладено на попередній файл. Після збереження всі # підпису буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.}}"
 
-#: src/shared/signing/formats.ts
-msgid "*.p7s · будь-який файл"
-msgstr "*.p7s · будь-який файл"
-
 #: src/features/signing/components/VerifyPanel.tsx
 msgid "*.p7s, *.pdf, *.xml, *.asics, *.asice. Для зовнішнього підпису додайте також підписаний файл."
 msgstr "*.p7s, *.pdf, *.xml, *.asics, *.asice. Для зовнішнього підпису додайте також підписаний файл."
-
-#: src/shared/signing/formats.ts
-msgid "*.xml · один або кілька файлів"
-msgstr "*.xml · один або кілька файлів"
 
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "1–2 речення для картки новини."
@@ -163,33 +155,44 @@ msgid "AES-256-GCM, власний ключ організації"
 msgstr "AES-256-GCM, власний ключ організації"
 
 #: src/shared/signing/formats.ts
-msgid "B-B — базовий"
-msgstr "B-B — базовий"
+msgid "ASIC-E. Дані та підпис зберігаються в архіві (розширений формат)"
+msgstr "ASIC-E. Дані та підпис зберігаються в архіві (розширений формат)"
+
+#: src/shared/signing/formats.ts
+msgid "ASIC-S. Дані та підпис зберігаються в архіві (простий формат)"
+msgstr "ASIC-S. Дані та підпис зберігаються в архіві (простий формат)"
+
+#: src/shared/signing/formats.ts
+msgid "CAdES-BES – базова перевірка достовірності і цілісності даних"
+msgstr "CAdES-BES – базова перевірка достовірності і цілісності даних"
+
+#: src/shared/signing/formats.ts
+msgid "CAdES-C – додається посилання на повні дані для перевірки"
+msgstr "CAdES-C – додається посилання на повні дані для перевірки"
+
+#: src/shared/signing/formats.ts
+msgid "CAdES-T – додається час підписання файлу КЕП"
+msgstr "CAdES-T – додається час підписання файлу КЕП"
+
+#: src/shared/signing/formats.ts
+msgid "CAdES-X Long – Довгостроковий з повними даними для перевірки"
+msgstr "CAdES-X Long – Довгостроковий з повними даними для перевірки"
+
+#: src/shared/signing/formats.ts
+msgid "CAdES-X Long – Довгостроковий з повними даними ЦСК для перевірки"
+msgstr "CAdES-X Long – Довгостроковий з повними даними ЦСК для перевірки"
+
+#: src/shared/signing/formats.ts
+msgid "CAdES-X Long (повні дані ЦСК)"
+msgstr "CAdES-X Long (повні дані ЦСК)"
 
 #: src/features/signing/components/SigningInfo.tsx
-msgid "B-B (базовий), B-T (з позначкою часу), B-LT (з даними перевірки), B-LTA (архівний)"
-msgstr "B-B (базовий), B-T (з позначкою часу), B-LT (з даними перевірки), B-LTA (архівний)"
+msgid "CAdES-X Long, CAdES-C, CAdES-T, CAdES-BES; для XAdES і PAdES — B-LTA, B-LT, B-T, B-B"
+msgstr "CAdES-X Long, CAdES-C, CAdES-T, CAdES-BES; для XAdES і PAdES — B-LTA, B-LT, B-T, B-B"
 
 #: src/shared/signing/formats.ts
-msgid "B-LT — з даними для довготривалої перевірки"
-msgstr "B-LT — з даними для довготривалої перевірки"
-
-#: src/features/documents/pages/DocumentEditorPage.tsx
-#: src/shared/signing/SigningWizard.tsx
-msgid "B-LT містить усе для перевірки через роки (рекомендовано)."
-msgstr "B-LT містить усе для перевірки через роки (рекомендовано)."
-
-#: src/shared/signing/formats.ts
-msgid "B-LTA — архівний"
-msgstr "B-LTA — архівний"
-
-#: src/shared/signing/formats.ts
-msgid "B-T — з позначкою часу"
-msgstr "B-T — з позначкою часу"
-
-#: src/features/signing/components/SigningInfo.tsx
-msgid "CAdES (зовнішній і внутрішній), XAdES, PAdES (PDF), ASiC-S, ASiC-E"
-msgstr "CAdES (зовнішній і внутрішній), XAdES, PAdES (PDF), ASiC-S, ASiC-E"
+msgid "CAdES. Дані та підпис зберігаються в CMS файлі (*.p7s)"
+msgstr "CAdES. Дані та підпис зберігаються в CMS файлі (*.p7s)"
 
 #: src/features/chats/components/Composer.tsx
 msgid "Ctrl+Enter — надіслати, Enter — новий рядок"
@@ -217,6 +220,26 @@ msgstr "№ {0}"
 msgid "№ {number}"
 msgstr "№ {number}"
 
+#: src/shared/signing/formats.ts
+msgid "PAdES-B-B – базова перевірка достовірності і цілісності даних"
+msgstr "PAdES-B-B – базова перевірка достовірності і цілісності даних"
+
+#: src/shared/signing/formats.ts
+msgid "PAdES-B-LT – додаються повні дані для перевірки"
+msgstr "PAdES-B-LT – додаються повні дані для перевірки"
+
+#: src/shared/signing/formats.ts
+msgid "PAdES-B-LTA – е-підпис для тривалого (архівного) зберігання"
+msgstr "PAdES-B-LTA – е-підпис для тривалого (архівного) зберігання"
+
+#: src/shared/signing/formats.ts
+msgid "PAdES-B-T – додається час підписання файлу КЕП"
+msgstr "PAdES-B-T – додається час підписання файлу КЕП"
+
+#: src/shared/signing/formats.ts
+msgid "PAdES. Дані та підпис зберігаються в PDF файлі (*.pdf)"
+msgstr "PAdES. Дані та підпис зберігаються в PDF файлі (*.pdf)"
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "PDF, DOCX, XLSX, ODT та інші · до 25 МБ. Для PAdES оберіть PDF."
 msgstr "PDF, DOCX, XLSX, ODT та інші · до 25 МБ. Для PAdES оберіть PDF."
@@ -228,6 +251,26 @@ msgstr "QR-код для автентифікатора"
 #: src/shared/signing/SigningWizard.tsx
 msgid "SHA-256 файлу збігається з зареєстрованим у системі."
 msgstr "SHA-256 файлу збігається з зареєстрованим у системі."
+
+#: src/shared/signing/formats.ts
+msgid "XAdES-B-B – базова перевірка достовірності і цілісності даних"
+msgstr "XAdES-B-B – базова перевірка достовірності і цілісності даних"
+
+#: src/shared/signing/formats.ts
+msgid "XAdES-B-LT – додаються повні дані для перевірки"
+msgstr "XAdES-B-LT – додаються повні дані для перевірки"
+
+#: src/shared/signing/formats.ts
+msgid "XAdES-B-LTA – е-підпис для тривалого (архівного) зберігання"
+msgstr "XAdES-B-LTA – е-підпис для тривалого (архівного) зберігання"
+
+#: src/shared/signing/formats.ts
+msgid "XAdES-B-T – додається час підписання файлу КЕП"
+msgstr "XAdES-B-T – додається час підписання файлу КЕП"
+
+#: src/shared/signing/formats.ts
+msgid "XAdES. Дані та підпис зберігаються в XML файлі (*.xml)"
+msgstr "XAdES. Дані та підпис зберігаються в XML файлі (*.xml)"
 
 #: src/features/auth/pages/LoginPage.tsx
 msgid "Або пароль скинуто? Підтвердьте пошту кодом і задайте новий."
@@ -380,6 +423,11 @@ msgstr "Активувати"
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "актуальна"
 msgstr "актуальна"
+
+#: src/shared/signing/SignatureChoice.tsx
+#: src/shared/signing/SigningWizard.tsx
+msgid "Алгоритм підпису"
+msgstr "Алгоритм підпису"
 
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Анонс"
@@ -611,6 +659,10 @@ msgstr "Ви тут працюєте"
 #: src/features/chats/lib/display.ts
 msgid "Ви: {content}"
 msgstr "Ви: {content}"
+
+#: src/shared/signing/SignatureChoice.tsx
+msgid "Виберіть, в якому форматі підписати документ"
+msgstr "Виберіть, в якому форматі підписати документ"
 
 #: src/features/admin/pages/UsersImportPage.tsx
 msgid "Вивантажує всіх користувачів у форматі, сумісному з імпортом (без паролів)."
@@ -1212,10 +1264,6 @@ msgstr "Групові чати та учасники"
 msgid "Далі"
 msgstr "Далі"
 
-#: src/shared/signing/formats.ts
-msgid "дані всередині підпису"
-msgstr "дані всередині підпису"
-
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Двофакторна автентифікація"
 msgstr "Двофакторна автентифікація"
@@ -1592,6 +1640,14 @@ msgstr "Доступно Вам"
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Дочекайтеся, поки завантажаться фото."
 msgstr "Дочекайтеся, поки завантажаться фото."
+
+#: src/shared/signing/formats.ts
+msgid "ДСТУ 4145 з ГОСТ 34.311"
+msgstr "ДСТУ 4145 з ГОСТ 34.311"
+
+#: src/shared/signing/formats.ts
+msgid "ДСТУ 4145 з ДСТУ 7564"
+msgstr "ДСТУ 4145 з ДСТУ 7564"
 
 #: src/features/admin/pages/UsersImportPage.tsx
 msgid "Експорт"
@@ -2544,14 +2600,6 @@ msgstr "Контейнер ASiC-E: документ і підписи в одн�
 msgid "Контейнер ASiC-S: документ і підписи в одному архіві."
 msgstr "Контейнер ASiC-S: документ і підписи в одному архіві."
 
-#: src/shared/signing/formats.ts
-msgid "контейнер з 1 файлом"
-msgstr "контейнер з 1 файлом"
-
-#: src/shared/signing/formats.ts
-msgid "контейнер з кількох файлів"
-msgstr "контейнер з кількох файлів"
-
 #: src/shared/signing/SigningWizard.tsx
 msgid "Контрольна сума останньої підписаної версії не збігається з зареєстрованою: її змінено після підписання. Підписання заборонено."
 msgstr "Контрольна сума останньої підписаної версії не збігається з зареєстрованою: її змінено після підписання. Підписання заборонено."
@@ -3068,8 +3116,8 @@ msgid "Натисніть або перетягніть інше фото, що�
 msgstr "Натисніть або перетягніть інше фото, щоб замінити."
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Наявні підписи зроблено в іншому форматі: їх не можна продовжити, тож після збереження їх буде анульовано (вони лишаться в картці), а всі учасники підписуватимуть знову."
-msgstr "Наявні підписи зроблено в іншому форматі: їх не можна продовжити, тож після збереження їх буде анульовано (вони лишаться в картці), а всі учасники підписуватимуть знову."
+msgid "Наявні підписи зроблено в іншому форматі або іншого типу: їх не можна продовжити, тож після збереження їх буде анульовано (вони лишаться в картці), а всі учасники підписуватимуть знову."
+msgstr "Наявні підписи зроблено в іншому форматі або іншого типу: їх не можна продовжити, тож після збереження їх буде анульовано (вони лишаться в картці), а всі учасники підписуватимуть знову."
 
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Не активували запис"
@@ -3255,8 +3303,8 @@ msgid "Не вдалося обробити файл. Спробуйте ще р
 msgstr "Не вдалося обробити файл. Спробуйте ще раз."
 
 #: src/shared/signing/client.ts
-msgid "Не вдалося отримати позначку часу. Спробуйте рівень підпису B-B або повторіть пізніше."
-msgstr "Не вдалося отримати позначку часу. Спробуйте рівень підпису B-B або повторіть пізніше."
+msgid "Не вдалося отримати позначку часу. Оберіть базовий формат підпису (CAdES-BES, XAdES-B-B чи PAdES-B-B) або повторіть пізніше."
+msgstr "Не вдалося отримати позначку часу. Оберіть базовий формат підпису (CAdES-BES, XAdES-B-B чи PAdES-B-B) або повторіть пізніше."
 
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Не вдалося очистити історію."
@@ -3366,6 +3414,10 @@ msgstr "Невдалі спроби та блокування"
 #: src/shared/signing/client.ts
 msgid "Невідома помилка бібліотеки підпису."
 msgstr "Невідома помилка бібліотеки підпису."
+
+#: src/shared/signing/client.ts
+msgid "Невідомий рівень підпису {0} для формату {1}."
+msgstr "Невідомий рівень підпису {0} для формату {1}."
 
 #: src/shared/signing/client.ts
 msgid "Невідомий формат підпису."
@@ -3852,10 +3904,6 @@ msgstr "один за одним"
 msgid "Один файл, що містить документ і всі накладені підписи."
 msgstr "Один файл, що містить документ і всі накладені підписи."
 
-#: src/shared/signing/formats.ts
-msgid "Окремо від даних"
-msgstr "Окремо від даних"
-
 #: src/shared/i18n/display.ts
 msgid "окремо від даних (зовнішній)"
 msgstr "окремо від даних (зовнішній)"
@@ -4177,6 +4225,10 @@ msgstr "Паралельно"
 msgid "Параметри"
 msgstr "Параметри"
 
+#: src/shared/signing/SigningWizard.tsx
+msgid "Параметри підпису задав автор маршруту: підписи всіх учасників збираються в одному файлі. Алгоритм підпису оберіть самі."
+msgstr "Параметри підпису задав автор маршруту: підписи всіх учасників збираються в одному файлі. Алгоритм підпису оберіть самі."
+
 #. placeholder {0}: organization.name
 #: src/features/admin/components/OrganizationActions.tsx
 msgid "Паролі бази «{0}» змінено."
@@ -4420,10 +4472,6 @@ msgid "підпис PDF охоплює не весь файл"
 msgstr "підпис PDF охоплює не весь файл"
 
 #: src/shared/signing/SigningWizard.tsx
-msgid "Підпис XAdES сервер не перевіряє, тому кабінет його не зберігає. Завантажте підписаний файл на свій пристрій."
-msgstr "Підпис XAdES сервер не перевіряє, тому кабінет його не зберігає. Завантажте підписаний файл на свій пристрій."
-
-#: src/shared/signing/SigningWizard.tsx
 msgid "Підпис додається до попередніх"
 msgstr "Підпис додається до попередніх"
 
@@ -4440,8 +4488,16 @@ msgid "Підпис і файли буде надіслано на сервер 
 msgstr "Підпис і файли буде надіслано на сервер після підписання: він перевірить підпис і збереже його в розділі «Мої підписані файли». Без цього нічого не залишає Ваш пристрій."
 
 #: src/shared/signing/SigningWizard.tsx
-msgid "Підпис кількох файлів кабінет зберігає лише в контейнері ASiC-E."
-msgstr "Підпис кількох файлів кабінет зберігає лише в контейнері ASiC-E."
+msgid "Підпис кількох файлів кабінет зберігає лише у форматі XAdES або в контейнері ASiC-E."
+msgstr "Підпис кількох файлів кабінет зберігає лише у форматі XAdES або в контейнері ASiC-E."
+
+#: src/shared/signing/formats.ts
+msgid "Підпис та дані в одному файлі (enveloped)"
+msgstr "Підпис та дані в одному файлі (enveloped)"
+
+#: src/shared/signing/formats.ts
+msgid "Підпис та дані в окремих файлах (detached)"
+msgstr "Підпис та дані в окремих файлах (detached)"
 
 #: src/shared/i18n/display.ts
 msgid "Підписав(-ла)"
@@ -4450,10 +4506,6 @@ msgstr "Підписав(-ла)"
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Підписана версія"
 msgstr "Підписана версія"
-
-#: src/shared/signing/formats.ts
-msgid "підписаний PDF"
-msgstr "підписаний PDF"
 
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Підписаний PDF"
@@ -5264,10 +5316,6 @@ msgstr "Публікацію збережено"
 msgid "Публікація"
 msgstr "Публікація"
 
-#: src/shared/signing/formats.ts
-msgid "Разом з даними"
-msgstr "Разом з даними"
-
 #: src/features/chats/components/MessageItem.tsx
 msgid "Реакції"
 msgstr "Реакції"
@@ -5369,23 +5417,17 @@ msgstr "Результати пошуку"
 msgid "Реквізити"
 msgstr "Реквізити"
 
+#: src/shared/signing/SignatureChoice.tsx
+msgid "Рекомендовано"
+msgstr "Рекомендовано"
+
 #: src/features/admin/components/AuditChanges.tsx
 msgid "Решту змін не записано: запис завеликий."
 msgstr "Решту змін не записано: запис завеликий."
 
 #: src/features/admin/pages/UnitTypesPage.tsx
-#: src/shared/signing/SigningWizard.tsx
 msgid "Рівень"
 msgstr "Рівень"
-
-#: src/features/documents/pages/DocumentEditorPage.tsx
-#: src/shared/signing/SigningWizard.tsx
-msgid "Рівень підпису"
-msgstr "Рівень підпису"
-
-#: src/features/signing/components/SigningInfo.tsx
-msgid "Рівні"
-msgstr "Рівні"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/shared/signing/KeyPanel.tsx
@@ -5897,6 +5939,10 @@ msgstr "Сторінку не вдалося завантажити. Онові�
 msgid "Сторінку не знайдено"
 msgstr "Сторінку не знайдено"
 
+#: src/shared/signing/SignatureChoice.tsx
+msgid "Стосується ключів ДСТУ 4145; ключі ECDSA та RSA підписують своїм алгоритмом."
+msgstr "Стосується ключів ДСТУ 4145; ключі ECDSA та RSA підписують своїм алгоритмом."
+
 #: src/shared/signing/client.ts
 msgid "Строк дії сертифіката ключа закінчився або ще не настав."
 msgstr "Строк дії сертифіката ключа закінчився або ще не настав."
@@ -6026,7 +6072,7 @@ msgstr "Тип ключа"
 msgid "Тип можна видалити, коли жоден підрозділ його не має."
 msgstr "Тип можна видалити, коли жоден підрозділ його не має."
 
-#: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/shared/signing/SignatureChoice.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "Тип підпису"
 msgstr "Тип підпису"
@@ -6217,8 +6263,8 @@ msgid "Усі типи"
 msgstr "Усі типи"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Усі учасники підписують в одному форматі: наприкінці маршруту один файл міститиме документ із підписами всіх."
-msgstr "Усі учасники підписують в одному форматі: наприкінці маршруту один файл міститиме документ із підписами всіх."
+msgid "Усі учасники підписують в одному форматі: наприкінці маршруту один файл міститиме документ із підписами всіх. Алгоритм підпису кожен обирає під час підписання."
+msgstr "Усі учасники підписують в одному форматі: наприкінці маршруту один файл міститиме документ із підписами всіх. Алгоритм підпису кожен обирає під час підписання."
 
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Усі, хто обіймає посаду в організації."
@@ -6311,10 +6357,6 @@ msgstr "Файл підпису"
 msgid "Файл підпису .p7s; для будь-якого типу документа."
 msgstr "Файл підпису .p7s; для будь-якого типу документа."
 
-#: src/shared/signing/formats.ts
-msgid "файл підпису поруч із документом"
-msgstr "файл підпису поруч із документом"
-
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "Файли"
@@ -6362,22 +6404,22 @@ msgstr "Файлові: Key-6.dat, *.pfx / *.p12, *.pk8, *.jks (ПриватБа
 msgid "Формат"
 msgstr "Формат"
 
-#: src/shared/signing/SigningWizard.tsx
-msgid "Формат і рівень кваліфікованого електронного підпису, копія в кабінеті."
-msgstr "Формат і рівень кваліфікованого електронного підпису, копія в кабінеті."
-
-#: src/features/documents/pages/DocumentEditorPage.tsx
+#: src/shared/signing/SignatureChoice.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "Формат підпису"
 msgstr "Формат підпису"
 
 #: src/shared/signing/SigningWizard.tsx
-msgid "Формат, тип і рівень підпису задав автор маршруту: підписи всіх учасників збираються в одному файлі."
-msgstr "Формат, тип і рівень підпису задав автор маршруту: підписи всіх учасників збираються в одному файлі."
+msgid "Формат, алгоритм і тип кваліфікованого електронного підпису, копія в кабінеті."
+msgstr "Формат, алгоритм і тип кваліфікованого електронного підпису, копія в кабінеті."
 
 #: src/features/signing/components/SigningInfo.tsx
 msgid "Формати"
 msgstr "Формати"
+
+#: src/features/signing/components/SigningInfo.tsx
+msgid "Формати підпису"
+msgstr "Формати підпису"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -6628,6 +6670,10 @@ msgstr "Як працює електронний підпис у КОД"
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Як рівень називається у Вашій організації: «Департамент», «Кафедра», «Відділення», «Цех»…"
 msgstr "Як рівень називається у Вашій організації: «Департамент», «Кафедра», «Відділення», «Цех»…"
+
+#: src/features/signing/components/SigningInfo.tsx
+msgid "Як у Дії: XAdES, PAdES (PDF), CAdES, ASIC-E, ASIC-S; підпис окремо від даних або в одному файлі; алгоритм ДСТУ 4145 з ДСТУ 7564 або з ГОСТ 34.311"
+msgstr "Як у Дії: XAdES, PAdES (PDF), CAdES, ASIC-E, ASIC-S; підпис окремо від даних або в одному файлі; алгоритм ДСТУ 4145 з ДСТУ 7564 або з ГОСТ 34.311"
 
 #: src/app/pages/RouteError.tsx
 msgid "Якщо доступ потрібен для роботи, зверніться до керівника підрозділу або системного адміністратора."

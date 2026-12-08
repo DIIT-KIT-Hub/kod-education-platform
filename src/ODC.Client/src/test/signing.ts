@@ -1,4 +1,14 @@
-import type { KeyOwner, SignFile, SignFormat, SignLevel, SignPackaging, SignResult, VerifyResult } from "@/shared/signing/client";
+import { screen, within } from "@testing-library/react";
+import type {
+    KeyOwner,
+    SignAlgorithm,
+    SignFile,
+    SignFormat,
+    SignLevel,
+    SignPackaging,
+    SignResult,
+    VerifyResult,
+} from "@/shared/signing/client";
 
 /**
  * A call the page made to the signing worker.
@@ -17,6 +27,7 @@ export type SigningCall =
           readonly format: SignFormat;
           readonly packaging: SignPackaging;
           readonly level: SignLevel;
+          readonly algorithm: SignAlgorithm;
           readonly files: readonly { readonly name: string; readonly text: string }[];
           readonly previous: { readonly text: string; readonly signatures: number } | null;
       }
@@ -124,6 +135,7 @@ export class FakeSigningClient {
      * @param format The format.
      * @param packaging The packaging.
      * @param level The level.
+     * @param algorithm The algorithm of a DSTU 4145 key.
      * @param files The files.
      * @param previous The signed version to add to.
      * @returns The signature.
@@ -132,6 +144,7 @@ export class FakeSigningClient {
         format: SignFormat,
         packaging: SignPackaging,
         level: SignLevel,
+        algorithm: SignAlgorithm,
         files: readonly SignFile[],
         previous: { readonly data: ArrayBuffer; readonly signatures: number } | null,
     ): Promise<SignResult> {
@@ -140,6 +153,7 @@ export class FakeSigningClient {
             format,
             packaging,
             level,
+            algorithm,
             files: files.map((file) => ({ name: file.name, text: text(file.data) })),
             previous: previous ? { text: text(previous.data), signatures: previous.signatures } : null,
         });
@@ -173,4 +187,49 @@ export class FakeSigningClient {
     dispose(): void {
         signing.calls.push({ command: "dispose" });
     }
+}
+
+/**
+ * What clicks for a test: the `user` of `renderPage`.
+ */
+export interface Clicker {
+    /** Clicks an element. */
+    readonly click: (element: Element) => Promise<void>;
+}
+
+/**
+ * The list of a drop-down (`Select`) found by its label, while it is open.
+ * @param combobox The drop-down's button.
+ * @returns Queries within its list.
+ */
+function listOf(combobox: HTMLElement) {
+    return within(document.getElementById(combobox.getAttribute("aria-controls") ?? "") as HTMLElement);
+}
+
+/**
+ * Reads the options a drop-down (`Select`) offers: opens it, reads them in order and closes it again.
+ * @param user Clicks.
+ * @param label The drop-down's label.
+ * @returns The texts of the options.
+ */
+export async function optionsOf(user: Clicker, label: string): Promise<string[]> {
+    const combobox = screen.getByRole("combobox", { name: label });
+    await user.click(combobox);
+    const options = listOf(combobox)
+        .getAllByRole("option")
+        .map((option) => option.textContent ?? "");
+    await user.click(combobox);
+    return options;
+}
+
+/**
+ * Chooses an option of a drop-down (`Select`) found by its label.
+ * @param user Clicks.
+ * @param label The drop-down's label.
+ * @param option The option's text.
+ */
+export async function chooseOption(user: Clicker, label: string, option: string | RegExp): Promise<void> {
+    const combobox = screen.getByRole("combobox", { name: label });
+    await user.click(combobox);
+    await user.click(listOf(combobox).getByRole("option", { name: option }));
 }

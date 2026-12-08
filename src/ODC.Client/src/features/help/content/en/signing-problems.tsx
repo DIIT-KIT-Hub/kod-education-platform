@@ -38,10 +38,14 @@ export function Content() {
                         <td>The key has been blocked by the provider. Contact the provider to get a new one.</td>
                     </tr>
                     <tr>
-                        <td>Could not obtain a timestamp. Try the B-B signature level or try again later.</td>
+                        <td>
+                            Could not obtain a timestamp. Choose a basic signature format (CAdES-BES, XAdES-B-B or PAdES-B-B) or try again
+                            later.
+                        </td>
                         <td>
                             The provider's timestamp server is temporarily unavailable. Try again in a few minutes; if the signature is
-                            urgent, choose the B-B level.
+                            urgent, choose a basic signature format (“CAdES-BES – basic verification…”, “XAdES-B-B – basic verification…” or
+                            “PAdES-B-B – basic verification…”).
                         </td>
                     </tr>
                     <tr>
@@ -76,8 +80,8 @@ export function Content() {
                         <td>Your account has no taxpayer ID, so you cannot sign: …</td>
                         <td>
                             The server ties a signature to you only by the taxpayer ID, so without one on your employee card you cannot sign
-                            (the signing window says so before you choose a key). Ask the administrator of the cabinet to enter your taxpayer
-                            ID.
+                            (the signing window says so before you choose a key). Ask the administrator of the cabinet to enter your
+                            taxpayer ID.
                         </td>
                     </tr>
                     <tr>
@@ -109,8 +113,8 @@ export function Content() {
                     <tr>
                         <td>The server cannot verify this signature (…)</td>
                         <td>
-                            Choose CAdES, PAdES or ASiC (the server does not verify XAdES) or contact the administrator: the server lacks
-                            the library that verifies the national algorithms.
+                            Try again later or contact the administrator: the library that verifies the national algorithms is not working or
+                            busy on the server.
                         </td>
                     </tr>
                     <tr>
@@ -125,14 +129,14 @@ export function Content() {
                         <td>The document time-stamp is damaged or does not match the file.</td>
                         <td>
                             A B-LTA signature: the archival time-stamp the signing tool appended after the signature does not match the
-                            file. Sign again; if the error repeats, choose level B-LT for the route.
+                            file. Sign again; if the error repeats, choose the signature format B-LT for the route.
                         </td>
                     </tr>
                     <tr>
                         <td>The document time-stamp was not issued by a trusted time-stamping authority.</td>
                         <td>
                             The archival time-stamp (B-LTA) comes from a time-stamping server that is not on the trust list. Sign again
-                            through your qualified provider or choose level B-LT.
+                            through your qualified provider or choose the signature format B-LT.
                         </td>
                     </tr>
                 </tbody>

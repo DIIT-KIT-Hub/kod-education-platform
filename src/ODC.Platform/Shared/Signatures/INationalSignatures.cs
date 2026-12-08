@@ -11,7 +11,7 @@ namespace ODC.Platform.Shared.Signatures;
 public interface INationalSignatures
 {
     /// <summary>
-    /// Verifies a detached signature of a document.
+    /// Verifies a detached CMS signature of a document.
     /// </summary>
     /// <param name="signature">The signature (a CMS SignedData without the content, one signer).</param>
     /// <param name="document">The signed document.</param>
@@ -22,6 +22,21 @@ public interface INationalSignatures
     /// longer than the priority waits).
     /// </returns>
     NationalSignatureResult Verify(byte[] signature, byte[] document, X509Certificate2 signer, NationalSignaturePriority priority);
+
+    /// <summary>
+    /// Verifies one XML signature (XAdES) of a file: its value, the digests of everything it references and the
+    /// signer's certificate chain, like <see cref="Verify"/>.
+    /// </summary>
+    /// <param name="xml">The XML file that holds the signature (a standalone XAdES file or the signatures file of an
+    /// ASiC container).</param>
+    /// <param name="index">Which signature of the file it is, in document order.</param>
+    /// <param name="references">The data its references to outside files stand for, by the reference's URI exactly as
+    /// the signature writes it (none for a signature that holds its data).</param>
+    /// <param name="signer">The signer's certificate as the signature carries it.</param>
+    /// <param name="carried">Every other certificate the signature carries (the verifier may follow their addresses).</param>
+    /// <param name="priority">Whose turn comes first while the verifier is busy.</param>
+    /// <returns>The outcome, as <see cref="Verify"/>.</returns>
+    NationalSignatureResult VerifyXml(byte[] xml, int index, IReadOnlyList<(string Uri, byte[] Data)> references, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority);
 
     /// <summary>
     /// Verifies an RFC 3161 time-stamp token of the national algorithms over data: its imprint is the hash of the

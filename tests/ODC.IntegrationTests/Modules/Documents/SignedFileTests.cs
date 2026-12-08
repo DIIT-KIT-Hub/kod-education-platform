@@ -29,7 +29,7 @@ public sealed class SignedFileTests(OdcApplication app)
         Assert.Equal(64L * 1024 * 1024, limits.MaxSignatureBytes);
         Assert.True(limits.QuotaBytes > limits.UsedBytes);
 
-        // Another person's key and XAdES (never verified by the server) are refused and keep nothing.
+        // Another person's key and an XML file that is no signature are refused and keep nothing.
         using (var foreign = await SaveAsync(engineer, SignatureFormat.CAdES, TestAuthority.Sign(otherKey, text, now), text))
         {
             Assert.Equal(HttpStatusCode.BadRequest, foreign.StatusCode);
@@ -39,7 +39,7 @@ public sealed class SignedFileTests(OdcApplication app)
         using (var xades = await SaveAsync(engineer, SignatureFormat.XAdES, Encoding.UTF8.GetBytes("<ds:Signature/>"), text))
         {
             Assert.Equal(HttpStatusCode.BadRequest, xades.StatusCode);
-            Assert.Equal("signed_file_format", await ApiClient.ProblemCodeAsync(xades));
+            Assert.Equal("signature_unreadable", await ApiClient.ProblemCodeAsync(xades));
         }
 
         Assert.Equal(limits.UsedBytes, (await engineer.GetAsync<SignedFileLimitsDto>("/api/v1/signing/files/limits")).UsedBytes);
@@ -70,7 +70,7 @@ public sealed class SignedFileTests(OdcApplication app)
         => client.SendFormAsync(
             HttpMethod.Post,
             "/api/v1/signing/files",
-            [("Format", format.ToString()), ("Packaging", nameof(SignaturePackaging.Detached)), ("Level", "B-B")],
+            [("Format", format.ToString()), ("Packaging", nameof(SignaturePackaging.Detached)), ("Level", format == SignatureFormat.XAdES ? "B-B" : "BES")],
             new UploadedFile("signature", format == SignatureFormat.XAdES ? "act.xml" : "act.txt.p7s", signature, "application/octet-stream"),
             new UploadedFile("files", "act.txt", file, "text/plain"));
 }

@@ -148,3 +148,19 @@
     font-size: var(--ds-fs-sm);
     white-space: nowrap;
 }
+
+/* A format of the choice: Дія's description and, on the recommended one, a badge after it. */
+.formatLabel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-2) var(--ds-space-3);
+}
+
+/* The badge follows the card's ink, so it stays readable on the chosen (filled) card and under the hover. */
+.formatLabel .recommended {
+    position: relative;
+    background: transparent;
+    border-color: currentColor;
+    color: inherit;
+}

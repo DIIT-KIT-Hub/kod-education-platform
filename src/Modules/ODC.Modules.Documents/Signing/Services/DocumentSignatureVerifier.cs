@@ -17,12 +17,13 @@ namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>
 /// Verifies the signature files of documents on the server. It finds the new signature and the bytes it signs — the
-/// document (CAdES, ASiC-S), the signed byte ranges of the PDF (PAdES) or the manifest of the container (ASiC-E) — and
-/// checks that the file belongs to the document: the PDF starts with the document or the previous version, the
+/// document (CAdES, ASiC-S), the signed byte ranges of the PDF (PAdES), the manifest of the container (ASiC-E with
+/// CAdES) or the files an XML signature references (XAdES, alone or in an ASiC container: <see cref="XadesSignature"/>)
+/// — and checks that the file belongs to the document: the PDF starts with the document or the previous version, the
 /// container holds the document unchanged, a cumulative file keeps every earlier signature. A signature with SHA-2 and
 /// an ECDSA or RSA key is verified here in full (the value, the certificate's usage and qualification, the chain to a
 /// CA of the trust list at the signing time, revocation); one of the national algorithms by the provider's library on
-/// the server (<see cref="INationalSignatures"/>). What the server cannot verify — XAdES, a national algorithm while the
+/// the server (<see cref="INationalSignatures"/>). What the server cannot verify — a national algorithm while the
 /// library is not installed, an ASiC-E manifest with a national digest — is always refused, in every environment.
 /// The certificate always has to be a qualified signing certificate of the signer, in force at the signing time.
 /// </summary>
@@ -72,9 +73,10 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     private const string DrfoOid = "1.2.804.2.1.1.1.11.1.4.1.1";
 
     /// <summary>
-    /// The XML-DSig namespace.
+    /// The key algorithms of ДСТУ 4145 (the polynomial and the optimal normal basis), whose XML signatures the
+    /// provider's library verifies.
     /// </summary>
-    private const string XmlDsig = "http://www.w3.org/2000/09/xmldsig#";
+    private const string Dstu4145KeyPrefix = "1.2.804.2.1.1.1.1.3.1.";
 
     /// <summary>
     /// The SHA-2 digests the server computes, by algorithm.
@@ -118,7 +120,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             SignatureFormat.CAdES => FromCades(evidence),
             SignatureFormat.PAdES => FromPdf(evidence),
             SignatureFormat.AsicS or SignatureFormat.AsicE => FromAsic(evidence),
-            SignatureFormat.XAdES => FromXml(Bytes(evidence.Signed), Bytes(evidence.Document)),
+            SignatureFormat.XAdES => FromXmlFile(evidence),
             _ => Unreadable(),
         };
 
@@ -303,8 +305,8 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// <summary>
     /// Finds the new signature of an ASiC container: the container holds the document unchanged as its only data file,
     /// an appended one keeps every earlier signature and manifest; the new CAdES signature signs the document (ASiC-S) or
-    /// its manifest, whose digest of the document is checked when it is SHA-2 (ASiC-E). A container of XAdES signatures
-    /// gives the newest one. A container of several files (<see cref="SignatureEvidence.Files"/>, ASiC-E only) holds
+    /// its manifest, whose digest of the document is checked when it is SHA-2 (ASiC-E); a new XAdES signature (one
+    /// that no earlier version holds: their signature values are compared) signs the data files themselves. A container of several files (<see cref="SignatureEvidence.Files"/>, ASiC-E only) holds
     /// exactly those files, and the manifest names each of them with its digest.
     /// </summary>
     /// <param name="evidence">The evidence.</param>
@@ -371,23 +373,60 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             }
         }
 
-        // Earlier signatures and manifests stay as they were (an XAdES signatures file grows by the new signature).
+        // A XAdES signatures file may grow by the new signature: every earlier one stays in it with its value.
+        var xmlAdded = new List<(byte[] Bytes, XmlDocument Document, XmlElement Signature, int Index)>();
+        foreach (var (name, bytes) in entries.Where(static e => IsXmlSignatures(e.Key)))
+        {
+            if (XadesSignature.Load(bytes) is not { } signaturesFile)
+            {
+                return Unreadable();
+            }
+
+            var earlier = new List<string>();
+            if (before?.TryGetValue(name, out var was) == true)
+            {
+                if (XadesSignature.Load(was) is not { } wasFile)
+                {
+                    return NotThePrevious();
+                }
+
+                earlier.AddRange(XadesSignature.SignaturesOf(wasFile).Select(XadesSignature.ValueOf));
+            }
+
+            var signatures = XadesSignature.SignaturesOf(signaturesFile);
+            for (var i = 0; i < signatures.Count; i++)
+            {
+                if (!earlier.Remove(XadesSignature.ValueOf(signatures[i])))
+                {
+                    xmlAdded.Add((bytes, signaturesFile, signatures[i], i));
+                }
+            }
+
+            if (earlier.Count > 0)
+            {
+                return NotThePrevious();
+            }
+        }
+
+        // Earlier manifests and anything else of the metadata stay as they were.
         if (before is not null && before.Any(e => IsMeta(e.Key) && !IsXmlSignatures(e.Key) && !e.Key.EndsWith(".p7s", StringComparison.OrdinalIgnoreCase)
             && !(entries.TryGetValue(e.Key, out var same) && same.AsSpan().SequenceEqual(e.Value))))
         {
             return NotThePrevious();
         }
 
-        if (added.Count == 0 && entries.Where(static e => IsXmlSignatures(e.Key)).OrderBy(static e => e.Key, StringComparer.Ordinal).LastOrDefault() is { Value: { } xml })
-        {
-            // XAdES is never verified here; a container of several files has no single document to read it against.
-            return evidence.Files is null ? FromXml(xml, document.Value) : Unverified();
-        }
-
-        if (added is not [var (signatureName, signature, index)])
+        if (added.Count + xmlAdded.Count != 1)
         {
             return Refused("signature_signers", Texts.T("Файл має містити рівно один новий підпис."));
         }
+
+        if (xmlAdded is [var (xmlBytes, xmlDocument, xmlSignature, xmlIndex)])
+        {
+            // A XAdES signature of a container references its data files by their names in it.
+            return FromXades(xmlBytes, xmlDocument, xmlSignature, xmlIndex, [.. data.Select(static d => ((string?)d.Key, d.Value))]);
+        }
+
+        var (signatureName, signature, index) = added[0];
 
         if (evidence.Format == SignatureFormat.AsicS)
         {
@@ -497,58 +536,64 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     }
 
     /// <summary>
-    /// Reads the newest XML signature (XAdES): its certificate and signing time; a reference to an outside file with a
-    /// SHA-2 digest must match the document. The signature itself is not verified on the server.
+    /// Reads the one XML signature of a standalone XAdES file over the signed files (one, or several by their names).
+    /// XAdES signatures are independent: a file holds one signature and continues no other.
     /// </summary>
-    /// <param name="xml">The XML bytes.</param>
-    /// <param name="document">The document.</param>
+    /// <param name="evidence">The evidence.</param>
     /// <returns>The signature found, or the refusal.</returns>
-    private static Result<Found> FromXml(byte[] xml, byte[] document)
+    private static Result<Found> FromXmlFile(SignatureEvidence evidence)
     {
-        if (Load(xml) is not { } root)
+        var bytes = Bytes(evidence.Signed);
+        if (XadesSignature.Load(bytes) is not { } document)
         {
             return Unreadable();
         }
 
-        XNamespace ds = XmlDsig;
-        if (root.DescendantsAndSelf(ds + "Signature").LastOrDefault() is not { } signature)
+        if (XadesSignature.SignaturesOf(document) is not [var only])
+        {
+            return Refused("signature_signers", Texts.T("Файл має містити рівно один підпис."));
+        }
+
+        var names = evidence.FileNames;
+        List<(string? Name, byte[] Data)> files = evidence.Files is { } many
+            ? [.. many.Select((file, i) => (names is not null && i < names.Count ? names[i] : null, Bytes(file)))]
+            : [(names is [var name, ..] ? name : null, Bytes(evidence.Document))];
+        return FromXades(bytes, document, only, 0, files);
+    }
+
+    /// <summary>
+    /// Reads one XML signature (XAdES) over the signed files: its signer's certificate (the one its signed properties
+    /// name), the other certificates it carries, its signing time and a signature time-stamp .NET verifies; every
+    /// reference stands for one of the files and every file is signed (<see cref="XadesSignature.Bind"/>).
+    /// </summary>
+    /// <param name="file">The XML file that holds the signature.</param>
+    /// <param name="document">The file parsed.</param>
+    /// <param name="element">The signature.</param>
+    /// <param name="index">Its index among the signatures of the file.</param>
+    /// <param name="files">The signed files with their names.</param>
+    /// <returns>The signature found, or the refusal.</returns>
+    private static Result<Found> FromXades(byte[] file, XmlDocument document, XmlElement element, int index, IReadOnlyList<(string? Name, byte[] Data)> files)
+    {
+        if (XadesSignature.Read(document, element, index) is not { } signature)
         {
             return Unreadable();
         }
 
-        foreach (var reference in signature.Descendants(ds + "Reference"))
-        {
-            var uri = (string?)reference.Attribute("URI") ?? string.Empty;
-            var algorithm = (string?)reference.Element(ds + "DigestMethod")?.Attribute("Algorithm") ?? string.Empty;
-            if (uri.Length == 0 || uri.StartsWith('#') || !XmlSha2.TryGetValue(algorithm, out var hash))
-            {
-                continue;
-            }
-
-            if (Base64(reference.Element(ds + "DigestValue")?.Value) is not { } digest || !CryptographicOperations.FixedTimeEquals(hash(document), digest))
-            {
-                return OtherDocument();
-            }
-        }
-
-        if (Base64(signature.Descendants(ds + "X509Certificate").FirstOrDefault()?.Value) is not { } raw)
+        if (signature.Signer is not { } signer)
         {
             return Refused("signature_certificate", Texts.T("Підпис не містить сертифіката підписувача."));
         }
 
-        X509Certificate2 certificate;
-        try
+        if (signature.Bind(files) is not { } binding || !binding.SignsTheFiles())
         {
-            certificate = X509CertificateLoader.LoadCertificate(raw);
-        }
-        catch (CryptographicException)
-        {
-            return Unreadable();
+            return OtherDocument();
         }
 
-        var time = signature.Descendants().FirstOrDefault(static e => e.Name.LocalName == "SigningTime")?.Value;
-        DateTimeOffset? signingTime = DateTimeOffset.TryParse(time, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed) ? parsed : null;
-        return new Found(certificate, [], signingTime, null);
+        return new Found(signer, signature.Carried, signature.SigningTime, null)
+        {
+            Xml = new XmlSigned(signature, binding, file),
+            Stamp = signature.StampHere() is { } stamp ? new TimeStamp(stamp.At, stamp.Authority, stamp.Extra) : null,
+        };
     }
 
     /// <summary>
@@ -911,7 +956,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// </summary>
     /// <returns>The refusal.</returns>
     private static Error Unverified()
-        => new("signature_unverifiable", Texts.T("Сервер не може перевірити цей підпис (формат XAdES або бібліотеку перевірки національних алгоритмів не встановлено). Оберіть CAdES, PAdES чи ASiC або зверніться до адміністратора."), ErrorType.Unavailable);
+        => new("signature_unverifiable", Texts.T("Сервер зараз не може перевірити цей підпис: бібліотека перевірки національних алгоритмів не працює або зайнята. Спробуйте пізніше або зверніться до адміністратора."), ErrorType.Unavailable);
 
     /// <summary>
     /// Finds the new PAdES signature: the PDF is the document (or the previous version) followed by one incremental
@@ -1092,6 +1137,11 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return Refused("certificate_expired", Texts.T("На час підпису сертифікат ключа не був чинним."));
         }
 
+        if (found.Xml is { } xml)
+        {
+            return CheckXml(found, xml, described, signedAt, evidence.Priority);
+        }
+
         if (found.Signature is not { } signature)
         {
             return Unverified();
@@ -1143,6 +1193,51 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     }
 
     /// <summary>
+    /// Verifies an XML signature (XAdES) found: here for SHA-2 with an RSA or ECDSA key, then its certificate's chain to
+    /// the trust list at the signing time; one of the national algorithms by the provider's library on the server.
+    /// </summary>
+    /// <param name="found">The signature found.</param>
+    /// <param name="xml">The XML signature.</param>
+    /// <param name="described">The signer's certificate data.</param>
+    /// <param name="signedAt">The signing time.</param>
+    /// <param name="priority">Whose turn comes first at the provider's library.</param>
+    /// <returns>The verified signature, or the refusal.</returns>
+    private Result<VerifiedSignature> CheckXml(Found found, XmlSigned xml, SignerCertificate described, DateTimeOffset signedAt, NationalSignaturePriority priority)
+    {
+        var invalid = Refused("signature_invalid", Texts.T("Підпис недійсний: він не відповідає документу або ключу сертифіката."));
+        if (xml.Signature.IsVerifiableHere)
+        {
+            if (!xml.Signature.VerifyHere(xml.Binding))
+            {
+                return invalid;
+            }
+
+            return trust.Check(found.Certificate, found.Extra, signedAt) switch
+            {
+                CertificateTrustResult.Trusted => new VerifiedSignature(described, signedAt, SignatureCheck.Server),
+                CertificateTrustResult.Revoked => Revoked(),
+                CertificateTrustResult.RevocationUnknown => StatusUnknown(),
+                _ => Untrusted(),
+            };
+        }
+
+        if (found.Certificate.PublicKey.Oid.Value?.StartsWith(Dstu4145KeyPrefix, StringComparison.Ordinal) != true)
+        {
+            return Refused("signature_algorithm", Texts.T("Невідомий алгоритм підпису."));
+        }
+
+        return national.VerifyXml(xml.File, xml.Signature.Index, xml.Binding.Outside, found.Certificate, found.Extra, priority) switch
+        {
+            NationalSignatureResult.Verified => new VerifiedSignature(described, signedAt, SignatureCheck.Server),
+            NationalSignatureResult.Invalid => invalid,
+            NationalSignatureResult.Untrusted => Untrusted(),
+            NationalSignatureResult.Revoked => Revoked(),
+            NationalSignatureResult.RevocationUnknown => StatusUnknown(),
+            _ => Unverified(),
+        };
+    }
+
+    /// <summary>
     /// A signature found in a file.
     /// </summary>
     /// <param name="Certificate">The signer's certificate.</param>
@@ -1155,7 +1250,20 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         /// Gets the verified signature time-stamp, if the signature carries one .NET can verify.
         /// </summary>
         public TimeStamp? Stamp { get; init; }
+
+        /// <summary>
+        /// Gets the XML signature (XAdES) and what it signs, for a signature of that kind.
+        /// </summary>
+        public XmlSigned? Xml { get; init; }
     }
+
+    /// <summary>
+    /// An XML signature with the files its references stand for.
+    /// </summary>
+    /// <param name="Signature">The signature.</param>
+    /// <param name="Binding">What its references to outside files stand for.</param>
+    /// <param name="File">The XML file that holds it (the library verifies it in its file).</param>
+    private sealed record XmlSigned(XadesSignature Signature, XadesSignature.Binding Binding, byte[] File);
 
     /// <summary>
     /// A verified signature time-stamp.

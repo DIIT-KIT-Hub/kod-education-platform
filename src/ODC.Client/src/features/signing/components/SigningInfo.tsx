@@ -50,10 +50,10 @@ export function SigningInfo() {
                         {t`Файлові: Key-6.dat, *.pfx / *.p12, *.pk8, *.jks (ПриватБанк), *.zs2 — усіх кваліфікованих надавачів`}
                     </Tile>
                     <Tile icon={FileSignature} title={t`Формати`}>
-                        {t`CAdES (зовнішній і внутрішній), XAdES, PAdES (PDF), ASiC-S, ASiC-E`}
+                        {t`Як у Дії: XAdES, PAdES (PDF), CAdES, ASIC-E, ASIC-S; підпис окремо від даних або в одному файлі; алгоритм ДСТУ 4145 з ДСТУ 7564 або з ГОСТ 34.311`}
                     </Tile>
-                    <Tile icon={Layers} title={t`Рівні`}>
-                        {t`B-B (базовий), B-T (з позначкою часу), B-LT (з даними перевірки), B-LTA (архівний)`}
+                    <Tile icon={Layers} title={t`Формати підпису`}>
+                        {t`CAdES-X Long, CAdES-C, CAdES-T, CAdES-BES; для XAdES і PAdES — B-LTA, B-LT, B-T, B-B`}
                     </Tile>
                     <Tile icon={Building2} title={t`Надавачі`}>
                         {t`«Дія», ДПС, ПриватБанк, monobank, Вчасно, DepositSign та інші з переліку ЦЗО`}

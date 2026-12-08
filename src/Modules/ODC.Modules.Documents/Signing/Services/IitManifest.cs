@@ -12,7 +12,8 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <c>wwwroot/lib/eusign</c> (the client's bundle carries the scripts' hashes too and refuses to run another script) —
 /// and the native modules of EUSignCP-CS per platform (<see cref="NativeGroup"/>), checked before the library is loaded.
 /// A folder matches only with exactly the listed files: none missing, none changed and none added (a module the library
-/// would load from its folder); the native library's own settings files (<see cref="IsSettingsFile"/>) aside.
+/// would load from its folder); the files the native library writes into its folder itself (<see cref="IsWrittenByLibrary"/>)
+/// aside.
 /// </summary>
 internal sealed class IitManifest
 {
@@ -80,16 +81,47 @@ internal sealed class IitManifest
     }
 
     /// <summary>
-    /// Whether a file of a group is a settings file of the native library (<c>*.ini</c> of its registry emulation): the
-    /// library writes them into its own folder while it runs (<c>osplm.ini</c>, <c>ospus.ini</c>), so they are neither
-    /// listed nor compared. Nothing the server relies on comes from them: every setting is made explicitly after
-    /// <c>EUInitialize</c> (<see cref="IitSignatureVerifier"/>), and the settings file is one of its own.
+    /// Whether a file of a group is one the native library writes into its own folder while it runs, so it is neither
+    /// listed nor compared: the settings of its registry emulation (<c>*.ini</c>: <c>osplm.ini</c>, <c>ospus.ini</c>) —
+    /// nothing the server relies on comes from them: every setting is made explicitly after <c>EUInitialize</c>
+    /// (<see cref="IitSignatureVerifier"/>), and the settings file is one of its own — and its caches
+    /// (<see cref="IsCache"/>), which the server removes before it loads the library.
     /// </summary>
     /// <param name="group">The group.</param>
     /// <param name="file">The file's path in the group.</param>
     /// <returns>Whether it is.</returns>
-    public static bool IsSettingsFile(string group, string file)
-        => !string.Equals(group, Browser, StringComparison.Ordinal) && file.EndsWith(".ini", StringComparison.OrdinalIgnoreCase);
+    public static bool IsWrittenByLibrary(string group, string file)
+        => !string.Equals(group, Browser, StringComparison.Ordinal)
+            && (file.EndsWith(".ini", StringComparison.OrdinalIgnoreCase) || IsCache(file));
+
+    /// <summary>
+    /// Whether a file is a cache of the native library: the tables of the ДСТУ 4145 curves it computes at its first
+    /// national signature and writes next to its modules (<c>DSTU4145CacheN2.cap</c>, <c>DSTU4145CacheP2.cap</c>).
+    /// </summary>
+    /// <param name="file">The file's path or name.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsCache(string file) => file.EndsWith(".cap", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Removes the caches of the native library from its folder (and its subfolders), so the library reads no table the
+    /// manifest did not check but only those it computes itself in this process. A cache that cannot be removed
+    /// throws, and the library is not loaded.
+    /// </summary>
+    /// <param name="folder">The folder of the modules.</param>
+    /// <returns>How many caches were removed.</returns>
+    /// <exception cref="IOException">A cache cannot be removed.</exception>
+    /// <exception cref="UnauthorizedAccessException">A cache may not be removed.</exception>
+    public static int RemoveCaches(string folder)
+    {
+        // A pattern of three letters would also match longer extensions on Windows: the name decides.
+        var caches = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Where(IsCache).ToList();
+        foreach (var cache in caches)
+        {
+            File.Delete(cache);
+        }
+
+        return caches.Count;
+    }
 
     /// <summary>
     /// The files of a group.
@@ -120,7 +152,7 @@ internal sealed class IitManifest
         var problems = new List<string>();
         var present = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
             .Select(f => Path.GetRelativePath(folder, f).Replace(Path.DirectorySeparatorChar, '/'))
-            .Where(f => !IsSettingsFile(group, f))
+            .Where(f => !IsWrittenByLibrary(group, f))
             .ToHashSet(StringComparer.Ordinal);
         foreach (var (file, hash) in expected.OrderBy(static f => f.Key, StringComparer.Ordinal))
         {

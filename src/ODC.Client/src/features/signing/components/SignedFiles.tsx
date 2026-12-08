@@ -6,10 +6,10 @@ import type { CSSProperties } from "react";
 import { Archive, BadgeCheck, CircleAlert, Download, FileSignature, FileText, Trash2 } from "lucide-react";
 import { describeError } from "@/shared/api/problem";
 import type { SignedFileDto } from "@/shared/api/schema";
-import { formatNames } from "@/shared/i18n/display";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { downloadFile } from "@/shared/lib/download";
 import { useViewParams } from "@/shared/lib/viewParams";
+import { signatureName } from "@/shared/signing/formats";
 import { deleteSignedFile, originalUrl, signatureUrl, signedFileKeys, signedFilesQuery } from "@/shared/signing/signedFiles";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
@@ -176,7 +176,11 @@ export function SignedFiles() {
                             <div className={styles.body}>
                                 <p className={styles.title}>{file.title}</p>
                                 <p className={styles.meta}>
-                                    {[formatNames[file.format], file.level, formatDateTime(file.createdAt), formatFileSize(file.totalSize)]
+                                    {[
+                                        signatureName(file.format, file.level),
+                                        formatDateTime(file.createdAt),
+                                        formatFileSize(file.totalSize),
+                                    ]
                                         .filter(Boolean)
                                         .join(" · ")}
                                 </p>

@@ -102,6 +102,7 @@ import { importVerified } from "./libraryIntegrity";
  * @property {string} EU_SIGN_TYPE_PARAMETER
  * @property {number} EU_SIGN_TYPE_CADES_BES
  * @property {number} EU_SIGN_TYPE_CADES_T
+ * @property {number} EU_SIGN_TYPE_CADES_C
  * @property {number} EU_SIGN_TYPE_CADES_X_LONG
  * @property {number} EU_SIGN_TYPE_CADES_X_LONG_TRUSTED
  * @property {number} EU_XADES_TYPE_DETACHED
@@ -273,7 +274,9 @@ function normalizeError(error) {
         0x0033: t("Не вдалося знайти сертифікат ключа. Оберіть надавача вручну або додайте файли сертифікатів."),
         0x0034: t("Строк дії сертифіката ключа закінчився або ще не настав."),
         0x0035: t("Сертифікат ключа скасовано (у списку відкликаних)."),
-        0x0041: t("Не вдалося отримати позначку часу. Спробуйте рівень підпису B-B або повторіть пізніше."),
+        0x0041: t(
+            "Не вдалося отримати позначку часу. Оберіть базовий формат підпису (CAdES-BES, XAdES-B-B чи PAdES-B-B) або повторіть пізніше.",
+        ),
         0x0051: t("Не вдалося перевірити статус сертифіката (OCSP). Спробуйте пізніше."),
         0x0053: t("Сертифікат ключа визнано недійсним за відповіддю OCSP."),
     };
@@ -404,6 +407,72 @@ function releaseKey() {
     privateKey = null;
     keyContext = null;
     signAlgorithm = 0;
+}
+
+/**
+ * The library's values of the CAdES levels (also inside ASiC): X Long with the full CA data, X Long, C, T and BES.
+ * @returns {Record<string, number>} The values by level.
+ */
+function cadesLevels() {
+    return {
+        "XL-CSK": scope.EU_SIGN_TYPE_CADES_X_LONG | scope.EU_SIGN_TYPE_CADES_X_LONG_TRUSTED,
+        XL: scope.EU_SIGN_TYPE_CADES_X_LONG,
+        C: scope.EU_SIGN_TYPE_CADES_C,
+        T: scope.EU_SIGN_TYPE_CADES_T,
+        BES: scope.EU_SIGN_TYPE_CADES_BES,
+    };
+}
+
+/**
+ * The library's values of the XAdES baseline levels (also inside ASiC).
+ * @returns {Record<string, number>} The values by level.
+ */
+function xadesLevels() {
+    return {
+        "B-LTA": scope.EU_XADES_SIGN_LEVEL_B_LTA,
+        "B-LT": scope.EU_XADES_SIGN_LEVEL_B_LT,
+        "B-T": scope.EU_XADES_SIGN_LEVEL_B_T,
+        "B-B": scope.EU_XADES_SIGN_LEVEL_B_B,
+    };
+}
+
+/**
+ * The library's values of the PAdES baseline levels.
+ * @returns {Record<string, number>} The values by level.
+ */
+function padesLevels() {
+    return {
+        "B-LTA": scope.EU_PADES_SIGN_LEVEL_B_LTA,
+        "B-LT": scope.EU_PADES_SIGN_LEVEL_B_LT,
+        "B-T": scope.EU_PADES_SIGN_LEVEL_B_T,
+        "B-B": scope.EU_PADES_SIGN_LEVEL_B_B,
+    };
+}
+
+/**
+ * Looks a level up in a table of the library's values (only the table's own entries: a level such as "constructor"
+ * finds nothing).
+ * @param {Record<string, number>} table The values by level.
+ * @param {string} level The level the page sent.
+ * @returns {number | undefined} The value, or undefined when the table has no such level.
+ */
+function levelOf(table, level) {
+    return Object.hasOwn(table, level) ? table[level] : undefined;
+}
+
+/**
+ * The algorithm to sign with: a DSTU 4145 key signs with the hash the signer chose (DSTU 7564 unless GOST 34.311 was
+ * chosen); an ECDSA or RSA key keeps the algorithm of its certificate.
+ * @param {string | undefined} choice The signer's choice, `DSTU7564` or `GOST34311`.
+ * @returns {number} The library's algorithm.
+ */
+function algorithmFor(choice) {
+    const dstu = signAlgorithm === scope.EU_CTX_SIGN_DSTU4145_WITH_DSTU7564 || signAlgorithm === scope.EU_CTX_SIGN_DSTU4145_WITH_GOST34311;
+    if (!dstu) {
+        return signAlgorithm;
+    }
+
+    return choice === "GOST34311" ? scope.EU_CTX_SIGN_DSTU4145_WITH_GOST34311 : scope.EU_CTX_SIGN_DSTU4145_WITH_DSTU7564;
 }
 
 /**
@@ -701,8 +770,10 @@ const handlers = {
 
     /**
      * Signs data with the loaded key.
-     * @param {{format: string, packaging: string, level: string, files: WorkerFile[], previous?: {data: ArrayBuffer, signatures: number} | null}} params
-     * The parameters (previous: the signed version to add the signature to and the number of signatures it must hold).
+     * @param {{format: string, packaging: string, level: string, algorithm?: string, files: WorkerFile[], previous?: {data: ArrayBuffer, signatures: number} | null}} params
+     * The parameters (level: for ASiC also the signature inside, CAdES or XAdES; algorithm: of a DSTU 4145 key,
+     * `DSTU7564` or `GOST34311`; previous: the signed version to add the signature to and the number of signatures
+     * it must hold).
      * @returns {{signature: Uint8Array, signedAt: string}} The signature.
      */
     sign(params) {
@@ -727,81 +798,69 @@ const handlers = {
             });
         }
         const detached = params.packaging === "Detached";
-        /** @type {Record<string, number>} */
-        const cadesLevels = {
-            "B-B": scope.EU_SIGN_TYPE_CADES_BES,
-            "B-T": scope.EU_SIGN_TYPE_CADES_T,
-            "B-LT": scope.EU_SIGN_TYPE_CADES_X_LONG,
-            "B-LTA": scope.EU_SIGN_TYPE_CADES_X_LONG | scope.EU_SIGN_TYPE_CADES_X_LONG_TRUSTED,
-        };
-        /** @type {Record<string, number>} */
-        const xadesLevels = {
-            "B-B": scope.EU_XADES_SIGN_LEVEL_B_B,
-            "B-T": scope.EU_XADES_SIGN_LEVEL_B_T,
-            "B-LT": scope.EU_XADES_SIGN_LEVEL_B_LT,
-            "B-LTA": scope.EU_XADES_SIGN_LEVEL_B_LTA,
-        };
-        /** @type {Record<string, number>} */
-        const padesLevels = {
-            "B-B": scope.EU_PADES_SIGN_LEVEL_B_B,
-            "B-T": scope.EU_PADES_SIGN_LEVEL_B_T,
-            "B-LT": scope.EU_PADES_SIGN_LEVEL_B_LT,
-            "B-LTA": scope.EU_PADES_SIGN_LEVEL_B_LTA,
-        };
+        const algorithm = algorithmFor(params.algorithm);
+        const cades = levelOf(cadesLevels(), params.level);
+        const xades = levelOf(xadesLevels(), params.level);
+        const pades = levelOf(padesLevels(), params.level);
+        /**
+         * Fails for a level the format has no value of, instead of passing undefined to the library.
+         * @param {number | undefined} value The library's value of the level.
+         * @returns {number} The value.
+         */
+        const required = (value) => {
+            if (value === undefined) {
+                throw formatError(t("Невідомий рівень підпису {0} для формату {1}."), String(params.level), String(params.format));
+            }
 
-        const cades = cadesLevels[params.level];
-        const xades = xadesLevels[params.level];
-        const pades = padesLevels[params.level];
+            return value;
+        };
 
         let signature;
         switch (params.format) {
             case "CAdES":
-                library().SetRuntimeParameter(scope.EU_SIGN_TYPE_PARAMETER, cades);
+                library().SetRuntimeParameter(scope.EU_SIGN_TYPE_PARAMETER, required(cades));
                 signature = previous
-                    ? library().CtxAppendSign(privateKey, signAlgorithm, detached ? first.data : null, previous, true, false)
-                    : library().CtxSignData(privateKey, signAlgorithm, first.data, detached, true, false);
+                    ? library().CtxAppendSign(privateKey, algorithm, detached ? first.data : null, previous, true, false)
+                    : library().CtxSignData(privateKey, algorithm, first.data, detached, true, false);
                 break;
             case "XAdES":
                 signature = library().CtxXAdESSignData(
                     privateKey,
-                    signAlgorithm,
+                    algorithm,
                     detached ? scope.EU_XADES_TYPE_DETACHED : scope.EU_XADES_TYPE_ENVELOPING,
-                    xades,
+                    required(xades),
                     references(),
                     false,
                 );
                 break;
             case "PAdES":
                 // Signing the signed PDF adds an incremental signature; the earlier ones stay intact.
-                signature = library().CtxPDFSignData(privateKey, signAlgorithm, previous || first.data, pades, false);
+                signature = library().CtxPDFSignData(privateKey, algorithm, previous || first.data, required(pades), false);
                 break;
             case "AsicS":
-                library().SetRuntimeParameter(scope.EU_SIGN_TYPE_PARAMETER, cades);
+            case "AsicE": {
+                // The signature inside the container follows the level: a CAdES level puts CAdES inside, a baseline
+                // level XAdES. Appending a signature uses the same level.
+                const insideCades = cades !== undefined;
+                const level = insideCades ? cades : required(xades);
+                if (insideCades) {
+                    library().SetRuntimeParameter(scope.EU_SIGN_TYPE_PARAMETER, level);
+                }
+
+                const single = params.format === "AsicS";
                 signature = previous
-                    ? library().CtxASiCAppendSign(privateKey, signAlgorithm, cades, null, previous, false)
+                    ? library().CtxASiCAppendSign(privateKey, algorithm, level, null, previous, false)
                     : library().CtxASiCSignData(
                           privateKey,
-                          signAlgorithm,
-                          scope.EU_ASIC_TYPE_S,
-                          scope.EU_ASIC_SIGN_TYPE_CADES,
-                          cades,
-                          references().slice(0, 1),
+                          algorithm,
+                          single ? scope.EU_ASIC_TYPE_S : scope.EU_ASIC_TYPE_E,
+                          insideCades ? scope.EU_ASIC_SIGN_TYPE_CADES : scope.EU_ASIC_SIGN_TYPE_XADES,
+                          level,
+                          single ? references().slice(0, 1) : references(),
                           false,
                       );
                 break;
-            case "AsicE":
-                signature = previous
-                    ? library().CtxASiCAppendSign(privateKey, signAlgorithm, xades, null, previous, false)
-                    : library().CtxASiCSignData(
-                          privateKey,
-                          signAlgorithm,
-                          scope.EU_ASIC_TYPE_E,
-                          scope.EU_ASIC_SIGN_TYPE_XADES,
-                          xades,
-                          references(),
-                          false,
-                      );
-                break;
+            }
             default:
                 throw new Error(t("Невідомий формат підпису."));
         }

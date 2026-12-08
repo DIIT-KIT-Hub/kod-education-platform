@@ -22,8 +22,10 @@ embedded into the Documents module. At start the server refuses to load native m
 release (a module missing, changed or added: `/health/ready` degraded, every ДСТУ signature refused with 503
 `signature_unverifiable`), and checks the files it gives to browsers (`SigningLibraryIntegrity`: an error in the log and
 a degraded readiness on a difference). The client builds the same hashes of the browser group into the signing worker,
-which loads each script only after its SHA-256 matched. The settings files the native library writes into its own folder
-at run time (`*.ini`, e.g. `osplm.ini` and `ospus.ini`) are neither listed nor compared. `IitManifestTests` fails
+which loads each script only after its SHA-256 matched. The files the native library writes into its own folder
+at run time are neither listed nor compared: its settings (`*.ini`, e.g. `osplm.ini` and `ospus.ini`) and the tables of
+the ДСТУ 4145 curves it caches (`*.cap`), which the server removes before it loads the library, so it reads back no
+table it did not compute itself. `IitManifestTests` fails
 when the manifest and the files differ.
 
 A new release: replace both folders with the new archive's modules (keep the empty `ospus.ini`), update the release and

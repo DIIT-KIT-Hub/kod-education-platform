@@ -17,6 +17,7 @@ namespace ODC.UnitTests.Modules.Documents;
 /// that only imitates a listed CA is refused by it. A real signature of the national algorithms needs a qualified key:
 /// that one is checked with a real key (the README of the modules).
 /// </summary>
+[Collection(IitLibraryCollection.Name)]
 public sealed class IitSignatureVerifierTests : IDisposable
 {
     /// <summary>
@@ -137,6 +138,19 @@ public sealed class IitSignatureVerifierTests : IDisposable
 
         Assert.False(ready);
         Assert.Contains($"{IitLibrary.FileName} is not in", detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_cache_found_beside_the_modules_is_removed_before_the_library_is_loaded()
+    {
+        // The shipped modules, as every test loads them (one copy of the native library per process).
+        var planted = Path.Combine(AppContext.BaseDirectory, "iit", "DSTU4145CacheN2.cap");
+        File.WriteAllText(planted, "tables nobody checked");
+
+        var (_, ready, detail) = Verifier(new IitOptions()).State();
+
+        Assert.True(ready, detail);
+        Assert.False(File.Exists(planted) && File.ReadAllText(planted) == "tables nobody checked", "the planted cache is still there");
     }
 
     [Theory]

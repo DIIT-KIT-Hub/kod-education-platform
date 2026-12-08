@@ -34,7 +34,7 @@ public static class DocumentRegistry
                 ("SignerIds", signerId.ToString()),
                 ("SignatureFormat", nameof(SignatureFormat.CAdES)),
                 ("SignaturePackaging", nameof(SignaturePackaging.Detached)),
-                ("SignatureLevel", "B-B"),
+                ("SignatureLevel", "BES"),
                 ("Submit", bool.TrueString.ToLower(CultureInfo.InvariantCulture)),
             ],
             UploadedFile.Text("file", "document.txt", text));

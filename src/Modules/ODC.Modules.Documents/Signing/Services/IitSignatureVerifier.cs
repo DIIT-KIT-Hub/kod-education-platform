@@ -146,6 +146,34 @@ internal sealed partial class IitSignatureVerifier(
     }
 
     /// <inheritdoc />
+    public NationalSignatureResult VerifyXml(byte[] xml, int index, IReadOnlyList<(string Uri, byte[] Data)> references, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority)
+    {
+        ArgumentNullException.ThrowIfNull(xml);
+        ArgumentNullException.ThrowIfNull(references);
+        ArgumentNullException.ThrowIfNull(signer);
+        ArgumentNullException.ThrowIfNull(carried);
+        var list = store.Current;
+        if (!IssuedByListed(signer, list) || !NamesProviderServers(signer, list))
+        {
+            return NationalSignatureResult.Untrusted;
+        }
+
+        // An XML signature cannot be rewritten without its certificates (they may be signed too): the library takes
+        // the ones it carries, so none of them may lead it to a server that is no provider's.
+        if (carried.Any(certificate => !NamesProviderServers(certificate, list)))
+        {
+            return NationalSignatureResult.Untrusted;
+        }
+
+        var checkedSignature = InTurn(priority, list, library =>
+        {
+            var error = library.VerifyXades(xml, index, references, out var verified);
+            return Checked(library, error, verified, signer);
+        });
+        return checkedSignature == NationalSignatureResult.Verified ? StatusOf(priority, list, signer) : checkedSignature;
+    }
+
+    /// <inheritdoc />
     public NationalSignatureResult VerifyTimeStamp(byte[] token, byte[] data, NationalSignaturePriority priority)
     {
         ArgumentNullException.ThrowIfNull(token);
@@ -390,6 +418,15 @@ internal sealed partial class IitSignatureVerifier(
     private static partial void LogStarted(ILogger logger, string folder);
 
     /// <summary>
+    /// Logs the caches of the library removed before it was loaded.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="count">How many.</param>
+    /// <param name="folder">The folder of the library.</param>
+    [LoggerMessage(Level = LogLevel.Information, Message = "Removed {Count} cache files of the IIT library from {Folder}: the library computes its tables again")]
+    private static partial void LogCachesRemoved(ILogger logger, int count, string folder);
+
+    /// <summary>
     /// Logs an unexpected error of the library.
     /// </summary>
     /// <param name="logger">The logger.</param>
@@ -492,6 +529,19 @@ internal sealed partial class IitSignatureVerifier(
     private NationalSignatureResult VerifyValue(IitLibrary library, byte[] stripped, byte[] document, X509Certificate2 signer)
     {
         var error = library.Verify(document, stripped, offline: !options.Value.CheckRevocation, noCrls: true, out var verified);
+        return Checked(library, error, verified, signer);
+    }
+
+    /// <summary>
+    /// What a verification of the library says: its error, else whether it verified with the signer's certificate.
+    /// </summary>
+    /// <param name="library">The library.</param>
+    /// <param name="error">The error code of the verification.</param>
+    /// <param name="verified">The certificate the library verified with.</param>
+    /// <param name="signer">The signer's certificate as the signature carries it.</param>
+    /// <returns>The outcome.</returns>
+    private NationalSignatureResult Checked(IitLibrary library, int error, (string Issuer, string Serial) verified, X509Certificate2 signer)
+    {
         if (error != IitLibrary.ErrorNone)
         {
             var result = Outcome(error);
@@ -614,7 +664,14 @@ internal sealed partial class IitSignatureVerifier(
                 throw new FileNotFoundException($"{IitLibrary.FileName} is not in {folder}");
             }
 
-            // Nothing of the folder is loaded unless it holds exactly the modules this version was checked with.
+            // Nothing of the folder is loaded unless it holds exactly the modules this version was checked with, and no
+            // table the library would read back from it was computed by anyone but this process.
+            var removed = IitManifest.RemoveCaches(folder);
+            if (removed > 0)
+            {
+                LogCachesRemoved(logger, removed, folder);
+            }
+
             var problems = IitManifest.NativeGroup is { } group ? IitManifest.Shipped.Compare(group, folder) : ["no checked modules for this platform"];
             if (problems.Count > 0)
             {

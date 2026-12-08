@@ -184,7 +184,12 @@ there is none, `GET login/pending` (password already set → the authenticator s
 - **Signing** (`shared/signing`): `SigningClient` (typed worker client; worker messages are Ukrainian and translated
   through a table in `client.ts`), `SigningWizard` (document or local files; for a document the signing session gives the format, packaging and
   level the author chose for the route, so there is no parameters step), `KeyPanel`, format rules in `formats.ts`
-  (`routeFormats`: the formats a route may take),
+  (`routeFormats`: the formats a route may take; `levels`, `asLevel(format, value)`, `levelName`, `signatureName`,
+  `breaksChain`), `SignatureChoice` (the options of the state app Дія with its exact names, in its order: the format —
+  ASiC-E recommended and first for files —, «Алгоритм підпису», «Тип підпису» — detached/enveloped, or the CAdES/XAdES
+  inside an ASiC container, which follows from the level —, «Формат підпису»: the CAdES levels `XL-CSK` `XL` `C` `T`
+  `BES` or the baseline `B-LTA` … `B-B`); the algorithm is the signer's choice when signing (`AlgorithmField`, also on a
+  document's key step), never part of a route nor sent to the server,
   the checks of the signed version a signature is added to in `previousVersion.ts` (pure: the worker passes the
   library's functions in; Vite bundles it into the worker).
   The worker (`eusign.worker.js`, plain JS under `// @ts-check`: `pnpm typecheck` checks it against its JSDoc) is

@@ -107,8 +107,9 @@ export function Content() {
                     <summary>Which signature format should I choose?</summary>
                     <div>
                         <p>
-                            Unless the recipient requires something else — <strong>CAdES</strong>, level <strong>B-LT</strong>. For a PDF
-                            that must open in a regular viewer — <strong>PAdES</strong>. Details — “
+                            Unless the recipient requires something else — <strong>ASIC-E</strong>, as Diia recommends (it is chosen at
+                            first). For a PDF that must open in a regular viewer — <strong>PAdES</strong>; for a single file in the format
+                            most common in Ukraine — <strong>CAdES</strong>. Details — “
                             <Ref to="signing-formats">Signature formats and levels</Ref>”.
                         </p>
                     </div>

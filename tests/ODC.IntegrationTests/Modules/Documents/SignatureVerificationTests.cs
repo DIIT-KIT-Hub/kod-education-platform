@@ -85,7 +85,7 @@ public sealed class SignatureVerificationTests(OdcApplication app)
             [
                 ("Format", format.ToString()),
                 ("Packaging", nameof(SignaturePackaging.Detached)),
-                ("Level", "B-B"),
+                ("Level", format == SignatureFormat.XAdES ? "B-B" : "BES"),
                 ("KeyMedia", nameof(KeyMediaType.File)),
             ],
             new UploadedFile("Signature", format == SignatureFormat.XAdES ? "document.xml" : "document.txt.p7s", signature, "application/octet-stream"));

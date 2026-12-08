@@ -173,16 +173,18 @@ test.describe.serial("documents", () => {
         expect(statSync(path).size).toBe(smallPdf(title).length);
 
         // The signing window: the integrity step, then the key step with the signature the author chose for the route (no
-        // parameters to choose); no key is available, so it is closed.
+        // format to choose, only Дія's «Алгоритм підпису»); no key is available, so it is closed.
         await page.getByRole("button", { name: "Підписати" }).click();
         const dialog = page.getByRole("dialog", { name: "Підписання документа" });
         await expect(dialog).toBeVisible();
         await expect(dialog.getByText("Цілісність підтверджено")).toBeVisible();
         await dialog.getByRole("button", { name: "Далі" }).click();
         await expect(dialog.locator(`[aria-current="step"]`)).toContainText("Ключ і підпис");
-        await expect(dialog.getByText("Формат, тип і рівень підпису задав автор маршруту", { exact: false })).toBeVisible();
+        await expect(dialog.getByText("Параметри підпису задав автор маршруту", { exact: false })).toBeVisible();
         await expect(dialog.getByText("PAdES", { exact: true })).toBeVisible();
-        await expect(dialog.getByText("Формат підпису")).toHaveCount(0);
+        await expect(dialog.getByText("PAdES-B-LT", { exact: true })).toBeVisible();
+        await expect(dialog.getByRole("radiogroup", { name: "Виберіть, в якому форматі підписати документ" })).toHaveCount(0);
+        await expect(dialog.getByRole("combobox", { name: "Алгоритм підпису" })).toHaveText("ДСТУ 4145 з ДСТУ 7564");
         await dialog.getByRole("button", { name: "Закрити" }).first().click();
         await expect(dialog).toBeHidden();
         await expect(page.getByText("Документ очікує Вашого підпису")).toBeVisible();

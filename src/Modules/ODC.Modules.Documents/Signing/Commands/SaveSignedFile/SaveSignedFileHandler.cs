@@ -65,11 +65,6 @@ internal sealed class SaveSignedFileHandler(
     /// </summary>
     private static readonly TimeSpan AllowedClockSkew = TimeSpan.FromMinutes(10);
 
-    /// <summary>
-    /// The signature levels the signing tool offers.
-    /// </summary>
-    private static readonly string[] Levels = ["B-B", "B-T", "B-LT", "B-LTA"];
-
     /// <inheritdoc />
     public async Task<Result<Guid>> HandleAsync(SaveSignedFileCommand request, CancellationToken cancellationToken)
     {
@@ -95,7 +90,7 @@ internal sealed class SaveSignedFileHandler(
             return taxNumber.Error;
         }
 
-        // Only a detached signature (CAdES: XAdES is refused above) needs the files beside it.
+        // Only a detached signature (CAdES, XAdES) needs the files beside it.
         var packaging = SignatureChain.PackagingOf(request.Format, request.Packaging);
         var keep = packaging == SignaturePackaging.Detached;
         var size = request.Signature.Length + (keep ? request.Files.Sum(static f => f.Length) : 0);
@@ -124,6 +119,7 @@ internal sealed class SaveSignedFileHandler(
                 data.Add(await ReadAsync(file, cancellationToken));
             }
 
+            var names = request.Files.Select(static f => SafeName(f.FileName)).ToList();
             var now = timeProvider.GetUtcNow();
             var verified = verifier.Verify(new SignatureEvidence(
                 request.Format,
@@ -135,13 +131,13 @@ internal sealed class SaveSignedFileHandler(
                 now,
                 taxNumber.Value,
                 NationalSignaturePriority.Low,
-                data.Count > 1 ? [.. data.Select(static d => (ReadOnlyMemory<byte>)d)] : null));
+                data.Count > 1 ? [.. data.Select(static d => (ReadOnlyMemory<byte>)d)] : null,
+                names));
             if (!verified.IsSuccess)
             {
                 return verified.Error;
             }
 
-            var names = request.Files.Select(static f => SafeName(f.FileName)).ToList();
             var signatureBlob = await SaveAsync(signature, stored, cancellationToken);
             var originals = new List<StoredFile>();
             if (keep)
@@ -194,17 +190,9 @@ internal sealed class SaveSignedFileHandler(
     private static Error? Refusal(SaveSignedFileCommand request, SignedFilesOptions settings)
     {
         var level = string.IsNullOrWhiteSpace(request.Level) ? null : request.Level.Trim();
-        if (!Enum.IsDefined(request.Format) || !Enum.IsDefined(request.Packaging) || (level is not null && !Levels.Contains(level, StringComparer.Ordinal)))
+        if (!Enum.IsDefined(request.Format) || !Enum.IsDefined(request.Packaging) || (level is not null && !SignatureChain.IsLevelOf(request.Format, level)))
         {
             return Error.Validation(Texts.T("Некоректні параметри підпису."));
-        }
-
-        // The server never verifies XAdES: keeping it would store files nobody checked (review R3-T04).
-        if (request.Format == SignatureFormat.XAdES)
-        {
-            return Error.Validation(
-                Texts.T("Кабінет зберігає лише підписи, які перевіряє сервер: CAdES, PAdES, ASiC-S або ASiC-E. Підпис XAdES завантажте на свій пристрій."),
-                "signed_file_format");
         }
 
         if (request.Files.Count is 0 or > MaxFiles || request.Files.Any(static f => f.Length <= 0))
@@ -212,9 +200,10 @@ internal sealed class SaveSignedFileHandler(
             return Error.Validation(Texts.T("Некоректний перелік підписаних файлів."));
         }
 
-        if (request.Files.Count > 1 && request.Format != SignatureFormat.AsicE)
+        // Several files are signed at once only by XAdES and in an ASiC-E container.
+        if (request.Files.Count > 1 && request.Format is not (SignatureFormat.AsicE or SignatureFormat.XAdES))
         {
-            return Error.Validation(Texts.T("Підпис кількох файлів кабінет зберігає лише в контейнері ASiC-E."), "signed_file_format");
+            return Error.Validation(Texts.T("Кілька файлів підписують у форматі XAdES або в контейнері ASiC-E."), "signed_file_format");
         }
 
         if (request.Files.Sum(static f => f.Length) > settings.MaxFiles())

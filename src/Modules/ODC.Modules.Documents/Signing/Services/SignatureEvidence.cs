@@ -22,9 +22,14 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// signing tool keeps (low).
 /// </param>
 /// <param name="Files">
-/// The signed files of a container of several files (ASiC-E of the file signing tool), or <see langword="null"/> for one
-/// file (<paramref name="Document"/>): each must be a data file of the container, unchanged, and the container must hold
-/// nothing else.
+/// The signed files of a signature of several files (ASiC-E or XAdES of the file signing tool), or <see langword="null"/>
+/// for one file (<paramref name="Document"/>): each must be a data file of the container (or a file the XAdES signature
+/// names), unchanged, and the signature must cover nothing else.
+/// </param>
+/// <param name="FileNames">
+/// The names of the signed files in the order of <paramref name="Files"/> (of <paramref name="Document"/> for one), or
+/// <see langword="null"/>: a detached XAdES signature of several files names each by its name, and the verifier of the
+/// national algorithms needs to know which data each name stands for.
 /// </param>
 public sealed record SignatureEvidence(
     SignatureFormat Format,
@@ -36,4 +41,5 @@ public sealed record SignatureEvidence(
     DateTimeOffset Now,
     string TaxNumber,
     NationalSignaturePriority Priority = NationalSignaturePriority.High,
-    IReadOnlyList<ReadOnlyMemory<byte>>? Files = null);
+    IReadOnlyList<ReadOnlyMemory<byte>>? Files = null,
+    IReadOnlyList<string>? FileNames = null);

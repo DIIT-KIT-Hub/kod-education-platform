@@ -149,11 +149,6 @@ export const signatureCheckNames: Record<SignatureCheck, MessageDescriptor> = {
 };
 
 /**
- * The names of signature formats (not translated).
- */
-export const formatNames = { CAdES: "CAdES", XAdES: "XAdES", PAdES: "PAdES", AsicS: "ASiC-S", AsicE: "ASiC-E" } as const;
-
-/**
  * The reactions in the order of the picker: their names (for assistive technology and tooltips) and emojis.
  */
 export const reactions: readonly { readonly kind: ReactionKind; readonly name: MessageDescriptor; readonly emoji: string }[] = [

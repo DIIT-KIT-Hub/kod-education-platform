@@ -28,7 +28,6 @@ import type { DocumentDetailsDto, DocumentSignerItemDto } from "@/shared/api/sch
 import {
     annulmentReasonNames,
     documentKindNames,
-    formatNames,
     packagingNames,
     signatureCheckNames,
     signerStatusNames,
@@ -36,6 +35,7 @@ import {
 } from "@/shared/i18n/display";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { viewTarget } from "@/shared/lib/viewParams";
+import { signatureName } from "@/shared/signing/formats";
 import { SigningWizard } from "@/shared/signing/SigningWizard";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
@@ -331,8 +331,8 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                 [
                                     t`Підпис`,
                                     document.signature.format === "CAdES"
-                                        ? `${formatNames.CAdES} · ${t(packagingNames[document.signature.packaging])} · ${document.signature.level}`
-                                        : `${formatNames[document.signature.format]} · ${document.signature.level}`,
+                                        ? `${signatureName("CAdES", document.signature.level)} · ${t(packagingNames[document.signature.packaging])}`
+                                        : signatureName(document.signature.format, document.signature.level),
                                 ],
                                 [t`Створено`, formatDateTime(document.createdAt)],
                                 [t`Надіслано на підпис`, formatDateTime(document.submittedAt)],
@@ -356,8 +356,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                             <span className={styles.fileText}>
                                                 <span className={styles.fileName}>{signature.certificate.subjectFullName}</span>
                                                 <span className={[layout.textSm, layout.muted].join(" ")}>
-                                                    {formatNames[signature.format]}
-                                                    {signature.level ? ` ${signature.level}` : ""} ·{" "}
+                                                    {signatureName(signature.format, signature.level)} ·{" "}
                                                     {t(packagingNames[signature.packaging])} · {formatDateTime(signature.signedAt)}
                                                 </span>
                                                 <span className={[layout.textSm, layout.muted].join(" ")}>
@@ -411,8 +410,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                         <span className={styles.fileText}>
                                             <span className={styles.fileName}>{signature.certificate.subjectFullName}</span>
                                             <span className={[layout.textSm, layout.muted].join(" ")}>
-                                                {formatNames[signature.format]}
-                                                {signature.level ? ` ${signature.level}` : ""} · {formatDateTime(signature.signedAt)} ·{" "}
+                                                {signatureName(signature.format, signature.level)} · {formatDateTime(signature.signedAt)} ·{" "}
                                                 {signature.signedFileName}
                                             </span>
                                             <span className={[layout.textSm, layout.muted].join(" ")}>

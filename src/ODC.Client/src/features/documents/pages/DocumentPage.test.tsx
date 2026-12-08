@@ -73,7 +73,7 @@ function makeSignature(overrides: Partial<Schemas["DocumentSignatureItemDto"]> =
         userName: "Коваленко Марія Андріївна",
         format: "CAdES",
         packaging: "Detached",
-        level: "B-LT",
+        level: "XL-CSK",
         keyMedia: "File",
         certificate: {
             subjectFullName: "КОВАЛЕНКО МАРІЯ АНДРІЇВНА",
@@ -123,7 +123,7 @@ function makeDocument(overrides: Partial<Schemas["DocumentDetailsDto"]> = {}): S
         title: "Про затвердження графіка відпусток",
         description: null,
         kind: "Order",
-        signature: { format: "CAdES", packaging: "Detached", level: "B-LT" },
+        signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
         status: "Draft",
         signingMode: "Sequential",
         author: makeUserRef({ id: "user-1", fullName: "Шевченко Тарас Григорович" }),
@@ -287,7 +287,7 @@ describe("DocumentPage", () => {
 
         await loaded();
         expect(screen.getByText("КОВАЛЕНКО МАРІЯ АНДРІЇВНА")).toBeInTheDocument();
-        expect(screen.getByText("CAdES B-LT · окремо від даних (зовнішній) · 03.11.2026, 12:00")).toBeInTheDocument();
+        expect(screen.getByText("CAdES-X Long (повні дані ЦСК) · окремо від даних (зовнішній) · 03.11.2026, 12:00")).toBeInTheDocument();
         expect(screen.getAllByText(/КНЕДП ДПС · сертифікат №/)[0]).toHaveTextContent(
             "КНЕДП ДПС · сертифікат № 58E2D9E7F900DD6E · 1234567890",
         );
@@ -303,6 +303,38 @@ describe("DocumentPage", () => {
         expect(screen.getByRole("link", { name: "«Перевірка підпису»" })).toHaveAttribute("href", "/signing/verify");
     });
 
+    it("names the route's signature and every signature by Дія's levels, an unknown level as it is", async () => {
+        mockDocument(
+            makeDocument({
+                signature: { format: "AsicE", packaging: "Enveloped", level: "B-LT" },
+                status: "InSigning",
+                signatures: [makeSignature({ format: "CAdES", level: "B-LT" })],
+                annulledSignatures: [
+                    {
+                        id: "ann-1",
+                        userId: "user-2",
+                        userName: "Коваленко Марія Андріївна",
+                        format: "CAdES",
+                        level: "T",
+                        certificate: makeSignature().certificate,
+                        signedAt: "2026-11-03T10:00:00Z",
+                        check: "Server",
+                        signedFileName: "order-v1.pdf",
+                        reason: "FileReplaced",
+                        annulledAt: "2026-11-04T10:00:00Z",
+                    },
+                ],
+            }),
+        );
+        renderDocument();
+
+        await loaded();
+        expect(screen.getByText("ASiC-E XAdES-B-LT")).toBeInTheDocument();
+        // A level stored by an earlier version follows the format's name as it is.
+        expect(screen.getByText("CAdES B-LT · окремо від даних (зовнішній) · 03.11.2026, 12:00")).toBeInTheDocument();
+        expect(screen.getByText("CAdES-T · 03.11.2026, 12:00 · order-v1.pdf")).toBeInTheDocument();
+    });
+
     it("keeps the annulled signatures with the version they signed", async () => {
         mockDocument(
             makeDocument({
@@ -312,7 +344,7 @@ describe("DocumentPage", () => {
                         userId: "user-2",
                         userName: "Коваленко Марія Андріївна",
                         format: "CAdES",
-                        level: "B-LT",
+                        level: "XL-CSK",
                         certificate: makeSignature().certificate,
                         signedAt: "2026-11-03T10:00:00Z",
                         check: "Server",

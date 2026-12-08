@@ -82,7 +82,6 @@
   "Підпис зроблено для іншого документа: підпишіть поточну версію документа.": "The signature was made for another document: sign the current version of the document.",
   "Підпис не містить сертифіката підписувача.": "The signature does not contain the signer's certificate.",
   "Підпис недійсний: він не відповідає документу або ключу сертифіката.": "The signature is invalid: it does not match the document or the certificate's key.",
-  "Сервер не може перевірити цей підпис (формат XAdES або бібліотеку перевірки національних алгоритмів не встановлено). Оберіть CAdES, PAdES чи ASiC або зверніться до адміністратора.": "The server cannot verify this signature (the XAdES format, or the library that verifies the national algorithms is not installed). Choose CAdES, PAdES or ASiC, or contact the administrator.",
   "Сертифікат видано не кваліфікованим надавачем довірчих послуг зі списку довіри.": "The certificate was not issued by a qualified trust service provider of the trust list.",
   "Сертифікат ключа скасовано або блоковано.": "The key certificate has been revoked or blocked.",
   "Сертифікат не призначений для підпису: оберіть ключ підпису, а не шифрування.": "The certificate is not meant for signing: choose the signing key, not the encryption key.",
@@ -112,5 +111,7 @@
   "У Вашому обліковому записі не вказано РНОКПП, тому підписати не можна: сервер приймає лише підпис ключем, у сертифікаті якого Ваш РНОКПП. Попросіть адміністратора кабінету внести його у Вашу картку працівника.": "Your account has no taxpayer ID, so you cannot sign: the server accepts only a signature made with a key whose certificate carries your taxpayer ID. Ask the administrator of the cabinet to enter it on your employee card.",
   "Цей РНОКПП уже вказано в обліковому записі іншої людини: одна людина має один обліковий запис, і підпис її ключем належить лише йому.": "This taxpayer ID is already on another person's account: a person has one account, and a signature made with their key belongs to that account only.",
   "Рядки однієї пошти мають різні РНОКПП.": "The rows of one e-mail address have different taxpayer IDs.",
-  "Цей РНОКПП уже вказано в іншому рядку файлу.": "This taxpayer ID is already given in another row of the file."
+  "Цей РНОКПП уже вказано в іншому рядку файлу.": "This taxpayer ID is already given in another row of the file.",
+  "Невідомий алгоритм підпису.": "Unknown signature algorithm.",
+  "Сервер зараз не може перевірити цей підпис: бібліотека перевірки національних алгоритмів не працює або зайнята. Спробуйте пізніше або зверніться до адміністратора.": "The server cannot verify this signature now: the verification library of the national algorithms is not working or is busy. Try again later or contact the administrator."
 }

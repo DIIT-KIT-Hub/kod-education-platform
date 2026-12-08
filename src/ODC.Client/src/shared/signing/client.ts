@@ -31,9 +31,16 @@ export type SignFormat = "CAdES" | "XAdES" | "PAdES" | "AsicS" | "AsicE";
 export type SignPackaging = "Detached" | "Enveloped";
 
 /**
- * Signature levels (ETSI baseline profiles).
+ * Signature levels: those of CAdES (also inside ASiC: X Long with the full CA data, X Long, C, T, BES) and the ETSI
+ * baseline levels of XAdES (also inside ASiC) and PAdES.
  */
-export type SignLevel = "B-B" | "B-T" | "B-LT" | "B-LTA";
+export type SignLevel = "XL-CSK" | "XL" | "C" | "T" | "BES" | "B-LTA" | "B-LT" | "B-T" | "B-B";
+
+/**
+ * Signing algorithms of a DSTU 4145 key: with the DSTU 7564 (Kupyna) or the GOST 34.311 hash. ECDSA and RSA keys
+ * ignore the choice.
+ */
+export type SignAlgorithm = "DSTU7564" | "GOST34311";
 
 /**
  * A file to sign or verify.
@@ -95,11 +102,12 @@ const workerMessages: Record<string, MessageDescriptor> = {
     "Бібліотеку підпису не запущено.": msg`Бібліотеку підпису не запущено.`,
     "Не вдалося завантажити {0} ({1}).": msg`Не вдалося завантажити {0} ({1}).`,
     "Не вдалося знайти сертифікат ключа. Оберіть надавача вручну або додайте файли сертифікатів.": msg`Не вдалося знайти сертифікат ключа. Оберіть надавача вручну або додайте файли сертифікатів.`,
-    "Не вдалося отримати позначку часу. Спробуйте рівень підпису B-B або повторіть пізніше.": msg`Не вдалося отримати позначку часу. Спробуйте рівень підпису B-B або повторіть пізніше.`,
+    "Не вдалося отримати позначку часу. Оберіть базовий формат підпису (CAdES-BES, XAdES-B-B чи PAdES-B-B) або повторіть пізніше.": msg`Не вдалося отримати позначку часу. Оберіть базовий формат підпису (CAdES-BES, XAdES-B-B чи PAdES-B-B) або повторіть пізніше.`,
     "Не вдалося перевірити статус сертифіката (OCSP). Спробуйте пізніше.": msg`Не вдалося перевірити статус сертифіката (OCSP). Спробуйте пізніше.`,
     "Не передано жодного файлу.": msg`Не передано жодного файлу.`,
     "Невідома помилка бібліотеки підпису.": msg`Невідома помилка бібліотеки підпису.`,
     "Невідомий формат підпису.": msg`Невідомий формат підпису.`,
+    "Невідомий рівень підпису {0} для формату {1}.": msg`Невідомий рівень підпису {0} для формату {1}.`,
     "Немає зв'язку з сервером надавача (ЦСК). Перевірте з'єднання та спробуйте ще раз.": msg`Немає зв'язку з сервером надавача (ЦСК). Перевірте з'єднання та спробуйте ще раз.`,
     "Неправильний пароль або пошкоджений файл ключа.": msg`Неправильний пароль або пошкоджений файл ключа.`,
     "Остання підписана версія документа не збігається з даними системи. Оновіть сторінку й спробуйте ще раз.": msg`Остання підписана версія документа не збігається з даними системи. Оновіть сторінку й спробуйте ще раз.`,
@@ -227,7 +235,8 @@ export class SigningClient {
      * Signs files with the key read before.
      * @param format The format.
      * @param packaging The packaging.
-     * @param level The level.
+     * @param level The level (for ASiC it decides the signature inside: CAdES or XAdES).
+     * @param algorithm The signing algorithm of a DSTU 4145 key (ECDSA and RSA keys sign with their own).
      * @param files The files.
      * @param previous The signed version to add the signature to (a document already signed in a cumulative format)
      * and the number of signatures it must hold.
@@ -237,10 +246,11 @@ export class SigningClient {
         format: SignFormat,
         packaging: SignPackaging,
         level: SignLevel,
+        algorithm: SignAlgorithm,
         files: readonly SignFile[],
         previous: { readonly data: ArrayBuffer; readonly signatures: number } | null,
     ): Promise<SignResult> {
-        return this.call("sign", { format, packaging, level, files, previous });
+        return this.call("sign", { format, packaging, level, algorithm, files, previous });
     }
 
     /**

@@ -58,12 +58,12 @@ public abstract class DocumentTestBase : IDisposable
     }
 
     /// <summary>
-    /// The profile of a route that signs in a format (detached for CAdES, enveloped for the others), at B-LT.
+    /// The profile of a route that signs in a format (detached for CAdES, enveloped for the others), at its default level.
     /// </summary>
     /// <param name="format">The format.</param>
     /// <returns>The profile.</returns>
     internal static SignatureChoiceDto Profile(SignatureFormat format)
-        => new(format, SignatureChain.PackagingOf(format, SignaturePackaging.Detached), "B-LT");
+        => new(format, SignatureChain.PackagingOf(format, SignaturePackaging.Detached), SignatureChain.DefaultLevelOf(format));
 
     /// <summary>
     /// Builds the command that creates a document.
@@ -125,7 +125,7 @@ public abstract class DocumentTestBase : IDisposable
             documentId,
             format,
             SignatureChain.PackagingOf(format, SignaturePackaging.Detached),
-            "B-LT",
+            SignatureChain.DefaultLevelOf(format),
             KeyMediaType.File,
             new FileUpload(new MemoryStream(bytes), "signature.p7s", "application/pkcs7-signature", bytes.Length),
             SignatureChain.IsCumulative(format) ? latest : null));

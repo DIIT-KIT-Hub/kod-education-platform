@@ -27,6 +27,8 @@ export interface SegmentedProps<T extends string> {
     readonly value: T;
     /** Called with the new value. */
     readonly onChange: (value: T) => void;
+    /** Shows the options one under another (long labels). */
+    readonly stacked?: boolean;
 }
 
 /**
@@ -34,10 +36,10 @@ export interface SegmentedProps<T extends string> {
  * @param props The props.
  * @returns The group.
  */
-export function Segmented<T extends string>({ label, options, value, onChange }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ label, options, value, onChange, stacked }: SegmentedProps<T>) {
     const name = useId();
     return (
-        <div className={styles.segmented} role="radiogroup" aria-label={label}>
+        <div className={[styles.segmented, stacked && styles.stacked].filter(Boolean).join(" ")} role="radiogroup" aria-label={label}>
             {options.map((option) => (
                 <label key={option.value} className={styles.option}>
                     <input

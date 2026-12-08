@@ -1,4 +1,4 @@
-import { Code, Steps, Ui } from "@/features/help/components/Manual";
+import { Code, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-route" (English).
@@ -35,10 +35,14 @@ export function Content() {
             </ul>
             <h2>Signature</h2>
             <p>
-                In the <Ui>Signature</Ui> card you choose how every participant of the route signs: the <Ui>Signature format</Ui>, for CAdES
-                the <Ui>Signature type</Ui> (<Ui>Detached</Ui> or <Ui>Enveloped</Ui>) and the <Ui>Signature level</Ui> (B-LT recommended).
+                In the <Ui>Signature</Ui> card you choose how every participant of the route signs — with the same options and names as in
+                the Diia app: the format (<Ui>Choose the format to sign the document in</Ui>), the <Ui>Signature type</Ui> (for CAdES{" "}
+                <Ui>Signature and data in separate files (detached)</Ui> or <Ui>Signature and data in one file (enveloped)</Ui>; for ASIC-E
+                and ASIC-S the signature in the container, <Ui>CAdES</Ui> or <Ui>XAdES</Ui>) and the <Ui>Signature format</Ui>
+                (for CAdES “CAdES-X Long – Long-term with full CA data for verification” at first, for PAdES and XAdES in a container B-LT).
                 Signers do not choose the format themselves: each adds their signature to the previous signer's file, so at the end of the
-                route one file holds the document with everyone's signatures.
+                route one file holds the document with everyone's signatures. The route does not set the <Ui>Signature algorithm</Ui>: every
+                signer chooses it when signing. What each option means — see “<Ref to="signing-formats">Signature formats and levels</Ref>”.
             </p>
             <ul>
                 <li>
@@ -50,13 +54,14 @@ export function Content() {
                     signature).
                 </li>
                 <li>
-                    <strong>ASiC-S</strong> and <strong>ASiC-E</strong> — a container (archive) holding the document and every signature.
+                    <strong>ASIC-E</strong> and <strong>ASIC-S</strong> — a container (archive) holding the document and every signature
+                    (CAdES or XAdES).
                 </li>
             </ul>
             <p>
                 XAdES is not offered for a route: its signatures are independent and do not come together in one file. Changing the format
-                or type of a document that already has signatures annuls them (they stay on the card), and every participant signs again;
-                another level keeps the existing signatures.
+                or type of a document that already has signatures (for a container, CAdES to XAdES or back) annuls them (they stay on the
+                card), and every participant signs again; another signature format of the same type keeps the existing signatures.
             </p>
         </>
     );

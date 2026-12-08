@@ -164,6 +164,5 @@
   "Причина": "Reason",
   "Кабінет зберігає лише підписи, які перевірив сервер.": "The cabinet keeps only signatures the server verified.",
   "Сервер зараз перевіряє багато підписів. Спробуйте зберегти файл трохи пізніше.": "The server is verifying many signatures right now. Try to keep the file a little later.",
-  "Кабінет зберігає лише підписи, які перевіряє сервер: CAdES, PAdES, ASiC-S або ASiC-E. Підпис XAdES завантажте на свій пристрій.": "The cabinet keeps only signatures the server verifies: CAdES, PAdES, ASiC-S or ASiC-E. Download an XAdES signature to your device.",
-  "Підпис кількох файлів кабінет зберігає лише в контейнері ASiC-E.": "The cabinet keeps a signature of several files only in an ASiC-E container."
+  "Кілька файлів підписують у форматі XAdES або в контейнері ASiC-E.": "Several files are signed in the XAdES format or in an ASiC-E container."
 }

@@ -26,7 +26,8 @@ import type { DocumentEditModelDto, DocumentKind, SignatureProfileDto, UnitOptio
 import { documentKindNames, signingModeNames } from "@/shared/i18n/display";
 import { formatFileSize } from "@/shared/i18n/format";
 import type { SignFormat, SignLevel, SignPackaging } from "@/shared/signing/client";
-import { asLevel, formats, levels, packagings, routeFormats } from "@/shared/signing/formats";
+import { asLevel, breaksChain, effectivePackaging, routeFormats } from "@/shared/signing/formats";
+import { SignatureChoice } from "@/shared/signing/SignatureChoice";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Avatar } from "@/shared/ui/Avatar";
@@ -127,7 +128,8 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
     // The signature of the route: a PDF is signed as a PDF (PAdES) unless the author chooses otherwise.
     const [chosenFormat, setFormat] = useState<SignFormat | null>(existing?.signature.format ?? null);
     const [packaging, setPackaging] = useState<SignPackaging>(existing?.signature.packaging ?? "Enveloped");
-    const [level, setLevel] = useState<SignLevel>(asLevel(existing?.signature.level ?? "B-LT"));
+    // The level as chosen (or stored); it is read against the format below, so one that does not fit takes the format's default.
+    const [chosenLevel, setLevel] = useState<string | null>(existing?.signature.level ?? null);
     const suggestions = useQuery(signerSearchQuery(term));
     const candidates = suggestions.data?.filter((user) => !signers.some((signer) => signer.id === user.id));
 
@@ -160,12 +162,14 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
     const pdf = file ? /\.pdf$/i.test(file.name) : (existing?.file.isPdf ?? false);
     const offered = routeFormats(pdf);
     const format: SignFormat = chosenFormat && offered.includes(chosenFormat) ? chosenFormat : pdf ? "PAdES" : "CAdES";
-    const signature: SignatureProfileDto = { format, packaging: format === "CAdES" ? packaging : "Enveloped", level };
-    // Another format or packaging cannot continue the signatures already made: the whole chain is annulled.
+    const level: SignLevel = asLevel(format, chosenLevel);
+    const signature: SignatureProfileDto = { format, packaging: effectivePackaging(format, packaging), level };
+    // Another format, packaging or (ASiC) signature inside cannot continue the signatures already made: the whole
+    // chain is annulled. Another level of the same kind keeps them.
     const reformatted =
         existing !== null &&
         existing.signedBy.length > 0 &&
-        (existing.signature.format !== signature.format || existing.signature.packaging !== signature.packaging);
+        breaksChain(existing.signature, { format, packaging: signature.packaging, level });
 
     const signedBy = new Set(existing?.signedBy ?? []);
     const kept =
@@ -528,43 +532,22 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
 
                     <Card
                         title={t`Підпис`}
-                        subtitle={t`Усі учасники підписують в одному форматі: наприкінці маршруту один файл міститиме документ із підписами всіх.`}
+                        subtitle={t`Усі учасники підписують в одному форматі: наприкінці маршруту один файл міститиме документ із підписами всіх. Алгоритм підпису кожен обирає під час підписання.`}
                     >
                         <div className={layout.stack}>
-                            <Field label={t`Формат підпису`} hint={formatHint(format)}>
-                                {(ids) => (
-                                    <Select
-                                        {...ids}
-                                        value={format}
-                                        onChange={(value) => setFormat(value as SignFormat)}
-                                        options={offered.map((id) => ({
-                                            value: id,
-                                            label: formats.find((info) => info.id === id)?.title ?? id,
-                                        }))}
-                                    />
-                                )}
-                            </Field>
-                            {format === "CAdES" && (
-                                <Segmented
-                                    label={t`Тип підпису`}
-                                    value={signature.packaging}
-                                    onChange={setPackaging}
-                                    options={packagings.map((item) => ({ value: item.id, label: t(item.title), hint: t(item.hint) }))}
-                                />
-                            )}
-                            <Field label={t`Рівень підпису`} hint={t`B-LT містить усе для перевірки через роки (рекомендовано).`}>
-                                {(ids) => (
-                                    <Select
-                                        {...ids}
-                                        value={level}
-                                        onChange={(value) => setLevel(value as SignLevel)}
-                                        options={levels.map((item) => ({ value: item.id, label: t(item.title) }))}
-                                    />
-                                )}
-                            </Field>
+                            <SignatureChoice
+                                offered={offered}
+                                format={format}
+                                packaging={signature.packaging}
+                                level={level}
+                                onFormatChange={setFormat}
+                                onPackagingChange={setPackaging}
+                                onLevelChange={setLevel}
+                            />
+                            <p className={layout.muted}>{formatHint(format)}</p>
                             {reformatted && (
                                 <Alert tone="danger" icon={TriangleAlert} title={t`Підписи буде анульовано`}>
-                                    {t`Наявні підписи зроблено в іншому форматі: їх не можна продовжити, тож після збереження їх буде анульовано (вони лишаться в картці), а всі учасники підписуватимуть знову.`}
+                                    {t`Наявні підписи зроблено в іншому форматі або іншого типу: їх не можна продовжити, тож після збереження їх буде анульовано (вони лишаться в картці), а всі учасники підписуватимуть знову.`}
                                 </Alert>
                             )}
                         </div>

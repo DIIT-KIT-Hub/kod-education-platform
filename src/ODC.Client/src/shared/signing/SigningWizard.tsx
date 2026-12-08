@@ -14,28 +14,41 @@ import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
-import { Field } from "@/shared/ui/Field";
 import { FileDrop } from "@/shared/ui/FileDrop";
 import { Icon } from "@/shared/ui/Icon";
 import { Progress } from "@/shared/ui/Progress";
-import { Segmented } from "@/shared/ui/Segmented";
-import { Select } from "@/shared/ui/Select";
 import { toast } from "@/shared/ui/Toast";
 import { Wizard } from "@/shared/ui/Wizard";
-import { SigningClient, type KeyOwner, type SignFormat, type SignLevel, type SignPackaging, type SignResult } from "./client";
 import {
+    SigningClient,
+    type KeyOwner,
+    type SignAlgorithm,
+    type SignFormat,
+    type SignLevel,
+    type SignPackaging,
+    type SignResult,
+} from "./client";
+import {
+    algorithms,
+    asLevel,
     availableFormats,
+    defaultAlgorithm,
+    defaultLevel,
     effectivePackaging,
     formats,
-    levels,
-    asLevel,
+    isContainer,
+    levelName,
     maxDataBytes,
     packagings,
+    preferredFormat,
+    recommendedFormat,
     sha256,
     signatureFileName,
+    signatureKind,
     type FixedParameters,
 } from "./formats";
 import { KeyPanel, OwnerCard } from "./KeyPanel";
+import { AlgorithmField, SignatureChoice } from "./SignatureChoice";
 import styles from "./Signing.module.css";
 import { saveSignedFile, signedFileKeys, signedFileLimitsQuery } from "./signedFiles";
 
@@ -174,9 +187,11 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     // Whether this panel holds the turn to sign on the server (set the moment the server grants it, before the state follows).
     const turnTaken = useRef(false);
     const shown = useRef(active);
-    const [format, setFormat] = useState<SignFormat>("CAdES");
+    // Files are signed as Дія recommends unless the user chooses otherwise: ASiC-E with its default level.
+    const [format, setFormat] = useState<SignFormat>(recommendedFormat);
     const [packaging, setPackaging] = useState<SignPackaging>("Detached");
-    const [level, setLevel] = useState<SignLevel>("B-LT");
+    const [level, setLevel] = useState<SignLevel>(defaultLevel(recommendedFormat));
+    const [algorithm, setAlgorithm] = useState<SignAlgorithm>(defaultAlgorithm);
     const [owner, setOwner] = useState<KeyOwner | null>(null);
     const [keyRound, setKeyRound] = useState(0);
     const [filesResult, setFilesResult] = useState<FilesResult | null>(null);
@@ -187,21 +202,31 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     // A document is signed as its route asks: the author chose the format, the packaging and the level.
     const fixed: FixedParameters | null =
         documentMode && session
-            ? { format: session.profile.format, packaging: session.profile.packaging, level: asLevel(session.profile.level) }
+            ? {
+                  format: session.profile.format,
+                  packaging: session.profile.packaging,
+                  level: asLevel(session.profile.format, session.profile.level),
+              }
             : null;
     const available = availableFormats(names, fixed);
-    const chosenFormat = available.includes(format) ? format : (available[0] ?? "CAdES");
+    const chosenFormat = preferredFormat(format, available);
     const chosenPackaging = fixed ? fixed.packaging : effectivePackaging(chosenFormat, packaging);
     const formatInfo = formats.find((info) => info.id === chosenFormat);
     const integrityOk = !documentMode || data.kind === "ready";
+    const chosenLevel = fixed ? fixed.level : asLevel(chosenFormat, level);
+    const summaryFormat = formatInfo?.title ?? chosenFormat;
     const packagingTitle = packagings.find((item) => item.id === chosenPackaging)?.title;
-    const summaryFormat =
-        formatInfo?.packaging && packagingTitle
-            ? `${formatInfo.title} · ${t(packagingTitle).toLowerCase()}`
-            : (formatInfo?.title ?? chosenFormat);
-    const chosenLevel = fixed ? fixed.level : level;
-    const levelTitle = levels.find((item) => item.id === chosenLevel)?.title;
-    const summaryLevel = levelTitle ? t(levelTitle) : chosenLevel;
+    // Дія's «Тип підпису»: detached or enveloped for CAdES and XAdES, the signature inside for ASiC; PAdES has none.
+    const summaryType = formatInfo?.packaging
+        ? packagingTitle
+            ? t(packagingTitle)
+            : chosenPackaging
+        : isContainer(chosenFormat)
+          ? signatureKind(chosenFormat, chosenLevel)
+          : null;
+    const summaryLevel = levelName(chosenFormat, chosenLevel);
+    const algorithmTitle = algorithms.find((item) => item.id === algorithm)?.title;
+    const summaryAlgorithm = algorithmTitle ? t(algorithmTitle) : algorithm;
 
     // A copy in the cabinet only when the user asks for it: the limits are read then, and nothing is uploaded that the
     // server would refuse for its format or size.
@@ -212,17 +237,13 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     const keep = !documentMode && keepCopy && keepBlocked === null;
 
     /**
-     * Why a copy of this signature cannot be kept in the cabinet: a format the server does not verify, several files
-     * outside ASiC-E, files over the limits or the user's free space.
+     * Why a copy of this signature cannot be kept in the cabinet: several files outside XAdES and ASiC-E, files over the
+     * limits or the user's free space (the server verifies every format the wizard offers).
      * @returns The reason, or null when it can be kept.
      */
     function copyRefusal(): string | null {
-        if (chosenFormat === "XAdES") {
-            return t`Підпис XAdES сервер не перевіряє, тому кабінет його не зберігає. Завантажте підписаний файл на свій пристрій.`;
-        }
-
-        if (files.length > 1 && chosenFormat !== "AsicE") {
-            return t`Підпис кількох файлів кабінет зберігає лише в контейнері ASiC-E.`;
+        if (files.length > 1 && chosenFormat !== "AsicE" && chosenFormat !== "XAdES") {
+            return t`Підпис кількох файлів кабінет зберігає лише у форматі XAdES або в контейнері ASiC-E.`;
         }
 
         const known = limits.data;
@@ -459,7 +480,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             }
 
             await client.init();
-            signed = await client.sign(chosenFormat, chosenPackaging, chosenLevel, payload, base);
+            signed = await client.sign(chosenFormat, chosenPackaging, chosenLevel, algorithm, payload, base);
 
             // The private key is released before anything is uploaded: a slow or failed upload never keeps it in memory.
             forget();
@@ -488,7 +509,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 await saveSignedFile(new File([signed.signature], fileName, { type: "application/octet-stream" }), originals, {
                     format: chosenFormat,
                     packaging: chosenPackaging,
-                    level,
+                    level: chosenLevel,
                 });
                 copy = { kind: "kept" };
                 void queries.invalidateQueries({ queryKey: signedFileKeys.all });
@@ -507,7 +528,12 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             return;
         }
 
-        setFilesResult({ signed, fileName, summary: `${summaryFormat} · ${summaryLevel} · ${formatDateTime(signed.signedAt)}`, copy });
+        setFilesResult({
+            signed,
+            fileName,
+            summary: `${summaryFormat} · ${summaryLevel} · ${formatDateTime(signed.signedAt)}`,
+            copy,
+        });
     }
 
     if (documentSigned) {
@@ -628,47 +654,17 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
 
     const parametersStep = (
         <div className={layout.stack}>
-            <Field label={t`Формат підпису`}>
-                {() => (
-                    <Segmented
-                        label={t`Формат підпису`}
-                        value={chosenFormat}
-                        onChange={setFormat}
-                        options={formats.map((info) => ({
-                            value: info.id,
-                            label: info.title,
-                            hint: t(info.hint),
-                            disabled: !available.includes(info.id),
-                        }))}
-                    />
-                )}
-            </Field>
-            {formatInfo?.packaging && (
-                <Field label={t`Тип підпису`}>
-                    {() => (
-                        <Segmented
-                            label={t`Тип підпису`}
-                            value={chosenPackaging}
-                            onChange={setPackaging}
-                            options={packagings.map((item) => ({
-                                value: item.id,
-                                label: t(item.title),
-                                hint: t(item.hint),
-                            }))}
-                        />
-                    )}
-                </Field>
-            )}
-            <Field label={t`Рівень підпису`} hint={t`B-LT містить усе для перевірки через роки (рекомендовано).`}>
-                {(control) => (
-                    <Select
-                        {...control}
-                        value={level}
-                        onChange={(value) => setLevel(value as SignLevel)}
-                        options={levels.map((item) => ({ value: item.id, label: t(item.title) }))}
-                    />
-                )}
-            </Field>
+            <SignatureChoice
+                offered={available}
+                format={chosenFormat}
+                packaging={chosenPackaging}
+                level={chosenLevel}
+                onFormatChange={setFormat}
+                onPackagingChange={setPackaging}
+                onLevelChange={setLevel}
+            >
+                <AlgorithmField value={algorithm} onChange={setAlgorithm} />
+            </SignatureChoice>
             <Checkbox
                 checked={keepCopy}
                 onChange={(event) => setKeepCopy(event.currentTarget.checked)}
@@ -691,18 +687,24 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                     items={[
                         target.kind === "document" ? [t`Документ`, target.title || target.fileName] : [t`Файли`, names.join(", ")],
                         [t`Формат`, summaryFormat],
-                        [t`Рівень`, summaryLevel],
+                        ...(summaryType === null ? [] : [[t`Тип підпису`, summaryType] as const]),
+                        [t`Формат підпису`, summaryLevel],
                         ...(documentMode
                             ? []
-                            : [[t`Копія в кабінеті`, keep ? t`Зберегти після перевірки сервером` : t`Не зберігати`] as const]),
+                            : [
+                                  [t`Алгоритм підпису`, summaryAlgorithm] as const,
+                                  [t`Копія в кабінеті`, keep ? t`Зберегти після перевірки сервером` : t`Не зберігати`] as const,
+                              ]),
                     ]}
                 />
             </div>
             {fixed && (
                 <p className={layout.muted}>
-                    {t`Формат, тип і рівень підпису задав автор маршруту: підписи всіх учасників збираються в одному файлі.`}
+                    {t`Параметри підпису задав автор маршруту: підписи всіх учасників збираються в одному файлі. Алгоритм підпису оберіть самі.`}
                 </p>
             )}
+            {/* A document's signer chooses the algorithm here, before the key is read: the route does not fix it. */}
+            {documentMode && <AlgorithmField value={algorithm} onChange={setAlgorithm} />}
             {owner ? <OwnerCard owner={owner} onForget={forget} /> : <KeyPanel key={keyRound} client={client} onRead={setOwner} />}
         </div>
     );
@@ -731,7 +733,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                               {
                                   id: "parameters",
                                   title: t`Параметри`,
-                                  description: t`Формат і рівень кваліфікованого електронного підпису, копія в кабінеті.`,
+                                  description: t`Формат, алгоритм і тип кваліфікованого електронного підпису, копія в кабінеті.`,
                                   content: parametersStep,
                               },
                           ]),

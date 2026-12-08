@@ -102,7 +102,6 @@
   "Зараз документ підписує інший підписант. Зачекайте, поки він завершить.": "Another signer is signing the document right now. Wait until they finish.",
   "Підпишіть документ у форматі, типі й рівні підпису, які задав автор маршруту.": "Sign the document in the signature format, type and level the author of the route set.",
   "Оберіть формат, у якому підписи всіх учасників збираються в одному файлі: CAdES, PAdES або ASiC.": "Choose a format that gathers the signatures of all participants in one file: CAdES, PAdES or ASiC.",
-  "Оберіть рівень підпису: B-B, B-T, B-LT або B-LTA.": "Choose the signature level: B-B, B-T, B-LT or B-LTA.",
   "Оберіть тип підпису: окремо від даних або разом з даними.": "Choose the signature type: detached from the data or with the data.",
   "Поки Ви підписували, документ підписав інший підписант. Підпишіть останню версію ще раз.": "Another signer signed the document while you were signing. Sign the latest version again.",
   "Некоректне зображення.": "Invalid image.",
@@ -133,5 +132,6 @@
   "Переслане повідомлення не можна змінити.": "A forwarded message cannot be edited.",
   "Це повідомлення не можна переслати.": "This message cannot be forwarded.",
   "РНОКПП має складатися з 10 цифр.": "The taxpayer ID must consist of 10 digits.",
-  "Неправильний РНОКПП: контрольна цифра не збігається.": "Invalid taxpayer ID: the check digit does not match."
+  "Неправильний РНОКПП: контрольна цифра не збігається.": "Invalid taxpayer ID: the check digit does not match.",
+  "Оберіть формат підпису, який відповідає обраному формату файлу.": "Choose a signature format that matches the chosen file format."
 }

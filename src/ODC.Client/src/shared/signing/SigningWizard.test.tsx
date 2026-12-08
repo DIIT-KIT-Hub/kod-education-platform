@@ -1,10 +1,10 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { file, json, mockApi, problem, server } from "@/test/server";
-import { resetSigning, signing, signingCommands, type SigningCall } from "@/test/signing";
+import { chooseOption, optionsOf, resetSigning, signing, signingCommands, type SigningCall } from "@/test/signing";
 import { sha256 } from "./formats";
 import { SigningWizard, type SigningTarget } from "./SigningWizard";
 
@@ -38,7 +38,7 @@ function makeSession(overrides: Partial<Schemas["SigningSessionDto"]> = {}): Sch
     return {
         baseSignatureId: null,
         baseSha256: null,
-        profile: { format: "CAdES", packaging: "Detached", level: "B-LT" },
+        profile: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
         signatureCount: 0,
         turnExpiresAt: "2026-12-01T10:10:00Z",
         ...overrides,
@@ -166,7 +166,7 @@ describe("SigningWizard", () => {
     });
 
     describe("a document", () => {
-        it("signs with the format, packaging and level the author chose for the route, without a parameters step", async () => {
+        it("signs with the format, packaging and level the author chose for the route and the algorithm the signer chooses", async () => {
             mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
             mockApi(
                 "post",
@@ -180,14 +180,23 @@ describe("SigningWizard", () => {
             expect(screen.queryByText("Параметри")).not.toBeInTheDocument();
             await user.click(screen.getByRole("button", { name: "Далі" }));
             expect(screen.getByText("ASiC-E")).toBeInTheDocument();
+            // The level names the signature inside the container.
+            expect(screen.getByText("XAdES")).toBeInTheDocument();
+            expect(screen.getByText("XAdES-B-LTA")).toBeInTheDocument();
+            // The route does not fix the algorithm: the signer chooses it before the key is read.
+            expect(await optionsOf(user, "Алгоритм підпису")).toEqual(["ДСТУ 4145 з ДСТУ 7564", "ДСТУ 4145 з ГОСТ 34.311"]);
+            expect(screen.getByRole("combobox", { name: "Алгоритм підпису" })).toHaveTextContent("ДСТУ 4145 з ДСТУ 7564");
+            await chooseOption(user, "Алгоритм підпису", "ДСТУ 4145 з ГОСТ 34.311");
             await readKey(user);
             await user.click(screen.getByRole("button", { name: "Підписати" }));
 
             expect(await screen.findByText("Документ підписано")).toBeInTheDocument();
-            expect(signCall()).toMatchObject({ format: "AsicE", packaging: "Enveloped", level: "B-LTA" });
+            expect(signCall()).toMatchObject({ format: "AsicE", packaging: "Enveloped", level: "B-LTA", algorithm: "GOST34311" });
             const form = uploads[0]?.body as FormData;
             expect(form.get("format")).toBe("AsicE");
             expect(form.get("level")).toBe("B-LTA");
+            // The algorithm never goes to the server.
+            expect(form.get("algorithm")).toBeNull();
         });
 
         it("checks the file, takes the turn, reads the key on the last step and uploads the signature", async () => {
@@ -223,7 +232,8 @@ describe("SigningWizard", () => {
                 command: "sign",
                 format: "CAdES",
                 packaging: "Detached",
-                level: "B-LT",
+                level: "XL-CSK",
+                algorithm: "DSTU7564",
                 files: [{ name: "order.pdf", text: documentText }],
                 previous: null,
             });
@@ -236,7 +246,7 @@ describe("SigningWizard", () => {
             const form = upload?.body as FormData;
             expect(form.get("format")).toBe("CAdES");
             expect(form.get("packaging")).toBe("Detached");
-            expect(form.get("level")).toBe("B-LT");
+            expect(form.get("level")).toBe("XL-CSK");
             expect(form.get("keyMedia")).toBe("File");
             expect((form.get("signature") as File).name).toBe("order.pdf.p7s");
             expect(form.get("baseSignatureId")).toBeNull();
@@ -294,7 +304,7 @@ describe("SigningWizard", () => {
             const session = makeSession({
                 baseSignatureId: "s1",
                 baseSha256: (await hashOf(signedText)).toUpperCase(),
-                profile: { format: "CAdES", packaging: "Enveloped", level: "B-LT" },
+                profile: { format: "CAdES", packaging: "Enveloped", level: "XL-CSK" },
                 signatureCount: 1,
             });
             mockApi("post", "/api/v1/documents/{id}/signing-session", session);
@@ -304,7 +314,9 @@ describe("SigningWizard", () => {
             expect(await screen.findByText("Підпис додається до попередніх")).toBeInTheDocument();
             await user.click(screen.getByRole("button", { name: "Далі" }));
             expect(
-                screen.getByText("Формат, тип і рівень підпису задав автор маршруту: підписи всіх учасників збираються в одному файлі."),
+                screen.getByText(
+                    "Параметри підпису задав автор маршруту: підписи всіх учасників збираються в одному файлі. Алгоритм підпису оберіть самі.",
+                ),
             ).toBeInTheDocument();
             await readKey(user);
             await user.click(screen.getByRole("button", { name: "Підписати" }));
@@ -323,7 +335,7 @@ describe("SigningWizard", () => {
                 makeSession({
                     baseSignatureId: "s1",
                     baseSha256: await hashOf(signedText),
-                    profile: { format: "CAdES", packaging: "Enveloped", level: "B-LT" },
+                    profile: { format: "CAdES", packaging: "Enveloped", level: "XL-CSK" },
                     signatureCount: 1,
                 }),
             );
@@ -342,7 +354,7 @@ describe("SigningWizard", () => {
             const later = makeSession({
                 baseSignatureId: "s2",
                 baseSha256: await hashOf(signedText),
-                profile: { format: "CAdES", packaging: "Detached", level: "B-LT" },
+                profile: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
                 signatureCount: 1,
             });
             let granted = 0;
@@ -442,20 +454,23 @@ describe("SigningWizard", () => {
             await user.click(screen.getByRole("button", { name: "Підписати" }));
 
             expect(await screen.findByText("Файл підписано")).toBeInTheDocument();
+            // Signed as Дія recommends unless the user chose otherwise: ASiC-E with XAdES-B-LT inside.
             expect(signCall()).toEqual({
                 command: "sign",
-                format: "CAdES",
-                packaging: "Detached",
+                format: "AsicE",
+                packaging: "Enveloped",
                 level: "B-LT",
+                algorithm: "DSTU7564",
                 files: [{ name: "note.txt", text: "текст" }],
                 previous: null,
             });
             await waitFor(() => expect(saved).toHaveLength(1));
             const form = saved[0]?.body as FormData;
-            expect(form.get("format")).toBe("CAdES");
-            expect(form.get("packaging")).toBe("Detached");
+            expect(form.get("format")).toBe("AsicE");
+            expect(form.get("packaging")).toBe("Enveloped");
             expect(form.get("level")).toBe("B-LT");
-            expect((form.get("signature") as File).name).toBe("note.txt.p7s");
+            expect(form.get("algorithm")).toBeNull();
+            expect((form.get("signature") as File).name).toBe("note.asice");
             const kept = form.getAll("files") as File[];
             expect(kept.map((file) => file.name)).toEqual(["note.txt"]);
             expect(await kept[0]?.text()).toBe("текст");
@@ -466,16 +481,78 @@ describe("SigningWizard", () => {
             expect(commandsAtUpload.slice(commandsAtUpload.indexOf("sign"))).toContain("reset");
         });
 
+        it("offers Дія's options, recommends ASiC-E and signs with the chosen type, level and algorithm", async () => {
+            const { user } = renderPage(<Host target={{ kind: "files" }} />);
+
+            pick("Перетягніть файли або натисніть, щоб обрати", new File(["%PDF-1.7"], "order.pdf"));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+
+            const group = screen.getByRole("radiogroup", { name: "Виберіть, в якому форматі підписати документ" });
+            expect(
+                within(group)
+                    .getAllByRole("radio")
+                    .map((radio) => radio.getAttribute("value")),
+            ).toEqual(["XAdES", "PAdES", "CAdES", "AsicE", "AsicS"]);
+            expect(within(group).getByRole("radio", { name: /^ASIC-E\./ })).toBeChecked();
+            expect(within(group).getByRole("radio", { name: /^ASIC-E\./ })).toHaveAccessibleName(/Рекомендовано/);
+            expect(screen.getByRole("radio", { name: "PAdES. Дані та підпис зберігаються в PDF файлі (*.pdf)" })).toBeInTheDocument();
+            expect(await optionsOf(user, "Алгоритм підпису")).toEqual(["ДСТУ 4145 з ДСТУ 7564", "ДСТУ 4145 з ГОСТ 34.311"]);
+
+            // ASiC-E holds XAdES unless the user chooses CAdES, which switches the levels.
+            expect(await optionsOf(user, "Тип підпису")).toEqual(["CAdES", "XAdES"]);
+            expect(screen.getByRole("combobox", { name: "Формат підпису" })).toHaveTextContent(
+                "XAdES-B-LT – додаються повні дані для перевірки",
+            );
+            await chooseOption(user, "Тип підпису", "CAdES");
+            expect(screen.getByRole("combobox", { name: "Формат підпису" })).toHaveTextContent(
+                "CAdES-X Long – Довгостроковий з повними даними ЦСК для перевірки",
+            );
+
+            // PAdES has no type; its levels are Дія's.
+            await user.click(within(group).getByRole("radio", { name: /^PAdES\./ }));
+            expect(screen.queryByRole("combobox", { name: "Тип підпису" })).not.toBeInTheDocument();
+            expect(await optionsOf(user, "Формат підпису")).toEqual([
+                "PAdES-B-LTA – е-підпис для тривалого (архівного) зберігання",
+                "PAdES-B-LT – додаються повні дані для перевірки",
+                "PAdES-B-T – додається час підписання файлу КЕП",
+                "PAdES-B-B – базова перевірка достовірності і цілісності даних",
+            ]);
+
+            await user.click(within(group).getByRole("radio", { name: /^CAdES\./ }));
+            expect(await optionsOf(user, "Тип підпису")).toEqual([
+                "Підпис та дані в окремих файлах (detached)",
+                "Підпис та дані в одному файлі (enveloped)",
+            ]);
+            await chooseOption(user, "Тип підпису", "Підпис та дані в одному файлі (enveloped)");
+            await chooseOption(user, "Формат підпису", "CAdES-T – додається час підписання файлу КЕП");
+            await chooseOption(user, "Алгоритм підпису", "ДСТУ 4145 з ГОСТ 34.311");
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+
+            // The summary of the next step (the fields of the previous one stay in the page, hidden).
+            const summary = screen.getAllByRole("definition").map((item) => item.textContent);
+            for (const value of ["CAdES", "Підпис та дані в одному файлі (enveloped)", "CAdES-T", "ДСТУ 4145 з ГОСТ 34.311"]) {
+                expect(summary).toContain(value);
+            }
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(await screen.findByText("Файл підписано")).toBeInTheDocument();
+            expect(signCall()).toMatchObject({ format: "CAdES", packaging: "Enveloped", level: "T", algorithm: "GOST34311" });
+            expect(screen.getByText("order.pdf.p7s")).toBeInTheDocument();
+        });
+
         it("explains why a copy cannot be kept and then uploads nothing", async () => {
             mockApi("get", "/api/v1/signing/files/limits", json(limits({ usedBytes: 500 * 1024 * 1024 - 3 })));
             const { user } = renderPage(<Host target={{ kind: "files" }} />);
 
-            // Several files: XAdES first, which the server does not verify; ASiC-E would be kept but the space is gone.
+            // Several files: XAdES or ASiC-E, both kept by the server, but the space is gone.
             pick("Перетягніть файли або натисніть, щоб обрати", new File(["текст"], "a.txt"), new File(["інше"], "b.txt"));
             await user.click(screen.getByRole("button", { name: "Далі" }));
+            expect(screen.getAllByRole("radio").map((radio) => radio.getAttribute("value"))).toEqual(["XAdES", "AsicE"]);
+            await user.click(screen.getByRole("radio", { name: /^XAdES\./ }));
             await user.click(screen.getByRole("checkbox", { name: /Зберегти копію в кабінеті/ }));
-            expect(screen.getByText(/Підпис XAdES сервер не перевіряє/)).toBeInTheDocument();
-            await user.click(screen.getByRole("radio", { name: /ASiC-E/ }));
+            expect(await screen.findByText(/Місця для Ваших підписаних файлів не вистачає/)).toBeInTheDocument();
+            await user.click(screen.getByRole("radio", { name: /^ASIC-E\./ }));
             expect(await screen.findByText(/Місця для Ваших підписаних файлів не вистачає/)).toBeInTheDocument();
             await user.click(screen.getByRole("button", { name: "Далі" }));
             expect(screen.getByText("Не зберігати")).toBeInTheDocument();

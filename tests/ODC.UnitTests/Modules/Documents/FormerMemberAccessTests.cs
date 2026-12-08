@@ -106,7 +106,7 @@ public sealed class FormerMemberAccessTests(PostgresDatabase database) : Documen
             before,
             SignatureFormat.CAdES,
             SignaturePackaging.Detached,
-            "B-LT",
+            SignatureChain.CadesLongTermCa,
             KeyMediaType.File,
             new FileUpload(new MemoryStream(bytes), "signature.p7s", "application/pkcs7-signature", bytes.Length),
             null));

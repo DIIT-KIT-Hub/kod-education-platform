@@ -1,0 +1,760 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Security.Cryptography.Pkcs;
+using System.Security.Cryptography.X509Certificates;
+using System.Security.Cryptography.Xml;
+using System.Xml;
+
+namespace ODC.Modules.Documents.Signing.Services;
+
+/// <summary>
+/// One XML signature (XAdES, ETSI EN 319 132-1, on XML-DSig) of a file: a standalone XAdES file (detached or holding
+/// its data) or a signatures file of an ASiC container. It reads what the signature claims — its references, the
+/// signer's certificate among those it carries, the signing time and certificate of its signed properties, the signature
+/// time-stamp — ties the references to the signed files (<see cref="Bind"/>) and, for SHA-2 with an RSA or ECDSA key,
+/// verifies it here in full (<see cref="VerifyHere"/>): every reference's digest, the signed properties among them, the
+/// signing certificate's digest and the value over the canonical <c>SignedInfo</c>. A signature of the national
+/// algorithms is verified by the provider's library (<see cref="ODC.Platform.Shared.Signatures.INationalSignatures.VerifyXml"/>).
+/// A reference is resolved only inside the file, by an identifier no other element has (signature wrapping), and never
+/// by an outside address: an outside URI is one of the signed files.
+/// </summary>
+internal sealed class XadesSignature
+{
+    /// <summary>
+    /// The XML-DSig namespace.
+    /// </summary>
+    public const string Ds = "http://www.w3.org/2000/09/xmldsig#";
+
+    /// <summary>
+    /// The beginning of the XAdES namespaces (1.3.2 and 1.4.1).
+    /// </summary>
+    private const string Xades = "http://uri.etsi.org/01903/";
+
+    /// <summary>
+    /// The type of the reference to the signed properties.
+    /// </summary>
+    private const string SignedPropertiesType = "http://uri.etsi.org/01903#SignedProperties";
+
+    /// <summary>
+    /// The namespace of the exclusive canonicalization's list of inclusive prefixes.
+    /// </summary>
+    private const string ExclusiveC14N = "http://www.w3.org/2001/10/xml-exc-c14n#";
+
+    /// <summary>
+    /// The base64 transform (the data of an object as its text, decoded).
+    /// </summary>
+    private const string Base64Transform = "http://www.w3.org/2000/09/xmldsig#base64";
+
+    /// <summary>
+    /// The canonical XML 1.0 (the default of a reference to elements).
+    /// </summary>
+    private const string C14N = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315";
+
+    /// <summary>
+    /// The namespace of the <c>xml:</c> attributes.
+    /// </summary>
+    private const string XmlNamespace = "http://www.w3.org/XML/1998/namespace";
+
+    /// <summary>
+    /// The namespace of the namespace declarations.
+    /// </summary>
+    private const string XmlnsNamespace = "http://www.w3.org/2000/xmlns/";
+
+    /// <summary>
+    /// The digests computed here, by algorithm URI.
+    /// </summary>
+    private static readonly Dictionary<string, HashAlgorithmName> Digests = new(StringComparer.Ordinal)
+    {
+        ["http://www.w3.org/2001/04/xmlenc#sha256"] = HashAlgorithmName.SHA256,
+        ["http://www.w3.org/2001/04/xmldsig-more#sha384"] = HashAlgorithmName.SHA384,
+        ["http://www.w3.org/2001/04/xmlenc#sha512"] = HashAlgorithmName.SHA512,
+    };
+
+    /// <summary>
+    /// The signature methods verified here, by algorithm URI: whether the key is ECDSA (else RSA), and the hash.
+    /// </summary>
+    private static readonly Dictionary<string, (bool Ecdsa, HashAlgorithmName Hash)> Methods = new(StringComparer.Ordinal)
+    {
+        ["http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"] = (false, HashAlgorithmName.SHA256),
+        ["http://www.w3.org/2001/04/xmldsig-more#rsa-sha384"] = (false, HashAlgorithmName.SHA384),
+        ["http://www.w3.org/2001/04/xmldsig-more#rsa-sha512"] = (false, HashAlgorithmName.SHA512),
+        ["http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha256"] = (true, HashAlgorithmName.SHA256),
+        ["http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha384"] = (true, HashAlgorithmName.SHA384),
+        ["http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha512"] = (true, HashAlgorithmName.SHA512),
+    };
+
+    /// <summary>
+    /// The canonicalizations understood, by algorithm URI: whether comments stay and whether it is exclusive. Canonical
+    /// XML 1.1 differs from 1.0 only in <c>xml:</c> attributes, which a file using them does not pass
+    /// (<see cref="Canonical(XmlElement, string, string?)"/>).
+    /// </summary>
+    private static readonly Dictionary<string, (bool Comments, bool Exclusive)> Canonicalizations = new(StringComparer.Ordinal)
+    {
+        [C14N] = (false, false),
+        ["http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments"] = (true, false),
+        ["http://www.w3.org/2006/12/xml-c14n11"] = (false, false),
+        ["http://www.w3.org/2006/12/xml-c14n11#WithComments"] = (true, false),
+        [ExclusiveC14N] = (false, true),
+        ["http://www.w3.org/2001/10/xml-exc-c14n#WithComments"] = (true, true),
+    };
+
+    /// <summary>
+    /// The signature's <c>SignedInfo</c>.
+    /// </summary>
+    private readonly XmlElement _signedInfo;
+
+    /// <summary>
+    /// The canonicalization of <c>SignedInfo</c>.
+    /// </summary>
+    private readonly XmlElement _canonicalization;
+
+    /// <summary>
+    /// The signature value.
+    /// </summary>
+    private readonly byte[] _value;
+
+    /// <summary>
+    /// The signed properties (<c>xades:SignedProperties</c>), if any.
+    /// </summary>
+    private readonly XmlElement? _signedProperties;
+
+    /// <summary>
+    /// The digest of the signing certificate the signed properties name (algorithm, value), if any.
+    /// </summary>
+    private readonly (string Method, byte[] Value)? _certificateDigest;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="XadesSignature"/> class.
+    /// </summary>
+    /// <param name="element">The <c>ds:Signature</c> element.</param>
+    /// <param name="index">Its index among the signatures of the file.</param>
+    /// <param name="signedInfo">Its <c>SignedInfo</c>.</param>
+    /// <param name="canonicalization">The canonicalization of <c>SignedInfo</c>.</param>
+    /// <param name="method">The signature method.</param>
+    /// <param name="references">The references.</param>
+    /// <param name="value">The signature value.</param>
+    /// <param name="signedProperties">The signed properties.</param>
+    /// <param name="certificateDigest">The digest of the signing certificate.</param>
+    private XadesSignature(
+        XmlElement element,
+        int index,
+        XmlElement signedInfo,
+        XmlElement canonicalization,
+        string method,
+        IReadOnlyList<Reference> references,
+        byte[] value,
+        XmlElement? signedProperties,
+        (string Method, byte[] Value)? certificateDigest)
+    {
+        Element = element;
+        Index = index;
+        _signedInfo = signedInfo;
+        _canonicalization = canonicalization;
+        Method = method;
+        References = references;
+        _value = value;
+        _signedProperties = signedProperties;
+        _certificateDigest = certificateDigest;
+    }
+
+    /// <summary>
+    /// Gets the <c>ds:Signature</c> element.
+    /// </summary>
+    public XmlElement Element { get; }
+
+    /// <summary>
+    /// Gets the index of the signature among the signatures of its file, in document order.
+    /// </summary>
+    public int Index { get; }
+
+    /// <summary>
+    /// Gets the signature method (an algorithm URI).
+    /// </summary>
+    public string Method { get; }
+
+    /// <summary>
+    /// Gets the references of <c>SignedInfo</c>.
+    /// </summary>
+    public IReadOnlyList<Reference> References { get; }
+
+    /// <summary>
+    /// Gets the signer's certificate: the one whose digest the signed properties name, else the only end-entity
+    /// certificate the signature carries; <see langword="null"/> when there is none.
+    /// </summary>
+    public X509Certificate2? Signer { get; private init; }
+
+    /// <summary>
+    /// Gets every other certificate the signature carries (its key information and its validation data).
+    /// </summary>
+    public X509Certificate2Collection Carried { get; private init; } = [];
+
+    /// <summary>
+    /// Gets the signing time of the signed properties, if any.
+    /// </summary>
+    public DateTimeOffset? SigningTime { get; private init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the server verifies the signature itself (SHA-2 with RSA or ECDSA); the others are
+    /// left to the provider's library.
+    /// </summary>
+    public bool IsVerifiableHere => Methods.ContainsKey(Method);
+
+    /// <summary>
+    /// Parses XML without document type definitions or outside resources, keeping the white space (it is signed).
+    /// </summary>
+    /// <param name="xml">The bytes.</param>
+    /// <returns>The document, or <see langword="null"/> when it is no XML.</returns>
+    public static XmlDocument? Load(byte[] xml)
+    {
+        try
+        {
+            var document = new XmlDocument { PreserveWhitespace = true, XmlResolver = null };
+            using var reader = XmlReader.Create(new MemoryStream(xml, writable: false), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersFromEntities = 0 });
+            document.Load(reader);
+            return document;
+        }
+        catch (XmlException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The XML signatures of a document in document order.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <returns>The <c>ds:Signature</c> elements.</returns>
+    public static List<XmlElement> SignaturesOf(XmlDocument document) => [.. document.GetElementsByTagName("Signature", Ds).OfType<XmlElement>()];
+
+    /// <summary>
+    /// The value of a signature as its text without white space: what tells one signature from another when a file
+    /// grows by a signature (an earlier one keeps its value).
+    /// </summary>
+    /// <param name="signature">The <c>ds:Signature</c> element.</param>
+    /// <returns>The value, empty when it has none.</returns>
+    public static string ValueOf(XmlElement signature)
+        => Child(signature, "SignatureValue", Ds) is { } value ? string.Concat(value.InnerText.Where(static c => !char.IsWhiteSpace(c))) : string.Empty;
+
+    /// <summary>
+    /// Reads a signature of a document.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="element">The <c>ds:Signature</c> element.</param>
+    /// <param name="index">Its index among the signatures of the file.</param>
+    /// <returns>The signature, or <see langword="null"/> when it cannot be read.</returns>
+    public static XadesSignature? Read(XmlDocument document, XmlElement element, int index)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        if (Child(element, "SignedInfo", Ds) is not { } signedInfo
+            || Child(signedInfo, "CanonicalizationMethod", Ds) is not { } canonicalization
+            || Child(signedInfo, "SignatureMethod", Ds)?.GetAttribute("Algorithm") is not { Length: > 0 } method
+            || Base64(Child(element, "SignatureValue", Ds)?.InnerText) is not { } value)
+        {
+            return null;
+        }
+
+        var references = new List<Reference>();
+        foreach (var reference in Children(signedInfo, "Reference", Ds))
+        {
+            var transforms = Child(reference, "Transforms", Ds) is { } list ? Children(list, "Transform", Ds) : [];
+            if (Child(reference, "DigestMethod", Ds)?.GetAttribute("Algorithm") is not { Length: > 0 } digestMethod
+                || Base64(Child(reference, "DigestValue", Ds)?.InnerText) is not { } digest)
+            {
+                return null;
+            }
+
+            references.Add(new Reference(
+                reference.HasAttribute("URI") ? reference.GetAttribute("URI") : null,
+                reference.GetAttribute("Type"),
+                transforms,
+                digestMethod,
+                digest));
+        }
+
+        if (references.Count == 0)
+        {
+            return null;
+        }
+
+        var properties = Descendants(element, "SignedProperties").FirstOrDefault();
+        var certificate = properties is null ? null : CertificateDigest(properties);
+        var time = properties is null ? null : Descendants(properties, "SigningTime").FirstOrDefault()?.InnerText.Trim();
+        DateTimeOffset? signingTime = DateTimeOffset.TryParse(time, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed) ? parsed : null;
+
+        var carried = new List<X509Certificate2>();
+        var keyInfo = Child(element, "KeyInfo", Ds);
+        var texts = (keyInfo is null ? [] : keyInfo.GetElementsByTagName("X509Certificate", Ds).OfType<XmlElement>())
+            .Concat(Descendants(element, "EncapsulatedX509Certificate"));
+        foreach (var text in texts)
+        {
+            if (Base64(text.InnerText) is not { } raw)
+            {
+                return null;
+            }
+
+            try
+            {
+                carried.Add(X509CertificateLoader.LoadCertificate(raw));
+            }
+            catch (CryptographicException)
+            {
+                return null;
+            }
+        }
+
+        var signer = SignerAmong(carried, certificate);
+        return new XadesSignature(element, index, signedInfo, canonicalization, method, references, value, properties, certificate)
+        {
+            Signer = signer,
+            Carried = [.. carried.Where(c => signer is null || !c.RawDataMemory.Span.SequenceEqual(signer.RawDataMemory.Span))],
+            SigningTime = signingTime,
+        };
+    }
+
+    /// <summary>
+    /// Ties the signature's references to the signed files: every reference but those to its own signed properties and
+    /// key information stands for one file — an outside URI for a file beside it (the only file, else the file of
+    /// that name), a reference to an object of the signature for the file the object holds (its text, base64) — and
+    /// every file is signed exactly once.
+    /// </summary>
+    /// <param name="files">The signed files with their names (a name may be unknown when there is one file).</param>
+    /// <returns>The binding, or <see langword="null"/> when the signature signs anything else.</returns>
+    public Binding? Bind(IReadOnlyList<(string? Name, byte[] Data)> files)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        var used = new bool[files.Count];
+        var outside = new List<(string Uri, byte[] Data)>();
+        var data = new Dictionary<Reference, byte[]>();
+        foreach (var reference in References)
+        {
+            var target = reference.Uri is { } local && local.StartsWith('#') ? Target(local) : null;
+            if (IsSignedProperties(reference, target) || (target is not null && target == Child(Element, "KeyInfo", Ds)))
+            {
+                continue;
+            }
+
+            int file;
+            if (reference.Uri is { Length: > 0 } uri && !uri.StartsWith('#'))
+            {
+                if (reference.Transforms.Count > 0)
+                {
+                    return null;
+                }
+
+                file = files.Count == 1 ? 0 : FileNamed(files, uri);
+                if (file >= 0)
+                {
+                    outside.Add((uri, files[file].Data));
+                    data[reference] = files[file].Data;
+                }
+            }
+            else if (target is not null && target.ParentNode == Element && target.LocalName == "Object" && target.NamespaceURI == Ds && Base64(target.InnerText) is { } held)
+            {
+                file = -1;
+                for (var i = 0; i < files.Count && file < 0; i++)
+                {
+                    if (!used[i] && files[i].Data.AsSpan().SequenceEqual(held))
+                    {
+                        file = i;
+                    }
+                }
+            }
+            else
+            {
+                return null;
+            }
+
+            if (file < 0 || used[file])
+            {
+                return null;
+            }
+
+            used[file] = true;
+        }
+
+        return Array.TrueForAll(used, static u => u) ? new Binding(outside, data) : null;
+    }
+
+    /// <summary>
+    /// Verifies the signature here (SHA-2 with RSA or ECDSA): the digest of every reference (an outside one over its
+    /// file, the others over their element after the transforms), that one of them covers the signed properties, that
+    /// those name the signer's certificate by its digest, and the value over the canonical <c>SignedInfo</c>.
+    /// </summary>
+    /// <param name="binding">What the outside references stand for.</param>
+    /// <returns>Whether the signature is valid.</returns>
+    public bool VerifyHere(Binding binding)
+    {
+        ArgumentNullException.ThrowIfNull(binding);
+        if (!Methods.TryGetValue(Method, out var method) || Signer is not { } signer || _signedProperties is null)
+        {
+            return false;
+        }
+
+        var propertiesCovered = false;
+        foreach (var reference in References)
+        {
+            if (!Digests.TryGetValue(reference.DigestMethod, out var hash))
+            {
+                return false;
+            }
+
+            byte[]? octets;
+            if (binding.Data.TryGetValue(reference, out var file))
+            {
+                octets = file;
+            }
+            else if (reference.Uri is { } uri && uri.StartsWith('#') && Target(uri) is { } target)
+            {
+                octets = Octets(target, reference.Transforms);
+                propertiesCovered |= target == _signedProperties;
+            }
+            else
+            {
+                return false;
+            }
+
+            if (octets is null || !CryptographicOperations.FixedTimeEquals(Hash(hash, octets), reference.Digest))
+            {
+                return false;
+            }
+        }
+
+        if (!propertiesCovered
+            || _certificateDigest is not { } named
+            || !Digests.TryGetValue(named.Method, out var certificateHash)
+            || !CryptographicOperations.FixedTimeEquals(Hash(certificateHash, signer.RawData), named.Value)
+            || Canonical(_signedInfo, _canonicalization) is not { } signed)
+        {
+            return false;
+        }
+
+        try
+        {
+            if (method.Ecdsa)
+            {
+                using var ecdsa = signer.GetECDsaPublicKey();
+                return ecdsa is not null && ecdsa.VerifyData(signed, _value, method.Hash, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+            }
+
+            using var rsa = signer.GetRSAPublicKey();
+            return rsa is not null && rsa.VerifyData(signed, _value, method.Hash, RSASignaturePadding.Pkcs1);
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Reads the signature time-stamp (<c>xades:SignatureTimeStamp</c>: an RFC 3161 token over the canonical
+    /// <c>ds:SignatureValue</c> element) when .NET can verify it: the token's own signature and that it stamps this
+    /// signature's value. A token of the national algorithms is left out (the signing time then comes from the signed
+    /// properties), as for CAdES.
+    /// </summary>
+    /// <returns>The time, the authority's certificate and the certificates the token carries; or <see langword="null"/>.</returns>
+    public (DateTimeOffset At, X509Certificate2 Authority, X509Certificate2Collection Extra)? StampHere()
+    {
+        if (Descendants(Element, "SignatureTimeStamp").FirstOrDefault() is not { } stamp
+            || Child(Element, "SignatureValue", Ds) is not { } value
+            || Base64(Descendants(stamp, "EncapsulatedTimeStamp").FirstOrDefault()?.InnerText) is not { } token)
+        {
+            return null;
+        }
+
+        var canonicalization = Child(stamp, "CanonicalizationMethod", Ds);
+        var covered = canonicalization is null ? Canonical(value, C14N, null) : Canonical(value, canonicalization);
+        try
+        {
+            if (covered is not null
+                && Rfc3161TimestampToken.TryDecode(token, out var decoded, out _)
+                && decoded.VerifySignatureForData(covered, out var authority)
+                && authority is not null)
+            {
+                return (decoded.TokenInfo.Timestamp, authority, decoded.AsSignedCms().Certificates);
+            }
+        }
+        catch (CryptographicException)
+        {
+            // An algorithm .NET does not know: the token stays unverified.
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The first child element of a name.
+    /// </summary>
+    /// <param name="parent">The parent.</param>
+    /// <param name="name">The local name.</param>
+    /// <param name="ns">The namespace.</param>
+    /// <returns>The element, or <see langword="null"/>.</returns>
+    private static XmlElement? Child(XmlElement parent, string name, string ns) => Children(parent, name, ns).FirstOrDefault();
+
+    /// <summary>
+    /// The child elements of a name.
+    /// </summary>
+    /// <param name="parent">The parent.</param>
+    /// <param name="name">The local name.</param>
+    /// <param name="ns">The namespace.</param>
+    /// <returns>The elements.</returns>
+    private static List<XmlElement> Children(XmlElement parent, string name, string ns)
+        => [.. parent.ChildNodes.OfType<XmlElement>().Where(e => e.LocalName == name && e.NamespaceURI == ns)];
+
+    /// <summary>
+    /// The descendant elements of a XAdES name (any version of the namespace).
+    /// </summary>
+    /// <param name="parent">The parent.</param>
+    /// <param name="name">The local name.</param>
+    /// <returns>The elements in document order.</returns>
+    private static IEnumerable<XmlElement> Descendants(XmlElement parent, string name)
+        => parent.GetElementsByTagName(name, "*").OfType<XmlElement>().Where(static e => e.NamespaceURI.StartsWith(Xades, StringComparison.Ordinal));
+
+    /// <summary>
+    /// The digest of the signing certificate the signed properties name (<c>SigningCertificateV2</c> or
+    /// <c>SigningCertificate</c>: the first certificate's <c>CertDigest</c>).
+    /// </summary>
+    /// <param name="properties">The signed properties.</param>
+    /// <returns>The algorithm and the digest, or <see langword="null"/>.</returns>
+    private static (string Method, byte[] Value)? CertificateDigest(XmlElement properties)
+    {
+        var digest = Descendants(properties, "CertDigest").FirstOrDefault();
+        var method = digest is null ? null : Child(digest, "DigestMethod", Ds)?.GetAttribute("Algorithm");
+        var value = digest is null ? null : Base64(Child(digest, "DigestValue", Ds)?.InnerText);
+        return method is { Length: > 0 } && value is not null ? (method, value) : null;
+    }
+
+    /// <summary>
+    /// Finds the signer's certificate among those a signature carries: the one the signed properties name by a SHA-2
+    /// digest, else the only end-entity certificate.
+    /// </summary>
+    /// <param name="carried">The certificates.</param>
+    /// <param name="named">The digest the signed properties name.</param>
+    /// <returns>The certificate, or <see langword="null"/>.</returns>
+    private static X509Certificate2? SignerAmong(List<X509Certificate2> carried, (string Method, byte[] Value)? named)
+    {
+        if (named is { } digest && Digests.TryGetValue(digest.Method, out var hash))
+        {
+            return carried.FirstOrDefault(c => CryptographicOperations.FixedTimeEquals(Hash(hash, c.RawData), digest.Value));
+        }
+
+        var endEntities = carried.Where(static c => c.Extensions.OfType<X509BasicConstraintsExtension>().FirstOrDefault() is not { CertificateAuthority: true })
+            .DistinctBy(static c => Convert.ToHexString(c.RawData))
+            .ToList();
+        return endEntities is [var only] ? only : null;
+    }
+
+    /// <summary>
+    /// Whether a reference covers the signed properties.
+    /// </summary>
+    /// <param name="reference">The reference.</param>
+    /// <param name="target">The element it points at, if any.</param>
+    /// <returns>Whether it does.</returns>
+    private static bool IsSignedProperties(Reference reference, XmlElement? target)
+        => string.Equals(reference.Type, SignedPropertiesType, StringComparison.Ordinal)
+            || (target is not null && target.LocalName == "SignedProperties" && target.NamespaceURI.StartsWith(Xades, StringComparison.Ordinal));
+
+    /// <summary>
+    /// The file an outside URI names.
+    /// </summary>
+    /// <param name="files">The signed files.</param>
+    /// <param name="uri">The URI.</param>
+    /// <returns>The index of the file, or -1.</returns>
+    private static int FileNamed(IReadOnlyList<(string? Name, byte[] Data)> files, string uri)
+    {
+        string name;
+        try
+        {
+            name = Uri.UnescapeDataString(uri);
+        }
+        catch (UriFormatException)
+        {
+            return -1;
+        }
+
+        for (var i = 0; i < files.Count; i++)
+        {
+            if (string.Equals(files[i].Name, name, StringComparison.Ordinal) || string.Equals(files[i].Name, uri, StringComparison.Ordinal))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// The octets a reference to an element covers: its text decoded (the base64 transform), else the element
+    /// canonicalized (by its one canonicalization transform, else canonical XML 1.0).
+    /// </summary>
+    /// <param name="target">The element.</param>
+    /// <param name="transforms">The reference's transforms.</param>
+    /// <returns>The octets, or <see langword="null"/> for transforms not understood.</returns>
+    private static byte[]? Octets(XmlElement target, IReadOnlyList<XmlElement> transforms) => transforms switch
+    {
+        [] => Canonical(target, C14N, null),
+        [var only] when only.GetAttribute("Algorithm") == Base64Transform => Base64(target.InnerText),
+        [var only] => Canonical(target, only),
+        _ => null,
+    };
+
+    /// <summary>
+    /// Canonicalizes an element by a canonicalization method element (its algorithm and, for the exclusive one, its list
+    /// of inclusive prefixes).
+    /// </summary>
+    /// <param name="element">The element.</param>
+    /// <param name="method">The method element.</param>
+    /// <returns>The octets, or <see langword="null"/> for an algorithm not understood.</returns>
+    private static byte[]? Canonical(XmlElement element, XmlElement method)
+    {
+        var prefixes = method.GetElementsByTagName("InclusiveNamespaces", ExclusiveC14N).OfType<XmlElement>().FirstOrDefault()?.GetAttribute("PrefixList");
+        return Canonical(element, method.GetAttribute("Algorithm"), prefixes);
+    }
+
+    /// <summary>
+    /// Canonicalizes an element as a subset of its document: the element with the namespaces it inherits from its
+    /// ancestors (canonical XML renders them on the apex; the exclusive form only those it uses).
+    /// </summary>
+    /// <param name="element">The element.</param>
+    /// <param name="algorithm">The canonicalization.</param>
+    /// <param name="prefixes">The inclusive prefixes of the exclusive canonicalization.</param>
+    /// <returns>The octets, or <see langword="null"/> for an algorithm not understood or a document with <c>xml:</c>
+    /// attributes (which the canonical forms treat differently).</returns>
+    private static byte[]? Canonical(XmlElement element, string algorithm, string? prefixes)
+    {
+        if (!Canonicalizations.TryGetValue(algorithm, out var form) || element.OwnerDocument is not { } owner || UsesXmlAttributes(owner))
+        {
+            return null;
+        }
+
+        var subset = new XmlDocument { PreserveWhitespace = true, XmlResolver = null };
+        var copy = (XmlElement)subset.ImportNode(element, deep: true);
+        for (var ancestor = element.ParentNode as XmlElement; ancestor is not null; ancestor = ancestor.ParentNode as XmlElement)
+        {
+            foreach (var declaration in ancestor.Attributes.OfType<XmlAttribute>().Where(static a => a.NamespaceURI == XmlnsNamespace))
+            {
+                if (!copy.HasAttribute(declaration.Name))
+                {
+                    copy.SetAttributeNode((XmlAttribute)subset.ImportNode(declaration, deep: true));
+                }
+            }
+        }
+
+        subset.AppendChild(copy);
+        Transform transform = form.Exclusive
+            ? new XmlDsigExcC14NTransform(form.Comments, string.IsNullOrWhiteSpace(prefixes) ? null : prefixes)
+            : new XmlDsigC14NTransform(form.Comments);
+        transform.LoadInput(subset);
+        using var output = (Stream)transform.GetOutput(typeof(Stream));
+        using var bytes = new MemoryStream();
+        output.CopyTo(bytes);
+        return bytes.ToArray();
+    }
+
+    /// <summary>
+    /// Whether a document has attributes of the <c>xml:</c> namespace (<c>xml:base</c>, <c>xml:id</c>,
+    /// <c>xml:lang</c>, <c>xml:space</c>), which the canonical forms inherit differently.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <returns>Whether it has.</returns>
+    private static bool UsesXmlAttributes(XmlDocument document)
+        => document.GetElementsByTagName("*").OfType<XmlElement>().Any(static e => e.Attributes.OfType<XmlAttribute>().Any(static a => a.NamespaceURI == XmlNamespace));
+
+    /// <summary>
+    /// Hashes data.
+    /// </summary>
+    /// <param name="hash">The algorithm.</param>
+    /// <param name="data">The data.</param>
+    /// <returns>The digest.</returns>
+    private static byte[] Hash(HashAlgorithmName hash, byte[] data)
+        => hash == HashAlgorithmName.SHA512 ? SHA512.HashData(data) : hash == HashAlgorithmName.SHA384 ? SHA384.HashData(data) : SHA256.HashData(data);
+
+    /// <summary>
+    /// Decodes base64 text (with any white space).
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The bytes, or <see langword="null"/>.</returns>
+    private static byte[]? Base64(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        try
+        {
+            return Convert.FromBase64String(string.Concat(text.Where(static c => !char.IsWhiteSpace(c))));
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The element a same-document reference (<c>#id</c>) points at: the one element of the document with that
+    /// identifier (<c>Id</c>, <c>ID</c> or <c>id</c>); none when no element or several have it (signature wrapping).
+    /// </summary>
+    /// <param name="uri">The reference.</param>
+    /// <returns>The element, or <see langword="null"/>.</returns>
+    private XmlElement? Target(string uri)
+    {
+        var id = uri[1..];
+        if (id.Length == 0 || Element.OwnerDocument is not { } document)
+        {
+            return null;
+        }
+
+        XmlElement? found = null;
+        foreach (var candidate in document.GetElementsByTagName("*").OfType<XmlElement>())
+        {
+            if (candidate.GetAttribute("Id") == id || candidate.GetAttribute("ID") == id || candidate.GetAttribute("id") == id)
+            {
+                if (found is not null)
+                {
+                    return null;
+                }
+
+                found = candidate;
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>
+    /// A reference of <c>SignedInfo</c>.
+    /// </summary>
+    /// <param name="Uri">Its URI, or <see langword="null"/> when it has none.</param>
+    /// <param name="Type">Its type.</param>
+    /// <param name="Transforms">Its transforms.</param>
+    /// <param name="DigestMethod">Its digest algorithm.</param>
+    /// <param name="Digest">Its digest.</param>
+    internal sealed record Reference(string? Uri, string Type, IReadOnlyList<XmlElement> Transforms, string DigestMethod, byte[] Digest);
+
+    /// <summary>
+    /// What the signature's references to outside files stand for.
+    /// </summary>
+    /// <param name="Outside">The data of each outside reference by its URI as the signature writes it (for the
+    /// provider's library).</param>
+    /// <param name="Data">The data of each outside reference.</param>
+    internal sealed record Binding(IReadOnlyList<(string Uri, byte[] Data)> Outside, IReadOnlyDictionary<Reference, byte[]> Data)
+    {
+        /// <summary>
+        /// Whether every file referenced by a SHA-2 digest has that digest: a signature of other bytes is of another
+        /// document, whoever verifies its value (a digest of the national algorithms is left to the library).
+        /// </summary>
+        /// <returns>Whether no file differs.</returns>
+        public bool SignsTheFiles()
+        {
+            foreach (var (reference, file) in Data)
+            {
+                if (Digests.TryGetValue(reference.DigestMethod, out var hash) && !CryptographicOperations.FixedTimeEquals(Hash(hash, file), reference.Digest))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+}

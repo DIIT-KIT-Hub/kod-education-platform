@@ -9,7 +9,7 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <c>euscp.so</c> on Linux, the official C# distribution EUSignCP-CS) the server needs to verify signatures: settings,
 /// the certificate store, the verification of a detached signature and the status of a certificate by OCSP. Loaded at
 /// run time from the folder of <see cref="IitOptions.LibraryPath"/>; our own minimal binding instead of the vendor's
-/// 40 000-line wrapper. The library keeps global state and is not thread-safe: <see cref="IitSignatureVerifier"/>
+/// 40 000-line wrapper. XML signatures (XAdES) are verified by the same library (<see cref="VerifyXades"/>). The library keeps global state and is not thread-safe: <see cref="IitSignatureVerifier"/>
 /// calls it under one lock. Strings are windows-1251, a DWORD is a C <c>unsigned long</c> (<see cref="CULong"/>), and
 /// the structures are packed (64-bit processes only; <see cref="IitSignInfo"/>).
 /// </summary>
@@ -191,6 +191,12 @@ internal sealed unsafe class IitLibrary
     private readonly delegate* unmanaged<byte*, void> _freeMemory;
 
     /// <summary>
+    /// <c>EUXAdESVerifyData(char* names, BYTE** data, DWORD* lengths, DWORD index, BYTE* xml, DWORD length,
+    /// EU_SIGN_INFO* info)</c>: the names are zero-terminated strings one after another, ended by one more zero.
+    /// </summary>
+    private readonly delegate* unmanaged<byte*, byte**, CULong*, CULong, byte*, CULong, IitSignInfo*, CULong> _xadesVerifyData;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="IitLibrary"/> class.
     /// </summary>
     /// <param name="handle">The loaded library.</param>
@@ -221,6 +227,7 @@ internal sealed unsafe class IitLibrary
         _ctxHashDataEnd = (delegate* unmanaged<void*, byte**, CULong*, CULong>)Export(handle, "EUCtxHashDataEnd");
         _ctxFreeHash = (delegate* unmanaged<void*, void>)Export(handle, "EUCtxFreeHash");
         _freeMemory = (delegate* unmanaged<byte*, void>)Export(handle, "EUFreeMemory");
+        _xadesVerifyData = (delegate* unmanaged<byte*, byte**, CULong*, CULong, byte*, CULong, IitSignInfo*, CULong>)Export(handle, "EUXAdESVerifyData");
     }
 
     /// <summary>
@@ -384,24 +391,71 @@ internal sealed unsafe class IitLibrary
             error = Code(_verifyDataOnTimeEx(data, new CULong((nuint)document.Length), new CULong(0), null, sign, new CULong((nuint)signature.Length), null, Bool(offline), Bool(noCrls), &info));
         }
 
-        if (error != ErrorNone)
+        return error != ErrorNone ? error : Signer(&info, out signer);
+    }
+
+    /// <summary>
+    /// Verifies one XML signature (XAdES) of a file: its value, the digests of what it references (the outside files
+    /// given by their URIs) and the signer's certificate.
+    /// </summary>
+    /// <param name="xml">The XML file.</param>
+    /// <param name="index">Which signature of the file, in document order.</param>
+    /// <param name="references">The data of the references to outside files, by the URI the signature writes.</param>
+    /// <param name="signer">The issuer and serial of the signer's certificate the library verified with.</param>
+    /// <returns>The error code.</returns>
+    public int VerifyXades(byte[] xml, int index, IReadOnlyList<(string Uri, byte[] Data)> references, out (string Issuer, string Serial) signer)
+    {
+        signer = (string.Empty, string.Empty);
+        byte[]? names = null;
+        if (references.Count > 0)
         {
-            return error;
+            using var buffer = new MemoryStream();
+            foreach (var (uri, _) in references)
+            {
+                buffer.Write(Text(uri));
+            }
+
+            buffer.WriteByte(0);
+            names = buffer.ToArray();
         }
 
+        var pins = new GCHandle[references.Count];
+        var pointers = new nint[references.Count];
+        var lengths = new CULong[references.Count];
+        IitSignInfo info = default;
+        int error;
         try
         {
-            if (info.Filled != 0)
+            for (var i = 0; i < references.Count; i++)
             {
-                signer = (Read(info.Issuer), Read(info.Serial));
+                pins[i] = GCHandle.Alloc(references[i].Data, GCHandleType.Pinned);
+                pointers[i] = pins[i].AddrOfPinnedObject();
+                lengths[i] = new CULong((nuint)references[i].Data.Length);
+            }
+
+            fixed (byte* text = names, sign = xml)
+            {
+                fixed (nint* data = pointers)
+                {
+                    fixed (CULong* sizes = lengths)
+                    {
+                        error = Code(_xadesVerifyData(text, (byte**)data, sizes, new CULong((uint)index), sign, new CULong((nuint)xml.Length), &info));
+                    }
+                }
             }
         }
         finally
         {
-            _freeSignInfo(&info);
+            foreach (var pin in pins)
+            {
+                if (pin.IsAllocated)
+                {
+                    pin.Free();
+                }
+            }
         }
 
-        return ErrorNone;
+        return error != ErrorNone ? error : Signer(&info, out signer);
     }
 
     /// <summary>
@@ -537,5 +591,29 @@ internal sealed unsafe class IitLibrary
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         return Encoding.GetEncoding(1251);
+    }
+
+    /// <summary>
+    /// Reads the signer of a verification the library filled in, then frees what the library allocated for it.
+    /// </summary>
+    /// <param name="info">The information of a successful verification.</param>
+    /// <param name="signer">The issuer and serial of the signer's certificate.</param>
+    /// <returns><see cref="ErrorNone"/>.</returns>
+    private int Signer(IitSignInfo* info, out (string Issuer, string Serial) signer)
+    {
+        signer = (string.Empty, string.Empty);
+        try
+        {
+            if (info->Filled != 0)
+            {
+                signer = (Read(info->Issuer), Read(info->Serial));
+            }
+        }
+        finally
+        {
+            _freeSignInfo(info);
+        }
+
+        return ErrorNone;
     }
 }

@@ -96,20 +96,30 @@ public sealed class IitManifestTests : IDisposable
     }
 
     [Fact]
-    public void The_settings_files_the_native_library_writes_are_its_own_but_count_in_the_browser_library()
+    public void The_files_the_native_library_writes_are_its_own_but_count_in_the_browser_library()
     {
         var folder = Directory.CreateDirectory(Path.Combine(_folder.Path, "iit")).FullName;
         File.WriteAllText(Path.Combine(folder, "euscp.so"), "module");
         File.WriteAllText(Path.Combine(folder, "osplm.ini"), "[\\SOFTWARE]");
         File.WriteAllText(Path.Combine(folder, "ospus.ini"), string.Empty);
+        File.WriteAllText(Path.Combine(folder, "DSTU4145CacheN2.cap"), "tables");
         var files = new Dictionary<string, string> { ["euscp.so"] = Hash("module") };
         var manifest = new IitManifest(new Dictionary<string, IReadOnlyDictionary<string, string>> { ["linux-x64"] = files, [IitManifest.Browser] = files });
 
         Assert.Empty(manifest.Compare("linux-x64", folder));
-        Assert.Equal(["osplm.ini is not part of the checked release", "ospus.ini is not part of the checked release"], manifest.Compare(IitManifest.Browser, folder));
-        Assert.True(IitManifest.IsSettingsFile("windows-x64", "OSPLM.INI"));
-        Assert.False(IitManifest.IsSettingsFile("windows-x64", "EUSignCP.dll"));
-        Assert.False(IitManifest.IsSettingsFile(IitManifest.Browser, "a.ini"));
+        Assert.Equal(
+            ["DSTU4145CacheN2.cap is not part of the checked release", "osplm.ini is not part of the checked release", "ospus.ini is not part of the checked release"],
+            manifest.Compare(IitManifest.Browser, folder));
+        Assert.True(IitManifest.IsWrittenByLibrary("windows-x64", "OSPLM.INI"));
+        Assert.True(IitManifest.IsWrittenByLibrary("linux-x64", "DSTU4145CacheP2.CAP"));
+        Assert.False(IitManifest.IsWrittenByLibrary("windows-x64", "EUSignCP.dll"));
+        Assert.False(IitManifest.IsWrittenByLibrary("windows-x64", "tables.capture"));
+        Assert.False(IitManifest.IsWrittenByLibrary(IitManifest.Browser, "a.ini"));
+
+        // The caches go before the library is loaded, nothing else does.
+        File.WriteAllText(Path.Combine(folder, "tables.capture"), "kept");
+        Assert.Equal(1, IitManifest.RemoveCaches(folder));
+        Assert.Equal(["euscp.so", "osplm.ini", "ospus.ini", "tables.capture"], Directory.EnumerateFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -190,7 +200,7 @@ public sealed class IitManifestTests : IDisposable
             static g => g.Key,
             static g => new SortedDictionary<string, string>(
                 Directory.EnumerateFiles(g.Value, "*", SearchOption.AllDirectories)
-                    .Where(f => !IitManifest.IsSettingsFile(g.Key, Path.GetRelativePath(g.Value, f).Replace(Path.DirectorySeparatorChar, '/')))
+                    .Where(f => !IitManifest.IsWrittenByLibrary(g.Key, Path.GetRelativePath(g.Value, f).Replace(Path.DirectorySeparatorChar, '/')))
                     .ToDictionary(
                     f => Path.GetRelativePath(g.Value, f).Replace(Path.DirectorySeparatorChar, '/'),
                     static f => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(f)))),

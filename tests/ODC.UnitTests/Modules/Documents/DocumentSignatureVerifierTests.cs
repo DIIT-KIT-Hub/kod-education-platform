@@ -15,7 +15,7 @@ namespace ODC.UnitTests.Modules.Documents;
 /// The server's verification of document signatures (review C1, H2, H3) with a test certification authority: the
 /// signature value, the certificate (qualified, for signing, of a CA of the trust list, the signer's, in force), the
 /// bytes it covers (the document, the PDF byte ranges, the ASiC data file), appended signatures keeping the earlier ones
-/// and what the server cannot verify (XAdES) kept or refused by the settings.
+/// and what the server cannot verify refused. XML signatures: <see cref="XadesSignatureTests"/>.
 /// </summary>
 public sealed class DocumentSignatureVerifierTests : IDisposable
 {
@@ -350,17 +350,6 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     }
 
     [Fact]
-    public void An_xml_signature_the_server_cannot_verify_is_always_refused()
-    {
-        var xml = Xades(Document, _signer);
-
-        var refused = Verifier().Verify(Evidence(SignatureFormat.XAdES, xml));
-        Assert.Equal("signature_unverifiable", Code(refused));
-        Assert.Equal(ErrorType.Unavailable, refused.Error!.Type);
-        Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Evidence(SignatureFormat.XAdES, Xades(Encoding.UTF8.GetBytes("Інше"), _signer)))));
-    }
-
-    [Fact]
     public void An_asic_e_signature_signs_a_manifest_whose_digest_of_the_document_is_checked()
     {
         var verified = Verifier().Verify(Evidence(SignatureFormat.AsicE, AsicE(Manifest("наказ.txt", Sha256, SHA256.HashData(Document)))));
@@ -463,23 +452,6 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         Assert.Equal("signature_chain", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, dropped, previous))));
         var withoutManifest = Asic([.. earlier[..2], earlier[3], ("META-INF/ASiCManifest002.xml", manifest2), ("META-INF/signature002.p7s", Cades(manifest2, _signer))]);
         Assert.Equal("signature_chain", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, withoutManifest, previous))));
-    }
-
-    [Fact]
-    public void An_xml_signature_needs_a_readable_certificate_and_is_never_kept_unverified()
-    {
-        var readable = Verifier().Verify(Evidence(SignatureFormat.XAdES, Xades(Document, Convert.ToBase64String(_signer.RawData), Now.AddMinutes(-5))));
-        Assert.Equal("signature_unverifiable", Code(readable));
-
-        // XAdES inside an ASiC container: the newest signature of its signatures file.
-        var container = Asic(("наказ.txt", Document), ("META-INF/signatures001.xml", Xades(Document, _signer)));
-        Assert.Equal("signature_unverifiable", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, container))));
-
-        Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.XAdES, Encoding.UTF8.GetBytes("<не xml")))));
-        Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.XAdES, Encoding.UTF8.GetBytes("<root/>")))));
-        Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.XAdES, Encoding.UTF8.GetBytes("<!DOCTYPE x [<!ENTITY e \"e\">]><x>&e;</x>")))));
-        Assert.Equal("signature_certificate", Code(Verifier().Verify(Evidence(SignatureFormat.XAdES, Xades(Document, (string?)null)))));
-        Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.XAdES, Xades(Document, "AAAA")))));
     }
 
     [Fact]
@@ -646,30 +618,6 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     }
 
     /// <summary>
-    /// Builds a detached XML signature of a file (its digest and the certificate; the value is not checked here).
-    /// </summary>
-    /// <param name="data">The file.</param>
-    /// <param name="certificate">The certificate.</param>
-    /// <returns>The XML.</returns>
-    private static byte[] Xades(byte[] data, X509Certificate2 certificate) => Xades(data, Convert.ToBase64String(certificate.RawData));
-
-    /// <summary>
-    /// Builds a detached XML signature of a file with any certificate text and an optional signing time.
-    /// </summary>
-    /// <param name="data">The file.</param>
-    /// <param name="certificate">The Base64 text of the certificate, or <see langword="null"/> for none.</param>
-    /// <param name="signingTime">The signing time of the qualifying properties, if any.</param>
-    /// <returns>The XML.</returns>
-    private static byte[] Xades(byte[] data, string? certificate, DateTimeOffset? signingTime = null) => Encoding.UTF8.GetBytes(
-        "<ds:Signature xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\" xmlns:xades=\"http://uri.etsi.org/01903/v1.3.2#\"><ds:SignedInfo><ds:Reference URI=\"nakaz.txt\">"
-        + $"<ds:DigestMethod Algorithm=\"{Sha256}\"/>"
-        + $"<ds:DigestValue>{Convert.ToBase64String(SHA256.HashData(data))}</ds:DigestValue></ds:Reference></ds:SignedInfo>"
-        + "<ds:SignatureValue>AA==</ds:SignatureValue>"
-        + (certificate is null ? string.Empty : $"<ds:KeyInfo><ds:X509Data><ds:X509Certificate>{certificate}</ds:X509Certificate></ds:X509Data></ds:KeyInfo>")
-        + (signingTime is { } time ? $"<ds:Object><xades:QualifyingProperties><xades:SignedProperties><xades:SignedSignatureProperties><xades:SigningTime>{time.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}</xades:SigningTime></xades:SignedSignatureProperties></xades:SignedProperties></xades:QualifyingProperties></ds:Object>" : string.Empty)
-        + "</ds:Signature>");
-
-    /// <summary>
     /// Builds an ASiC manifest of one data file.
     /// </summary>
     /// <param name="file">The data file it names.</param>
@@ -688,13 +636,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     /// </summary>
     /// <param name="authority">The authority.</param>
     /// <returns>The certificate with its private key.</returns>
-    private static X509Certificate2 TimeStamping(TestAuthority authority) => authority.Issue(
-        new X500DistinguishedName("CN=Служба позначок часу"),
-        Now.AddYears(-1),
-        Now.AddYears(1),
-        usage: X509KeyUsageFlags.DigitalSignature,
-        qualified: false,
-        extensions: [new X509EnhancedKeyUsageExtension(new OidCollection { new Oid("1.3.6.1.5.5.7.3.8") }, critical: true)]);
+    private static X509Certificate2 TimeStamping(TestAuthority authority) => TimeStamps.Service(authority, Now);
 
     /// <summary>
     /// Adds an RFC 3161 signature time-stamp to the signer of a CAdES signature of the document.
@@ -720,37 +662,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     /// <param name="service">The certificate of the service with its key.</param>
     /// <param name="at">The time of the stamp.</param>
     /// <returns>The token.</returns>
-    private static byte[] Token(byte[] data, X509Certificate2 service, DateTimeOffset at)
-    {
-        var info = new Rfc3161TimestampTokenInfo(new Oid("1.2.3.4"), new Oid("2.16.840.1.101.3.4.2.1"), SHA256.HashData(data), Garbage, at);
-        var token = new SignedCms(new ContentInfo(new Oid("1.2.840.113549.1.9.16.1.4"), info.Encode()));
-        var stamper = new CmsSigner(service) { DigestAlgorithm = new Oid("2.16.840.1.101.3.4.2.1"), IncludeOption = X509IncludeOption.EndCertOnly };
-        stamper.SignedAttributes.Add(new AsnEncodedData("1.2.840.113549.1.9.16.2.47", SigningCertificate(service)));
-        token.ComputeSignature(stamper);
-        return token.Encode();
-    }
-
-    /// <summary>
-    /// The ESS signing-certificate-v2 attribute naming a certificate by its SHA-256 (RFC 5035).
-    /// </summary>
-    /// <param name="certificate">The certificate.</param>
-    /// <returns>The attribute's value.</returns>
-    private static byte[] SigningCertificate(X509Certificate2 certificate)
-    {
-        var writer = new AsnWriter(AsnEncodingRules.DER);
-        using (writer.PushSequence())
-        {
-            using (writer.PushSequence())
-            {
-                using (writer.PushSequence())
-                {
-                    writer.WriteOctetString(SHA256.HashData(certificate.RawData));
-                }
-            }
-        }
-
-        return writer.Encode();
-    }
+    private static byte[] Token(byte[] data, X509Certificate2 service, DateTimeOffset at) => TimeStamps.Token(data, service, at);
 
     /// <summary>
     /// An ASiC-E container of the document whose manifest the signer signed.
@@ -794,6 +706,9 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
 
         /// <inheritdoc />
         public NationalSignatureResult VerifyTimeStamp(byte[] token, byte[] data, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
+
+        /// <inheritdoc />
+        public NationalSignatureResult VerifyXml(byte[] xml, int index, IReadOnlyList<(string Uri, byte[] Data)> references, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
 
         /// <inheritdoc />
         public NationalSignatureState Describe() => throw new NotSupportedException();

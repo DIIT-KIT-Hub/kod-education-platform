@@ -40,8 +40,9 @@ node_modules/
 coverage/
 !.github/coverage/
 
-# Settings the IIT signing library writes into its working folder
+# Settings and caches the IIT signing library writes into its working folder
 osplm.ini
+DSTU4145Cache*.cap
 
 # A real ДСТУ sample signature names its signer and their taxpayer number: it stays on the machine that made it.
 tests/ODC.UnitTests/Modules/Documents/Fixtures/signed/

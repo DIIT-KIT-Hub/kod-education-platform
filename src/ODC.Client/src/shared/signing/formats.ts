@@ -1,50 +1,145 @@
+import { i18n, type MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import type { MessageDescriptor } from "@lingui/core";
-import type { SignFormat, SignLevel, SignPackaging } from "./client";
+import type { SignAlgorithm, SignFormat, SignLevel, SignPackaging } from "./client";
 
 /**
- * A signature format of the library.
+ * A signature format of the library, as the state app Дія offers it.
  */
 export interface FormatInfo {
     readonly id: SignFormat;
+    /** The short name (summaries, the card of a document). */
     readonly title: string;
-    readonly hint: MessageDescriptor;
+    /** Дія's description of the format, shown in the choice. */
+    readonly label: MessageDescriptor;
     /** Whether the format has a packaging choice (CAdES, XAdES). */
     readonly packaging: boolean;
     /** Whether it signs several files at once. */
     readonly multiple: boolean;
     /** Whether it signs PDF files only. */
     readonly pdf: boolean;
+    /** Whether Дія recommends it (ASiC-E). */
+    readonly recommended: boolean;
 }
 
 /**
- * The formats in the order they are offered.
+ * The formats in the order Дія offers them.
  */
 export const formats: readonly FormatInfo[] = [
-    { id: "CAdES", title: "CAdES", hint: msg`*.p7s · будь-який файл`, packaging: true, multiple: false, pdf: false },
-    { id: "XAdES", title: "XAdES", hint: msg`*.xml · один або кілька файлів`, packaging: true, multiple: true, pdf: false },
-    { id: "PAdES", title: "PAdES", hint: msg`підписаний PDF`, packaging: false, multiple: false, pdf: true },
-    { id: "AsicS", title: "ASiC-S", hint: msg`контейнер з 1 файлом`, packaging: false, multiple: false, pdf: false },
-    { id: "AsicE", title: "ASiC-E", hint: msg`контейнер з кількох файлів`, packaging: false, multiple: true, pdf: false },
+    {
+        id: "XAdES",
+        title: "XAdES",
+        label: msg`XAdES. Дані та підпис зберігаються в XML файлі (*.xml)`,
+        packaging: true,
+        multiple: true,
+        pdf: false,
+        recommended: false,
+    },
+    {
+        id: "PAdES",
+        title: "PAdES",
+        label: msg`PAdES. Дані та підпис зберігаються в PDF файлі (*.pdf)`,
+        packaging: false,
+        multiple: false,
+        pdf: true,
+        recommended: false,
+    },
+    {
+        id: "CAdES",
+        title: "CAdES",
+        label: msg`CAdES. Дані та підпис зберігаються в CMS файлі (*.p7s)`,
+        packaging: true,
+        multiple: false,
+        pdf: false,
+        recommended: false,
+    },
+    {
+        id: "AsicE",
+        title: "ASiC-E",
+        label: msg`ASIC-E. Дані та підпис зберігаються в архіві (розширений формат)`,
+        packaging: false,
+        multiple: true,
+        pdf: false,
+        recommended: true,
+    },
+    {
+        id: "AsicS",
+        title: "ASiC-S",
+        label: msg`ASIC-S. Дані та підпис зберігаються в архіві (простий формат)`,
+        packaging: false,
+        multiple: false,
+        pdf: false,
+        recommended: false,
+    },
+];
+
+/** The format Дія recommends and the file wizard chooses first. */
+export const recommendedFormat: SignFormat = "AsicE";
+
+/**
+ * The packagings of CAdES and XAdES (Дія's «Тип підпису»).
+ */
+export const packagings: readonly { readonly id: SignPackaging; readonly title: MessageDescriptor }[] = [
+    { id: "Detached", title: msg`Підпис та дані в окремих файлах (detached)` },
+    { id: "Enveloped", title: msg`Підпис та дані в одному файлі (enveloped)` },
 ];
 
 /**
- * The packagings of CAdES and XAdES.
+ * The signing algorithms of a DSTU 4145 key (Дія's «Алгоритм підпису»); the first is the default. ECDSA and RSA keys
+ * sign with their own algorithm whatever is chosen.
  */
-export const packagings: readonly { readonly id: SignPackaging; readonly title: MessageDescriptor; readonly hint: MessageDescriptor }[] = [
-    { id: "Detached", title: msg`Окремо від даних`, hint: msg`файл підпису поруч із документом` },
-    { id: "Enveloped", title: msg`Разом з даними`, hint: msg`дані всередині підпису` },
+export const algorithms: readonly { readonly id: SignAlgorithm; readonly title: MessageDescriptor }[] = [
+    { id: "DSTU7564", title: msg`ДСТУ 4145 з ДСТУ 7564` },
+    { id: "GOST34311", title: msg`ДСТУ 4145 з ГОСТ 34.311` },
 ];
 
+/** The algorithm chosen until the signer picks another. */
+export const defaultAlgorithm: SignAlgorithm = "DSTU7564";
+
 /**
- * The signature levels (ETSI baseline profiles).
+ * The kind of a signature: CAdES and XAdES stand alone or inside an ASiC container, PAdES only in a PDF. It decides
+ * which levels («Формат підпису») are offered.
  */
-export const levels: readonly { readonly id: SignLevel; readonly title: MessageDescriptor }[] = [
-    { id: "B-B", title: msg`B-B — базовий` },
-    { id: "B-T", title: msg`B-T — з позначкою часу` },
-    { id: "B-LT", title: msg`B-LT — з даними для довготривалої перевірки` },
-    { id: "B-LTA", title: msg`B-LTA — архівний` },
-];
+export type SignatureKind = "CAdES" | "XAdES" | "PAdES";
+
+/**
+ * The kinds of signature an ASiC container may hold (Дія's «Тип підпису» of ASiC).
+ */
+export const containerKinds: readonly ("CAdES" | "XAdES")[] = ["CAdES", "XAdES"];
+
+/**
+ * A signature level, as Дія names it.
+ */
+export interface LevelInfo {
+    readonly id: SignLevel;
+    /** Дія's name of the level, shown in the choice. */
+    readonly title: MessageDescriptor;
+}
+
+/**
+ * The levels of each kind of signature in the order Дія offers them; the default of CAdES is the first, of XAdES and
+ * PAdES B-LT.
+ */
+export const levels: Readonly<Record<SignatureKind, readonly LevelInfo[]>> = {
+    CAdES: [
+        { id: "XL-CSK", title: msg`CAdES-X Long – Довгостроковий з повними даними ЦСК для перевірки` },
+        { id: "XL", title: msg`CAdES-X Long – Довгостроковий з повними даними для перевірки` },
+        { id: "C", title: msg`CAdES-C – додається посилання на повні дані для перевірки` },
+        { id: "T", title: msg`CAdES-T – додається час підписання файлу КЕП` },
+        { id: "BES", title: msg`CAdES-BES – базова перевірка достовірності і цілісності даних` },
+    ],
+    XAdES: [
+        { id: "B-LTA", title: msg`XAdES-B-LTA – е-підпис для тривалого (архівного) зберігання` },
+        { id: "B-LT", title: msg`XAdES-B-LT – додаються повні дані для перевірки` },
+        { id: "B-T", title: msg`XAdES-B-T – додається час підписання файлу КЕП` },
+        { id: "B-B", title: msg`XAdES-B-B – базова перевірка достовірності і цілісності даних` },
+    ],
+    PAdES: [
+        { id: "B-LTA", title: msg`PAdES-B-LTA – е-підпис для тривалого (архівного) зберігання` },
+        { id: "B-LT", title: msg`PAdES-B-LT – додаються повні дані для перевірки` },
+        { id: "B-T", title: msg`PAdES-B-T – додається час підписання файлу КЕП` },
+        { id: "B-B", title: msg`PAdES-B-B – базова перевірка достовірності і цілісності даних` },
+    ],
+};
 
 /**
  * The signature the author of a document's route chose: every signer signs with it.
@@ -56,22 +151,166 @@ export interface FixedParameters {
 }
 
 /**
- * The formats a route may ask for: the cumulative ones, whose newest signature file holds the document with every
- * signature (XAdES has no append in the library). PAdES only for a PDF.
- * @param pdf Whether the document is a PDF.
- * @returns The format identifiers in the order they are offered.
+ * Tells whether a format is an ASiC container (its signature inside is CAdES or XAdES, as its level says).
+ * @param format The format.
+ * @returns Whether it is ASiC-S or ASiC-E.
  */
-export function routeFormats(pdf: boolean): SignFormat[] {
-    return formats.filter((format) => format.id !== "XAdES" && (!format.pdf || pdf)).map((format) => format.id);
+export function isContainer(format: string): boolean {
+    return format === "AsicS" || format === "AsicE";
 }
 
 /**
- * Reads a level the server sent: one of {@link levels}, else B-LT.
+ * Tells whether a level is one of CAdES (the others are the baseline levels of XAdES and PAdES).
+ * @param level The level.
+ * @returns Whether it is a CAdES level.
+ */
+export function isCadesLevel(level: string | null | undefined): boolean {
+    return levels.CAdES.some((item) => item.id === level);
+}
+
+/**
+ * The kind of a signature: that of the format, for ASiC the one its level belongs to.
+ * @param format The format.
+ * @param level The level.
+ * @returns The kind.
+ */
+export function signatureKind(format: SignFormat, level: string | null | undefined): SignatureKind {
+    switch (format) {
+        case "CAdES":
+        case "XAdES":
+        case "PAdES":
+            return format;
+        default:
+            return isCadesLevel(level) ? "CAdES" : "XAdES";
+    }
+}
+
+/**
+ * The level chosen until the user picks another: X Long with the full CA data for CAdES, B-LT for XAdES and PAdES.
+ * @param kind The kind of signature.
+ * @returns The level.
+ */
+export function defaultLevelOf(kind: SignatureKind): SignLevel {
+    return kind === "CAdES" ? "XL-CSK" : "B-LT";
+}
+
+/**
+ * The level of a format when nothing was chosen (the server's defaults): CAdES and ASiC-S (CAdES inside) X Long with
+ * the full CA data, PAdES, XAdES and ASiC-E (XAdES inside) B-LT.
+ * @param format The format.
+ * @returns The level.
+ */
+export function defaultLevel(format: SignFormat): SignLevel {
+    return format === "CAdES" || format === "AsicS" ? "XL-CSK" : "B-LT";
+}
+
+/**
+ * The levels offered for a signature: those of its kind.
+ * @param format The format.
+ * @param level The chosen level (for ASiC it decides the kind inside).
+ * @returns The levels in Дія's order.
+ */
+export function levelsOf(format: SignFormat, level: string | null | undefined): readonly LevelInfo[] {
+    return levels[signatureKind(format, level)];
+}
+
+/**
+ * Reads a level the server sent or the user chose: one that fits the format (ASiC takes the levels of CAdES and of
+ * XAdES), else the format's default.
+ * @param format The format.
  * @param value The level.
  * @returns The level.
  */
-export function asLevel(value: string): SignLevel {
-    return levels.find((item) => item.id === value)?.id ?? "B-LT";
+export function asLevel(format: SignFormat, value: string | null | undefined): SignLevel {
+    const allowed = isContainer(format) ? [...levels.CAdES, ...levels.XAdES] : levels[signatureKind(format, value)];
+    return allowed.find((item) => item.id === value)?.id ?? defaultLevel(format);
+}
+
+/**
+ * Tells whether a new signature of a route cannot continue the signatures made: another format, packaging or (ASiC)
+ * kind of signature inside annuls them; another level of the same kind keeps them (the server's rule).
+ * @param previous The signature the route had.
+ * @param previous.format Its format.
+ * @param previous.packaging Its packaging.
+ * @param previous.level Its level.
+ * @param next The signature the route will have.
+ * @returns Whether the signatures made would be annulled.
+ */
+export function breaksChain(
+    previous: { readonly format: SignFormat; readonly packaging: SignPackaging; readonly level: string | null | undefined },
+    next: FixedParameters,
+): boolean {
+    if (previous.format !== next.format || previous.packaging !== next.packaging) {
+        return true;
+    }
+
+    return (
+        isContainer(next.format) &&
+        signatureKind(previous.format, asLevel(previous.format, previous.level)) !== signatureKind(next.format, next.level)
+    );
+}
+
+/**
+ * The short name of a signature level for summaries and cards: «CAdES-X Long (повні дані ЦСК)», «CAdES-T»,
+ * «XAdES-B-LT», «PAdES-B-LTA». A level that does not fit the format (stored by an earlier version) is shown as it is.
+ * @param format The format of the signature (XAdES or PAdES names its baseline levels; ASiC follows the level).
+ * @param level The level.
+ * @returns The name, empty without a level.
+ */
+export function levelName(format: string, level: string | null | undefined): string {
+    if (!level) {
+        return "";
+    }
+
+    switch (level) {
+        case "XL-CSK":
+            return format === "CAdES" || isContainer(format) ? i18n._(msg`CAdES-X Long (повні дані ЦСК)`) : level;
+        case "XL":
+            return format === "CAdES" || isContainer(format) ? "CAdES-X Long" : level;
+        case "C":
+        case "T":
+        case "BES":
+            return format === "CAdES" || isContainer(format) ? `CAdES-${level}` : level;
+        case "B-LTA":
+        case "B-LT":
+        case "B-T":
+        case "B-B":
+            if (format === "PAdES") {
+                return `PAdES-${level}`;
+            }
+
+            return format === "XAdES" || isContainer(format) ? `XAdES-${level}` : level;
+        default:
+            return level;
+    }
+}
+
+/**
+ * The name of a signature for cards and lists: the level's name, which names the kind (an ASiC container adds its own
+ * name before it); a level shown as it is follows the format's name; without a level, the format alone.
+ * @param format The format.
+ * @param level The level.
+ * @returns The name, e.g. «CAdES-T», «PAdES-B-LT», «ASiC-E XAdES-B-LT».
+ */
+export function signatureName(format: SignFormat, level: string | null | undefined): string {
+    const title = formats.find((info) => info.id === format)?.title ?? format;
+    const name = levelName(format, level);
+    if (!name) {
+        return title;
+    }
+
+    // A known level's name differs from its identifier; one shown as it is needs the format's name before it.
+    return name === level || isContainer(format) ? `${title} ${name}` : name;
+}
+
+/**
+ * The formats a route may ask for: the cumulative ones, whose newest signature file holds the document with every
+ * signature (XAdES has no append in the library). PAdES only for a PDF.
+ * @param pdf Whether the document is a PDF.
+ * @returns The format identifiers in Дія's order.
+ */
+export function routeFormats(pdf: boolean): SignFormat[] {
+    return formats.filter((format) => format.id !== "XAdES" && (!format.pdf || pdf)).map((format) => format.id);
 }
 
 /**
@@ -79,7 +318,7 @@ export function asLevel(value: string): SignLevel {
  * only the route's format for a document.
  * @param names The file names.
  * @param fixed The signature the document's route asks for.
- * @returns The available format identifiers.
+ * @returns The available format identifiers in Дія's order.
  */
 export function availableFormats(names: readonly string[], fixed: FixedParameters | null): SignFormat[] {
     if (fixed) {
@@ -88,6 +327,20 @@ export function availableFormats(names: readonly string[], fixed: FixedParameter
 
     const allPdf = names.length > 0 && names.every((name) => /\.pdf$/i.test(name));
     return formats.filter((format) => (!format.pdf || allPdf) && (format.multiple || names.length <= 1)).map((format) => format.id);
+}
+
+/**
+ * The format to sign with: the chosen one when it is available, else the recommended ASiC-E, else the first available.
+ * @param chosen The format the user chose.
+ * @param available The available formats.
+ * @returns The format.
+ */
+export function preferredFormat(chosen: SignFormat, available: readonly SignFormat[]): SignFormat {
+    if (available.includes(chosen)) {
+        return chosen;
+    }
+
+    return available.includes(recommendedFormat) ? recommendedFormat : (available[0] ?? recommendedFormat);
 }
 
 /**

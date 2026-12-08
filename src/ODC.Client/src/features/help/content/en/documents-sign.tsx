@@ -24,8 +24,10 @@ export function Content() {
                     doesn't match the registered one. Signing is not allowed.” (contact your administrator). Click <Ui>Next</Ui>.
                 </li>
                 <li>
-                    You don't choose the signature format, type and level: the author set them on the route (see “
-                    <Ref to="documents-route">Signing route</Ref>”). They are shown on the next step.
+                    You don't choose the format, the signature type and the signature format: the author set them on the route (see “
+                    <Ref to="documents-route">Signing route</Ref>”). They are shown on the next step. There you choose the{" "}
+                    <Ui>Signature algorithm</Ui> — <Ui>DSTU 4145 with DSTU 7564</Ui> (at first) or <Ui>DSTU 4145 with GOST 34.311</Ui>; it
+                    applies to DSTU 4145 keys.
                 </li>
                 <li>
                     <strong>The “Key and signature” step.</strong> Select the key file, enter the password, click <Ui>Read key</Ui>, check

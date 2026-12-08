@@ -16,6 +16,7 @@ namespace ODC.UnitTests.Modules.Documents;
 /// <c>dstu-sample.txt</c> and its detached CAdES signature <c>dstu-sample.txt.p7s</c>. Until the signature is there the
 /// test is skipped with the reason; making it is described in <c>src/ODC.Web/Native/iit/README.md</c>.
 /// </summary>
+[Collection(IitLibraryCollection.Name)]
 public sealed class DstuSampleTests : IDisposable
 {
     /// <summary>

@@ -105,9 +105,9 @@ export function Content() {
                     <summary>Який формат підпису обрати?</summary>
                     <div>
                         <p>
-                            Якщо отримувач не вимагає іншого — <strong>CAdES</strong>, рівень <strong>B-LT</strong>. Для PDF, який мають
-                            відкривати звичайним переглядачем, — <strong>PAdES</strong>. Детально — «
-                            <Ref to="signing-formats">Формати та рівні підпису</Ref>».
+                            Якщо отримувач не вимагає іншого — <strong>ASIC-E</strong>, як радить Дія (його й обрано спочатку). Для PDF,
+                            який мають відкривати звичайним переглядачем, — <strong>PAdES</strong>; для одного файлу в найпоширенішому в
+                            Україні форматі — <strong>CAdES</strong>. Детально — «<Ref to="signing-formats">Формати та рівні підпису</Ref>».
                         </p>
                     </div>
                 </details>

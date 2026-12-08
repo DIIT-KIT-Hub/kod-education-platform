@@ -705,8 +705,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `/api/v1/eusign/proxy`, and from the file signing tool — only when the user ticks "keep a copy in the cabinet", and
   only after the wizard released the key (it releases it right after signing, before any upload, documents too) — the
   finished signature with the files it signed (`POST /api/v1/signing/files` → `SignedFile`: the server keeps only a
-  signature it verified as the signer's like a document's — one file, or several in ASiC-E through the manifest's SHA-2
-  digests — and refuses the rest, XAdES included (`signed_file_format`); the space is reserved first under an advisory
+  signature it verified as the signer's like a document's — one file, or several in ASiC-E (through the manifest's SHA-2
+  digests, or a XAdES signature inside) or a XAdES file (each file by the name its reference gives) — and refuses the
+  rest (several files in another format: `signed_file_format`); the space is reserved first under an advisory
   lock (`SignedFileQuota`, `signed_file_reservations`), so parallel saves cannot pass the quotas `Signing:SignedFiles:*`;
   every limit follows `MaxFilesMegabytes` (`SignedFilesOptions.MaxRequest`, the endpoint's request size limit); a rate
   limit of saves per person and a server-wide lane (`SignedFileChecks`, 503 `signing_busy`); DSTU checks of the tool
@@ -771,13 +772,20 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   national algorithms (ДСТУ 4145, ГОСТ 34.311, ДСТУ 7564) by the IIT native library on the server
   (`IitSignatureVerifier`, `Signing:Iit:*`; `EU_SIGN_INFO` is read through the packed `IitSignInfo`, whose layout
   `IitSignInfoLayoutTests` pins). **The IIT library is pinned by SHA-256** (`src/ODC.Web/Native/iit/manifest.json`,
-  embedded as `IitManifest`; groups `browser`, `linux-x64`, `windows-x64`; the `*.ini` files the native library writes
+  embedded as `IitManifest`; groups `browser`, `linux-x64`, `windows-x64`; the `*.ini` settings and `*.cap` caches the native library writes (the caches removed before every load)
   are left out): the server loads no native module that differs from it, `SigningLibraryIntegrity` makes readiness
   degraded for changed browser files, and the client builds the browser group's hashes in (`__EUSIGN_LIBRARY__`):
   the worker fetches every script, checks it and runs it only from a `blob:` URL of the checked bytes, under the
   workers' own CSP (`/assets/workers/`: `script-src blob:`, `connect-src 'self'`). A new release: replace the files,
   run `IitManifestTests` with `ODC_UPDATE_IIT_MANIFEST=1`, review the diff (`src/ODC.Web/Native/iit/README.md`).
-  What the server cannot verify (XAdES, a national algorithm without the
+  **XAdES** (`XadesSignature`: a standalone file — detached over the files beside it, or holding them in objects — and
+  the signatures file of ASiC-S/E, where a XAdES signature of an appended container is the one whose value no earlier
+  version holds): every reference is one of the signed files (an outside URI by name, an object by its content) or the
+  signature's own signed properties and key information, resolved only by an identifier exactly one element has
+  (signature wrapping), the signed properties covered and naming the signer's certificate by its digest; SHA-2 with
+  ECDSA/RSA is verified by .NET (canonical `SignedInfo`, every digest, a signature time-stamp over the canonical
+  `SignatureValue`), ДСТУ 4145 by the IIT library (`EUXAdESVerifyData`, `INationalSignatures.VerifyXml`), another
+  method is refused (`signature_algorithm`). What the server cannot verify (a national algorithm without the
   library) is refused with 503 `signature_unverifiable` in every environment (there is no mode that keeps a
   signature only the browser checked; `SignatureCheck.Library` marks only signatures an earlier version accepted, and
   the card shows them as not verified); `/health/ready` is degraded while the IIT library does not work. Error codes:
@@ -789,8 +797,12 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 - **Signature chain** (`SignatureChain`, `Document.AddSignature`): the author sets the route's signature
   (`Document.SetSignatureProfile`: format, packaging, level; only a cumulative format — XAdES stays only where an
   earlier version chose it —, PAdES only for a PDF, packaging a choice of CAdES only) and every signer signs with it (the
-  signing session returns it, the wizard has no parameters step for a document); another format or packaging annuls the
-  chain (`AnnulmentReason.FormatChanged`), another level keeps it; in the cumulative formats (CAdES, PAdES, ASiC) every next signature is added to the newest signed version
+  signing session returns it, the wizard has no parameters step for a document; the signer chooses only the algorithm
+  of a ДСТУ key, which the server never sees). The levels are Дія's (`SignatureChain.LevelsOf`): CAdES `XL-CSK`, `XL`,
+  `C`, `T`, `BES` (CAdES-X Long with the CA's data … CAdES-BES), XAdES and PAdES `B-LTA`, `B-LT`, `B-T`, `B-B`, ASiC
+  either — a CAdES level puts CAdES inside the container, a baseline one XAdES (`InsideOf`); defaults (`DefaultLevelOf`)
+  XL-CSK for CAdES and ASiC-S, B-LT for the rest, as Дія. Another format, packaging or kind of signature inside an ASiC
+  container annuls the chain (`AnnulmentReason.FormatChanged`, `SignatureChain.Continues`), another level keeps it; in the cumulative formats (CAdES, PAdES, ASiC) every next signature is added to the newest signed version
   (`BaseSignatureId` must equal `LatestSignature`), so the newest signature file holds the document with all signatures
   ("Document with all signatures" on the card). XAdES has no append in the IIT library: independent signatures, base null.
   The worker appends with `CtxAppendSign` / `CtxPDFSignData` on the signed PDF / `CtxASiCAppendSign` after checking the

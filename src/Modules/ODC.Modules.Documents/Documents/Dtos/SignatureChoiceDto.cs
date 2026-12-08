@@ -5,7 +5,7 @@ namespace ODC.Modules.Documents.Documents.Dtos;
 /// <summary>
 /// The signature the author chooses for a route. What the choice leaves out takes the default of a new document
 /// (<see cref="SignatureChain.DefaultFormat"/>, <see cref="SignatureChain.DefaultPackaging"/>,
-/// <see cref="SignatureChain.DefaultLevel"/>) or stays as it is on a corrected one.
+/// <see cref="SignatureChain.DefaultLevelOf"/>) or stays as it is on a corrected one.
 /// </summary>
 /// <param name="Format">The signature format, or <see langword="null"/>.</param>
 /// <param name="Packaging">The packaging (a choice of CAdES only), or <see langword="null"/>.</param>

@@ -9,9 +9,15 @@ namespace ODC.Modules.Documents.Documents.Domain;
 public static class SignatureChain
 {
     /// <summary>
-    /// The level of a route whose author chose none: with the data for long-term validation.
+    /// The level of a XAdES, PAdES or ASiC-E route whose author chose none: with the data for long-term validation (a
+    /// baseline level; CAdES and ASiC-S get <see cref="CadesLongTermCa"/>: <see cref="DefaultLevelOf"/>).
     /// </summary>
     public const string DefaultLevel = "B-LT";
+
+    /// <summary>
+    /// The CAdES level with the full data of the CA for verification (Дія's default).
+    /// </summary>
+    public const string CadesLongTermCa = "XL-CSK";
 
     /// <summary>
     /// The packaging of a route whose author chose none: the signature file holds the data (CAdES only; the other
@@ -25,9 +31,15 @@ public static class SignatureChain
     public static readonly TimeSpan TurnDuration = TimeSpan.FromMinutes(10);
 
     /// <summary>
-    /// The signature levels a route may ask for (the ETSI baseline profiles the signing library makes).
+    /// The levels of a CAdES signature as Дія offers them, the highest first: CAdES-X Long with the full data of the CA
+    /// for verification, CAdES-X Long, CAdES-C, CAdES-T and CAdES-BES.
     /// </summary>
-    public static readonly IReadOnlyList<string> Levels = ["B-B", "B-T", "B-LT", "B-LTA"];
+    public static readonly IReadOnlyList<string> CadesLevels = [CadesLongTermCa, "XL", "C", "T", "BES"];
+
+    /// <summary>
+    /// The levels of a XAdES or PAdES signature (the ETSI baseline profiles), the highest first: B-LTA, B-LT, B-T, B-B.
+    /// </summary>
+    public static readonly IReadOnlyList<string> BaselineLevels = ["B-LTA", DefaultLevel, "B-T", "B-B"];
 
     /// <summary>
     /// The format of a route whose author chose none: PAdES keeps a PDF a PDF, any other file gets CAdES.
@@ -35,6 +47,61 @@ public static class SignatureChain
     /// <param name="pdf">Whether the document is a PDF.</param>
     /// <returns>The format.</returns>
     public static SignatureFormat DefaultFormat(bool pdf) => pdf ? SignatureFormat.PAdES : SignatureFormat.CAdES;
+
+    /// <summary>
+    /// The levels a signature of the format may have: CAdES its own, XAdES and PAdES the baseline ones, an ASiC
+    /// container either — the level then also says which signature the container holds (<see cref="InsideOf"/>).
+    /// </summary>
+    /// <param name="format">The signature format.</param>
+    /// <returns>The levels, the highest first.</returns>
+    public static IReadOnlyList<string> LevelsOf(SignatureFormat format) => format switch
+    {
+        SignatureFormat.CAdES => CadesLevels,
+        SignatureFormat.XAdES or SignatureFormat.PAdES => BaselineLevels,
+        _ => [.. CadesLevels, .. BaselineLevels],
+    };
+
+    /// <summary>
+    /// Whether a level fits the format.
+    /// </summary>
+    /// <param name="format">The signature format.</param>
+    /// <param name="level">The level.</param>
+    /// <returns>Whether it does.</returns>
+    public static bool IsLevelOf(SignatureFormat format, string? level) => level is not null && LevelsOf(format).Contains(level, StringComparer.Ordinal);
+
+    /// <summary>
+    /// The level of a format whose author chose none, as Дія offers it: CAdES-X Long with the full data of the CA for
+    /// CAdES and ASiC-S (CAdES inside), B-LT for XAdES, PAdES and ASiC-E (XAdES inside).
+    /// </summary>
+    /// <param name="format">The signature format.</param>
+    /// <returns>The level.</returns>
+    public static string DefaultLevelOf(SignatureFormat format)
+        => format is SignatureFormat.CAdES or SignatureFormat.AsicS ? CadesLongTermCa : DefaultLevel;
+
+    /// <summary>
+    /// The signature an ASiC container holds at a level: a CAdES level means CAdES signatures, a baseline one XAdES.
+    /// </summary>
+    /// <param name="level">The level.</param>
+    /// <returns><see cref="SignatureFormat.CAdES"/> or <see cref="SignatureFormat.XAdES"/>.</returns>
+    public static SignatureFormat InsideOf(string level)
+        => CadesLevels.Contains(level, StringComparer.Ordinal) ? SignatureFormat.CAdES : SignatureFormat.XAdES;
+
+    /// <summary>
+    /// Whether signatures made with one profile can be continued with another: the same format and packaging, and for
+    /// an ASiC container the same kind of signature inside (the signing library appends only its own kind). Another
+    /// level of the same kind keeps them.
+    /// </summary>
+    /// <param name="format">The format of the signatures.</param>
+    /// <param name="packaging">Their packaging.</param>
+    /// <param name="level">Their level.</param>
+    /// <param name="nextFormat">The format of the next one.</param>
+    /// <param name="nextPackaging">Its packaging.</param>
+    /// <param name="nextLevel">Its level.</param>
+    /// <returns>Whether it continues them.</returns>
+    public static bool Continues(SignatureFormat format, SignaturePackaging packaging, string? level, SignatureFormat nextFormat, SignaturePackaging nextPackaging, string nextLevel)
+        => format == nextFormat
+            && packaging == nextPackaging
+            && (format is not (SignatureFormat.AsicS or SignatureFormat.AsicE) || level is null || InsideOf(level) == InsideOf(nextLevel));
 
     /// <summary>
     /// Determines whether signatures of the format are added to one container.
