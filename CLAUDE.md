@@ -651,9 +651,20 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   producer, creator and dates; a new signature field or widget has no actions and draws nothing (no appearance, or a
   zero-size or hidden rectangle: the "sneaky signature" attack), a new object is never a number the signed version
   already refers to, a page, a catalog or another annotation, and the update holds exactly the one signature dictionary
-  whose byte range is verified; 400 `signature_pdf_changed`; after the signed bytes only the validation data of a B-LT
-  signer may follow — `PdfIncrement.CheckValidationData`: new objects that are no page, annotation, field or signature,
-  the catalog again with only its `/DSS` changed, the document information; else 400 `signature_coverage`. The reader
+  whose byte range is verified (a signature, not a document time-stamp); 400 `signature_pdf_changed`; after the signed
+  bytes only the long-term data of a B-LT/B-LTA signer may follow (`PdfIncrement.CheckLongTerm`): validation data —
+  `PdfIncrement.CheckValidationData`: new objects that are no page, annotation, field or signature, the catalog again
+  with only its `/DSS` changed, the document information; else 400 `signature_coverage` — and document time-stamps
+  (ETSI EN 319 142-1 §5.5), each an update under the signature's rules (invisible field and widget, no actions, nothing
+  the document shows: else 400 `signature_pdf_changed`) whose dictionary is `/SubFilter /ETSI.RFC3161` (`/Type
+  /DocTimeStamp` or none) and whose byte range covers the whole file before it to the end of its update; another
+  signature there is a second signer (400 `signature_signers`). A time-stamp is no signer: its RFC 3161 token is
+  verified (`DocumentSignatureVerifier.CheckDocumentTimeStamp`: the token's signature and its message imprint over the
+  covered bytes, an authority with only the time-stamping key usage that chains to the trust list at the stamped time
+  — .NET for SHA-2/ECDSA/RSA, the IIT library for the national algorithms, `INationalSignatures.VerifyTimeStamp`, its
+  authority a certificate of the bundle or one issued by a listed CA naming the providers' servers): 400
+  `signature_timestamp` when broken or not of the covered bytes, 400 `signature_timestamp_untrusted` for an authority
+  the trust list does not name. The reader
   is bounded (R3-T02: `PdfParser` without recursion, `PdfLimits`: depth 64, 100 000 items per array or dictionary,
   a million values, 16 MB inflated per stream and 128 MB per check, 1024 sections, 10 s; Flate and PNG predictors
   only): a PDF over a limit answers 400 `signature_unreadable` ("too complex"), one whose cross-reference does not
@@ -676,7 +687,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   signature only the browser checked; `SignatureCheck.Library` marks only signatures an earlier version accepted, and
   the card shows them as not verified); `/health/ready` is degraded while the IIT library does not work. Error codes:
   `signature_unreadable`, `signature_signers`, `signature_chain`, `signature_document_mismatch`, `signature_pdf_changed`,
-  `signature_coverage`, `signature_busy`, `signature_invalid`, `signature_time`, `certificate_usage`, `certificate_not_qualified`, `certificate_other_person`,
+  `signature_coverage`, `signature_timestamp`, `signature_timestamp_untrusted`, `signature_busy`, `signature_invalid`, `signature_time`, `certificate_usage`, `certificate_not_qualified`, `certificate_other_person`,
   `certificate_expired`, `certificate_untrusted`, `certificate_revoked`, `certificate_status_unknown`.
 - Before signing a document the browser checks the file's SHA-256 against the registered one.
 - **Signature chain** (`SignatureChain`, `Document.AddSignature`): the author sets the route's signature
@@ -690,8 +701,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   previous version (signature count, same document, a PDF signed to its last byte by a range that is a signature's:
   `pdfSignedToTheEnd` counts only a `/ByteRange` starting at 0, leaving out exactly a `/Contents <hex>` string and
   written inside the bytes it covers; only the validation data a B-LT signer appends — a `/Type /DSS` store, the
-  catalog with nothing but its `/DSS` added, the document information — may follow it). The server accepts only "previous
-  version + exactly one signature" (`DocumentSignatureVerifier`). Removing a signer from the route drops the whole
+  catalog with nothing but its `/DSS` added, the document information — may follow it; the document time-stamps of
+  B-LTA are not accepted there yet). The server accepts only "previous version + exactly one signature + its long-term
+  data" (`DocumentSignatureVerifier`). Removing a signer from the route drops the whole
   cumulative chain.
 - **Annulled signatures** (`AnnulledSignature`, review M7): a signature that stops counting (a new file, the signer
   taken off the route) is kept with its file and the document version it signed (`Document.Annul`); the card lists them

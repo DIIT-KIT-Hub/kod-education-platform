@@ -113,7 +113,21 @@ export function Content() {
                         <td>
                             When verifying a PDF: something was appended after its last signature. The signatures cover the earlier version;
                             take the signed PDF from the document card. The long-term validation data (levels B-LT and B-LTA) the signing
-                            tool appends after a signature does not count as a change.
+                            tool appends after a signature and the archival document time-stamps (B-LTA) do not count as a change.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>The document time-stamp is damaged or does not match the file.</td>
+                        <td>
+                            A B-LTA signature: the archival time-stamp the signing tool appended after the signature does not match the
+                            file. Sign again; if the error repeats, choose level B-LT for the route.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>The document time-stamp was not issued by a trusted time-stamping authority.</td>
+                        <td>
+                            The archival time-stamp (B-LTA) comes from a time-stamping server that is not on the trust list. Sign again
+                            through your qualified provider or choose level B-LT.
                         </td>
                     </tr>
                 </tbody>
