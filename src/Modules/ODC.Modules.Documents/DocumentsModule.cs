@@ -96,6 +96,8 @@ public sealed class DocumentsModule : IModule
         services.AddSingleton<INationalSignatures>(static provider => provider.GetRequiredService<IitSignatureVerifier>());
         services.AddSingleton<ITrustListApproval, TrustListApproval>();
         services.AddHostedService<TrustListRefreshService>();
+        services.AddSingleton<ISigningLibraryIntegrity, SigningLibraryIntegrity>();
+        services.AddHostedService<SigningLibraryCheckService>();
 
         // Straight to the publisher (no proxy of the system, which could answer in its place) and to a public address only.
         services.AddHttpClient(TrustListRefreshService.HttpClientName, static client => client.Timeout = TimeSpan.FromMinutes(2))

@@ -18,6 +18,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The SHA-256 of every file of the IIT library (Signing/Services/IitManifest): built into the assembly, so a file
+         swapped on the server cannot bring its own hash along. The client's build reads the same file. -->
+    <EmbeddedResource Include="..\..\ODC.Web\Native\iit\manifest.json" LogicalName="ODC.Modules.Documents.IitManifest.json" Link="Signing\IitManifest.json" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="ODC.UnitTests" />
     <InternalsVisibleTo Include="ODC.IntegrationTests" />
   </ItemGroup>
