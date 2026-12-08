@@ -1,0 +1,3 @@
+ODC signing sample 1.
+A document signed once in Diia with a qualified key for the server's verification tests.
+Do not change this file: the signatures in signed/ cover these exact bytes.

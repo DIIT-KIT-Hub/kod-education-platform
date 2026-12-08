@@ -42,3 +42,8 @@ coverage/
 
 # Settings the IIT signing library writes into its working folder
 osplm.ini
+
+# A real ДСТУ sample signature names its signer and their taxpayer number: it stays on the machine that made it.
+tests/ODC.UnitTests/Modules/Documents/Fixtures/signed/
+tests/ODC.UnitTests/Modules/Documents/Fixtures/dstu-sample.*
+!tests/ODC.UnitTests/Modules/Documents/Fixtures/dstu-sample.txt

@@ -41,9 +41,10 @@ with a qualified key of a provider on the trust list (a person's key whose certi
 1. Sign `tests/ODC.UnitTests/Modules/Documents/Fixtures/dstu-sample.txt` as it is (do not open and save it: the bytes
    must not change) with the cabinet's file signing tool (or «ІІТ Користувач ЦСК»): format CAdES, detached signature,
    level B-B or B-T, the key's ДСТУ 4145 signing key.
-2. Save the signature next to it as `dstu-sample.txt.p7s`.
+2. Save the signature next to it as `dstu-sample.txt.p7s`. Any other document works too: save it there as
+   `dstu-sample.<extension>` and its signature as `dstu-sample.<extension>.p7s` (the test takes the first such pair).
 3. Run `dotnet test tests/ODC.UnitTests -c Lead --no-build -- --filter-class ODC.UnitTests.Modules.Documents.DstuSampleTests`:
    it must pass, not skip.
 
-The signature carries the signer's certificate — the name and the РНОКПП. Commit it only if its owner agrees that
-these are in the repository's history; otherwise keep it on the machines that run the test.
+The signature carries the signer's certificate — the name and the РНОКПП — so git ignores everything in `Fixtures`
+but `dstu-sample.txt`: the sample stays on the machines that run the test, and CI skips it.

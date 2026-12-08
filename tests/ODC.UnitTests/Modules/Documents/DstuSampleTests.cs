@@ -116,18 +116,21 @@ public sealed class DstuSampleTests : IDisposable
         /// <summary>
         /// Why the test is skipped without the sample.
         /// </summary>
-        public const string MissingReason = "No ДСТУ sample: sign tests/ODC.UnitTests/Modules/Documents/Fixtures/dstu-sample.txt once with a qualified key (CAdES, detached) and save the signature beside it as dstu-sample.txt.p7s (src/ODC.Web/Native/iit/README.md).";
+        public const string MissingReason = "No ДСТУ sample: sign tests/ODC.UnitTests/Modules/Documents/Fixtures/dstu-sample.txt (or any document saved there as dstu-sample.<extension>) once with a qualified key (CAdES, detached) and save the signature beside it with .p7s added (src/ODC.Web/Native/iit/README.md).";
 
         /// <summary>
-        /// Reads the sample from the repository, or nothing while its signature is missing.
+        /// Reads the sample, or nothing while no signature is there: the first <c>dstu-sample.*.p7s</c> of the fixtures
+        /// whose document (its name without <c>.p7s</c>) is beside it. The fixtures folder keeps only the plain text sample
+        /// in git: a real signature names its signer and their taxpayer number, so it stays on the machine that made it.
         /// </summary>
         /// <returns>The sample, or <see langword="null"/>.</returns>
         public static DstuSample? Load()
         {
             var folder = Path.Combine(ServerAssemblies.RepositoryRoot(), "tests", "ODC.UnitTests", "Modules", "Documents", "Fixtures");
-            var document = Path.Combine(folder, "dstu-sample.txt");
-            var signature = document + ".p7s";
-            return File.Exists(document) && File.Exists(signature) ? new DstuSample(File.ReadAllBytes(document), File.ReadAllBytes(signature)) : null;
+            var signature = Directory.EnumerateFiles(folder, "dstu-sample.*.p7s")
+                .Order(StringComparer.Ordinal)
+                .FirstOrDefault(static file => File.Exists(file[..^".p7s".Length]));
+            return signature is null ? null : new DstuSample(File.ReadAllBytes(signature[..^".p7s".Length]), File.ReadAllBytes(signature));
         }
     }
 }
