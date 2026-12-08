@@ -1,0 +1,3 @@
+ODC test document for a signature of the national algorithms (ДСТУ 4145).
+Signed once with a qualified key to test the server's verification (DstuSampleTests). Do not change this file:
+the signature beside it (dstu-sample.txt.p7s) covers these exact bytes.
