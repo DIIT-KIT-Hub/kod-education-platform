@@ -7,6 +7,8 @@ using Serilog;
 using Serilog.Events;
 using Serilog.Sinks.PostgreSQL.ColumnWriters;
 
+#pragma warning disable RS0030 // Banned API (src/BannedSymbols.Outside.txt): the host's own log table (ConnectionStrings:Logs, else the master) gets its index there, never in an organization's database
+
 namespace ODC.Web.Logging;
 
 /// <summary>

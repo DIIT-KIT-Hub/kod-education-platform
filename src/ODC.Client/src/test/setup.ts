@@ -45,6 +45,9 @@ Element.prototype.scrollIntoView ??= vi.fn();
 
 afterEach(() => {
     cleanup();
+    // A browser moves a selection out of a node that is removed; happy-dom keeps the range in the detached node, and the
+    // next editor (ProseMirror 1.43+ looks at where the DOM selection is) finds a selection that is not in it.
+    window.getSelection()?.removeAllRanges();
     clearToasts();
     clearConfirm();
     server.resetHandlers();

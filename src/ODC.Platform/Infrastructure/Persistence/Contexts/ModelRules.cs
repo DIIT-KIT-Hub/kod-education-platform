@@ -61,6 +61,39 @@ public static class ModelRules
     }
 
     /// <summary>
+    /// Runs a read of several statements (the parts of a split query) in one repeatable-read transaction, so they all see
+    /// the same committed state and an object graph read in parts is whole. Inside a transaction already open the read
+    /// runs as part of it.
+    /// </summary>
+    /// <typeparam name="T">The result type.</typeparam>
+    /// <param name="context">The context.</param>
+    /// <param name="read">The read to run.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The result of the read.</returns>
+    public static Task<T> InSnapshotAsync<T>(DbContext context, Func<CancellationToken, Task<T>> read, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(read);
+        if (context.Database.CurrentTransaction is not null)
+        {
+            return read(cancellationToken);
+        }
+
+        var strategy = context.Database.CreateExecutionStrategy();
+        return strategy.ExecuteAsync(
+            (Context: context, Read: read),
+            static async (_, state, ct) =>
+            {
+                await using var transaction = await state.Context.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
+                var result = await state.Read(ct);
+                await transaction.CommitAsync(ct);
+                return result;
+            },
+            verifySucceeded: null,
+            cancellationToken);
+    }
+
+    /// <summary>
     /// Runs an operation inside a database transaction using the configured execution strategy.
     /// </summary>
     /// <typeparam name="T">The result type.</typeparam>

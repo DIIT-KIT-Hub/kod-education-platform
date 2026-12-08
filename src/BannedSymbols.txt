@@ -1,0 +1,10 @@
+# What no server project (the platform, the modules, the host) may use, except where a use carries its reason
+# (#pragma warning disable RS0030 // reason). Microsoft.CodeAnalysis.BannedApiAnalyzers reads this file on every build;
+# a line is the documentation comment ID of a symbol, a semicolon and the message of the error.
+# The rules of the tenancy: an organization's data is reached only through the organization of the unit of work
+# (docs/ARCHITECTURE.md, "Databases"; TenancyArchitectureTests checks that the rules are in force).
+
+M:ODC.Platform.Infrastructure.Persistence.Contexts.OrganizationDbContext.#ctor(Microsoft.EntityFrameworkCore.DbContextOptions{ODC.Platform.Infrastructure.Persistence.Contexts.OrganizationDbContext});An organization's database is opened only through the organization of the unit of work (OrganizationDatabases); only its administration builds a context by hand
+M:ODC.Platform.Infrastructure.Tenancy.Routing.OrganizationContext.Enter(ODC.Platform.Shared.Domain.Tenancy.Organization,ODC.Platform.Infrastructure.Tenancy.Routing.OrganizationAccess);Only the request pipeline (OrganizationMiddleware, OrganizationHubFilter) and the server's own scopes (OrganizationScopes) choose the organization of a unit of work
+P:ODC.Platform.Infrastructure.Files.StorageOptions.PrivateRoot;The private folder is reached only through the storages (IFileStorage, IMediaStorage): files are encrypted with the key of their owner
+M:ODC.Platform.Infrastructure.Files.StorageOptions.OrganizationFolder(System.String,System.Guid);The private folder is reached only through the storages (IFileStorage, IMediaStorage): files are encrypted with the key of their owner

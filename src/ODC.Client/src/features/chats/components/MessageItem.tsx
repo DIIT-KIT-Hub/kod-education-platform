@@ -20,6 +20,21 @@ import { Composer } from "./Composer";
 import { ForwardDialog } from "./ForwardDialog";
 
 /**
+ * Where a message sits in a virtualized list: its row is measured as it is shown and told to assistive technology as
+ * the item it is among all the rows, shown or not.
+ */
+export interface MessageRow {
+    /** Measures the row's element (the virtualizer's ref callback). */
+    readonly measure: (element: HTMLLIElement | null) => void;
+    /** The row's index (read back by the virtualizer from `data-index`). */
+    readonly index: number;
+    /** The row's place in the list, from 1. */
+    readonly position: number;
+    /** The number of rows in the list. */
+    readonly size: number;
+}
+
+/**
  * Props of {@link MessageItem}.
  */
 export interface MessageItemProps {
@@ -39,6 +54,10 @@ export interface MessageItemProps {
     readonly onEditing: (editing: boolean) => void;
     /** The label of the check box that deletes an own message for the others too. */
     readonly everyoneLabel: string;
+    /** Whether the message has just arrived (it fades in; one shown again by scrolling does not). */
+    readonly fresh?: boolean;
+    /** Where the message sits in a virtualized list, when it is in one. */
+    readonly row?: MessageRow;
 }
 
 /**
@@ -50,7 +69,7 @@ export interface MessageItemProps {
  * @param props The props.
  * @returns The message.
  */
-export function MessageItem({ message, me, compact, showAuthor, seen, editing, onEditing, everyoneLabel }: MessageItemProps) {
+export function MessageItem({ message, me, compact, showAuthor, seen, editing, onEditing, everyoneLabel, fresh, row }: MessageItemProps) {
     const { t, i18n } = useLingui();
     const queryClient = useQueryClient();
     const [picking, setPicking] = useState(false);
@@ -59,7 +78,13 @@ export function MessageItem({ message, me, compact, showAuthor, seen, editing, o
 
     if (message.kind === "System") {
         return (
-            <li className={styles.system}>
+            <li
+                className={styles.system}
+                ref={row?.measure}
+                data-index={row?.index}
+                aria-posinset={row?.position}
+                aria-setsize={row?.size}
+            >
                 <span>{eventText(message.event, message.author, message.text)}</span>
                 <time dateTime={message.createdAt}>{formatClock(message.createdAt)}</time>
             </li>
@@ -138,8 +163,13 @@ export function MessageItem({ message, me, compact, showAuthor, seen, editing, o
     return (
         <li
             className={styles.message}
+            ref={row?.measure}
+            data-index={row?.index}
+            aria-posinset={row?.position}
+            aria-setsize={row?.size}
             data-mine={mine ? "" : undefined}
             data-compact={compact ? "" : undefined}
+            data-fresh={fresh ? "" : undefined}
             onMouseLeave={() => setPicking(false)}
         >
             {!mine && (

@@ -41,19 +41,41 @@ internal sealed class ListUsersHandler(MasterDbContext db, OrganizationDbContext
                 : users.OrderBy(static u => u.LastName).ThenBy(static u => u.FirstName),
         }).ThenById();
 
-        var page = await users
-            .Select(u => new UserRow(
-                u.Id,
-                u.LastName + " " + u.FirstName + (u.MiddleName != null ? " " + u.MiddleName : string.Empty),
-                u.Email,
-                u.Positions.Where(p => all || units.Contains(p.OrganizationUnitId)).OrderByDescending(static p => p.IsPrimary).ThenBy(static p => p.Id).Select(static p => p.Title).FirstOrDefault(),
-                u.Positions.Where(p => all || units.Contains(p.OrganizationUnitId)).OrderByDescending(static p => p.IsPrimary).ThenBy(static p => p.Id).Select(static p => (Guid?)p.RoleId).FirstOrDefault(),
-                u.Positions.Where(p => all || units.Contains(p.OrganizationUnitId)).OrderByDescending(static p => p.IsPrimary).ThenBy(static p => p.Id).Select(static p => p.OrganizationUnit!.Name).FirstOrDefault(),
-                u.IsActive,
-                u.AwaitsActivation,
-                u.LastSignInAt,
-                u.PhotoId))
-            .ToPagedResultAsync(request, cancellationToken);
+        // The shown position is picked once per row (one lateral join), not once per column, and only for the rows of the
+        // page: the count and the paging see the members alone.
+        var page = await users.ToPagedResultAsync(
+            rows => rows
+                .Select(u => new
+                {
+                    u.Id,
+                    u.LastName,
+                    u.FirstName,
+                    u.MiddleName,
+                    u.Email,
+                    Shown = u.Positions
+                        .Where(p => all || units.Contains(p.OrganizationUnitId))
+                        .OrderByDescending(static p => p.IsPrimary)
+                        .ThenBy(static p => p.Id)
+                        .Select(static p => new { p.Title, p.RoleId, Unit = p.OrganizationUnit!.Name })
+                        .FirstOrDefault(),
+                    u.IsActive,
+                    u.AwaitsActivation,
+                    u.LastSignInAt,
+                    u.PhotoId,
+                })
+                .Select(static u => new UserRow(
+                    u.Id,
+                    u.LastName + " " + u.FirstName + (u.MiddleName != null ? " " + u.MiddleName : string.Empty),
+                    u.Email,
+                    u.Shown != null ? u.Shown.Title : null,
+                    u.Shown != null ? (Guid?)u.Shown.RoleId : null,
+                    u.Shown != null ? u.Shown.Unit : null,
+                    u.IsActive,
+                    u.AwaitsActivation,
+                    u.LastSignInAt,
+                    u.PhotoId)),
+            request,
+            cancellationToken);
 
         // Two-factor and lockout state stay with the accounts in the master database.
         var ids = page.Items.Select(static u => u.Id).ToList();

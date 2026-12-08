@@ -33,11 +33,7 @@ internal sealed class GetDocumentForEditHandler(OrganizationDbContext db, Catalo
             return Error.Unauthorized();
         }
 
-        var document = await db.Documents
-            .AsNoTracking()
-            .Include(static d => d.Signers)
-            .Include(static d => d.Signatures)
-            .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+        var document = await db.FirstOrDefaultSplitAsync(db.Documents.AsNoTracking().Include(static d => d.Signers).Include(static d => d.Signatures), d => d.Id == id, cancellationToken);
         if (document is null || !await desk.IsVisibleAsync(id, cancellationToken))
         {
             return DocumentService.NotFound();

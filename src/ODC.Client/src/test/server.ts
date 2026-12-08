@@ -3,7 +3,7 @@ import { setupServer } from "msw/node";
 import type { paths } from "@/shared/api/schema";
 
 /**
- * The mocked API of every test: requests without a handler fail the test (`onUnhandledRequest: "error"` in the setup),
+ * The mocked API of every test: requests without a handler fail the test (`onUnhandledFrame: "error"` in the setup),
  * so a page never talks to anything the test did not describe.
  */
 export const server = setupServer();

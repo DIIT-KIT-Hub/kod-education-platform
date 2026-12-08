@@ -39,6 +39,34 @@ public static class PagingExtensions
         }
 
         /// <summary>
+        /// Executes the query for a single page and projects only the rows of that page: the count and the paging see the
+        /// filtered, ordered rows without the projection, so a costly one (a subquery per row) is evaluated for the
+        /// page's rows only. When the requested page is beyond the end, the last page is returned.
+        /// </summary>
+        /// <typeparam name="TResult">The projected item type.</typeparam>
+        /// <param name="project">Turns the page's rows into items (a <c>Select</c>; it must keep the order).</param>
+        /// <param name="request">The paging parameters.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>The page.</returns>
+        public async Task<PagedResult<TResult>> ToPagedResultAsync<TResult>(Func<IQueryable<T>, IQueryable<TResult>> project, PageRequest request, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(project);
+            ArgumentNullException.ThrowIfNull(request);
+
+            var total = await query.CountAsync(cancellationToken);
+            if (total == 0)
+            {
+                return PagedResult<TResult>.Empty(request);
+            }
+
+            var lastPage = (int)Math.Ceiling(total / (double)request.CurrentPageSize);
+            var page = Math.Min(request.CurrentPage, lastPage);
+            var items = await project(query.Skip((page - 1) * request.CurrentPageSize).Take(request.CurrentPageSize)).ToListAsync(cancellationToken);
+
+            return new PagedResult<TResult>(items, page, request.CurrentPageSize, total);
+        }
+
+        /// <summary>
         /// Applies an ascending or descending order by the given key.
         /// </summary>
         /// <typeparam name="TKey">The key type.</typeparam>

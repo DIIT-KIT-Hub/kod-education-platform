@@ -1,115 +1,93 @@
-using NetArchTest.Rules;
+using System.Reflection;
 
 namespace ODC.UnitTests.Architecture;
 
 /// <summary>
 /// The rules that keep an organization's data in its own database: an organization's database is opened only through the
 /// organization of the unit of work (never built by hand), the organization of a unit of work is chosen only by the
-/// request pipeline or the server's own scopes, and only the platform's infrastructure knows the databases' credentials.
+/// request pipeline or the server's own scopes, the private folder is reached only through the storages, and only the
+/// platform's infrastructure knows the databases' credentials. The compiler enforces them
+/// (Microsoft.CodeAnalysis.BannedApiAnalyzers, <c>src/BannedSymbols.txt</c> and <c>src/BannedSymbols.Outside.txt</c>; a
+/// place that may break one says why in a <c>#pragma warning disable RS0030</c>), so these tests only check that the
+/// lists are in force: every project reads them and every entry still names a symbol that exists (an entry that names
+/// nothing bans nothing).
 /// </summary>
 public sealed class TenancyArchitectureTests
 {
     /// <summary>
-    /// The places that may choose the organization of a unit of work.
+    /// The lists in <c>src</c>, with the projects that must read each one.
     /// </summary>
-    private static readonly string[] OrganizationChoosers =
+    private static readonly (string File, string[] Readers)[] Lists =
     [
-        Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "Routing", "OrganizationMiddleware.cs"),
-        Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "Across", "OrganizationScopes.cs"),
-        Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "Routing", "OrganizationHubFilter.cs"),
+        ("BannedSymbols.txt", ["ODC.Server.props", Path.Combine("ODC.Web", "ODC.Web.csproj")]),
+        ("BannedSymbols.Outside.txt", ["ODC.Server.props", Path.Combine("ODC.Web", "ODC.Web.csproj")]),
     ];
 
     [Fact]
-    public void An_organization_database_is_never_built_by_hand_outside_its_administration()
+    public void The_server_projects_read_the_lists_of_banned_symbols()
     {
-        var violations = Sources()
-            .Where(static f => f.Relative != Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "Databases", "OrganizationDatabaseAdmin.cs"))
-            .SelectMany(static f => f.Lines.Where(static l => l.Contains("new OrganizationDbContext(", StringComparison.Ordinal)).Select(l => $"{f.Relative}: {l.Trim()}"))
+        var src = Path.Combine(ServerAssemblies.RepositoryRoot(), "src");
+
+        foreach (var (file, readers) in Lists)
+        {
+            Assert.True(File.Exists(Path.Combine(src, file)), file);
+            foreach (var reader in readers)
+            {
+                Assert.Contains($"{file}\"", File.ReadAllText(Path.Combine(src, reader)), StringComparison.Ordinal);
+            }
+        }
+
+        // The platform's own infrastructure is the one place that knows the connections and secrets, so only it skips the
+        // second list; the modules take it through the shared props file.
+        Assert.Contains("'$(MSBuildProjectName)' != 'ODC.Platform'", File.ReadAllText(Path.Combine(src, "ODC.Server.props")), StringComparison.Ordinal);
+        foreach (var project in ServerAssemblies.SourceProjects().Where(static p => Path.GetFileName(p).StartsWith("ODC.Modules.", StringComparison.Ordinal) && !Path.GetFileName(p).EndsWith(".Contracts", StringComparison.Ordinal)))
+        {
+            Assert.Contains("ODC.Server.props", File.ReadAllText(Directory.EnumerateFiles(project, "*.csproj").Single()), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Every_banned_symbol_names_something_that_exists()
+    {
+        var src = Path.Combine(ServerAssemblies.RepositoryRoot(), "src");
+        var assemblies = ServerAssemblies.All.Append(typeof(Npgsql.NpgsqlConnection).Assembly).ToList();
+        var entries = Lists
+            .SelectMany(list => File.ReadAllLines(Path.Combine(src, list.File)))
+            .Where(static line => line.Length > 1 && line[1] == ':')
+            .Select(static line => line.Split(';')[0])
             .ToList();
 
-        Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
-    }
+        Assert.NotEmpty(entries);
+        var missing = entries.Where(entry => !Exists(entry, assemblies)).ToList();
 
-    [Fact]
-    public void Only_the_request_pipeline_and_the_server_scopes_choose_an_organization()
-    {
-        var violations = Sources()
-            .Where(static f => !OrganizationChoosers.Contains(f.Relative))
-            .SelectMany(static f => f.Lines.Where(static l => l.Contains("OrganizationContext>().Enter(", StringComparison.Ordinal) || l.Contains("organization.Enter(", StringComparison.Ordinal)).Select(l => $"{f.Relative}: {l.Trim()}"))
-            .ToList();
-
-        Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact]
-    public void Modules_and_the_host_know_neither_connections_nor_the_secrets_of_databases_and_files()
-    {
-        // Checked on the compiled code, so a fully qualified name, a global using or a var counts as much as a using.
-        string[] forbidden =
-        [
-            "Npgsql.NpgsqlConnection",
-            "Npgsql.NpgsqlDataSource",
-            "ODC.Platform.Infrastructure.Tenancy.Databases.OrganizationDatabases",
-            "ODC.Platform.Infrastructure.Tenancy.Databases.OrganizationDatabaseAdmin",
-            "ODC.Platform.Infrastructure.Tenancy.Registry.OrganizationSecrets",
-            "ODC.Platform.Infrastructure.Files.FileKeys",
-            "ODC.Platform.Infrastructure.Files.EncryptedFile",
-        ];
-
-        // The host's own log table (ConnectionStrings:Logs, else the master): it gets its index there, never in an
-        // organization's database.
-        const string Exempt = "ODC.Web.Logging.LoggingExtensions";
-        var violations =
-            from assembly in ServerAssemblies.Modules.Append(ServerAssemblies.Host)
-            from type in Types.InAssembly(assembly).ShouldNot().HaveDependencyOnAny(forbidden).GetResult().FailingTypeNames ?? []
-            where type.Split('+', '/')[0] != Exempt
-            select $"{assembly.GetName().Name}: {type}";
-
-        Assert.Empty(violations);
-    }
-
-    [Fact]
-    public void The_forbidden_types_of_the_modules_and_the_host_still_exist()
-    {
-        string[] names = ["Tenancy.Databases.OrganizationDatabases", "Tenancy.Databases.OrganizationDatabaseAdmin", "Tenancy.Registry.OrganizationSecrets", "Files.FileKeys", "Files.EncryptedFile"];
-
-        Assert.All(names, name => Assert.NotNull(ServerAssemblies.Platform.GetType("ODC.Platform.Infrastructure." + name)));
-        Assert.NotNull(ServerAssemblies.Host.GetType("ODC.Web.Logging.LoggingExtensions"));
-    }
-
-    [Fact]
-    public void Organization_files_are_stored_only_through_the_storage()
-    {
-        // The private folder is reached through LocalFileStorage / LocalMediaStorage (encrypted, per owner); the lifecycle
-        // and the backups move whole organization folders; the usage adds up their sizes.
-        string[] allowed =
-        [
-            Path.Combine("ODC.Platform", "Infrastructure", "Files", "LocalFileStorage.cs"),
-            Path.Combine("ODC.Platform", "Infrastructure", "Files", "StorageOptions.cs"),
-            Path.Combine("ODC.Platform", "Infrastructure", "Files", "StorageUsage.cs"),
-            Path.Combine("ODC.Platform", "Infrastructure", "Media", "LocalMediaStorage.cs"),
-            Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "Lifecycle", "OrganizationProvisioning.cs"),
-            Path.Combine("ODC.Platform", "Infrastructure", "Tenancy", "Databases", "OrganizationBackups.cs"),
-        ];
-        var violations = Sources()
-            .Where(f => !allowed.Contains(f.Relative))
-            .SelectMany(static f => f.Lines.Where(static l => l.Contains("PrivateRoot", StringComparison.Ordinal) || l.Contains("OrganizationFolder(", StringComparison.Ordinal)).Select(l => $"{f.Relative}: {l.Trim()}"))
-            .ToList();
-
-        Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
+        Assert.True(missing.Count == 0, string.Join(Environment.NewLine, missing));
     }
 
     /// <summary>
-    /// The C# sources of the server's projects (without the build output and the migrations).
+    /// Tells whether the symbol of a documentation comment ID (<c>T:</c>, <c>M:</c> or <c>P:</c>) exists.
     /// </summary>
-    /// <returns>Each file's path relative to <c>src</c> (<c>ODC.Platform/…</c>, <c>Modules/ODC.Modules.People/…</c>) and its lines.</returns>
-    private static IEnumerable<(string Relative, string[] Lines)> Sources()
+    /// <param name="id">The ID.</param>
+    /// <param name="assemblies">The assemblies to look in.</param>
+    /// <returns><see langword="true"/> when the type, and for a member its name, is found.</returns>
+    private static bool Exists(string id, List<Assembly> assemblies)
     {
-        var src = Path.Combine(ServerAssemblies.RepositoryRoot(), "src");
-        return ServerAssemblies.SourceProjects()
-            .SelectMany(ServerAssemblies.SourceFiles)
-            .Select(file => (Relative: Path.GetRelativePath(src, file), File: file))
-            .Where(static f => !f.Relative.Split(Path.DirectorySeparatorChar).Contains("Migrations"))
-            .Select(static f => (f.Relative, File.ReadAllLines(f.File)));
+        var name = id[2..];
+        if (id[0] == 'T')
+        {
+            return assemblies.Any(a => a.GetType(name) is not null);
+        }
+
+        var open = name.IndexOf('(', StringComparison.Ordinal);
+        var path = (open < 0 ? name : name[..open]).Split('.');
+
+        // A constructor is "#ctor": the member's name follows the type's full name.
+        var member = path[^1];
+        var type = string.Join('.', path[..^1]);
+        if (member == "#ctor")
+        {
+            member = ".ctor";
+        }
+
+        return assemblies.Select(a => a.GetType(type)).OfType<Type>().Any(t => t.GetMember(member, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static).Length > 0);
     }
 }

@@ -1,7 +1,7 @@
 import { CancelledError, QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import * as toasts from "@/shared/ui/Toast";
-import { createQueryCache, isRefusal, loadErrorMessage, reportLoadError } from "./loadErrors";
+import { createQueryCache, isNetworkFailure, isRefusal, loadErrorMessage, reportLoadError } from "./loadErrors";
 import { ApiError } from "./problem";
 
 /**
@@ -25,6 +25,27 @@ describe("loadErrorMessage", () => {
         expect(loadErrorMessage(new TypeError("Failed to fetch"))).toBe(
             "Не вдалося зв'язатися з сервером. Перевірте з'єднання й спробуйте ще раз.",
         );
+    });
+});
+
+describe("a failure that is not a network failure", () => {
+    it.each([
+        ["a mistake in the page", new TypeError("Cannot read properties of undefined (reading 'id')")],
+        ["an answer that could not be read", new SyntaxError("Unexpected end of JSON input")],
+        ["a plain error", new Error("boom")],
+        ["something thrown that is no error", "boom"],
+    ])("does not say the server cannot be reached for %s", (_, error) => {
+        expect(isNetworkFailure(error)).toBe(false);
+        expect(loadErrorMessage(error)).toBe("Не вдалося завантажити дані. Спробуйте ще раз.");
+    });
+
+    it("knows the NetworkError of an environment that has no TypeError for it (happy-dom)", () => {
+        expect(isNetworkFailure(new DOMException("Network error", "NetworkError"))).toBe(true);
+        expect(isNetworkFailure(new DOMException("Aborted", "AbortError"))).toBe(false);
+    });
+
+    it.each(["Failed to fetch", "NetworkError when attempting to fetch resource.", "Load failed", "fetch failed"])("knows the rejection of fetch: %s", (message) => {
+        expect(isNetworkFailure(new TypeError(message))).toBe(true);
     });
 });
 

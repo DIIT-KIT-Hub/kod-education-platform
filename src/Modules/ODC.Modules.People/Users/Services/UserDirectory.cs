@@ -439,10 +439,7 @@ internal sealed class UserDirectory(
     public async Task<Member> GetMemberAsync(User user, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(user);
-        var member = await organization.Members
-            .Include(static m => m.Positions)
-            .Include(static m => m.PermissionOverrides)
-            .FirstOrDefaultAsync(m => m.Id == user.Id, cancellationToken);
+        var member = await organization.FirstOrDefaultSplitAsync(organization.Members.Include(static m => m.Positions).Include(static m => m.PermissionOverrides), m => m.Id == user.Id, cancellationToken);
         if (member is null)
         {
             member = new Member(MemberProfile.Of(user));

@@ -2,6 +2,7 @@ import { I18nProvider } from "@lingui/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, type RenderResult } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { withEditorFocus } from "./editorUser";
 import { Suspense, type ReactNode } from "react";
 import { createMemoryRouter, RouterProvider, useLocation, type RouteObject } from "react-router";
 import { setAntiforgeryToken } from "@/shared/api/client";
@@ -104,7 +105,7 @@ export function renderPage(element: ReactNode, options: RenderOptions = {}): Ren
         </I18nProvider>,
     );
 
-    return { ...result, user: userEvent.setup(), queryClient, router };
+    return { ...result, user: withEditorFocus(userEvent.setup()), queryClient, router };
 }
 
 /**

@@ -20,6 +20,8 @@ using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
+#pragma warning disable RS0030 // Banned API (src/BannedSymbols.txt): creates and removes whole organization folders
+
 namespace ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 
 /// <summary>

@@ -33,7 +33,8 @@ while `typescript` is an alias of `@typescript/typescript6` for the tools that i
 openapi-typescript). Update both aliases together; drop the TS 6 alias once typescript-eslint supports TypeScript 7.
 
 **No UI libraries**: every component is written by hand (the design system lives in `shared/ui` and `shared/styles`).
-Add libraries only for real infrastructure, never for trivial cases.
+Add libraries only for real infrastructure, never for trivial cases: `@tanstack/react-virtual` (headless: it measures and
+windows rows, draws nothing) is the one for long lists (`MessageList`).
 
 ## Structure
 
@@ -286,10 +287,24 @@ rule that keeps features apart):
   (`signingCommands()`); `resetSigning()` before each test. `client.test.ts` drives the real `SigningClient` against a
   stand-in `Worker` global. A wizard that holds the turn sends a keepalive `DELETE` when it unmounts: answer it before the
   handlers are reset (`SigningWizard.test.tsx`).
+- **Long lists are virtualized** (`features/chats/components/MessageList`: `useVirtualizer`, rows of every kind — the top, a day
+  separator, a message, the end — as `li`s in flow between two paddings of the `ol`, measured as they are shown). A row is
+  measured by its border box, so rows have no margins (spacing is padding: `.day`, `.system`, `.message`); the component
+  opts out of the React Compiler (`"use no memo"`, the virtualizer is a mutable object); older messages load when the first
+  row comes into the window; the place is kept by the first message in view (`getOffsetForIndex`); the message being edited
+  stays in the page (`rangeExtractor`); each row says its place (`aria-posinset`/`aria-setsize`). In tests nothing is laid
+  out: `MessageList.test.tsx` stands in a layout (rows 50 px, a 400 px window, `scrollTop` that scrolls) — copy its `beforeEach`.
 - Live hub messages: `vi.mock("@/shared/realtime/live", () => import("@/shared/realtime/fakeLive"))`, then
   `emitLive("NotificationReceived", dto, 3)` / `reconnectLive()`.
 - `ButtonLink`, `StatCard` and breadcrumbs move a target's query string into the history state (`viewTarget`), so
   their `href` is the bare path.
+- A click into a Tiptap editor needs a moment before the keys: ProseMirror (prosemirror-view 1.43+) follows the DOM selection
+  only after a 20 ms timer of its focus handler, and `user-event` types in the turn of the click, so the first characters
+  were lost (a real browser does not: people type later, and Edge typing through Playwright right after a click lost nothing).
+  The `user` of `renderPage` is wrapped by `withEditorFocus` (`src/test/editorUser.ts`: `click`/`type` into an editable
+  region wait 30 ms); a test that takes the focus another way waits as long itself. Also, ProseMirror reads the DOM
+  selection and happy-dom leaves a range in a node that was removed (a browser moves it out), so the next editor of the
+  run found a selection that was not in it and lost every character: `setup.ts` empties the selection after each test.
 - happy-dom quirks met so far: a `user.click` into a Tiptap editor may leave an empty paragraph before the typed one;
   pointer moves fire a stray `mouseleave` (a hover-closed picker needs `fireEvent.click`); multipart parsing drops
   empty fields and reads non-ASCII file names as Latin-1 (use ASCII names when asserting `FormData`); `user-event`

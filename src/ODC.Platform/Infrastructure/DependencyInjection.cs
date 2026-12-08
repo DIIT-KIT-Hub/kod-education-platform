@@ -108,7 +108,6 @@ public static class DependencyInjection
             services.AddDbContext<MasterDbContext>((provider, options) => options
                 .UseNpgsql(connectionString, npgsql => npgsql
                     .MigrationsAssembly(ModelRules.MigrationsAssembly)
-                    .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)
                     .EnableRetryOnFailure(maxRetryCount: 3))
                 .UseSnakeCaseNamingConvention()
                 .AddInterceptors(
@@ -122,7 +121,6 @@ public static class DependencyInjection
             services.AddDbContext<OrganizationDbContext>((provider, options) => options
                 .UseNpgsql(EF.IsDesignTime ? connectionString : provider.GetRequiredService<OrganizationDatabases>().ConnectionStringOf(provider.GetRequiredService<OrganizationContext>().Require()), npgsql => npgsql
                     .MigrationsAssembly(ModelRules.MigrationsAssembly)
-                    .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)
                     .EnableRetryOnFailure(maxRetryCount: 3))
                 .UseSnakeCaseNamingConvention()
                 .AddInterceptors(
@@ -154,7 +152,14 @@ public static class DependencyInjection
             services.AddSingleton<StorageUsage>();
             services.AddSingleton<IMarkdownRenderer, MarkdigRenderer>();
             services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
-            services.AddSingleton<IImageProcessor, VipsImageProcessor>();
+            services.AddSingleton<VipsImageProcessor>();
+            services.AddSingleton<ImageFairness>();
+
+            // The queue's shares of one person (a person's burst waits behind itself, not in front of the others).
+            services.AddScoped<IImageProcessor>(static provider => new FairImageProcessor(
+                provider.GetRequiredService<VipsImageProcessor>(),
+                provider.GetRequiredService<ICurrentUser>(),
+                provider.GetRequiredService<ImageFairness>()));
             services.AddSingleton<IMediaStorage, LocalMediaStorage>();
             services.AddHostedService<MediaCleanupService>();
             services.AddSingleton<EmailQueue>();

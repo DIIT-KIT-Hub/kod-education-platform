@@ -10,33 +10,67 @@ import { MessageList } from "./MessageList";
 
 vi.mock("@/shared/realtime/live", () => import("@/shared/realtime/fakeLive"));
 
-/** The callbacks of the observers of the top of the list. */
-let observed: IntersectionObserverCallback[] = [];
+/** The height of every row and of the window the list scrolls in (happy-dom lays nothing out). */
+const rowHeight = 50;
+/** The height of the scrolling window. */
+const windowHeight = 400;
+/** The gap the styles put between rows. */
+const gap = 2;
+/** Where each element is scrolled to. */
+let scrolled = new WeakMap<Element, number>();
+
+/**
+ * Whether an element is the scrolling window of the list.
+ * @param element The element.
+ * @returns True for the log.
+ */
+function isLog(element: Element): boolean {
+    return element.getAttribute("role") === "log";
+}
 
 beforeEach(() => {
-    observed = [];
-    vi.stubGlobal(
-        "IntersectionObserver",
-        class {
-            /**
-             * Remembers the callback.
-             * @param callback Told when the top comes into view.
-             */
-            constructor(callback: IntersectionObserverCallback) {
-                observed.push(callback);
+    scrolled = new WeakMap();
+    // A layout of the simplest kind: every row is as tall as the others, the window shows a fixed number of them, and the
+    // page's height is the empty space the list leaves above and below the rows it holds, plus those rows.
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+        return isLog(this) ? windowHeight : this.tagName === "LI" ? rowHeight : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(600);
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+        const height = isLog(this) ? windowHeight : this.tagName === "LI" ? rowHeight : 0;
+        return { x: 0, y: 0, top: 0, left: 0, right: 600, bottom: height, width: 600, height, toJSON: () => ({}) };
+    });
+    Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => windowHeight });
+    Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
+        configurable: true,
+        get(this: HTMLElement) {
+            const list = this.querySelector("ol");
+            if (!list) {
+                return 0;
             }
 
-            /** Starts watching (nothing to do). */
-            observe(): void {}
-
-            /** Stops watching (nothing to do). */
-            disconnect(): void {}
+            return parseFloat(list.style.paddingTop || "0") + parseFloat(list.style.paddingBottom || "0") + list.children.length * (rowHeight + gap);
         },
-    );
+    });
+    Object.defineProperty(HTMLElement.prototype, "scrollTop", {
+        configurable: true,
+        get(this: HTMLElement) {
+            return scrolled.get(this) ?? 0;
+        },
+        set(this: HTMLElement, value: number) {
+            scrolled.set(this, value);
+            queueMicrotask(() => this.dispatchEvent(new Event("scroll")));
+        },
+    });
     vi.spyOn(document, "hasFocus").mockReturnValue(true);
 });
 
 afterEach(() => {
+    // Back to the prototype's own (happy-dom's) accessors.
+    for (const name of ["clientHeight", "scrollHeight", "scrollTop"]) {
+        Reflect.deleteProperty(HTMLElement.prototype, name);
+    }
+
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
 });
@@ -121,6 +155,27 @@ function scrolledTo(scrollTop: number): HTMLElement {
     return log;
 }
 
+/**
+ * Makes a run of messages.
+ * @param from The first number.
+ * @param to The last number.
+ * @returns The messages.
+ */
+function messagesFrom(from: number, to: number): ReturnType<typeof makeMessage>[] {
+    return Array.from({ length: to - from + 1 }, (_, index) => makeMessage(from + index));
+}
+
+/**
+ * The messages that are in the page, by number.
+ * @returns The numbers shown in the texts.
+ */
+function shownNumbers(): number[] {
+    return screen
+        .queryAllByText(/^Повідомлення \d+$/)
+        .map((element) => Number(/\d+/.exec(element.textContent)?.[0]))
+        .sort((a, b) => a - b);
+}
+
 describe("MessageList", () => {
     it("separates the days, marks the start of the conversation and what the other person has seen", () => {
         renderList(
@@ -180,26 +235,6 @@ describe("MessageList", () => {
         expect(screen.queryByRole("button", { name: "Нові повідомлення" })).not.toBeInTheDocument();
     });
 
-    it("loads older messages when the top comes into view and keeps the place", async () => {
-        const fetched = mockApi(
-            "get",
-            "/api/v1/chats/{id}/messages",
-            makeMessagePage([makeMessage(1, { text: "Найстаріше", body: "<p>Найстаріше</p>" })]),
-        );
-        const { page } = renderList([makeMessage(2), makeMessage(3)], { hasOlder: true });
-        expect(screen.queryByText("Початок розмови")).not.toBeInTheDocument();
-        const log = scrolledTo(300);
-
-        act(() => observed.at(-1)?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
-        await waitFor(() => expect(fetched).toHaveLength(1));
-        expect(fetched[0]?.query.get("before")).toBe("2");
-        await waitFor(() => expect(page.queryClient.getQueryData<ChatThread>(chatKeys.thread(chatId))?.hasOlder).toBe(false));
-
-        expect(await screen.findByText("Найстаріше")).toBeInTheDocument();
-        expect(screen.getByText("Початок розмови")).toBeInTheDocument();
-        expect(log.scrollTop).toBeGreaterThanOrEqual(300);
-    });
-
     it("edits an own message in place", async () => {
         const saved = mockApi(
             "put",
@@ -216,5 +251,97 @@ describe("MessageList", () => {
         await waitFor(() => expect(saved).toHaveLength(1));
         expect(saved[0]?.body).toEqual({ body: "<p>Повідомлення 1</p>" });
         await waitFor(() => expect(screen.queryByRole("button", { name: "Зберегти" })).not.toBeInTheDocument());
+    });
+});
+
+describe("MessageList of a long conversation", () => {
+    it("opens at the end with only the rows near the window in the page", async () => {
+        renderList(messagesFrom(1, 600));
+        const log = screen.getByRole("log", { name: "Повідомлення" });
+
+        await waitFor(() => expect(shownNumbers().at(-1)).toBe(600));
+        const shown = shownNumbers();
+        expect(shown.length).toBeLessThan(40);
+        expect(shown.includes(1)).toBe(false);
+        expect(within(log).getAllByRole("listitem").length).toBeLessThan(60);
+        // The rest of the height is the space the rows would take, so the scrollbar is the conversation's.
+        const list = log.querySelector("ol") as HTMLElement;
+        expect(parseFloat(list.style.paddingTop)).toBeGreaterThan(1000);
+    });
+
+    it("tells assistive technology which item of how many each shown row is", async () => {
+        renderList(messagesFrom(1, 600));
+
+        await waitFor(() => expect(shownNumbers().at(-1)).toBe(600));
+        const item = screen.getByText("Повідомлення 600").closest("li") as HTMLElement;
+        const size = Number(item.getAttribute("aria-setsize"));
+        // 600 messages (one day: one separator) between the first row and the space at the end.
+        expect(size).toBe(600 + 1 + 1 + 1);
+        expect(Number(item.getAttribute("aria-posinset"))).toBe(size - 1);
+    });
+
+    it("shows other messages when the user scrolls and follows them back to the end", async () => {
+        renderList(messagesFrom(1, 600));
+        await waitFor(() => expect(shownNumbers().at(-1)).toBe(600));
+        const log = screen.getByRole("log", { name: "Повідомлення" });
+
+        // Half way: what the user sees is now from the middle, and still a few dozen rows are in the page.
+        act(() => {
+            log.scrollTop = Math.round(log.scrollHeight / 2);
+        });
+
+        await waitFor(() => expect(shownNumbers().at(-1)).toBeLessThan(450));
+        const shown = shownNumbers();
+        expect(shown[0]).toBeGreaterThan(150);
+        expect(shown.length).toBeLessThan(40);
+        expect(screen.queryByText("Початок розмови")).not.toBeInTheDocument();
+    });
+
+    it("loads older messages when the top comes near and keeps the message the user was reading where it was", async () => {
+        const older = messagesFrom(1, 40);
+        const fetched = mockApi("get", "/api/v1/chats/{id}/messages", makeMessagePage(older));
+        const { page } = renderList(messagesFrom(41, 140), { hasOlder: true });
+        await waitFor(() => expect(shownNumbers().at(-1)).toBe(140));
+        expect(fetched).toHaveLength(0);
+        const log = screen.getByRole("log", { name: "Повідомлення" });
+
+        // Up to the top: the first rows are shown, and the older messages are asked for.
+        act(() => {
+            log.scrollTop = 0;
+        });
+        await waitFor(() => expect(fetched).toHaveLength(1));
+        expect(fetched[0]?.query.get("before")).toBe("41");
+        await waitFor(() => expect(page.queryClient.getQueryData<ChatThread>(chatKeys.thread(chatId))?.messages).toHaveLength(140));
+
+        // The place moved down by the rows that came in above: the message that was on top (41) is still in view.
+        await waitFor(() => expect(log.scrollTop).toBeGreaterThanOrEqual(40 * rowHeight));
+        expect(shownNumbers().includes(41)).toBe(true);
+    });
+
+    it("says it is the start only when no older messages exist", async () => {
+        const { update } = renderList(messagesFrom(1, 5), { hasOlder: true });
+        mockApi("get", "/api/v1/chats/{id}/messages", makeMessagePage([]));
+        expect(screen.queryByText("Початок розмови")).not.toBeInTheDocument();
+
+        update({ messages: messagesFrom(1, 5), hasOlder: false });
+
+        expect(await screen.findByText("Початок розмови")).toBeInTheDocument();
+    });
+
+    it("keeps the message being edited in the page when it is scrolled far away", async () => {
+        const { page } = renderList(messagesFrom(1, 80).map((message) => (message.sequence === 80 ? { ...message, author: meRef } : message)), {
+            kind: "Group",
+        });
+        await waitFor(() => expect(shownNumbers().at(-1)).toBe(80));
+        const message = screen.getByText("Повідомлення 80").closest("li") as HTMLElement;
+        await page.user.click(within(message).getByRole("button", { name: "Змінити" }));
+        const log = screen.getByRole("log", { name: "Повідомлення" });
+
+        act(() => {
+            log.scrollTop = 0;
+        });
+
+        await waitFor(() => expect(shownNumbers().includes(1)).toBe(true));
+        expect(screen.getByRole("button", { name: "Зберегти" })).toBeInTheDocument();
     });
 });

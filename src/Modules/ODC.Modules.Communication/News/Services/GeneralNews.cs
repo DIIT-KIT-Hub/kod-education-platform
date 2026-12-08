@@ -116,46 +116,51 @@ internal sealed class GeneralNews(MasterDbContext master, OrganizationContext or
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>How many there are.</returns>
-    public Task<int> CountOthersAsync(CancellationToken cancellationToken)
-    {
-        var here = organization.Current?.Id;
-        return master.GeneralArticles.AsNoTracking()
-            .Where(a => a.OrganizationId != here)
-            .Select(static a => a.OrganizationId)
-            .Distinct()
-            .CountAsync(cancellationToken);
-    }
+    public async Task<int> CountOthersAsync(CancellationToken cancellationToken) => (await OthersAsync(cancellationToken)).Count;
 
     /// <summary>
-    /// Reads from every other organization that holds news of the whole cabinet.
+    /// Reads from every other organization that holds news of the whole cabinet. The index only names the
+    /// organizations (one row each, however many articles they hold); an organization's own database decides which of
+    /// its articles are news of the whole cabinet (published, written for no organization), so the read is bounded by
+    /// what the caller takes from each of them and the index's size never reaches the request.
     /// </summary>
     /// <typeparam name="T">What one organization gives.</typeparam>
-    /// <param name="read">The read, given the organization's database and the identifiers of its general articles.</param>
+    /// <param name="read">The read, given the organization's database.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The results with their organizations.</returns>
-    public async Task<List<Gathered<T>>> ReadFromOthersAsync<T>(Func<OrganizationDbContext, List<Guid>, Task<T>> read, CancellationToken cancellationToken)
+    public async Task<List<Gathered<T>>> ReadFromOthersAsync<T>(Func<OrganizationDbContext, Task<T>> read, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(read);
-        var here = organization.Current?.Id;
-        var entries = await master.GeneralArticles.AsNoTracking()
-            .Where(a => a.OrganizationId != here)
-            .Select(static a => new { a.ArticleId, a.OrganizationId })
-            .ToListAsync(cancellationToken);
         var result = new List<Gathered<T>>();
-        foreach (var group in entries.GroupBy(static e => e.OrganizationId))
+        foreach (var id in await OthersAsync(cancellationToken))
         {
-            if (await registry.FindAsync(group.Key, cancellationToken) is not { } other)
+            if (await registry.FindAsync(id, cancellationToken) is not { } other)
             {
                 continue;
             }
 
-            var ids = group.Select(static e => e.ArticleId).ToList();
-            if (await scopes.TryRunAsync(other, services => read(services.GetRequiredService<OrganizationDbContext>(), ids), cancellationToken) is (true, var value))
+            if (await scopes.TryRunAsync(other, services => read(services.GetRequiredService<OrganizationDbContext>()), cancellationToken) is (true, var value))
             {
                 result.Add(new Gathered<T>(other, value!));
             }
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Names the other organizations the index lists (one row per organization: the index of an organization with
+    /// thousands of articles is not read).
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The organizations' identifiers.</returns>
+    private Task<List<Guid>> OthersAsync(CancellationToken cancellationToken)
+    {
+        var here = organization.Current?.Id;
+        return master.GeneralArticles.AsNoTracking()
+            .Where(a => a.OrganizationId != here)
+            .Select(static a => a.OrganizationId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
     }
 }

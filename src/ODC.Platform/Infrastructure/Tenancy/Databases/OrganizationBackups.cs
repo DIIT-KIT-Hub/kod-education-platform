@@ -7,6 +7,8 @@ using Npgsql;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Shared.Domain.Tenancy;
 
+#pragma warning disable RS0030 // Banned API (src/BannedSymbols.txt): backs up and restores whole organization folders
+
 namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 
 /// <summary>
