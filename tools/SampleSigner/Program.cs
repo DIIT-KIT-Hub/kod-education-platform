@@ -3,6 +3,8 @@
 // through the IIT library the cabinet ships (src/ODC.Web/Native/iit/windows-x64, copied to %LOCALAPPDATA%/ODC/signer). docs/signing-samples.md.
 //
 //   dotnet run --project tools/SampleSigner [-- <key file>]
+//   dotnet run --project tools/SampleSigner -- --only CAdES_ [<key file>]   (only the samples whose name starts so)
+//   dotnet run --project tools/SampleSigner -- --cades [<key file>]   (how the library appends to the CAdES samples)
 //   dotnet run --project tools/SampleSigner -- --probe [part of a name …]   (no key: what the library reads of the samples)
 //
 // The key: the argument, else the only *.jks, *.pfx, *.p12, *.zs2 or Key-6.dat in Downloads. The password is typed
@@ -49,9 +51,15 @@ internal static class Program
 
     private static IntPtr _key;
 
+    /// <summary>The library context the key was read in (the signature-level functions take it, not the key).</summary>
+    private static IntPtr _context;
+
     /// <summary>The errors of the library that trying again does not help: damaged data, a bad key or password, an
     /// operation it does not support.</summary>
     private static readonly HashSet<int> Permanent = [0x21, 0x18, 0xFFFE];
+
+    /// <summary>The prefix of the samples signed again (--only), or null for all of them.</summary>
+    private static string _only;
 
     /// <summary>What the last signature needed (shown in the report).</summary>
     private static string Note;
@@ -82,6 +90,20 @@ internal static class Program
             Start(JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Repository, "src", "ODC.Web", "wwwroot", "lib", "eusign", "data", "CAs.json"))).RootElement.EnumerateArray().ToList());
             Probe(args.Skip(1).ToArray());
             return 0;
+        }
+
+        // --cades: no new samples; the existing CAdES ones are used to find out why the library appends nothing to them.
+        var diagnose = args is ["--cades", ..];
+        if (diagnose)
+        {
+            args = args[1..];
+        }
+
+        // --only PREFIX: only the samples whose name starts with it are signed again; the others stay as they are.
+        if (args is ["--only", var prefix, ..])
+        {
+            _only = prefix;
+            args = args[2..];
         }
 
         var keyFile = args.Length > 0 ? args[0] : FindKey();
@@ -120,20 +142,90 @@ internal static class Program
         Console.WriteLine($"Надавач: {issuer}");
         UseProvider(provider);
 
+        if (diagnose)
+        {
+            DiagnoseCades();
+            return 0;
+        }
+
         Directory.CreateDirectory(Output);
-        foreach (var old in Directory.EnumerateFiles(Output))
+        foreach (var old in Directory.EnumerateFiles(Output).Where(static o => _only is null || Path.GetFileName(o).StartsWith(_only, StringComparison.Ordinal)))
         {
             File.Delete(old);
         }
 
         SignEverything();
 
-        File.WriteAllLines(Path.Combine(Output, ".report.txt"), Report);
+        File.WriteAllLines(Path.Combine(Output, _only is null ? ".report.txt" : $".report-{_only}.txt"), Report);
         var failed = Report.Count(static r => !r.StartsWith("OK", StringComparison.Ordinal));
         Console.WriteLine();
-        Console.WriteLine($"Готово: {Report.Count - failed} підписів у {Output}, відмов бібліотеки: {failed} (див. .report.txt).");
+        Console.WriteLine($"Готово: {Report.Count - failed} підписів у {Output}, відмов бібліотеки: {failed} (див. {(_only is null ? ".report.txt" : $".report-{_only}.txt")}).");
         return 0;
     }
+
+    /// <summary>Tries every way the library offers to add a signature to a CAdES one and prints what each answered.</summary>
+    private static void DiagnoseCades()
+    {
+        var txt = Read("sample.txt");
+        Check(CtxGetOwnCertificate(_key, EU_CERT_KEY_TYPE_DSTU4145, EU_KEY_USAGE_DIGITAL_SIGNATURE, out EU_CERT_INFO_EX _, out byte[] certificate));
+        Console.WriteLine($"Сертифікат підписувача: {certificate.Length} B");
+        foreach (var (suffix, _, algo) in Algorithms)
+        {
+            var hashAlgo = algo == EU_CTX_SIGN_ALGO_DSTU4145_WITH_GOST34311 ? EU_CTX_HASH_ALGO_GOST34311 : EU_CTX_HASH_ALGO_DSTU7564_256;
+            Check(SetRuntimeParameter(EU_SIGN_TYPE_PARAMETER, 1));
+            foreach (var detached in new[] { true, false })
+            {
+                var name = $"CAdES_{(detached ? "detached" : "enveloped")}_CAdES-BES{suffix}";
+                Console.WriteLine($"== {name}");
+                var path = Path.Combine(Output, name + ".p7s");
+                if (!File.Exists(path))
+                {
+                    Console.WriteLine("   немає файлу");
+                    continue;
+                }
+
+                var previous = File.ReadAllBytes(path);
+                var data = detached ? txt : null;
+                Console.WriteLine($"   GetSignsCount: {Show(GetSignsCount(previous, out int count))} {count}");
+                Console.WriteLine($"   CtxIsAlreadySigned: {Show(CtxIsAlreadySigned(_key, algo, previous, out bool already))} {already}");
+                Console.WriteLine($"   CtxAppendSign: {Show(CtxAppendSign(_key, algo, data, previous, true, out byte[] _))}");
+
+                // A signature without signers, then one signer, then the same signer again: tells whether appending
+                // works at all and whether the library refuses a signer who already signed.
+                var e = CtxCreateEmptySign(_context, algo, detached ? null : txt, null, out byte[] empty);
+                Console.WriteLine($"   CtxCreateEmptySign: {Show(e)} {empty?.Length}");
+                if (e == EU_ERROR_NONE)
+                {
+                    e = CtxAppendSign(_key, algo, data, empty, true, out byte[] one);
+                    Console.WriteLine($"   CtxAppendSign до порожнього: {Show(e)} {one?.Length}");
+                    if (e == EU_ERROR_NONE)
+                    {
+                        Console.WriteLine($"   CtxAppendSign ще раз: {Show(CtxAppendSign(_key, algo, data, one, true, out byte[] _))}");
+                    }
+                }
+
+                // The signer made apart and added to the signature (the library's lower-level append).
+                e = CtxHashData(_context, hashAlgo, certificate, txt, out byte[] hash);
+                Console.WriteLine($"   CtxHashData: {Show(e)}");
+                if (e == EU_ERROR_NONE)
+                {
+                    e = CtxCreateSigner(_key, algo, hash, out byte[] signer);
+                    Console.WriteLine($"   CtxCreateSigner: {Show(e)} {signer?.Length}");
+                    if (e == EU_ERROR_NONE)
+                    {
+                        e = CtxAppendSigner(_context, algo, signer, certificate, previous, out byte[] appended);
+                        Console.WriteLine($"   CtxAppendSigner: {Show(e)} {appended?.Length}");
+                        if (e == EU_ERROR_NONE)
+                        {
+                            Console.WriteLine($"   GetSignsCount після: {Show(GetSignsCount(appended, out int after))} {after}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static string Show(int error) => error == EU_ERROR_NONE ? "OK" : Describe(error);
 
     private static void Probe(string[] patterns)
     {
@@ -216,25 +308,26 @@ internal static class Program
                     });
                     AppendEach(name, ".p7s", signed, a =>
                     {
-                        // With the signer's certificate first (as the cabinet's worker appends), then without it:
-                        // the report names which one the library took.
+                        // As the cabinet's worker appends (another person's signature): CtxAppendSign.
                         Check(SetRuntimeParameter(EU_SIGN_TYPE_PARAMETER, value));
                         var error = CtxAppendSign(_key, a, detached ? txt : null, signed, true, out byte[] sign);
                         if (error == EU_ERROR_NONE)
                         {
-                            Note = "appendCert=true";
+                            Note = "CtxAppendSign";
                             return sign;
                         }
 
-                        var first = Describe(error);
-                        error = CtxAppendSign(_key, a, detached ? txt : null, signed, false, out sign);
-                        if (error == EU_ERROR_NONE)
+                        // The library's CtxAppendSign refuses a signer the signature already holds (CtxIsAlreadySigned),
+                        // and the samples have one key: the second signature is made apart and added with the
+                        // library's lower-level functions, the same CMS a second person's CtxAppendSign makes.
+                        Check(CtxIsAlreadySigned(_key, a, signed, out bool already));
+                        if (!already)
                         {
-                            Note = $"appendCert=false (true: {first})";
-                            return sign;
+                            Check(error);
                         }
 
-                        throw new LibraryException($"appendCert=true: {first}; appendCert=false: {Describe(error)}", error);
+                        Note = $"той самий підписант: CtxCreateSigner + CtxAppendSigner (CtxAppendSign: {Describe(error)})";
+                        return AppendSameSigner(a, value, txt, signed);
                     });
                 }
             }
@@ -315,6 +408,23 @@ internal static class Program
     }
 
     /// <summary>Appends a second signature with each algorithm to a signed file (nothing when the first failed).</summary>
+    /// <summary>Adds a second signature of the samples' only signer to a CAdES signature: the signer made by the key,
+    /// its validation data for the level, then the signer added to the signature.</summary>
+    private static byte[] AppendSameSigner(int algo, int level, byte[] data, byte[] previous)
+    {
+        Check(CtxGetOwnCertificate(_key, EU_CERT_KEY_TYPE_DSTU4145, EU_KEY_USAGE_DIGITAL_SIGNATURE, out EU_CERT_INFO_EX _, out byte[] certificate));
+        var hashAlgo = algo == EU_CTX_SIGN_ALGO_DSTU4145_WITH_GOST34311 ? EU_CTX_HASH_ALGO_GOST34311 : EU_CTX_HASH_ALGO_DSTU7564_256;
+        Check(CtxHashData(_context, hashAlgo, certificate, data, out byte[] hash));
+        Check(CtxCreateSigner(_key, algo, hash, out byte[] signer));
+        if (level != 1)
+        {
+            Check(AppendValidationDataToSignerEx(signer, certificate, level, out signer));
+        }
+
+        Check(CtxAppendSigner(_context, algo, signer, certificate, previous, out byte[] sign));
+        return sign;
+    }
+
     private static void AppendEach(string name, string extension, byte[] signed, Func<int, byte[]> append)
     {
         if (signed is null)
@@ -331,6 +441,12 @@ internal static class Program
     /// <summary>Signs one sample: a failure of the network (OCSP, time-stamps) is tried again, three times in all.</summary>
     private static byte[] Make(string name, string extension, Func<byte[]> sign)
     {
+        if (_only is not null && !name.StartsWith(_only, StringComparison.Ordinal))
+        {
+            var kept = Path.Combine(Output, name + extension);
+            return File.Exists(kept) ? File.ReadAllBytes(kept) : null;
+        }
+
         Console.Write($"{name,-48} ");
         for (var attempt = 1; ; attempt++)
         {
@@ -424,6 +540,7 @@ internal static class Program
         }
 
         Check(CtxCreate(out var context));
+        _context = context;
         var error = CtxReadPrivateKeyBinary(context, key, password, out _key, out EU_CERT_OWNER_INFO owner);
         if (error == EU_ERROR_CERT_NOT_FOUND)
         {
