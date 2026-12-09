@@ -13,11 +13,13 @@ using ODC.Modules.Documents.Signing.Services;
 namespace ODC.UnitTests.Modules.Documents;
 
 /// <summary>
-/// Real signatures made in the state app Дія — every format, type, level and algorithm it offers — verified the whole
-/// way the server verifies a signature (<see cref="DocumentSignatureVerifier"/> with the IIT library and the bundled
-/// trust list), and refused for other bytes and for an account with another taxpayer number. They need a qualified key,
-/// so a person makes them once (<c>docs/signing-samples.md</c>) into <c>Fixtures/signed</c>, which git ignores: a real
-/// signature names its signer and their taxpayer number. Until a sample is there the tests are skipped.
+/// Real signatures of every format, type, level and algorithm the state app Дія offers — made with a qualified key by
+/// the IIT library Дія and the cabinet use, and a second signature appended to every cumulative one with either
+/// algorithm — verified the whole way the server verifies a signature (<see cref="DocumentSignatureVerifier"/> with the
+/// IIT library and the bundled trust list), and refused for other bytes and for an account with another taxpayer
+/// number. A person makes them once with their key (<c>docs/signing-samples.md</c>: the signing tool) into
+/// <c>Fixtures/signed</c>, which git ignores: a real signature names its signer and their taxpayer number. Until a
+/// sample is there the tests are skipped.
 /// </summary>
 [Collection(IitLibraryCollection.Name)]
 public sealed partial class DiiaSampleTests : IDisposable
@@ -25,23 +27,13 @@ public sealed partial class DiiaSampleTests : IDisposable
     /// <summary>
     /// Why the tests are skipped without samples.
     /// </summary>
-    private const string MissingReason = "No samples of Дія: sign the files of tests/ODC.UnitTests/Modules/Documents/Fixtures as docs/signing-samples.md describes and save the signatures in Fixtures/signed.";
+    private const string MissingReason = "No signed samples: run the signing tool of docs/signing-samples.md with a qualified key; it writes them into tests/ODC.UnitTests/Modules/Documents/Fixtures/signed.";
 
     /// <summary>
-    /// The samples docs/signing-samples.md asks for (their names without the extension): every option of every list of Дія
-    /// at least once.
+    /// The samples docs/signing-samples.md lists (their names without the extension): every option of every list of Дія
+    /// with both algorithms, and two appended signatures on every cumulative one.
     /// </summary>
-    private static readonly string[] Expected =
-    [
-        "CAdES_detached_CAdES-BES", "CAdES_detached_CAdES-T", "CAdES_detached_CAdES-C", "CAdES_detached_CAdES-XLong",
-        "CAdES_detached_CAdES-XLong-CSK", "CAdES_enveloped_CAdES-BES", "CAdES_detached_CAdES-BES_ГОСТ",
-        "XAdES_detached_XAdES-B-B", "XAdES_detached_XAdES-B-T", "XAdES_detached_XAdES-B-LT", "XAdES_detached_XAdES-B-LTA",
-        "XAdES_enveloped_XAdES-B-B", "XAdES_detached_XAdES-B-B_ГОСТ",
-        "PAdES_-_PAdES-B-B", "PAdES_-_PAdES-B-T", "PAdES_-_PAdES-B-LT", "PAdES_-_PAdES-B-LTA",
-        "ASiC-S_CAdES_CAdES-BES", "ASiC-S_CAdES_CAdES-XLong-CSK", "ASiC-S_XAdES_XAdES-B-B", "ASiC-S_XAdES_XAdES-B-LT",
-        "ASiC-E_CAdES_CAdES-BES", "ASiC-E_CAdES_CAdES-XLong-CSK", "ASiC-E_XAdES_XAdES-B-B", "ASiC-E_XAdES_XAdES-B-LT",
-        "ASiC-E_XAdES_XAdES-B-LTA",
-    ];
+    private static readonly string[] Expected = [.. Matrix()];
 
     /// <summary>
     /// The content root (the trust list copy, the library's store).
@@ -131,6 +123,58 @@ public sealed partial class DiiaSampleTests : IDisposable
         }
 
         Assert.Equal([], Expected.Where(e => !present.Contains(e)).ToArray());
+    }
+
+    /// <summary>
+    /// The names of every sample (<c>&lt;format&gt;_&lt;type&gt;_&lt;level&gt;[_ГОСТ][+ДСТУ|+ГОСТ]</c>): CAdES detached
+    /// and enveloped, XAdES detached (one file and two), enveloping and enveloped, PAdES, ASiC-S and ASiC-E of one file
+    /// (a document's container) with CAdES or XAdES inside, each at every level with «ДСТУ 4145 з ДСТУ 7564» and
+    /// «ДСТУ 4145 з ГОСТ 34.311»; ASiC-E of two files (the signing tool); every cumulative one also with a second
+    /// signature of either algorithm appended (<c>+ДСТУ</c>, <c>+ГОСТ</c>).
+    /// </summary>
+    /// <returns>The names.</returns>
+    private static IEnumerable<string> Matrix()
+    {
+        string[] cades = ["CAdES-BES", "CAdES-T", "CAdES-C", "CAdES-XLong", "CAdES-XLong-CSK"];
+        string[] baseline = ["B-B", "B-T", "B-LT", "B-LTA"];
+        foreach (var algorithm in new[] { string.Empty, "_ГОСТ" })
+        {
+            foreach (var type in new[] { "detached", "detached-2", "enveloping", "enveloped" })
+            {
+                foreach (var level in baseline)
+                {
+                    yield return $"XAdES_{type}_XAdES-{level}{algorithm}";
+                }
+            }
+
+            foreach (var level in cades)
+            {
+                yield return $"ASiC-E_CAdES_{level}{algorithm}";
+            }
+
+            foreach (var level in baseline)
+            {
+                yield return $"ASiC-E_XAdES_XAdES-{level}{algorithm}";
+            }
+
+            List<string> cumulative = [];
+            foreach (var level in cades)
+            {
+                cumulative.AddRange([$"CAdES_detached_{level}{algorithm}", $"CAdES_enveloped_{level}{algorithm}", $"ASiC-S_CAdES_{level}{algorithm}", $"ASiC-E_CAdES-1_{level}{algorithm}"]);
+            }
+
+            foreach (var level in baseline)
+            {
+                cumulative.AddRange([$"PAdES_-_PAdES-{level}{algorithm}", $"ASiC-S_XAdES_XAdES-{level}{algorithm}", $"ASiC-E_XAdES-1_XAdES-{level}{algorithm}"]);
+            }
+
+            foreach (var name in cumulative)
+            {
+                yield return name;
+                yield return name + "+ДСТУ";
+                yield return name + "+ГОСТ";
+            }
+        }
     }
 
     /// <summary>
@@ -242,12 +286,15 @@ public sealed partial class DiiaSampleTests : IDisposable
     }
 
     /// <summary>
-    /// What a sample signs, read from its name (<c>&lt;format&gt;_&lt;type&gt;_&lt;level&gt;[_&lt;algorithm&gt;]</c>):
-    /// <c>sample.pdf</c> for PAdES, <c>sample.txt</c> with <c>sample-2.txt</c> for ASiC-E, <c>sample.txt</c> otherwise.
+    /// What a sample signs, read from its name (<see cref="Matrix"/>): <c>sample.pdf</c> for PAdES, <c>sample.xml</c>
+    /// for enveloped XAdES, <c>sample.txt</c> with <c>sample-2.txt</c> for ASiC-E and XAdES of two files,
+    /// <c>sample.txt</c> otherwise; an appended one (<c>+ДСТУ</c>, <c>+ГОСТ</c>) continues the sample named without
+    /// that ending.
     /// </summary>
     /// <param name="Format">The format.</param>
     /// <param name="Files">The signed files with their names.</param>
-    private sealed record Sample(SignatureFormat Format, IReadOnlyList<(string Name, byte[] Data)> Files)
+    /// <param name="Previous">The version the signature was appended to, if any.</param>
+    private sealed record Sample(SignatureFormat Format, IReadOnlyList<(string Name, byte[] Data)> Files, byte[]? Previous)
     {
         /// <summary>
         /// Reads what a sample signs from its name.
@@ -256,7 +303,11 @@ public sealed partial class DiiaSampleTests : IDisposable
         /// <returns>The sample.</returns>
         public static Sample Read(string name)
         {
-            var format = name.Split('_')[0] switch
+            var stem = Path.GetFileNameWithoutExtension(name);
+            var appended = stem.EndsWith("+ДСТУ", StringComparison.Ordinal) || stem.EndsWith("+ГОСТ", StringComparison.Ordinal);
+            var first = appended ? stem[..^"+ДСТУ".Length] : stem;
+            var parts = first.Split('_');
+            var format = parts[0] switch
             {
                 "CAdES" => SignatureFormat.CAdES,
                 "XAdES" => SignatureFormat.XAdES,
@@ -265,13 +316,15 @@ public sealed partial class DiiaSampleTests : IDisposable
                 "ASiC-E" => SignatureFormat.AsicE,
                 _ => throw new InvalidOperationException($"{name}: the name does not begin with a format of docs/signing-samples.md."),
             };
-            string[] files = format switch
+            string[] files = (format, parts[1]) switch
             {
-                SignatureFormat.PAdES => ["sample.pdf"],
-                SignatureFormat.AsicE => ["sample.txt", "sample-2.txt"],
+                (SignatureFormat.PAdES, _) => ["sample.pdf"],
+                (SignatureFormat.XAdES, "enveloped") => ["sample.xml"],
+                (SignatureFormat.XAdES, "detached-2") or (SignatureFormat.AsicE, "CAdES" or "XAdES") => ["sample.txt", "sample-2.txt"],
                 _ => ["sample.txt"],
             };
-            return new Sample(format, [.. files.Select(static f => (f, File.ReadAllBytes(Path.Combine(Fixtures(), f))))]);
+            var previous = appended ? File.ReadAllBytes(Path.Combine(SignedFolder(), first + Path.GetExtension(name))) : null;
+            return new Sample(format, [.. files.Select(static f => (f, File.ReadAllBytes(Path.Combine(Fixtures(), f))))], previous);
         }
 
         /// <summary>
@@ -281,8 +334,8 @@ public sealed partial class DiiaSampleTests : IDisposable
         public Sample Changed() => this with { Files = [.. Files.SkipLast(1), (Files[^1].Name, [.. Files[^1].Data, (byte)'!'])] };
 
         /// <summary>
-        /// What the server checks the signature against: the files, any time since the trust list's CAs began, the
-        /// account's number.
+        /// What the server checks the signature against: the files, the previous version of an appended one, any time
+        /// since the trust list's CAs began, the account's number.
         /// </summary>
         /// <param name="signed">The signature file.</param>
         /// <param name="taxNumber">The taxpayer number of the account.</param>
@@ -294,7 +347,7 @@ public sealed partial class DiiaSampleTests : IDisposable
                 Format,
                 Files[0].Data,
                 signed,
-                null,
+                Previous,
                 new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero),
                 now.AddDays(1),
                 now,

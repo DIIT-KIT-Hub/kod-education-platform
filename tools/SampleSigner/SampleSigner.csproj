@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Signs the sample files of the tests in every format, type, level and algorithm of Дія with a qualified key, through
+       the IIT library the cabinet ships (docs/signing-samples.md). Not built by CI: it needs the vendor's C# binding
+       EUSignCP.cs (git-ignored) from the archive the modules come from (src/ODC.Web/Native/iit/README.md). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AnalysisLevel>none</AnalysisLevel>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <NoWarn>$(NoWarn);CS0162;CS0168;CS0219;CS0414;CS0465;CS0472;CS0618;CS0649;CS8073;SYSLIB1054</NoWarn>
+  </PropertyGroup>
+
+  <Target Name="RequireBinding" BeforeTargets="CoreCompile" Condition="!Exists('$(MSBuildProjectDirectory)\EUSignCP.cs')">
+    <Error Text="EUSignCP.cs is missing: extract Usage/EUSignCP.cs of EUSignCP-CS-20260824.zip (src/ODC.Web/Native/iit/README.md) into $(MSBuildProjectDirectory)." />
+  </Target>
+
+</Project>

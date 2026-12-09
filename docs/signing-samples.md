@@ -1,12 +1,13 @@
-# Зразки підписів з Дії для тестів
+# Зразки кваліфікованих підписів для тестів
 
-Сервер має перевіряти кожен підпис, який уміє зробити Дія: кожен формат, тип, рівень і алгоритм. Тести
-(`DiiaSampleTests`) беруть справжні підписи, зроблені один раз кваліфікованим ключем, і проганяють їх через ту саму
-перевірку, що й сервер (бібліотека ІІТ і перелік довірених ЦСК). Без ключа такі підписи не зробити, тому їх робить
-людина за цією інструкцією.
+Сервер має перевіряти кожен підпис, який уміє зробити Дія: кожен формат, тип, рівень і алгоритм, а також підпис,
+дописаний до попереднього (маршрут підписання). Тести (`DiiaSampleTests`) беруть справжні підписи, зроблені
+кваліфікованим ключем, і проганяють їх через ту саму перевірку, що й сервер (бібліотека ІІТ і перелік довірених ЦСК), а
+потім переконуються, що той самий підпис відхиляється для інших байтів і для облікового запису з іншим РНОКПП.
 
-Підписи містять сертифікат підписувача (ім'я та РНОКПП), тому лишаються лише на комп'ютері, де їх зробили: тека
-`signed/` не потрапляє в git, а на CI ці тести пропускаються.
+Підписи робить інструмент `tools/SampleSigner` тією самою бібліотекою ІІТ, якою підписують Дія і кабінет. Підписи
+містять сертифікат підписувача (ім'я та РНОКПП), тому лишаються лише на комп'ютері, де їх зробили: тека `signed/` не
+потрапляє в git, а на CI ці тести пропускаються.
 
 ## 1. Що пропонує Дія
 
@@ -14,76 +15,73 @@
 
 | Формат | «Тип підпису» | «Формат підпису» (рівень) |
 | --- | --- | --- |
-| XAdES (*.xml) | detached, enveloped | XAdES-B-LTA, XAdES-B-LT, XAdES-B-T, XAdES-B-B |
+| XAdES (*.xml) | detached, enveloped (enveloping Дія приховує) | XAdES-B-LTA, XAdES-B-LT, XAdES-B-T, XAdES-B-B |
 | PAdES (*.pdf) | — | PAdES-B-LTA, PAdES-B-LT, PAdES-B-T, PAdES-B-B |
 | CAdES (*.p7s) | detached, enveloped | CAdES-X Long з повними даними ЦСК, CAdES-X Long, CAdES-C, CAdES-T, CAdES-BES |
 | ASiC-E (рекомендовано) | CAdES, XAdES | рівні CAdES або XAdES, за обраним типом |
 | ASiC-S | CAdES, XAdES | рівні CAdES або XAdES, за обраним типом |
 
-«Алгоритм підпису»: «ДСТУ 4145 з ДСТУ 7564» (перший) і «ДСТУ 4145 з ГОСТ 34.311».
+«Алгоритм підпису»: «ДСТУ 4145 з ДСТУ 7564» і «ДСТУ 4145 з ГОСТ 34.311».
 
-## 2. Що підписувати
+## 2. Що підписує інструмент
 
-Файли лежать у `tests/ODC.UnitTests/Modules/Documents/Fixtures/`:
+Файли з `tests/ODC.UnitTests/Modules/Documents/Fixtures/` (не редагуйте їх: підпис покриває саме ці байти):
 
-- `sample.txt` — для CAdES, XAdES і ASiC-S;
-- `sample.pdf` — для PAdES;
-- `sample.txt` разом із `sample-2.txt` — для ASiC-E (обидва файли в один контейнер).
+- `sample.txt` — CAdES, XAdES detached і enveloping, ASiC-S, ASiC-E документа (один файл);
+- `sample.txt` разом із `sample-2.txt` — XAdES detached двох файлів і ASiC-E двох файлів (так підписує інструмент
+  підпису файлів кабінету);
+- `sample.xml` — XAdES enveloped (підпис усередині XML-документа);
+- `sample.pdf` — PAdES.
 
-Не відкривайте й не редагуйте їх: підпис покриває саме ці байти. Підписуйте всюди тим самим ключем.
+Кожен варіант — з обома алгоритмами. До кожного накопичувального підпису (CAdES, PAdES, ASiC-S, ASiC-E документа)
+інструмент дописує другий підпис кожним із двох алгоритмів — так, як наступний підписувач маршруту. Разом 224 підписи,
+а ще 8 спроб XAdES enveloped над текстовим файлом (`XAdES_enveloped-txt_…`): що з ними робить бібліотека, видно у звіті.
 
-## 3. Куди і під якою назвою зберегти
+## 3. Як запустити
 
-Кожен підпис — у теку `tests/ODC.UnitTests/Modules/Documents/Fixtures/signed/` під назвою
+Потрібні .NET SDK (як для кабінету), доступ до інтернету (позначки часу й OCSP надавача) і C#-обгортка бібліотеки:
+`Usage/EUSignCP.cs` з архіву `EUSignCP-CS-20260824.zip` (адреса і SHA-256 — у `src/ODC.Web/Native/iit/README.md`),
+покладена в `tools/SampleSigner/` (git її не бере). Модулі бібліотеки інструмент бере з
+`src/ODC.Web/Native/iit/windows-x64` (лише Windows x64) і копіює в `%LOCALAPPDATA%\ODC\signer`.
+
+```powershell
+dotnet run --project tools/SampleSigner
+```
+
+- Ключ: шлях до файлу аргументом (`dotnet run --project tools/SampleSigner -- "D:\keys\Key-6.dat"`), інакше єдиний
+  `*.jks`, `*.pfx`, `*.p12`, `*.zs2` чи `Key-6.dat` у теці «Завантаження». Контейнер JKS читається з його
+  сертифікатами; для ключа без сертифікатів їх отримано за CMP надавача.
+- Пароль вводиться в терміналі й не відображається; він іде лише до бібліотеки і ніде не друкується й не зберігається.
+- Надавача визначено за видавцем сертифіката (`CAs.json`): його TSP, OCSP і CMP.
+- Інструмент спершу очищує `Fixtures/signed/`, потім пише туди підписи й `.report.txt` (що зроблено і в чому
+  відмовила бібліотека). Підписування триває кілька хвилин: кожен рівень вище BES звертається до надавача.
+
+Потім:
+
+```powershell
+dotnet test tests/ODC.UnitTests -c Lead --no-build -- --filter-class ODC.UnitTests.Modules.Documents.DiiaSampleTests
+```
+
+## 4. Назви
 
 ```
-<формат>_<тип>_<рівень>[_ГОСТ].<розширення, яке дала Дія>
+<формат>_<тип>_<рівень>[_ГОСТ][+ДСТУ|+ГОСТ].<розширення>
 ```
 
 - `<формат>`: `CAdES`, `XAdES`, `PAdES`, `ASiC-S`, `ASiC-E`;
-- `<тип>`: `detached` або `enveloped` для CAdES і XAdES, `CAdES` або `XAdES` для ASiC, `-` для PAdES;
+- `<тип>`: `detached` або `enveloped` для CAdES; `detached`, `detached-2` (два файли), `enveloping`, `enveloped` для
+  XAdES; `CAdES` або `XAdES` для ASiC (для ASiC-E — два файли, `CAdES-1` / `XAdES-1` — один файл документа); `-` для
+  PAdES;
 - `<рівень>`: назва з Дії до знака «–», без пробілів: `CAdES-BES`, `CAdES-T`, `CAdES-C`, `CAdES-XLong`, а для
   «CAdES-X Long … з повними даними ЦСК» — `CAdES-XLong-CSK`; `XAdES-B-B` … `XAdES-B-LTA`, `PAdES-B-B` … `PAdES-B-LTA`;
-- `_ГОСТ` у кінці — лише якщо обрано «ДСТУ 4145 з ГОСТ 34.311».
+- `_ГОСТ` — перший підпис зроблено алгоритмом «ДСТУ 4145 з ГОСТ 34.311» (без нього — «ДСТУ 4145 з ДСТУ 7564»);
+- `+ДСТУ` / `+ГОСТ` — до підпису з тією самою назвою без цього закінчення дописано другий підпис указаним алгоритмом.
 
-## 4. Перелік підписів (26)
+Розширення: `.p7s` (CAdES), `.xml` (XAdES), `.pdf` (PAdES), `.asics`, `.asice`.
 
-Скрізь, де не сказано інше, алгоритм — «ДСТУ 4145 з ДСТУ 7564».
+## 5. Що перевіряють тести
 
-| № | Формат | Файл | Тип | Формат підпису | Назва |
-| --- | --- | --- | --- | --- | --- |
-| 1 | CAdES | sample.txt | detached | CAdES-BES | `CAdES_detached_CAdES-BES.p7s` |
-| 2 | CAdES | sample.txt | detached | CAdES-T | `CAdES_detached_CAdES-T.p7s` |
-| 3 | CAdES | sample.txt | detached | CAdES-C | `CAdES_detached_CAdES-C.p7s` |
-| 4 | CAdES | sample.txt | detached | CAdES-X Long – з повними даними для перевірки | `CAdES_detached_CAdES-XLong.p7s` |
-| 5 | CAdES | sample.txt | detached | CAdES-X Long – з повними даними ЦСК для перевірки | `CAdES_detached_CAdES-XLong-CSK.p7s` |
-| 6 | CAdES | sample.txt | enveloped | CAdES-BES | `CAdES_enveloped_CAdES-BES.p7s` |
-| 7 | CAdES | sample.txt | detached | CAdES-BES, **ДСТУ 4145 з ГОСТ 34.311** | `CAdES_detached_CAdES-BES_ГОСТ.p7s` |
-| 8 | XAdES | sample.txt | detached | XAdES-B-B | `XAdES_detached_XAdES-B-B.xml` |
-| 9 | XAdES | sample.txt | detached | XAdES-B-T | `XAdES_detached_XAdES-B-T.xml` |
-| 10 | XAdES | sample.txt | detached | XAdES-B-LT | `XAdES_detached_XAdES-B-LT.xml` |
-| 11 | XAdES | sample.txt | detached | XAdES-B-LTA | `XAdES_detached_XAdES-B-LTA.xml` |
-| 12 | XAdES | sample.txt | enveloped | XAdES-B-B | `XAdES_enveloped_XAdES-B-B.xml` |
-| 13 | XAdES | sample.txt | detached | XAdES-B-B, **ДСТУ 4145 з ГОСТ 34.311** | `XAdES_detached_XAdES-B-B_ГОСТ.xml` |
-| 14 | PAdES | sample.pdf | — | PAdES-B-B | `PAdES_-_PAdES-B-B.pdf` |
-| 15 | PAdES | sample.pdf | — | PAdES-B-T | `PAdES_-_PAdES-B-T.pdf` |
-| 16 | PAdES | sample.pdf | — | PAdES-B-LT | `PAdES_-_PAdES-B-LT.pdf` |
-| 17 | PAdES | sample.pdf | — | PAdES-B-LTA | `PAdES_-_PAdES-B-LTA.pdf` |
-| 18 | ASiC-S | sample.txt | CAdES | CAdES-BES | `ASiC-S_CAdES_CAdES-BES.asics` |
-| 19 | ASiC-S | sample.txt | CAdES | CAdES-X Long – з повними даними ЦСК | `ASiC-S_CAdES_CAdES-XLong-CSK.asics` |
-| 20 | ASiC-S | sample.txt | XAdES | XAdES-B-B | `ASiC-S_XAdES_XAdES-B-B.asics` |
-| 21 | ASiC-S | sample.txt | XAdES | XAdES-B-LT | `ASiC-S_XAdES_XAdES-B-LT.asics` |
-| 22 | ASiC-E | sample.txt + sample-2.txt | CAdES | CAdES-BES | `ASiC-E_CAdES_CAdES-BES.asice` |
-| 23 | ASiC-E | sample.txt + sample-2.txt | CAdES | CAdES-X Long – з повними даними ЦСК | `ASiC-E_CAdES_CAdES-XLong-CSK.asice` |
-| 24 | ASiC-E | sample.txt + sample-2.txt | XAdES | XAdES-B-B | `ASiC-E_XAdES_XAdES-B-B.asice` |
-| 25 | ASiC-E | sample.txt + sample-2.txt | XAdES | XAdES-B-LT | `ASiC-E_XAdES_XAdES-B-LT.asice` |
-| 26 | ASiC-E | sample.txt + sample-2.txt | XAdES | XAdES-B-LTA | `ASiC-E_XAdES_XAdES-B-LTA.asice` |
-
-Рівні з позначкою часу (T, C, X Long, B-T, B-LT, B-LTA) Дія бере з сервера ЦСК, тож потрібен інтернет. Якщо Дія
-відмовила на якомусь варіанті, запишіть, на якому і з яким повідомленням.
-
-## 5. Що далі
-
-Напишіть у чат, що все в теці. `DiiaSampleTests` знайде кожен файл за назвою, перевірить його як підпис власника
-ключа і переконається, що той самий підпис відхиляється для інших байтів і для облікового запису з іншим РНОКПП.
-Окремий тест покаже, яких із 26 назв ще бракує.
+- `A_signature_made_in_diia_is_verified_as_its_signers_and_refused_for_anything_else` — для кожного файлу в `signed/`:
+  сервер приймає підпис як підпис власника сертифіката (перевірка на сервері, той самий сертифікат), дописаний — лише
+  разом із попередньою версією; той самий підпис відхиляється для змінених даних і для іншого РНОКПП.
+- `Every_option_of_diia_has_a_sample` — є всі 224 підписи переліку (`DiiaSampleTests.Matrix`); тест називає відсутні.

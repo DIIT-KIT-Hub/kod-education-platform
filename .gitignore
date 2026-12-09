@@ -48,3 +48,6 @@ DSTU4145Cache*.cap
 tests/ODC.UnitTests/Modules/Documents/Fixtures/signed/
 tests/ODC.UnitTests/Modules/Documents/Fixtures/dstu-sample.*
 !tests/ODC.UnitTests/Modules/Documents/Fixtures/dstu-sample.txt
+
+# The vendor's C# binding the sample signing tool compiles (docs/signing-samples.md)
+tools/SampleSigner/EUSignCP.cs

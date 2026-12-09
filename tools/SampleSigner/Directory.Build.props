@@ -1,0 +1,4 @@
+<Project>
+  <!-- The signing tool is no part of the cabinet: it compiles the vendor's binding, which follows none of the cabinet's
+       analyzers, so the repository's Directory.Build.props stops here. -->
+</Project>
