@@ -303,7 +303,7 @@ describe("DocumentPage", () => {
         expect(screen.getByRole("link", { name: "«Перевірка підпису»" })).toHaveAttribute("href", "/signing/verify");
     });
 
-    it("names the route's signature and every signature by Дія's levels, an unknown level as it is", async () => {
+    it("names the route's signature and every signature by its level, an unknown level as it is", async () => {
         mockDocument(
             makeDocument({
                 signature: { format: "AsicE", packaging: "Enveloped", level: "B-LT" },

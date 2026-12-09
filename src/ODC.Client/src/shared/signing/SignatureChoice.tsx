@@ -14,7 +14,7 @@ import {
     formats,
     isContainer,
     levelsOf,
-    packagings,
+    packagingsOf,
     signatureKind,
 } from "./formats";
 import styles from "./Signing.module.css";
@@ -23,12 +23,14 @@ import styles from "./Signing.module.css";
  * Props of {@link SignatureChoice}.
  */
 export interface SignatureChoiceProps {
-    /** The formats offered, in Дія's order. */
+    /** The formats offered, in the order of the choice. */
     readonly offered: readonly SignFormat[];
     /** The chosen format. */
     readonly format: SignFormat;
     /** The chosen packaging (CAdES, XAdES). */
     readonly packaging: SignPackaging;
+    /** Whether exactly one file is signed and it is XML: only then is XAdES offered enveloped. */
+    readonly xml: boolean;
     /** The chosen level (for ASiC it also decides the signature inside). */
     readonly level: SignLevel;
     /** Called with another format (the level is set to the format's default as well). */
@@ -37,14 +39,14 @@ export interface SignatureChoiceProps {
     readonly onPackagingChange: (packaging: SignPackaging) => void;
     /** Called with another level. */
     readonly onLevelChange: (level: SignLevel) => void;
-    /** Shown between the format and the type of signature, where Дія asks for the algorithm. */
+    /** Shown between the format and the type of signature: the algorithm, when it is chosen here. */
     readonly children?: ReactNode;
 }
 
 /**
- * The signature options of the state app Дія, with its names: the format («Виберіть, в якому форматі підписати
- * документ»), then «Тип підпису» (detached or enveloped for CAdES and XAdES, the signature inside for ASiC; none for
- * PAdES) and «Формат підпису» (the levels of that kind of signature).
+ * Every format, type and level of a qualified signature: the format («Виберіть, в якому форматі підписати документ»),
+ * then «Тип підпису» (detached or enveloped for CAdES and XAdES — XAdES enveloped only for one XML file —, the signature
+ * inside for ASiC; none for PAdES) and «Формат підпису» (the levels of that kind of signature, highest first).
  * @param props The props.
  * @returns The fields.
  */
@@ -52,6 +54,7 @@ export function SignatureChoice({
     offered,
     format,
     packaging,
+    xml,
     level,
     onFormatChange,
     onPackagingChange,
@@ -60,7 +63,9 @@ export function SignatureChoice({
 }: SignatureChoiceProps) {
     const { t } = useLingui();
     const kind = signatureKind(format, level);
-    const hasPackaging = formats.find((info) => info.id === format)?.packaging ?? false;
+    const offeredPackagings = packagingsOf(format, xml);
+    // XAdES enveloped puts the signature inside the signed XML document, so any other file is signed detached.
+    const xmlOnly = format === "XAdES" && !xml;
 
     return (
         <div className={layout.stack}>
@@ -93,14 +98,21 @@ export function SignatureChoice({
                 )}
             </Field>
             {children}
-            {hasPackaging && (
-                <Field label={t`Тип підпису`}>
+            {offeredPackagings.length > 0 && (
+                <Field
+                    label={t`Тип підпису`}
+                    hint={
+                        xmlOnly
+                            ? t`Для XAdES підпис в одному файлі з даними (enveloped) доступний лише для одного файлу XML: підпис вкладається в сам документ.`
+                            : undefined
+                    }
+                >
                     {(control) => (
                         <Select
                             {...control}
                             value={packaging}
                             onChange={(value) => onPackagingChange(value as SignPackaging)}
-                            options={packagings.map((item) => ({ value: item.id, label: t(item.title) }))}
+                            options={offeredPackagings.map((item) => ({ value: item.id, label: t(item.title) }))}
                         />
                     )}
                 </Field>
@@ -142,7 +154,7 @@ export interface AlgorithmFieldProps {
 }
 
 /**
- * Дія's «Алгоритм підпису»: the hash a DSTU 4145 key signs with. It is the signer's choice when signing and never part
+ * «Алгоритм підпису»: the hash a DSTU 4145 key signs with. It is the signer's choice when signing and never part
  * of a route; ECDSA and RSA keys sign with their own algorithm.
  * @param props The props.
  * @returns The field.

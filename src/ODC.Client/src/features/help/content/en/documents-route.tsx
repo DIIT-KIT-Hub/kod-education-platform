@@ -35,10 +35,10 @@ export function Content() {
             </ul>
             <h2>Signature</h2>
             <p>
-                In the <Ui>Signature</Ui> card you choose how every participant of the route signs — with the same options and names as in
-                the Diia app: the format (<Ui>Choose the format to sign the document in</Ui>), the <Ui>Signature type</Ui> (for CAdES{" "}
+                In the <Ui>Signature</Ui> card you choose how every participant of the route signs: the format (
+                <Ui>Choose the format to sign the document in</Ui>), the <Ui>Signature type</Ui> (for CAdES{" "}
                 <Ui>Signature and data in separate files (detached)</Ui> or <Ui>Signature and data in one file (enveloped)</Ui>; for ASIC-E
-                and ASIC-S the signature in the container, <Ui>CAdES</Ui> or <Ui>XAdES</Ui>) and the <Ui>Signature format</Ui>
+                the signature in the container, <Ui>CAdES</Ui> or <Ui>XAdES</Ui>) and the <Ui>Signature format</Ui>
                 (for CAdES “CAdES-X Long – Long-term with full CA data for verification” at first, for PAdES and XAdES in a container B-LT).
                 Signers do not choose the format themselves: each adds their signature to the previous signer's file, so at the end of the
                 route one file holds the document with everyone's signatures. The route does not set the <Ui>Signature algorithm</Ui>: every
@@ -54,12 +54,13 @@ export function Content() {
                     signature).
                 </li>
                 <li>
-                    <strong>ASIC-E</strong> and <strong>ASIC-S</strong> — a container (archive) holding the document and every signature
-                    (CAdES or XAdES).
+                    <strong>ASIC-E</strong> — a container (archive) holding the document and every signature (CAdES or XAdES).
                 </li>
             </ul>
             <p>
-                XAdES is not offered for a route: its signatures are independent and do not come together in one file. Changing the format
+                XAdES and ASIC-S are not offered for a new route: no next signature can be added to them, so the participants' signatures
+                are independent and do not come together in one file. A route set to XAdES or ASIC-S earlier keeps its format: every
+                participant signs the document separately, and the card keeps each one's signature file. Changing the format
                 or type of a document that already has signatures (for a container, CAdES to XAdES or back) annuls them (they stay on the
                 card), and every participant signs again; another signature format of the same type keeps the existing signatures.
             </p>

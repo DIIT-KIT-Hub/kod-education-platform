@@ -52,9 +52,9 @@ export function Content() {
                 <Code>*.crt</Code> or <Code>*.p7b</Code> certificate files issued to you by the provider.
             </p>
             <Alert tone="outline" icon={Info} title="Hardware tokens and cloud keys">
-                The “Hardware token” options (Almaz-1K, Krystal-1 tokens, etc.) and “Cloud / Diia.Signature” are shown as disabled: they
-                require separate provider components (the IIT web agent or a cloud signing service) that are not connected to ODC at the
-                moment.
+                For now you sign with a file key. Signing with hardware keys (the “Hardware token” option: Almaz-1K, Krystal-1 and other
+                tokens) and cloud keys (the “Cloud / Diia.Signature” option) is in development, so these options are shown as disabled and
+                marked “in development”.
             </Alert>
         </>
     );

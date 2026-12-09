@@ -149,7 +149,7 @@
     white-space: nowrap;
 }
 
-/* A format of the choice: Дія's description and, on the recommended one, a badge after it. */
+/* A format of the choice: its description and, on the recommended one, a badge after it. */
 .formatLabel {
     display: flex;
     flex-wrap: wrap;

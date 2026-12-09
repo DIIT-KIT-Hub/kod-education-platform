@@ -39,6 +39,31 @@ public interface INationalSignatures
     NationalSignatureResult VerifyXml(byte[] xml, int index, IReadOnlyList<(string Uri, byte[] Data)> references, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority);
 
     /// <summary>
+    /// Verifies the signatures of a person in an ASiC container (ASiC-S or ASiC-E, CAdES or XAdES inside) as the
+    /// library reads the container: every signature made with the signer's certificate must cover every data file of
+    /// the container (for ASiC-E through the manifest and the digests it gives of them) and be valid, and the
+    /// certificate's chain is checked like <see cref="Verify"/>.
+    /// </summary>
+    /// <param name="container">The container.</param>
+    /// <param name="signer">The signer's certificate as the signature carries it.</param>
+    /// <param name="carried">Every other certificate the signature carries (the verifier may follow their addresses).</param>
+    /// <param name="priority">Whose turn comes first while the verifier is busy.</param>
+    /// <returns>The outcome, as <see cref="Verify"/> (<see cref="NationalSignatureResult.Invalid"/> when the container
+    /// holds no signature of that certificate).</returns>
+    NationalSignatureResult VerifyAsic(byte[] container, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority);
+
+    /// <summary>
+    /// The signer's certificate of one XML signature (XAdES) as the library reads it: the signature names its
+    /// certificate by a digest of the national algorithms, which .NET cannot compute.
+    /// </summary>
+    /// <param name="xml">The XML file that holds the signature.</param>
+    /// <param name="index">Which signature of the file it is, in document order.</param>
+    /// <param name="priority">Whose turn comes first while the verifier is busy.</param>
+    /// <returns>The certificate, or <see langword="null"/> when the library does not work, stays busy or cannot read
+    /// the signature.</returns>
+    X509Certificate2? XmlSigner(byte[] xml, int index, NationalSignaturePriority priority);
+
+    /// <summary>
     /// Verifies an RFC 3161 time-stamp token of the national algorithms over data: its imprint is the hash of the
     /// data, and it is signed by a time-stamping authority whose certificate chains to a CA of the trust list.
     /// </summary>

@@ -322,8 +322,8 @@ public sealed class Document : AuditableEntity
 
     /// <summary>
     /// Sets the signature format, packaging and level every signer of the route signs with. Only a cumulative format
-    /// may be chosen, so the route ends with one file that holds the document with every signature (XAdES stays only
-    /// where an earlier version chose it). Signatures of another format or packaging, or of another kind inside an ASiC
+    /// may be chosen, so the route ends with one file that holds the document with every signature (XAdES and ASiC-S
+    /// stay only where an earlier version chose them). Signatures of another format or packaging, or of another kind inside an ASiC
     /// container, cannot be continued: the whole chain is removed (the caller keeps it with <see cref="Annul"/>);
     /// another level of the same kind keeps them (<see cref="SignatureChain.Continues"/>).
     /// </summary>
@@ -336,7 +336,7 @@ public sealed class Document : AuditableEntity
         EnsureEditable();
         if (!Enum.IsDefined(format) || (format != SignatureFormat && !SignatureChain.IsCumulative(format)))
         {
-            throw new DomainException(Texts.T("Оберіть формат, у якому підписи всіх учасників збираються в одному файлі: CAdES, PAdES або ASiC."));
+            throw new DomainException(Texts.T("Оберіть формат, у якому підписи всіх учасників збираються в одному файлі: CAdES, PAdES або ASiC-E."));
         }
 
         if (format == SignatureFormat.PAdES && !File.IsPdf)

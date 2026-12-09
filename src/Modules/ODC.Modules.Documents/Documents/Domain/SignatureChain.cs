@@ -3,8 +3,8 @@ namespace ODC.Modules.Documents.Documents.Domain;
 /// <summary>
 /// How the signatures of one document come together. In the cumulative formats every signer adds a signature to the file
 /// signed before them, so the newest signature file holds all signatures of the document: one CAdES container (.p7s)
-/// with several signers, one PDF with incremental signatures (PAdES), one ASiC container. XAdES has no append operation
-/// in the signing library: its signatures are independent, each over the same document file.
+/// with several signers, one PDF with incremental signatures (PAdES), one ASiC-E container. The signing library appends
+/// nothing to XAdES and to ASiC-S: their signatures are independent, each over the same document file.
 /// </summary>
 public static class SignatureChain
 {
@@ -15,7 +15,7 @@ public static class SignatureChain
     public const string DefaultLevel = "B-LT";
 
     /// <summary>
-    /// The CAdES level with the full data of the CA for verification (Дія's default).
+    /// The CAdES level with the full data of the CA for verification (the default of CAdES).
     /// </summary>
     public const string CadesLongTermCa = "XL-CSK";
 
@@ -31,7 +31,7 @@ public static class SignatureChain
     public static readonly TimeSpan TurnDuration = TimeSpan.FromMinutes(10);
 
     /// <summary>
-    /// The levels of a CAdES signature as Дія offers them, the highest first: CAdES-X Long with the full data of the CA
+    /// The levels of a CAdES signature, the highest first: CAdES-X Long with the full data of the CA
     /// for verification, CAdES-X Long, CAdES-C, CAdES-T and CAdES-BES.
     /// </summary>
     public static readonly IReadOnlyList<string> CadesLevels = [CadesLongTermCa, "XL", "C", "T", "BES"];
@@ -70,7 +70,7 @@ public static class SignatureChain
     public static bool IsLevelOf(SignatureFormat format, string? level) => level is not null && LevelsOf(format).Contains(level, StringComparer.Ordinal);
 
     /// <summary>
-    /// The level of a format whose author chose none, as Дія offers it: CAdES-X Long with the full data of the CA for
+    /// The level of a format whose author chose none: CAdES-X Long with the full data of the CA for
     /// CAdES and ASiC-S (CAdES inside), B-LT for XAdES, PAdES and ASiC-E (XAdES inside).
     /// </summary>
     /// <param name="format">The signature format.</param>
@@ -107,8 +107,9 @@ public static class SignatureChain
     /// Determines whether signatures of the format are added to one container.
     /// </summary>
     /// <param name="format">The signature format.</param>
-    /// <returns><see langword="true"/> for CAdES, PAdES, ASiC-S and ASiC-E.</returns>
-    public static bool IsCumulative(SignatureFormat format) => format != SignatureFormat.XAdES;
+    /// <returns><see langword="true"/> for CAdES, PAdES and ASiC-E (the signing library appends nothing to XAdES and
+    /// ASiC-S).</returns>
+    public static bool IsCumulative(SignatureFormat format) => format is not (SignatureFormat.XAdES or SignatureFormat.AsicS);
 
     /// <summary>
     /// The packaging a format signs with: only CAdES and XAdES have a choice, the others always envelop the data.

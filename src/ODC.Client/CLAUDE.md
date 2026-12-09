@@ -184,14 +184,20 @@ there is none, `GET login/pending` (password already set → the authenticator s
 - **Signing** (`shared/signing`): `SigningClient` (typed worker client; worker messages are Ukrainian and translated
   through a table in `client.ts`), `SigningWizard` (document or local files; for a document the signing session gives the format, packaging and
   level the author chose for the route, so there is no parameters step), `KeyPanel`, format rules in `formats.ts`
-  (`routeFormats`: the formats a route may take; `levels`, `asLevel(format, value)`, `levelName`, `signatureName`,
-  `breaksChain`), `SignatureChoice` (the options of the state app Дія with its exact names, in its order: the format —
-  ASiC-E recommended and first for files —, «Алгоритм підпису», «Тип підпису» — detached/enveloped, or the CAdES/XAdES
+  (`routeFormats(pdf, kept)`: the formats a route may take — the cumulative CAdES, PAdES (a PDF only) and ASiC-E, plus
+  the XAdES or ASiC-S an earlier version set for the route; `levels`, `asLevel(format, value)`, `levelName`,
+  `signatureName`, `breaksChain`, `isXmlFile`, `packagingsOf`/`effectivePackaging(format, packaging, xml)`),
+  `SignatureChoice` (every format, type, level and algorithm of a qualified signature: the format — ASiC-E recommended
+  and first for files —, «Алгоритм підпису», «Тип підпису» — detached/enveloped (XAdES enveloped, the signature inside
+  the signed XML document, only for one XML file: the `xml` prop; any other file is signed detached), or the CAdES/XAdES
   inside an ASiC container, which follows from the level —, «Формат підпису»: the CAdES levels `XL-CSK` `XL` `C` `T`
-  `BES` or the baseline `B-LTA` … `B-B`); the algorithm is the signer's choice when signing (`AlgorithmField`, also on a
-  document's key step), never part of a route nor sent to the server,
+  `BES` or the baseline `B-LTA` … `B-B`, highest first); the algorithm is the signer's choice when signing
+  (`AlgorithmField`, also on a document's key step), never part of a route nor sent to the server,
   the checks of the signed version a signature is added to in `previousVersion.ts` (pure: the worker passes the
-  library's functions in; Vite bundles it into the worker).
+  library's functions in; Vite bundles it into the worker). `isCumulative` (there) names the formats whose next signature
+  is added to the newest signed version: CAdES, PAdES and ASiC-E. The library appends nothing to XAdES and ASiC-S
+  (`CtxASiCAppendSign` answers "not supported" for ASiC-S), so on their routes every signer signs the document itself
+  and the server sends no base version.
   The worker (`eusign.worker.js`, plain JS under `// @ts-check`: `pnpm typecheck` checks it against its JSDoc) is
   bundled by Vite (`new Worker(new URL(...))`) into `assets/workers/`, which the server answers with a CSP of its own
   (`script-src blob:`, `connect-src 'self'`). The IIT library stays in `ODC.Web/wwwroot/lib/eusign` (16 MB, served

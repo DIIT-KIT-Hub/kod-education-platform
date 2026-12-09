@@ -160,7 +160,7 @@ internal sealed partial class IitSignatureVerifier(
 
         // An XML signature cannot be rewritten without its certificates (they may be signed too): the library takes
         // the ones it carries, so none of them may lead it to a server that is no provider's.
-        if (carried.Any(certificate => !NamesProviderServers(certificate, list)))
+        if (carried.Any(certificate => !MayCarry(certificate, list)))
         {
             return NationalSignatureResult.Untrusted;
         }
@@ -171,6 +171,80 @@ internal sealed partial class IitSignatureVerifier(
             return Checked(library, error, verified, signer);
         });
         return checkedSignature == NationalSignatureResult.Verified ? StatusOf(priority, list, signer) : checkedSignature;
+    }
+
+    /// <inheritdoc />
+    public NationalSignatureResult VerifyAsic(byte[] container, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority)
+    {
+        ArgumentNullException.ThrowIfNull(container);
+        ArgumentNullException.ThrowIfNull(signer);
+        ArgumentNullException.ThrowIfNull(carried);
+        var list = store.Current;
+        if (!IssuedByListed(signer, list) || !NamesProviderServers(signer, list) || carried.Any(certificate => !MayCarry(certificate, list)))
+        {
+            return NationalSignatureResult.Untrusted;
+        }
+
+        var checkedSignature = InTurn(priority, list, library =>
+        {
+            var error = library.AsicSignatures(container, out var count);
+            var outcome = NationalSignatureResult.Invalid;
+            for (var index = 0; error == IitLibrary.ErrorNone && index < count; index++)
+            {
+                error = library.AsicSigner(container, index, out var certificate);
+                if (error != IitLibrary.ErrorNone || !certificate.AsSpan().SequenceEqual(signer.RawDataMemory.Span))
+                {
+                    continue;
+                }
+
+                error = library.AsicCoversAll(container, index, out var covered);
+                if (error == IitLibrary.ErrorNone && !covered)
+                {
+                    return NationalSignatureResult.Invalid;
+                }
+
+                if (error == IitLibrary.ErrorNone)
+                {
+                    error = library.VerifyAsic(container, index, out var verified);
+                    outcome = Checked(library, error, verified, signer);
+                    if (outcome != NationalSignatureResult.Verified)
+                    {
+                        return outcome;
+                    }
+                }
+            }
+
+            return error == IitLibrary.ErrorNone ? outcome : Checked(library, error, default, signer);
+        });
+        return checkedSignature == NationalSignatureResult.Verified ? StatusOf(priority, list, signer) : checkedSignature;
+    }
+
+    /// <inheritdoc />
+    public X509Certificate2? XmlSigner(byte[] xml, int index, NationalSignaturePriority priority)
+    {
+        ArgumentNullException.ThrowIfNull(xml);
+        X509Certificate2? signer = null;
+        InTurn(priority, store.Current, library =>
+        {
+            var error = library.XadesSigner(xml, index, out var certificate);
+            if (error != IitLibrary.ErrorNone || certificate.Length == 0)
+            {
+                LogLibraryError(logger, "signer", library.Describe(error));
+                return NationalSignatureResult.Invalid;
+            }
+
+            try
+            {
+                signer = X509CertificateLoader.LoadCertificate(certificate);
+            }
+            catch (CryptographicException)
+            {
+                return NationalSignatureResult.Invalid;
+            }
+
+            return NationalSignatureResult.Verified;
+        });
+        return signer;
     }
 
     /// <inheritdoc />
@@ -609,6 +683,17 @@ internal sealed partial class IitSignatureVerifier(
         var authority = certificate.Extensions.OfType<X509AuthorityKeyIdentifierExtension>().FirstOrDefault()?.KeyIdentifier;
         return authority is not { } key || identifiers.Any(i => key.Span.SequenceEqual(i));
     }
+
+    /// <summary>
+    /// Whether a signature may carry a certificate to the library: one of the trust list itself (the CA certificates a
+    /// B-LT signature brings as its validation data name the central certification body's servers), else one whose
+    /// addresses are the providers' servers.
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <param name="list">The trust list.</param>
+    /// <returns>Whether it may.</returns>
+    private bool MayCarry(X509Certificate2 certificate, TrustList list)
+        => _bundles.GetValue(list, static l => Bundle(l.Certificates)).Any(c => c.RawDataMemory.Span.SequenceEqual(certificate.RawDataMemory.Span)) || NamesProviderServers(certificate, list);
 
     /// <summary>
     /// Whether every address the certificate names (OCSP, the CA's certificate) is a server of a provider: the library

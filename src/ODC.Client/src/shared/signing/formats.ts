@@ -1,15 +1,16 @@
 import { i18n, type MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import type { SignAlgorithm, SignFormat, SignLevel, SignPackaging } from "./client";
+import { isCumulative } from "./previousVersion";
 
 /**
- * A signature format of the library, as the state app Дія offers it.
+ * A format of a qualified signature the library makes.
  */
 export interface FormatInfo {
     readonly id: SignFormat;
     /** The short name (summaries, the card of a document). */
     readonly title: string;
-    /** Дія's description of the format, shown in the choice. */
+    /** The description of the format, shown in the choice. */
     readonly label: MessageDescriptor;
     /** Whether the format has a packaging choice (CAdES, XAdES). */
     readonly packaging: boolean;
@@ -17,12 +18,12 @@ export interface FormatInfo {
     readonly multiple: boolean;
     /** Whether it signs PDF files only. */
     readonly pdf: boolean;
-    /** Whether Дія recommends it (ASiC-E). */
+    /** Whether it is the recommended format (ASiC-E). */
     readonly recommended: boolean;
 }
 
 /**
- * The formats in the order Дія offers them.
+ * Every format of a qualified signature, in the order of the choice.
  */
 export const formats: readonly FormatInfo[] = [
     {
@@ -72,11 +73,12 @@ export const formats: readonly FormatInfo[] = [
     },
 ];
 
-/** The format Дія recommends and the file wizard chooses first. */
+/** The recommended format, ASiC-E: the file wizard chooses it first. */
 export const recommendedFormat: SignFormat = "AsicE";
 
 /**
- * The packagings of CAdES and XAdES (Дія's «Тип підпису»).
+ * The packagings of CAdES and XAdES («Тип підпису»): detached, or enveloped — the data in the CAdES file, the XAdES
+ * signature inside the signed XML document.
  */
 export const packagings: readonly { readonly id: SignPackaging; readonly title: MessageDescriptor }[] = [
     { id: "Detached", title: msg`Підпис та дані в окремих файлах (detached)` },
@@ -84,7 +86,7 @@ export const packagings: readonly { readonly id: SignPackaging; readonly title: 
 ];
 
 /**
- * The signing algorithms of a DSTU 4145 key (Дія's «Алгоритм підпису»); the first is the default. ECDSA and RSA keys
+ * The signing algorithms of a DSTU 4145 key («Алгоритм підпису»); the first is the default. ECDSA and RSA keys
  * sign with their own algorithm whatever is chosen.
  */
 export const algorithms: readonly { readonly id: SignAlgorithm; readonly title: MessageDescriptor }[] = [
@@ -102,22 +104,21 @@ export const defaultAlgorithm: SignAlgorithm = "DSTU7564";
 export type SignatureKind = "CAdES" | "XAdES" | "PAdES";
 
 /**
- * The kinds of signature an ASiC container may hold (Дія's «Тип підпису» of ASiC).
+ * The kinds of signature an ASiC container may hold (the «Тип підпису» of ASiC).
  */
 export const containerKinds: readonly ("CAdES" | "XAdES")[] = ["CAdES", "XAdES"];
 
 /**
- * A signature level, as Дія names it.
+ * A signature level with its name in the choice.
  */
 export interface LevelInfo {
     readonly id: SignLevel;
-    /** Дія's name of the level, shown in the choice. */
+    /** The name of the level, shown in the choice. */
     readonly title: MessageDescriptor;
 }
 
 /**
- * The levels of each kind of signature in the order Дія offers them; the default of CAdES is the first, of XAdES and
- * PAdES B-LT.
+ * The levels of each kind of signature, highest first; the default of CAdES is the first, of XAdES and PAdES B-LT.
  */
 export const levels: Readonly<Record<SignatureKind, readonly LevelInfo[]>> = {
     CAdES: [
@@ -208,7 +209,7 @@ export function defaultLevel(format: SignFormat): SignLevel {
  * The levels offered for a signature: those of its kind.
  * @param format The format.
  * @param level The chosen level (for ASiC it decides the kind inside).
- * @returns The levels in Дія's order.
+ * @returns The levels, highest first.
  */
 export function levelsOf(format: SignFormat, level: string | null | undefined): readonly LevelInfo[] {
     return levels[signatureKind(format, level)];
@@ -304,13 +305,17 @@ export function signatureName(format: SignFormat, level: string | null | undefin
 }
 
 /**
- * The formats a route may ask for: the cumulative ones, whose newest signature file holds the document with every
- * signature (XAdES has no append in the library). PAdES only for a PDF.
+ * The formats a route may ask for: the cumulative ones (CAdES, PAdES, ASiC-E), whose newest signature file holds the
+ * document with every signature; the library appends nothing to XAdES and ASiC-S. PAdES only for a PDF. A route an
+ * earlier version set to XAdES or ASiC-S keeps that format on offer (the server lets it stay).
  * @param pdf Whether the document is a PDF.
- * @returns The format identifiers in Дія's order.
+ * @param kept The format the route has now, if any.
+ * @returns The format identifiers in the order of {@link formats}.
  */
-export function routeFormats(pdf: boolean): SignFormat[] {
-    return formats.filter((format) => format.id !== "XAdES" && (!format.pdf || pdf)).map((format) => format.id);
+export function routeFormats(pdf: boolean, kept?: SignFormat | null): SignFormat[] {
+    return formats
+        .filter((format) => (isCumulative(format.id) || format.id === kept) && (!format.pdf || pdf))
+        .map((format) => format.id);
 }
 
 /**
@@ -318,7 +323,7 @@ export function routeFormats(pdf: boolean): SignFormat[] {
  * only the route's format for a document.
  * @param names The file names.
  * @param fixed The signature the document's route asks for.
- * @returns The available format identifiers in Дія's order.
+ * @returns The available format identifiers in the order of {@link formats}.
  */
 export function availableFormats(names: readonly string[], fixed: FixedParameters | null): SignFormat[] {
     if (fixed) {
@@ -344,13 +349,45 @@ export function preferredFormat(chosen: SignFormat, available: readonly SignForm
 }
 
 /**
- * The packaging that goes with a format: formats without a choice are always enveloped.
+ * Tells whether a file is an XML document: its extension is .xml or its content type is one of XML.
+ * @param name The file name.
+ * @param contentType The content type, when known.
+ * @returns Whether it is XML.
+ */
+export function isXmlFile(name: string, contentType?: string | null): boolean {
+    return /\.xml$/i.test(name) || /^(application|text)\/([\w.-]+\+)?xml\s*(;|$)/i.test(contentType ?? "");
+}
+
+/**
+ * The packagings offered for a format: both for CAdES; for XAdES enveloped (the signature inside the signed XML
+ * document) only when one XML file is signed, else detached only; none for the formats without a choice.
+ * @param format The format.
+ * @param xml Whether exactly one file is signed and it is XML.
+ * @returns The packagings.
+ */
+export function packagingsOf(format: SignFormat, xml: boolean): typeof packagings {
+    if (!formats.find((info) => info.id === format)?.packaging) {
+        return [];
+    }
+
+    return format === "XAdES" && !xml ? packagings.filter((item) => item.id === "Detached") : packagings;
+}
+
+/**
+ * The packaging that goes with a format: formats without a choice are always enveloped, and XAdES is detached unless
+ * one XML file is signed.
  * @param format The format.
  * @param packaging The chosen packaging.
+ * @param xml Whether exactly one file is signed and it is XML.
  * @returns The packaging to sign with.
  */
-export function effectivePackaging(format: SignFormat, packaging: SignPackaging): SignPackaging {
-    return formats.find((info) => info.id === format)?.packaging ? packaging : "Enveloped";
+export function effectivePackaging(format: SignFormat, packaging: SignPackaging, xml: boolean): SignPackaging {
+    const offered = packagingsOf(format, xml);
+    if (offered.length === 0) {
+        return "Enveloped";
+    }
+
+    return offered.some((item) => item.id === packaging) ? packaging : "Detached";
 }
 
 /**

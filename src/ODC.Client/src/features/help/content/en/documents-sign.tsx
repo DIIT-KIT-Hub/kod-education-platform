@@ -44,9 +44,10 @@ export function Content() {
             </p>
             <p>
                 <strong>All signatures in one file.</strong> Each next signer adds their signature to the file the previous signers signed:
-                CAdES gives one <Code>.p7s</Code> with every signature, PAdES one PDF with every signature, ASiC one container. The
-                “Document” step shows how many signatures the file already has. XAdES cannot do this, so it is not offered for a route (it
-                remains only in documents signed earlier).
+                CAdES gives one <Code>.p7s</Code> with every signature, PAdES one PDF with every signature, ASiC-E one container. The
+                “Document” step shows how many signatures the file already has. XAdES and ASiC-S cannot do this, so they are not offered
+                for a new route; in documents that were set to them earlier, every participant signs the document itself in a signature
+                file of their own.
             </p>
             <p>
                 <strong>Taking turns in a parallel route.</strong> While one signer is signing the document (up to 10 minutes), the others

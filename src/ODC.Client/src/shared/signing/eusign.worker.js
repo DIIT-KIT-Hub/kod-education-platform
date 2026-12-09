@@ -21,7 +21,7 @@
 "use strict";
 
 // The rules for the version a signature is added to live in a pure module (with tests); Vite bundles it into the worker.
-import { checkPrevious, pdfSignedToTheEnd } from "./previousVersion";
+import { checkPrevious, isCumulative, pdfSignedToTheEnd } from "./previousVersion";
 // Every script of the library runs only when its SHA-256 matches the one built into the bundle (review I10).
 import { importVerified } from "./libraryIntegrity";
 
@@ -106,7 +106,7 @@ import { importVerified } from "./libraryIntegrity";
  * @property {number} EU_SIGN_TYPE_CADES_X_LONG
  * @property {number} EU_SIGN_TYPE_CADES_X_LONG_TRUSTED
  * @property {number} EU_XADES_TYPE_DETACHED
- * @property {number} EU_XADES_TYPE_ENVELOPING
+ * @property {number} EU_XADES_TYPE_ENVELOPED
  * @property {number} EU_XADES_SIGN_LEVEL_B_B
  * @property {number} EU_XADES_SIGN_LEVEL_B_T
  * @property {number} EU_XADES_SIGN_LEVEL_B_LT
@@ -785,9 +785,10 @@ const handlers = {
         const first = firstOf(files);
         const references = () => files.map((f) => new scope.EndUserReference(f.name, f.data));
 
-        // A document already signed in a cumulative format: the new signature is added to the newest signed version,
-        // so one file ends up holding every signature. XAdES has no append operation and stays independent.
-        const prior = params.format !== "XAdES" ? params.previous : null;
+        // A document already signed in a cumulative format (CAdES, PAdES, ASiC-E): the new signature is added to the
+        // newest signed version, so one file ends up holding every signature. The library appends nothing to XAdES and
+        // ASiC-S, so their signatures stay independent: every signer signs the document itself.
+        const prior = isCumulative(params.format) ? params.previous : null;
         const previous = prior ? new Uint8Array(prior.data) : null;
         if (prior && previous) {
             checkPrevious(params.format, previous, first.data, prior.signatures, {
@@ -824,10 +825,13 @@ const handlers = {
                     : library().CtxSignData(privateKey, algorithm, first.data, detached, true, false);
                 break;
             case "XAdES":
+                // "Enveloped" places the signature inside the signed XML document (the library makes it for one XML
+                // file only; the page offers it for nothing else); any other file is signed detached. The enveloping
+                // type (the data inside the signature) fails for a file that is no XML and is never used.
                 signature = library().CtxXAdESSignData(
                     privateKey,
                     algorithm,
-                    detached ? scope.EU_XADES_TYPE_DETACHED : scope.EU_XADES_TYPE_ENVELOPING,
+                    detached ? scope.EU_XADES_TYPE_DETACHED : scope.EU_XADES_TYPE_ENVELOPED,
                     required(xades),
                     references(),
                     false,
@@ -840,7 +844,8 @@ const handlers = {
             case "AsicS":
             case "AsicE": {
                 // The signature inside the container follows the level: a CAdES level puts CAdES inside, a baseline
-                // level XAdES. Appending a signature uses the same level.
+                // level XAdES. Appending a signature uses the same level; it happens for ASiC-E only (`previous` is
+                // null for ASiC-S: the library cannot append to it, so every signer makes a container of their own).
                 const insideCades = cades !== undefined;
                 const level = insideCades ? cades : required(xades);
                 if (insideCades) {

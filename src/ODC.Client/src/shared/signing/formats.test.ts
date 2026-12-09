@@ -7,10 +7,12 @@ import {
     defaultLevel,
     effectivePackaging,
     formats,
+    isXmlFile,
     levelName,
     levels,
     levelsOf,
     packagings,
+    packagingsOf,
     preferredFormat,
     routeFormats,
     signatureFileName,
@@ -26,8 +28,8 @@ import {
  */
 const source = (descriptor: { readonly message?: string | undefined }) => descriptor.message;
 
-describe("Дія's options", () => {
-    it("offers the formats in Дія's order with its descriptions, ASiC-E recommended", () => {
+describe("the options of a qualified signature", () => {
+    it("offers every format with its description, ASiC-E recommended", () => {
         expect(formats.map((format) => format.id)).toEqual(["XAdES", "PAdES", "CAdES", "AsicE", "AsicS"]);
         expect(formats.map((format) => source(format.label))).toEqual([
             "XAdES. Дані та підпис зберігаються в XML файлі (*.xml)",
@@ -39,7 +41,7 @@ describe("Дія's options", () => {
         expect(formats.filter((format) => format.recommended).map((format) => format.id)).toEqual(["AsicE"]);
     });
 
-    it("offers the algorithms and the types of signature with Дія's names", () => {
+    it("offers the algorithms and the types of signature with their names", () => {
         expect(algorithms.map((item) => [item.id, source(item.title)])).toEqual([
             ["DSTU7564", "ДСТУ 4145 з ДСТУ 7564"],
             ["GOST34311", "ДСТУ 4145 з ГОСТ 34.311"],
@@ -50,7 +52,7 @@ describe("Дія's options", () => {
         ]);
     });
 
-    it("offers exactly Дія's levels of each kind in its order", () => {
+    it("offers every level of each kind, highest first", () => {
         expect(levels.CAdES.map((item) => [item.id, source(item.title)])).toEqual([
             ["XL-CSK", "CAdES-X Long – Довгостроковий з повними даними ЦСК для перевірки"],
             ["XL", "CAdES-X Long – Довгостроковий з повними даними для перевірки"],
@@ -190,9 +192,15 @@ describe("availableFormats", () => {
         expect(availableFormats(["order.pdf"], { format: "CAdES", packaging: "Enveloped", level: "XL-CSK" })).toEqual(["CAdES"]);
     });
 
-    it("offers a route the cumulative formats in Дія's order", () => {
-        expect(routeFormats(true)).toEqual(["PAdES", "CAdES", "AsicE", "AsicS"]);
-        expect(routeFormats(false)).toEqual(["CAdES", "AsicE", "AsicS"]);
+    it("offers a route the cumulative formats only: no XAdES nor ASiC-S, which the library appends nothing to", () => {
+        expect(routeFormats(true)).toEqual(["PAdES", "CAdES", "AsicE"]);
+        expect(routeFormats(false)).toEqual(["CAdES", "AsicE"]);
+        expect(routeFormats(false, "PAdES")).toEqual(["CAdES", "AsicE"]);
+    });
+
+    it("keeps the XAdES or ASiC-S an earlier version set for a route", () => {
+        expect(routeFormats(false, "AsicS")).toEqual(["CAdES", "AsicE", "AsicS"]);
+        expect(routeFormats(true, "XAdES")).toEqual(["XAdES", "PAdES", "CAdES", "AsicE"]);
     });
 
     it("prefers the chosen format, else the recommended ASiC-E", () => {
@@ -214,7 +222,37 @@ describe("signature file names", () => {
     });
 
     it("signs containers enveloped whatever was chosen", () => {
-        expect(effectivePackaging("AsicE", "Detached")).toBe("Enveloped");
-        expect(effectivePackaging("CAdES", "Detached")).toBe("Detached");
+        expect(effectivePackaging("AsicE", "Detached", false)).toBe("Enveloped");
+        expect(effectivePackaging("CAdES", "Detached", false)).toBe("Detached");
+        expect(effectivePackaging("CAdES", "Enveloped", false)).toBe("Enveloped");
+    });
+});
+
+describe("XAdES enveloped", () => {
+    it("is offered only for one XML file: the signature goes inside the signed document", () => {
+        expect(packagingsOf("XAdES", true).map((item) => item.id)).toEqual(["Detached", "Enveloped"]);
+        expect(packagingsOf("XAdES", false).map((item) => item.id)).toEqual(["Detached"]);
+        expect(packagingsOf("CAdES", false).map((item) => item.id)).toEqual(["Detached", "Enveloped"]);
+        expect(packagingsOf("PAdES", true)).toEqual([]);
+        expect(packagingsOf("AsicS", true)).toEqual([]);
+    });
+
+    it("turns detached for a file that is no XML", () => {
+        expect(effectivePackaging("XAdES", "Enveloped", false)).toBe("Detached");
+        expect(effectivePackaging("XAdES", "Enveloped", true)).toBe("Enveloped");
+        expect(effectivePackaging("XAdES", "Detached", true)).toBe("Detached");
+    });
+
+    it.each([
+        ["order.xml", undefined, true],
+        ["ORDER.XML", "", true],
+        ["order", "application/xml", true],
+        ["order", "text/xml; charset=utf-8", true],
+        ["feed", "application/atom+xml", true],
+        ["order.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", false],
+        ["order.xml.pdf", "application/pdf", false],
+        ["order.txt", null, false],
+    ] as const)("%s (%s) is XML: %s", (name, contentType, expected) => {
+        expect(isXmlFile(name, contentType)).toBe(expected);
     });
 });

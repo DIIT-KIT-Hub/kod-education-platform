@@ -119,8 +119,8 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         {
             SignatureFormat.CAdES => FromCades(evidence),
             SignatureFormat.PAdES => FromPdf(evidence),
-            SignatureFormat.AsicS or SignatureFormat.AsicE => FromAsic(evidence),
-            SignatureFormat.XAdES => FromXmlFile(evidence),
+            SignatureFormat.AsicS or SignatureFormat.AsicE => FromAsic(evidence, national),
+            SignatureFormat.XAdES => FromXmlFile(evidence, national),
             _ => Unreadable(),
         };
 
@@ -310,8 +310,9 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// exactly those files, and the manifest names each of them with its digest.
     /// </summary>
     /// <param name="evidence">The evidence.</param>
+    /// <param name="national">The provider's library: it names the signer of a XAdES signature of the national algorithms.</param>
     /// <returns>The signature found, or the refusal.</returns>
-    private static Result<Found> FromAsic(SignatureEvidence evidence)
+    private static Result<Found> FromAsic(SignatureEvidence evidence, INationalSignatures national)
     {
         if (SafeZip.Read(evidence.Signed) is not { } entries)
         {
@@ -423,7 +424,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         if (xmlAdded is [var (xmlBytes, xmlDocument, xmlSignature, xmlIndex)])
         {
             // A XAdES signature of a container references its data files by their names in it.
-            return FromXades(xmlBytes, xmlDocument, xmlSignature, xmlIndex, [.. data.Select(static d => ((string?)d.Key, d.Value))]);
+            return FromXades(xmlBytes, xmlDocument, xmlSignature, xmlIndex, [.. data.Select(static d => ((string?)d.Key, d.Value))], national, evidence.Priority);
         }
 
         var (signatureName, signature, index) = added[0];
@@ -540,8 +541,9 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// XAdES signatures are independent: a file holds one signature and continues no other.
     /// </summary>
     /// <param name="evidence">The evidence.</param>
+    /// <param name="national">The provider's library: it names the signer of a signature of the national algorithms.</param>
     /// <returns>The signature found, or the refusal.</returns>
-    private static Result<Found> FromXmlFile(SignatureEvidence evidence)
+    private static Result<Found> FromXmlFile(SignatureEvidence evidence, INationalSignatures national)
     {
         var bytes = Bytes(evidence.Signed);
         if (XadesSignature.Load(bytes) is not { } document)
@@ -558,7 +560,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         List<(string? Name, byte[] Data)> files = evidence.Files is { } many
             ? [.. many.Select((file, i) => (names is not null && i < names.Count ? names[i] : null, Bytes(file)))]
             : [(names is [var name, ..] ? name : null, Bytes(evidence.Document))];
-        return FromXades(bytes, document, only, 0, files);
+        return FromXades(bytes, document, only, 0, files, national, evidence.Priority);
     }
 
     /// <summary>
@@ -571,15 +573,30 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// <param name="element">The signature.</param>
     /// <param name="index">Its index among the signatures of the file.</param>
     /// <param name="files">The signed files with their names.</param>
+    /// <param name="national">The provider's library: it names the signer of a signature of the national algorithms.</param>
+    /// <param name="priority">Whose turn comes first at the library.</param>
     /// <returns>The signature found, or the refusal.</returns>
-    private static Result<Found> FromXades(byte[] file, XmlDocument document, XmlElement element, int index, IReadOnlyList<(string? Name, byte[] Data)> files)
+    private static Result<Found> FromXades(byte[] file, XmlDocument document, XmlElement element, int index, IReadOnlyList<(string? Name, byte[] Data)> files, INationalSignatures national, NationalSignaturePriority priority)
     {
         if (XadesSignature.Read(document, element, index) is not { } signature)
         {
             return Unreadable();
         }
 
-        if (signature.Signer is not { } signer)
+        // A signature of the national algorithms names its certificate by a digest .NET cannot compute: the library
+        // reads which certificate signed (it verifies the value with that very certificate later).
+        var signer = signature.Signer;
+        if (signature.IsNational)
+        {
+            if (national.XmlSigner(file, index, priority) is not { } named)
+            {
+                return Unverified();
+            }
+
+            signer = named;
+        }
+
+        if (signer is null)
         {
             return Refused("signature_certificate", Texts.T("Підпис не містить сертифіката підписувача."));
         }
@@ -951,6 +968,30 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     private static Error Refused(string code, string message) => new(code, message, ErrorType.Validation);
 
     /// <summary>
+    /// Whether a certificate holds a key of ДСТУ 4145 (signatures the provider's library verifies).
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <returns>Whether it does.</returns>
+    private static bool IsNational(X509Certificate2 certificate) => certificate.PublicKey.Oid.Value?.StartsWith(Dstu4145KeyPrefix, StringComparison.Ordinal) == true;
+
+    /// <summary>
+    /// The verified signature or the refusal of what the provider's library said.
+    /// </summary>
+    /// <param name="result">What the library said.</param>
+    /// <param name="described">The signer's certificate data.</param>
+    /// <param name="signedAt">The signing time.</param>
+    /// <returns>The verified signature, or the refusal.</returns>
+    private static Result<VerifiedSignature> Outcome(NationalSignatureResult result, SignerCertificate described, DateTimeOffset signedAt) => result switch
+    {
+        NationalSignatureResult.Verified => new VerifiedSignature(described, signedAt, SignatureCheck.Server),
+        NationalSignatureResult.Invalid => Refused("signature_invalid", Texts.T("Підпис недійсний: він не відповідає документу або ключу сертифіката.")),
+        NationalSignatureResult.Untrusted => Untrusted(),
+        NationalSignatureResult.Revoked => Revoked(),
+        NationalSignatureResult.RevocationUnknown => StatusUnknown(),
+        _ => Unverified(),
+    };
+
+    /// <summary>
     /// A signature the server could not verify itself: always refused (the server never keeps a signature only the
     /// signer's browser checked).
     /// </summary>
@@ -1137,6 +1178,13 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return Refused("certificate_expired", Texts.T("На час підпису сертифікат ключа не був чинним."));
         }
 
+        // The library verifies an ASiC container of the national algorithms as a whole: the signature inside (CAdES or
+        // XAdES), the manifest of ASiC-E and the digests it gives of the data files.
+        if (evidence.Format is SignatureFormat.AsicS or SignatureFormat.AsicE && IsNational(certificate))
+        {
+            return Outcome(national.VerifyAsic(Bytes(evidence.Signed), certificate, found.Extra, evidence.Priority), described, signedAt);
+        }
+
         if (found.Xml is { } xml)
         {
             return CheckXml(found, xml, described, signedAt, evidence.Priority);
@@ -1221,20 +1269,12 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             };
         }
 
-        if (found.Certificate.PublicKey.Oid.Value?.StartsWith(Dstu4145KeyPrefix, StringComparison.Ordinal) != true)
+        if (!IsNational(found.Certificate))
         {
             return Refused("signature_algorithm", Texts.T("Невідомий алгоритм підпису."));
         }
 
-        return national.VerifyXml(xml.File, xml.Signature.Index, xml.Binding.Outside, found.Certificate, found.Extra, priority) switch
-        {
-            NationalSignatureResult.Verified => new VerifiedSignature(described, signedAt, SignatureCheck.Server),
-            NationalSignatureResult.Invalid => invalid,
-            NationalSignatureResult.Untrusted => Untrusted(),
-            NationalSignatureResult.Revoked => Revoked(),
-            NationalSignatureResult.RevocationUnknown => StatusUnknown(),
-            _ => Unverified(),
-        };
+        return Outcome(national.VerifyXml(xml.File, xml.Signature.Index, xml.Binding.Outside, found.Certificate, found.Extra, priority), described, signedAt);
     }
 
     /// <summary>

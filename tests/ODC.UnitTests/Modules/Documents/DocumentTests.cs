@@ -221,18 +221,21 @@ public sealed class DocumentTests
         var document = CreateDocument(SigningMode.Parallel);
 
         Assert.Throws<DomainException>(() => document.SetSignatureProfile(SignatureFormat.XAdES, SignaturePackaging.Detached, "B-LT"));
+
+        // The signing library appends nothing to an ASiC-S container: each signature would be a container of its own.
+        Assert.Throws<DomainException>(() => document.SetSignatureProfile(SignatureFormat.AsicS, SignaturePackaging.Enveloped, "XL-CSK"));
         Assert.Throws<DomainException>(() => document.SetSignatureProfile(SignatureFormat.PAdES, SignaturePackaging.Enveloped, "B-LT"));
         Assert.Throws<DomainException>(() => document.SetSignatureProfile(SignatureFormat.CAdES, SignaturePackaging.Detached, "B-X"));
 
-        // CAdES takes the levels of CAdES (as Дія names them), never a baseline level of XAdES and PAdES.
+        // CAdES takes the levels of CAdES (XL-CSK, XL, C, T, BES), never a baseline level of XAdES and PAdES.
         Assert.Throws<DomainException>(() => document.SetSignatureProfile(SignatureFormat.CAdES, SignaturePackaging.Detached, "B-LT"));
         document.SetSignatureProfile(SignatureFormat.CAdES, SignaturePackaging.Detached, "C");
         Assert.Equal("C", document.SignatureLevel);
         Assert.Throws<DomainException>(() => document.SetSignatureProfile((SignatureFormat)42, SignaturePackaging.Detached, "B-LT"));
 
         // Only CAdES has a choice of packaging.
-        document.SetSignatureProfile(SignatureFormat.AsicS, SignaturePackaging.Detached, "B-LTA");
-        Assert.Equal((SignatureFormat.AsicS, SignaturePackaging.Enveloped, "B-LTA"), (document.SignatureFormat, document.SignaturePackaging, document.SignatureLevel));
+        document.SetSignatureProfile(SignatureFormat.AsicE, SignaturePackaging.Detached, "B-LTA");
+        Assert.Equal((SignatureFormat.AsicE, SignaturePackaging.Enveloped, "B-LTA"), (document.SignatureFormat, document.SignaturePackaging, document.SignatureLevel));
     }
 
     [Fact]

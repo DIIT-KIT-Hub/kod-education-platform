@@ -795,16 +795,16 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   administration: `tax_number_taken`.
 - Before signing a document the browser checks the file's SHA-256 against the registered one.
 - **Signature chain** (`SignatureChain`, `Document.AddSignature`): the author sets the route's signature
-  (`Document.SetSignatureProfile`: format, packaging, level; only a cumulative format — XAdES stays only where an
-  earlier version chose it —, PAdES only for a PDF, packaging a choice of CAdES only) and every signer signs with it (the
+  (`Document.SetSignatureProfile`: format, packaging, level; only a cumulative format — XAdES and ASiC-S stay only
+  where an earlier version chose them —, PAdES only for a PDF, packaging a choice of CAdES only) and every signer signs with it (the
   signing session returns it, the wizard has no parameters step for a document; the signer chooses only the algorithm
-  of a ДСТУ key, which the server never sees). The levels are Дія's (`SignatureChain.LevelsOf`): CAdES `XL-CSK`, `XL`,
+  of a ДСТУ key, which the server never sees). The levels (`SignatureChain.LevelsOf`): CAdES `XL-CSK`, `XL`,
   `C`, `T`, `BES` (CAdES-X Long with the CA's data … CAdES-BES), XAdES and PAdES `B-LTA`, `B-LT`, `B-T`, `B-B`, ASiC
   either — a CAdES level puts CAdES inside the container, a baseline one XAdES (`InsideOf`); defaults (`DefaultLevelOf`)
-  XL-CSK for CAdES and ASiC-S, B-LT for the rest, as Дія. Another format, packaging or kind of signature inside an ASiC
-  container annuls the chain (`AnnulmentReason.FormatChanged`, `SignatureChain.Continues`), another level keeps it; in the cumulative formats (CAdES, PAdES, ASiC) every next signature is added to the newest signed version
+  XL-CSK for CAdES and ASiC-S, B-LT for the rest. Another format, packaging or kind of signature inside an ASiC
+  container annuls the chain (`AnnulmentReason.FormatChanged`, `SignatureChain.Continues`), another level keeps it; in the cumulative formats (CAdES, PAdES, ASiC-E) every next signature is added to the newest signed version
   (`BaseSignatureId` must equal `LatestSignature`), so the newest signature file holds the document with all signatures
-  ("Document with all signatures" on the card). XAdES has no append in the IIT library: independent signatures, base null.
+  ("Document with all signatures" on the card). XAdES and ASiC-S have no append in the IIT library (ASiC-S: "operation not supported"): independent signatures, base null.
   The worker appends with `CtxAppendSign` / `CtxPDFSignData` on the signed PDF / `CtxASiCAppendSign` after checking the
   previous version (signature count, same document, a PDF signed to its last byte by a range that is a signature's:
   `pdfSignedToTheEnd` counts only a `/ByteRange` starting at 0, leaving out exactly a `/Contents <hex>` string and

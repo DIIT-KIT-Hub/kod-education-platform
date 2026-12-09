@@ -46,6 +46,11 @@ internal sealed class XadesSignature
     private const string Base64Transform = "http://www.w3.org/2000/09/xmldsig#base64";
 
     /// <summary>
+    /// The transform of an enveloped signature: the document it lies in, without the signature.
+    /// </summary>
+    private const string EnvelopedTransform = "http://www.w3.org/2000/09/xmldsig#enveloped-signature";
+
+    /// <summary>
     /// The canonical XML 1.0 (the default of a reference to elements).
     /// </summary>
     private const string C14N = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315";
@@ -171,6 +176,12 @@ internal sealed class XadesSignature
     /// Gets the signature method (an algorithm URI).
     /// </summary>
     public string Method { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the signature method is one of ДСТУ 4145 (with ДСТУ 7564 or ГОСТ 34.311), which
+    /// the provider's library verifies.
+    /// </summary>
+    public bool IsNational => Method.StartsWith("http://www.w3.org/2001/04/xmldsig-more#dstu4145-", StringComparison.Ordinal);
 
     /// <summary>
     /// Gets the references of <c>SignedInfo</c>.
@@ -357,6 +368,24 @@ internal sealed class XadesSignature
                     {
                         file = i;
                     }
+                }
+            }
+            else if (reference.Uri is "" && Enveloped(Element, reference.Transforms) is { } signed)
+            {
+                // An enveloped signature signs the XML document it lies in: the file is that document as it was before
+                // the signature went into it (the same canonical form). The digest is checked over those octets.
+                file = -1;
+                for (var i = 0; i < files.Count && file < 0; i++)
+                {
+                    if (!used[i] && Load(files[i].Data)?.DocumentElement is { } root && CanonicalAfter(root, reference.Transforms) is { } own && own.AsSpan().SequenceEqual(signed))
+                    {
+                        file = i;
+                    }
+                }
+
+                if (file >= 0)
+                {
+                    data[reference] = signed;
                 }
             }
             else
@@ -581,6 +610,42 @@ internal sealed class XadesSignature
 
         return -1;
     }
+
+    /// <summary>
+    /// The octets a reference of an enveloped signature to its own document covers: the document without this
+    /// signature, canonicalized as the transforms after the enveloped one say (canonical XML 1.0 when none does).
+    /// </summary>
+    /// <param name="signature">The signature.</param>
+    /// <param name="transforms">The reference's transforms.</param>
+    /// <returns>The octets, or <see langword="null"/> when the transforms are not those of an enveloped signature, or
+    /// the signature is the document itself.</returns>
+    private static byte[]? Enveloped(XmlElement signature, IReadOnlyList<XmlElement> transforms)
+    {
+        if (transforms is not [var first, ..] || first.GetAttribute("Algorithm") != EnvelopedTransform
+            || signature.OwnerDocument is not { DocumentElement: { } root } document || root == signature)
+        {
+            return null;
+        }
+
+        var position = SignaturesOf(document).IndexOf(signature);
+        var copy = (XmlDocument)document.CloneNode(deep: true);
+        var same = SignaturesOf(copy)[position];
+        same.ParentNode!.RemoveChild(same);
+        return CanonicalAfter(copy.DocumentElement!, transforms);
+    }
+
+    /// <summary>
+    /// Canonicalizes a document's root element as the transforms after an enveloped one say.
+    /// </summary>
+    /// <param name="root">The root element.</param>
+    /// <param name="transforms">The reference's transforms (the enveloped one first).</param>
+    /// <returns>The octets, or <see langword="null"/> for transforms not understood.</returns>
+    private static byte[]? CanonicalAfter(XmlElement root, IReadOnlyList<XmlElement> transforms) => transforms switch
+    {
+        [_] => Canonical(root, C14N, null),
+        [_, var method] => Canonical(root, method),
+        _ => null,
+    };
 
     /// <summary>
     /// The octets a reference to an element covers: its text decoded (the base64 transform), else the element

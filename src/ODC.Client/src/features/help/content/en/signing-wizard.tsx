@@ -28,9 +28,9 @@ export function Content() {
             <h2>Step 2. Parameters</h2>
             <Steps>
                 <li>
-                    In the list <Ui>Choose the format to sign the document in</Ui>, choose a format — the same ones as in the Diia app,
-                    under the same names. Only the formats available for the selected files are shown (PAdES only for PDF; CAdES and ASIC-S
-                    only for a single file). <Ui>ASIC-E</Ui> with the <Ui>Recommended</Ui> badge is chosen at first.
+                    In the list <Ui>Choose the format to sign the document in</Ui>, choose one of the formats of a qualified signature.
+                    Only the formats available for the selected files are shown (PAdES only for PDF; CAdES and ASIC-S only for a single
+                    file). The recommended <Ui>ASIC-E</Ui> with the <Ui>Recommended</Ui> badge is chosen at first.
                 </li>
                 <li>
                     Choose the <Ui>Signature algorithm</Ui>: <Ui>DSTU 4145 with DSTU 7564</Ui> (at first) or{" "}
@@ -38,8 +38,9 @@ export function Content() {
                 </li>
                 <li>
                     Choose the <Ui>Signature type</Ui>: for CAdES and XAdES — <Ui>Signature and data in separate files (detached)</Ui> or{" "}
-                    <Ui>Signature and data in one file (enveloped)</Ui>; for ASIC-E and ASIC-S — the signature inside the container,{" "}
-                    <Ui>CAdES</Ui> or <Ui>XAdES</Ui>. PAdES has no type.
+                    <Ui>Signature and data in one file (enveloped)</Ui> (in XAdES only for a single XML file: the signature goes inside the
+                    document itself; for other files XAdES offers detached only); for ASIC-E and ASIC-S — the signature inside the
+                    container, <Ui>CAdES</Ui> or <Ui>XAdES</Ui>. PAdES has no type.
                 </li>
                 <li>
                     Choose the <Ui>Signature format</Ui>. For CAdES, <Ui>CAdES-X Long – Long-term with full CA data for verification</Ui> is

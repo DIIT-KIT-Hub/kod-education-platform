@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Signs the sample files of the tests in every format, type, level and algorithm of Дія with a qualified key, through
-       the IIT library the cabinet ships (docs/signing-samples.md). Not built by CI: it needs the vendor's C# binding
-       EUSignCP.cs (git-ignored) from the archive the modules come from (src/ODC.Web/Native/iit/README.md). -->
+  <!-- Signs the sample files of the tests in every format, type, level and algorithm of a qualified signature the
+       cabinet offers, with a qualified key, through the IIT library the cabinet ships (docs/signing-samples.md). Not
+       built by CI: it needs the vendor's C# binding EUSignCP.cs (git-ignored) from the archive the modules come from (src/ODC.Web/Native/iit/README.md). -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0</TargetFramework>

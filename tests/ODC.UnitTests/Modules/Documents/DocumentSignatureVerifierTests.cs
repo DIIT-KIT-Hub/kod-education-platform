@@ -708,6 +708,12 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         public NationalSignatureResult VerifyTimeStamp(byte[] token, byte[] data, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
 
         /// <inheritdoc />
+        public NationalSignatureResult VerifyAsic(byte[] container, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
+
+        /// <inheritdoc />
+        public X509Certificate2? XmlSigner(byte[] xml, int index, NationalSignaturePriority priority) => null;
+
+        /// <inheritdoc />
         public NationalSignatureResult VerifyXml(byte[] xml, int index, IReadOnlyList<(string Uri, byte[] Data)> references, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
 
         /// <inheritdoc />

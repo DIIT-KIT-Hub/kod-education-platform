@@ -326,6 +326,32 @@ describe("SigningWizard", () => {
             expect((uploads[0]?.body as FormData).get("baseSignatureId")).toBe("s1");
         });
 
+        it("signs the document itself on an ASiC-S route: its signatures stay apart, nothing is appended", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            mockApi(
+                "post",
+                "/api/v1/documents/{id}/signing-session",
+                makeSession({ profile: { format: "AsicS", packaging: "Enveloped", level: "XL-CSK" }, signatureCount: 0 }),
+            );
+            const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
+            const { user } = renderPage(<Host target={await documentTarget()} />);
+
+            expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
+            expect(screen.queryByText("Підпис додається до попередніх")).not.toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            expect(
+                screen.getByText(
+                    "Параметри підпису задав автор маршруту: кожен учасник підписує документ окремим файлом підпису. Алгоритм підпису оберіть самі.",
+                ),
+            ).toBeInTheDocument();
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(await screen.findByText("Документ підписано")).toBeInTheDocument();
+            expect(signCall()).toMatchObject({ format: "AsicS", packaging: "Enveloped", level: "XL-CSK", previous: null });
+            expect((uploads[0]?.body as FormData).get("baseSignatureId")).toBeNull();
+        });
+
         it("refuses a signed version changed after signing", async () => {
             mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
             mockApi("get", "/api/v1/documents/{id}/signatures/{signatureId}/file", () => file("order.pdf.p7s", "змінено"));
@@ -454,7 +480,7 @@ describe("SigningWizard", () => {
             await user.click(screen.getByRole("button", { name: "Підписати" }));
 
             expect(await screen.findByText("Файл підписано")).toBeInTheDocument();
-            // Signed as Дія recommends unless the user chose otherwise: ASiC-E with XAdES-B-LT inside.
+            // Signed in the recommended format unless the user chose otherwise: ASiC-E with XAdES-B-LT inside.
             expect(signCall()).toEqual({
                 command: "sign",
                 format: "AsicE",
@@ -481,7 +507,7 @@ describe("SigningWizard", () => {
             expect(commandsAtUpload.slice(commandsAtUpload.indexOf("sign"))).toContain("reset");
         });
 
-        it("offers Дія's options, recommends ASiC-E and signs with the chosen type, level and algorithm", async () => {
+        it("offers every format, type, level and algorithm, recommends ASiC-E and signs with the chosen ones", async () => {
             const { user } = renderPage(<Host target={{ kind: "files" }} />);
 
             pick("Перетягніть файли або натисніть, щоб обрати", new File(["%PDF-1.7"], "order.pdf"));
@@ -508,7 +534,7 @@ describe("SigningWizard", () => {
                 "CAdES-X Long – Довгостроковий з повними даними ЦСК для перевірки",
             );
 
-            // PAdES has no type; its levels are Дія's.
+            // PAdES has no type; its levels are the baseline ones, highest first.
             await user.click(within(group).getByRole("radio", { name: /^PAdES\./ }));
             expect(screen.queryByRole("combobox", { name: "Тип підпису" })).not.toBeInTheDocument();
             expect(await optionsOf(user, "Формат підпису")).toEqual([
@@ -539,6 +565,47 @@ describe("SigningWizard", () => {
             expect(await screen.findByText("Файл підписано")).toBeInTheDocument();
             expect(signCall()).toMatchObject({ format: "CAdES", packaging: "Enveloped", level: "T", algorithm: "GOST34311" });
             expect(screen.getByText("order.pdf.p7s")).toBeInTheDocument();
+        });
+
+        it("offers XAdES enveloped only for one XML file and signs it with the signature inside the document", async () => {
+            const { user } = renderPage(<Host target={{ kind: "files" }} />);
+
+            pick("Перетягніть файли або натисніть, щоб обрати", new File(["<order/>"], "order.xml", { type: "application/xml" }));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("radio", { name: /^XAdES./ }));
+            expect(await optionsOf(user, "Тип підпису")).toEqual([
+                "Підпис та дані в окремих файлах (detached)",
+                "Підпис та дані в одному файлі (enveloped)",
+            ]);
+            expect(screen.queryByText(/доступний лише для одного файлу XML/)).not.toBeInTheDocument();
+            await chooseOption(user, "Тип підпису", "Підпис та дані в одному файлі (enveloped)");
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(await screen.findByText("Файл підписано")).toBeInTheDocument();
+            expect(signCall()).toMatchObject({ format: "XAdES", packaging: "Enveloped", level: "B-LT" });
+            expect(screen.getByText("order.xml.xml")).toBeInTheDocument();
+        });
+
+        it("signs any other file with XAdES detached and says why", async () => {
+            const { user } = renderPage(<Host target={{ kind: "files" }} />);
+
+            pick("Перетягніть файли або натисніть, щоб обрати", new File(["текст"], "note.txt", { type: "text/plain" }));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("radio", { name: /^XAdES./ }));
+            expect(await optionsOf(user, "Тип підпису")).toEqual(["Підпис та дані в окремих файлах (detached)"]);
+            expect(
+                screen.getByText(
+                    "Для XAdES підпис в одному файлі з даними (enveloped) доступний лише для одного файлу XML: підпис вкладається в сам документ.",
+                ),
+            ).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(await screen.findByText("Файл підписано")).toBeInTheDocument();
+            expect(signCall()).toMatchObject({ format: "XAdES", packaging: "Detached" });
         });
 
         it("explains why a copy cannot be kept and then uploads nothing", async () => {

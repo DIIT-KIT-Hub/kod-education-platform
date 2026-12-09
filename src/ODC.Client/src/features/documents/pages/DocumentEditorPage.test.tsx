@@ -38,10 +38,10 @@ const rejected: Schemas["DocumentEditModelDto"] = {
     signedBy: ["u-1"],
 };
 
-/** The heading of Дія's choice of format. */
+/** The heading of the choice of format. */
 const formatChoice = "Виберіть, в якому форматі підписати документ";
 
-/** Дія's levels of CAdES, in its order. */
+/** The levels of CAdES, highest first. */
 const cadesLevels = [
     "CAdES-X Long – Довгостроковий з повними даними ЦСК для перевірки",
     "CAdES-X Long – Довгостроковий з повними даними для перевірки",
@@ -50,7 +50,7 @@ const cadesLevels = [
     "CAdES-BES – базова перевірка достовірності і цілісності даних",
 ];
 
-/** Дія's levels of XAdES, in its order. */
+/** The levels of XAdES, highest first. */
 const xadesLevels = [
     "XAdES-B-LTA – е-підпис для тривалого (архівного) зберігання",
     "XAdES-B-LT – додаються повні дані для перевірки",
@@ -146,19 +146,20 @@ describe("DocumentEditorPage", () => {
         expect(created[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
     });
 
-    it("offers only the formats that gather every signature in one file, with Дія's options, and sends the author's choice", async () => {
+    it("offers a route only the formats that gather every signature in one file and sends the author's choice", async () => {
         const created = mockApi("post", "/api/v1/documents", { id: "doc-9" });
         const page = renderNew();
         await screen.findByRole("heading", { name: "Новий документ" });
         await page.user.upload(fileInput(), new File(["PK"], "Grafik.docx"));
 
-        // Дія's order without XAdES (no append) and PAdES (not a PDF); a document that is no PDF is signed as CAdES.
+        // Without XAdES and ASiC-S (the library appends nothing to them) and PAdES (not a PDF); a document that is no PDF
+        // is signed as CAdES.
         const group = screen.getByRole("radiogroup", { name: formatChoice });
         expect(
             within(group)
                 .getAllByRole("radio")
                 .map((radio) => radio.getAttribute("value")),
-        ).toEqual(["CAdES", "AsicE", "AsicS"]);
+        ).toEqual(["CAdES", "AsicE"]);
         expect(within(group).getByRole("radio", { name: /^CAdES\./ })).toBeChecked();
         expect(within(group).getByRole("radio", { name: /^ASIC-E\./ })).toHaveAccessibleName(/Рекомендовано/);
         expect(await optionsOf(page.user, "Тип підпису")).toEqual([
@@ -198,15 +199,16 @@ describe("DocumentEditorPage", () => {
         await screen.findByRole("heading", { name: "Новий документ" });
         await page.user.upload(fileInput(), new File(["PK"], "Grafik.docx"));
 
-        await page.user.click(screen.getByRole("radio", { name: /^ASIC-S\./ }));
-        // ASiC-S holds CAdES unless the author chooses XAdES.
-        expect(screen.getByRole("combobox", { name: "Тип підпису" })).toHaveTextContent("CAdES");
+        await page.user.click(screen.getByRole("radio", { name: /^ASIC-E\./ }));
+        // ASiC-E holds XAdES unless the author chooses CAdES.
+        expect(screen.getByRole("combobox", { name: "Тип підпису" })).toHaveTextContent("XAdES");
+        await chooseOption(page.user, "Тип підпису", "CAdES");
         await chooseOption(page.user, "Формат підпису", cadesLevels[2] ?? "");
         await page.user.click(screen.getByRole("button", { name: "Зберегти чернетку" }));
 
         expect(await screen.findByText("Чернетку збережено")).toBeInTheDocument();
         const form = created[0]?.body as FormData;
-        expect(form.get("signatureFormat")).toBe("AsicS");
+        expect(form.get("signatureFormat")).toBe("AsicE");
         expect(form.get("signaturePackaging")).toBe("Enveloped");
         expect(form.get("signatureLevel")).toBe("C");
     });
@@ -221,13 +223,62 @@ describe("DocumentEditorPage", () => {
         await chooseOption(page.user, "Формат підпису", /^PAdES-B-LTA/);
         expect(screen.queryByText("Підписи буде анульовано")).not.toBeInTheDocument();
 
-        await page.user.click(screen.getByRole("radio", { name: /^ASIC-S\./ }));
+        await page.user.click(screen.getByRole("radio", { name: /^ASIC-E\./ }));
         expect(screen.getByText("Підписи буде анульовано")).toBeInTheDocument();
         expect(screen.queryByText("Підпис збережеться")).not.toBeInTheDocument();
         await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
 
         expect(await screen.findByText("Зміни збережено")).toBeInTheDocument();
-        expect((updated[0]?.body as FormData).get("signatureFormat")).toBe("AsicS");
+        expect((updated[0]?.body as FormData).get("signatureFormat")).toBe("AsicE");
+    });
+
+    it("keeps an ASiC-S route an earlier version set and says its signatures stay apart", async () => {
+        const updated = mockApi("put", "/api/v1/documents/{id}", 204);
+        const page = renderExisting({ ...rejected, signature: { format: "AsicS", packaging: "Enveloped", level: "XL-CSK" } });
+        await screen.findByRole("heading", { name: "Редагування документа" });
+
+        const group = screen.getByRole("radiogroup", { name: formatChoice });
+        expect(
+            within(group)
+                .getAllByRole("radio")
+                .map((radio) => radio.getAttribute("value")),
+        ).toEqual(["PAdES", "CAdES", "AsicE", "AsicS"]);
+        expect(within(group).getByRole("radio", { name: /^ASIC-S\./ })).toBeChecked();
+        expect(
+            screen.getByText(
+                "Контейнер ASiC-S: кожен учасник створює власний архів із документом і своїм підписом, підписи не збираються в одному файлі.",
+            ),
+        ).toBeInTheDocument();
+        expect(screen.queryByText("Підписи буде анульовано")).not.toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
+
+        expect(await screen.findByText("Зміни збережено")).toBeInTheDocument();
+        const form = updated[0]?.body as FormData;
+        expect(form.get("signatureFormat")).toBe("AsicS");
+        expect(form.get("signatureLevel")).toBe("XL-CSK");
+    });
+
+    it("offers a kept XAdES route enveloped only for an XML document", async () => {
+        const page = renderExisting({
+            ...rejected,
+            signature: { format: "XAdES", packaging: "Detached", level: "B-LT" },
+            file: { fileName: "nakaz.docx", contentType: "application/octet-stream", size: 2048, sha256: "aa", isPdf: false },
+        });
+        await screen.findByRole("heading", { name: "Редагування документа" });
+        expect(screen.getByRole("radio", { name: /^XAdES\./ })).toBeChecked();
+        expect(await optionsOf(page.user, "Тип підпису")).toEqual(["Підпис та дані в окремих файлах (detached)"]);
+        expect(
+            screen.getByText(
+                "Для XAdES підпис в одному файлі з даними (enveloped) доступний лише для одного файлу XML: підпис вкладається в сам документ.",
+            ),
+        ).toBeInTheDocument();
+
+        await page.user.upload(fileInput(), new File(["<order/>"], "nakaz.xml", { type: "application/xml" }));
+        expect(await optionsOf(page.user, "Тип підпису")).toEqual([
+            "Підпис та дані в окремих файлах (detached)",
+            "Підпис та дані в одному файлі (enveloped)",
+        ]);
+        expect(screen.queryByText(/доступний лише для одного файлу XML/)).not.toBeInTheDocument();
     });
 
     it("warns that another signature inside an ASiC container annuls the signatures, another level does not", async () => {

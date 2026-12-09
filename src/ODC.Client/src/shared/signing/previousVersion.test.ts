@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
     agreesWithLibrary,
     checkPrevious,
+    isCumulative,
     otherDocument,
     pdfSignedToTheEnd,
     readPdfSignatures,
@@ -366,6 +367,19 @@ describe("readPdfSignatures and pdfSignedToTheEnd", () => {
     });
 });
 
+describe("isCumulative", () => {
+    it("adds a signature to the newest signed version in CAdES, PAdES and ASiC-E only", () => {
+        expect(["CAdES", "PAdES", "AsicE", "AsicS", "XAdES", "constructor"].map(isCumulative)).toEqual([
+            true,
+            true,
+            true,
+            false,
+            false,
+            false,
+        ]);
+    });
+});
+
 describe("checkPrevious", () => {
     const pdf = new PdfBuilder().sign();
     const document = bytes(pdf.document);
@@ -435,9 +449,9 @@ describe("checkPrevious", () => {
         );
     });
 
-    it("checks a detached CAdES signature and an ASiC container by the count only", () => {
+    it("checks a detached CAdES signature and an ASiC-E container by the count only", () => {
         expect(() => checkPrevious("CAdES", bytes("p7s"), document, 2, reader({ cades: 2 }, null))).not.toThrow();
-        expect(() => checkPrevious("AsicS", bytes("zip"), document, 1, reader({ asic: 1 }))).not.toThrow();
+        expect(() => checkPrevious("AsicE", bytes("zip"), document, 1, reader({ asic: 1 }))).not.toThrow();
     });
 
     it("asks the library of the format only", () => {

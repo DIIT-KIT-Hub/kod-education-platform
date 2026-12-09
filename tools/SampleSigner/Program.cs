@@ -1,8 +1,9 @@
-// Signs the sample files of the cabinet's tests in every format, type, level and algorithm Дія offers, and appends a
-// second signature of either algorithm to every cumulative one, with a qualified key through the IIT library the
-// cabinet ships (src/ODC.Web/Native/iit/windows-x64, copied to %LOCALAPPDATA%/ODC/signer). docs/signing-samples.md.
+// Signs the sample files of the cabinet's tests in every format, type, level and algorithm of a qualified signature the
+// cabinet offers, and appends a second signature of either algorithm to every cumulative one, with a qualified key
+// through the IIT library the cabinet ships (src/ODC.Web/Native/iit/windows-x64, copied to %LOCALAPPDATA%/ODC/signer). docs/signing-samples.md.
 //
 //   dotnet run --project tools/SampleSigner [-- <key file>]
+//   dotnet run --project tools/SampleSigner -- --probe [part of a name …]   (no key: what the library reads of the samples)
 //
 // The key: the argument, else the only *.jks, *.pfx, *.p12, *.zs2 or Key-6.dat in Downloads. The password is typed
 // here without echo and goes only to the library: never printed, logged or saved. The signatures replace the files of
@@ -48,6 +49,13 @@ internal static class Program
 
     private static IntPtr _key;
 
+    /// <summary>The errors of the library that trying again does not help: damaged data, a bad key or password, an
+    /// operation it does not support.</summary>
+    private static readonly HashSet<int> Permanent = [0x21, 0x18, 0xFFFE];
+
+    /// <summary>What the last signature needed (shown in the report).</summary>
+    private static string Note;
+
     private static int Main(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
@@ -66,6 +74,16 @@ internal static class Program
 
     private static int Run(string[] args)
     {
+        if (args is ["--probe", ..])
+        {
+            var probeModules = PrepareModules();
+            NativeLibrary.SetDllImportResolver(typeof(Program).Assembly, (name, _, _) =>
+                name.StartsWith("EUSignCP", StringComparison.OrdinalIgnoreCase) ? NativeLibrary.Load(Path.Combine(probeModules, "EUSignCP.dll")) : IntPtr.Zero);
+            Start(JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Repository, "src", "ODC.Web", "wwwroot", "lib", "eusign", "data", "CAs.json"))).RootElement.EnumerateArray().ToList());
+            Probe(args.Skip(1).ToArray());
+            return 0;
+        }
+
         var keyFile = args.Length > 0 ? args[0] : FindKey();
         if (keyFile is null || !File.Exists(keyFile))
         {
@@ -117,6 +135,64 @@ internal static class Program
         return 0;
     }
 
+    private static void Probe(string[] patterns)
+    {
+        var files = Directory.EnumerateFiles(Output).Where(f => patterns.Length == 0 || patterns.Any(p => Path.GetFileName(f).Contains(p, StringComparison.Ordinal))).Order();
+        foreach (var path in files)
+        {
+            var bytes = File.ReadAllBytes(path);
+            var name = Path.GetFileName(path);
+            if (name.EndsWith(".xml", StringComparison.Ordinal))
+            {
+                var e = XAdESGetSignsCount(bytes, out int count);
+                XAdESGetType(bytes, out EU_XADES_TYPE type);
+                Console.WriteLine($"{name}: count {count} ({e:X}) type {type}");
+                for (var i = 0; i < count; i++)
+                {
+                    e = XAdESGetSignReferences(i, bytes, out string[] refs);
+                    Console.WriteLine($"  [{i}] refs ({e:X}): {string.Join(" | ", (refs ?? []).Select(static r => "'" + r + "'"))}");
+                    foreach (var r in refs ?? [])
+                    {
+                        e = XAdESGetReference(bytes, r, out byte[] data);
+                        Console.WriteLine($"    ref '{r}' ({e:X}) {data?.Length} bytes: {Snippet(data)}");
+                    }
+
+                    e = XAdESGetSignerInfo(i, bytes, out EU_CERT_INFO_EX info, out byte[] cert);
+                    Console.WriteLine($"    signer ({e:X}) {info.serial} cert {cert?.Length}");
+                    var others = (refs ?? []).Where(static r => r.Length > 0 && !r.StartsWith('#')).ToArray();
+                    var sample = others.Select(static r => File.Exists(Path.Combine(Fixtures, r)) ? File.ReadAllBytes(Path.Combine(Fixtures, r)) : Read("sample.txt")).ToArray();
+                    e = XAdESVerifyData(others.Length > 0 ? others : null, others.Length > 0 ? sample : null, i, bytes, out EU_SIGN_INFO signInfo);
+                    Console.WriteLine($"    verify ({e:X}) {(e == 0 ? signInfo.serial : Describe(e))}");
+                }
+            }
+            else if (name.EndsWith(".asics", StringComparison.Ordinal) || name.EndsWith(".asice", StringComparison.Ordinal))
+            {
+                var e = ASiCGetSignsCount(bytes, out int count);
+                ASiCGetASiCType(bytes, out EU_ASIC_TYPE type);
+                ASiCGetSignType(bytes, out EU_ASIC_SIGN_TYPE signType);
+                Console.WriteLine($"{name}: count {count} ({e:X}) {type} {signType}");
+                for (var i = 0; i < count; i++)
+                {
+                    e = ASiCGetSignReferences(i, bytes, out string[] refs);
+                    ASiCIsAllContentCovered(i, bytes, out bool covered);
+                    Console.WriteLine($"  [{i}] refs ({e:X}) covered {covered}: {string.Join(" | ", refs ?? [])}");
+                    foreach (var r in refs ?? [])
+                    {
+                        e = ASiCGetReference(bytes, r, out byte[] data);
+                        Console.WriteLine($"    ref '{r}' ({e:X}) {data?.Length} bytes");
+                    }
+
+                    e = ASiCGetSignerInfo(i, bytes, out EU_CERT_INFO_EX info, out byte[] cert);
+                    Console.WriteLine($"    signer ({e:X}) {info.serial}");
+                    e = ASiCVerifyData(i, bytes, out EU_SIGN_INFO signInfo);
+                    Console.WriteLine($"    verify ({e:X}) {(e == 0 ? signInfo.serial : Describe(e))}");
+                }
+            }
+        }
+    }
+
+    private static string Snippet(byte[] data) => data is null ? "-" : Encoding.UTF8.GetString(data, 0, Math.Min(data.Length, 120)).ReplaceLineEndings(" ");
+
     private static void SignEverything()
     {
         var txt = Read("sample.txt");
@@ -140,23 +216,38 @@ internal static class Program
                     });
                     AppendEach(name, ".p7s", signed, a =>
                     {
+                        // With the signer's certificate first (as the cabinet's worker appends), then without it:
+                        // the report names which one the library took.
                         Check(SetRuntimeParameter(EU_SIGN_TYPE_PARAMETER, value));
-                        Check(CtxAppendSign(_key, a, detached ? txt : null, signed, true, out byte[] sign));
-                        return sign;
+                        var error = CtxAppendSign(_key, a, detached ? txt : null, signed, true, out byte[] sign);
+                        if (error == EU_ERROR_NONE)
+                        {
+                            Note = "appendCert=true";
+                            return sign;
+                        }
+
+                        var first = Describe(error);
+                        error = CtxAppendSign(_key, a, detached ? txt : null, signed, false, out sign);
+                        if (error == EU_ERROR_NONE)
+                        {
+                            Note = $"appendCert=false (true: {first})";
+                            return sign;
+                        }
+
+                        throw new LibraryException($"appendCert=true: {first}; appendCert=false: {Describe(error)}", error);
                     });
                 }
             }
 
-            // XAdES: detached (one file and two), enveloping, enveloped (an XML document, and a text file to see
-            // what the library does with it), every level. XAdES has no append.
+            // XAdES: detached (one file and two) and enveloped (the signature inside an XML document), every level.
+            // XAdES has no append. (Enveloping — the data inside the signature — fails in the library for a file
+            // that is no XML, so the cabinet does not offer it.)
             foreach (var (level, value) in BaselineLevels)
             {
                 var xades = (EU_XADES_SIGN_LEVEL)value;
                 Make($"XAdES_detached_XAdES-{level}{suffix}", ".xml", () => Xades(algo, EU_XADES_TYPE.DETACHED, xades, ("sample.txt", txt)));
                 Make($"XAdES_detached-2_XAdES-{level}{suffix}", ".xml", () => Xades(algo, EU_XADES_TYPE.DETACHED, xades, ("sample.txt", txt), ("sample-2.txt", txt2)));
-                Make($"XAdES_enveloping_XAdES-{level}{suffix}", ".xml", () => Xades(algo, EU_XADES_TYPE.ENVELOPING, xades, ("sample.txt", txt)));
                 Make($"XAdES_enveloped_XAdES-{level}{suffix}", ".xml", () => Xades(algo, EU_XADES_TYPE.ENVELOPED, xades, ("sample.xml", xml)));
-                Make($"XAdES_enveloped-txt_XAdES-{level}{suffix}", ".xml", () => Xades(algo, EU_XADES_TYPE.ENVELOPED, xades, ("sample.txt", txt)));
             }
 
             // PAdES: every level, and a second signature on each.
@@ -175,12 +266,12 @@ internal static class Program
                 });
             }
 
-            // ASiC-S and ASiC-E with CAdES or XAdES inside, every level: a document's container (one file) with a
-            // second signature appended, and ASiC-E of two files as the signing tool makes it (no append: the
-            // cabinet appends only to a document).
+            // ASiC-S and ASiC-E with CAdES or XAdES inside, every level: a container of one file (ASiC-E with a
+            // second signature appended: the library appends nothing to ASiC-S), and ASiC-E of two files as the
+            // signing tool makes it (no append: the cabinet appends only to a document).
             foreach (var (type, extension, files, many, append) in new[]
             {
-                (EU_ASIC_TYPE.S, ".asics", new[] { ("sample.txt", txt) }, string.Empty, true),
+                (EU_ASIC_TYPE.S, ".asics", new[] { ("sample.txt", txt) }, string.Empty, false),
                 (EU_ASIC_TYPE.E, ".asice", new[] { ("sample.txt", txt) }, "-1", true),
                 (EU_ASIC_TYPE.E, ".asice", new[] { ("sample.txt", txt), ("sample-2.txt", txt2) }, string.Empty, false),
             })
@@ -237,22 +328,32 @@ internal static class Program
         }
     }
 
+    /// <summary>Signs one sample: a failure of the network (OCSP, time-stamps) is tried again, three times in all.</summary>
     private static byte[] Make(string name, string extension, Func<byte[]> sign)
     {
         Console.Write($"{name,-48} ");
-        try
+        for (var attempt = 1; ; attempt++)
         {
-            var bytes = sign();
-            File.WriteAllBytes(Path.Combine(Output, name + extension), bytes);
-            Report.Add($"OK    {name}{extension} ({bytes.Length} B)");
-            Console.WriteLine("OK");
-            return bytes;
-        }
-        catch (LibraryException e)
-        {
-            Report.Add($"ERROR {name}: {e.Message}");
-            Console.WriteLine($"помилка: {e.Message}");
-            return null;
+            Note = null;
+            try
+            {
+                var bytes = sign();
+                File.WriteAllBytes(Path.Combine(Output, name + extension), bytes);
+                Report.Add($"OK    {name}{extension} ({bytes.Length} B){(Note is null ? string.Empty : " " + Note)}");
+                Console.WriteLine(Note is null ? "OK" : $"OK ({Note})");
+                return bytes;
+            }
+            catch (LibraryException e) when (attempt < 3 && !Permanent.Contains(e.Code))
+            {
+                Console.Write($"[{e.Message}; ще раз] ");
+                System.Threading.Thread.Sleep(TimeSpan.FromSeconds(5 * attempt));
+            }
+            catch (LibraryException e)
+            {
+                Report.Add($"ERROR {name}: {e.Message}");
+                Console.WriteLine($"помилка: {e.Message}");
+                return null;
+            }
         }
     }
 
@@ -359,7 +460,7 @@ internal static class Program
         {
             if (!file.EndsWith(".ini", StringComparison.OrdinalIgnoreCase) && !file.EndsWith(".cap", StringComparison.OrdinalIgnoreCase))
             {
-                File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
+                File.Copy(file, Path.Combine(target, Path.GetFileName(file)), overwrite: true);
             }
         }
 
@@ -432,11 +533,16 @@ internal static class Program
     {
         if (error != EU_ERROR_NONE)
         {
-            throw new LibraryException(Describe(error));
+            throw new LibraryException(Describe(error), error);
         }
     }
 
     private static string Describe(int error) => $"0x{error:X} {GetErrorLangDesc(error, EU_LANG.UA)}";
 
-    private sealed class LibraryException(string message) : Exception(message);
+    /// <summary>An error of the library with its code.</summary>
+    private sealed class LibraryException(string message, int code) : Exception(message)
+    {
+        /// <summary>Gets the library's error code.</summary>
+        public int Code => code;
+    }
 }

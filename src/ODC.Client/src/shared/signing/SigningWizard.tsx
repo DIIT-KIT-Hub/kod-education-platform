@@ -37,6 +37,7 @@ import {
     effectivePackaging,
     formats,
     isContainer,
+    isXmlFile,
     levelName,
     maxDataBytes,
     packagings,
@@ -48,6 +49,7 @@ import {
     type FixedParameters,
 } from "./formats";
 import { KeyPanel, OwnerCard } from "./KeyPanel";
+import { isCumulative } from "./previousVersion";
 import { AlgorithmField, SignatureChoice } from "./SignatureChoice";
 import styles from "./Signing.module.css";
 import { saveSignedFile, signedFileKeys, signedFileLimitsQuery } from "./signedFiles";
@@ -170,7 +172,8 @@ async function download(url: string): Promise<ArrayBuffer> {
  *
  * For a document the browser checks the SHA-256 of the file against the registered one, takes the turn to sign
  * (waiting while another signer of a parallel route holds it), adds the signature to the newest signed version in the
- * cumulative formats and renews the turn right before signing.
+ * cumulative formats (CAdES, PAdES, ASiC-E; in XAdES and ASiC-S every signer signs the document itself) and renews the
+ * turn right before signing.
  * @param props The props.
  * @returns The wizard.
  */
@@ -187,7 +190,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     // Whether this panel holds the turn to sign on the server (set the moment the server grants it, before the state follows).
     const turnTaken = useRef(false);
     const shown = useRef(active);
-    // Files are signed as Дія recommends unless the user chooses otherwise: ASiC-E with its default level.
+    // Files are signed in the recommended format unless the user chooses otherwise: ASiC-E with its default level.
     const [format, setFormat] = useState<SignFormat>(recommendedFormat);
     const [packaging, setPackaging] = useState<SignPackaging>("Detached");
     const [level, setLevel] = useState<SignLevel>(defaultLevel(recommendedFormat));
@@ -209,14 +212,16 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
               }
             : null;
     const available = availableFormats(names, fixed);
+    // XAdES puts the signature inside the signed file (enveloped) only for one XML file.
+    const xml = files.length === 1 && files.every((file) => isXmlFile(file.name, file.file?.type));
     const chosenFormat = preferredFormat(format, available);
-    const chosenPackaging = fixed ? fixed.packaging : effectivePackaging(chosenFormat, packaging);
+    const chosenPackaging = fixed ? fixed.packaging : effectivePackaging(chosenFormat, packaging, xml);
     const formatInfo = formats.find((info) => info.id === chosenFormat);
     const integrityOk = !documentMode || data.kind === "ready";
     const chosenLevel = fixed ? fixed.level : asLevel(chosenFormat, level);
     const summaryFormat = formatInfo?.title ?? chosenFormat;
     const packagingTitle = packagings.find((item) => item.id === chosenPackaging)?.title;
-    // Дія's «Тип підпису»: detached or enveloped for CAdES and XAdES, the signature inside for ASiC; PAdES has none.
+    // «Тип підпису»: detached or enveloped for CAdES and XAdES, the signature inside for ASiC; PAdES has none.
     const summaryType = formatInfo?.packaging
         ? packagingTitle
             ? t(packagingTitle)
@@ -469,7 +474,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 }
 
                 base =
-                    previous.current && chosenFormat !== "XAdES"
+                    previous.current && isCumulative(chosenFormat)
                         ? { data: previous.current.slice(0), signatures: fresh.signatureCount }
                         : null;
             }
@@ -658,6 +663,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 offered={available}
                 format={chosenFormat}
                 packaging={chosenPackaging}
+                xml={xml}
                 level={chosenLevel}
                 onFormatChange={setFormat}
                 onPackagingChange={setPackaging}
@@ -700,7 +706,9 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             </div>
             {fixed && (
                 <p className={layout.muted}>
-                    {t`Параметри підпису задав автор маршруту: підписи всіх учасників збираються в одному файлі. Алгоритм підпису оберіть самі.`}
+                    {isCumulative(fixed.format)
+                        ? t`Параметри підпису задав автор маршруту: підписи всіх учасників збираються в одному файлі. Алгоритм підпису оберіть самі.`
+                        : t`Параметри підпису задав автор маршруту: кожен учасник підписує документ окремим файлом підпису. Алгоритм підпису оберіть самі.`}
                 </p>
             )}
             {/* A document's signer chooses the algorithm here, before the key is read: the route does not fix it. */}

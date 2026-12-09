@@ -36,6 +36,11 @@ internal static class XadesFixture
     public const string ExclusiveC14N = "http://www.w3.org/2001/10/xml-exc-c14n#";
 
     /// <summary>
+    /// The enveloped-signature transform.
+    /// </summary>
+    public const string EnvelopedTransform = "http://www.w3.org/2000/09/xmldsig#enveloped-signature";
+
+    /// <summary>
     /// The base64 transform.
     /// </summary>
     public const string Base64Transform = "http://www.w3.org/2000/09/xmldsig#base64";
@@ -66,7 +71,14 @@ internal static class XadesFixture
         for (var i = 0; i < files.Count; i++)
         {
             var (name, data) = files[i];
-            if (o.Enveloping)
+            if (o.Enveloped)
+            {
+                var digest = SHA256.HashData(Canonical(Encoding.UTF8.GetString(data), exclusive: true));
+                references.Append(
+                    CultureInfo.InvariantCulture,
+                    $"<ds:Reference URI=\"\"><ds:Transforms><ds:Transform Algorithm=\"{EnvelopedTransform}\"/><ds:Transform Algorithm=\"{ExclusiveC14N}\"/></ds:Transforms>{Digest(digest)}</ds:Reference>");
+            }
+            else if (o.Enveloping)
             {
                 var element = $"<ds:Object xmlns:ds=\"{Ds}\" Id=\"O{i}-{id}\">{Convert.ToBase64String(data)}</ds:Object>";
                 objects.Append(element);
@@ -124,6 +136,20 @@ internal static class XadesFixture
     /// <param name="signature">The signature.</param>
     /// <returns>The bytes.</returns>
     public static byte[] File(string signature) => Encoding.UTF8.GetBytes("<?xml version=\"1.0\" encoding=\"UTF-8\"?>" + signature);
+
+    /// <summary>
+    /// An XML document with an enveloped signature placed as the last child of its root (as the signing library writes
+    /// it: its own XML declaration, the signature just before the root's end tag).
+    /// </summary>
+    /// <param name="document">The document without the declaration.</param>
+    /// <param name="signature">The signature (<see cref="XadesOptions.Enveloped"/>).</param>
+    /// <returns>The bytes.</returns>
+    public static byte[] EnvelopedIn(string document, string signature)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var end = document.LastIndexOf("</", StringComparison.Ordinal);
+        return Encoding.UTF8.GetBytes("<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"no\" ?>" + document[..end] + signature + document[end..]);
+    }
 
     /// <summary>
     /// The signatures file of an ASiC container (<c>asic:XAdESSignatures</c>) holding signatures.

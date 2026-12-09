@@ -68,6 +68,11 @@ public sealed class IitSignatureVerifierTests : IDisposable
         Assert.True(refused is NationalSignatureResult.Invalid or NationalSignatureResult.Untrusted, $"{refused}");
         Assert.Equal(NationalSignatureResult.Invalid, verifier.Verify([1, 2, 3], Document, imitation, NationalSignaturePriority.High));
 
+        // What is no container or no XML signature: the library reads no signer and verifies nothing.
+        var notAContainer = verifier.VerifyAsic([1, 2, 3], imitation, [], NationalSignaturePriority.High);
+        Assert.True(notAContainer is NationalSignatureResult.Invalid or NationalSignatureResult.Untrusted, $"{notAContainer}");
+        Assert.Null(verifier.XmlSigner(Encoding.UTF8.GetBytes("<document/>"), 0, NationalSignaturePriority.High));
+
         // The store is filled once per trust list, in one folder of this process.
         Assert.True(verifier.State().Ready);
         Assert.Single(Directory.GetDirectories(Path.Combine(_folder.Path, "iit", $"p{System.Environment.ProcessId}")));
@@ -84,8 +89,18 @@ public sealed class IitSignatureVerifierTests : IDisposable
         Assert.Equal(NationalSignatureResult.Untrusted, verifier.Verify(Sign(stranger), Document, stranger, NationalSignaturePriority.High));
         Assert.Equal(NationalSignatureResult.Untrusted, verifier.Verify(Sign(elsewhere), Document, elsewhere, NationalSignaturePriority.High));
 
+        // The same for a container and an XML signature, and for a certificate they carry that names other servers.
+        Assert.Equal(NationalSignatureResult.Untrusted, verifier.VerifyAsic([1, 2, 3], stranger, [], NationalSignaturePriority.High));
+        Assert.Equal(NationalSignatureResult.Untrusted, verifier.VerifyAsic([1, 2, 3], elsewhere, [], NationalSignaturePriority.High));
+        Assert.Equal(NationalSignatureResult.Untrusted, verifier.VerifyAsic([1, 2, 3], listed, [elsewhere], NationalSignaturePriority.High));
+        Assert.Equal(NationalSignatureResult.Untrusted, verifier.VerifyXml([1, 2, 3], 0, [], stranger, [], NationalSignaturePriority.High));
+        Assert.Equal(NationalSignatureResult.Untrusted, verifier.VerifyXml([1, 2, 3], 0, [], listed, [elsewhere], NationalSignaturePriority.High));
+
         // A certificate the library would be asked about, with the library turned off.
         Assert.Equal(NationalSignatureResult.Unavailable, verifier.Verify(Sign(listed), Document, listed, NationalSignaturePriority.High));
+        Assert.Equal(NationalSignatureResult.Unavailable, verifier.VerifyAsic([1, 2, 3], listed, [listed], NationalSignaturePriority.High));
+        Assert.Equal(NationalSignatureResult.Unavailable, verifier.VerifyXml([1, 2, 3], 0, [], listed, [], NationalSignaturePriority.High));
+        Assert.Null(verifier.XmlSigner([1, 2, 3], 0, NationalSignaturePriority.High));
         Assert.Equal(new NationalSignatureState(false, "Signing:Iit:Enabled is off"), verifier.Describe());
         Assert.Equal((false, false, "Signing:Iit:Enabled is off"), verifier.State());
     }

@@ -1,14 +1,30 @@
 /**
- * The checks of the signed version a new signature is added to (the cumulative formats: CAdES, PAdES, ASiC). They run in
- * the signing worker right before signing; the library's functions come in as {@link SignedVersionReader}, so the rules
- * themselves are pure and tested without the library. The messages are the worker's Ukrainian texts, translated by the
- * page (`workerMessages` in `client.ts`).
+ * The checks of the signed version a new signature is added to (the cumulative formats: CAdES, PAdES, ASiC-E). They run
+ * in the signing worker right before signing; the library's functions come in as {@link SignedVersionReader}, so the
+ * rules themselves are pure and tested without the library. The messages are the worker's Ukrainian texts, translated by
+ * the page (`workerMessages` in `client.ts`).
  *
  * A signed PDF is read as text (the way the server's `PdfIncrement` reads it as a viewer, in a lighter form): its
  * signature dictionaries, the document time-stamps of PAdES B-LTA and the incremental updates after the newest
  * signature. What the reading finds is tied to what the library counts (review R6-N01), so a dictionary that merely
  * looks like a signature never passes for one. The server checks every signature and every update again.
  */
+
+/**
+ * The formats whose new signature is added to the newest signed version, so one file ends up holding the document with
+ * every signature: CAdES, PAdES and ASiC-E. The library appends nothing to XAdES and to ASiC-S (CtxASiCAppendSign
+ * answers "not supported" for ASiC-S), so their signatures stay independent: every signer signs the document itself.
+ */
+export const cumulativeFormats: readonly string[] = ["CAdES", "PAdES", "AsicE"];
+
+/**
+ * Tells whether a format gathers the signatures of a route in one file (the server's SignatureChain.IsCumulative).
+ * @param format The signature format.
+ * @returns Whether a new signature is added to the newest signed version.
+ */
+export function isCumulative(format: string): boolean {
+    return cumulativeFormats.includes(format);
+}
 
 /**
  * The functions of the signing library the checks need.
@@ -1002,10 +1018,10 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
 /**
  * Checks the signed version a new signature is about to be added to: it must hold exactly the signatures the server
  * knows about and contain this very document (a signed PDF starts with it and is signed to its last byte but its
- * long-term data, an enveloped CAdES container carries it; a detached CAdES signature and an ASiC container are checked
+ * long-term data, an enveloped CAdES container carries it; a detached CAdES signature and an ASiC-E container are checked
  * by the count only). In a PDF the signatures are counted by reading it, not by the library: document time-stamps are no
  * signers; the library's count must agree with the reading.
- * @param format The signature format (`PAdES`, `CAdES`, else an ASiC container).
+ * @param format The signature format (`PAdES`, `CAdES`, else an ASiC-E container).
  * @param previous The signed version.
  * @param data The document file.
  * @param expected The number of signatures it must hold.

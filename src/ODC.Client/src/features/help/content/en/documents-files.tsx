@@ -13,7 +13,7 @@ export function Content() {
                 </li>
                 <li>
                     <Ui>Document with all signatures</Ui> in the same card — one file that holds the document and every signature applied to
-                    it (CAdES, PAdES, ASiC). Send this file to counterparties and verify it on the “Signature verification” page or at
+                    it (CAdES, PAdES, ASiC-E). Send this file to counterparties and verify it on the “Signature verification” page or at
                     czo.gov.ua.
                 </li>
                 <li>

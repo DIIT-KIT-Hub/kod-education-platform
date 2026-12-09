@@ -125,8 +125,8 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
                 onChange={() => undefined}
                 options={[
                     { value: "file", label: t`Файловий ключ`, hint: "Key-6.dat, PFX, JKS…" },
-                    { value: "token", label: t`Захищений носій`, hint: t`потребує агента ІІТ`, disabled: true },
-                    { value: "cloud", label: t`Хмарний / Дія.Підпис`, hint: t`потребує сервісу надавача`, disabled: true },
+                    { value: "token", label: t`Захищений носій`, hint: t`у розробці`, disabled: true },
+                    { value: "cloud", label: t`Хмарний / Дія.Підпис`, hint: t`у розробці`, disabled: true },
                 ]}
             />
             <Field label={t`Надавач електронних довірчих послуг`}>

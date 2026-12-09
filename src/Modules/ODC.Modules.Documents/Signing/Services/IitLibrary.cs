@@ -197,6 +197,39 @@ internal sealed unsafe class IitLibrary
     private readonly delegate* unmanaged<byte*, byte**, CULong*, CULong, byte*, CULong, IitSignInfo*, CULong> _xadesVerifyData;
 
     /// <summary>
+    /// <c>EUXAdESGetSignerInfo(DWORD index, BYTE* xml, DWORD length, EU_CERT_INFO_EX** info, BYTE** certificate,
+    /// DWORD* certificateLength)</c>.
+    /// </summary>
+    private readonly delegate* unmanaged<CULong, byte*, CULong, void**, byte**, CULong*, CULong> _xadesGetSignerInfo;
+
+    /// <summary>
+    /// <c>EUASiCGetSignsCount(BYTE* asic, DWORD length, DWORD* count)</c>.
+    /// </summary>
+    private readonly delegate* unmanaged<byte*, CULong, CULong*, CULong> _asicGetSignsCount;
+
+    /// <summary>
+    /// <c>EUASiCGetSignerInfo(DWORD index, BYTE* asic, DWORD length, EU_CERT_INFO_EX** info, BYTE** certificate,
+    /// DWORD* certificateLength)</c>.
+    /// </summary>
+    private readonly delegate* unmanaged<CULong, byte*, CULong, void**, byte**, CULong*, CULong> _asicGetSignerInfo;
+
+    /// <summary>
+    /// <c>EUASiCVerifyData(DWORD index, BYTE* asic, DWORD length, EU_SIGN_INFO* info)</c>: one signature of an ASiC
+    /// container with everything it covers (the data files, through its manifest for ASiC-E).
+    /// </summary>
+    private readonly delegate* unmanaged<CULong, byte*, CULong, IitSignInfo*, CULong> _asicVerifyData;
+
+    /// <summary>
+    /// <c>EUASiCIsAllContentCovered(DWORD index, BYTE* asic, DWORD length, BOOL* covered)</c>.
+    /// </summary>
+    private readonly delegate* unmanaged<CULong, byte*, CULong, int*, CULong> _asicIsAllContentCovered;
+
+    /// <summary>
+    /// <c>EUFreeCertificateInfoEx(EU_CERT_INFO_EX* info)</c>.
+    /// </summary>
+    private readonly delegate* unmanaged<void*, void> _freeCertificateInfoEx;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="IitLibrary"/> class.
     /// </summary>
     /// <param name="handle">The loaded library.</param>
@@ -228,6 +261,12 @@ internal sealed unsafe class IitLibrary
         _ctxFreeHash = (delegate* unmanaged<void*, void>)Export(handle, "EUCtxFreeHash");
         _freeMemory = (delegate* unmanaged<byte*, void>)Export(handle, "EUFreeMemory");
         _xadesVerifyData = (delegate* unmanaged<byte*, byte**, CULong*, CULong, byte*, CULong, IitSignInfo*, CULong>)Export(handle, "EUXAdESVerifyData");
+        _xadesGetSignerInfo = (delegate* unmanaged<CULong, byte*, CULong, void**, byte**, CULong*, CULong>)Export(handle, "EUXAdESGetSignerInfo");
+        _asicGetSignsCount = (delegate* unmanaged<byte*, CULong, CULong*, CULong>)Export(handle, "EUASiCGetSignsCount");
+        _asicGetSignerInfo = (delegate* unmanaged<CULong, byte*, CULong, void**, byte**, CULong*, CULong>)Export(handle, "EUASiCGetSignerInfo");
+        _asicVerifyData = (delegate* unmanaged<CULong, byte*, CULong, IitSignInfo*, CULong>)Export(handle, "EUASiCVerifyData");
+        _asicIsAllContentCovered = (delegate* unmanaged<CULong, byte*, CULong, int*, CULong>)Export(handle, "EUASiCIsAllContentCovered");
+        _freeCertificateInfoEx = (delegate* unmanaged<void*, void>)Export(handle, "EUFreeCertificateInfoEx");
     }
 
     /// <summary>
@@ -459,6 +498,96 @@ internal sealed unsafe class IitLibrary
     }
 
     /// <summary>
+    /// The certificate of the signer of one XML signature (XAdES) of a file, as the library reads it.
+    /// </summary>
+    /// <param name="xml">The XML file.</param>
+    /// <param name="index">Which signature of the file, in document order.</param>
+    /// <param name="certificate">The certificate (DER).</param>
+    /// <returns>The error code.</returns>
+    public int XadesSigner(byte[] xml, int index, out byte[] certificate)
+    {
+        fixed (byte* data = xml)
+        {
+            return SignerCertificate(_xadesGetSignerInfo, index, data, xml.Length, out certificate);
+        }
+    }
+
+    /// <summary>
+    /// The number of signatures of an ASiC container, as the library counts them.
+    /// </summary>
+    /// <param name="asic">The container.</param>
+    /// <param name="count">The number.</param>
+    /// <returns>The error code.</returns>
+    public int AsicSignatures(byte[] asic, out int count)
+    {
+        CULong value = default;
+        int error;
+        fixed (byte* data = asic)
+        {
+            error = Code(_asicGetSignsCount(data, new CULong((nuint)asic.Length), &value));
+        }
+
+        count = error == ErrorNone ? (int)value.Value : 0;
+        return error;
+    }
+
+    /// <summary>
+    /// The certificate of the signer of one signature of an ASiC container, as the library reads it.
+    /// </summary>
+    /// <param name="asic">The container.</param>
+    /// <param name="index">Which signature, as the library counts them.</param>
+    /// <param name="certificate">The certificate (DER).</param>
+    /// <returns>The error code.</returns>
+    public int AsicSigner(byte[] asic, int index, out byte[] certificate)
+    {
+        fixed (byte* data = asic)
+        {
+            return SignerCertificate(_asicGetSignerInfo, index, data, asic.Length, out certificate);
+        }
+    }
+
+    /// <summary>
+    /// Whether one signature of an ASiC container covers every data file of it.
+    /// </summary>
+    /// <param name="asic">The container.</param>
+    /// <param name="index">Which signature, as the library counts them.</param>
+    /// <param name="covered">Whether it does.</param>
+    /// <returns>The error code.</returns>
+    public int AsicCoversAll(byte[] asic, int index, out bool covered)
+    {
+        var value = 0;
+        int error;
+        fixed (byte* data = asic)
+        {
+            error = Code(_asicIsAllContentCovered(new CULong((uint)index), data, new CULong((nuint)asic.Length), &value));
+        }
+
+        covered = error == ErrorNone && value != 0;
+        return error;
+    }
+
+    /// <summary>
+    /// Verifies one signature of an ASiC container with everything it covers (CAdES or XAdES inside; for ASiC-E the
+    /// manifest and the digests it gives of the data files) and the signer's certificate.
+    /// </summary>
+    /// <param name="asic">The container.</param>
+    /// <param name="index">Which signature, as the library counts them.</param>
+    /// <param name="signer">The issuer and serial of the signer's certificate the library verified with.</param>
+    /// <returns>The error code.</returns>
+    public int VerifyAsic(byte[] asic, int index, out (string Issuer, string Serial) signer)
+    {
+        signer = (string.Empty, string.Empty);
+        IitSignInfo info = default;
+        int error;
+        fixed (byte* data = asic)
+        {
+            error = Code(_asicVerifyData(new CULong((uint)index), data, new CULong((nuint)asic.Length), &info));
+        }
+
+        return error != ErrorNone ? error : Signer(&info, out signer);
+    }
+
+    /// <summary>
     /// Asks the OCSP server of the certificate's CA for its status now.
     /// </summary>
     /// <param name="certificate">The certificate (DER).</param>
@@ -591,6 +720,45 @@ internal sealed unsafe class IitLibrary
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         return Encoding.GetEncoding(1251);
+    }
+
+    /// <summary>
+    /// Reads the certificate of a signer of a signature (<c>EU…GetSignerInfo</c>), then frees what the library allocated.
+    /// </summary>
+    /// <param name="read">The library's function.</param>
+    /// <param name="index">Which signature.</param>
+    /// <param name="data">The signed file.</param>
+    /// <param name="length">Its length.</param>
+    /// <param name="certificate">The certificate (DER).</param>
+    /// <returns>The error code.</returns>
+    private int SignerCertificate(delegate* unmanaged<CULong, byte*, CULong, void**, byte**, CULong*, CULong> read, int index, byte* data, int length, out byte[] certificate)
+    {
+        certificate = [];
+        void* info = null;
+        byte* bytes = null;
+        CULong size = default;
+        var error = Code(read(new CULong((uint)index), data, new CULong((nuint)length), &info, &bytes, &size));
+        try
+        {
+            if (error == ErrorNone && bytes is not null)
+            {
+                certificate = new ReadOnlySpan<byte>(bytes, checked((int)size.Value)).ToArray();
+            }
+        }
+        finally
+        {
+            if (info is not null)
+            {
+                _freeCertificateInfoEx(info);
+            }
+
+            if (bytes is not null)
+            {
+                _freeMemory(bytes);
+            }
+        }
+
+        return error;
     }
 
     /// <summary>

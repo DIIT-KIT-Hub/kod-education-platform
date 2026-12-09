@@ -23,6 +23,12 @@ internal sealed record XadesOptions
     public bool Enveloping { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the signature signs the XML document it is placed in (the one file is that
+    /// document: a reference to it with the enveloped-signature transform; <see cref="XadesFixture.EnvelopedIn"/>).
+    /// </summary>
+    public bool Enveloped { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether an object's reference decodes its text (the base64 transform) instead of
     /// canonicalizing it.
     /// </summary>

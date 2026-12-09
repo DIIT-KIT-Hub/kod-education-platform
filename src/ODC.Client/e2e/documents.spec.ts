@@ -173,7 +173,7 @@ test.describe.serial("documents", () => {
         expect(statSync(path).size).toBe(smallPdf(title).length);
 
         // The signing window: the integrity step, then the key step with the signature the author chose for the route (no
-        // format to choose, only Дія's «Алгоритм підпису»); no key is available, so it is closed.
+        // format to choose, only the «Алгоритм підпису»); no key is available, so it is closed.
         await page.getByRole("button", { name: "Підписати" }).click();
         const dialog = page.getByRole("dialog", { name: "Підписання документа" });
         await expect(dialog).toBeVisible();

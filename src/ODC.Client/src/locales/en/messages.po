@@ -1304,6 +1304,10 @@ msgstr "Actions"
 msgid "Дійсний до"
 msgstr "Valid until"
 
+#: src/shared/signing/SignatureChoice.tsx
+msgid "Для XAdES підпис в одному файлі з даними (enveloped) доступний лише для одного файлу XML: підпис вкладається в сам документ."
+msgstr "For XAdES, the signature in one file with the data (enveloped) is available for a single XML file only: the signature goes inside the document itself."
+
 #: src/features/help/components/Manual.tsx
 msgid "Для всіх користувачів"
 msgstr "For all users"
@@ -1929,6 +1933,10 @@ msgstr "Questions and answers"
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Запрошення надіслано на {0}."
 msgstr "Invitation sent to {0}."
+
+#: src/features/signing/components/SigningInfo.tsx
+msgid "Зараз підписувати можна файловим ключем. Підписування апаратними ключами (Алмаз-1К, Кристал-1 та інші токени) і хмарними ключами, зокрема «Дія.Підпис», — у розробці."
+msgstr "For now you sign with a file key. Signing with hardware keys (Almaz-1K, Krystal-1 and other tokens) and cloud keys, including Diia.Signature, is in development."
 
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Застосувати"
@@ -2597,8 +2605,8 @@ msgid "Контейнер ASiC-E: документ і підписи в одно
 msgstr "An ASiC-E container: the document and the signatures in one archive with a list of its files."
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
-msgid "Контейнер ASiC-S: документ і підписи в одному архіві."
-msgstr "An ASiC-S container: the document and the signatures in one archive."
+msgid "Контейнер ASiC-S: кожен учасник створює власний архів із документом і своїм підписом, підписи не збираються в одному файлі."
+msgstr "ASiC-S container: every participant makes an archive of their own with the document and their signature; the signatures are not gathered in one file."
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Контрольна сума останньої підписаної версії не збігається з зареєстрованою: її змінено після підписання. Підписання заборонено."
@@ -4226,6 +4234,10 @@ msgid "Параметри"
 msgstr "Parameters"
 
 #: src/shared/signing/SigningWizard.tsx
+msgid "Параметри підпису задав автор маршруту: кожен учасник підписує документ окремим файлом підпису. Алгоритм підпису оберіть самі."
+msgstr "The route's author set the signature options: every participant signs the document in a signature file of their own. Choose the signature algorithm yourself."
+
+#: src/shared/signing/SigningWizard.tsx
 msgid "Параметри підпису задав автор маршруту: підписи всіх учасників збираються в одному файлі. Алгоритм підпису оберіть самі."
 msgstr "The route's author set the signature options: the signatures of all participants are gathered in one file. Choose the signature algorithm yourself."
 
@@ -5015,10 +5027,6 @@ msgstr "Sequential"
 msgid "Поставити реакцію"
 msgstr "React"
 
-#: src/features/signing/components/SigningInfo.tsx
-msgid "Поточна версія бібліотеки підтримує лише файлові ключі. Токени (Алмаз-1К, Кристал-1), хмарні ключі та «Дія.Підпис» потребують окремих компонентів надавачів — підключіть їх, коли вони знадобляться Вашій організації."
-msgstr "The current library version supports file keys only. Hardware tokens (Almaz-1K, Krystal-1), cloud keys and Diia.Signature require separate provider components — connect them when your organization needs them."
-
 #: src/app/layout/OrganizationSwitcher.tsx
 msgid "Поточна організація"
 msgstr "Current organization"
@@ -5036,17 +5044,9 @@ msgstr "The current password stops working and all sessions end. The user gets a
 msgid "Поточний файл · {0}"
 msgstr "Current file · {0}"
 
-#: src/shared/signing/KeyPanel.tsx
-msgid "потребує агента ІІТ"
-msgstr "requires the IIT agent"
-
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "потребує оновлення"
 msgstr "needs an update"
-
-#: src/shared/signing/KeyPanel.tsx
-msgid "потребує сервісу надавача"
-msgstr "requires a provider service"
 
 #: src/features/help/components/HelpNav.tsx
 msgid "Потрібен дозвіл"
@@ -6139,6 +6139,10 @@ msgstr "The card has no taxpayer ID: the server accepts only a signature made wi
 msgid "У картці немає РНОКПП: сервер приймає лише підпис ключем, у сертифікаті якого РНОКПП облікового запису. Внести його може адміністратор, що керує всіма організаціями користувача."
 msgstr "The card has no taxpayer ID: the server accepts only a signature made with a key whose certificate carries the account's taxpayer ID. It can be entered by an administrator who manages all of the user's organizations."
 
+#: src/shared/signing/KeyPanel.tsx
+msgid "у розробці"
+msgstr "in development"
+
 #: src/features/signing/components/SignedFiles.tsx
 msgid "у файлі кілька нових підписів"
 msgstr "the file holds several new signatures"
@@ -6266,6 +6270,10 @@ msgstr "All types"
 msgid "Усі учасники підписують в одному форматі: наприкінці маршруту один файл міститиме документ із підписами всіх. Алгоритм підпису кожен обирає під час підписання."
 msgstr "All participants sign in one format: at the end of the route one file will hold the document with everyone's signatures. Each signer chooses the signature algorithm when signing."
 
+#: src/features/signing/components/SigningInfo.tsx
+msgid "Усі формати кваліфікованого підпису: XAdES, PAdES (PDF), CAdES, ASIC-E (рекомендовано), ASIC-S; підпис окремо від даних або в одному файлі; алгоритм ДСТУ 4145 з ДСТУ 7564 або з ГОСТ 34.311"
+msgstr "Every format of a qualified signature: XAdES, PAdES (PDF), CAdES, ASIC-E (recommended), ASIC-S; the signature apart from the data or in one file; the algorithm DSTU 4145 with DSTU 7564 or with GOST 34.311"
+
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Усі, хто обіймає посаду в організації."
 msgstr "Everyone who holds a position in the organization."
@@ -6356,6 +6364,10 @@ msgstr "Signature file"
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Файл підпису .p7s; для будь-якого типу документа."
 msgstr "A .p7s signature file; for any type of document."
+
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Файл підпису XAdES (.xml): кожен учасник підписує документ окремо, підписи не збираються в одному файлі."
+msgstr "XAdES signature file (.xml): every participant signs the document separately; the signatures are not gathered in one file."
 
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/shared/signing/SigningWizard.tsx
@@ -6670,10 +6682,6 @@ msgstr "How electronic signatures work in ODC"
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Як рівень називається у Вашій організації: «Департамент», «Кафедра», «Відділення», «Цех»…"
 msgstr "What the level is called in your organization: “Department”, “Faculty”, “Ward”, “Workshop”…"
-
-#: src/features/signing/components/SigningInfo.tsx
-msgid "Як у Дії: XAdES, PAdES (PDF), CAdES, ASIC-E, ASIC-S; підпис окремо від даних або в одному файлі; алгоритм ДСТУ 4145 з ДСТУ 7564 або з ГОСТ 34.311"
-msgstr "As in Diia: XAdES, PAdES (PDF), CAdES, ASIC-E, ASIC-S; the signature apart from the data or in one file; the algorithm DSTU 4145 with DSTU 7564 or with GOST 34.311"
 
 #: src/app/pages/RouteError.tsx
 msgid "Якщо доступ потрібен для роботи, зверніться до керівника підрозділу або системного адміністратора."

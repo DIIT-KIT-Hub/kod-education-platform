@@ -77,6 +77,27 @@ public sealed class XadesSignatureTests : IDisposable
     }
 
     [Fact]
+    public void An_enveloped_signature_signs_the_xml_document_it_lies_in_whatever_its_declaration()
+    {
+        const string Order = "<document>\n  <title>Наказ № 1</title>\n</document>";
+        var registered = Encoding.UTF8.GetBytes("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" + Order + "\n");
+        var signed = XadesFixture.EnvelopedIn(Order, XadesFixture.Signature(_signer, [("наказ.xml", Encoding.UTF8.GetBytes(Order))], new XadesOptions { Enveloped = true }));
+
+        var result = Verifier().Verify(Evidence(signed, document: registered));
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        Assert.Equal(SignatureCheck.Server, result.Value!.Check);
+
+        // Another document, or the signed one changed inside the signature file, is not the registered document.
+        Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Evidence(signed, document: Encoding.UTF8.GetBytes(Order.Replace("№ 1", "№ 2", StringComparison.Ordinal))))));
+        var changed = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(signed).Replace("№ 1", "№ 2", StringComparison.Ordinal));
+        Assert.False(Verifier().Verify(Evidence(changed, document: registered)).IsSuccess);
+        Assert.False(Verifier().Verify(Evidence(changed, document: Encoding.UTF8.GetBytes(Order.Replace("№ 1", "№ 2", StringComparison.Ordinal)))).IsSuccess);
+
+        // A signature that is the whole document signs nothing it lies in.
+        Assert.False(Verifier().Verify(Evidence(XadesFixture.File(XadesFixture.Signature(_signer, [("наказ.xml", Encoding.UTF8.GetBytes(Order))], new XadesOptions { Enveloped = true })), document: registered)).IsSuccess);
+    }
+
+    [Fact]
     public void An_rsa_signature_and_an_escaped_file_name_are_verified_too()
     {
         using var rsa = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович"), Now.AddYears(-1), Now.AddYears(1), rsa: true);
@@ -343,6 +364,12 @@ public sealed class XadesSignatureTests : IDisposable
 
         /// <inheritdoc />
         public NationalSignatureResult VerifyTimeStamp(byte[] token, byte[] data, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
+
+        /// <inheritdoc />
+        public NationalSignatureResult VerifyAsic(byte[] container, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
+
+        /// <inheritdoc />
+        public X509Certificate2? XmlSigner(byte[] xml, int index, NationalSignaturePriority priority) => null;
 
         /// <inheritdoc />
         public NationalSignatureResult VerifyXml(byte[] xml, int index, IReadOnlyList<(string Uri, byte[] Data)> references, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
