@@ -266,6 +266,7 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
         };
         using var sender = new SmtpEmailSender(services.GetRequiredService<EmailQueue>(), services.GetRequiredService<IServiceScopeFactory>(), Options.Create(Smtp(server.Port)), _folder.Environment, clock, NullLogger<SmtpEmailSender>.Instance);
 
+        // The batch goes oldest first, though the statement that claims it returns its rows in no order.
         Assert.Equal(3, await sender.SendDueAsync(Token));
 
         Assert.Equal(["first@example.com"], server.Delivered);

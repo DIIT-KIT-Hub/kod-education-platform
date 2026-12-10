@@ -577,6 +577,9 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
             _clock.Advance(TimeSpan.FromMinutes(1));
         }
 
+        // While the last code is open another browser gets a request of its own that follows it (review R1-Q04); once it
+        // expired, the hour's limit of every spelling together answers.
+        _clock.Advance(TimeSpan.FromMinutes(11));
         Assert.Equal("too_many_codes", (await activation.StartAsync("SAM@EXAMPLE.COM", null, TestContext.Current.CancellationToken)).Error?.Code);
     }
 

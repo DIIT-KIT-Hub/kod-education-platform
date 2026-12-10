@@ -220,7 +220,19 @@ public sealed class FormerMemberAccessTests(PostgresDatabase database) : Documen
     {
         World.Db.Members.Include(static m => m.Positions).Single(m => m.Id == user.Id).SetPositions([]);
         World.Db.SaveChanges();
-        World.World.Master.Participations.Add(new Participation(user.Id, World.World.A.Id, World.Clock.Now, admitted: true));
+
+        // A route put on them since they left may already have admitted them (GuestsAdmitted after that request).
+        var participation = World.World.Master.Participations.Local.SingleOrDefault(p => p.UserId == user.Id && p.OrganizationId == World.World.A.Id)
+            ?? World.World.Master.Participations.SingleOrDefault(p => p.UserId == user.Id && p.OrganizationId == World.World.A.Id);
+        if (participation is null)
+        {
+            World.World.Master.Participations.Add(new Participation(user.Id, World.World.A.Id, World.Clock.Now, admitted: true));
+        }
+        else
+        {
+            participation.Admit();
+        }
+
         World.World.Master.SaveChanges();
     }
 

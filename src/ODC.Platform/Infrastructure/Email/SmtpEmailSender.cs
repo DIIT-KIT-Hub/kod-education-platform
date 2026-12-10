@@ -106,10 +106,12 @@ internal sealed partial class SmtpEmailSender(
         var now = time.GetUtcNow();
 
         // One statement claims the due rows for a lease (no transaction held while the mail server answers): another
-        // instance skips them, and a crash in the middle makes them due again only after the lease.
+        // instance skips them, and a crash in the middle makes them due again only after the lease. RETURNING keeps no
+        // order (the subquery's only chooses the rows), so the batch is sorted here: oldest first.
         var leased = now + Lease;
-        var due = await master.OutboxEmails.FromSql($"UPDATE email_outbox SET next_attempt_at = {leased} WHERE id IN (SELECT id FROM email_outbox WHERE failed_at IS NULL AND next_attempt_at <= {now} ORDER BY created_at, id LIMIT {BatchSize} FOR UPDATE SKIP LOCKED) RETURNING *")
+        var claimed = await master.OutboxEmails.FromSql($"UPDATE email_outbox SET next_attempt_at = {leased} WHERE id IN (SELECT id FROM email_outbox WHERE failed_at IS NULL AND next_attempt_at <= {now} ORDER BY created_at, id LIMIT {BatchSize} FOR UPDATE SKIP LOCKED) RETURNING *")
             .ToListAsync(cancellationToken);
+        var due = claimed.OrderBy(static r => r.CreatedAt).ThenBy(static r => r.Id).ToList();
         if (due.Count == 0)
         {
             return 0;
