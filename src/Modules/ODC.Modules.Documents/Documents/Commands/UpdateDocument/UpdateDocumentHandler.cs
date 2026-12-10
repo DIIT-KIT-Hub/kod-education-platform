@@ -135,7 +135,9 @@ internal sealed class UpdateDocumentHandler(
                 audit.Add(AuditActions.DocumentSubmitted, nameof(Document), document.Id.ToString(), document.RegistrationNumber);
             }
 
-            await desk.AdmitSignersAsync(signerIds, cancellationToken);
+            // Only who was newly put on the route (or whose admission stands) is let in: saving a draft that still
+            // names a person who left brings them back to nothing (review R2-Q02).
+            await desk.AdmitSignersAsync(document, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();
         });

@@ -27,7 +27,7 @@
 | `Authentication:Passwords:*` | Максимальна довжина пароля, перевірка за базою витоків |
 | `DataProtection:CertificatePath`, `DataProtection:CertificatePassword` | PFX-сертифікат для шифрування ключів Data Protection (обов'язковий у Production на будь-якій ОС; в інших середовищах на Windows без нього — DPAPI) |
 | `DataProtection:PreviousCertificates` | Попередні сертифікати (`[{ "Path": …, "Password": … }]`): ключі, зашифровані ними, лишаються читабельними під час заміни сертифіката |
-| `RateLimits:*` | Ліміти запитів: `Account` (POST до `/api/v1/auth` і `/api/v1/profile` з однієї адреси за хвилину, 20), `Api` (запити до API однієї людини за хвилину, 300), `Activation` (запити активації з адреси за 10 хв, 30), `PeopleSearch` (пошук людей інших організацій за хвилину, 60), `EuSignProxy` (запити до проксі КЕП за хвилину, 240) |
+| `RateLimits:*` | Ліміти запитів: `Account` (POST до `/api/v1/auth` і `/api/v1/profile` з однієї адреси за хвилину, 20), `Api` (запити до API однієї людини за хвилину, 300), `Activation` (запити активації з адреси за 10 хв, 30), `PeopleSearch` (пошук людей інших організацій за хвилину, 60), `EuSignProxy` (запити до проксі КЕП за хвилину, 240), `UserImports` (імпорти користувачів і їх перевірки однієї людини за годину, 20) |
 | `Security:Hsts:IncludeSubDomains`, `Security:Hsts:Preload` | HSTS для піддоменів і список preload (лише коли весь домен ваш; типово вимкнено) |
 | `AllowedHosts` | Імена хоста, на які відповідає сервер (типово `localhost`; у Production — ім'я кабінету, напр. `odc.example.gov.ua`) |
 | `ReverseProxy:KnownProxies`, `ReverseProxy:KnownNetworks` | Довірені reverse proxy (IP / CIDR) для `X-Forwarded-*` |

@@ -93,7 +93,7 @@ internal sealed class CreateDocumentHandler(
                     document.Submit(timeProvider.GetUtcNow());
                 }
 
-                await desk.AdmitSignersAsync(signerIds, cancellationToken);
+                await desk.AdmitSignersAsync(document, cancellationToken);
                 documentId = document.Id;
                 db.Documents.Add(document);
                 audit.Add(AuditActions.DocumentCreated, nameof(Document), document.Id.ToString(), $"{number} «{document.Title}»");

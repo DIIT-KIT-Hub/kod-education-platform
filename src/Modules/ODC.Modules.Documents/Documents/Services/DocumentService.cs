@@ -113,13 +113,27 @@ internal sealed class DocumentService(
 
     /// <summary>
     /// Admits the signers of other organizations (their participation and profile copies), once the document passed its
-    /// rules and right before it is saved. Nobody admits themselves.
+    /// rules and right before it is saved. Nobody admits themselves. Only signers whose admission to this route stands
+    /// are admitted (again: a lost admission is repaired by the next save): a person who left the organization after
+    /// the author put them on the route stays out (<see cref="DocumentSigner.AdmittedAt"/> not after
+    /// <c>Member.LeftAt</c>, as <see cref="RouteParticipation"/> counts it), so saving a draft that still lists them
+    /// lets nobody back in; only taking them off and putting them on again does (review R2-Q02).
     /// </summary>
-    /// <param name="signerIds">The signers.</param>
+    /// <param name="document">The document with its route set.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    public Task AdmitSignersAsync(IReadOnlyCollection<Guid> signerIds, CancellationToken cancellationToken)
-        => participants.AdmitAsync([.. signerIds.Where(id => id != currentUser.Id)], Permissions.Documents.Sign, cancellationToken);
+    public async Task AdmitSignersAsync(Document document, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var signers = document.Signers.Where(s => s.UserId != currentUser.Id).ToList();
+        var ids = signers.Select(static s => s.UserId).ToList();
+        var left = await db.Members.AsNoTracking()
+            .Where(m => ids.Contains(m.Id) && m.LeftAt != null)
+            .Select(static m => new { m.Id, m.LeftAt })
+            .ToDictionaryAsync(static m => m.Id, static m => m.LeftAt!.Value, cancellationToken);
+        var standing = signers.Where(s => !left.TryGetValue(s.UserId, out var departure) || departure < s.AdmittedAt).Select(static s => s.UserId).ToList();
+        await participants.AdmitAsync(standing, Permissions.Documents.Sign, cancellationToken);
+    }
 
     /// <summary>
     /// Returns the units the current user may register documents in, in tree order: authors file documents under their

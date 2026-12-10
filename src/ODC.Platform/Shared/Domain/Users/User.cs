@@ -23,9 +23,16 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     public const int EmailMaxLength = 256;
 
     /// <summary>
-    /// The unique index of the taxpayer numbers: the number a certificate carries ties a signature to one account only.
+    /// The index of the taxpayer numbers (not unique: an administrator who cannot see another organization's accounts
+    /// learns nothing of the numbers typed there, so two accounts may hold the same number until one proves it).
     /// </summary>
     public const string TaxNumberIndex = "ix_users_tax_number";
+
+    /// <summary>
+    /// The unique index of the confirmed taxpayer numbers (<see cref="TaxNumberConfirmedAt"/>): the number a certificate
+    /// carries ties a signature to one account only, the first one whose owner signed with it (review R2-Q01).
+    /// </summary>
+    public const string ConfirmedTaxNumberIndex = "ix_users_confirmed_tax_number";
 
     /// <summary>
     /// Initializes a new instance of the <see cref="User"/> class.
@@ -132,11 +139,19 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     /// <summary>
     /// Gets the registration number of the taxpayer's account card (РНОКПП), entered by an administrator: a signature is
     /// accepted only with a certificate that carries the same number (<see cref="Users.TaxNumber"/>), so without it the
-    /// person cannot sign. Unique among the accounts (<see cref="TaxNumberIndex"/>). Personal data, so the audit records
-    /// only that it changed.
+    /// person cannot sign. Unique among the confirmed numbers (<see cref="ConfirmedTaxNumberIndex"/>); an administrator
+    /// is refused a number only when another account they may see holds it. Personal data, so the audit records only
+    /// that it changed.
     /// </summary>
     [AuditMask]
     public string? TaxNumber { get; private set; }
+
+    /// <summary>
+    /// Gets when the owner first signed with a certificate carrying <see cref="TaxNumber"/>: the key's holder proved the
+    /// number is theirs, and from then on no other account signs under it (<see cref="ConfirmedTaxNumberIndex"/>).
+    /// Written by the signing slices in one atomic statement; a new number starts unconfirmed.
+    /// </summary>
+    public DateTimeOffset? TaxNumberConfirmedAt { get; private set; }
 
     /// <inheritdoc />
     public DateTimeOffset CreatedAt { get; set; }
@@ -160,10 +175,19 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     }
 
     /// <summary>
-    /// Sets the registration number of the taxpayer's account card (РНОКПП); an empty value removes it.
+    /// Sets the registration number of the taxpayer's account card (РНОКПП); an empty value removes it. Another number
+    /// than the stored one is unconfirmed until its owner signs with it (<see cref="TaxNumberConfirmedAt"/>).
     /// </summary>
     /// <param name="taxNumber">The number: ten digits.</param>
-    public void SetTaxNumber(string? taxNumber) => TaxNumber = Users.TaxNumber.Normalize(taxNumber);
+    public void SetTaxNumber(string? taxNumber)
+    {
+        var normalized = Users.TaxNumber.Normalize(taxNumber);
+        if (!string.Equals(normalized, TaxNumber, StringComparison.Ordinal))
+        {
+            TaxNumber = normalized;
+            TaxNumberConfirmedAt = null;
+        }
+    }
 
     /// <summary>
     /// Activates or blocks the account.

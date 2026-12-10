@@ -53,7 +53,8 @@ public sealed class ChatMember
     public ChatMemberRole Role { get; private set; }
 
     /// <summary>
-    /// Gets the moment of joining.
+    /// Gets the moment of joining: the last one, when a one-to-one chat let the person back in (<see cref="Return"/>).
+    /// A departure announced late leaves alone what the person joined after it (review R2-Q04).
     /// </summary>
     public DateTimeOffset JoinedAt { get; private set; }
 
@@ -109,9 +110,15 @@ public sealed class ChatMember
     public void Leave(DateTimeOffset moment) => LeftAt ??= moment;
 
     /// <summary>
-    /// Brings the person back into the chat (a member of the organization opened the conversation again).
+    /// Brings the person back into the chat (a member of the organization opened the conversation again): they join it
+    /// anew at that moment.
     /// </summary>
-    public void Return() => LeftAt = null;
+    /// <param name="moment">When they were let back in.</param>
+    public void Return(DateTimeOffset moment)
+    {
+        LeftAt = null;
+        JoinedAt = moment;
+    }
 
     /// <summary>
     /// Makes the member the owner of the chat.

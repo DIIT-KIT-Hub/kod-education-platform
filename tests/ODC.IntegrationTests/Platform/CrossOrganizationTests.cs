@@ -171,6 +171,28 @@ public sealed class CrossOrganizationTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task A_guest_finds_only_the_people_of_their_chats_or_one_person_by_the_whole_address()
+    {
+        // Review R7-N02 (and R2-T03): a guest admitted for one chat must not walk the organization's directory through
+        // the people picker; they find the people of their chats by any part, anyone else only by the whole address.
+        using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        using var fundEmployee = await app.Accounts.SignInAsync(Demo.FundEmployee);
+        await engineer.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(fundEmployee.Context!.User!.Id));
+        var engineerId = engineer.Context!.User!.Id;
+
+        // A member of the organization finds its head of finance by a part of the address.
+        var headOfFinance = Assert.Single(await engineer.GetAsync<List<UserLookupItemDto>>("/api/v1/chats/people?term=head.fin"), p => p.Id != engineerId).Id;
+
+        var byPart = await fundEmployee.GetAsync<List<UserLookupItemDto>>("/o/ORG/api/v1/chats/people?term=odc");
+        Assert.Contains(byPart, p => p.Id == engineerId);
+        Assert.DoesNotContain(byPart, p => p.Id == headOfFinance);
+        Assert.Empty(await fundEmployee.GetAsync<List<UserLookupItemDto>>("/o/ORG/api/v1/chats/people?term=head.fin"));
+
+        var whole = await fundEmployee.GetAsync<List<UserLookupItemDto>>($"/o/ORG/api/v1/chats/people?term={Uri.EscapeDataString(Demo.HeadOfFinance)}");
+        Assert.Equal([headOfFinance], whole.Select(static p => p.Id));
+    }
+
+    [Fact]
     public async Task A_news_image_is_seen_only_by_its_uploader_until_an_article_shows_it()
     {
         using var press = await app.Accounts.SignInAsync(Demo.Press);

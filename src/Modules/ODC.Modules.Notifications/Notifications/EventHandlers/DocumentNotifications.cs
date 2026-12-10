@@ -31,6 +31,9 @@ internal sealed class DocumentNotifications(IDocumentFacts facts, INotifier noti
 
         var subject = $"{document.RegistrationNumber} · {document.Title}";
         var link = $"/documents/{document.Id}";
+
+        // Nobody is told of a document they no longer see (a former member, review R2-T02): the facts leave them out.
+        IReadOnlyList<Guid> author = document.AuthorSeesIt ? [document.AuthorId] : [];
         switch (document.Stage)
         {
             case DocumentSigningStage.InSigning:
@@ -39,11 +42,11 @@ internal sealed class DocumentNotifications(IDocumentFacts facts, INotifier noti
                 break;
             case DocumentSigningStage.Signed:
                 var signed = new NotificationDraft(NotificationKind.DocumentSigned, domainEvent.ActorId, document.Id, subject, null, link) { OnceSince = document.CompletedAt };
-                await notifier.NotifyAsync(signed, [document.AuthorId], cancellationToken);
+                await notifier.NotifyAsync(signed, author, cancellationToken);
                 break;
             case DocumentSigningStage.Rejected:
                 var rejected = new NotificationDraft(NotificationKind.DocumentRejected, domainEvent.ActorId, document.Id, subject, document.RejectionComment, link) { OnceSince = document.CompletedAt };
-                await notifier.NotifyAsync(rejected, [document.AuthorId], cancellationToken);
+                await notifier.NotifyAsync(rejected, author, cancellationToken);
                 break;
         }
     }

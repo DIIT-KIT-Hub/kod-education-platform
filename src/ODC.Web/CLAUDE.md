@@ -182,7 +182,8 @@ internal sealed class RenameChatEndpoint : IEndpoint              // RenameChatE
 - Rate limits: the general ones in `AddRateLimiting()` (host) with the numbers from `RateLimits:*`
   (`RateLimitOptions`, platform): POSTs to `/api/v1/auth` and `/api/v1/profile` share a per-IP window, `people-search`
   limits the pickers per person; a module adds the named policies of its own endpoints in `AddServices`
-  (`activation` — Identity, `eusign-proxy` — Documents) and applies them with `RequireRateLimiting`.
+  (`activation` — Identity, `eusign-proxy` — Documents, `user-imports` — People: imports and trial imports per person,
+  `RateLimits:UserImports`) and applies them with `RequireRateLimiting`.
 - Settings: a new options class gets `AddOptions<T>().ValidateDataAnnotations().ValidateOnStart()` where it is
   registered — the platform's and the host's in `Hosting/SettingsValidation`, a module's in its `AddServices`
   (`ActivationOptions`, `SigningOptions`) — and an `IValidateOptions<T>` when a value is unsafe outside Development;

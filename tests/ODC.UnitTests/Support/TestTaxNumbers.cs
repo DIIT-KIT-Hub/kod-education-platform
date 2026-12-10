@@ -2,7 +2,7 @@ namespace ODC.UnitTests.Support;
 
 /// <summary>
 /// Made-up taxpayer numbers (РНОКПП) with a valid check digit, a new one for every test person: nobody signs without a
-/// number, and an account's number is unique (<c>ix_users_tax_number</c>). They start with 4, so they never meet the
+/// number, and an account's number is unique (bound by its first signature: <c>ix_users_confirmed_tax_number</c>). They start with 4, so they never meet the
 /// numbers tests write themselves (1234567899 of <see cref="TestAuthority.Person"/>, 3000…).
 /// </summary>
 internal static class TestTaxNumbers

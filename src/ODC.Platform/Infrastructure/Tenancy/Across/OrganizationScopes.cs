@@ -22,9 +22,17 @@ namespace ODC.Platform.Infrastructure.Tenancy.Across;
 public sealed partial class OrganizationScopes(IServiceScopeFactory scopes, OrganizationSchema schema, ILogger<OrganizationScopes> logger)
 {
     /// <summary>
+    /// Whether the work under way (this asynchronous flow and what it starts) is the server's own: set by
+    /// <see cref="RunAsServerAsync"/>, so the scopes its work opens in other organizations act as the system too, never
+    /// as the person of the request it was started from (review R4-Q05).
+    /// </summary>
+    private static readonly AsyncLocal<bool> ServerWork = new();
+
+    /// <summary>
     /// Runs the server's own work in a scope of its own as the system, even inside a request (the reactions to the
     /// request's events: their unit of work and their audit are theirs, not the person's): the organization entered
-    /// with <see cref="OrganizationAccess.System"/>, or none for the master database's work.
+    /// with <see cref="OrganizationAccess.System"/>, or none for the master database's work. Every scope the work opens
+    /// in turn (<see cref="RunAsync{T}"/>, the work across organizations) acts as the system as well.
     /// </summary>
     /// <param name="scopes">Creates the scope.</param>
     /// <param name="organization">The organization, or <see langword="null"/> for the master database's work.</param>
@@ -34,24 +42,19 @@ public sealed partial class OrganizationScopes(IServiceScopeFactory scopes, Orga
     {
         ArgumentNullException.ThrowIfNull(scopes);
         ArgumentNullException.ThrowIfNull(work);
+
+        // An async method restores its caller's flow when it returns: only this work and what it starts are marked.
+        ServerWork.Value = true;
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        if (services.GetService<ICurrentUser>() is CurrentUser current)
-        {
-            // Nobody signed in, whatever request the work was started from.
-            current.Use(new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity()));
-        }
-
-        if (organization is not null)
-        {
-            services.GetRequiredService<OrganizationContext>().Enter(organization, OrganizationAccess.System);
-        }
-
+        ActAsSystem(services, organization);
         await work(services);
     }
 
     /// <summary>
-    /// Runs work in an organization.
+    /// Runs work in an organization: as the person of the request (with their access and permissions there), or as the
+    /// system for the server's own work — outside a request, or inside <see cref="RunAsServerAsync"/> even when a
+    /// request started it.
     /// </summary>
     /// <typeparam name="T">The result type.</typeparam>
     /// <param name="organization">The organization.</param>
@@ -64,7 +67,11 @@ public sealed partial class OrganizationScopes(IServiceScopeFactory scopes, Orga
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var request = services.GetService<IHttpContextAccessor>()?.HttpContext;
-        if (request?.Items[OrganizationMiddleware.TokenPermissionsItem] is IReadOnlySet<string> token
+        if (ServerWork.Value)
+        {
+            ActAsSystem(services, organization);
+        }
+        else if (request?.Items[OrganizationMiddleware.TokenPermissionsItem] is IReadOnlySet<string> token
             && request.User.UserId is { } userId
             && services.GetRequiredService<ICurrentUser>() is CurrentUser current)
         {
@@ -124,6 +131,25 @@ public sealed partial class OrganizationScopes(IServiceScopeFactory scopes, Orga
             await work(services);
             return true;
         });
+    }
+
+    /// <summary>
+    /// Makes a scope the server's own: nobody signed in, whatever request the work was started from, and the
+    /// organization (if any) entered with <see cref="OrganizationAccess.System"/>.
+    /// </summary>
+    /// <param name="services">The scope's services.</param>
+    /// <param name="organization">The organization, or <see langword="null"/> for the master database's work.</param>
+    private static void ActAsSystem(IServiceProvider services, Organization? organization)
+    {
+        if (services.GetService<ICurrentUser>() is CurrentUser current)
+        {
+            current.Use(new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity()));
+        }
+
+        if (organization is not null)
+        {
+            services.GetRequiredService<OrganizationContext>().Enter(organization, OrganizationAccess.System);
+        }
     }
 
     /// <summary>
