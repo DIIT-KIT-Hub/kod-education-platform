@@ -103,7 +103,7 @@ public sealed class AdministrationAccountTests
         /// <summary>
         /// The connection of the configured account to the server's <c>postgres</c> database.
         /// </summary>
-        private readonly NpgsqlConnection _connection = new(new NpgsqlConnectionStringBuilder(configured) { Database = "postgres", Pooling = false }.ConnectionString);
+        private readonly NpgsqlConnection _connection = new(new NpgsqlConnectionStringBuilder(configured) { Database = "postgres", Pooling = false, Timeout = 60 }.ConnectionString);
 
         /// <summary>
         /// The names given so far (a run of the same test must not meet its own leftovers).
@@ -152,14 +152,15 @@ public sealed class AdministrationAccountTests
                 organization.BeginCreation(_secrets.ProtectPassword(id, "owner-" + _suffix + "-Aa1"), _secrets.ProtectPassword(id, "app-" + _suffix + "-Aa1"), _secrets.ProtectFileKey(OrganizationSecrets.OwnerOf(id), new byte[32]));
             }
 
-            var administration = new NpgsqlConnectionStringBuilder(configured) { Database = "postgres" };
+            // Timeout: while the whole suite runs, the server starts its connections slowly (a process each on Windows).
+            var administration = new NpgsqlConnectionStringBuilder(configured) { Database = "postgres", Timeout = 60 };
             if (account is not null)
             {
                 administration.Username = account;
                 administration.Password = AccountPassword;
             }
 
-            var master = new NpgsqlConnectionStringBuilder(configured) { Database = "odc_t_master" }.ConnectionString;
+            var master = new NpgsqlConnectionStringBuilder(configured) { Database = "odc_t_master", Timeout = 60 }.ConnectionString;
             var databases = new OrganizationDatabases(master, _secrets, Options.Create(new OrganizationOptions()), administration.ConnectionString);
             return (organization, new OrganizationDatabaseAdmin(databases, _secrets));
         }

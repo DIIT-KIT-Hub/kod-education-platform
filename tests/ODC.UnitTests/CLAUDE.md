@@ -52,7 +52,12 @@ their kind; in the test projects a namespace follows the folders and a folder ho
   remove them, drop the `odc_tests_*` databases.
 - The server comes from `ODC_TEST_DATABASE` (a connection string, for CI) or the user secrets of ODC.Web
   (`ConnectionStrings:Database`); only the database names are replaced, so the developer's data is never touched.
-  Without either the tests are skipped. `synchronous_commit=off` keeps them fast (~2 s per test).
+  Without either the tests are skipped. `synchronous_commit=off` keeps them fast (~2 s per test). Each slot's pool
+  holds at most 25 connections and waits up to 60 s for one: classes run one per processor and a test races up to 80
+  requests, and the whole run must stay under the server's `max_connections` (100 by default; on Windows the server
+  starts a process per connection, so opening many at once is slow).
+- `SignatureSampleTests` asks the provider's OCSP server again (for up to two minutes) when a B-B/B-T signature's
+  certificate status did not come (`certificate_status_unknown`): those samples carry no status, so the check is online.
 - A slice test: `database.Reset()` and `new TwoOrganizations(database.MasterOptions, database.OrganizationOptions)` in
   the constructor. EF Core InMemory is left only where no query is under test: the Data Protection key ring of
   `FileStorageTests` and the organizations' databases of the work across organizations in `ResilienceTests` (one per

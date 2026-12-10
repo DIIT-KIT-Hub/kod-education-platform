@@ -126,8 +126,13 @@ public sealed class PostgresServer : IAsyncDisposable
         private Lease(string configured, string name, NpgsqlConnection lockSession)
         {
             _lock = lockSession;
-            MasterConnectionString = new NpgsqlConnectionStringBuilder(configured) { Database = name, Options = "-c synchronous_commit=off" }.ConnectionString;
-            OrganizationConnectionString = new NpgsqlConnectionStringBuilder(configured) { Database = name + "_org", Options = "-c synchronous_commit=off" }.ConnectionString;
+
+            // Classes run in parallel (one per processor) and a test may race dozens of requests (sign-in guards: 80): each
+            // database's pool is capped, so the whole run stays under the server's max_connections (100 by default) and a
+            // request waits for a free connection instead; on Windows the server starts a process per connection, one
+            // after another, so opening one may take longer than the default 15 s.
+            MasterConnectionString = new NpgsqlConnectionStringBuilder(configured) { Database = name, Options = "-c synchronous_commit=off", Timeout = 60, MaxPoolSize = 25 }.ConnectionString;
+            OrganizationConnectionString = new NpgsqlConnectionStringBuilder(configured) { Database = name + "_org", Options = "-c synchronous_commit=off", Timeout = 60, MaxPoolSize = 25 }.ConnectionString;
             MasterOptions = new DbContextOptionsBuilder<MasterDbContext>().UseNpgsql(MasterConnectionString).UseSnakeCaseNamingConvention().Options;
             OrganizationOptions = new DbContextOptionsBuilder<OrganizationDbContext>().UseNpgsql(OrganizationConnectionString).UseSnakeCaseNamingConvention().Options;
             using var master = new MasterDbContext(MasterOptions);
