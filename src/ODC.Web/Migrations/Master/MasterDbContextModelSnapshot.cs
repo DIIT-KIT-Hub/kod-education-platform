@@ -16,13 +16,13 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208230143_InitialCreate";
+    public override string LastMigrationId => "20261210130550_ConfirmTaxNumbersBySignature";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "citext");
@@ -1257,6 +1257,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(10)")
                     .HasColumnName("tax_number");
 
+                b.Property<DateTimeOffset?>("TaxNumberConfirmedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("tax_number_confirmed_at");
+
                 b.Property<bool>("TwoFactorEnabled")
                     .HasColumnType("boolean")
                     .HasColumnName("two_factor_enabled");
@@ -1283,12 +1287,16 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("PhotoId")
                     .HasDatabaseName("ix_users_photo_id");
 
-                b.HasIndex("TaxNumber")
-                    .IsUnique()
-                    .HasDatabaseName("ix_users_tax_number");
-
                 b.HasIndex("LastName", "FirstName")
                     .HasDatabaseName("ix_users_last_name_first_name");
+
+                b.HasIndex(new[] { "TaxNumber" }, "ix_users_confirmed_tax_number")
+                    .IsUnique()
+                    .HasDatabaseName("ix_users_confirmed_tax_number")
+                    .HasFilter("tax_number_confirmed_at IS NOT NULL");
+
+                b.HasIndex(new[] { "TaxNumber" }, "ix_users_tax_number")
+                    .HasDatabaseName("ix_users_tax_number");
 
                 b.ToTable("users");
             });
