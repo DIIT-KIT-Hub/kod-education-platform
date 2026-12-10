@@ -77,6 +77,8 @@
   "Не вдалося прочитати структуру PDF: таблиця перехресних посилань не відповідає його об'єктам.": "The structure of the PDF could not be read: its cross-reference table does not match its objects.",
   "PDF надто складний для перевірки на сервері: вкладеність, кількість об'єктів, обсяг стиснених даних або час перевірки перевищують межі.": "The PDF is too complex for the server to check: its nesting, number of objects, amount of compressed data or checking time exceed the limits.",
   "Сервер зараз перевіряє багато PDF. Спробуйте ще раз за хвилину.": "The server is checking many PDFs right now. Try again in a minute.",
+  "Підпис XML надто складний для перевірки на сервері: розмір, кількість елементів, вкладеність, кількість посилань або час перевірки перевищують межі.": "The XML signature is too complex for the server to check: its size, number of elements, nesting, number of references or checking time exceed the limits.",
+  "Сервер зараз перевіряє багато підписів. Спробуйте ще раз за хвилину.": "The server is checking many signatures right now. Try again in a minute.",
   "Позначка часу документа пошкоджена або не відповідає файлу.": "The document time-stamp is damaged or does not match the file.",
   "Позначку часу документа видав не довірений надавач позначок часу.": "The document time-stamp was not issued by a trusted time-stamping authority.",
   "Підпис зроблено для іншого документа: підпишіть поточну версію документа.": "The signature was made for another document: sign the current version of the document.",

@@ -30,7 +30,7 @@ public sealed class DocumentsModule : IModule
 
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
-        [],
+        [typeof(TrustApproval)],
         [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation)],
         static builder =>
         {
@@ -41,6 +41,7 @@ public sealed class DocumentsModule : IModule
             builder.Properties<SignatureFormat>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<SignaturePackaging>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<KeyMediaType>().HaveConversion<string>().HaveMaxLength(32);
+            builder.Properties<TrustApprovalKind>().HaveConversion<string>().HaveMaxLength(32);
         });
 
     /// <inheritdoc />
@@ -60,6 +61,7 @@ public sealed class DocumentsModule : IModule
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1) }));
         });
         services.AddSingleton(static _ => new PdfInspection(PdfLimits.Default));
+        services.AddSingleton(static _ => new XadesInspection(XadesLimits.Default));
         services.AddSingleton<ISignatureVerifier, DocumentSignatureVerifier>();
 
         // The files the signing tool keeps: saves under way per person, the server's lane, the quotas, their life.
@@ -95,6 +97,7 @@ public sealed class DocumentsModule : IModule
         services.AddSingleton<ICertificateTrust, QualifiedCertificateTrust>();
         services.AddSingleton<IitSignatureVerifier>();
         services.AddSingleton<INationalSignatures>(static provider => provider.GetRequiredService<IitSignatureVerifier>());
+        services.AddSingleton<TrustDecisions>();
         services.AddSingleton<ITrustListApproval, TrustListApproval>();
         services.AddHostedService<TrustListRefreshService>();
         services.AddSingleton<ISigningLibraryIntegrity, SigningLibraryIntegrity>();

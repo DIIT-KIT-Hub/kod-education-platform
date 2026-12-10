@@ -43,6 +43,11 @@ public sealed class XadesSignatureTests : IDisposable
     private readonly PdfInspection _pdf = new(PdfLimits.Default);
 
     /// <summary>
+    /// The XML checks within their limits.
+    /// </summary>
+    private readonly XadesInspection _xml = new(XadesLimits.Default);
+
+    /// <summary>
     /// The signer's qualified ECDSA certificate from the trusted authority.
     /// </summary>
     private readonly X509Certificate2 _signer;
@@ -61,6 +66,7 @@ public sealed class XadesSignatureTests : IDisposable
         _signer.Dispose();
         _authority.Dispose();
         _pdf.Dispose();
+        _xml.Dispose();
     }
 
     [Fact]
@@ -285,6 +291,87 @@ public sealed class XadesSignatureTests : IDisposable
         var two = Asic([.. data, ("META-INF/signatures001.xml", XadesFixture.SignaturesFile(earlier, mine, twice))]);
         Assert.Equal("signature_signers", Code(Verifier().Verify(Evidence(two, SignatureFormat.AsicE, previous))));
         Assert.Equal("signature_signers", Code(Verifier().Verify(Evidence(previous, SignatureFormat.AsicE, previous))));
+
+        // The earlier signature kept with its value but changed outside it (review H2: what it carries unsigned).
+        var touched = earlier.Replace("</ds:Signature>", "<ds:Object>додано</ds:Object></ds:Signature>", StringComparison.Ordinal);
+        var changed = Asic([.. data, ("META-INF/signatures001.xml", XadesFixture.SignaturesFile(touched, mine))]);
+        Assert.Equal("signature_chain", Code(Verifier().Verify(Evidence(changed, SignatureFormat.AsicE, previous))));
+    }
+
+    [Fact]
+    public void Xml_beyond_its_limits_is_refused_as_too_complex()
+    {
+        // Review R3-Q03. The signature itself and with a thousand harmless elements in an object of its own is verified.
+        var signature = XadesFixture.Signature(_signer, [("наказ.txt", Document)]);
+        var padded = signature.Replace("</ds:Signature>", $"<ds:Object>{string.Concat(Enumerable.Repeat("<a/>", 1000))}</ds:Object></ds:Signature>", StringComparison.Ordinal);
+        Assert.True(Verifier().Verify(Evidence(XadesFixture.File(padded))).IsSuccess);
+
+        // Nesting deeper than the canonicalization may recurse into, more references or objects than a signature has.
+        var deep = signature.Replace("</ds:Signature>", $"<ds:Object>{string.Concat(Enumerable.Repeat("<a>", 100))}{string.Concat(Enumerable.Repeat("</a>", 100))}</ds:Object></ds:Signature>", StringComparison.Ordinal);
+        var references = signature.Replace(
+            "</ds:SignedInfo>",
+            string.Concat(Enumerable.Range(0, 300).Select(static i => $"<ds:Reference URI=\"#r{i}\"><ds:DigestMethod Algorithm=\"{XadesFixture.Sha256}\"/><ds:DigestValue>AA==</ds:DigestValue></ds:Reference>")) + "</ds:SignedInfo>",
+            StringComparison.Ordinal);
+        var objects = signature.Replace("</ds:Signature>", string.Concat(Enumerable.Repeat("<ds:Object/>", 300)) + "</ds:Signature>", StringComparison.Ordinal);
+        foreach (var file in new[] { deep, references, objects })
+        {
+            AssertTooComplex(Verifier().Verify(Evidence(XadesFixture.File(file))));
+        }
+
+        // The file signing tool's several files, the signatures file of an ASiC container.
+        AssertTooComplex(Verifier().Verify(Several(XadesFixture.File(references), ("наказ.txt", Document))));
+        var container = Asic(("mimetype", Encoding.ASCII.GetBytes("application/vnd.etsi.asic-s+zip")), ("наказ.txt", Document), ("META-INF/signatures.xml", XadesFixture.SignaturesFile(deep)));
+        AssertTooComplex(Verifier().Verify(Evidence(container, SignatureFormat.AsicS)));
+
+        // More characters than the signed files and the overhead allow, more nodes than a check reads, a check that
+        // outlives its deadline.
+        XadesLimits[] limits =
+        [
+            XadesLimits.Default with { MaxOverheadCharacters = 1024 },
+            XadesLimits.Default with { MaxNodes = 500 },
+            XadesLimits.Default with { Deadline = TimeSpan.Zero },
+        ];
+        foreach (var limit in limits)
+        {
+            using var inspection = new XadesInspection(limit);
+            AssertTooComplex(new DocumentSignatureVerifier(_authority.Trust, new NoNationalLibrary(), _pdf, inspection).Verify(Evidence(XadesFixture.File(padded))));
+        }
+    }
+
+    [Fact]
+    public void A_reference_resolves_through_one_index_of_the_identifiers()
+    {
+        // Many elements with identifiers of their own leave the signature's references as they are; one more element
+        // with the identifier of the signed properties still makes the reference name nothing (signature wrapping).
+        var signature = XadesFixture.Signature(_signer, [("наказ.txt", Document)]);
+        var many = signature.Replace("</ds:Signature>", $"<ds:Object>{string.Concat(Enumerable.Range(0, 20_000).Select(static i => $"<a Id=\"x{i}\"/>"))}</ds:Object></ds:Signature>", StringComparison.Ordinal);
+        Assert.True(Verifier().Verify(Evidence(XadesFixture.File(many))).IsSuccess);
+
+        var wrapped = many.Replace("<a Id=\"x0\"/>", "<a Id=\"SP-S1\"/>", StringComparison.Ordinal);
+        Assert.Equal("signature_invalid", Code(Verifier().Verify(Evidence(XadesFixture.File(wrapped)))));
+    }
+
+    [Fact]
+    public void A_server_busy_with_other_xml_asks_to_try_again()
+    {
+        var gate = new SemaphoreSlim(1, 1);
+        using var inspection = new XadesInspection(XadesLimits.Default with { QueueWait = TimeSpan.Zero }, gate);
+        gate.Wait(TestContext.Current.CancellationToken);
+
+        var busy = new DocumentSignatureVerifier(_authority.Trust, new NoNationalLibrary(), _pdf, inspection).Verify(Evidence(Xml(_signer)));
+
+        Assert.Equal(DocumentSignatureVerifier.BusyCode, Code(busy));
+        Assert.Equal(ErrorType.Unavailable, busy.Error!.Type);
+    }
+
+    /// <summary>
+    /// Asserts that the server refused XML as too complex to check.
+    /// </summary>
+    /// <param name="result">The result.</param>
+    private static void AssertTooComplex(Result<VerifiedSignature> result)
+    {
+        Assert.Equal("signature_unreadable", Code(result));
+        Assert.Contains("надто складний", result.Error!.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -352,7 +439,7 @@ public sealed class XadesSignatureTests : IDisposable
     /// The verifier with the test authority as the trust list and no library for the national algorithms.
     /// </summary>
     /// <returns>The verifier.</returns>
-    private DocumentSignatureVerifier Verifier() => new(_authority.Trust, new NoNationalLibrary(), _pdf);
+    private DocumentSignatureVerifier Verifier() => new(_authority.Trust, new NoNationalLibrary(), _pdf, _xml);
 
     /// <summary>
     /// A server without the IIT library.

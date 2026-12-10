@@ -1,6 +1,4 @@
-using System.Collections.Frozen;
-using System.Globalization;
-using System.Security.Cryptography.X509Certificates;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Signing.Options;
@@ -11,9 +9,10 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// Holds the current trust list. On first use it loads the last downloaded copy (<see cref="TrustListOptions.CacheFolder"/>)
 /// or, when there is none yet, the copy bundled with the application (<c>wwwroot/lib/eusign/data</c>);
 /// <see cref="TrustListRefreshService"/> replaces it with fresh files from the official source, unless they bring a CA
-/// certificate nobody trusted before: such a list is held in <c>pending/</c> until the operator approves it
-/// (<see cref="ApproveAsync"/>, the operator command <c>trust-list</c>), and the approved fingerprints are kept in
-/// <c>approved-certificates.txt</c> (review R3-N01).
+/// certificate or a provider's server nobody trusted before (<see cref="TrustDecisions"/>): such a list is held in
+/// <c>pending/</c> until the operator approves it (<see cref="TrustListApproval"/>, the operator command
+/// <c>trust-list</c>; reviews R3-N01, R3-T06). The approvals themselves live in the master database, so every server
+/// takes an approved list; the held copy is this server's own.
 /// </summary>
 /// <param name="environment">The host environment.</param>
 /// <param name="options">The signing options.</param>
@@ -39,20 +38,14 @@ internal sealed partial class TrustListStore(
     private const string PendingFolderName = "pending";
 
     /// <summary>
-    /// The file (in the cache folder) of the certificates the operator approved: a SHA-256 fingerprint per line, lines
-    /// starting with <c>#</c> say when and what.
-    /// </summary>
-    private const string ApprovedFile = "approved-certificates.txt";
-
-    /// <summary>
     /// Serializes the first load and the replacements.
     /// </summary>
     private readonly Lock _gate = new();
 
     /// <summary>
-    /// The fingerprints of the copy shipped with the application (read once).
+    /// The copy shipped with the application (read once).
     /// </summary>
-    private readonly Lazy<FrozenSet<string>> _bundled = new(() => Bundled(environment, logger));
+    private readonly Lazy<TrustList?> _bundled = new(() => TryLoad(BundledFolder(environment), logger, out var list) ? list : null);
 
     /// <summary>
     /// The current snapshot.
@@ -101,6 +94,11 @@ internal sealed partial class TrustListStore(
     }
 
     /// <summary>
+    /// Gets the copy shipped with the application (trusted as it is: it came with the release), if it is valid.
+    /// </summary>
+    public TrustList? Bundled => _bundled.Value;
+
+    /// <summary>
     /// Gets the folder with the last downloaded copy.
     /// </summary>
     private string CacheFolder => Path.GetFullPath(options.Value.TrustList.CacheFolder, environment.ContentRootPath);
@@ -111,29 +109,26 @@ internal sealed partial class TrustListStore(
     private string PendingFolder => Path.Combine(CacheFolder, PendingFolderName);
 
     /// <summary>
-    /// The tag of a list the operator names to approve it: the SHA-256 of its certificate bundle.
+    /// The tag of a list the operator names to approve it: the SHA-256 of the SHA-256 digests of both its files (the
+    /// certificate bundle and the provider list), so a list whose servers changed since the review is another list.
     /// </summary>
     /// <param name="list">The list.</param>
     /// <returns>The lower-case hex tag.</returns>
     public static string TagOf(TrustList list)
     {
         ArgumentNullException.ThrowIfNull(list);
-        return list.CertificatesETag.Trim('"');
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(list.CertificatesETag.Trim('"') + list.ProvidersETag.Trim('"'))));
     }
 
     /// <summary>
-    /// The certificates of a downloaded list nobody trusted before: neither in the copy shipped with the application,
-    /// nor in the current list, nor approved by the operator (review R3-N01). A list that brings any is held.
+    /// The SHA-256 of a list's provider file (lower-case hex), as an approval records it.
     /// </summary>
-    /// <param name="list">The downloaded list.</param>
-    /// <returns>Their fingerprints (empty: the list may become current).</returns>
-    public IReadOnlySet<string> Unknown(TrustList list)
+    /// <param name="list">The list.</param>
+    /// <returns>The digest.</returns>
+    public static string ProvidersDigestOf(TrustList list)
     {
         ArgumentNullException.ThrowIfNull(list);
-        var known = new HashSet<string>(Current.Fingerprints, StringComparer.Ordinal);
-        known.UnionWith(_bundled.Value);
-        known.UnionWith(ReadApproved());
-        return list.Fingerprints.Where(fingerprint => !known.Contains(fingerprint)).ToHashSet(StringComparer.Ordinal);
+        return list.ProvidersETag.Trim('"');
     }
 
     /// <summary>
@@ -183,43 +178,11 @@ internal sealed partial class TrustListStore(
     }
 
     /// <summary>
-    /// Approves the held list: its unknown certificates are written to the approved ones, then it becomes current.
-    /// </summary>
-    /// <param name="tag">The tag of the list as the operator reviewed it.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The approved list and the certificates it brought, or <see langword="null"/> when no list with that tag
-    /// waits.</returns>
-    public async Task<(TrustList List, IReadOnlyList<X509Certificate2> Approved)?> ApproveAsync(string tag, CancellationToken cancellationToken)
-    {
-        if (Pending is not { } pending || !string.Equals(TagOf(pending), tag?.Trim(), StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        var approved = pending.CertificatesWith(Unknown(pending));
-        var lines = new StringBuilder();
-        foreach (var certificate in approved)
-        {
-            lines.Append(CultureInfo.InvariantCulture, $"# {DateTimeOffset.UtcNow:u} {certificate.Subject.ReplaceLineEndings(" ")}\n{TrustList.Fingerprint(certificate)}\n");
-        }
-
-        Directory.CreateDirectory(CacheFolder);
-        await File.AppendAllTextAsync(Path.Combine(CacheFolder, ApprovedFile), lines.ToString(), cancellationToken);
-        await ReplaceAsync(pending, cancellationToken);
-        return (pending, approved);
-    }
-
-    /// <summary>
-    /// The fingerprints of the copy shipped with the application.
+    /// The folder of the copy shipped with the application.
     /// </summary>
     /// <param name="environment">The host environment.</param>
-    /// <param name="logger">The logger.</param>
-    /// <returns>The fingerprints (empty without a valid copy).</returns>
-    private static FrozenSet<string> Bundled(IWebHostEnvironment environment, ILogger logger)
-    {
-        var folder = Path.Combine(environment.WebRootPath ?? string.Empty, "lib", "eusign", "data");
-        return TryLoad(folder, logger, out var list) ? list!.Fingerprints : FrozenSet<string>.Empty;
-    }
+    /// <returns>The folder.</returns>
+    private static string BundledFolder(IWebHostEnvironment environment) => Path.Combine(environment.WebRootPath ?? string.Empty, "lib", "eusign", "data");
 
     /// <summary>
     /// Writes a list's files into a folder.
@@ -304,18 +267,6 @@ internal sealed partial class TrustListStore(
     private bool TryLoad(string folder, out TrustList? list) => TryLoad(folder, logger, out list);
 
     /// <summary>
-    /// The fingerprints the operator approved.
-    /// </summary>
-    /// <returns>The fingerprints.</returns>
-    private HashSet<string> ReadApproved()
-    {
-        var path = Path.Combine(CacheFolder, ApprovedFile);
-        return File.Exists(path)
-            ? File.ReadLines(path).Select(static line => line.Trim()).Where(static line => line.Length > 0 && !line.StartsWith('#')).ToHashSet(StringComparer.Ordinal)
-            : [];
-    }
-
-    /// <summary>
     /// Drops the held list (it became current or a newer list supersedes it). Called under the gate.
     /// </summary>
     private void DropPending()
@@ -341,7 +292,7 @@ internal sealed partial class TrustListStore(
                 return loaded;
             }
 
-            if (!TryLoad(CacheFolder, out var list) && !TryLoad(Path.Combine(environment.WebRootPath, "lib", "eusign", "data"), out list))
+            if (!TryLoad(CacheFolder, out var list) && !TryLoad(BundledFolder(environment), out list))
             {
                 throw new InvalidOperationException("No valid trust list (CAs.json, CACertificates.p7b) is available.");
             }

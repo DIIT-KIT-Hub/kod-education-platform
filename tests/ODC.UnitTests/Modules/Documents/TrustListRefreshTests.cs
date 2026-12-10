@@ -3,10 +3,14 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using ODC.Modules.Documents.Signing.Domain;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Signatures;
 
 namespace ODC.UnitTests.Modules.Documents;
@@ -14,14 +18,20 @@ namespace ODC.UnitTests.Modules.Documents;
 /// <summary>
 /// The trust list the signing pages and the server's check use: the store reads the downloaded copy first and the
 /// bundled one otherwise, keeps a replaced list on disk, and the refresh replaces it only with a valid, changed list
-/// downloaded over HTTPS within its size.
+/// downloaded over HTTPS within its size that brings no CA certificate or server of a provider nobody trusted before;
+/// such a list waits for the operator, whose approval lives in the master database (PostgreSQL) for every server.
 /// </summary>
-public sealed class TrustListRefreshTests : IDisposable
+public sealed class TrustListRefreshTests : IClassFixture<PostgresDatabase>, IDisposable
 {
     /// <summary>
-    /// The content root (the cache folder) and the web root (the bundled copy).
+    /// The content root (the cache folder) and the web root (the bundled copy) of the server under test.
     /// </summary>
     private readonly TemporaryFolder _folder = new();
+
+    /// <summary>
+    /// The folder of another server of the cabinet (its own cache, the same master database).
+    /// </summary>
+    private readonly TemporaryFolder _otherServer = new();
 
     /// <summary>
     /// The settings of the signing.
@@ -29,16 +39,48 @@ public sealed class TrustListRefreshTests : IDisposable
     private readonly SigningOptions _options = new() { TrustList = { CacheFolder = "cache", RefreshInterval = TimeSpan.FromHours(1) } };
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="TrustListRefreshTests"/> class with the bundled copy in the web root.
+    /// The audit entries written.
     /// </summary>
-    public TrustListRefreshTests()
+    private readonly RecordingAudit _audit = new();
+
+    /// <summary>
+    /// The test database.
+    /// </summary>
+    private readonly PostgresDatabase _database;
+
+    /// <summary>
+    /// The services the decisions resolve in their scopes: the master database and the audit.
+    /// </summary>
+    private readonly ServiceProvider _services;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TrustListRefreshTests"/> class with the bundled copy in the web root
+    /// of both servers and an empty master database.
+    /// </summary>
+    /// <param name="database">The test database.</param>
+    public TrustListRefreshTests(PostgresDatabase database)
     {
-        var bundled = Directory.CreateDirectory(Path.Combine(_folder.Path, "wwwroot", "lib", "eusign", "data")).FullName;
-        File.Copy(Bundled("CAs.json"), Path.Combine(bundled, "CAs.json"));
-        File.Copy(Bundled("CACertificates.p7b"), Path.Combine(bundled, "CACertificates.p7b"));
+        _database = database;
+        database.Reset();
+        foreach (var root in new[] { _folder.Path, _otherServer.Path })
+        {
+            var bundled = Directory.CreateDirectory(Path.Combine(root, "wwwroot", "lib", "eusign", "data")).FullName;
+            File.Copy(Bundled("CAs.json"), Path.Combine(bundled, "CAs.json"));
+            File.Copy(Bundled("CACertificates.p7b"), Path.Combine(bundled, "CACertificates.p7b"));
+        }
+
+        var services = new ServiceCollection();
+        _audit.Register(services);
+        services.AddScoped(_ => new MasterDbContext(database.MasterOptions));
+        _services = services.BuildServiceProvider();
     }
 
-    public void Dispose() => _folder.Dispose();
+    public void Dispose()
+    {
+        _services.Dispose();
+        _otherServer.Dispose();
+        _folder.Dispose();
+    }
 
     [Fact]
     public async Task The_store_starts_from_the_bundled_copy_and_keeps_a_replaced_list_for_the_next_start()
@@ -112,33 +154,83 @@ public sealed class TrustListRefreshTests : IDisposable
         // Downloaded: held, the current list stays, the readiness check and the operator see it.
         await RefreshAsync(store, Serve(brought.Providers, brought.Certificates), "Downloaded trust list held");
         Assert.Same(bundled, store.Current);
-        var audit = new RecordingAudit();
-        var services = new ServiceCollection();
-        audit.Register(services);
-        await using var provider = services.BuildServiceProvider();
-        var approval = new TrustListApproval(store, provider.GetRequiredService<IServiceScopeFactory>(), new RecordingLogger<TrustListApproval>());
-        var pending = Assert.IsType<PendingTrustList>(approval.GetPending());
+        var approval = Approval(store);
+        var pending = Assert.IsType<PendingTrustList>(await approval.GetPendingAsync(TestContext.Current.CancellationToken));
         var authority = Assert.Single(pending.Authorities);
         Assert.Equal((root.Subject, TrustList.Fingerprint(root)), (authority.Subject, authority.Fingerprint));
+        Assert.Empty(pending.Servers);
         Assert.Equal(bundled.CertificatesETag, Store().Current.CertificatesETag);
 
         // Only the list the operator reviewed is approved.
         Assert.Null(await approval.ApproveAsync(new string('0', 64), TestContext.Current.CancellationToken));
-        Assert.NotNull(approval.GetPending());
+        Assert.NotNull(await approval.GetPendingAsync(TestContext.Current.CancellationToken));
         Assert.Equal(pending.Tag, (await approval.ApproveAsync(pending.Tag.ToUpperInvariant(), TestContext.Current.CancellationToken))?.Tag);
 
         Assert.Equal(brought.CertificatesETag, store.Current.CertificatesETag);
-        Assert.Null(approval.GetPending());
+        Assert.Null(await approval.GetPendingAsync(TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(Path.Combine(_folder.Path, "cache", "pending")));
-        var (action, details) = Assert.Single(audit.Entries);
+        var (action, details) = Assert.Single(_audit.Entries);
         Assert.Equal("signing.trust-list-approved", action);
         Assert.Contains(TrustList.Fingerprint(root), details, StringComparison.Ordinal);
+        Assert.Contains((TrustApprovalKind.Certificate, TrustList.Fingerprint(root)), await ApprovalsAsync());
+        Assert.Contains((TrustApprovalKind.Providers, TrustListStore.ProvidersDigestOf(brought)), await ApprovalsAsync());
 
-        // A server that still uses the old list takes the approved one at its next refresh, without asking again.
-        var other = Store();
-        await other.ReplaceAsync(bundled, TestContext.Current.CancellationToken);
+        // Another server (a cache of its own, no file of the approval) takes the approved list at its next refresh,
+        // without asking again: the decision is the master database's.
+        var other = Store(root: _otherServer.Path);
+        Assert.Equal(bundled.CertificatesETag, other.Current.CertificatesETag);
         await RefreshAsync(other, Serve(brought.Providers, brought.Certificates), "Trust list updated");
         Assert.Equal(brought.CertificatesETag, other.Current.CertificatesETag);
+    }
+
+    [Fact]
+    public async Task A_list_with_a_new_server_of_a_provider_waits_for_the_operator_too()
+    {
+        // Review R3-T06: the relay and the IIT library contact the servers of the provider list.
+        var store = Store();
+        var bundled = store.Current;
+        const string Server = "ocsp.new-provider.example.ua";
+        Assert.False(bundled.ContainsHost(Server));
+        var brought = WithServer(bundled, Server);
+
+        await RefreshAsync(store, Serve(brought.Providers, brought.Certificates), "Downloaded trust list held");
+        Assert.Same(bundled, store.Current);
+        Assert.False(store.Current.ContainsHost(Server));
+        var approval = Approval(store);
+        var pending = Assert.IsType<PendingTrustList>(await approval.GetPendingAsync(TestContext.Current.CancellationToken));
+        Assert.Empty(pending.Authorities);
+        Assert.Equal([Server], pending.Servers);
+
+        Assert.NotNull(await approval.ApproveAsync(pending.Tag, TestContext.Current.CancellationToken));
+        Assert.True(store.Current.ContainsHost(Server));
+        Assert.Contains(Server, Assert.Single(_audit.Entries).Details, StringComparison.Ordinal);
+        Assert.Contains((TrustApprovalKind.Host, Server), await ApprovalsAsync());
+
+        // The tag covers the provider list too: the same certificates with other servers are another list.
+        Assert.NotEqual(TrustListStore.TagOf(bundled), TrustListStore.TagOf(brought));
+        Assert.Equal(bundled.CertificatesETag, brought.CertificatesETag);
+    }
+
+    [Fact]
+    public async Task A_list_the_operator_approved_on_another_server_is_taken_here_at_once()
+    {
+        using var root = NewRoot("CN=Новий ЦСК");
+        var here = Store();
+        var there = Store(root: _otherServer.Path);
+        var brought = WithServer(With(here.Current, root), "cmp.new-provider.example.ua");
+
+        // Both servers downloaded the list and hold it.
+        await RefreshAsync(here, Serve(brought.Providers, brought.Certificates), "Downloaded trust list held");
+        await RefreshAsync(there, Serve(brought.Providers, brought.Certificates), "Downloaded trust list held");
+        var tag = Assert.IsType<PendingTrustList>(await Approval(there).GetPendingAsync(TestContext.Current.CancellationToken)).Tag;
+
+        // The operator approves it on this server; the other one sees the decision the next time it is asked.
+        Assert.NotNull(await Approval(here).ApproveAsync(tag, TestContext.Current.CancellationToken));
+        Assert.Null(await Approval(there).GetPendingAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(brought.CertificatesETag, there.Current.CertificatesETag);
+        Assert.True(there.Current.ContainsHost("cmp.new-provider.example.ua"));
+        Assert.Null(there.Pending);
+        Assert.Single(_audit.Entries);
     }
 
     [Fact]
@@ -171,7 +263,8 @@ public sealed class TrustListRefreshTests : IDisposable
             requests.Add(request.RequestUri!.ToString());
             return new HttpResponseMessage(HttpStatusCode.OK);
         });
-        using var service = new TrustListRefreshService(Store(), factory, Options.Create(_options), TimeProvider.System, new RecordingLogger<TrustListRefreshService>());
+        var store = Store();
+        using var service = new TrustListRefreshService(store, Decisions(store), factory, Options.Create(_options), TimeProvider.System, new RecordingLogger<TrustListRefreshService>());
 
         await service.StartAsync(TestContext.Current.CancellationToken);
         await service.ExecuteTask!;
@@ -263,12 +356,52 @@ public sealed class TrustListRefreshTests : IDisposable
         };
 
     /// <summary>
-    /// A store on the test folders.
+    /// The list with one more provider whose server nobody trusted before.
+    /// </summary>
+    /// <param name="list">The list.</param>
+    /// <param name="server">The server's DNS name.</param>
+    /// <returns>The changed list.</returns>
+    private static TrustList WithServer(TrustList list, string server)
+    {
+        var providers = JsonNode.Parse(Encoding.UTF8.GetString(list.Providers).TrimStart('﻿'))!.AsArray();
+        providers.Add(new JsonObject { ["issuerCNs"] = new JsonArray("Новий надавач"), ["address"] = server, ["ocspAccessPointAddress"] = $"http://{server}/services/ocsp/" });
+        Assert.True(TrustList.TryCreate(Encoding.UTF8.GetBytes(providers.ToJsonString()), list.Certificates, DateTimeOffset.UtcNow, out var changed, out var error), error);
+        return changed!;
+    }
+
+    /// <summary>
+    /// A store on the test folders of a server.
     /// </summary>
     /// <param name="logger">The logger, if the test reads it.</param>
+    /// <param name="root">The server's content root (the one under test when null).</param>
     /// <returns>The store.</returns>
-    private TrustListStore Store(RecordingLogger<TrustListStore>? logger = null)
-        => new(new WebEnvironment(_folder.Path), Options.Create(_options), logger ?? new RecordingLogger<TrustListStore>());
+    private TrustListStore Store(RecordingLogger<TrustListStore>? logger = null, string? root = null)
+        => new(new WebEnvironment(root ?? _folder.Path), Options.Create(_options), logger ?? new RecordingLogger<TrustListStore>());
+
+    /// <summary>
+    /// The operator's decisions of a server, in the test's master database.
+    /// </summary>
+    /// <param name="store">The server's store.</param>
+    /// <returns>The decisions.</returns>
+    private TrustDecisions Decisions(TrustListStore store) => new(store, _services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System);
+
+    /// <summary>
+    /// The approval of held lists of a server.
+    /// </summary>
+    /// <param name="store">The server's store.</param>
+    /// <returns>The approval.</returns>
+    private TrustListApproval Approval(TrustListStore store) => new(store, Decisions(store), new RecordingLogger<TrustListApproval>());
+
+    /// <summary>
+    /// The approvals the master database keeps.
+    /// </summary>
+    /// <returns>Their kinds and values.</returns>
+    private async Task<List<(TrustApprovalKind Kind, string Value)>> ApprovalsAsync()
+    {
+        await using var master = new MasterDbContext(_database.MasterOptions);
+        var rows = await master.Set<TrustApproval>().Select(static a => new { a.Kind, a.Value }).ToListAsync(TestContext.Current.CancellationToken);
+        return [.. rows.Select(static r => (r.Kind, r.Value))];
+    }
 
     /// <summary>
     /// Runs the refresh once (its first round starts at once) until it logged the outcome.
@@ -290,7 +423,7 @@ public sealed class TrustListRefreshTests : IDisposable
 
             return answer(request);
         });
-        using var service = new TrustListRefreshService(store, factory, Options.Create(_options), TimeProvider.System, logger);
+        using var service = new TrustListRefreshService(store, Decisions(store), factory, Options.Create(_options), TimeProvider.System, logger);
 
         await service.StartAsync(TestContext.Current.CancellationToken);
         await Eventually.UntilAsync(() => logger.Messages.Any(m => m.StartsWith(outcome, StringComparison.Ordinal)), TimeSpan.FromSeconds(10), outcome);

@@ -376,7 +376,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   - **Master** (`MasterDbContext : IdentityUserContext`): accounts (`users`, `user_logins`, `user_tokens`, an unused
     `user_claims`), refresh token families, activation challenges, Data Protection keys, the registry of organizations
     with memberships and participations, the index of the news of the whole cabinet, the catalogs every organization shares (roles with their permissions, unit types), images
-    (`media_files`), requests to the platform support, the platform's audit trail, the e-mail queue (`email_outbox`).
+    (`media_files`), requests to the platform support, the platform's audit trail, the e-mail queue (`email_outbox`),
+    the operator's approvals of trust lists (`trust_list_approvals`).
   - **Organization** (`OrganizationDbContext`): the structure, **members** with their positions and individual
     permissions, documents, news with discussions, chats, notifications, the organization's audit trail, the document
     number sequence.
@@ -733,7 +734,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 - **The server verifies every document signature** (`ISignatureVerifier` → `DocumentSignatureVerifier`, review C1):
   it reads the format's container (CMS, PAdES `/ByteRange`, ASiC through `SafeZip`: at most 100 entries / 50 MB, XAdES
   with DTDs prohibited), requires exactly one new signer over the registered bytes (an appended file keeps every earlier
-  signer and the document unchanged: an ASiC container keeps every entry of the previous one, and a PDF's incremental
+  signer and the document unchanged: a CMS file keeps every earlier signer whole — its very encoding, unsigned
+  attributes such as time-stamps and validation data included — and every certificate and revocation entry of the
+  previous version (`CmsParts`, review H2; else 400 `signature_chain`), an ASiC container keeps every entry of the previous one, and a PDF's incremental
   update may add the signature with its invisible field and widget but change nothing the signed version shows —
   `PdfIncrement`, review R3-T01: both parts are read as a viewer reads them, through the cross-reference (`PdfFile`,
   `PdfUpdate`: tables and streams, object streams, `/Prev`; every object of the update listed exactly where it stands,
@@ -789,10 +792,14 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   is limited per person (rate limit `user-imports`, `RateLimits:UserImports`, 20 an hour). The demo accounts are seeded with numbers (the director 1234567899). ECDSA/RSA with SHA-2 are verified
   by .NET with the chain to the CA certificates of the trust list (`QualifiedCertificateTrust`: only CA certificates of
   the bundle are anchors, plus `Signing:AdditionalTrustAnchors`; OCSP/CRL when `Signing:CheckRevocation`; outside Development the start refuses extra anchors or no revocation check, `SigningSettings`; a downloaded
-  list that brings a CA certificate nobody trusted before — not in the shipped copy, the current list or
-  `approved-certificates.txt` — is held in `App_Data/eusign/pending` until the operator approves it: `TrustListStore`,
-  `ITrustListApproval`, operator command `trust-list [approve TAG]`, audit `signing.trust-list-approved`, readiness
-  degraded; the download uses no system proxy and public addresses only); the
+  list that brings a CA certificate or a server of a provider (`CAs.json`: the hosts the relay and the library
+  contact) nobody trusted before — not in the shipped copy, the current list or the operator's approvals — is held in
+  `App_Data/eusign/pending` until the operator approves it (review R3-T06): `TrustDecisions` keeps the approvals in the
+  master database (`TrustApproval`, table `trust_list_approvals`: certificates, servers, the provider list's digest),
+  so one decision holds for every server — another server takes the approved list at its next readiness check or
+  refresh —; `TrustListStore`, `ITrustListApproval`, operator command `trust-list [approve TAG]` (the tag covers both
+  files), audit `signing.trust-list-approved` (in the same save as the approvals), readiness degraded; removals need no
+  approval; the download uses no system proxy and public addresses only); the
   national algorithms (ДСТУ 4145, ГОСТ 34.311, ДСТУ 7564) by the IIT native library on the server
   (`IitSignatureVerifier`, `Signing:Iit:*`; `EU_SIGN_INFO` is read through the packed `IitSignInfo`, whose layout
   `IitSignInfoLayoutTests` pins). **The IIT library is pinned by SHA-256** (`src/ODC.Web/Native/iit/manifest.json`, a text
@@ -804,10 +811,16 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   workers' own CSP (`/assets/workers/`: `script-src blob:`, `connect-src 'self'`). A new release: replace the files,
   run `IitManifestTests` with `ODC_UPDATE_IIT_MANIFEST=1`, review the diff (`src/ODC.Web/Native/iit/README.md`).
   **XAdES** (`XadesSignature`: a standalone file — detached over the files beside it, or holding them in objects — and
-  the signatures file of ASiC-S/E, where a XAdES signature of an appended container is the one whose value no earlier
-  version holds): every reference is one of the signed files (an outside URI by name, an object by its content) or the
+  the signatures file of ASiC-S/E, where a XAdES signature of an appended container is the one no earlier version
+  holds, and every earlier one stays whole): every reference is one of the signed files (an outside URI by name, an object by its content) or the
   signature's own signed properties and key information, resolved only by an identifier exactly one element has
-  (signature wrapping), the signed properties covered and naming the signer's certificate by its digest; SHA-2 with
+  (signature wrapping; `XadesDocument` indexes the identifiers once), the signed properties covered and naming the signer's certificate by its digest. All
+  XML (the XAdES file, an ASiC container's signatures file and manifest, an enveloped signature's document) is read
+  within limits (review R3-Q03, `XadesLimits`/`XadesBudget`, like the PDF's): no DTD, entities or resolver, at most
+  32 Mi characters beyond the signed files as base64, two million nodes per check, depth 64, 256 references, objects
+  and certificates per signature, 256 MB canonicalized, 10 s per stage — beyond them 400 `signature_unreadable` ("too
+  complex") —; `XadesInspection` (singleton) runs at most half the processors' XML checks at once and answers 503
+  `signature_busy` after 10 s in the queue (the IIT library is asked between the stages, outside that gate); SHA-2 with
   ECDSA/RSA is verified by .NET (canonical `SignedInfo`, every digest, a signature time-stamp over the canonical
   `SignatureValue`), ДСТУ 4145 by the IIT library (`EUXAdESVerifyData`, `INationalSignatures.VerifyXml`), another
   method is refused (`signature_algorithm`). What the server cannot verify (a national algorithm without the

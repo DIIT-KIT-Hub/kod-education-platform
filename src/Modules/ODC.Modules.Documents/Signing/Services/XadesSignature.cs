@@ -16,7 +16,10 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// signing certificate's digest and the value over the canonical <c>SignedInfo</c>. A signature of the national
 /// algorithms is verified by the provider's library (<see cref="ODC.Platform.Shared.Signatures.INationalSignatures.VerifyXml"/>).
 /// A reference is resolved only inside the file, by an identifier no other element has (signature wrapping), and never
-/// by an outside address: an outside URI is one of the signed files.
+/// by an outside address: an outside URI is one of the signed files. Everything is read within the check's
+/// <see cref="XadesBudget"/> (review R3-Q03): the file was loaded by <see cref="XadesDocument"/>, a signature has at
+/// most <see cref="XadesLimits.MaxReferences"/> references, <see cref="XadesLimits.MaxObjects"/> objects and
+/// <see cref="XadesLimits.MaxCertificates"/> certificates, and every loop and canonicalization counts against it.
 /// </summary>
 internal sealed class XadesSignature
 {
@@ -56,11 +59,6 @@ internal sealed class XadesSignature
     private const string C14N = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315";
 
     /// <summary>
-    /// The namespace of the <c>xml:</c> attributes.
-    /// </summary>
-    private const string XmlNamespace = "http://www.w3.org/XML/1998/namespace";
-
-    /// <summary>
     /// The namespace of the namespace declarations.
     /// </summary>
     private const string XmlnsNamespace = "http://www.w3.org/2000/xmlns/";
@@ -91,7 +89,7 @@ internal sealed class XadesSignature
     /// <summary>
     /// The canonicalizations understood, by algorithm URI: whether comments stay and whether it is exclusive. Canonical
     /// XML 1.1 differs from 1.0 only in <c>xml:</c> attributes, which a file using them does not pass
-    /// (<see cref="Canonical(XmlElement, string, string?)"/>).
+    /// (<see cref="Canonical(XmlElement, string, string?, XadesDocument)"/>).
     /// </summary>
     private static readonly Dictionary<string, (bool Comments, bool Exclusive)> Canonicalizations = new(StringComparer.Ordinal)
     {
@@ -102,6 +100,11 @@ internal sealed class XadesSignature
         [ExclusiveC14N] = (false, true),
         ["http://www.w3.org/2001/10/xml-exc-c14n#WithComments"] = (true, true),
     };
+
+    /// <summary>
+    /// The file the signature lies in.
+    /// </summary>
+    private readonly XadesDocument _document;
 
     /// <summary>
     /// The signature's <c>SignedInfo</c>.
@@ -131,6 +134,7 @@ internal sealed class XadesSignature
     /// <summary>
     /// Initializes a new instance of the <see cref="XadesSignature"/> class.
     /// </summary>
+    /// <param name="document">The file the signature lies in.</param>
     /// <param name="element">The <c>ds:Signature</c> element.</param>
     /// <param name="index">Its index among the signatures of the file.</param>
     /// <param name="signedInfo">Its <c>SignedInfo</c>.</param>
@@ -141,6 +145,7 @@ internal sealed class XadesSignature
     /// <param name="signedProperties">The signed properties.</param>
     /// <param name="certificateDigest">The digest of the signing certificate.</param>
     private XadesSignature(
+        XadesDocument document,
         XmlElement element,
         int index,
         XmlElement signedInfo,
@@ -151,6 +156,7 @@ internal sealed class XadesSignature
         XmlElement? signedProperties,
         (string Method, byte[] Value)? certificateDigest)
     {
+        _document = document;
         Element = element;
         Index = index;
         _signedInfo = signedInfo;
@@ -166,6 +172,11 @@ internal sealed class XadesSignature
     /// Gets the <c>ds:Signature</c> element.
     /// </summary>
     public XmlElement Element { get; }
+
+    /// <summary>
+    /// Gets the budget of the check the signature is read for (its verification counts against it too).
+    /// </summary>
+    public XadesBudget Budget => _document.Budget;
 
     /// <summary>
     /// Gets the index of the signature among the signatures of its file, in document order.
@@ -211,40 +222,16 @@ internal sealed class XadesSignature
     public bool IsVerifiableHere => Methods.ContainsKey(Method);
 
     /// <summary>
-    /// Parses XML without document type definitions or outside resources, keeping the white space (it is signed).
-    /// </summary>
-    /// <param name="xml">The bytes.</param>
-    /// <returns>The document, or <see langword="null"/> when it is no XML.</returns>
-    public static XmlDocument? Load(byte[] xml)
-    {
-        try
-        {
-            var document = new XmlDocument { PreserveWhitespace = true, XmlResolver = null };
-            using var reader = XmlReader.Create(new MemoryStream(xml, writable: false), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersFromEntities = 0 });
-            document.Load(reader);
-            return document;
-        }
-        catch (XmlException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// The XML signatures of a document in document order.
-    /// </summary>
-    /// <param name="document">The document.</param>
-    /// <returns>The <c>ds:Signature</c> elements.</returns>
-    public static List<XmlElement> SignaturesOf(XmlDocument document) => [.. document.GetElementsByTagName("Signature", Ds).OfType<XmlElement>()];
-
-    /// <summary>
-    /// The value of a signature as its text without white space: what tells one signature from another when a file
-    /// grows by a signature (an earlier one keeps its value).
+    /// The whole of a signature as the file writes it: what an appended file must keep of every earlier signature (its
+    /// value, and its unsigned properties — a time-stamp, validation data — too).
     /// </summary>
     /// <param name="signature">The <c>ds:Signature</c> element.</param>
-    /// <returns>The value, empty when it has none.</returns>
-    public static string ValueOf(XmlElement signature)
-        => Child(signature, "SignatureValue", Ds) is { } value ? string.Concat(value.InnerText.Where(static c => !char.IsWhiteSpace(c))) : string.Empty;
+    /// <returns>Its markup.</returns>
+    public static string WholeOf(XmlElement signature)
+    {
+        ArgumentNullException.ThrowIfNull(signature);
+        return signature.OuterXml;
+    }
 
     /// <summary>
     /// Reads a signature of a document.
@@ -253,9 +240,12 @@ internal sealed class XadesSignature
     /// <param name="element">The <c>ds:Signature</c> element.</param>
     /// <param name="index">Its index among the signatures of the file.</param>
     /// <returns>The signature, or <see langword="null"/> when it cannot be read.</returns>
-    public static XadesSignature? Read(XmlDocument document, XmlElement element, int index)
+    /// <exception cref="XadesLimitException">The signature goes beyond a limit.</exception>
+    public static XadesSignature? Read(XadesDocument document, XmlElement element, int index)
     {
         ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(element);
+        var budget = document.Budget;
         if (Child(element, "SignedInfo", Ds) is not { } signedInfo
             || Child(signedInfo, "CanonicalizationMethod", Ds) is not { } canonicalization
             || Child(signedInfo, "SignatureMethod", Ds)?.GetAttribute("Algorithm") is not { Length: > 0 } method
@@ -264,9 +254,13 @@ internal sealed class XadesSignature
             return null;
         }
 
+        var listed = Children(signedInfo, "Reference", Ds);
+        XadesBudget.AtMost(listed.Count, budget.Limits.MaxReferences, "references");
+        XadesBudget.AtMost(Children(element, "Object", Ds).Count, budget.Limits.MaxObjects, "objects");
         var references = new List<Reference>();
-        foreach (var reference in Children(signedInfo, "Reference", Ds))
+        foreach (var reference in listed)
         {
+            budget.Step();
             var transforms = Child(reference, "Transforms", Ds) is { } list ? Children(list, "Transform", Ds) : [];
             if (Child(reference, "DigestMethod", Ds)?.GetAttribute("Algorithm") is not { Length: > 0 } digestMethod
                 || Base64(Child(reference, "DigestValue", Ds)?.InnerText) is not { } digest)
@@ -294,10 +288,11 @@ internal sealed class XadesSignature
 
         var carried = new List<X509Certificate2>();
         var keyInfo = Child(element, "KeyInfo", Ds);
-        var texts = (keyInfo is null ? [] : keyInfo.GetElementsByTagName("X509Certificate", Ds).OfType<XmlElement>())
-            .Concat(Descendants(element, "EncapsulatedX509Certificate"));
+        List<XmlElement> texts = [.. (keyInfo is null ? [] : keyInfo.GetElementsByTagName("X509Certificate", Ds).OfType<XmlElement>()).Concat(Descendants(element, "EncapsulatedX509Certificate"))];
+        XadesBudget.AtMost(texts.Count, budget.Limits.MaxCertificates, "certificates");
         foreach (var text in texts)
         {
+            budget.Step();
             if (Base64(text.InnerText) is not { } raw)
             {
                 return null;
@@ -314,7 +309,7 @@ internal sealed class XadesSignature
         }
 
         var signer = SignerAmong(carried, certificate);
-        return new XadesSignature(element, index, signedInfo, canonicalization, method, references, value, properties, certificate)
+        return new XadesSignature(document, element, index, signedInfo, canonicalization, method, references, value, properties, certificate)
         {
             Signer = signer,
             Carried = [.. carried.Where(c => signer is null || !c.RawDataMemory.Span.SequenceEqual(signer.RawDataMemory.Span))],
@@ -326,19 +321,23 @@ internal sealed class XadesSignature
     /// Ties the signature's references to the signed files: every reference but those to its own signed properties and
     /// key information stands for one file — an outside URI for a file beside it (the only file, else the file of
     /// that name), a reference to an object of the signature for the file the object holds (its text, base64) — and
-    /// every file is signed exactly once.
+    /// every file is signed exactly once. A signature lies in one document, so at most one reference is to the document
+    /// it lies in (enveloped).
     /// </summary>
     /// <param name="files">The signed files with their names (a name may be unknown when there is one file).</param>
     /// <returns>The binding, or <see langword="null"/> when the signature signs anything else.</returns>
+    /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
     public Binding? Bind(IReadOnlyList<(string? Name, byte[] Data)> files)
     {
         ArgumentNullException.ThrowIfNull(files);
         var used = new bool[files.Count];
         var outside = new List<(string Uri, byte[] Data)>();
         var data = new Dictionary<Reference, byte[]>();
+        var enveloped = false;
         foreach (var reference in References)
         {
-            var target = reference.Uri is { } local && local.StartsWith('#') ? Target(local) : null;
+            Budget.Step();
+            var target = reference.Uri is { } local && local.StartsWith('#') ? _document.Target(local) : null;
             if (IsSignedProperties(reference, target) || (target is not null && target == Child(Element, "KeyInfo", Ds)))
             {
                 continue;
@@ -364,20 +363,26 @@ internal sealed class XadesSignature
                 file = -1;
                 for (var i = 0; i < files.Count && file < 0; i++)
                 {
+                    Budget.Step();
                     if (!used[i] && files[i].Data.AsSpan().SequenceEqual(held))
                     {
                         file = i;
                     }
                 }
             }
-            else if (reference.Uri is "" && Enveloped(Element, reference.Transforms) is { } signed)
+            else if (reference.Uri is "" && !enveloped && Enveloped(reference.Transforms) is { } signed)
             {
                 // An enveloped signature signs the XML document it lies in: the file is that document as it was before
-                // the signature went into it (the same canonical form). The digest is checked over those octets.
+                // the signature went into it (the same canonical form). The digest is checked over those octets. Each
+                // file is read as XML at most once (one such reference), within the check's budget.
+                enveloped = true;
                 file = -1;
                 for (var i = 0; i < files.Count && file < 0; i++)
                 {
-                    if (!used[i] && Load(files[i].Data)?.DocumentElement is { } root && CanonicalAfter(root, reference.Transforms) is { } own && own.AsSpan().SequenceEqual(signed))
+                    if (!used[i]
+                        && XadesDocument.Load(files[i].Data, Budget) is { Xml.DocumentElement: { } root } candidate
+                        && CanonicalAfter(root, reference.Transforms, candidate) is { } own
+                        && own.AsSpan().SequenceEqual(signed))
                     {
                         file = i;
                     }
@@ -411,6 +416,7 @@ internal sealed class XadesSignature
     /// </summary>
     /// <param name="binding">What the outside references stand for.</param>
     /// <returns>Whether the signature is valid.</returns>
+    /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
     public bool VerifyHere(Binding binding)
     {
         ArgumentNullException.ThrowIfNull(binding);
@@ -422,6 +428,7 @@ internal sealed class XadesSignature
         var propertiesCovered = false;
         foreach (var reference in References)
         {
+            Budget.Step();
             if (!Digests.TryGetValue(reference.DigestMethod, out var hash))
             {
                 return false;
@@ -432,9 +439,9 @@ internal sealed class XadesSignature
             {
                 octets = file;
             }
-            else if (reference.Uri is { } uri && uri.StartsWith('#') && Target(uri) is { } target)
+            else if (reference.Uri is { } uri && uri.StartsWith('#') && _document.Target(uri) is { } target)
             {
-                octets = Octets(target, reference.Transforms);
+                octets = Octets(target, reference.Transforms, _document);
                 propertiesCovered |= target == _signedProperties;
             }
             else
@@ -452,7 +459,7 @@ internal sealed class XadesSignature
             || _certificateDigest is not { } named
             || !Digests.TryGetValue(named.Method, out var certificateHash)
             || !CryptographicOperations.FixedTimeEquals(Hash(certificateHash, signer.RawData), named.Value)
-            || Canonical(_signedInfo, _canonicalization) is not { } signed)
+            || Canonical(_signedInfo, _canonicalization, _document) is not { } signed)
         {
             return false;
         }
@@ -481,6 +488,7 @@ internal sealed class XadesSignature
     /// properties), as for CAdES.
     /// </summary>
     /// <returns>The time, the authority's certificate and the certificates the token carries; or <see langword="null"/>.</returns>
+    /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
     public (DateTimeOffset At, X509Certificate2 Authority, X509Certificate2Collection Extra)? StampHere()
     {
         if (Descendants(Element, "SignatureTimeStamp").FirstOrDefault() is not { } stamp
@@ -491,7 +499,7 @@ internal sealed class XadesSignature
         }
 
         var canonicalization = Child(stamp, "CanonicalizationMethod", Ds);
-        var covered = canonicalization is null ? Canonical(value, C14N, null) : Canonical(value, canonicalization);
+        var covered = canonicalization is null ? Canonical(value, C14N, null, _document) : Canonical(value, canonicalization, _document);
         try
         {
             if (covered is not null
@@ -612,38 +620,16 @@ internal sealed class XadesSignature
     }
 
     /// <summary>
-    /// The octets a reference of an enveloped signature to its own document covers: the document without this
-    /// signature, canonicalized as the transforms after the enveloped one say (canonical XML 1.0 when none does).
-    /// </summary>
-    /// <param name="signature">The signature.</param>
-    /// <param name="transforms">The reference's transforms.</param>
-    /// <returns>The octets, or <see langword="null"/> when the transforms are not those of an enveloped signature, or
-    /// the signature is the document itself.</returns>
-    private static byte[]? Enveloped(XmlElement signature, IReadOnlyList<XmlElement> transforms)
-    {
-        if (transforms is not [var first, ..] || first.GetAttribute("Algorithm") != EnvelopedTransform
-            || signature.OwnerDocument is not { DocumentElement: { } root } document || root == signature)
-        {
-            return null;
-        }
-
-        var position = SignaturesOf(document).IndexOf(signature);
-        var copy = (XmlDocument)document.CloneNode(deep: true);
-        var same = SignaturesOf(copy)[position];
-        same.ParentNode!.RemoveChild(same);
-        return CanonicalAfter(copy.DocumentElement!, transforms);
-    }
-
-    /// <summary>
     /// Canonicalizes a document's root element as the transforms after an enveloped one say.
     /// </summary>
     /// <param name="root">The root element.</param>
     /// <param name="transforms">The reference's transforms (the enveloped one first).</param>
+    /// <param name="context">The file the element was read from (its budget, its <c>xml:</c> attributes).</param>
     /// <returns>The octets, or <see langword="null"/> for transforms not understood.</returns>
-    private static byte[]? CanonicalAfter(XmlElement root, IReadOnlyList<XmlElement> transforms) => transforms switch
+    private static byte[]? CanonicalAfter(XmlElement root, IReadOnlyList<XmlElement> transforms, XadesDocument context) => transforms switch
     {
-        [_] => Canonical(root, C14N, null),
-        [_, var method] => Canonical(root, method),
+        [_] => Canonical(root, C14N, null, context),
+        [_, var method] => Canonical(root, method, context),
         _ => null,
     };
 
@@ -653,12 +639,13 @@ internal sealed class XadesSignature
     /// </summary>
     /// <param name="target">The element.</param>
     /// <param name="transforms">The reference's transforms.</param>
+    /// <param name="context">The file the element lies in.</param>
     /// <returns>The octets, or <see langword="null"/> for transforms not understood.</returns>
-    private static byte[]? Octets(XmlElement target, IReadOnlyList<XmlElement> transforms) => transforms switch
+    private static byte[]? Octets(XmlElement target, IReadOnlyList<XmlElement> transforms, XadesDocument context) => transforms switch
     {
-        [] => Canonical(target, C14N, null),
+        [] => Canonical(target, C14N, null, context),
         [var only] when only.GetAttribute("Algorithm") == Base64Transform => Base64(target.InnerText),
-        [var only] => Canonical(target, only),
+        [var only] => Canonical(target, only, context),
         _ => null,
     };
 
@@ -668,29 +655,35 @@ internal sealed class XadesSignature
     /// </summary>
     /// <param name="element">The element.</param>
     /// <param name="method">The method element.</param>
+    /// <param name="context">The file the element was read from.</param>
     /// <returns>The octets, or <see langword="null"/> for an algorithm not understood.</returns>
-    private static byte[]? Canonical(XmlElement element, XmlElement method)
+    private static byte[]? Canonical(XmlElement element, XmlElement method, XadesDocument context)
     {
         var prefixes = method.GetElementsByTagName("InclusiveNamespaces", ExclusiveC14N).OfType<XmlElement>().FirstOrDefault()?.GetAttribute("PrefixList");
-        return Canonical(element, method.GetAttribute("Algorithm"), prefixes);
+        return Canonical(element, method.GetAttribute("Algorithm"), prefixes, context);
     }
 
     /// <summary>
     /// Canonicalizes an element as a subset of its document: the element with the namespaces it inherits from its
-    /// ancestors (canonical XML renders them on the apex; the exclusive form only those it uses).
+    /// ancestors (canonical XML renders them on the apex; the exclusive form only those it uses). The octets count
+    /// against the check's budget.
     /// </summary>
     /// <param name="element">The element.</param>
     /// <param name="algorithm">The canonicalization.</param>
     /// <param name="prefixes">The inclusive prefixes of the exclusive canonicalization.</param>
+    /// <param name="context">The file the element was read from (or a copy of it): its budget and whether it has
+    /// <c>xml:</c> attributes.</param>
     /// <returns>The octets, or <see langword="null"/> for an algorithm not understood or a document with <c>xml:</c>
     /// attributes (which the canonical forms treat differently).</returns>
-    private static byte[]? Canonical(XmlElement element, string algorithm, string? prefixes)
+    /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
+    private static byte[]? Canonical(XmlElement element, string algorithm, string? prefixes, XadesDocument context)
     {
-        if (!Canonicalizations.TryGetValue(algorithm, out var form) || element.OwnerDocument is not { } owner || UsesXmlAttributes(owner))
+        if (!Canonicalizations.TryGetValue(algorithm, out var form) || context.UsesXmlAttributes)
         {
             return null;
         }
 
+        context.Budget.Step();
         var subset = new XmlDocument { PreserveWhitespace = true, XmlResolver = null };
         var copy = (XmlElement)subset.ImportNode(element, deep: true);
         for (var ancestor = element.ParentNode as XmlElement; ancestor is not null; ancestor = ancestor.ParentNode as XmlElement)
@@ -712,17 +705,9 @@ internal sealed class XadesSignature
         using var output = (Stream)transform.GetOutput(typeof(Stream));
         using var bytes = new MemoryStream();
         output.CopyTo(bytes);
+        context.Budget.Canonicalized(bytes.Length);
         return bytes.ToArray();
     }
-
-    /// <summary>
-    /// Whether a document has attributes of the <c>xml:</c> namespace (<c>xml:base</c>, <c>xml:id</c>,
-    /// <c>xml:lang</c>, <c>xml:space</c>), which the canonical forms inherit differently.
-    /// </summary>
-    /// <param name="document">The document.</param>
-    /// <returns>Whether it has.</returns>
-    private static bool UsesXmlAttributes(XmlDocument document)
-        => document.GetElementsByTagName("*").OfType<XmlElement>().Any(static e => e.Attributes.OfType<XmlAttribute>().Any(static a => a.NamespaceURI == XmlNamespace));
 
     /// <summary>
     /// Hashes data.
@@ -756,34 +741,28 @@ internal sealed class XadesSignature
     }
 
     /// <summary>
-    /// The element a same-document reference (<c>#id</c>) points at: the one element of the document with that
-    /// identifier (<c>Id</c>, <c>ID</c> or <c>id</c>); none when no element or several have it (signature wrapping).
+    /// The octets a reference of an enveloped signature to its own document covers: the document without this
+    /// signature, canonicalized as the transforms after the enveloped one say (canonical XML 1.0 when none does).
     /// </summary>
-    /// <param name="uri">The reference.</param>
-    /// <returns>The element, or <see langword="null"/>.</returns>
-    private XmlElement? Target(string uri)
+    /// <param name="transforms">The reference's transforms.</param>
+    /// <returns>The octets, or <see langword="null"/> when the transforms are not those of an enveloped signature, or
+    /// the signature is the document itself.</returns>
+    /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
+    private byte[]? Enveloped(IReadOnlyList<XmlElement> transforms)
     {
-        var id = uri[1..];
-        if (id.Length == 0 || Element.OwnerDocument is not { } document)
+        var document = _document.Xml;
+        if (transforms is not [var first, ..] || first.GetAttribute("Algorithm") != EnvelopedTransform
+            || document.DocumentElement is not { } root || root == Element)
         {
             return null;
         }
 
-        XmlElement? found = null;
-        foreach (var candidate in document.GetElementsByTagName("*").OfType<XmlElement>())
-        {
-            if (candidate.GetAttribute("Id") == id || candidate.GetAttribute("ID") == id || candidate.GetAttribute("id") == id)
-            {
-                if (found is not null)
-                {
-                    return null;
-                }
-
-                found = candidate;
-            }
-        }
-
-        return found;
+        // The copy is the file's own (read within the budget); it has the xml: attributes the file has.
+        var position = _document.Signatures.ToList().IndexOf(Element);
+        var copy = (XmlDocument)document.CloneNode(deep: true);
+        var same = copy.GetElementsByTagName("Signature", Ds).OfType<XmlElement>().ElementAt(position);
+        same.ParentNode!.RemoveChild(same);
+        return CanonicalAfter(copy.DocumentElement!, transforms, _document);
     }
 
     /// <summary>
