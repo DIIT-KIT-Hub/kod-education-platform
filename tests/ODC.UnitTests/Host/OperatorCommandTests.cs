@@ -92,6 +92,7 @@ public sealed class OperatorCommandTests
 
         Assert.Equal(0, await OperatorCommands.RunAsync(services, ["trust-list"], output, error, TestContext.Current.CancellationToken));
         Assert.Contains("SHA-256 AB12", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("server ocsp.new-ca.example.ua", output.ToString(), StringComparison.Ordinal);
         Assert.Contains("trust-list approve f00d", output.ToString(), StringComparison.Ordinal);
 
         Assert.Equal(1, await OperatorCommands.RunAsync(services, ["trust-list", "approve", "beef"], output, error, TestContext.Current.CancellationToken));
@@ -112,7 +113,7 @@ public sealed class OperatorCommandTests
         /// <summary>
         /// Gets or sets the held list.
         /// </summary>
-        public PendingTrustList? Pending { get; set; } = new("f00d", DateTimeOffset.UnixEpoch, [new("CN=Новий ЦСК", "CN=Новий ЦСК", "AB12", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddYears(10))]);
+        public PendingTrustList? Pending { get; set; } = new("f00d", DateTimeOffset.UnixEpoch, [new("CN=Новий ЦСК", "CN=Новий ЦСК", "AB12", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddYears(10))], ["ocsp.new-ca.example.ua"]);
 
         /// <summary>
         /// Gets the tags the command asked to approve.
@@ -120,7 +121,7 @@ public sealed class OperatorCommandTests
         public List<string> Asked { get; } = [];
 
         /// <inheritdoc />
-        public PendingTrustList? GetPending() => Pending;
+        public Task<PendingTrustList?> GetPendingAsync(CancellationToken cancellationToken) => Task.FromResult(Pending);
 
         /// <inheritdoc />
         public Task<PendingTrustList?> ApproveAsync(string tag, CancellationToken cancellationToken)

@@ -1,20 +1,23 @@
 namespace ODC.Platform.Shared.Signatures;
 
 /// <summary>
-/// The operator's approval of a downloaded trust list that brings CA certificates nobody trusted before (review R3-N01):
-/// such a list is held, the previous one stays in use, and only the operator makes it current (the operator command
-/// <c>trust-list</c>, the readiness check). The Documents module answers it.
+/// The operator's approval of a downloaded trust list that brings CA certificates or servers of providers nobody trusted
+/// before (reviews R3-N01, R3-T06): such a list is held, the previous one stays in use, and only the operator makes it
+/// current (the operator command <c>trust-list</c>, the readiness check). The approval is kept in the master database,
+/// so every server of the cabinet takes the list. The Documents module answers it.
 /// </summary>
 public interface ITrustListApproval
 {
     /// <summary>
-    /// The held trust list, if one waits for the approval.
+    /// The trust list this server holds, if it still waits for the approval (one the operator approved meanwhile, on
+    /// any server, becomes current here instead).
     /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The held list, or <see langword="null"/>.</returns>
-    PendingTrustList? GetPending();
+    Task<PendingTrustList?> GetPendingAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Makes the held trust list current and trusts its new CA certificates from now on.
+    /// Makes the held trust list current and trusts its new CA certificates and servers from now on, on every server.
     /// </summary>
     /// <param name="tag">The held list's <see cref="PendingTrustList.Tag"/> as the operator reviewed it (a list held
     /// since then is not approved).</param>

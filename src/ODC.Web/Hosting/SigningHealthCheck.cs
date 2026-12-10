@@ -7,8 +7,9 @@ namespace ODC.Web.Hosting;
 /// The readiness of the signing (<c>/health/ready</c>): degraded while the IIT library for the national algorithms does
 /// not start (its modules are not the checked release among the reasons) or has no CA certificates of the trust list —
 /// every signature of a national algorithm is refused then —, while the signing library given to browsers is not the
-/// checked release (browsers refuse to sign with it), and while a downloaded trust list with new CA certificates waits
-/// for the operator's approval (signers of those authorities are refused until then). The first check starts the
+/// checked release (browsers refuse to sign with it), and while a downloaded trust list with new CA certificates or
+/// servers of providers waits for the operator's approval (signers of those authorities are refused until then; a list
+/// the operator approved on another server becomes current here at the check). The first check starts the
 /// library; the answer is kept for a minute so the probes never wait on the library's lock. Why it does not work is in
 /// the log.
 /// </summary>
@@ -53,9 +54,9 @@ internal sealed partial class SigningHealthCheck(
             return HealthCheckResult.Degraded("The signing library given to browsers is not the checked release.");
         }
 
-        return approval.GetPending() is null
+        return await approval.GetPendingAsync(cancellationToken) is null
             ? HealthCheckResult.Healthy()
-            : HealthCheckResult.Degraded("A downloaded trust list with new CA certificates waits for the operator's approval (trust-list).");
+            : HealthCheckResult.Degraded("A downloaded trust list with new CA certificates or servers of providers waits for the operator's approval (trust-list).");
     }
 
     /// <summary>

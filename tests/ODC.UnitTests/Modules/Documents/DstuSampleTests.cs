@@ -72,7 +72,7 @@ public sealed class DstuSampleTests : IDisposable
         var library = Library();
         var (_, ready, detail) = library.State();
         Assert.True(ready, detail);
-        var verifier = new DocumentSignatureVerifier(_authority.Trust, library, new PdfInspection(PdfLimits.Default));
+        var verifier = new DocumentSignatureVerifier(_authority.Trust, library, new PdfInspection(PdfLimits.Default), new XadesInspection(XadesLimits.Default));
 
         var verified = verifier.Verify(Evidence(sample, signedAt, taxNumber));
         Assert.True(verified.IsSuccess, $"{verified.Error?.Code}: {verified.Error?.Message}");

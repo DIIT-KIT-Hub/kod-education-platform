@@ -17,8 +17,9 @@ namespace ODC.Web.Hosting;
 /// <c>Organizations:BackupRoot</c>.</item>
 /// <item><c>restore CODE FOLDER</c>: replaces an organization's database and files with its backup.</item>
 /// <item><c>rotate-passwords CODE|--all</c>: new random passwords of an organization's database roles.</item>
-/// <item><c>trust-list</c>: the downloaded trust list held for the operator's approval, with the new CA certificates it
-/// brings; <c>trust-list approve TAG</c> makes it current (review R3-N01).</item>
+/// <item><c>trust-list</c>: the downloaded trust list held for the operator's approval, with the new CA certificates and
+/// servers of providers it brings; <c>trust-list approve TAG</c> records the approval in the master database for every
+/// server and makes it current here (reviews R3-N01, R3-T06).</item>
 /// <item><c>audit-archive CODE|platform|--all YYYY-MM-DD</c>: archives the audit entries of a trail older than the day
 /// (UTC) into an encrypted file and removes them, recording the archiving in the trail (<see cref="AuditArchives"/>);
 /// <c>audit-archive show CODE|platform FILE</c> prints the entries of an archive (a path, or a name in its folder; the
@@ -141,19 +142,24 @@ internal static class OperatorCommands
 
             case "trust-list" when command.Length == 1:
                 {
-                    if (services.GetRequiredService<ITrustListApproval>().GetPending() is not { } pending)
+                    if (await services.GetRequiredService<ITrustListApproval>().GetPendingAsync(cancellationToken) is not { } pending)
                     {
                         await output.WriteLineAsync("No downloaded trust list waits for the approval.".AsMemory(), cancellationToken);
                         return 0;
                     }
 
-                    await output.WriteLineAsync($"A trust list downloaded {pending.ObtainedAt:u} waits for the approval: it brings {pending.Authorities.Count} CA certificates nobody trusted before.".AsMemory(), cancellationToken);
+                    await output.WriteLineAsync($"A trust list downloaded {pending.ObtainedAt:u} waits for the approval: it brings {pending.Authorities.Count} CA certificates and {pending.Servers.Count} servers of providers nobody trusted before.".AsMemory(), cancellationToken);
                     foreach (var authority in pending.Authorities)
                     {
                         await output.WriteLineAsync($"  {authority.Subject}\n    issued by {authority.Issuer}\n    valid {authority.NotBefore:u} – {authority.NotAfter:u}\n    SHA-256 {authority.Fingerprint}".AsMemory(), cancellationToken);
                     }
 
-                    await output.WriteLineAsync($"Compare the fingerprints with the ones the Central Certification Authority publishes, then run: trust-list approve {pending.Tag}".AsMemory(), cancellationToken);
+                    foreach (var server in pending.Servers)
+                    {
+                        await output.WriteLineAsync($"  server {server}".AsMemory(), cancellationToken);
+                    }
+
+                    await output.WriteLineAsync($"Compare the fingerprints and servers with the ones the Central Certification Authority and the providers publish, then run: trust-list approve {pending.Tag}".AsMemory(), cancellationToken);
                     return 0;
                 }
 
@@ -165,7 +171,7 @@ internal static class OperatorCommands
                         return 1;
                     }
 
-                    await output.WriteLineAsync($"The trust list {approved.Tag} is current: its {approved.Authorities.Count} new CA certificates are trusted. Restart the running servers of the cabinet (or wait for their next refresh of the list).".AsMemory(), cancellationToken);
+                    await output.WriteLineAsync($"The trust list {approved.Tag} is current: its {approved.Authorities.Count} new CA certificates and {approved.Servers.Count} new servers are trusted on every server of the cabinet, which takes it at its next readiness check or refresh of the list (or a restart).".AsMemory(), cancellationToken);
                     return 0;
                 }
 

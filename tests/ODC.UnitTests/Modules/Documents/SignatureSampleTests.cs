@@ -103,7 +103,7 @@ public sealed partial class SignatureSampleTests : IDisposable
         var library = Library();
         var (_, ready, detail) = library.State();
         Assert.True(ready, detail);
-        var verifier = new DocumentSignatureVerifier(_authority.Trust, library, new PdfInspection(PdfLimits.Default));
+        var verifier = new DocumentSignatureVerifier(_authority.Trust, library, new PdfInspection(PdfLimits.Default), new XadesInspection(XadesLimits.Default));
 
         // A signature without the certificate's status in it (B-B, B-T) has it checked online at the provider's OCSP
         // server: a server that did not answer this time (certificate_status_unknown) is asked again.
@@ -262,9 +262,9 @@ public sealed partial class SignatureSampleTests : IDisposable
                 .ToList();
         }
 
-        if (XadesSignature.Load(file) is { } xml)
+        if (XadesDocument.Load(file, new XadesBudget(XadesLimits.Default, file.Length)) is { } xml)
         {
-            return xml.GetElementsByTagName("*").OfType<System.Xml.XmlElement>()
+            return xml.Xml.GetElementsByTagName("*").OfType<System.Xml.XmlElement>()
                 .Where(static e => e.LocalName is "X509Certificate" or "EncapsulatedX509Certificate")
                 .Select(static e => X509CertificateLoader.LoadCertificate(Convert.FromBase64String(string.Concat(e.InnerText.Where(static c => !char.IsWhiteSpace(c))))))
                 .ToList();

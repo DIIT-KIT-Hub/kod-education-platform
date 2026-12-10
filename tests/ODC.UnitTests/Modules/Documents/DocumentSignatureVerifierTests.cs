@@ -55,6 +55,11 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     private readonly PdfInspection _pdf = new(PdfLimits.Default);
 
     /// <summary>
+    /// The XML checks within their limits.
+    /// </summary>
+    private readonly XadesInspection _xml = new(XadesLimits.Default);
+
+    /// <summary>
     /// The signer's qualified certificate from the trusted authority.
     /// </summary>
     private readonly X509Certificate2 _signer;
@@ -73,6 +78,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         _signer.Dispose();
         _authority.Dispose();
         _pdf.Dispose();
+        _xml.Dispose();
     }
 
     [Fact]
@@ -209,6 +215,50 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     }
 
     [Fact]
+    public void An_appended_signature_keeps_every_earlier_signer_whole_with_the_certificates()
+    {
+        // Review H2: the earlier signer's unsigned attributes (here its signature time-stamp) are no part of its value.
+        using var service = TimeStamping(_authority);
+        using var first = _authority.Issue(TestAuthority.Person("Франко", "Іван Якович"), Now.AddYears(-1), Now.AddYears(1));
+        using var carried = _authority.Issue(TestAuthority.Person("Коваленко", "Петро Іванович", "3000011113"), Now.AddYears(-1), Now.AddYears(1));
+        var previous = Changed(Stamp(Cades(Document, first), service, Now.AddMinutes(-30)), cms => cms.AddCertificate(carried));
+        var appended = Cades(Document, _signer, previous: previous);
+
+        var verified = Verifier().Verify(Evidence(SignatureFormat.CAdES, appended, previous));
+        Assert.True(verified.IsSuccess, verified.Error?.Message);
+        Assert.Equal(_signer.SerialNumber, verified.Value!.Certificate.SerialNumber);
+
+        // The earlier signer's time-stamp taken away or replaced by another, a certificate of the previous version gone.
+        var unstamped = Changed(appended, cms => SignerOf(cms, first).RemoveUnsignedAttribute(SignerOf(cms, first).UnsignedAttributes[0].Values[0]));
+        Assert.Equal("signature_chain", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, unstamped, previous))));
+        var restamped = Changed(unstamped, cms => SignerOf(cms, first).AddUnsignedAttribute(new AsnEncodedData("1.2.840.113549.1.9.16.2.14", Token(SignerOf(cms, first).GetSignature(), service, Now.AddMinutes(-20)))));
+        Assert.Equal("signature_chain", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, restamped, previous))));
+        var uncarried = Changed(appended, cms => cms.RemoveCertificate(carried));
+        Assert.Equal("signature_chain", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, uncarried, previous))));
+
+        // In an ASiC container the earlier signature file is compared the same way.
+        (string, byte[])[] data = [("mimetype", Encoding.ASCII.GetBytes("application/vnd.etsi.asic-s+zip")), ("наказ.txt", Document)];
+        var stamped = Stamp(Cades(Document, first), service, Now.AddMinutes(-30));
+        var grown = Cades(Document, _signer, previous: stamped);
+        var container = Asic([.. data, ("META-INF/signature.p7s", stamped)]);
+        Assert.True(Verifier().Verify(Evidence(SignatureFormat.AsicS, Asic([.. data, ("META-INF/signature.p7s", grown)]), container)).IsSuccess);
+        var bare = Changed(grown, cms => SignerOf(cms, first).RemoveUnsignedAttribute(SignerOf(cms, first).UnsignedAttributes[0].Values[0]));
+        Assert.Equal("signature_chain", Code(Verifier().Verify(Evidence(SignatureFormat.AsicS, Asic([.. data, ("META-INF/signature.p7s", bare)]), container))));
+    }
+
+    [Fact]
+    public void A_manifest_beyond_the_xml_limits_is_refused_as_too_complex()
+    {
+        var deep = Encoding.UTF8.GetString(Manifest("наказ.txt", Sha256, SHA256.HashData(Document)))
+            .Replace("</asic:ASiCManifest>", string.Concat(Enumerable.Repeat("<a>", 100)) + string.Concat(Enumerable.Repeat("</a>", 100)) + "</asic:ASiCManifest>", StringComparison.Ordinal);
+
+        var refused = Verifier().Verify(Evidence(SignatureFormat.AsicE, AsicE(Encoding.UTF8.GetBytes(deep))));
+
+        Assert.Equal("signature_unreadable", Code(refused));
+        Assert.Contains("надто складний", refused.Error!.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void An_enveloped_signature_must_hold_the_document()
     {
         Assert.Equal(SignatureCheck.Server, Verifier().Verify(Evidence(SignatureFormat.CAdES, Cades(Document, _signer, detached: false))).Value!.Check);
@@ -323,7 +373,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         using var inspection = new PdfInspection(PdfLimits.Default with { QueueWait = TimeSpan.Zero }, gate);
         gate.Wait(TestContext.Current.CancellationToken);
 
-        var busy = new DocumentSignatureVerifier(_authority.Trust, new NoNationalLibrary(), inspection).Verify(Evidence(SignatureFormat.PAdES, Pdf(pdf, _signer), document: pdf));
+        var busy = new DocumentSignatureVerifier(_authority.Trust, new NoNationalLibrary(), inspection, _xml).Verify(Evidence(SignatureFormat.PAdES, Pdf(pdf, _signer), document: pdf));
         Assert.Equal(DocumentSignatureVerifier.BusyCode, Code(busy));
         Assert.Equal(ErrorType.Unavailable, busy.Error!.Type);
     }
@@ -656,6 +706,29 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     }
 
     /// <summary>
+    /// Changes a CAdES signature of the document outside what its signers signed (unsigned attributes, certificates).
+    /// </summary>
+    /// <param name="signature">The signature.</param>
+    /// <param name="change">The change.</param>
+    /// <returns>The signature changed.</returns>
+    private static byte[] Changed(byte[] signature, Action<SignedCms> change)
+    {
+        var cms = new SignedCms(new ContentInfo(Document), detached: true);
+        cms.Decode(signature);
+        change(cms);
+        return cms.Encode();
+    }
+
+    /// <summary>
+    /// The signer of a CAdES signature who signed with a certificate (the encoding sorts the signers).
+    /// </summary>
+    /// <param name="cms">The signature.</param>
+    /// <param name="certificate">The signer's certificate.</param>
+    /// <returns>The signer.</returns>
+    private static SignerInfo SignerOf(SignedCms cms, X509Certificate2 certificate)
+        => cms.SignerInfos.Cast<SignerInfo>().Single(s => s.Certificate?.Thumbprint == certificate.Thumbprint);
+
+    /// <summary>
     /// An RFC 3161 time-stamp token of bytes (SHA-256), signed by a time-stamping service.
     /// </summary>
     /// <param name="data">The bytes it covers.</param>
@@ -694,7 +767,7 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     /// The verifier with the test authority as the trust list and no library for the national algorithms.
     /// </summary>
     /// <returns>The verifier.</returns>
-    private DocumentSignatureVerifier Verifier() => new(_authority.Trust, new NoNationalLibrary(), _pdf);
+    private DocumentSignatureVerifier Verifier() => new(_authority.Trust, new NoNationalLibrary(), _pdf, _xml);
 
     /// <summary>
     /// A server without the IIT library.

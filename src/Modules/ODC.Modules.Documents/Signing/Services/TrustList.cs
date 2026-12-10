@@ -199,7 +199,7 @@ internal sealed class TrustList
             }
 
             // The published bundle carries no signature: a downloaded one never brings a certificate the copy shipped with
-            // the app, the current list or the operator did not already trust (TrustListStore.Unknown, review R3-N01);
+            // the app, the current list or the operator did not already trust (TrustDecisions, reviews R3-N01, R3-T06);
             // a bundle that does carry a signature must not carry a broken one.
             if (bundle.SignerInfos.Count > 0)
             {

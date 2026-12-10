@@ -1,26 +1,40 @@
 using System.Globalization;
-using ODC.Platform.Shared.Auditing;
-using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Signatures;
 
 namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>
-/// The operator's approval of a held trust list (review R3-N01): describes the CA certificates it brings and, with the
-/// tag the operator reviewed, makes it current and writes the approval into the platform's audit trail.
+/// The operator's approval of a held trust list (reviews R3-N01, R3-T06): describes the CA certificates and the
+/// providers' servers it brings and, with the tag the operator reviewed, records the approval in the master database
+/// with an entry of the platform's audit trail (<see cref="TrustDecisions"/>) and makes the list current. Another server
+/// holding the same list takes it as soon as it sees the approval: when it is asked for the held list or at its next
+/// refresh.
 /// </summary>
 /// <param name="store">The trust list store.</param>
-/// <param name="scopes">Creates the scope of the audit entry (this service is a singleton: the readiness check asks it).</param>
+/// <param name="decisions">The operator's decisions in the master database.</param>
 /// <param name="logger">The logger.</param>
-internal sealed partial class TrustListApproval(TrustListStore store, IServiceScopeFactory scopes, ILogger<TrustListApproval> logger) : ITrustListApproval
+internal sealed partial class TrustListApproval(TrustListStore store, TrustDecisions decisions, ILogger<TrustListApproval> logger) : ITrustListApproval
 {
-    /// <summary>
-    /// Who approves: the operator at the server's console.
-    /// </summary>
-    private const string Operator = "operator";
-
     /// <inheritdoc />
-    public PendingTrustList? GetPending() => store.Pending is { } held ? Describe(held) : null;
+    public async Task<PendingTrustList?> GetPendingAsync(CancellationToken cancellationToken)
+    {
+        if (store.Pending is not { } held)
+        {
+            return null;
+        }
+
+        var novelty = await decisions.NoveltyAsync(held, cancellationToken);
+        if (novelty.IsEmpty)
+        {
+            // Approved meanwhile (on another server): nothing of it waits any more.
+            var tag = TrustListStore.TagOf(held);
+            await store.ReplaceAsync(held, cancellationToken);
+            LogTaken(logger, tag);
+            return null;
+        }
+
+        return Describe(held, novelty);
+    }
 
     /// <inheritdoc />
     public async Task<PendingTrustList?> ApproveAsync(string tag, CancellationToken cancellationToken)
@@ -31,21 +45,21 @@ internal sealed partial class TrustListApproval(TrustListStore store, IServiceSc
             return null;
         }
 
-        var described = Describe(held);
-        if (await store.ApproveAsync(tag, cancellationToken) is null)
+        var novelty = await decisions.NoveltyAsync(held, cancellationToken);
+        var described = Describe(held, novelty);
+        if (!novelty.IsEmpty)
         {
-            return null;
+            var authorities = string.Join("; ", described.Authorities.Select(static a => string.Create(CultureInfo.InvariantCulture, $"{a.Subject} (SHA-256 {a.Fingerprint})")));
+            var servers = string.Join(", ", described.Servers);
+            await decisions.RecordAsync(
+                held,
+                novelty,
+                string.Create(CultureInfo.InvariantCulture, $"Список довіри {described.Tag}, нові сертифікати ЦСК: {(authorities.Length > 0 ? authorities : "—")}; нові сервери надавачів: {(servers.Length > 0 ? servers : "—")}"),
+                cancellationToken);
+            LogApproved(logger, described.Tag, described.Authorities.Count, described.Servers.Count);
         }
 
-        var details = string.Join("; ", described.Authorities.Select(static a => string.Create(CultureInfo.InvariantCulture, $"{a.Subject} (SHA-256 {a.Fingerprint})")));
-        LogApproved(logger, described.Tag, described.Authorities.Count);
-        await using var scope = scopes.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IAuditLogger>().WriteAsync(
-            AuditActions.TrustListApproved,
-            null,
-            Operator,
-            string.Create(CultureInfo.InvariantCulture, $"Список довіри {described.Tag}, нові сертифікати ЦСК: {details}"),
-            cancellationToken);
+        await store.ReplaceAsync(held, cancellationToken);
         return described;
     }
 
@@ -55,17 +69,28 @@ internal sealed partial class TrustListApproval(TrustListStore store, IServiceSc
     /// <param name="logger">The logger.</param>
     /// <param name="tag">The tag of the list.</param>
     /// <param name="count">The number of new CA certificates.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The operator approved the trust list {Tag} with {Count} new CA certificates")]
-    private static partial void LogApproved(ILogger logger, string tag, int count);
+    /// <param name="servers">The number of new servers.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The operator approved the trust list {Tag} with {Count} new CA certificates and {Servers} new servers of providers")]
+    private static partial void LogApproved(ILogger logger, string tag, int count, int servers);
 
     /// <summary>
-    /// Describes a held list: the certificates it brings that are not trusted yet.
+    /// Logs a held list taken because the operator approved it elsewhere.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="tag">The tag of the list.</param>
+    [LoggerMessage(Level = LogLevel.Information, Message = "The held trust list {Tag} was approved by the operator: it is current now")]
+    private static partial void LogTaken(ILogger logger, string tag);
+
+    /// <summary>
+    /// Describes a held list: the certificates and servers it brings that are not trusted yet.
     /// </summary>
     /// <param name="held">The held list.</param>
+    /// <param name="novelty">What it brings.</param>
     /// <returns>The description.</returns>
-    private PendingTrustList Describe(TrustList held)
+    private static PendingTrustList Describe(TrustList held, TrustNovelty novelty)
         => new(
             TrustListStore.TagOf(held),
             held.UpdatedAt,
-            [.. held.CertificatesWith(store.Unknown(held)).Select(static c => new NewAuthority(c.Subject, c.Issuer, TrustList.Fingerprint(c), c.NotBefore.ToUniversalTime(), c.NotAfter.ToUniversalTime()))]);
+            [.. held.CertificatesWith(novelty.Certificates).Select(static c => new NewAuthority(c.Subject, c.Issuer, TrustList.Fingerprint(c), c.NotBefore.ToUniversalTime(), c.NotAfter.ToUniversalTime()))],
+            [.. novelty.Hosts.Order(StringComparer.Ordinal)]);
 }

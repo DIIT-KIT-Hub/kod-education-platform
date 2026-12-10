@@ -7,17 +7,19 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <summary>
 /// Keeps the trust list current: downloads the provider list and the CA certificate bundle from the official source at
 /// start-up and then every <see cref="TrustListOptions.RefreshInterval"/>, directly (never through a proxy of the
-/// system). A download replaces the current list only when both files are valid and it brings no CA certificate nobody
-/// trusted before (such a list waits for the operator: <see cref="TrustListStore.HoldAsync"/>); otherwise the previous
-/// list stays in use.
+/// system). A download replaces the current list only when both files are valid and it brings no CA certificate or
+/// server of a provider nobody trusted before (<see cref="TrustDecisions"/>; such a list waits for the operator:
+/// <see cref="TrustListStore.HoldAsync"/>); otherwise the previous list stays in use.
 /// </summary>
 /// <param name="store">The trust list store.</param>
+/// <param name="decisions">The operator's decisions in the master database.</param>
 /// <param name="clientFactory">The HTTP client factory.</param>
 /// <param name="options">The signing options.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class TrustListRefreshService(
     TrustListStore store,
+    TrustDecisions decisions,
     IHttpClientFactory clientFactory,
     IOptions<SigningOptions> options,
     TimeProvider timeProvider,
@@ -132,9 +134,18 @@ internal sealed partial class TrustListRefreshService(
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="count">The number of new CA certificates.</param>
+    /// <param name="servers">The number of new servers of providers.</param>
     /// <param name="tag">The tag the operator approves it with.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Downloaded trust list held, keeping the current one: it brings {Count} CA certificates nobody trusted before. Compare them with the publisher's and approve with the operator command \"trust-list approve {Tag}\"")]
-    private static partial void LogHeld(ILogger logger, int count, string tag);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Downloaded trust list held, keeping the current one: it brings {Count} CA certificates and {Servers} servers of providers nobody trusted before. Compare them with the publisher's and approve with the operator command \"trust-list approve {Tag}\"")]
+    private static partial void LogHeld(ILogger logger, int count, int servers, string tag);
+
+    /// <summary>
+    /// Logs a new server of a held list.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="host">Its DNS name.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "New server of a provider in the downloaded trust list: {Host}")]
+    private static partial void LogNewServer(ILogger logger, string host);
 
     /// <summary>
     /// Logs a new CA certificate of a held list.
@@ -181,21 +192,28 @@ internal sealed partial class TrustListRefreshService(
             return;
         }
 
-        // A CA certificate nobody trusted before becomes an anchor only with the operator's approval (review R3-N01): the
-        // published bundle is not signed, so whoever answers in the publisher's place could otherwise add a root.
-        var unknown = store.Unknown(list);
-        if (unknown.Count > 0)
+        // A CA certificate nobody trusted before becomes an anchor, and a server nobody trusted before an address the
+        // relay and the library contact, only with the operator's approval (reviews R3-N01, R3-T06): the published files
+        // are not signed, so whoever answers in the publisher's place could otherwise add a root or a server. The
+        // approvals are the master database's: a list approved on another server is taken here at once.
+        var novelty = await decisions.NoveltyAsync(list, cancellationToken);
+        if (!novelty.IsEmpty)
         {
             if (store.Pending is not { } held || held.CertificatesETag != list.CertificatesETag || held.ProvidersETag != list.ProvidersETag)
             {
                 await store.HoldAsync(list, cancellationToken);
-                foreach (var certificate in list.CertificatesWith(unknown))
+                foreach (var certificate in list.CertificatesWith(novelty.Certificates))
                 {
                     LogNewAuthority(logger, certificate.Subject, certificate.Issuer, TrustList.Fingerprint(certificate));
                 }
+
+                foreach (var host in novelty.Hosts.Order(StringComparer.Ordinal))
+                {
+                    LogNewServer(logger, host);
+                }
             }
 
-            LogHeld(logger, unknown.Count, TrustListStore.TagOf(list));
+            LogHeld(logger, novelty.Certificates.Count, novelty.Hosts.Count, TrustListStore.TagOf(list));
             return;
         }
 
