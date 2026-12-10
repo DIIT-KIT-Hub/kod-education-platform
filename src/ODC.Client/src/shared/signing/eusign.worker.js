@@ -20,8 +20,10 @@
 
 "use strict";
 
-// The rules for the version a signature is added to live in a pure module (with tests); Vite bundles it into the worker.
-import { checkPrevious, isCumulative, pdfSignedToTheEnd } from "./previousVersion";
+// The rules for the version a signature is added to and the reading of a signed PDF through its cross-reference live in
+// pure modules (with tests); Vite bundles them into the worker.
+import { agreesWithLibrary, readPdfSignatures } from "./pdfSignatures";
+import { checkPrevious, isCumulative } from "./previousVersion";
 // Every script of the library runs only when its SHA-256 matches the one built into the bundle (review I10).
 import { importVerified } from "./libraryIntegrity";
 
@@ -567,43 +569,21 @@ function isoTime(value) {
 }
 
 /**
- * Reads the signing times that PDF signature dictionaries claim (/M), in the order of the signatures in the file.
- * PAdES forbids the signing-time attribute, so without a signature time-stamp this is the only time a PDF carries.
- * @param {Uint8Array} bytes The PDF.
- * @returns {(string|null)[]} The ISO times (null where a signature has none).
+ * Converts the signing time a PDF signature dictionary claims (/M, a PDF date such as `D:20261208120000+02'00'`, as the
+ * reading through the cross-reference found it) into an ISO time. PAdES forbids the signing-time attribute, so without
+ * a signature time-stamp this is the only time a PDF carries.
+ * @param {string|null|undefined} value The PDF date.
+ * @returns {string|null} The ISO time, or null when there is none.
  */
-function pdfClaimedTimes(bytes) {
-    const text = new TextDecoder("latin1").decode(bytes);
-    const times = [];
-    const byteRange = /\/ByteRange\s*\[/g;
-    let match;
-    while ((match = byteRange.exec(text)) !== null) {
-        const start = Math.max(0, text.lastIndexOf(" obj", match.index));
-        const end = text.indexOf("endobj", match.index);
-        const dictionary = text.slice(start, end === -1 ? undefined : end);
-        const m = /\/M\s*\(D:(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?([Z+-])?(\d{2})?'?(\d{2})?'?\)/.exec(dictionary);
-        if (!m) {
-            times.push(null);
-            continue;
-        }
-
-        const [
-            ,
-            year,
-            month = "01",
-            day = "01",
-            hour = "00",
-            minute = "00",
-            second = "00",
-            sign,
-            offsetHours = "00",
-            offsetMinutes = "00",
-        ] = m;
-        const zone = !sign || sign === "Z" ? "Z" : `${sign}${offsetHours}:${offsetMinutes}`;
-        times.push(isoTime(`${year}-${month}-${day}T${hour}:${minute}:${second}${zone}`));
+function pdfClaimedTime(value) {
+    const m = /^D:(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?([Z+-])?(\d{2})?'?(\d{2})?'?$/.exec(value ?? "");
+    if (!m) {
+        return null;
     }
 
-    return times;
+    const [, year, month = "01", day = "01", hour = "00", minute = "00", second = "00", sign, offsetHours = "00", offsetMinutes = "00"] = m;
+    const zone = !sign || sign === "Z" ? "Z" : `${sign}${offsetHours}:${offsetMinutes}`;
+    return isoTime(`${year}-${month}-${day}T${hour}:${minute}:${second}${zone}`);
 }
 
 /**
@@ -774,9 +754,9 @@ const handlers = {
      * The parameters (level: for ASiC also the signature inside, CAdES or XAdES; algorithm: of a DSTU 4145 key,
      * `DSTU7564` or `GOST34311`; previous: the signed version to add the signature to and the number of signatures
      * it must hold).
-     * @returns {{signature: Uint8Array, signedAt: string}} The signature.
+     * @returns {Promise<{signature: Uint8Array, signedAt: string}>} The signature.
      */
-    sign(params) {
+    async sign(params) {
         if (!privateKey) {
             throw new Error(t("Спочатку зчитайте ключ."));
         }
@@ -791,12 +771,18 @@ const handlers = {
         const prior = isCumulative(params.format) ? params.previous : null;
         const previous = prior ? new Uint8Array(prior.data) : null;
         if (prior && previous) {
-            checkPrevious(params.format, previous, first.data, prior.signatures, {
+            // A signed PDF is read through its cross-reference; its streams are inflated asynchronously.
+            await checkPrevious(params.format, previous, first.data, prior.signatures, {
                 pdfSignatures: (bytes) => library().PDFGetSignsCount(bytes),
                 cadesSignatures: (bytes) => library().CtxGetSignsCount(verifyContext, bytes),
                 asicSignatures: (bytes) => library().ASiCGetSignsCount(bytes),
                 cadesContent: (bytes) => (library().IsDataInSignedDataAvailable(bytes) ? library().GetDataFromSignedData(bytes) : null),
             });
+
+            // The page may have released the key ("reset") while the check was waiting.
+            if (!privateKey) {
+                throw new Error(t("Спочатку зчитайте ключ."));
+            }
         }
         const detached = params.packaging === "Detached";
         const algorithm = algorithmFor(params.algorithm);
@@ -876,9 +862,9 @@ const handlers = {
     /**
      * Verifies a signature container (CAdES, XAdES, PAdES or ASiC) with optional detached data.
      * @param {{files: WorkerFile[]}} params The files.
-     * @returns {object} The verification result.
+     * @returns {Promise<object>} The verification result.
      */
-    verify(params) {
+    async verify(params) {
         const files = params.files.map((f) => ({ name: f.name, data: new Uint8Array(f.data) }));
         const container = files.find((f) => /\.(p7s|pdf|xml|asics|asice|scs|sce|zip)$/i.test(f.name)) ?? firstOf(files);
         const data = files.filter((f) => f !== container);
@@ -886,11 +872,13 @@ const handlers = {
         let format = "CAdES";
         let content = null;
         let changedAfterSigning = false;
+        let structureUnchecked = false;
 
         if (/\.pdf$/i.test(container.name)) {
             format = "PAdES";
-            const claimed = pdfClaimedTimes(container.data);
-            if (claimed.length === 0) {
+            // Read through the cross-reference, as a viewer reads it (review R6-Q01); never by searching the text.
+            const reading = await readPdfSignatures(container.data);
+            if (reading.readable && reading.signingTimes.length === 0) {
                 // The library reports a PDF without signatures as damaged data; say what actually happened.
                 throw new Error(
                     t(
@@ -901,11 +889,14 @@ const handlers = {
 
             const count = library().PDFGetSignsCount(container.data);
             for (let i = 0; i < count; i++) {
-                signatures.push(describeSignature(library().PDFVerifyData(i, container.data), claimed[i] || null));
+                signatures.push(describeSignature(library().PDFVerifyData(i, container.data), pdfClaimedTime(reading.signingTimes[i])));
             }
 
             // Tied to the signatures the library reports: a dictionary written to look like a signature is none (R6-N01).
-            changedAfterSigning = !pdfSignedToTheEnd(container.data, count);
+            // A structure the reader cannot read (encrypted, broken, beyond its limits) decides nothing: the page warns
+            // that it was not checked instead of calling the signatures valid.
+            structureUnchecked = !reading.readable;
+            changedAfterSigning = reading.readable && !(reading.signedToTheEnd && agreesWithLibrary(reading, count));
         } else if (/\.(asics|asice|scs|sce|zip)$/i.test(container.name)) {
             format = "ASiC";
             const count = library().ASiCGetSignsCount(container.data);
@@ -945,7 +936,7 @@ const handlers = {
             throw new Error(t("У файлі не знайдено підписів."));
         }
 
-        return { format, container: container.name, signatures, content, changedAfterSigning };
+        return { format, container: container.name, signatures, content, changedAfterSigning, structureUnchecked };
     },
 
     /**

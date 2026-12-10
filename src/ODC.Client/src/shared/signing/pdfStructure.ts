@@ -1,0 +1,2184 @@
+/**
+ * Reads a PDF as a viewer reads it (review R6-Q01, M25): through `startxref` and its cross-reference sections (tables,
+ * cross-reference streams, `/Prev`, the `/XRefStm` of a hybrid file), the newest entry of a number winning, objects of
+ * object streams included; never by searching the text, so a definition hidden in another stream's data or a second
+ * definition the cross-reference does not list counts for nothing. The reading after a signature
+ * ({@link PdfUpdate}) takes the bytes one by one (a stream's data skipped by its length) and asks every revision's
+ * cross-reference to list each of its objects exactly where it stands.
+ *
+ * It is the client's twin of the server's reader (`ODC.Modules.Documents/Signing/Services`: `PdfParser`, `PdfFile`,
+ * `PdfUpdate`, `PdfStreams`, `PdfObjectStream`, `PdfXrefSection`) and bound like it (`PdfLimits`): no recursion on the
+ * file's nesting, a depth, a number of values, objects and sections, inflated bytes per stream and per check, and a
+ * deadline ({@link PdfBudget}). Whatever it cannot read throws {@link PdfStructureError}; the caller then decides
+ * nothing from the file. Flate data is inflated with the browser's `DecompressionStream`, so reading is asynchronous
+ * where a stream is decoded (cross-reference and object streams); every object stream is decoded when the file is read,
+ * and the rest of the reading is synchronous.
+ */
+
+/**
+ * The structure of a PDF cannot be read: it is broken, encrypted, or beyond the reader's limits.
+ */
+export class PdfStructureError extends Error {
+    /**
+     * Creates the error.
+     * @param message What went wrong (English, for the log; never shown).
+     * @param tooComplex Whether a limit was reached rather than the structure broken.
+     */
+    constructor(
+        message: string,
+        readonly tooComplex = false,
+    ) {
+        super(message);
+        this.name = "PdfStructureError";
+    }
+}
+
+/**
+ * A broken structure.
+ * @param message What is broken.
+ * @returns The error to throw.
+ */
+export function malformed(message: string): PdfStructureError {
+    return new PdfStructureError(message);
+}
+
+/**
+ * A limit reached.
+ * @param message Which limit.
+ * @returns The error to throw.
+ */
+function limit(message: string): PdfStructureError {
+    return new PdfStructureError(message, true);
+}
+
+/**
+ * The limits of one reading (the server's `PdfLimits`): a PDF comes from anyone, so nothing in it may take the
+ * worker's stack, memory or time. Real documents stay far below every limit.
+ */
+export interface PdfLimits {
+    /** How deep arrays and dictionaries may nest. */
+    readonly maxDepth: number;
+    /** How many items one array or dictionary may hold. */
+    readonly maxContainerItems: number;
+    /** How many values one reading may build. */
+    readonly maxValues: number;
+    /** How many cross-reference entries a file may have. */
+    readonly maxObjects: number;
+    /** How many cross-reference sections a file may have. */
+    readonly maxSections: number;
+    /** How many bytes one stream may inflate to. */
+    readonly maxStreamBytes: number;
+    /** How many bytes all the streams of one reading may inflate to. */
+    readonly maxDecodedBytes: number;
+    /** How long one reading may work, in milliseconds. */
+    readonly deadline: number;
+}
+
+/** The limits the client uses (those of the server). */
+export const pdfLimits: PdfLimits = {
+    maxDepth: 64,
+    maxContainerItems: 100_000,
+    maxValues: 1_000_000,
+    maxObjects: 2_000_000,
+    maxSections: 1_024,
+    maxStreamBytes: 16 * 1024 * 1024,
+    maxDecodedBytes: 128 * 1024 * 1024,
+    deadline: 10_000,
+};
+
+/** How many steps pass between two looks at the clock. */
+const stepsPerClockCheck = 1024;
+
+/**
+ * What one reading may still spend: its deadline, the values it builds and the bytes it inflates. Every loop of the
+ * reading calls {@link PdfBudget.step}, so the deadline holds whatever the input. It also keeps the streams decoded so
+ * far (by where their data lies), so reading the same file again up to another length inflates nothing twice.
+ */
+export class PdfBudget {
+    /** The decoded streams by `start:length` of their data. */
+    readonly decodedStreams = new Map<string, Uint8Array>();
+
+    /** The moment the reading must end. */
+    private readonly deadline: number;
+
+    /** The steps taken. */
+    private steps = 0;
+
+    /** The values built. */
+    private values = 0;
+
+    /** The bytes inflated. */
+    private decodedBytes = 0;
+
+    /**
+     * Starts a budget.
+     * @param limits The limits.
+     * @param now The clock, in milliseconds.
+     */
+    constructor(
+        readonly limits: PdfLimits = pdfLimits,
+        private readonly now: () => number = () => performance.now(),
+    ) {
+        this.deadline = now() + limits.deadline;
+    }
+
+    /** Counts a step of work and refuses the reading once its deadline has passed. */
+    step(): void {
+        if (++this.steps % stepsPerClockCheck === 0 && this.now() > this.deadline) {
+            throw limit("The reading took longer than its deadline.");
+        }
+    }
+
+    /** Counts a value built in memory. */
+    value(): void {
+        if (++this.values > this.limits.maxValues) {
+            throw limit("Too many values.");
+        }
+    }
+
+    /**
+     * Counts inflated bytes.
+     * @param bytes The bytes.
+     */
+    decoded(bytes: number): void {
+        this.decodedBytes += bytes;
+        if (this.decodedBytes > this.limits.maxDecodedBytes) {
+            throw limit("Too many inflated bytes.");
+        }
+    }
+}
+
+/**
+ * One value of the PDF syntax as a viewer reads it: names and strings decoded, numbers by their value, dictionaries
+ * without duplicate keys. A string remembers where it lies in the data it was read from.
+ */
+export type PdfValue =
+    | { readonly kind: "null" }
+    | { readonly kind: "boolean"; readonly value: boolean }
+    | { readonly kind: "number"; readonly value: number; readonly integer: boolean }
+    | { readonly kind: "name"; readonly name: string }
+    | { readonly kind: "string"; readonly bytes: Uint8Array; readonly start: number; readonly end: number }
+    | { readonly kind: "reference"; readonly number: number; readonly generation: number }
+    | { readonly kind: "array"; readonly items: readonly PdfValue[] }
+    | { readonly kind: "dictionary"; readonly entries: ReadonlyMap<string, PdfValue> };
+
+/** The null object. */
+export const nullValue: PdfValue = { kind: "null" };
+
+/**
+ * An entry of a dictionary.
+ * @param value The dictionary.
+ * @param key The key, without its slash.
+ * @returns The value, or undefined when there is none (or the value is no dictionary).
+ */
+export function entryOf(value: PdfValue | undefined, key: string): PdfValue | undefined {
+    return value?.kind === "dictionary" ? value.entries.get(key) : undefined;
+}
+
+/**
+ * A name entry of a dictionary.
+ * @param value The dictionary.
+ * @param key The key.
+ * @returns The decoded name, or null when the entry is absent or no name.
+ */
+export function nameAt(value: PdfValue | undefined, key: string): string | null {
+    const found = entryOf(value, key);
+    return found?.kind === "name" ? found.name : null;
+}
+
+/**
+ * The integer a value holds: a number written without a decimal point.
+ * @param value The value.
+ * @returns The integer, or null.
+ */
+export function integerOf(value: PdfValue | undefined): number | null {
+    return value?.kind === "number" && value.integer ? value.value : null;
+}
+
+/**
+ * Compares two values as a viewer sees them (the server's `PdfValue.Same`): the same kind and content, strings by
+ * their decoded bytes, numbers by value. Two absent values are the same. The depth is bounded by the parser's limit.
+ * @param a One value.
+ * @param b The other.
+ * @returns Whether they are the same.
+ */
+export function same(a: PdfValue | undefined, b: PdfValue | undefined): boolean {
+    if (a === b) {
+        return true;
+    }
+
+    if (a === undefined || b === undefined || a.kind !== b.kind) {
+        return false;
+    }
+
+    switch (a.kind) {
+        case "null":
+            return true;
+        case "boolean":
+            return a.value === (b as typeof a).value;
+        case "number":
+            return a.value === (b as typeof a).value;
+        case "name":
+            return a.name === (b as typeof a).name;
+        case "string":
+            return sameBytes(a.bytes, (b as typeof a).bytes);
+        case "reference":
+            return a.number === (b as typeof a).number && a.generation === (b as typeof a).generation;
+        case "array": {
+            const items = (b as typeof a).items;
+            return a.items.length === items.length && a.items.every((item, i) => same(item, items[i]));
+        }
+        case "dictionary": {
+            const entries = (b as typeof a).entries;
+            return a.entries.size === entries.size && [...a.entries].every(([key, value]) => same(value, entries.get(key)));
+        }
+    }
+}
+
+/**
+ * Tells whether two byte arrays are equal.
+ * @param a One.
+ * @param b The other.
+ * @returns True when they hold the same bytes.
+ */
+export function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+    return a.length === b.length && a.every((byte, index) => byte === b[index]);
+}
+
+/**
+ * The text of bytes read as Latin-1 (names and the bytes of strings).
+ * @param bytes The bytes.
+ * @returns The text.
+ */
+export function latin1(bytes: Uint8Array): string {
+    let text = "";
+    for (const byte of bytes) {
+        text += String.fromCharCode(byte);
+    }
+
+    return text;
+}
+
+/**
+ * Tells whether a byte is white space (NUL, tab, line feed, form feed, carriage return, space).
+ * @param b The byte.
+ * @returns Whether it is.
+ */
+function isWhite(b: number): boolean {
+    return b === 0 || b === 9 || b === 10 || b === 12 || b === 13 || b === 32;
+}
+
+/** The delimiters of the PDF syntax: `( ) < > [ ] { } / %`. */
+const delimiters = new Set([0x28, 0x29, 0x3c, 0x3e, 0x5b, 0x5d, 0x7b, 0x7d, 0x2f, 0x25]);
+
+/**
+ * Tells whether a byte is a hexadecimal digit.
+ * @param b The byte.
+ * @returns Whether it is.
+ */
+function isHexDigit(b: number): boolean {
+    return (b >= 0x30 && b <= 0x39) || (b >= 0x41 && b <= 0x46) || (b >= 0x61 && b <= 0x66);
+}
+
+/**
+ * The value of a hexadecimal digit.
+ * @param b The digit.
+ * @returns The value.
+ */
+function hexValue(b: number): number {
+    return b <= 0x39 ? b - 0x30 : (b | 0x20) - 0x61 + 10;
+}
+
+/** The escapes of a literal string that stand for a control character: `\n \r \t \b \f`. */
+const escapes = new Map([
+    [0x6e, 0x0a],
+    [0x72, 0x0d],
+    [0x74, 0x09],
+    [0x62, 0x08],
+    [0x66, 0x0c],
+]);
+
+/** The longest number token (a real PDF writes at most a few dozen digits). */
+const maxNumberLength = 40;
+
+/** The kinds of tokens. */
+type TokenKind =
+    "end" | "number" | "name" | "string" | "hex" | "arrayOpen" | "arrayClose" | "dictionaryOpen" | "dictionaryClose" | "keyword";
+
+/** A token: its kind and where it lies. */
+interface Token {
+    /** The kind. */
+    readonly kind: TokenKind;
+    /** The first byte. */
+    readonly start: number;
+    /** The byte after the last. */
+    readonly end: number;
+}
+
+/** An open array or dictionary of {@link PdfParser.readValue}. */
+interface Frame {
+    /** Whether it is a dictionary. */
+    readonly dictionary: boolean;
+    /** The items of an array being built. */
+    readonly items: PdfValue[] | null;
+    /** The entries of a dictionary being built. */
+    readonly entries: Map<string, PdfValue> | null;
+    /** Whether a dictionary's key was read and its value is next. */
+    hasKey: boolean;
+    /** The key whose value is next. */
+    key: string;
+    /** The items delivered so far. */
+    count: number;
+}
+
+/** Where a stream's data lies, as {@link PdfParser.readObjectEnd} found it. */
+interface ObjectEnd {
+    /** Whether the object is a stream. */
+    readonly isStream: boolean;
+    /** The start of the stream's data, or -1. */
+    readonly dataStart: number;
+    /** The length of the stream's data. */
+    readonly dataLength: number;
+}
+
+/**
+ * Reads the PDF syntax from a range of bytes without recursion (the server's `PdfParser`): nesting is kept on a stack
+ * of its own bounded by the depth limit, names and strings are decoded, a dictionary with a key twice is refused (a
+ * viewer would take one of them, the check the other), and every token counts against the deadline.
+ */
+export class PdfParser {
+    /** The position. */
+    position: number;
+
+    /**
+     * Creates a parser.
+     * @param data The data.
+     * @param start Where reading starts.
+     * @param end Where the data to read ends.
+     * @param budget The budget of the reading.
+     */
+    constructor(
+        readonly data: Uint8Array,
+        start: number,
+        readonly end: number,
+        private readonly budget: PdfBudget,
+    ) {
+        this.position = start;
+    }
+
+    /** Skips white space and comments. */
+    skipBlank(): void {
+        while (this.position < this.end) {
+            const b = this.byte(this.position);
+            if (isWhite(b)) {
+                this.position++;
+            } else if (b === 0x25) {
+                while (this.position < this.end && this.byte(this.position) !== 0x0d && this.byte(this.position) !== 0x0a) {
+                    this.position++;
+                }
+            } else {
+                return;
+            }
+        }
+    }
+
+    /**
+     * Tells whether only white space and comments are left.
+     * @returns Whether they are.
+     */
+    atEnd(): boolean {
+        this.skipBlank();
+        return this.position >= this.end;
+    }
+
+    /**
+     * Reads the header of an indirect object (`12 0 obj`), else leaves the position as it was.
+     * @returns The number and generation, or null.
+     */
+    tryReadObjectHeader(): { readonly number: number; readonly generation: number } | null {
+        const at = this.position;
+        const number = this.tryReadInteger();
+        const generation = number !== null && number >= 0 ? this.tryReadInteger() : null;
+        if (
+            number !== null &&
+            number >= 0 &&
+            generation !== null &&
+            generation >= 0 &&
+            generation <= 0xffff &&
+            this.tryReadKeyword("obj")
+        ) {
+            return { number, generation };
+        }
+
+        this.position = at;
+        return null;
+    }
+
+    /**
+     * Reads an integer token, else leaves the position as it was.
+     * @returns The integer, or null.
+     */
+    tryReadInteger(): number | null {
+        const at = this.position;
+        const token = this.next();
+        if (token.kind === "number") {
+            const value = this.parseNumber(token);
+            if (value.kind === "number" && value.integer) {
+                return value.value;
+            }
+        }
+
+        this.position = at;
+        return null;
+    }
+
+    /**
+     * Reads an integer token that must be there.
+     * @returns The integer.
+     */
+    readInteger(): number {
+        const value = this.tryReadInteger();
+        if (value === null) {
+            throw malformed("An integer was expected.");
+        }
+
+        return value;
+    }
+
+    /**
+     * Reads a keyword, else leaves the position as it was.
+     * @param keyword The keyword (ASCII).
+     * @returns Whether it was there.
+     */
+    tryReadKeyword(keyword: string): boolean {
+        const at = this.position;
+        const token = this.next();
+        if (token.kind === "keyword" && this.is(token, keyword)) {
+            return true;
+        }
+
+        this.position = at;
+        return false;
+    }
+
+    /**
+     * Reads a keyword that must be there.
+     * @param keyword The keyword.
+     */
+    expectKeyword(keyword: string): void {
+        if (!this.tryReadKeyword(keyword)) {
+            throw malformed("A keyword was expected.");
+        }
+    }
+
+    /**
+     * Reads one value; references (`12 0 R`) are recognized in every position and reported.
+     * @param build Whether to build the value; otherwise it is only checked and scanned.
+     * @param references Called with the object number of every reference.
+     * @returns The value (the null object when not built).
+     */
+    readValue(build: boolean, references?: (number: number) => void): PdfValue {
+        const stack: Frame[] = [];
+        for (;;) {
+            this.budget.step();
+            const token = this.next();
+            const top = stack.at(-1);
+            if (top?.dictionary && !top.hasKey) {
+                if (token.kind === "dictionaryClose") {
+                    stack.pop();
+                    const closed = this.deliver(
+                        stack,
+                        build && top.entries ? { kind: "dictionary", entries: top.entries } : nullValue,
+                        build,
+                    );
+                    if (closed) {
+                        return closed;
+                    }
+
+                    continue;
+                }
+
+                if (token.kind !== "name") {
+                    throw malformed("A dictionary key must be a name.");
+                }
+
+                top.hasKey = true;
+                if (build) {
+                    top.key = this.decodeName(token);
+                    if (top.entries?.has(top.key)) {
+                        throw malformed("A dictionary holds a key twice.");
+                    }
+                }
+
+                continue;
+            }
+
+            let value: PdfValue;
+            switch (token.kind) {
+                case "arrayOpen":
+                case "dictionaryOpen":
+                    if (stack.length >= this.budget.limits.maxDepth) {
+                        throw limit("Arrays and dictionaries nest too deep.");
+                    }
+
+                    stack.push({
+                        dictionary: token.kind === "dictionaryOpen",
+                        items: build && token.kind === "arrayOpen" ? [] : null,
+                        entries: build && token.kind === "dictionaryOpen" ? new Map() : null,
+                        hasKey: false,
+                        key: "",
+                        count: 0,
+                    });
+                    continue;
+                case "arrayClose":
+                    if (top === undefined || top.dictionary) {
+                        throw malformed("An unexpected token.");
+                    }
+
+                    stack.pop();
+                    value = build && top.items ? { kind: "array", items: top.items } : nullValue;
+                    break;
+                case "name":
+                    value = build ? { kind: "name", name: this.decodeName(token) } : nullValue;
+                    break;
+                case "number":
+                    value = this.readNumberOrReference(token, references);
+                    break;
+                case "string":
+                    value = build ? { kind: "string", bytes: this.decodeLiteral(token), start: token.start, end: token.end } : nullValue;
+                    break;
+                case "hex":
+                    value = build ? { kind: "string", bytes: this.decodeHex(token), start: token.start, end: token.end } : nullValue;
+                    break;
+                case "keyword":
+                    if (this.is(token, "true") || this.is(token, "false")) {
+                        value = { kind: "boolean", value: this.is(token, "true") };
+                    } else if (this.is(token, "null")) {
+                        value = nullValue;
+                    } else {
+                        throw malformed("An unexpected token.");
+                    }
+
+                    break;
+                case "end":
+                    throw malformed("The data ends inside a value.");
+                default:
+                    throw malformed("An unexpected token.");
+            }
+
+            const result = this.deliver(stack, value, build);
+            if (result) {
+                return result;
+            }
+        }
+    }
+
+    /**
+     * Reads what follows the value of an indirect object: `endobj`, or a stream with its data and then
+     * `endstream endobj`. The data is found by its length, never by searching for `endstream`, so nothing inside the
+     * data is ever read as an object.
+     * @param length The stream's length, resolved from its dictionary's /Length.
+     * @returns Whether it is a stream and where its data lies.
+     */
+    readObjectEnd(length: () => number): ObjectEnd {
+        if (this.tryReadKeyword("endobj")) {
+            return { isStream: false, dataStart: -1, dataLength: 0 };
+        }
+
+        if (!this.tryReadKeyword("stream")) {
+            throw malformed("An object ends without endobj.");
+        }
+
+        // The keyword "stream" is followed by CR LF or LF (a lone CR is tolerated), then the data.
+        let at = this.position;
+        if (at < this.end && this.byte(at) === 0x0d) {
+            at++;
+        }
+
+        if (at < this.end && this.byte(at) === 0x0a) {
+            at++;
+        }
+
+        if (at === this.position) {
+            throw malformed("The keyword stream is not followed by an end of line.");
+        }
+
+        const count = length();
+        if (count < 0 || count > this.end - at) {
+            throw malformed("A stream's length goes past the data.");
+        }
+
+        this.position = at + count;
+        this.expectKeyword("endstream");
+        this.expectKeyword("endobj");
+        return { isStream: true, dataStart: at, dataLength: count };
+    }
+
+    /**
+     * A byte of the data.
+     * @param at Its position.
+     * @returns The byte, or -1 outside the data.
+     */
+    private byte(at: number): number {
+        return this.data[at] ?? -1;
+    }
+
+    /**
+     * Hands a finished value to the container on the top of the stack.
+     * @param stack The open containers.
+     * @param value The value.
+     * @param build Whether values are built.
+     * @returns The value when it is the outermost one, else null.
+     */
+    private deliver(stack: Frame[], value: PdfValue, build: boolean): PdfValue | null {
+        if (build) {
+            this.budget.value();
+        }
+
+        const top = stack.at(-1);
+        if (top === undefined) {
+            return value;
+        }
+
+        if (build && ++top.count > this.budget.limits.maxContainerItems) {
+            throw limit("An array or dictionary holds too many items.");
+        }
+
+        if (top.dictionary) {
+            top.entries?.set(top.key, value);
+            top.hasKey = false;
+            top.key = "";
+        } else {
+            top.items?.push(value);
+        }
+
+        return null;
+    }
+
+    /**
+     * Reads a number, or the reference it starts (`12 0 R`).
+     * @param token The number token.
+     * @param references Called with the object numbers of references.
+     * @returns The number or the reference.
+     */
+    private readNumberOrReference(token: Token, references?: (number: number) => void): PdfValue {
+        const number = this.parseNumber(token);
+        if (number.kind === "number" && number.integer && number.value >= 0) {
+            const after = this.position;
+            const generation = this.tryReadInteger();
+            if (generation !== null && generation >= 0 && generation <= 0xffff && this.tryReadKeyword("R")) {
+                references?.(number.value);
+                return { kind: "reference", number: number.value, generation };
+            }
+
+            this.position = after;
+        }
+
+        return number;
+    }
+
+    /**
+     * Reads the next token.
+     * @returns The token.
+     */
+    private next(): Token {
+        this.skipBlank();
+        const from = this.position;
+        if (from >= this.end) {
+            return { kind: "end", start: from, end: from };
+        }
+
+        const b = this.byte(from);
+        const following = from + 1 < this.end ? this.byte(from + 1) : -1;
+        let kind: TokenKind;
+        if (b === 0x5b) {
+            this.position++;
+            kind = "arrayOpen";
+        } else if (b === 0x5d) {
+            this.position++;
+            kind = "arrayClose";
+        } else if (b === 0x3c && following === 0x3c) {
+            this.position += 2;
+            kind = "dictionaryOpen";
+        } else if (b === 0x3e && following === 0x3e) {
+            this.position += 2;
+            kind = "dictionaryClose";
+        } else if (b === 0x3c) {
+            this.skipHex();
+            kind = "hex";
+        } else if (b === 0x28) {
+            this.skipLiteral();
+            kind = "string";
+        } else if (b === 0x2f) {
+            this.position++;
+            this.skipRegular();
+            kind = "name";
+        } else if (b === 0x29 || b === 0x3e || b === 0x7b || b === 0x7d) {
+            throw malformed("An unexpected delimiter.");
+        } else {
+            this.skipRegular();
+            kind = b === 0x2b || b === 0x2d || b === 0x2e || (b >= 0x30 && b <= 0x39) ? "number" : "keyword";
+        }
+
+        return { kind, start: from, end: this.position };
+    }
+
+    /** Moves past a run of regular characters. */
+    private skipRegular(): void {
+        while (this.position < this.end && !isWhite(this.byte(this.position)) && !delimiters.has(this.byte(this.position))) {
+            this.position++;
+        }
+    }
+
+    /** Moves past a hexadecimal string, checking its characters. */
+    private skipHex(): void {
+        this.position++;
+        while (this.position < this.end && this.byte(this.position) !== 0x3e) {
+            const b = this.byte(this.position);
+            if (!isWhite(b) && !isHexDigit(b)) {
+                throw malformed("A hexadecimal string holds another character.");
+            }
+
+            this.position++;
+        }
+
+        if (this.position >= this.end) {
+            throw malformed("A hexadecimal string does not end.");
+        }
+
+        this.position++;
+    }
+
+    /** Moves past a literal string: balanced parentheses, escapes. */
+    private skipLiteral(): void {
+        let depth = 0;
+        while (this.position < this.end) {
+            const b = this.byte(this.position++);
+            if (b === 0x5c) {
+                this.position++;
+            } else if (b === 0x28) {
+                depth++;
+            } else if (b === 0x29 && --depth === 0) {
+                return;
+            }
+        }
+
+        throw malformed("A literal string does not end.");
+    }
+
+    /**
+     * Tells whether a token is the given keyword.
+     * @param token The token.
+     * @param keyword The keyword.
+     * @returns Whether it is.
+     */
+    private is(token: Token, keyword: string): boolean {
+        if (token.end - token.start !== keyword.length) {
+            return false;
+        }
+
+        for (let i = 0; i < keyword.length; i++) {
+            if (this.byte(token.start + i) !== keyword.charCodeAt(i)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Parses a number token: an optional sign, digits and at most one decimal point.
+     * @param token The token.
+     * @returns The number.
+     */
+    private parseNumber(token: Token): PdfValue {
+        if (token.end - token.start > maxNumberLength) {
+            throw malformed("A number is too long.");
+        }
+
+        let digits = 0;
+        let points = 0;
+        let text = "";
+        for (let at = token.start; at < token.end; at++) {
+            const c = this.byte(at);
+            if (c >= 0x30 && c <= 0x39) {
+                digits++;
+            } else if (c === 0x2e) {
+                points++;
+            } else if (at > token.start || (c !== 0x2b && c !== 0x2d)) {
+                throw malformed("A number holds another character.");
+            }
+
+            text += String.fromCharCode(c);
+        }
+
+        const value = Number(text);
+        if (digits === 0 || points > 1 || !Number.isFinite(value)) {
+            throw malformed("A number cannot be read.");
+        }
+
+        return { kind: "number", value, integer: points === 0 && Number.isSafeInteger(value) };
+    }
+
+    /**
+     * Decodes a name token: `#xx` stands for the byte of two hexadecimal digits, so `/Pag#65` is `/Page` as for every
+     * viewer.
+     * @param token The token.
+     * @returns The name, each byte as a Latin-1 character.
+     */
+    private decodeName(token: Token): string {
+        let name = "";
+        for (let at = token.start + 1; at < token.end; at++) {
+            const b = this.byte(at);
+            if (b !== 0x23) {
+                name += String.fromCharCode(b);
+                continue;
+            }
+
+            const high = this.byte(at + 1);
+            const low = this.byte(at + 2);
+            if (at + 2 >= token.end || !isHexDigit(high) || !isHexDigit(low)) {
+                throw malformed("A name holds a broken # escape.");
+            }
+
+            const value = (hexValue(high) << 4) | hexValue(low);
+            if (value === 0) {
+                throw malformed("A name holds a NUL byte.");
+            }
+
+            name += String.fromCharCode(value);
+            at += 2;
+        }
+
+        return name;
+    }
+
+    /**
+     * Decodes a literal string: escapes, octal codes, line continuations, ends of line read as a line feed.
+     * @param token The token.
+     * @returns The bytes.
+     */
+    private decodeLiteral(token: Token): Uint8Array {
+        const bytes: number[] = [];
+        const last = token.end - 1;
+        let at = token.start + 1;
+        while (at < last) {
+            const b = this.byte(at++);
+            if (b === 0x0d) {
+                if (at < last && this.byte(at) === 0x0a) {
+                    at++;
+                }
+
+                bytes.push(0x0a);
+                continue;
+            }
+
+            if (b !== 0x5c) {
+                bytes.push(b);
+                continue;
+            }
+
+            const e = this.byte(at++);
+            const escaped = escapes.get(e);
+            if (escaped !== undefined) {
+                bytes.push(escaped);
+            } else if (e === 0x0d) {
+                if (at < last && this.byte(at) === 0x0a) {
+                    at++;
+                }
+            } else if (e === 0x0a) {
+                // A line continuation.
+            } else if (e >= 0x30 && e <= 0x37) {
+                let code = e - 0x30;
+                for (let digits = 1; digits < 3 && at < last && this.byte(at) >= 0x30 && this.byte(at) <= 0x37; digits++) {
+                    code = code * 8 + (this.byte(at++) - 0x30);
+                }
+
+                bytes.push(code & 0xff);
+            } else {
+                bytes.push(e);
+            }
+        }
+
+        return Uint8Array.from(bytes);
+    }
+
+    /**
+     * Decodes a hexadecimal string; a missing last digit is zero.
+     * @param token The token.
+     * @returns The bytes.
+     */
+    private decodeHex(token: Token): Uint8Array {
+        const bytes: number[] = [];
+        let high = -1;
+        for (let at = token.start + 1; at < token.end - 1; at++) {
+            const b = this.byte(at);
+            if (isWhite(b)) {
+                continue;
+            }
+
+            if (high < 0) {
+                high = hexValue(b);
+            } else {
+                bytes.push((high << 4) | hexValue(b));
+                high = -1;
+            }
+        }
+
+        if (high >= 0) {
+            bytes.push(high << 4);
+        }
+
+        return Uint8Array.from(bytes);
+    }
+}
+
+/**
+ * One indirect object: its number, generation and value, and where it lies (its header in the file, or its place
+ * inside an object stream).
+ */
+export interface PdfObject {
+    /** The object number. */
+    readonly number: number;
+    /** The generation. */
+    readonly generation: number;
+    /** The value (a stream's dictionary for a stream). */
+    readonly value: PdfValue;
+    /** The offset of its header in the file, or -1 inside an object stream. */
+    readonly offset: number;
+    /** Where it ends in the file (after `endobj`), or -1 when not known. */
+    readonly end: number;
+    /** Whether it is a stream. */
+    readonly isStream: boolean;
+    /** Where a stream's data starts in the file. */
+    readonly dataStart: number;
+    /** The length of a stream's data. */
+    readonly dataLength: number;
+    /** The number of the object stream holding it, or -1. */
+    readonly container: number;
+    /** Its index inside the object stream holding it, or -1. */
+    readonly index: number;
+}
+
+/**
+ * The /Type of an object.
+ * @param object The object.
+ * @returns The decoded name, or null.
+ */
+export function typeOf(object: PdfObject): string | null {
+    return nameAt(object.value, "Type");
+}
+
+/**
+ * Reads an indirect object at the parser's position: `12 0 obj`, the value and, when the value is built, `endobj` or
+ * the stream with its data (found by its length).
+ * @param parser The parser, at the object's header.
+ * @param build Whether to build the value; otherwise only its references are scanned and the end is not read.
+ * @param references Called with the numbers the object refers to.
+ * @param length Resolves a stream's /Length.
+ * @returns The object.
+ */
+function readObject(
+    parser: PdfParser,
+    build: boolean,
+    references: ((number: number) => void) | undefined,
+    length: (value: PdfValue | undefined) => number,
+): PdfObject {
+    parser.skipBlank();
+    const offset = parser.position;
+    const header = parser.tryReadObjectHeader();
+    if (header === null) {
+        throw malformed("No object header where the cross-reference points.");
+    }
+
+    const value = parser.readValue(build, references);
+    const base = { ...header, value, offset, end: -1, isStream: false, dataStart: -1, dataLength: 0, container: -1, index: -1 };
+    if (!build) {
+        return base;
+    }
+
+    const ending = parser.readObjectEnd(() => {
+        if (value.kind !== "dictionary") {
+            throw malformed("A stream without a dictionary.");
+        }
+
+        return length(value.entries.get("Length"));
+    });
+    return { ...base, ...ending, end: parser.position };
+}
+
+/**
+ * A stream length that must be written in the stream's dictionary.
+ * @param value The /Length value.
+ * @returns The length.
+ */
+function directLength(value: PdfValue | undefined): number {
+    const length = integerOf(value);
+    if (length === null) {
+        throw malformed("A stream's /Length is no integer.");
+    }
+
+    return length;
+}
+
+/**
+ * Inflates zlib data with the browser's `DecompressionStream`, within the limits.
+ * @param data The compressed bytes.
+ * @param budget The budget of the reading.
+ * @returns The inflated bytes.
+ */
+async function inflate(data: Uint8Array<ArrayBuffer>, budget: PdfBudget): Promise<Uint8Array> {
+    const decompression = new DecompressionStream("deflate");
+    const writer = decompression.writable.getWriter();
+    // A rejection here is the reader's to report (broken data) or comes from cancelling it.
+    writer.write(data).then(
+        () => writer.close().catch(() => undefined),
+        () => undefined,
+    );
+    const reader = decompression.readable.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+        for (;;) {
+            budget.step();
+            let chunk: ReadableStreamReadResult<Uint8Array>;
+            try {
+                chunk = await reader.read();
+            } catch {
+                throw malformed("A stream's compressed data is broken.");
+            }
+
+            if (chunk.done) {
+                break;
+            }
+
+            total += chunk.value.length;
+            if (total > budget.limits.maxStreamBytes) {
+                throw limit("A stream inflates beyond its limit.");
+            }
+
+            budget.decoded(chunk.value.length);
+            chunks.push(chunk.value);
+        }
+    } catch (error) {
+        await reader.cancel().catch(() => undefined);
+        throw error;
+    }
+
+    const inflated = new Uint8Array(total);
+    let at = 0;
+    for (const chunk of chunks) {
+        inflated.set(chunk, at);
+        at += chunk.length;
+    }
+
+    return inflated;
+}
+
+/**
+ * Reads an integer decoding parameter.
+ * @param value The value, or undefined.
+ * @param fallback The value when absent.
+ * @returns The integer.
+ */
+function parameter(value: PdfValue | undefined, fallback: number): number {
+    if (value === undefined) {
+        return fallback;
+    }
+
+    const number = integerOf(value);
+    if (number === null) {
+        throw malformed("A decoding parameter is no integer.");
+    }
+
+    return number;
+}
+
+/**
+ * The Paeth predictor of PNG.
+ * @param left The byte on the left.
+ * @param up The byte above.
+ * @param corner The byte above on the left.
+ * @returns The prediction.
+ */
+function paeth(left: number, up: number, corner: number): number {
+    const p = left + up - corner;
+    const [pa, pb, pc] = [Math.abs(p - left), Math.abs(p - up), Math.abs(p - corner)];
+    if (pa <= pb && pa <= pc) {
+        return left;
+    }
+
+    return pb <= pc ? up : corner;
+}
+
+/**
+ * Reverses a PNG predictor of one byte per sample; no predictor leaves the data as it is.
+ * @param data The predicted rows, each with its filter byte.
+ * @param parameters The decoding parameters.
+ * @returns The plain rows.
+ */
+function unpredict(data: Uint8Array, parameters: PdfValue): Uint8Array {
+    const predictor = parameter(entryOf(parameters, "Predictor"), 1);
+    if (predictor === 1) {
+        return data;
+    }
+
+    const columns = parameter(entryOf(parameters, "Columns"), 1);
+    if (
+        predictor < 10 ||
+        predictor > 15 ||
+        parameter(entryOf(parameters, "Colors"), 1) !== 1 ||
+        parameter(entryOf(parameters, "BitsPerComponent"), 8) !== 8 ||
+        columns <= 0 ||
+        columns > 1024 ||
+        data.length % (columns + 1) !== 0
+    ) {
+        throw malformed("A stream has a predictor the reader does not read.");
+    }
+
+    const rows = data.length / (columns + 1);
+    const plain = new Uint8Array(rows * columns);
+    for (let r = 0; r < rows; r++) {
+        const filter = data[r * (columns + 1)] ?? 0;
+        if (filter > 4) {
+            throw malformed("A stream has a broken predictor row.");
+        }
+
+        for (let c = 0; c < columns; c++) {
+            const raw = data[r * (columns + 1) + 1 + c] ?? 0;
+            const left = c > 0 ? (plain[r * columns + c - 1] ?? 0) : 0;
+            const up = r > 0 ? (plain[(r - 1) * columns + c] ?? 0) : 0;
+            const corner = r > 0 && c > 0 ? (plain[(r - 1) * columns + c - 1] ?? 0) : 0;
+            const predicted = [0, left, up, Math.floor((left + up) / 2), paeth(left, up, corner)][filter] ?? 0;
+            plain[r * columns + c] = (raw + predicted) & 0xff;
+        }
+    }
+
+    return plain;
+}
+
+/**
+ * Decodes the data of an object or cross-reference stream: no filter or Flate, with the PNG predictors
+ * cross-reference streams use (the server's `PdfStreams`). A stream decoded before in the same reading is taken again.
+ * @param data The file.
+ * @param start The start of the stream's data.
+ * @param length The length of the stream's data.
+ * @param dictionary The stream's dictionary.
+ * @param budget The budget of the reading.
+ * @returns The decoded bytes.
+ */
+async function decode(data: Uint8Array, start: number, length: number, dictionary: PdfValue, budget: PdfBudget): Promise<Uint8Array> {
+    const key = `${start}:${length}`;
+    const known = budget.decodedStreams.get(key);
+    if (known) {
+        return known;
+    }
+
+    const filters = entryOf(dictionary, "Filter");
+    let filter: string | null;
+    if (filters === undefined || (filters.kind === "array" && filters.items.length === 0)) {
+        filter = null;
+    } else if (filters.kind === "name") {
+        filter = filters.name;
+    } else if (filters.kind === "array" && filters.items.length === 1 && filters.items[0]?.kind === "name") {
+        filter = filters.items[0].name;
+    } else {
+        throw malformed("A stream has filters the reader does not read.");
+    }
+
+    const given = entryOf(dictionary, "DecodeParms");
+    let parameters: PdfValue | null;
+    if (given === undefined || given.kind === "null" || (given.kind === "array" && given.items.length === 0)) {
+        parameters = null;
+    } else if (given.kind === "dictionary") {
+        parameters = given;
+    } else if (
+        given.kind === "array" &&
+        given.items.length === 1 &&
+        (given.items[0]?.kind === "dictionary" || given.items[0]?.kind === "null")
+    ) {
+        parameters = given.items[0].kind === "dictionary" ? given.items[0] : null;
+    } else {
+        throw malformed("A stream has decoding parameters the reader does not read.");
+    }
+
+    let decoded: Uint8Array;
+    if (filter === null) {
+        budget.decoded(length);
+        decoded = data.slice(start, start + length);
+    } else if (filter === "FlateDecode") {
+        decoded = await inflate(data.slice(start, start + length), budget);
+    } else {
+        throw malformed("A stream has a filter the reader does not read.");
+    }
+
+    const plain = parameters === null ? decoded : unpredict(decoded, parameters);
+    budget.decodedStreams.set(key, plain);
+    return plain;
+}
+
+/**
+ * The objects of an object stream: the decoded data with its header of number–offset pairs. Each object is read
+ * from its own slot, which must hold exactly one value.
+ */
+class PdfObjectStream {
+    /**
+     * Creates the object stream.
+     * @param container Its number.
+     * @param data The decoded data.
+     * @param first The offset of the first object (/First).
+     * @param pairs The object numbers and their offsets after `first`, in ascending offsets.
+     * @param budget The budget of the reading.
+     */
+    private constructor(
+        readonly container: number,
+        private readonly data: Uint8Array,
+        private readonly first: number,
+        private readonly pairs: readonly (readonly [number, number])[],
+        private readonly budget: PdfBudget,
+    ) {}
+
+    /** How many objects it holds. */
+    get count(): number {
+        return this.pairs.length;
+    }
+
+    /**
+     * Decodes an object stream and reads its header.
+     * @param file The file.
+     * @param container The object stream, read with its data.
+     * @param budget The budget of the reading.
+     * @returns The object stream.
+     */
+    static async open(file: Uint8Array, container: PdfObject, budget: PdfBudget): Promise<PdfObjectStream> {
+        const count = integerOf(entryOf(container.value, "N"));
+        const first = integerOf(entryOf(container.value, "First"));
+        if (
+            !container.isStream ||
+            typeOf(container) !== "ObjStm" ||
+            entryOf(container.value, "Extends") !== undefined ||
+            count === null ||
+            count < 0 ||
+            count > budget.limits.maxObjects ||
+            first === null ||
+            first < 0
+        ) {
+            throw malformed("An object stream without a valid /N and /First.");
+        }
+
+        const data = await decode(file, container.dataStart, container.dataLength, container.value, budget);
+        if (first > data.length) {
+            throw malformed("An object stream is shorter than its /First.");
+        }
+
+        const parser = new PdfParser(data, 0, first, budget);
+        const pairs: (readonly [number, number])[] = [];
+        for (let i = 0; i < count; i++) {
+            budget.step();
+            const number = parser.readInteger();
+            const offset = parser.readInteger();
+            if (number < 0 || offset < 0 || first + offset > data.length || (i > 0 && offset <= (pairs[i - 1]?.[1] ?? -1))) {
+                throw malformed("An object stream's header is out of order or out of range.");
+            }
+
+            pairs.push([number, offset]);
+        }
+
+        return new PdfObjectStream(container.number, data, first, pairs, budget);
+    }
+
+    /**
+     * Reads the object at an index: exactly one value in its slot.
+     * @param index The index.
+     * @param build Whether to build the value.
+     * @param references Called with the numbers it refers to.
+     * @returns The object.
+     */
+    read(index: number, build: boolean, references?: (number: number) => void): PdfObject {
+        const pair = this.pairs[index];
+        if (pair === undefined) {
+            throw malformed("An index outside the object stream.");
+        }
+
+        const start = this.first + pair[1];
+        const next = this.pairs[index + 1];
+        const end = next === undefined ? this.data.length : this.first + next[1];
+        const parser = new PdfParser(this.data, start, end, this.budget);
+        const value = parser.readValue(build, references);
+        if (!parser.atEnd()) {
+            throw malformed("An object stream's slot holds more than one value.");
+        }
+
+        return {
+            number: pair[0],
+            generation: 0,
+            value,
+            offset: -1,
+            end: -1,
+            isStream: false,
+            dataStart: -1,
+            dataLength: 0,
+            container: this.container,
+            index,
+        };
+    }
+}
+
+/**
+ * One entry of a cross-reference section: free (type 0), an object in the file (type 1: its offset and generation) or
+ * in an object stream (type 2: the stream's number and the index in it).
+ */
+export interface PdfXrefEntry {
+    /** The type: 0, 1 or 2. */
+    readonly type: number;
+    /** The offset (type 1) or the object stream's number (type 2). */
+    readonly value: number;
+    /** The generation (types 0 and 1) or the index in the object stream (type 2). */
+    readonly extra: number;
+}
+
+/**
+ * Tells whether two entries are the same.
+ * @param a One.
+ * @param b The other, or undefined.
+ * @returns Whether they are.
+ */
+function sameEntry(a: PdfXrefEntry, b: PdfXrefEntry | undefined): boolean {
+    return b !== undefined && a.type === b.type && a.value === b.value && a.extra === b.extra;
+}
+
+/**
+ * One cross-reference section: a table with its trailer, or a cross-reference stream whose dictionary is the trailer.
+ * A section lists every number at most once.
+ */
+export interface PdfXrefSection {
+    /** The offset of its `xref` keyword or of its stream's header. */
+    readonly offset: number;
+    /** The trailer: the dictionary after `trailer`, or the stream's dictionary. */
+    readonly trailer: PdfValue;
+    /** The entries by object number. */
+    readonly entries: ReadonlyMap<number, PdfXrefEntry>;
+    /** The number of the cross-reference stream, or -1 for a table. */
+    readonly streamNumber: number;
+}
+
+/**
+ * The offset of the previous section (/Prev).
+ * @param section The section.
+ * @returns The offset, or null.
+ */
+function previousOf(section: PdfXrefSection): number | null {
+    const previous = entryOf(section.trailer, "Prev");
+    if (previous === undefined) {
+        return null;
+    }
+
+    const offset = integerOf(previous);
+    if (offset === null) {
+        throw malformed("/Prev is no integer.");
+    }
+
+    return offset;
+}
+
+/**
+ * Fills a section with its entries; a number listed twice makes it ambiguous and is refused.
+ * @param offset The offset of the section.
+ * @param trailer The trailer.
+ * @param streamNumber The cross-reference stream's number, or -1.
+ * @param entries The entries in order.
+ * @param budget The budget of the reading.
+ * @returns The section.
+ */
+function sectionOf(
+    offset: number,
+    trailer: PdfValue,
+    streamNumber: number,
+    entries: readonly (readonly [number, PdfXrefEntry])[],
+    budget: PdfBudget,
+): PdfXrefSection {
+    if (entries.length > budget.limits.maxObjects) {
+        throw limit("A cross-reference section lists too many objects.");
+    }
+
+    const map = new Map<number, PdfXrefEntry>();
+    for (const [number, entry] of entries) {
+        if (map.has(number)) {
+            throw malformed("A cross-reference section lists an object twice.");
+        }
+
+        map.set(number, entry);
+    }
+
+    return { offset, trailer, entries: map, streamNumber };
+}
+
+/**
+ * Reads a cross-reference table: the subsections after `xref`, then `trailer` and its dictionary.
+ * @param parser The parser, right after the keyword `xref`.
+ * @param offset The offset of the keyword.
+ * @param budget The budget of the reading.
+ * @returns The section.
+ */
+function readTable(parser: PdfParser, offset: number, budget: PdfBudget): PdfXrefSection {
+    const entries: (readonly [number, PdfXrefEntry])[] = [];
+    while (!parser.tryReadKeyword("trailer")) {
+        const first = parser.readInteger();
+        const count = parser.readInteger();
+        if (first < 0 || count < 0) {
+            throw malformed("A cross-reference subsection is out of range.");
+        }
+
+        for (let k = 0; k < count; k++) {
+            budget.step();
+            if (entries.length >= budget.limits.maxObjects) {
+                throw limit("A cross-reference section lists too many objects.");
+            }
+
+            const position = parser.readInteger();
+            const generation = parser.readInteger();
+            if (position < 0 || generation < 0 || generation > 0xffff) {
+                throw malformed("A cross-reference entry is out of range.");
+            }
+
+            let entry: PdfXrefEntry;
+            if (parser.tryReadKeyword("n")) {
+                entry = { type: 1, value: position, extra: generation };
+            } else if (parser.tryReadKeyword("f")) {
+                entry = { type: 0, value: 0, extra: generation };
+            } else {
+                throw malformed("A cross-reference entry is neither n nor f.");
+            }
+
+            entries.push([first + k, entry]);
+        }
+    }
+
+    const trailer = parser.readValue(true);
+    if (trailer.kind !== "dictionary") {
+        throw malformed("The trailer is no dictionary.");
+    }
+
+    return sectionOf(offset, trailer, -1, entries, budget);
+}
+
+/**
+ * Reads the integers of an array.
+ * @param value The array.
+ * @returns The integers, or null when it is no array of integers.
+ */
+function integers(value: PdfValue | undefined): number[] | null {
+    if (value?.kind !== "array") {
+        return null;
+    }
+
+    const numbers: number[] = [];
+    for (const item of value.items) {
+        const number = integerOf(item);
+        if (number === null) {
+            return null;
+        }
+
+        numbers.push(number);
+    }
+
+    return numbers;
+}
+
+/**
+ * Reads a big-endian field of a cross-reference stream row.
+ * @param data The data.
+ * @param at The first byte.
+ * @param width The width in bytes.
+ * @returns The value.
+ */
+function field(data: Uint8Array, at: number, width: number): number {
+    let value = 0;
+    for (let i = 0; i < width; i++) {
+        value = value * 256 + (data[at + i] ?? 0);
+    }
+
+    return value;
+}
+
+/**
+ * Reads the entries of a cross-reference stream (/W, /Index or /Size).
+ * @param offset The offset of the stream's header.
+ * @param number The stream's object number.
+ * @param dictionary The stream's dictionary.
+ * @param data The decoded data.
+ * @param budget The budget of the reading.
+ * @returns The section.
+ */
+function readXrefStream(offset: number, number: number, dictionary: PdfValue, data: Uint8Array, budget: PdfBudget): PdfXrefSection {
+    const widths = integers(entryOf(dictionary, "W"));
+    const [w0, w1, w2] = widths ?? [];
+    if (
+        widths?.length !== 3 ||
+        w0 === undefined ||
+        w1 === undefined ||
+        w2 === undefined ||
+        w0 < 0 ||
+        w0 > 4 ||
+        w1 < 0 ||
+        w1 > 8 ||
+        w2 < 0 ||
+        w2 > 4 ||
+        w0 + w1 + w2 === 0
+    ) {
+        throw malformed("A cross-reference stream has no valid /W.");
+    }
+
+    const size = integerOf(entryOf(dictionary, "Size"));
+    const index = entryOf(dictionary, "Index") !== undefined ? integers(entryOf(dictionary, "Index")) : size !== null ? [0, size] : null;
+    if (index === null || index.length % 2 !== 0) {
+        throw malformed("A cross-reference stream has no valid /Index or /Size.");
+    }
+
+    const width = w0 + w1 + w2;
+    let rows = 0;
+    const entries: (readonly [number, PdfXrefEntry])[] = [];
+    for (let pair = 0; pair < index.length; pair += 2) {
+        const first = index[pair] ?? -1;
+        const length = index[pair + 1] ?? -1;
+        if (first < 0 || length < 0 || (rows + length) * width > data.length) {
+            throw malformed("A cross-reference stream is shorter than its /Index.");
+        }
+
+        for (let k = 0; k < length; k++, rows++) {
+            budget.step();
+            if (entries.length >= budget.limits.maxObjects) {
+                throw limit("A cross-reference section lists too many objects.");
+            }
+
+            const at = rows * width;
+            const type = w0 === 0 ? 1 : field(data, at, w0);
+            const second = field(data, at + w0, w1);
+            const third = field(data, at + w0 + w1, w2);
+            if (!Number.isSafeInteger(second) || third > 0xffff || type > 2) {
+                throw malformed("A cross-reference stream entry is out of range or of an unknown type.");
+            }
+
+            entries.push([first + k, { type, value: type === 0 ? 0 : second, extra: third }]);
+        }
+    }
+
+    return sectionOf(offset, dictionary, number, entries, budget);
+}
+
+/**
+ * Finds the last occurrence of an ASCII word before a position.
+ * @param data The data.
+ * @param word The word.
+ * @param before Where the search ends.
+ * @returns Its offset, or -1.
+ */
+function lastIndexOf(data: Uint8Array, word: string, before: number): number {
+    for (let at = before - word.length; at >= 0; at--) {
+        let found = true;
+        for (let i = 0; i < word.length && found; i++) {
+            found = data[at + i] === word.charCodeAt(i);
+        }
+
+        if (found) {
+            return at;
+        }
+    }
+
+    return -1;
+}
+
+/**
+ * Adds the numbers a built value refers to, without recursion.
+ * @param value The value.
+ * @param references The numbers.
+ */
+export function collectReferences(value: PdfValue, references: Set<number>): void {
+    const pending: PdfValue[] = [value];
+    for (let current = pending.pop(); current !== undefined; current = pending.pop()) {
+        if (current.kind === "reference") {
+            references.add(current.number);
+        } else if (current.kind === "array") {
+            pending.push(...current.items);
+        } else if (current.kind === "dictionary") {
+            pending.push(...current.entries.values());
+        }
+    }
+}
+
+/**
+ * A PDF up to a length (the signed version a signature follows) as a viewer reads it: through its cross-reference
+ * sections, from the last `startxref` along /Prev, the newest entry of a number winning (the server's `PdfFile`).
+ * Object streams are decoded when the file is read; objects are read when asked for.
+ */
+export class PdfFile {
+    /** The offset the last `startxref` names. */
+    startXref = 0;
+
+    /** The current entry of every number. */
+    private readonly entries = new Map<number, PdfXrefEntry>();
+
+    /** The objects read so far. */
+    private readonly objects = new Map<number, PdfObject>();
+
+    /** The decoded object streams. */
+    private readonly streams = new Map<number, PdfObjectStream>();
+
+    /** The trailers of the sections, newest first. */
+    private readonly trailers: PdfValue[] = [];
+
+    /** How often the objects in use refer to each number, once read. */
+    private references: Map<number, number> | null = null;
+
+    /** The numbers the trailers refer to, once read. */
+    private trailerReferences: Set<number> | null = null;
+
+    /**
+     * Creates the file.
+     * @param pdf The whole file.
+     * @param length The length of the part read.
+     * @param budget The budget of the reading.
+     */
+    private constructor(
+        private readonly pdf: Uint8Array,
+        readonly length: number,
+        private readonly budget: PdfBudget,
+    ) {}
+
+    /** The newest trailer. */
+    get trailer(): PdfValue {
+        return this.trailers[0] ?? nullValue;
+    }
+
+    /**
+     * Reads the cross-reference sections of the first `length` bytes of a file and decodes its object streams.
+     * @param pdf The whole file.
+     * @param length The length of the part to read.
+     * @param budget The budget of the reading.
+     * @returns The file.
+     */
+    static async read(pdf: Uint8Array, length: number, budget: PdfBudget): Promise<PdfFile> {
+        const keyword = lastIndexOf(pdf, "startxref", length);
+        if (keyword < 0) {
+            throw malformed("No startxref.");
+        }
+
+        const file = new PdfFile(pdf, length, budget);
+        file.startXref = new PdfParser(pdf, keyword + "startxref".length, length, budget).readInteger();
+        const visited = new Set<number>();
+        const sections: PdfXrefSection[] = [];
+        for (let next: number | null = file.startXref; next !== null;) {
+            const section = await file.sectionAt(next, visited, false);
+            sections.push(section);
+
+            // A hybrid file's table names a cross-reference stream whose entries come after the table's own.
+            const stream = entryOf(section.trailer, "XRefStm");
+            if (section.streamNumber < 0 && stream !== undefined) {
+                const at = integerOf(stream);
+                if (at === null) {
+                    throw malformed("/XRefStm is no integer.");
+                }
+
+                sections.push(await file.sectionAt(at, visited, true));
+            }
+
+            next = previousOf(section);
+        }
+
+        for (const section of sections) {
+            if (section.streamNumber < 0 || entryOf(section.trailer, "Root") !== undefined || file.trailers.length === 0) {
+                file.trailers.push(section.trailer);
+            }
+
+            for (const [number, entry] of section.entries) {
+                if (!file.entries.has(number)) {
+                    file.entries.set(number, entry);
+                }
+            }
+
+            if (file.entries.size > budget.limits.maxObjects) {
+                throw limit("The file has too many objects.");
+            }
+        }
+
+        for (const entry of file.entries.values()) {
+            if (entry.type === 2 && !file.streams.has(entry.value)) {
+                budget.step();
+                file.streams.set(entry.value, await file.openObjectStream(entry.value));
+            }
+        }
+
+        return file;
+    }
+
+    /**
+     * The numbers in use, in ascending order.
+     * @returns The numbers.
+     */
+    numbers(): number[] {
+        return [...this.entries]
+            .filter(([, entry]) => entry.type !== 0)
+            .map(([number]) => number)
+            .sort((a, b) => a - b);
+    }
+
+    /**
+     * The current entry of an object in use.
+     * @param number The object number.
+     * @returns The entry, or undefined when the number is free or unknown.
+     */
+    entry(number: number): PdfXrefEntry | undefined {
+        const entry = this.entries.get(number);
+        return entry !== undefined && entry.type !== 0 ? entry : undefined;
+    }
+
+    /**
+     * Tells whether an object number is in use.
+     * @param number The object number.
+     * @returns Whether it is.
+     */
+    inUse(number: number): boolean {
+        return this.entry(number) !== undefined;
+    }
+
+    /**
+     * Reads the current definition of an object (kept for later reads).
+     * @param number The object number.
+     * @returns The object, or undefined when the number is not in use.
+     */
+    get(number: number): PdfObject | undefined {
+        const known = this.objects.get(number);
+        if (known) {
+            return known;
+        }
+
+        const found = this.read(number);
+        if (found) {
+            this.objects.set(number, found);
+        }
+
+        return found;
+    }
+
+    /**
+     * Reads the current definition of an object without keeping it.
+     * @param number The object number.
+     * @returns The object, or undefined when the number is not in use.
+     */
+    read(number: number): PdfObject | undefined {
+        const entry = this.entry(number);
+        if (entry === undefined) {
+            return undefined;
+        }
+
+        const found = entry.type === 1 ? this.readInFile(number, entry, true) : this.objectStream(entry.value).read(entry.extra, true);
+        if (found.number !== number) {
+            throw malformed("An object stream holds another object where the cross-reference points.");
+        }
+
+        return found;
+    }
+
+    /**
+     * Follows a reference to the value it names; any other value stays as it is. A reference to a number not in use,
+     * or of another generation, is the null object.
+     * @param value The value.
+     * @returns The value it names.
+     */
+    resolve(value: PdfValue | undefined): PdfValue | undefined {
+        if (value?.kind !== "reference") {
+            return value;
+        }
+
+        const found = this.get(value.number);
+        return found !== undefined && found.generation === value.generation ? found.value : nullValue;
+    }
+
+    /**
+     * Tells whether an object or a trailer of the file refers to a number: a viewer would follow that reference to a
+     * definition an update adds.
+     * @param number The object number.
+     * @returns Whether one does.
+     */
+    isReferenced(number: number): boolean {
+        const [references, trailers] = this.scanReferences();
+        return references.has(number) || trailers.has(number);
+    }
+
+    /**
+     * Tells how often the objects of the file refer to a number.
+     * @param number The object number.
+     * @returns The count.
+     */
+    referenceCount(number: number): number {
+        return this.scanReferences()[0].get(number) ?? 0;
+    }
+
+    /**
+     * Reads every object in use, each where its entry says, and counts the numbers they refer to (the trailers'
+     * apart). Nothing is built.
+     * @returns The counts and the trailers' numbers.
+     */
+    private scanReferences(): readonly [Map<number, number>, Set<number>] {
+        if (this.references !== null && this.trailerReferences !== null) {
+            return [this.references, this.trailerReferences];
+        }
+
+        const trailers = new Set<number>();
+        this.trailers.forEach((trailer) => collectReferences(trailer, trailers));
+        const counts = new Map<number, number>();
+        const count = (number: number) => counts.set(number, (counts.get(number) ?? 0) + 1);
+        for (const [number, entry] of this.entries) {
+            this.budget.step();
+            const found =
+                entry.type === 1
+                    ? this.readInFile(number, entry, false, count)
+                    : entry.type === 2
+                      ? this.objectStream(entry.value).read(entry.extra, false, count)
+                      : null;
+            if (found !== null && found.number !== number) {
+                throw malformed("An object stream holds another object where the cross-reference points.");
+            }
+        }
+
+        this.references = counts;
+        this.trailerReferences = trailers;
+        return [counts, trailers];
+    }
+
+    /**
+     * Reads a cross-reference section at an offset: a table, or a cross-reference stream.
+     * @param at The offset.
+     * @param visited The offsets read so far (a loop of /Prev is refused).
+     * @param streamOnly Whether only a cross-reference stream may stand there.
+     * @returns The section.
+     */
+    private async sectionAt(at: number, visited: Set<number>, streamOnly: boolean): Promise<PdfXrefSection> {
+        if (at < 0 || at >= this.length || visited.has(at)) {
+            throw malformed("A cross-reference offset is outside the file or loops.");
+        }
+
+        visited.add(at);
+        if (visited.size > this.budget.limits.maxSections) {
+            throw limit("The file has too many cross-reference sections.");
+        }
+
+        const parser = this.at(at);
+        const start = parser.position;
+        if (!streamOnly && parser.tryReadKeyword("xref")) {
+            return readTable(parser, start, this.budget);
+        }
+
+        const stream = readObject(parser, true, undefined, directLength);
+        if (!stream.isStream || typeOf(stream) !== "XRef") {
+            throw malformed("No cross-reference where startxref or /Prev points.");
+        }
+
+        const data = await decode(this.pdf, stream.dataStart, stream.dataLength, stream.value, this.budget);
+        return readXrefStream(start, stream.number, stream.value, data, this.budget);
+    }
+
+    /**
+     * Reads an object at the offset its entry names; the header must name the same number and generation.
+     * @param number The object number.
+     * @param entry Its entry.
+     * @param build Whether to build the value.
+     * @param references Called with the numbers it refers to.
+     * @returns The object.
+     */
+    private readInFile(number: number, entry: PdfXrefEntry, build: boolean, references?: (number: number) => void): PdfObject {
+        if (entry.value >= this.length) {
+            throw malformed("A cross-reference entry points outside the file.");
+        }
+
+        const found = readObject(this.at(entry.value), build, references, (value) => this.indirectLength(value));
+        if (found.number !== number || found.generation !== entry.extra) {
+            throw malformed("Another object stands where the cross-reference points.");
+        }
+
+        return found;
+    }
+
+    /**
+     * A decoded object stream.
+     * @param container The object stream's number.
+     * @returns The object stream.
+     */
+    private objectStream(container: number): PdfObjectStream {
+        const stream = this.streams.get(container);
+        if (stream === undefined) {
+            throw malformed("An object stream is not in the file.");
+        }
+
+        return stream;
+    }
+
+    /**
+     * Decodes an object stream, which must stand in the file itself.
+     * @param container The object stream's number.
+     * @returns The object stream.
+     */
+    private async openObjectStream(container: number): Promise<PdfObjectStream> {
+        const entry = this.entry(container);
+        if (entry?.type !== 1 || entry.value >= this.length) {
+            throw malformed("An object stream is not in the file.");
+        }
+
+        const found = readObject(this.at(entry.value), true, undefined, (value) => this.inFileLength(value));
+        if (found.number !== container || found.generation !== entry.extra) {
+            throw malformed("Another object stands where the cross-reference points.");
+        }
+
+        return PdfObjectStream.open(this.pdf, found, this.budget);
+    }
+
+    /**
+     * A parser at an offset; white space before an object is tolerated, nothing else.
+     * @param offset The offset.
+     * @returns The parser.
+     */
+    private at(offset: number): PdfParser {
+        let position = offset;
+        while (position < this.length && isWhite(this.pdf[position] ?? -1)) {
+            position++;
+        }
+
+        return new PdfParser(this.pdf, position, this.length, this.budget);
+    }
+
+    /**
+     * A stream length written directly or as an integer object in the file (object streams: nothing is decoded to
+     * learn it, so no chain of streams can form).
+     * @param value The /Length value.
+     * @returns The length.
+     */
+    private inFileLength(value: PdfValue | undefined): number {
+        if (value?.kind !== "reference") {
+            return directLength(value);
+        }
+
+        const entry = this.entry(value.number);
+        if (entry?.type !== 1) {
+            throw malformed("An object stream's /Length is not in the file.");
+        }
+
+        return directLength(this.readInFile(value.number, entry, true).value);
+    }
+
+    /**
+     * A stream length written directly or as an integer object anywhere.
+     * @param value The /Length value.
+     * @returns The length.
+     */
+    private indirectLength(value: PdfValue | undefined): number {
+        if (value?.kind !== "reference") {
+            return directLength(value);
+        }
+
+        const entry = this.entry(value.number);
+        if (entry?.type !== 2) {
+            return this.inFileLength(value);
+        }
+
+        const found = this.objectStream(entry.value).read(entry.extra, true);
+        if (found.number !== value.number) {
+            throw malformed("Another object stands where the cross-reference points.");
+        }
+
+        return directLength(found.value);
+    }
+}
+
+/**
+ * One revision of an update: its objects, its cross-reference section and where it lies.
+ */
+export interface PdfRevision {
+    /** The first byte of the revision. */
+    readonly start: number;
+    /** The byte after its `startxref` offset. */
+    end: number;
+    /** The objects it defines, in the order of the file. */
+    readonly objects: PdfObject[];
+    /** Its cross-reference section. */
+    section: PdfXrefSection | null;
+}
+
+/**
+ * Tells whether an entry names exactly this definition.
+ * @param entry The entry.
+ * @param defined The definition.
+ * @returns Whether it does.
+ */
+function names(entry: PdfXrefEntry, defined: PdfObject): boolean {
+    return defined.container < 0
+        ? entry.type === 1 && entry.value === defined.offset && entry.extra === defined.generation
+        : entry.type === 2 && entry.value === defined.container && entry.extra === defined.index;
+}
+
+/**
+ * A stream length of an update: written in its dictionary.
+ * @param value The /Length value.
+ * @returns The length.
+ */
+function updateStreamLength(value: PdfValue | undefined): number {
+    const length = integerOf(value);
+    if (length === null) {
+        throw malformed("A stream of the update has no direct /Length.");
+    }
+
+    return length;
+}
+
+/**
+ * The incremental updates that follow a signed version, read byte by byte (the server's `PdfUpdate`): the part may
+ * hold nothing but indirect objects (a stream's data skipped by its length, so nothing inside it is ever an object),
+ * cross-reference sections, `startxref` and comments. Each revision is its objects, one section that lists every one
+ * of them exactly where it stands and nothing else of its own, and `startxref` naming that section; the first
+ * section's /Prev is the signed version's newest section and each next one's the one before. An entry that points
+ * before the revision must repeat the current entry of that number, never an older definition, and no object in use
+ * is freed. So every object a viewer can reach is one the check sees, and every object the check sees is the one a
+ * viewer uses.
+ */
+export class PdfUpdate {
+    /** The revisions, oldest first. */
+    readonly revisions: PdfRevision[] = [];
+
+    /** The newest definition of every number the update defines. */
+    private readonly newestDefinitions = new Map<number, PdfObject>();
+
+    /** Creates an empty update. */
+    private constructor() {}
+
+    /** Every object the update defines, in the order of the file. */
+    get objects(): PdfObject[] {
+        return this.revisions.flatMap((r) => r.objects);
+    }
+
+    /**
+     * Reads the update that follows the signed version.
+     * @param pdf The whole file.
+     * @param from Where the update starts (the length of the signed version).
+     * @param end Where the part read ends.
+     * @param before The signed version.
+     * @param budget The budget of the reading.
+     * @returns The update.
+     */
+    static async read(pdf: Uint8Array, from: number, end: number, before: PdfFile, budget: PdfBudget): Promise<PdfUpdate> {
+        const update = new PdfUpdate();
+        const state = new Map<number, PdfXrefEntry>();
+        const parser = new PdfParser(pdf, from, end, budget);
+        let revision: PdfRevision = { start: from, end: -1, objects: [], section: null };
+        while (!parser.atEnd()) {
+            budget.step();
+            const at = parser.position;
+            if (parser.tryReadKeyword("xref")) {
+                const table = readTable(parser, at, budget);
+                if (revision.section !== null || entryOf(table.trailer, "XRefStm") !== undefined) {
+                    throw malformed("A revision of the update has two cross-reference sections.");
+                }
+
+                revision.section = table;
+                continue;
+            }
+
+            if (parser.tryReadKeyword("startxref")) {
+                if (revision.section === null || parser.readInteger() !== revision.section.offset) {
+                    throw malformed("startxref does not name the revision's cross-reference.");
+                }
+
+                revision.end = parser.position;
+                update.close(revision, before, state);
+                revision = { start: parser.position, end: -1, objects: [], section: null };
+                continue;
+            }
+
+            const found = readObject(parser, true, undefined, updateStreamLength);
+            revision.objects.push(found);
+            if (typeOf(found) === "XRef") {
+                if (!found.isStream || revision.section !== null) {
+                    throw malformed("A revision of the update has two cross-reference sections.");
+                }
+
+                const data = await decode(pdf, found.dataStart, found.dataLength, found.value, budget);
+                revision.section = readXrefStream(found.offset, found.number, found.value, data, budget);
+            } else if (typeOf(found) === "ObjStm") {
+                const stream = await PdfObjectStream.open(pdf, found, budget);
+                for (let index = 0; index < stream.count; index++) {
+                    revision.objects.push(stream.read(index, true));
+                }
+            }
+        }
+
+        if (revision.objects.length > 0 || revision.section !== null || update.revisions.length === 0) {
+            throw malformed("The update ends without a cross-reference and startxref.");
+        }
+
+        return update;
+    }
+
+    /**
+     * The newest definition of a number in the update.
+     * @param number The object number.
+     * @returns The object, or undefined when the update does not define it.
+     */
+    newest(number: number): PdfObject | undefined {
+        return this.newestDefinitions.get(number);
+    }
+
+    /**
+     * Checks a finished revision against its cross-reference section and adds it.
+     * @param revision The revision.
+     * @param before The signed version.
+     * @param state The entries the update's earlier revisions made current.
+     */
+    private close(revision: PdfRevision, before: PdfFile, state: Map<number, PdfXrefEntry>): void {
+        const section = revision.section;
+        if (section === null) {
+            throw malformed("A revision without a cross-reference.");
+        }
+
+        const previous = this.revisions.at(-1)?.section?.offset ?? before.startXref;
+        if (previousOf(section) !== previous) {
+            throw malformed("The update's /Prev does not name the cross-reference before it.");
+        }
+
+        const defined = new Map<number, PdfObject>();
+        for (const found of revision.objects) {
+            if (defined.has(found.number)) {
+                throw malformed("A revision defines an object twice.");
+            }
+
+            defined.set(found.number, found);
+
+            // Every object stands in the section where it is (the cross-reference stream may leave itself out).
+            const entry = section.entries.get(found.number);
+            if (entry !== undefined ? !names(entry, found) : found.number !== section.streamNumber || found.container >= 0) {
+                throw malformed("An object of the update is not where its cross-reference points.");
+            }
+        }
+
+        for (const [number, entry] of section.entries) {
+            if (defined.has(number)) {
+                continue;
+            }
+
+            const current = state.get(number) ?? before.entry(number);
+            if (entry.type !== 0 ? !sameEntry(entry, current) : number !== 0 && current !== undefined) {
+                // An entry of an object this revision does not define repeats its current place; nothing is freed.
+                throw malformed("The update's cross-reference points at another definition or frees an object.");
+            }
+        }
+
+        for (const [number, entry] of section.entries) {
+            if (entry.type !== 0) {
+                state.set(number, entry);
+            }
+        }
+
+        for (const found of revision.objects) {
+            this.newestDefinitions.set(found.number, found);
+        }
+
+        this.revisions.push(revision);
+    }
+}

@@ -28,6 +28,10 @@ export function Content() {
                     If the signature contains the data inside, the <Ui>Download …</Ui> button lets you save the original document.
                 </li>
                 <li>If verification fails, “Verification failed” appears with an explanation of the reason.</li>
+                <li>
+                    If the browser could not read the PDF's structure (the file is encrypted, damaged or too complex), the warning “The
+                    PDF's structure could not be checked” appears instead of “Signatures are valid”: do not take such signatures as valid.
+                </li>
             </Steps>
             <Figure
                 src={signingVerifyImage}

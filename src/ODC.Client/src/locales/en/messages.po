@@ -538,6 +538,10 @@ msgctxt "help"
 msgid "Безпека: пароль, 2FA, резервні коди"
 msgstr "Security: password, 2FA, recovery codes"
 
+#: src/features/signing/components/VerifyPanel.tsx
+msgid "Бібліотека підтвердила підписи, але браузер не зміг прочитати будову файлу (він зашифрований, пошкоджений або надто складний), тож не може сказати, чи не додано щось після останнього підпису. Не вважайте підписи дійсними за цією перевіркою: для документа кабінету остаточний висновок — перевірка підпису на сервері, яку показує картка документа."
+msgstr "The library confirmed the signatures, but the browser could not read the file's structure (it is encrypted, damaged or too complex), so it cannot tell whether anything was added after the last signature. Do not take the signatures as valid from this check: for a document of the cabinet, the final word is the server's signature check shown on the document's card."
+
 #: src/shared/signing/client.ts
 msgid "Бібліотеку підпису не запущено."
 msgstr "The signing library isn't running."
@@ -566,6 +570,10 @@ msgstr "To be updated"
 #: src/features/admin/pages/UsersImportPage.tsx
 msgid "Буде створено"
 msgstr "To be created"
+
+#: src/features/signing/components/VerifyPanel.tsx
+msgid "Будову PDF не вдалося перевірити"
+msgstr "The PDF's structure could not be checked"
 
 #: src/features/admin/components/AuditChanges.tsx
 msgid "Було"
@@ -3333,6 +3341,10 @@ msgstr "Could not start the chat."
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Не вдалося прочитати базу організації. Подробиці — у журналі сервера."
 msgstr "The organization's database could not be read. See the server log for details."
+
+#: src/shared/signing/client.ts
+msgid "Не вдалося прочитати будову останньої підписаної версії PDF, тож не можна перевірити, що в ній нічого не змінено після підписів. Підписання зупинено."
+msgstr "The structure of the latest signed version of the PDF could not be read, so it cannot be checked that nothing was changed in it after the signatures. Signing has been stopped."
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не вдалося розпочати підписання."

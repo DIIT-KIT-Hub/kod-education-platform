@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { BadgeCheck, FileSignature } from "lucide-react";
+import { BadgeCheck, FileSignature, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { formatDateTime } from "@/shared/i18n/format";
 import { SigningClient, type VerifyResult } from "@/shared/signing/client";
@@ -75,9 +75,21 @@ export function VerifyPanel() {
                 )}
                 {result && (
                     <>
-                        <Alert tone="inverse" icon={BadgeCheck} title={t`Підписи дійсні`}>
-                            {t`${format} · ${container} · підписів: ${count}`}
-                        </Alert>
+                        {result.structureUnchecked ? (
+                            // The library checked the signatures, but the browser could not read the PDF through its
+                            // cross-reference: nothing tells whether it was changed after the newest signature.
+                            <Alert tone="danger" icon={TriangleAlert} title={t`Будову PDF не вдалося перевірити`}>
+                                <span>{t`${format} · ${container} · підписів: ${count}`}</span>
+                                <br />
+                                <span>
+                                    {t`Бібліотека підтвердила підписи, але браузер не зміг прочитати будову файлу (він зашифрований, пошкоджений або надто складний), тож не може сказати, чи не додано щось після останнього підпису. Не вважайте підписи дійсними за цією перевіркою: для документа кабінету остаточний висновок — перевірка підпису на сервері, яку показує картка документа.`}
+                                </span>
+                            </Alert>
+                        ) : (
+                            <Alert tone="inverse" icon={BadgeCheck} title={t`Підписи дійсні`}>
+                                {t`${format} · ${container} · підписів: ${count}`}
+                            </Alert>
+                        )}
                         {result.changedAfterSigning && (
                             <Alert tone="danger" title={t`Файл змінено після останнього підпису`}>
                                 {t`Підписи стосуються попередньої версії PDF: те, що додано в кінець файлу пізніше, ніхто не підписував.`}

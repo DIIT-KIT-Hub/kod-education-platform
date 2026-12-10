@@ -113,8 +113,8 @@ export function Content() {
                     <tr>
                         <td>The server cannot verify this signature (…)</td>
                         <td>
-                            Try again later or contact the administrator: the library that verifies the national algorithms is not working or
-                            busy on the server.
+                            Try again later or contact the administrator: the library that verifies the national algorithms is not working
+                            or busy on the server.
                         </td>
                     </tr>
                     <tr>
@@ -123,6 +123,21 @@ export function Content() {
                             When verifying a PDF: something was appended after its last signature. The signatures cover the earlier version;
                             take the signed PDF from the document card. The long-term validation data (levels B-LT and B-LTA) the signing
                             tool appends after a signature and the archival document time-stamps (B-LTA) do not count as a change.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>The PDF's structure could not be checked</td>
+                        <td>
+                            When verifying a PDF: the library confirmed the signatures, but the browser could not read the file's structure
+                            (it is encrypted, damaged or too complex), so it cannot tell whether anything was appended after the signature.
+                            Do not take such signatures as valid; for a document of the cabinet, see the signature check on its card.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>The structure of the latest signed version of the PDF could not be read (…)</td>
+                        <td>
+                            When signing a PDF: the browser could not read the previous signed version, so it does not add your signature to
+                            it. Contact the document's author or an administrator.
                         </td>
                     </tr>
                     <tr>
