@@ -1,6 +1,7 @@
 // Signs the sample files of the cabinet's tests in every format, type, level and algorithm of a qualified signature the
 // cabinet offers, and appends a second signature of either algorithm to every cumulative one, with a qualified key
-// through the IIT library the cabinet ships (src/ODC.Web/Native/iit/windows-x64, copied to %LOCALAPPDATA%/ODC/signer). docs/signing-samples.md.
+// through the IIT library the cabinet ships (src/ODC.Web/Native/iit/windows-x64, copied to %LOCALAPPDATA%/ODC/signer and
+// loaded only when the copies match src/ODC.Web/Native/iit/manifest.json, as the server checks them). docs/signing-samples.md.
 //
 //   dotnet run --project tools/SampleSigner [-- <key file>]
 //   dotnet run --project tools/SampleSigner -- --only CAdES_ [<key file>]   (only the samples whose name starts so)
@@ -563,6 +564,10 @@ internal static class Program
         return owner.issuerCN;
     }
 
+    /// <summary>Copies the modules of the library into the tool's own folder and checks the copies against the manifest
+    /// the server checks (src/ODC.Web/Native/iit/manifest.json, embedded: IitManifest), with the server's own comparison:
+    /// exactly the listed files, each with its SHA-256, nothing missing or added. Nothing is loaded otherwise. The
+    /// trust list the tool reads (wwwroot/lib/eusign/data) is checked against the browser group the same way.</summary>
     private static string PrepareModules()
     {
         var source = Path.Combine(Repository, "src", "ODC.Web", "Native", "iit", "windows-x64");
@@ -575,13 +580,29 @@ internal static class Program
         Directory.CreateDirectory(target);
         foreach (var file in Directory.EnumerateFiles(source))
         {
-            if (!file.EndsWith(".ini", StringComparison.OrdinalIgnoreCase) && !file.EndsWith(".cap", StringComparison.OrdinalIgnoreCase))
+            if (!ODC.Modules.Documents.Signing.Services.IitManifest.IsWrittenByLibrary("windows-x64", Path.GetFileName(file)))
             {
                 File.Copy(file, Path.Combine(target, Path.GetFileName(file)), overwrite: true);
             }
         }
 
+        // The copies are what gets loaded, so the copies are checked (a file changed between the check and the load
+        // would otherwise pass).
+        Require("windows-x64", target);
+        Require(ODC.Modules.Documents.Signing.Services.IitManifest.Browser, Path.Combine(Repository, "src", "ODC.Web", "wwwroot", "lib", "eusign"));
         return target;
+    }
+
+    /// <summary>Stops the tool when a folder is not exactly the checked release of a group of the manifest.</summary>
+    private static void Require(string group, string folder)
+    {
+        var problems = ODC.Modules.Documents.Signing.Services.IitManifest.Shipped.Compare(group, folder);
+        if (problems.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"{folder} is not the release of the IIT library the cabinet checked ({group}: {string.Join("; ", problems)}); "
+                + "src/ODC.Web/Native/iit/README.md describes a new release.");
+        }
     }
 
     /// <summary>The repository: the folder above the tool that holds the solution.</summary>

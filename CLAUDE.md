@@ -95,13 +95,16 @@ the command refuses with exit 2 unless `ODC_ALLOW_ROOT=true`; `docs/ORGANIZATION
 **CI** (`.github/workflows/ci.yml`, on pushes to `develop` and `KOD/full-refactoring`, pull requests and by hand; a newer
 run of the same ref cancels the older one): the server job builds in
 Release (locked restores), checks that both models match their migrations (`dotnet ef migrations
-has-pending-model-changes`), runs the unit and integration tests — like the e2e job, under the account `odc_ci`
+has-pending-model-changes`), unpacks the real signature samples when the secret `SIGNING_SAMPLES_KEY` is set (`tools/SigningSamples/archive.mjs`,
+`docs/signing-samples.md`: then their tests must pass; a fork skips them with a notice), runs the unit and integration tests
+(`LD_LIBRARY_PATH` names the IIT modules' folder, as the systemd unit of `docs/DEPLOYMENT.md` does) — like the e2e job, under the account `odc_ci`
 (`CREATEDB`, `CREATEROLE`, never `SUPERUSER`, as in production; `AdministrationAccountTests` reproduces the PostgreSQL 16+
 `GRANT … WITH ADMIN OPTION`) — on a PostgreSQL 18 service with `pg_dump` 18 (TRX and
 Cobertura reports as artifacts; `.github/coverage/coverage-gate.mjs` fails a run below its minimum line coverage —
 raise the minimums in `ci.yml` when coverage grows) and lists vulnerable NuGet packages; the client job runs
 typecheck, lint, tests, the production build and `pnpm audit --prod`; the e2e job runs Playwright (`pnpm e2e`) on
-the built client and a Release server with the demo data; CodeQL (C# and JavaScript/TypeScript) keeps its
+the built client and a Release server with the demo data; the migrations job fails when the base's `MigrationList.txt` is not a prefix of the new one unless
+`docs/migration-squashes.md` records the new list's hash (`.github/migrations/migration-list-gate.mjs`); CodeQL (C# and JavaScript/TypeScript) keeps its
 SARIF as an artifact and `.github/codeql/codeql-gate.mjs` fails on an error or a security severity of 7.0+ unless
 `.github/codeql/accepted.json` lists it with the reason. On the build server (`CI=true`) a test that needs PostgreSQL
 or its tools fails instead of skipping (`Required.SkipWhen` in both test projects). Secret scanning and push protection
@@ -792,9 +795,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   degraded; the download uses no system proxy and public addresses only); the
   national algorithms (ДСТУ 4145, ГОСТ 34.311, ДСТУ 7564) by the IIT native library on the server
   (`IitSignatureVerifier`, `Signing:Iit:*`; `EU_SIGN_INFO` is read through the packed `IitSignInfo`, whose layout
-  `IitSignInfoLayoutTests` pins). **The IIT library is pinned by SHA-256** (`src/ODC.Web/Native/iit/manifest.json`,
-  embedded as `IitManifest`; groups `browser`, `linux-x64`, `windows-x64`; the `*.ini` settings and `*.cap` caches the native library writes (the caches removed before every load)
-  are left out): the server loads no native module that differs from it, `SigningLibraryIntegrity` makes readiness
+  `IitSignInfoLayoutTests` pins). **The IIT library is pinned by SHA-256** (`src/ODC.Web/Native/iit/manifest.json`, a text
+  file git diffs, embedded as `IitManifest`; groups `browser`, `linux-x64`, `windows-x64`; the `*.ini` settings and `*.cap` caches the native library writes (the caches removed before every load)
+  are left out; no settings file is shipped but an empty `ospus.ini`: the server names its own per process under
+  `Signing:Iit:StorePath`; on Linux `LD_LIBRARY_PATH` names the modules' folder; `tools/SampleSigner` checks the same manifest): the server loads no native module that differs from it, `SigningLibraryIntegrity` makes readiness
   degraded for changed browser files, and the client builds the browser group's hashes in (`__EUSIGN_LIBRARY__`):
   the worker fetches every script, checks it and runs it only from a `blob:` URL of the checked bytes, under the
   workers' own CSP (`/assets/workers/`: `script-src blob:`, `connect-src 'self'`). A new release: replace the files,

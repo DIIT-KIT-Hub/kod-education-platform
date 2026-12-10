@@ -476,6 +476,25 @@ internal sealed partial class IitSignatureVerifier(
     }
 
     /// <summary>
+    /// What to check when the library did not start on Linux while <c>LD_LIBRARY_PATH</c> does not name its folder: the
+    /// library's loader looks for its modules there, as CI and the systemd unit of <c>docs/DEPLOYMENT.md</c> set it.
+    /// </summary>
+    /// <param name="folder">The folder of the modules.</param>
+    /// <returns>The hint, or an empty text.</returns>
+    private static string LibraryPathHint(string folder)
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return string.Empty;
+        }
+
+        var paths = (Environment.GetEnvironmentVariable("LD_LIBRARY_PATH") ?? string.Empty).Split(':', StringSplitOptions.RemoveEmptyEntries);
+        return paths.Any(p => string.Equals(Path.TrimEndingDirectorySeparator(p), Path.TrimEndingDirectorySeparator(folder), StringComparison.Ordinal))
+            ? string.Empty
+            : $" (LD_LIBRARY_PATH does not name {folder}: docs/DEPLOYMENT.md)";
+    }
+
+    /// <summary>
     /// Logs a start that failed.
     /// </summary>
     /// <param name="logger">The logger.</param>
@@ -780,8 +799,8 @@ internal sealed partial class IitSignatureVerifier(
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DllNotFoundException or BadImageFormatException or EntryPointNotFoundException or PlatformNotSupportedException or InvalidOperationException)
         {
-            _problem = exception.Message;
-            LogStartFailed(logger, exception.Message);
+            _problem = exception.Message + LibraryPathHint(folder);
+            LogStartFailed(logger, _problem);
             return null;
         }
     }
@@ -808,6 +827,10 @@ internal sealed partial class IitSignatureVerifier(
         try
         {
             Directory.CreateDirectory(folder);
+
+            // No revocation lists: the store holds only the CA certificates of the list, and the status of a certificate
+            // comes from the OCSP server of its CA when Signing:CheckRevocation is on (StatusOf: anything but a good
+            // answer refuses the signature), never from a list the library would have to download or keep.
             Require(library, library.SetFileStore(folder, checkCrls: false, autoDownloadCrls: false, saveLoadedCertificates: false), "set the store");
             Require(library, library.SaveCertificates(list.Certificates), "save the CA certificates");
             foreach (var (issuer, address, port) in AccessPoints(list.Providers))

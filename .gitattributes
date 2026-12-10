@@ -12,12 +12,19 @@
 *.ico     binary
 *.gz      binary
 *.xlsx    binary
+*.enc     binary
 
 # The official signing library is vendored as-is.
 src/ODC.Web/wwwroot/lib/eusign/** -text -diff linguist-vendored
 
 # The vendor's native modules (the IIT signing library) stay byte for byte.
-src/ODC.Web/Native/** -text -diff
+src/ODC.Web/Native/iit/linux-x64/** -text -diff
+src/ODC.Web/Native/iit/windows-x64/** -text -diff
+
+# The manifest of their hashes and the guide next to them are the repository's own text: reviewed as diffs
+# (src/ODC.Web/Native/iit/README.md, "The manifest").
+src/ODC.Web/Native/iit/manifest.json text eol=lf diff
+src/ODC.Web/Native/iit/README.md     text eol=lf diff
 
 # The signed sample of the national algorithms: the signature covers these exact bytes.
 tests/ODC.UnitTests/Modules/Documents/Fixtures/** -text -diff

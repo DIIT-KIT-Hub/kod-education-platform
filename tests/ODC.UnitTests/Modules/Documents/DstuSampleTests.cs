@@ -13,8 +13,10 @@ namespace ODC.UnitTests.Modules.Documents;
 /// carrying the taxpayer number the account would have, in force at the signing time) and hands the signature to the
 /// IIT library on the server (<see cref="IitSignatureVerifier"/>) with the bundled trust list (review C1, R3-N02). Such a
 /// signature needs a qualified key, so the sample is made once by a person and kept in <c>Fixtures</c>: the document
-/// <c>dstu-sample.txt</c> and its detached CAdES signature <c>dstu-sample.txt.p7s</c>. Until the signature is there the
-/// test is skipped with the reason; making it is described in <c>src/ODC.Web/Native/iit/README.md</c>.
+/// <c>dstu-sample.txt</c> and its detached CAdES signature <c>dstu-sample.txt.p7s</c>. The repository keeps the signature
+/// only in the encrypted archive of the samples (<c>docs/signing-samples.md</c>), which the build server opens with the
+/// repository secret: then the test must run. Until the signature is there the test is skipped with the reason; making
+/// it is described in <c>src/ODC.Web/Native/iit/README.md</c>.
 /// </summary>
 [Collection(IitLibraryCollection.Name)]
 public sealed class DstuSampleTests : IDisposable
@@ -51,10 +53,11 @@ public sealed class DstuSampleTests : IDisposable
     [Fact]
     public void A_real_signature_of_the_national_algorithms_is_verified_as_its_signers()
     {
-        // Skipped everywhere (CI too) until a person made the sample: it cannot be made without a qualified key.
+        // Skipped until a person made the sample (it cannot be made without a qualified key); the build server has it from
+        // the repository's encrypted archive when it holds the key, and then the test must run.
         if (DstuSample.Load() is not { } sample)
         {
-            Assert.Skip(DstuSample.MissingReason);
+            Required.SkipWithoutSigningSamples("dstu", DstuSample.MissingReason);
             return;
         }
 

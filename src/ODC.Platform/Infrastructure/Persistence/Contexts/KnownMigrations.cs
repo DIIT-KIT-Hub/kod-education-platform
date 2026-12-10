@@ -38,7 +38,7 @@ internal static class KnownMigrations
         if (unknown.Count > 0)
         {
             throw new InvalidOperationException(
-                $"The database {name} was migrated by a newer version of the cabinet (or by one from before its migrations were combined on 2026-12-06): this version does not know its migrations {string.Join(", ", unknown)}. "
+                $"The database {name} was migrated by a newer version of the cabinet (or by one from before its migrations were squashed: docs/migration-squashes.md): this version does not know its migrations {string.Join(", ", unknown)}. "
                 + "Deploy that version again, or restore the database from a backup made before it (docs/DEPLOYMENT.md, «Оновлення й повернення до попередньої версії»).");
         }
     }

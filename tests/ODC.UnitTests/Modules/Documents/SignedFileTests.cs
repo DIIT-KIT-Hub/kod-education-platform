@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Home.Queries.GetDashboard;
 using ODC.Modules.Documents.PublicApi;
@@ -281,6 +282,42 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
     }
 
     [Fact]
+    public async Task Reservations_made_at_the_same_moment_never_hold_more_than_the_quota_of_a_person()
+    {
+        World.Signing.SignedFiles.PersonQuotaMegabytes = 1;
+        const long size = 300 * 1024;
+
+        var outcomes = await ReserveTogetherAsync(Enumerable.Repeat(World.ToolUser.Id, 10), size);
+
+        // Three fit into a megabyte and a fourth does not: exactly three of the ten, whichever came first.
+        Assert.Equal(3, outcomes.Count(static o => o.IsSuccess));
+        Assert.All(outcomes.Where(static o => !o.IsSuccess), static o => Assert.Equal("signed_files_quota", o.Error?.Code));
+        var held = await World.Db.SignedFileReservations.AsNoTracking().Where(r => r.OwnerId == World.ToolUser.Id).SumAsync(static r => r.Size, TestContext.Current.CancellationToken);
+        Assert.Equal(3 * size, held);
+        Assert.True(held <= World.Signing.SignedFiles.PersonQuota(), $"{held} bytes held against a quota of {World.Signing.SignedFiles.PersonQuota()}.");
+    }
+
+    [Fact]
+    public async Task Reservations_of_several_people_at_the_same_moment_never_hold_more_than_the_quota_of_the_organization()
+    {
+        World.Signing.SignedFiles.PersonQuotaMegabytes = 1;
+        World.Signing.SignedFiles.OrganizationQuotaMegabytes = 1;
+        const long size = 300 * 1024;
+        Guid[] people = [World.ToolUser.Id, World.RegistrarA.Id, World.AuthorA.Id, World.SignerA.Id];
+
+        // Two saves of each person: alone, every person's two would fit into their own quota.
+        var outcomes = await ReserveTogetherAsync(people.SelectMany(static p => new[] { p, p }), size);
+
+        Assert.Equal(3, outcomes.Count(static o => o.IsSuccess));
+        Assert.All(outcomes.Where(static o => !o.IsSuccess), static o => Assert.Equal("signed_files_quota", o.Error?.Code));
+        Assert.Contains(outcomes, static o => o.Error?.Message.Contains("організації", StringComparison.Ordinal) == true);
+        var reservations = await World.Db.SignedFileReservations.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(3 * size, reservations.Sum(static r => r.Size));
+        Assert.True(reservations.Sum(static r => r.Size) <= World.Signing.SignedFiles.OrganizationQuota());
+        Assert.All(reservations.GroupBy(static r => r.OwnerId), g => Assert.True(g.Sum(static r => r.Size) <= World.Signing.SignedFiles.PersonQuota()));
+    }
+
+    [Fact]
     public async Task A_reservation_counts_against_both_quotas_until_it_expires()
     {
         World.Signing.SignedFiles.PersonQuotaMegabytes = 1;
@@ -427,6 +464,47 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
         await World.Db.StaffPositions.Where(p => p.UserId == user.Id).ExecuteDeleteAsync(TestContext.Current.CancellationToken);
         var reaction = World.As(user).Get<IEnumerable<IDomainEventHandler<LeftOrganization>>>().OfType<SignedFileOffboarding>().Single();
         await reaction.HandleAsync(new LeftOrganization(user.Id), TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Reserves space for every owner at the same moment: each reservation on a context and connection of its own, all
+    /// of them opened first and then let go by one signal, so they meet in the database at once and only the lock of the
+    /// quota orders them.
+    /// </summary>
+    /// <param name="owners">Who reserves, once per entry.</param>
+    /// <param name="size">The bytes of each reservation.</param>
+    /// <returns>The outcome of each reservation.</returns>
+    private async Task<Result<SignedFileReservation>[]> ReserveTogetherAsync(IEnumerable<Guid> owners, long size)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var contexts = owners.Select(o => (Owner: o, Db: World.OpenContext())).ToList();
+        try
+        {
+            foreach (var (_, db) in contexts)
+            {
+                await db.Database.OpenConnectionAsync(cancellationToken);
+            }
+
+            var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var reservations = contexts
+                .Select(c => Task.Run(
+                    async () =>
+                    {
+                        await start.Task;
+                        return await new SignedFileQuota(c.Db, Options.Create(World.Signing), World.Clock).ReserveAsync(c.Owner, size, cancellationToken);
+                    },
+                    cancellationToken))
+                .ToList();
+            start.SetResult();
+            return await Task.WhenAll(reservations);
+        }
+        finally
+        {
+            foreach (var (_, db) in contexts)
+            {
+                await db.DisposeAsync();
+            }
+        }
     }
 
     /// <summary>

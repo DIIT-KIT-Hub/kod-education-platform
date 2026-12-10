@@ -18,8 +18,10 @@ namespace ODC.UnitTests.Modules.Documents;
 /// either algorithm — verified the whole way the server verifies a signature (<see cref="DocumentSignatureVerifier"/> with the
 /// IIT library and the bundled trust list), and refused for other bytes and for an account with another taxpayer
 /// number. A person makes them once with their key (<c>docs/signing-samples.md</c>: the signing tool) into
-/// <c>Fixtures/signed</c>, which git ignores: a real signature names its signer and their taxpayer number. Until a
-/// sample is there the tests are skipped.
+/// <c>Fixtures/signed</c>, which git ignores: a real signature names its signer and their taxpayer number. The
+/// repository keeps them only encrypted (<c>Fixtures/signing-samples.enc</c>, <c>tools/SigningSamples/archive.mjs</c>);
+/// the build server decrypts them with the repository secret and then these tests must run
+/// (<see cref="Required.SkipWithoutSigningSamples"/>). Until a sample is there they are skipped.
 /// </summary>
 [Collection(IitLibraryCollection.Name)]
 public sealed partial class SignatureSampleTests : IDisposable
@@ -27,7 +29,7 @@ public sealed partial class SignatureSampleTests : IDisposable
     /// <summary>
     /// Why the tests are skipped without samples.
     /// </summary>
-    private const string MissingReason = "No signed samples: run the signing tool of docs/signing-samples.md with a qualified key; it writes them into tests/ODC.UnitTests/Modules/Documents/Fixtures/signed.";
+    private const string MissingReason = "No signed samples: run the signing tool of docs/signing-samples.md with a qualified key (it writes them into tests/ODC.UnitTests/Modules/Documents/Fixtures/signed), or unpack the repository's archive with its key (SIGNING_SAMPLES_KEY=… node tools/SigningSamples/archive.mjs unpack).";
 
     /// <summary>
     /// The samples docs/signing-samples.md lists (their names without the extension): every option the cabinet offers
@@ -90,7 +92,7 @@ public sealed partial class SignatureSampleTests : IDisposable
     {
         if (name.Length == 0)
         {
-            Assert.Skip(MissingReason);
+            Required.SkipWithoutSigningSamples("signed", MissingReason);
             return;
         }
 
@@ -138,7 +140,7 @@ public sealed partial class SignatureSampleTests : IDisposable
             : [];
         if (present.Count == 0)
         {
-            Assert.Skip(MissingReason);
+            Required.SkipWithoutSigningSamples("signed", MissingReason);
             return;
         }
 

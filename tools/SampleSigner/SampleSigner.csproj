@@ -12,8 +12,15 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AnalysisLevel>none</AnalysisLevel>
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
-    <NoWarn>$(NoWarn);CS0162;CS0168;CS0219;CS0414;CS0465;CS0472;CS0618;CS0649;CS8073;SYSLIB1054</NoWarn>
+    <NoWarn>$(NoWarn);CS0162;CS0168;CS0219;CS0414;CS0465;CS0472;CS0618;CS0649;CS8073;CS8632;SYSLIB1054</NoWarn>
   </PropertyGroup>
+
+  <!-- The modules are loaded only when they are exactly the release the cabinet checked: the server's own check
+       (IitManifest, compiled in as it is) against the same manifest, embedded under the same name (review R7-Q07). -->
+  <ItemGroup>
+    <Compile Include="..\..\src\Modules\ODC.Modules.Documents\Signing\Services\IitManifest.cs" Link="IitManifest.cs" />
+    <EmbeddedResource Include="..\..\src\ODC.Web\Native\iit\manifest.json" LogicalName="ODC.Modules.Documents.IitManifest.json" Link="IitManifest.json" />
+  </ItemGroup>
 
   <Target Name="RequireBinding" BeforeTargets="CoreCompile" Condition="!Exists('$(MSBuildProjectDirectory)\EUSignCP.cs')">
     <Error Text="EUSignCP.cs is missing: extract Usage/EUSignCP.cs of EUSignCP-CS-20260824.zip (src/ODC.Web/Native/iit/README.md) into $(MSBuildProjectDirectory)." />

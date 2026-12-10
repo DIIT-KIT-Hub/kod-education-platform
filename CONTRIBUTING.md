@@ -20,6 +20,7 @@ project you change. User and operator documentation is `README.md` and `docs/` (
    drift from `develop` and hide problems until the merge; merge `develop` into yours often and open the pull request
    early (as a draft).
 3. CI (`.github/workflows/ci.yml`) must pass: the Release build with locked restores, the migration drift check, the
+   check that the released migrations only grow (`.github/migrations/migration-list-gate.mjs`), the
    unit and integration tests on PostgreSQL with the coverage minimums, the vulnerable package list, the client checks
    and build, CodeQL. Do not lower a coverage minimum or add a CodeQL exception to make a pull request pass without
    saying why in it.
@@ -46,8 +47,10 @@ cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test && pnpm build
 - New UI or server texts are Ukrainian with an English translation (`Texts.T` + `src/ODC.Platform/Shared/Localization/en/*.json`;
   Lingui + `pnpm i18n:extract` in the client). `LocalizationTests` and the production client build fail on a missing
   translation.
-- A model change comes with its migration (`dotnet ef migrations add …`, one set per context; see `CLAUDE.md`). Never
-  run `dotnet ef database update`.
+- A model change comes with its migration (`dotnet ef migrations add …`, one set per context; see `CLAUDE.md`), appended
+  to `tests/ODC.UnitTests/Architecture/MigrationList.txt`. Never run `dotnet ef database update`. A merged migration
+  is never removed, renamed or reordered; a deliberate squash records the new list's hash, the previous list and the
+  upgrade path in `docs/migration-squashes.md`, or CI refuses it.
 - A new endpoint: name its permission (`[RequirePermission]` / `[NoPermission]`), keep the antiforgery token for
   state-changing methods, add it to `IsolationMatrixTests` if it takes an identifier, and regenerate the REST API table
   of `docs/API.md` (`ODC_UPDATE_DOCS=1 dotnet test tests/ODC.UnitTests -c Release --no-build -- --filter-class
