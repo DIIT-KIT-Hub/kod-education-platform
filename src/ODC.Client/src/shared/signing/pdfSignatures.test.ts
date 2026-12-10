@@ -470,6 +470,8 @@ describe("the reading through the cross-reference (R6-Q01, M25)", () => {
         expect(await verdict(signed, { ...pdfLimits, maxContainerItems: 2 }), "items").toBe("unreadable");
         expect(await verdict(signed, { ...pdfLimits, maxSections: 1 }), "sections").toBe("unreadable");
         expect(await verdict(signed, { ...pdfLimits, maxObjects: 3 }), "objects").toBe("unreadable");
+        // Cross-reference entries are counted over every section of the reading (review R3-Q01), not per section.
+        expect(await verdict(signed, { ...pdfLimits, maxXrefEntries: 3 }), "cross-reference entries").toBe("unreadable");
         expect(await verdict(new PdfBuilder(undefined, ` /Deep ${"[".repeat(70)}${"]".repeat(70)}`).sign()), "depth").toBe("unreadable");
 
         const many = new PdfBuilder(undefined, ` /Many [${Array.from({ length: 3000 }, (_, i) => i).join(" ")}]`).sign();

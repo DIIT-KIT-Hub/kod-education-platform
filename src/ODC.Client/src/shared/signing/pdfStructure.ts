@@ -62,8 +62,13 @@ export interface PdfLimits {
     readonly maxContainerItems: number;
     /** How many values one reading may build. */
     readonly maxValues: number;
-    /** How many cross-reference entries a file may have. */
+    /**
+     * How many distinct object numbers a file may have in all its cross-reference sections together (and one section or
+     * object stream): each section is merged as soon as it is read, so the memory follows the file, never the sections.
+     */
     readonly maxObjects: number;
+    /** How many cross-reference entries one reading may go through, in every section together. */
+    readonly maxXrefEntries: number;
     /** How many cross-reference sections a file may have. */
     readonly maxSections: number;
     /** How many bytes one stream may inflate to. */
@@ -79,10 +84,11 @@ export const pdfLimits: PdfLimits = {
     maxDepth: 64,
     maxContainerItems: 100_000,
     maxValues: 1_000_000,
-    maxObjects: 2_000_000,
+    maxObjects: 500_000,
+    maxXrefEntries: 4_000_000,
     maxSections: 1_024,
     maxStreamBytes: 16 * 1024 * 1024,
-    maxDecodedBytes: 128 * 1024 * 1024,
+    maxDecodedBytes: 64 * 1024 * 1024,
     deadline: 10_000,
 };
 
@@ -110,6 +116,9 @@ export class PdfBudget {
     /** The bytes inflated. */
     private decodedBytes = 0;
 
+    /** The cross-reference entries gone through. */
+    private xrefEntries = 0;
+
     /**
      * Starts a budget.
      * @param limits The limits.
@@ -127,6 +136,15 @@ export class PdfBudget {
         if (++this.steps % stepsPerClockCheck === 0 && this.now() > this.deadline) {
             throw limit("The reading took longer than its deadline.");
         }
+    }
+
+    /** Counts a cross-reference entry read (a step of work too). */
+    xrefEntry(): void {
+        if (++this.xrefEntries > this.limits.maxXrefEntries) {
+            throw limit("Too many cross-reference entries.");
+        }
+
+        this.step();
     }
 
     /** Counts a value built in memory. */
@@ -1430,7 +1448,7 @@ function readTable(parser: PdfParser, offset: number, budget: PdfBudget): PdfXre
         }
 
         for (let k = 0; k < count; k++) {
-            budget.step();
+            budget.xrefEntry();
             if (entries.length >= budget.limits.maxObjects) {
                 throw limit("A cross-reference section lists too many objects.");
             }
@@ -1546,7 +1564,7 @@ function readXrefStream(offset: number, number: number, dictionary: PdfValue, da
         }
 
         for (let k = 0; k < length; k++, rows++) {
-            budget.step();
+            budget.xrefEntry();
             if (entries.length >= budget.limits.maxObjects) {
                 throw limit("A cross-reference section lists too many objects.");
             }
@@ -1665,11 +1683,12 @@ export class PdfFile {
 
         const file = new PdfFile(pdf, length, budget);
         file.startXref = new PdfParser(pdf, keyword + "startxref".length, length, budget).readInteger();
+        // Every section is merged as soon as it is read and then let go (review R3-Q01): many sections listing the same
+        // numbers cost the memory of one file, never of every section.
         const visited = new Set<number>();
-        const sections: PdfXrefSection[] = [];
         for (let next: number | null = file.startXref; next !== null;) {
             const section = await file.sectionAt(next, visited, false);
-            sections.push(section);
+            file.merge(section);
 
             // A hybrid file's table names a cross-reference stream whose entries come after the table's own.
             const stream = entryOf(section.trailer, "XRefStm");
@@ -1679,26 +1698,10 @@ export class PdfFile {
                     throw malformed("/XRefStm is no integer.");
                 }
 
-                sections.push(await file.sectionAt(at, visited, true));
+                file.merge(await file.sectionAt(at, visited, true));
             }
 
             next = previousOf(section);
-        }
-
-        for (const section of sections) {
-            if (section.streamNumber < 0 || entryOf(section.trailer, "Root") !== undefined || file.trailers.length === 0) {
-                file.trailers.push(section.trailer);
-            }
-
-            for (const [number, entry] of section.entries) {
-                if (!file.entries.has(number)) {
-                    file.entries.set(number, entry);
-                }
-            }
-
-            if (file.entries.size > budget.limits.maxObjects) {
-                throw limit("The file has too many objects.");
-            }
         }
 
         for (const entry of file.entries.values()) {
@@ -1709,6 +1712,26 @@ export class PdfFile {
         }
 
         return file;
+    }
+
+    /**
+     * Merges a section read: its trailer and the entries of numbers no newer section listed.
+     * @param section The section.
+     */
+    private merge(section: PdfXrefSection): void {
+        if (section.streamNumber < 0 || entryOf(section.trailer, "Root") !== undefined || this.trailers.length === 0) {
+            this.trailers.push(section.trailer);
+        }
+
+        for (const [number, entry] of section.entries) {
+            if (!this.entries.has(number)) {
+                this.entries.set(number, entry);
+            }
+        }
+
+        if (this.entries.size > this.budget.limits.maxObjects) {
+            throw limit("The file has too many objects.");
+        }
     }
 
     /**
