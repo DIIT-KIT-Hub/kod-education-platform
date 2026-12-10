@@ -9,3 +9,4 @@ Master|20261210130550_ConfirmTaxNumbersBySignature
 Master|20261210132023_ApproveTrustListsInTheDatabase
 Master|20261210132630_OrderOutboxBatches
 Organization|20261210132638_OrderOutboxBatches
+Master|20261210133210_SendLongActivationCodes

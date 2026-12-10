@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210132630_OrderOutboxBatches";
+    public override string LastMigrationId => "20261210133210_SendLongActivationCodes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1208,10 +1208,6 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("access_failed_count");
 
-                b.Property<bool>("ActivationBlocked")
-                    .HasColumnType("boolean")
-                    .HasColumnName("activation_blocked");
-
                 b.Property<int>("ActivationFailures")
                     .HasColumnType("integer")
                     .HasColumnName("activation_failures");
@@ -1270,6 +1266,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("LockoutEnd")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("lockout_end");
+
+                b.Property<bool>("LongActivationCodes")
+                    .HasColumnType("boolean")
+                    .HasColumnName("long_activation_codes");
 
                 b.Property<string>("MiddleName")
                     .HasMaxLength(64)
