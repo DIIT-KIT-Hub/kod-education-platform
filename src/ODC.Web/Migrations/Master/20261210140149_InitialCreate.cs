@@ -9,10 +9,11 @@ namespace ODC.Web.Migrations.Master;
 
 /// <summary>
 /// The master database: accounts and their sign-in state, the registry of organizations with memberships and
-/// participations, the shared catalogs, images, requests to the support, the e-mail queue, the outbox and the platform's
-/// audit trail, append-only by a trigger (<see cref="AuditArchives.AppendOnlySql"/>).
+/// participations, the shared catalogs, images, requests to the support, the e-mail queue, the outbox, the operator's
+/// approvals of the trust list and the platform's audit trail, append-only by a trigger
+/// (<see cref="AuditArchives.AppendOnlySql"/>).
 /// </summary>
-public partial class _20261208230143_InitialCreate : Migration
+public partial class _20261210140149_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -142,6 +143,8 @@ public partial class _20261208230143_InitialCreate : Migration
                 type = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                 payload = table.Column<string>(type: "jsonb", nullable: false),
                 occurred_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                batch = table.Column<Guid>(type: "uuid", nullable: false),
+                goes_first = table.Column<bool>(type: "boolean", nullable: false),
                 attempts = table.Column<int>(type: "integer", nullable: false),
                 next_attempt_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 processed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -201,6 +204,22 @@ public partial class _20261208230143_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "trust_list_approvals",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                kind = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                value = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),
+                description = table.Column<string>(type: "character varying(1024)", maxLength: 1024, nullable: true),
+                list_tag = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                approved_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_trust_list_approvals", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
             name: "two_factor_redemptions",
             columns: table => new
             {
@@ -247,8 +266,9 @@ public partial class _20261208230143_InitialCreate : Migration
                 photo_id = table.Column<Guid>(type: "uuid", nullable: true),
                 activation_failures = table.Column<int>(type: "integer", nullable: false),
                 activation_paused_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                activation_blocked = table.Column<bool>(type: "boolean", nullable: false),
+                long_activation_codes = table.Column<bool>(type: "boolean", nullable: false),
                 tax_number = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: true),
+                tax_number_confirmed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 user_name = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
@@ -650,6 +670,12 @@ public partial class _20261208230143_InitialCreate : Migration
             unique: true);
 
         migrationBuilder.CreateIndex(
+            name: "ix_outbox_messages_batch",
+            table: "outbox_messages",
+            column: "batch",
+            filter: "goes_first AND processed_at IS NULL AND dead_at IS NULL");
+
+        migrationBuilder.CreateIndex(
             name: "ix_outbox_messages_dead_at",
             table: "outbox_messages",
             column: "dead_at",
@@ -746,6 +772,12 @@ public partial class _20261208230143_InitialCreate : Migration
             columns: new[] { "status", "last_activity_at" });
 
         migrationBuilder.CreateIndex(
+            name: "ix_trust_list_approvals_kind_value",
+            table: "trust_list_approvals",
+            columns: new[] { "kind", "value" },
+            unique: true);
+
+        migrationBuilder.CreateIndex(
             name: "ix_two_factor_redemptions_expires_at",
             table: "two_factor_redemptions",
             column: "expires_at");
@@ -773,6 +805,13 @@ public partial class _20261208230143_InitialCreate : Migration
             column: "user_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_users_confirmed_tax_number",
+            table: "users",
+            column: "tax_number",
+            unique: true,
+            filter: "tax_number_confirmed_at IS NOT NULL");
+
+        migrationBuilder.CreateIndex(
             name: "ix_users_last_name_first_name",
             table: "users",
             columns: new[] { "last_name", "first_name" });
@@ -796,8 +835,7 @@ public partial class _20261208230143_InitialCreate : Migration
         migrationBuilder.CreateIndex(
             name: "ix_users_tax_number",
             table: "users",
-            column: "tax_number",
-            unique: true);
+            column: "tax_number");
 
         // The audit trail is only added to: no update, no truncation, and a deletion only of the rows older than an
         // archiving entry the same transaction wrote (the operator's audit-archive).
@@ -855,6 +893,9 @@ public partial class _20261208230143_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "ticket_attachments");
+
+        migrationBuilder.DropTable(
+            name: "trust_list_approvals");
 
         migrationBuilder.DropTable(
             name: "two_factor_redemptions");

@@ -11,7 +11,7 @@ namespace ODC.Web.Migrations.Organization;
 /// the outbox and its audit trail, append-only by a trigger also for the database's owner
 /// (<see cref="AuditArchives.AppendOnlySql"/>), except for the rows an archiving entry of the same transaction covers.
 /// </summary>
-public partial class _20261208230203_InitialCreate : Migration
+public partial class _20261210140211_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -131,6 +131,8 @@ public partial class _20261208230203_InitialCreate : Migration
                 type = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                 payload = table.Column<string>(type: "jsonb", nullable: false),
                 occurred_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                batch = table.Column<Guid>(type: "uuid", nullable: false),
+                goes_first = table.Column<bool>(type: "boolean", nullable: false),
                 attempts = table.Column<int>(type: "integer", nullable: false),
                 next_attempt_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 processed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -1027,6 +1029,12 @@ public partial class _20261208230203_InitialCreate : Migration
             name: "ix_organization_units_type_id",
             table: "organization_units",
             column: "type_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_outbox_messages_batch",
+            table: "outbox_messages",
+            column: "batch",
+            filter: "goes_first AND processed_at IS NULL AND dead_at IS NULL");
 
         migrationBuilder.CreateIndex(
             name: "ix_outbox_messages_dead_at",

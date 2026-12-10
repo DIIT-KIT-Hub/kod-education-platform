@@ -12,8 +12,8 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 namespace ODC.Web.Migrations.Master;
 
 [DbContext(typeof(MasterDbContext))]
-[Migration("20261210130550_ConfirmTaxNumbersBySignature")]
-partial class _20261210130550_ConfirmTaxNumbersBySignature
+[Migration("20261210140149_InitialCreate")]
+partial class _20261210140149_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -351,6 +351,49 @@ partial class _20261210130550_ConfirmTaxNumbersBySignature
                 b.ToTable("ticket_messages");
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.Signing.Domain.TrustApproval", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("ApprovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("approved_at");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)")
+                    .HasColumnName("description");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("ListTag")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("list_tag");
+
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("value");
+
+                b.HasKey("Id")
+                    .HasName("pk_trust_list_approvals");
+
+                b.HasIndex("Kind", "Value")
+                    .IsUnique()
+                    .HasDatabaseName("ix_trust_list_approvals_kind_value");
+
+                b.ToTable("trust_list_approvals");
+            });
+
         modelBuilder.Entity("ODC.Modules.Identity.Auth.Activation.Domain.ActivationChallenge", b =>
             {
                 b.Property<Guid>("Id")
@@ -650,6 +693,10 @@ partial class _20261210130550_ConfirmTaxNumbersBySignature
                     .HasColumnType("integer")
                     .HasColumnName("attempts");
 
+                b.Property<Guid>("Batch")
+                    .HasColumnType("uuid")
+                    .HasColumnName("batch");
+
                 b.Property<DateTimeOffset?>("DeadAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("dead_at");
@@ -658,6 +705,10 @@ partial class _20261210130550_ConfirmTaxNumbersBySignature
                     .HasMaxLength(2000)
                     .HasColumnType("character varying(2000)")
                     .HasColumnName("error");
+
+                b.Property<bool>("GoesFirst")
+                    .HasColumnType("boolean")
+                    .HasColumnName("goes_first");
 
                 b.Property<DateTimeOffset>("NextAttemptAt")
                     .HasColumnType("timestamp with time zone")
@@ -684,6 +735,10 @@ partial class _20261210130550_ConfirmTaxNumbersBySignature
 
                 b.HasKey("Id")
                     .HasName("pk_outbox_messages");
+
+                b.HasIndex("Batch")
+                    .HasDatabaseName("ix_outbox_messages_batch")
+                    .HasFilter("goes_first AND processed_at IS NULL AND dead_at IS NULL");
 
                 b.HasIndex("DeadAt")
                     .HasDatabaseName("ix_outbox_messages_dead_at")
@@ -1151,10 +1206,6 @@ partial class _20261210130550_ConfirmTaxNumbersBySignature
                     .HasColumnType("integer")
                     .HasColumnName("access_failed_count");
 
-                b.Property<bool>("ActivationBlocked")
-                    .HasColumnType("boolean")
-                    .HasColumnName("activation_blocked");
-
                 b.Property<int>("ActivationFailures")
                     .HasColumnType("integer")
                     .HasColumnName("activation_failures");
@@ -1213,6 +1264,10 @@ partial class _20261210130550_ConfirmTaxNumbersBySignature
                 b.Property<DateTimeOffset?>("LockoutEnd")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("lockout_end");
+
+                b.Property<bool>("LongActivationCodes")
+                    .HasColumnType("boolean")
+                    .HasColumnName("long_activation_codes");
 
                 b.Property<string>("MiddleName")
                     .HasMaxLength(64)

@@ -3,10 +3,5 @@
 # A new migration is appended: ODC_UPDATE_MIGRATION_LIST=1 dotnet test tests/ODC.UnitTests -c <configuration> --no-build -- --filter-class ODC.UnitTests.Architecture.MigrationListTests
 # After the migrations were squashed on purpose (databases and backups made before cannot be migrated or restored,
 # docs/DEPLOYMENT.md): ODC_UPDATE_MIGRATION_LIST=rewrite with the same command writes this file again from the assembly.
-Master|20261208230143_InitialCreate
-Organization|20261208230203_InitialCreate
-Master|20261210130550_ConfirmTaxNumbersBySignature
-Master|20261210132023_ApproveTrustListsInTheDatabase
-Master|20261210132630_OrderOutboxBatches
-Organization|20261210132638_OrderOutboxBatches
-Master|20261210133210_SendLongActivationCodes
+Master|20261210140149_InitialCreate
+Organization|20261210140211_InitialCreate

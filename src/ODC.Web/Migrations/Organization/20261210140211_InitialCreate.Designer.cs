@@ -13,8 +13,8 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 namespace ODC.Web.Migrations.Organization;
 
 [DbContext(typeof(OrganizationDbContext))]
-[Migration("20261210132638_OrderOutboxBatches")]
-partial class _20261210132638_OrderOutboxBatches
+[Migration("20261210140211_InitialCreate")]
+partial class _20261210140211_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)

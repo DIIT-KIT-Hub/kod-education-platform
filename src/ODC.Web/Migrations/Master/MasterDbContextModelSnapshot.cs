@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210133210_SendLongActivationCodes";
+    public override string LastMigrationId => "20261210140149_InitialCreate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
