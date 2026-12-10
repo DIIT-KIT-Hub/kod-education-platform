@@ -29,9 +29,25 @@ internal sealed record PdfLimits
     public long MaxValues { get; init; } = 1_000_000;
 
     /// <summary>
-    /// Gets how many cross-reference entries a file may have.
+    /// Gets how many object numbers a file may name in all its cross-reference sections together (and one section or
+    /// object stream may list): the reader keeps one entry of 12 bytes per number, so a file costs at most a few tens
+    /// of megabytes however its sections are written (review R3-Q01). A real document of thousands of pages names
+    /// tens of thousands.
     /// </summary>
-    public int MaxObjects { get; init; } = 2_000_000;
+    public int MaxObjects { get; init; } = 500_000;
+
+    /// <summary>
+    /// Gets how many cross-reference entries one check may read in all its sections and readings together (the signed
+    /// version is read again for every part of the check): a row costs time, not memory, and a cross-reference stream
+    /// of one-byte rows packs millions into a few kilobytes (review R3-Q01).
+    /// </summary>
+    public long MaxXrefEntries { get; init; } = 4_000_000;
+
+    /// <summary>
+    /// Gets how many document time-stamps may follow a signature (PAdES B-LTA: one per renewal of the archive
+    /// time-stamp, years apart; review R3-Q05). Each is a part of the check that reads the file again.
+    /// </summary>
+    public int MaxDocumentTimeStamps { get; init; } = 16;
 
     /// <summary>
     /// Gets how many cross-reference sections (revisions) a file may have.
@@ -44,9 +60,10 @@ internal sealed record PdfLimits
     public long MaxStreamBytes { get; init; } = 16L * 1024 * 1024;
 
     /// <summary>
-    /// Gets how many bytes all the streams one check inflates may come to.
+    /// Gets how many bytes all the streams one check inflates may come to (cross-reference and object streams and the
+    /// metadata: a page's content is never inflated), which bounds the decoded data a check holds.
     /// </summary>
-    public long MaxDecodedBytes { get; init; } = 128L * 1024 * 1024;
+    public long MaxDecodedBytes { get; init; } = 64L * 1024 * 1024;
 
     /// <summary>
     /// Gets how long one check may work.

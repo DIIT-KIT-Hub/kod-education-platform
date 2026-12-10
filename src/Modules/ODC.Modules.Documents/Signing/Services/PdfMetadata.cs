@@ -1,0 +1,168 @@
+using System.Text;
+using System.Xml;
+
+namespace ODC.Modules.Documents.Signing.Services;
+
+/// <summary>
+/// Compares the document's XMP metadata before and after an update (review R3-Q04): a signer's tool may write the
+/// metadata stream again, but only to change what the document information may change (<c>/Producer</c>,
+/// <c>/Creator</c>, the dates): the modification and metadata dates, the creation date, the creator tool, the producer
+/// and the instance's identifier and history. Everything else — the title, the author, the subject, any other property —
+/// must stay as it was, so the update cannot make a viewer show other properties than the signed version.
+/// The XML is read as a stream of tokens (no DTD, no resolver, no recursion, every token counted by the budget).
+/// </summary>
+internal static class PdfMetadata
+{
+    /// <summary>
+    /// How deep the metadata's elements may nest (XMP nests a handful of levels).
+    /// </summary>
+    private const int MaxDepth = 64;
+
+    /// <summary>
+    /// The properties a signer may write again: namespace and local name.
+    /// </summary>
+    private static readonly HashSet<(string Namespace, string Name)> Changing =
+    [
+        ("http://ns.adobe.com/xap/1.0/", "ModifyDate"),
+        ("http://ns.adobe.com/xap/1.0/", "MetadataDate"),
+        ("http://ns.adobe.com/xap/1.0/", "CreateDate"),
+        ("http://ns.adobe.com/xap/1.0/", "CreatorTool"),
+        ("http://ns.adobe.com/pdf/1.3/", "Producer"),
+        ("http://ns.adobe.com/xap/1.0/mm/", "InstanceID"),
+        ("http://ns.adobe.com/xap/1.0/mm/", "History"),
+    ];
+
+    /// <summary>
+    /// Tells whether the new metadata differs from the old only in the properties a signer may write again. Metadata
+    /// that is no readable XML must stay byte for byte.
+    /// </summary>
+    /// <param name="was">The decoded metadata of the signed version.</param>
+    /// <param name="now">The decoded metadata of the update.</param>
+    /// <param name="budget">The budget of the check.</param>
+    /// <returns>Whether only those properties changed.</returns>
+    public static bool ChangesOnlyDates(byte[] was, byte[] now, PdfBudget budget)
+    {
+        ArgumentNullException.ThrowIfNull(was);
+        ArgumentNullException.ThrowIfNull(now);
+        ArgumentNullException.ThrowIfNull(budget);
+        if (was.AsSpan().SequenceEqual(now))
+        {
+            return true;
+        }
+
+        var before = Tokens(was, budget);
+        var after = Tokens(now, budget);
+        return before is not null && after is not null && before.SequenceEqual(after, StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Reads the metadata as tokens: each element with its attributes (sorted, namespace declarations left out), each
+    /// text that is not only white space, each end of an element; the properties a signer may change are left out
+    /// whole, as elements and as attributes.
+    /// </summary>
+    /// <param name="xml">The decoded metadata.</param>
+    /// <param name="budget">The budget of the check.</param>
+    /// <returns>The tokens, or <see langword="null"/> when it is no readable XML.</returns>
+    private static List<string>? Tokens(byte[] xml, PdfBudget budget)
+    {
+        var settings = new XmlReaderSettings
+        {
+            DtdProcessing = DtdProcessing.Prohibit,
+            XmlResolver = null,
+            IgnoreComments = true,
+            IgnoreProcessingInstructions = true,
+            MaxCharactersFromEntities = 0,
+            MaxCharactersInDocument = xml.LongLength * 4,
+        };
+
+        var tokens = new List<string>();
+        try
+        {
+            using var stream = new MemoryStream(xml, writable: false);
+            using var reader = XmlReader.Create(stream, settings);
+            var attributes = new List<string>();
+
+            // Skip leaves the reader on the node after the property: that node is read next without moving on.
+            var skipped = false;
+            while (skipped || reader.Read())
+            {
+                skipped = false;
+                budget.Step();
+                switch (reader.NodeType)
+                {
+                    case XmlNodeType.Element when Changing.Contains((reader.NamespaceURI, reader.LocalName)):
+                        reader.Skip();
+                        skipped = !reader.EOF;
+                        break;
+                    case XmlNodeType.Element:
+                        if (reader.Depth >= MaxDepth)
+                        {
+                            return null;
+                        }
+
+                        tokens.Add(ElementToken(reader, attributes, budget));
+                        if (reader.IsEmptyElement)
+                        {
+                            tokens.Add(">");
+                        }
+
+                        break;
+                    case XmlNodeType.EndElement:
+                        tokens.Add(">");
+                        break;
+                    case XmlNodeType.Text or XmlNodeType.CDATA:
+                        budget.Bytes(reader.Value.Length);
+                        tokens.Add("#" + reader.Value);
+                        break;
+                }
+
+                if (tokens.Count > budget.Limits.MaxContainerItems)
+                {
+                    return null;
+                }
+            }
+        }
+        catch (XmlException)
+        {
+            return null;
+        }
+
+        return tokens;
+    }
+
+    /// <summary>
+    /// The token of the element the reader stands on: its name and its attributes but namespace declarations and the
+    /// changing properties, sorted.
+    /// </summary>
+    /// <param name="reader">The reader, on an element.</param>
+    /// <param name="attributes">A list to reuse.</param>
+    /// <param name="budget">The budget of the check.</param>
+    /// <returns>The token.</returns>
+    private static string ElementToken(XmlReader reader, List<string> attributes, PdfBudget budget)
+    {
+        attributes.Clear();
+        var name = $"<{{{reader.NamespaceURI}}}{reader.LocalName}";
+        if (reader.MoveToFirstAttribute())
+        {
+            do
+            {
+                budget.Bytes(reader.Value.Length);
+                if (reader.NamespaceURI != "http://www.w3.org/2000/xmlns/" && !Changing.Contains((reader.NamespaceURI, reader.LocalName)))
+                {
+                    attributes.Add($"{{{reader.NamespaceURI}}}{reader.LocalName}={reader.Value}");
+                }
+            }
+            while (reader.MoveToNextAttribute());
+            reader.MoveToElement();
+        }
+
+        attributes.Sort(StringComparer.Ordinal);
+        var token = new StringBuilder(name);
+        foreach (var attribute in attributes)
+        {
+            token.Append(' ').Append(attribute);
+        }
+
+        return token.ToString();
+    }
+}

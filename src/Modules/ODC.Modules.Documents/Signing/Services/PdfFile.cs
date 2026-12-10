@@ -89,6 +89,7 @@ internal sealed class PdfFile
         ArgumentNullException.ThrowIfNull(pdf);
         ArgumentNullException.ThrowIfNull(budget);
         var keyword = pdf.AsSpan(0, length).LastIndexOf("startxref"u8);
+        budget.Bytes(length - Math.Max(keyword, 0));
         if (keyword < 0)
         {
             throw PdfStructureException.Malformed("No startxref.");
@@ -97,39 +98,23 @@ internal sealed class PdfFile
         var parser = new PdfParser(pdf, keyword + "startxref".Length, length, budget);
         var file = new PdfFile(pdf, length, budget) { StartXref = parser.ReadInteger() };
         var visited = new HashSet<long>();
-        var sections = new List<PdfXrefSection>();
+
+        // Each section is merged as it is read, newest first, so an entry of an older section never replaces a newer
+        // one and no section's entries stay in memory after it (review R3-Q01): the file costs its distinct numbers.
         for (long? next = file.StartXref; next is { } at;)
         {
             var section = file.SectionAt(at, visited);
-            sections.Add(section);
+            file.AddTrailer(section);
 
             // A hybrid file's table names a cross-reference stream whose entries come after the table's own.
             if (section.StreamNumber < 0 && section.Trailer["XRefStm"] is { } stream)
             {
-                sections.Add(stream.TryInteger(out var streamAt)
+                file.AddTrailer(stream.TryInteger(out var streamAt)
                     ? file.SectionAt(streamAt, visited, streamOnly: true)
                     : throw PdfStructureException.Malformed("/XRefStm is no integer."));
             }
 
             next = section.Previous;
-        }
-
-        foreach (var section in sections)
-        {
-            if (section.StreamNumber < 0 || section.Trailer["Root"] is not null || file._trailers.Count == 0)
-            {
-                file._trailers.Add(section.Trailer);
-            }
-
-            foreach (var (number, entry) in section.Entries)
-            {
-                file._entries.TryAdd(number, entry);
-            }
-
-            if (file._entries.Count > budget.Limits.MaxObjects)
-            {
-                throw PdfStructureException.Limit("The file has too many objects.");
-            }
         }
 
         return file;
@@ -204,7 +189,7 @@ internal sealed class PdfFile
 
         var found = entry.Type == 1
             ? ReadInFile(number, entry, build: true, references: null)
-            : ObjectStream((int)entry.Value).Read(entry.Extra, build: true);
+            : ObjectStream(entry.Value).Read(entry.Extra, build: true);
         if (found.Number != number)
         {
             throw PdfStructureException.Malformed("An object stream holds another object where the cross-reference points.");
@@ -228,6 +213,20 @@ internal sealed class PdfFile
         }
 
         return Get(value.ObjectNumber) is { } found && found.Generation == value.Generation ? found.Value : PdfValue.Null;
+    }
+
+    /// <summary>
+    /// Decodes the data of a stream object of the file or of an update that follows it (both lie in the same bytes),
+    /// within the budget.
+    /// </summary>
+    /// <param name="stream">The stream object.</param>
+    /// <returns>The decoded data.</returns>
+    public byte[] Decode(PdfObject stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        return stream.IsStream
+            ? PdfStreams.Decode(_pdf, stream.DataStart, stream.DataLength, stream.Value, _budget)
+            : throw PdfStructureException.Malformed("An object is no stream.");
     }
 
     /// <summary>
@@ -262,6 +261,33 @@ internal sealed class PdfFile
         => value is not null && value.TryInteger(out var length) ? length : throw PdfStructureException.Malformed("A stream's /Length is no integer.");
 
     /// <summary>
+    /// Keeps the trailer of a section that has one of its own: a table's, or a cross-reference stream's that names the
+    /// root (a hybrid file's stream only adds entries), or the first section's in any case.
+    /// </summary>
+    /// <param name="section">The section, read.</param>
+    private void AddTrailer(PdfXrefSection section)
+    {
+        if (section.StreamNumber < 0 || section.Trailer["Root"] is not null || _trailers.Count == 0)
+        {
+            _trailers.Add(section.Trailer);
+        }
+    }
+
+    /// <summary>
+    /// Takes an entry of a section read now: it becomes the number's entry unless a newer section already named it.
+    /// The file may name at most <see cref="PdfLimits.MaxObjects"/> numbers in all its sections together.
+    /// </summary>
+    /// <param name="number">The object number.</param>
+    /// <param name="entry">The entry.</param>
+    private void Merge(int number, PdfXrefEntry entry)
+    {
+        if (_entries.TryAdd(number, entry) && _entries.Count > _budget.Limits.MaxObjects)
+        {
+            throw PdfStructureException.Limit("The file has too many objects.");
+        }
+    }
+
+    /// <summary>
     /// Reads every object in use, each where its entry says, and counts the numbers they refer to (the trailers'
     /// apart). Nothing is built: the scan costs time linear in the file and no memory per value.
     /// </summary>
@@ -290,9 +316,9 @@ internal sealed class PdfFile
             }
             else if (entry.Type == 2)
             {
-                if (!compressed.TryGetValue((int)entry.Value, out var slots))
+                if (!compressed.TryGetValue(entry.Value, out var slots))
                 {
-                    compressed[(int)entry.Value] = slots = [];
+                    compressed[entry.Value] = slots = [];
                 }
 
                 slots.Add((entry.Extra, number));
@@ -339,7 +365,7 @@ internal sealed class PdfFile
         var start = parser.Position;
         if (!streamOnly && parser.TryReadKeyword("xref"u8))
         {
-            return PdfXrefSection.ReadTable(parser, start, _budget);
+            return PdfXrefSection.ReadTable(parser, start, _budget, Merge);
         }
 
         var stream = PdfObject.Read(parser, build: true, references: null, DirectLength);
@@ -349,7 +375,7 @@ internal sealed class PdfFile
         }
 
         var data = PdfStreams.Decode(_pdf, stream.DataStart, stream.DataLength, stream.Value, _budget);
-        return PdfXrefSection.ReadStream(start, stream.Number, stream.Value, data, _budget);
+        return PdfXrefSection.ReadStream(start, stream.Number, stream.Value, data, _budget, Merge);
     }
 
     /// <summary>
@@ -367,7 +393,7 @@ internal sealed class PdfFile
             throw PdfStructureException.Malformed("A cross-reference entry points outside the file.");
         }
 
-        var found = PdfObject.Read(At((int)entry.Value), build, references, IndirectLength);
+        var found = PdfObject.Read(At(entry.Value), build, references, IndirectLength);
         if (found.Number != number || found.Generation != entry.Generation)
         {
             throw PdfStructureException.Malformed("Another object stands where the cross-reference points.");
@@ -403,7 +429,7 @@ internal sealed class PdfFile
             throw PdfStructureException.Malformed("An object stream is not in the file.");
         }
 
-        var found = PdfObject.Read(At((int)entry.Value), build: true, references: null, DirectOrInFileLength);
+        var found = PdfObject.Read(At(entry.Value), build: true, references: null, DirectOrInFileLength);
         if (found.Number != container || found.Generation != entry.Generation)
         {
             throw PdfStructureException.Malformed("Another object stands where the cross-reference points.");
@@ -467,7 +493,7 @@ internal sealed class PdfFile
             return DirectOrInFileLength(value);
         }
 
-        var found = ObjectStream((int)entry.Value).Read(entry.Extra, build: true);
+        var found = ObjectStream(entry.Value).Read(entry.Extra, build: true);
         return found.Number == value.ObjectNumber ? DirectLength(found.Value) : throw PdfStructureException.Malformed("Another object stands where the cross-reference points.");
     }
 }

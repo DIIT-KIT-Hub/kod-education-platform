@@ -141,6 +141,12 @@ internal static class PdfIncrement
                 return (PdfCheck.Changed, PdfPart.TimeStamp, stamps);
             }
 
+            // Each time-stamp is a part read again from the start: their number is bounded (review R3-Q05).
+            if (stamps.Count >= budget.Limits.MaxDocumentTimeStamps)
+            {
+                return (PdfCheck.TooComplex, PdfPart.TimeStamp, stamps);
+            }
+
             var verdict = Run(pdf, stamped.Start, range.End, budget, change => IsHarmless(change, range, timeStamp: true));
             if (verdict != PdfCheck.Accepted)
             {
@@ -316,7 +322,8 @@ internal static class PdfIncrement
 
         if (number == change.MetadataNumber)
         {
-            return was.IsStream && was.Type == "Metadata" && defined.Type == "Metadata" && change.Before.ReferenceCount(number) == 1;
+            return was.IsStream && was.Type == "Metadata" && defined.Type == "Metadata" && change.Before.ReferenceCount(number) == 1
+                && PdfMetadata.ChangesOnlyDates(change.Before.Decode(was), change.Before.Decode(defined), change.Budget);
         }
 
         if (was.IsStream)
@@ -656,6 +663,9 @@ internal static class PdfIncrement
 
         /// <summary>Gets the update.</summary>
         public PdfUpdate Update => update;
+
+        /// <summary>Gets the budget of the check.</summary>
+        public PdfBudget Budget => budget;
 
         /// <summary>Gets the number of the catalog.</summary>
         public int RootNumber => before.Trailer["Root"] is { IsReference: true } root

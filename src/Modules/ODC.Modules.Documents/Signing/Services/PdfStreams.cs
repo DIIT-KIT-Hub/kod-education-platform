@@ -46,6 +46,7 @@ internal static class PdfStreams
         if (filter is null)
         {
             budget.Decoded(length);
+            budget.Bytes(length);
             decoded = data.AsSpan(start, length).ToArray();
         }
         else if (filter == "FlateDecode")
@@ -57,7 +58,7 @@ internal static class PdfStreams
             throw PdfStructureException.Malformed("A stream has a filter the check does not read.");
         }
 
-        return parameters is null ? decoded : Unpredict(decoded, parameters);
+        return parameters is null ? decoded : Unpredict(decoded, parameters, budget);
     }
 
     /// <summary>
@@ -78,7 +79,7 @@ internal static class PdfStreams
             int read;
             while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
             {
-                budget.Step();
+                budget.Bytes(read);
                 if (output.Length + read > budget.Limits.MaxStreamBytes)
                 {
                     throw PdfStructureException.Limit("A stream inflates beyond its limit.");
@@ -101,8 +102,9 @@ internal static class PdfStreams
     /// </summary>
     /// <param name="data">The predicted rows, each with its filter byte.</param>
     /// <param name="parameters">The decoding parameters.</param>
+    /// <param name="budget">The budget of the check (each row counts towards the deadline).</param>
     /// <returns>The plain rows.</returns>
-    private static byte[] Unpredict(byte[] data, PdfValue parameters)
+    private static byte[] Unpredict(byte[] data, PdfValue parameters, PdfBudget budget)
     {
         var predictor = Integer(parameters["Predictor"], 1);
         if (predictor == 1)
@@ -121,6 +123,7 @@ internal static class PdfStreams
         var plain = new byte[rows * columns];
         for (var r = 0; r < rows; r++)
         {
+            budget.Bytes(columns + 1);
             var filter = data[r * (columns + 1)];
             if (filter > 4)
             {

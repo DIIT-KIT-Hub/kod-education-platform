@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -13,6 +14,8 @@ namespace ODC.IntegrationTests.Modules.Documents;
 /// A hostile PDF sent to the server (review R3-T02): 300 000 nested arrays overflowed the stack of the recursive reader
 /// and killed the whole process. Through both ways a PDF signature reaches the server — the signing tool's files and a
 /// document's signature — it is now refused with 400 <c>signature_unreadable</c>, and the server goes on answering.
+/// So is a signed version of a few kilobytes whose compressed cross-reference streams name millions of entries (review
+/// R3-Q01: each section held its entries until all were merged, gigabytes for one check).
 /// </summary>
 /// <param name="app">The application.</param>
 [Collection(IntegrationCollection.Name)]
@@ -43,6 +46,29 @@ public sealed class HostilePdfTests(OdcApplication app)
         using var list = await engineer.GetAsync("/api/v1/signing/files");
         Assert.Equal(HttpStatusCode.OK, list.StatusCode);
         Assert.DoesNotContain("order.pdf", await list.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Cross_reference_streams_of_millions_of_entries_are_refused_within_little_memory()
+    {
+        using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        var basis = XrefStreams(Deep(levels: 1), sections: 12, rows: 2_000_000);
+        var before = GC.GetTotalAllocatedBytes(precise: true);
+
+        using (var response = await engineer.SendFormAsync(
+            HttpMethod.Post,
+            "/api/v1/signing/files",
+            [("Format", nameof(SignatureFormat.PAdES)), ("Packaging", nameof(SignaturePackaging.Enveloped)), ("Level", "B-B")],
+            new UploadedFile("signature", "order.pdf", Signed(basis), "application/pdf"),
+            new UploadedFile("files", "order.pdf", Encoding.Latin1.GetBytes(basis.Text), "application/pdf")))
+        {
+            await ExpectTooComplexAsync(response);
+        }
+
+        // The whole process (the host and the test together) allocated far less than the 2.4 GB the check took before.
+        Assert.InRange(GC.GetTotalAllocatedBytes(precise: true) - before, 0, 400L * 1024 * 1024);
+        using var list = await engineer.GetAsync("/api/v1/signing/files");
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
     }
 
     [Fact]
@@ -108,16 +134,52 @@ public sealed class HostilePdfTests(OdcApplication app)
     }
 
     /// <summary>
-    /// A PDF whose page tree holds an entry nested <see cref="Levels"/> arrays deep, with a valid cross-reference.
+    /// A PDF followed by revisions that are compressed cross-reference streams of one-byte rows (free entries of the
+    /// same numbers), a few kilobytes each.
     /// </summary>
+    /// <param name="basis">The PDF and the offset of its cross-reference.</param>
+    /// <param name="sections">How many streams.</param>
+    /// <param name="rows">How many entries each lists.</param>
+    /// <returns>The file as text and the offset of its newest cross-reference.</returns>
+    private static (string Text, int Xref) XrefStreams((string Text, int Xref) basis, int sections, int rows)
+    {
+        byte[] data;
+        using (var buffer = new MemoryStream())
+        {
+            using (var zlib = new ZLibStream(buffer, CompressionLevel.Optimal, leaveOpen: true))
+            {
+                zlib.Write(new byte[rows]);
+            }
+
+            data = buffer.ToArray();
+        }
+
+        var text = new StringBuilder(basis.Text);
+        var previous = basis.Xref;
+        for (var i = 0; i < sections; i++)
+        {
+            var at = text.Length;
+            text.Append(CultureInfo.InvariantCulture, $"{10 + i} 0 obj\n<< /Type /XRef /W [1 0 0] /Index [100 {rows}] /Size {100 + rows} /Prev {previous} /Root 1 0 R /Filter /FlateDecode /Length {data.Length} >> stream\n")
+                .Append(Encoding.Latin1.GetString(data))
+                .Append(CultureInfo.InvariantCulture, $"\nendstream\nendobj\nstartxref\n{at}\n%%EOF\n");
+            previous = at;
+        }
+
+        return (text.ToString(), previous);
+    }
+
+    /// <summary>
+    /// A PDF whose page tree holds an entry nested <paramref name="levels"/> arrays deep, with a valid cross-reference.
+    /// </summary>
+    /// <param name="levels">How deep the arrays nest.</param>
     /// <returns>The file as text and the offset of its cross-reference.</returns>
-    private static (string Text, int Xref) Deep()
+    private static (string Text, int Xref) Deep(int levels = Levels)
     {
         var text = new StringBuilder("%PDF-1.7\n");
         string[] objects =
         [
             "<< /Type /Catalog /Pages 2 0 R >>",
-            "<< /Type /Pages /Kids [] /Count 0 /X " + new string('[', Levels) + new string(']', Levels) + " >>",
+            "<< /Type /Pages /Kids [] /Count 0 /X " + new string('[', levels) + new string(']', levels) + " >>",
         ];
         var offsets = new List<int>();
         for (var i = 0; i < objects.Length; i++)

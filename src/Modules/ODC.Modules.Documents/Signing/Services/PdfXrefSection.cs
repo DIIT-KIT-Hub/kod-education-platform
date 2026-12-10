@@ -2,7 +2,9 @@ namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>
 /// One cross-reference section of a PDF (ISO 32000-2 §7.5.4–7.5.8): a table with its trailer, or a cross-reference
-/// stream whose dictionary is the trailer. A section lists every number at most once.
+/// stream whose dictionary is the trailer. A section lists every number at most once: its subsections may not overlap.
+/// The section keeps no entries of its own (review R3-Q01): each row goes to the reader's sink as it is read, so the
+/// memory a file costs is that of its distinct numbers, never that of every section at once.
 /// </summary>
 internal sealed class PdfXrefSection
 {
@@ -15,11 +17,6 @@ internal sealed class PdfXrefSection
     /// Gets the trailer: the dictionary after <c>trailer</c>, or the stream's dictionary.
     /// </summary>
     public required PdfValue Trailer { get; init; }
-
-    /// <summary>
-    /// Gets the entries by object number, in the order of the section.
-    /// </summary>
-    public Dictionary<int, PdfXrefEntry> Entries { get; } = [];
 
     /// <summary>
     /// Gets the number of the cross-reference stream, or -1 for a table.
@@ -39,14 +36,17 @@ internal sealed class PdfXrefSection
     /// <param name="parser">The parser, right after the keyword <c>xref</c>.</param>
     /// <param name="offset">The offset of the keyword.</param>
     /// <param name="budget">The budget of the check.</param>
+    /// <param name="sink">Receives every entry with its number, in the order of the section.</param>
     /// <returns>The section.</returns>
-    public static PdfXrefSection ReadTable(PdfParser parser, int offset, PdfBudget budget)
+    public static PdfXrefSection ReadTable(PdfParser parser, int offset, PdfBudget budget, Action<int, PdfXrefEntry> sink)
     {
         ArgumentNullException.ThrowIfNull(parser);
         ArgumentNullException.ThrowIfNull(budget);
-        var entries = new List<(int, PdfXrefEntry)>();
+        ArgumentNullException.ThrowIfNull(sink);
+        var ranges = new Subsections(budget);
         while (!parser.TryReadKeyword("trailer"u8))
         {
+            budget.Step();
             var first = parser.ReadInteger();
             var count = parser.ReadInteger();
             if (first < 0 || count < 0 || first + count > int.MaxValue)
@@ -54,14 +54,10 @@ internal sealed class PdfXrefSection
                 throw PdfStructureException.Malformed("A cross-reference subsection is out of range.");
             }
 
+            ranges.Add(first, count);
             for (var k = 0; k < count; k++)
             {
-                budget.Step();
-                if (entries.Count >= budget.Limits.MaxObjects)
-                {
-                    throw PdfStructureException.Limit("A cross-reference section lists too many objects.");
-                }
-
+                budget.XrefEntry();
                 var position = parser.ReadInteger();
                 var generation = parser.ReadInteger();
                 if (position is < 0 or > int.MaxValue || generation is < 0 or > ushort.MaxValue)
@@ -70,19 +66,20 @@ internal sealed class PdfXrefSection
                 }
 
                 var entry = parser.TryReadKeyword("n"u8)
-                    ? PdfXrefEntry.InFile(position, (int)generation)
+                    ? PdfXrefEntry.InFile((int)position, (int)generation)
                     : parser.TryReadKeyword("f"u8) ? PdfXrefEntry.Free((int)generation) : throw PdfStructureException.Malformed("A cross-reference entry is neither n nor f.");
-                entries.Add(((int)(first + k), entry));
+                sink((int)(first + k), entry);
             }
         }
 
+        ranges.CheckDisjoint();
         var trailer = parser.ReadValue(build: true);
         if (!trailer.IsDictionary)
         {
             throw PdfStructureException.Malformed("The trailer is no dictionary.");
         }
 
-        return With(new PdfXrefSection { Offset = offset, Trailer = trailer }, entries, budget);
+        return new PdfXrefSection { Offset = offset, Trailer = trailer };
     }
 
     /// <summary>
@@ -93,12 +90,14 @@ internal sealed class PdfXrefSection
     /// <param name="dictionary">The stream's dictionary.</param>
     /// <param name="data">The decoded data.</param>
     /// <param name="budget">The budget of the check.</param>
+    /// <param name="sink">Receives every entry with its number, in the order of the section.</param>
     /// <returns>The section.</returns>
-    public static PdfXrefSection ReadStream(int offset, int number, PdfValue dictionary, byte[] data, PdfBudget budget)
+    public static PdfXrefSection ReadStream(int offset, int number, PdfValue dictionary, byte[] data, PdfBudget budget, Action<int, PdfXrefEntry> sink)
     {
         ArgumentNullException.ThrowIfNull(dictionary);
         ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(budget);
+        ArgumentNullException.ThrowIfNull(sink);
         if (Integers(dictionary["W"]) is not [var w0, var w1, var w2] || w0 is < 0 or > 4 || w1 is < 0 or > 8 || w2 is < 0 or > 4 || w0 + w1 + w2 == 0)
         {
             throw PdfStructureException.Malformed("A cross-reference stream has no valid /W.");
@@ -114,23 +113,20 @@ internal sealed class PdfXrefSection
 
         var width = (int)(w0 + w1 + w2);
         var rows = 0L;
-        var entries = new List<(int, PdfXrefEntry)>();
+        var ranges = new Subsections(budget);
         for (var pair = 0; pair < index.Count; pair += 2)
         {
+            budget.Step();
             var (first, length) = (index[pair], index[pair + 1]);
             if (first < 0 || length < 0 || first + length > int.MaxValue || (rows + length) * width > data.Length)
             {
                 throw PdfStructureException.Malformed("A cross-reference stream is shorter than its /Index.");
             }
 
+            ranges.Add(first, length);
             for (var k = 0L; k < length; k++, rows++)
             {
-                budget.Step();
-                if (entries.Count >= budget.Limits.MaxObjects)
-                {
-                    throw PdfStructureException.Limit("A cross-reference section lists too many objects.");
-                }
-
+                budget.XrefEntry();
                 var at = (int)(rows * width);
                 var type = w0 == 0 ? 1 : Field(data, at, (int)w0);
                 var second = Field(data, at + (int)w0, (int)w1);
@@ -143,15 +139,16 @@ internal sealed class PdfXrefSection
                 var entry = type switch
                 {
                     0 => PdfXrefEntry.Free((int)third),
-                    1 => PdfXrefEntry.InFile(second, (int)third),
+                    1 => PdfXrefEntry.InFile((int)second, (int)third),
                     2 => PdfXrefEntry.Compressed((int)second, (int)third),
                     _ => throw PdfStructureException.Malformed("A cross-reference stream entry of an unknown type."),
                 };
-                entries.Add(((int)(first + k), entry));
+                sink((int)(first + k), entry);
             }
         }
 
-        return With(new PdfXrefSection { Offset = offset, Trailer = dictionary, StreamNumber = number }, entries, budget);
+        ranges.CheckDisjoint();
+        return new PdfXrefSection { Offset = offset, Trailer = dictionary, StreamNumber = number };
     }
 
     /// <summary>
@@ -181,31 +178,6 @@ internal sealed class PdfXrefSection
     }
 
     /// <summary>
-    /// Fills a section with its entries; a number listed twice makes the section ambiguous and is refused.
-    /// </summary>
-    /// <param name="section">The section.</param>
-    /// <param name="entries">The entries in order.</param>
-    /// <param name="budget">The budget of the check.</param>
-    /// <returns>The same section, filled.</returns>
-    private static PdfXrefSection With(PdfXrefSection section, List<(int Number, PdfXrefEntry Entry)> entries, PdfBudget budget)
-    {
-        if (entries.Count > budget.Limits.MaxObjects)
-        {
-            throw PdfStructureException.Limit("A cross-reference section lists too many objects.");
-        }
-
-        foreach (var (number, entry) in entries)
-        {
-            if (!section.Entries.TryAdd(number, entry))
-            {
-                throw PdfStructureException.Malformed("A cross-reference section lists an object twice.");
-            }
-        }
-
-        return section;
-    }
-
-    /// <summary>
     /// Reads a big-endian field of a cross-reference stream row.
     /// </summary>
     /// <param name="data">The data.</param>
@@ -221,5 +193,63 @@ internal sealed class PdfXrefSection
         }
 
         return value;
+    }
+
+    /// <summary>
+    /// The subsections of one section: a number listed twice would make the section ambiguous, so two subsections may
+    /// not overlap. Kept as ranges (one per subsection), never as a set of every number, and compared once the section
+    /// is read (sorted: no quadratic work however many subsections an input writes).
+    /// </summary>
+    /// <param name="budget">The budget of the check.</param>
+    private sealed class Subsections(PdfBudget budget)
+    {
+        /// <summary>
+        /// The non-empty subsections: first number and count.
+        /// </summary>
+        private readonly List<(long First, long Count)> _ranges = [];
+
+        /// <summary>
+        /// How many entries the section lists so far.
+        /// </summary>
+        private long _entries;
+
+        /// <summary>
+        /// Adds a subsection; refuses a section that lists more entries than a file may have objects.
+        /// </summary>
+        /// <param name="first">The first number.</param>
+        /// <param name="count">How many numbers follow it.</param>
+        public void Add(long first, long count)
+        {
+            _entries += count;
+            if (_entries > budget.Limits.MaxObjects)
+            {
+                throw PdfStructureException.Limit("A cross-reference section lists too many objects.");
+            }
+
+            if (count > 0)
+            {
+                _ranges.Add((first, count));
+            }
+        }
+
+        /// <summary>
+        /// Refuses a section whose subsections overlap.
+        /// </summary>
+        public void CheckDisjoint()
+        {
+            if (_ranges.Count < 2)
+            {
+                return;
+            }
+
+            _ranges.Sort(static (a, b) => a.First.CompareTo(b.First));
+            for (var i = 1; i < _ranges.Count; i++)
+            {
+                if (_ranges[i - 1].First + _ranges[i - 1].Count > _ranges[i].First)
+                {
+                    throw PdfStructureException.Malformed("A cross-reference section lists an object twice.");
+                }
+            }
+        }
     }
 }

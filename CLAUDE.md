@@ -747,9 +747,13 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   authority a certificate of the bundle or one issued by a listed CA naming the providers' servers): 400
   `signature_timestamp` when broken or not of the covered bytes, 400 `signature_timestamp_untrusted` for an authority
   the trust list does not name. The reader
-  is bounded (R3-T02: `PdfParser` without recursion, `PdfLimits`: depth 64, 100 000 items per array or dictionary,
-  a million values, 16 MB inflated per stream and 128 MB per check, 1024 sections, 10 s; Flate and PNG predictors
-  only): a PDF over a limit answers 400 `signature_unreadable` ("too complex"), one whose cross-reference does not
+  is bounded (R3-T02, R3-Q01, R3-Q02: `PdfParser` without recursion, `PdfLimits`: depth 64, 100 000 items per array or
+  dictionary, a million values, 16 MB inflated per stream and 64 MB per check, 1024 sections, 500 000 object numbers
+  per file in all its sections together — each section merged as it is read, an entry of 12 bytes per distinct
+  number, never a section kept —, 4 million cross-reference entries read per check, 16 document time-stamps, 10 s
+  counted in work units that include the bytes every scan passes over (comments, strings, inflated data); Flate and
+  PNG predictors only; the XMP metadata may be written again only with new dates, tool, producer and instance
+  identifiers: `PdfMetadata`, R3-Q04): a PDF over a limit answers 400 `signature_unreadable` ("too complex"), one whose cross-reference does not
   match its objects 400 `signature_unreadable` too; `PdfInspection` (singleton) runs at most half the processors' checks
   at once and answers 503 `signature_busy` after 10 s in the queue — the signing tool keeps nothing then), takes the certificate and the time from the signature (a verified RFC 3161
   signature time-stamp of a trusted authority first, else the signing-time attribute within ±10 minutes of the

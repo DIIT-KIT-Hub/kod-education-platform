@@ -384,6 +384,74 @@ public sealed class PdfIncrementTests
     }
 
     [Fact]
+    public void Cross_reference_streams_cost_memory_per_number_never_per_section()
+    {
+        // Twelve cross-reference streams of one-byte rows, 350 000 numbers each, in a few kilobytes: each section kept
+        // its entries until all were merged, gigabytes for one check (review R3-Q01). The rows are counted for the
+        // whole check, and the file keeps one entry per distinct number.
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Equal(PdfCheck.TooComplex, Check(Signature, basis: XrefStreams(12, 350_000, sameNumbers: true)));
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 200L * 1024 * 1024);
+
+        // Two such sections are read; three of distinct numbers name more objects than a file may have, and one
+        // section over the limit is refused before its rows are read.
+        Assert.Equal(PdfCheck.Accepted, Check(Signature, basis: XrefStreams(2, 350_000, sameNumbers: true)));
+        Assert.Equal(PdfCheck.TooComplex, Check(Signature, basis: XrefStreams(3, 200_000, sameNumbers: false)));
+        Assert.Equal(PdfCheck.TooComplex, Check(Signature, basis: XrefStreams(1, 600_000, sameNumbers: true)));
+    }
+
+    [Fact]
+    public void Subsections_of_one_section_may_not_overlap()
+    {
+        Assert.Equal(PdfCheck.Accepted, Check(Signature, entries: Entry(4, PdfFixture.OffsetOf(Basis, 4)) + Entry(5, PdfFixture.OffsetOf(Basis, 5))));
+        Assert.Equal(PdfCheck.Malformed, Check(Signature, entries: Entry(4, PdfFixture.OffsetOf(Basis, 4)) + Entry(4, PdfFixture.OffsetOf(Basis, 4))));
+        Assert.Equal(PdfCheck.Malformed, Check(Signature, entries: string.Create(CultureInfo.InvariantCulture, $"4 2\n{PdfFixture.OffsetOf(Basis, 4):D10} 00000 n \n{PdfFixture.OffsetOf(Basis, 5):D10} 00000 n \n") + Entry(5, PdfFixture.OffsetOf(Basis, 5))));
+    }
+
+    [Fact]
+    public void The_deadline_counts_the_bytes_a_scan_passes_over()
+    {
+        // A few objects with a long comment: few steps, so the clock was never read (review R3-Q02).
+        (int, string)[] commented = [(11, "<< /Type /Font %" + new string('x', 2_000_000) + "\n/Subtype /Type1 /BaseFont /Symbol >>"), .. Signature];
+        Assert.Equal(PdfCheck.Accepted, Check(commented));
+        Assert.Equal(PdfCheck.TooComplex, Check(commented, limits: PdfLimits.Default with { Deadline = TimeSpan.Zero }));
+    }
+
+    [Fact]
+    public void The_metadata_may_change_only_its_dates_and_tools()
+    {
+        // The signed version with XMP metadata (object 25); a signer's tool writes it again with new dates.
+        var basis = PdfFixture.Write(
+            Trailer,
+            (1, "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R] >> /Metadata 25 0 R >>"),
+            (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
+            (3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> /Annots [6 0 R] >>"),
+            (4, "<< /Length 29 >> stream\nBT /F1 12 Tf (Pay 100) Tj ET\nendstream"),
+            (5, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"),
+            (6, "<< /FT /Tx /T (Amount) /V (100) /Type /Annot /Subtype /Widget /Rect [10 10 90 30] /P 3 0 R >>"),
+            (7, "<< /Producer (Word) /ModDate (D:20261201) >>"),
+            (25, Metadata("Pay 100", "2026-12-01", dateAsElement: false)));
+
+        Assert.Equal(PdfCheck.Accepted, Check([(25, Metadata("Pay 100", "2026-12-06", dateAsElement: false)), .. Signature], basis: basis));
+        Assert.Equal(PdfCheck.Accepted, Check([(25, Metadata("Pay 100", "2026-12-06", dateAsElement: true)), .. Signature], basis: basis));
+
+        // Another title (review R3-Q04: the whole stream could be replaced), or metadata that is no XML any more.
+        Assert.Equal(PdfCheck.Changed, Check([(25, Metadata("Pay 900", "2026-12-06", dateAsElement: false)), .. Signature], basis: basis));
+        Assert.Equal(PdfCheck.Changed, Check([(25, PdfFixture.Stream("/Type /Metadata /Subtype /XML", "Pay 900"u8.ToArray())), .. Signature], basis: basis));
+    }
+
+    [Fact]
+    public void The_number_of_document_time_stamps_is_bounded()
+    {
+        var (pdf, range) = LongTermFile(LongTerm, Stamp(15), StoreAgain, Stamp(21, "6 0 R 8 0 R 15 0 R", " /DSS 19 0 R"));
+        using var one = new PdfInspection(PdfLimits.Default with { MaxDocumentTimeStamps = 1 });
+        Assert.Equal((PdfCheck.TooComplex, PdfPart.TimeStamp), Verdict(one.Check(pdf, Basis.Length, range)));
+
+        using var two = new PdfInspection(PdfLimits.Default with { MaxDocumentTimeStamps = 2 });
+        Assert.Equal((PdfCheck.Accepted, PdfPart.ValidationData), Verdict(two.Check(pdf, Basis.Length, range)));
+    }
+
+    [Fact]
     public void A_server_busy_with_other_pdfs_says_so()
     {
         var (pdf, range) = PdfFixture.Sign(PdfFixture.Append(Basis, Trailer, Signer));
@@ -418,6 +486,48 @@ public sealed class PdfIncrementTests
             (5, font),
             (6, field),
             (7, "<< /Producer (Word) /ModDate (D:20261201) >>"));
+
+    /// <summary>
+    /// The signed version followed by cross-reference streams of one-byte rows (<c>/W [1 0 0]</c>: free entries), each
+    /// a revision of its own, compressed to a few kilobytes.
+    /// </summary>
+    /// <param name="sections">How many streams.</param>
+    /// <param name="count">How many numbers each lists.</param>
+    /// <param name="sameNumbers">Whether every stream lists the same numbers (else each its own).</param>
+    /// <returns>The file as text.</returns>
+    private static string XrefStreams(int sections, int count, bool sameNumbers)
+    {
+        var text = new StringBuilder(Basis);
+        var rows = PdfFixture.Flate(new byte[count]);
+        for (var i = 0; i < sections; i++)
+        {
+            var first = 100 + (sameNumbers ? 0 : i * count);
+            var at = text.Length;
+            var dictionary = string.Create(CultureInfo.InvariantCulture, $"/Type /XRef /W [1 0 0] /Index [{first} {count}] /Size {first + count} /Prev {PdfFixture.StartXref(text.ToString())} /Root 1 0 R /Info 7 0 R /Filter /FlateDecode");
+            text.Append(CultureInfo.InvariantCulture, $"{30 + i} 0 obj\n").Append(PdfFixture.Stream(dictionary, rows)).Append(CultureInfo.InvariantCulture, $"\nendobj\nstartxref\n{at}\n%%EOF\n");
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>
+    /// An XMP metadata stream with a title and a modification date, the date as an attribute or as an element.
+    /// </summary>
+    /// <param name="title">The title.</param>
+    /// <param name="date">The modification and metadata date.</param>
+    /// <param name="dateAsElement">Whether the modification date is an element rather than an attribute.</param>
+    /// <returns>The stream object's body.</returns>
+    private static string Metadata(string title, string date, bool dateAsElement)
+    {
+        var modified = dateAsElement ? string.Empty : $" xmp:ModifyDate=\"{date}\"";
+        var element = dateAsElement ? $"<xmp:ModifyDate>{date}</xmp:ModifyDate>" : string.Empty;
+        var xml = "<?xpacket begin=\"\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?><x:xmpmeta xmlns:x=\"adobe:ns:meta/\">"
+            + "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">"
+            + $"<rdf:Description rdf:about=\"\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"{modified}>"
+            + $"<dc:title><rdf:Alt><rdf:li xml:lang=\"x-default\">{title}</rdf:li></rdf:Alt></dc:title>{element}"
+            + $"<xmp:MetadataDate>{date}</xmp:MetadataDate></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end=\"w\"?>";
+        return PdfFixture.Stream("/Type /Metadata /Subtype /XML", Encoding.UTF8.GetBytes(xml));
+    }
 
     /// <summary>
     /// The update of a document time-stamp as the IIT library writes it: the catalog and the page with its invisible

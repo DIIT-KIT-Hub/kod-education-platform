@@ -92,6 +92,7 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
     /// </summary>
     public void SkipBlank()
     {
+        var from = Position;
         while (Position < end)
         {
             var b = data[Position];
@@ -108,8 +109,14 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
             }
             else
             {
-                return;
+                break;
             }
+        }
+
+        // The bytes passed over count towards the deadline (review R3-Q02: a long comment is work too).
+        if (Position > from)
+        {
+            budget.Bytes(Position - from);
         }
     }
 
@@ -439,6 +446,17 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
             return new Token(TokenKind.End, Position, Position);
         }
 
+        var token = Scan();
+        budget.Bytes(token.End - token.Start);
+        return token;
+    }
+
+    /// <summary>
+    /// Scans the token at the position (blanks already skipped).
+    /// </summary>
+    /// <returns>The token.</returns>
+    private Token Scan()
+    {
         var from = Position;
         var b = data[Position];
         switch (b)

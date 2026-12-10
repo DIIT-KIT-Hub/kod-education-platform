@@ -59,8 +59,13 @@ internal sealed class PdfUpdate
             var at = parser.Position;
             if (parser.TryReadKeyword("xref"u8))
             {
-                var table = PdfXrefSection.ReadTable(parser, at, budget);
-                if (revision.Section is not null || table.Trailer["XRefStm"] is not null)
+                if (revision.Section is not null)
+                {
+                    throw PdfStructureException.Malformed("A revision of the update has two cross-reference sections.");
+                }
+
+                var table = PdfXrefSection.ReadTable(parser, at, budget, revision.Listed);
+                if (table.Trailer["XRefStm"] is not null)
                 {
                     throw PdfStructureException.Malformed("A revision of the update has two cross-reference sections.");
                 }
@@ -77,7 +82,7 @@ internal sealed class PdfUpdate
                 }
 
                 revision.End = parser.Position;
-                update.Close(revision, before, state);
+                update.Close(revision, before, state, budget);
                 revision = new Revision { Start = parser.Position };
                 continue;
             }
@@ -92,7 +97,7 @@ internal sealed class PdfUpdate
                 }
 
                 var data = PdfStreams.Decode(pdf, found.DataStart, found.DataLength, found.Value, budget);
-                revision.Section = PdfXrefSection.ReadStream(found.Offset, found.Number, found.Value, data, budget);
+                revision.Section = PdfXrefSection.ReadStream(found.Offset, found.Number, found.Value, data, budget, revision.Listed);
             }
             else if (found.Type == "ObjStm")
             {
@@ -144,7 +149,8 @@ internal sealed class PdfUpdate
     /// <param name="revision">The revision.</param>
     /// <param name="before">The signed version.</param>
     /// <param name="state">The entries the update's earlier revisions made current.</param>
-    private void Close(Revision revision, PdfFile before, Dictionary<int, PdfXrefEntry> state)
+    /// <param name="budget">The budget of the check.</param>
+    private void Close(Revision revision, PdfFile before, Dictionary<int, PdfXrefEntry> state, PdfBudget budget)
     {
         var section = revision.Section!;
         var previous = Revisions.Count == 0 ? before.StartXref : Revisions[^1].Section!.Offset;
@@ -162,14 +168,14 @@ internal sealed class PdfUpdate
             }
 
             // Every object stands in the section where it is (the cross-reference stream may leave itself out).
-            var listed = section.Entries.TryGetValue(found.Number, out var entry);
+            var listed = revision.Entries.TryGetValue(found.Number, out var entry);
             if (listed ? !Names(entry, found) : found.Number != section.StreamNumber || found.Container >= 0)
             {
                 throw PdfStructureException.Malformed("An object of the update is not where its cross-reference points.");
             }
         }
 
-        foreach (var (number, entry) in section.Entries)
+        foreach (var (number, entry) in revision.Entries)
         {
             if (defined.ContainsKey(number))
             {
@@ -184,13 +190,22 @@ internal sealed class PdfUpdate
             }
         }
 
-        foreach (var (number, entry) in section.Entries)
+        foreach (var (number, entry) in revision.Entries)
         {
             if (entry.InUse)
             {
                 state[number] = entry;
             }
         }
+
+        // The update's entries a viewer may follow are at most a file's objects; the section's own are let go.
+        if (state.Count > budget.Limits.MaxObjects)
+        {
+            throw PdfStructureException.Limit("The update has too many objects.");
+        }
+
+        revision.Entries.Clear();
+        revision.Entries.TrimExcess();
 
         foreach (var found in revision.Objects)
         {
@@ -216,5 +231,18 @@ internal sealed class PdfUpdate
 
         /// <summary>Gets or sets its cross-reference section.</summary>
         public PdfXrefSection? Section { get; set; }
+
+        /// <summary>
+        /// Gets the entries of its section by number while the revision is checked; emptied once it is (review R3-Q01:
+        /// no revision keeps its section's entries).
+        /// </summary>
+        public Dictionary<int, PdfXrefEntry> Entries { get; } = [];
+
+        /// <summary>
+        /// Takes an entry of its section as the section is read (a number listed twice is refused by the section).
+        /// </summary>
+        /// <param name="number">The object number.</param>
+        /// <param name="entry">The entry.</param>
+        public void Listed(int number, PdfXrefEntry entry) => Entries[number] = entry;
     }
 }
