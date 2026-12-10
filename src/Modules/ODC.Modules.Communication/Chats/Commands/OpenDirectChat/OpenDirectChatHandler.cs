@@ -85,9 +85,10 @@ internal sealed class OpenDirectChatHandler(OrganizationDbContext db, TimeProvid
         }
 
         await room.AdmitPeopleAsync(people, cancellationToken);
+        var moment = timeProvider.GetUtcNow();
         foreach (var member in gone)
         {
-            member.Return();
+            member.Return(moment);
         }
 
         await db.SaveChangesAsync(cancellationToken);

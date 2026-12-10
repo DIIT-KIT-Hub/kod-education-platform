@@ -1,5 +1,9 @@
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
+using ODC.Modules.People.Users.Commands.ImportUsers;
 using ODC.Modules.People.Users.Services;
 using ODC.Platform.Modules;
+using ODC.Platform.Security;
 
 namespace ODC.Modules.People;
 
@@ -17,5 +21,12 @@ public sealed class PeopleModule : IModule
     {
         services.AddScoped<UserDirectory>();
         services.AddSingleton<IUserSpreadsheet, UserSpreadsheet>();
+
+        // The import and its trial run: per person (else per client), so the accounts are not walked file by file.
+        services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
+        {
+            var limit = settings.Value.UserImports;
+            options.AddPolicy(ImportUsersEndpoint.RateLimitPolicy, context => ImportUsersEndpoint.Partition(context, limit));
+        });
     }
 }

@@ -262,8 +262,9 @@ public sealed class Document : AuditableEntity
     /// </summary>
     /// <param name="signerIds">The signers in signing order.</param>
     /// <param name="mode">The signing order mode.</param>
-    /// <param name="moment">When the author saves the route: every signer on it is admitted from then on
-    /// (<see cref="DocumentSigner.AdmittedAt"/>).</param>
+    /// <param name="moment">When the author saves the route: a signer the route did not name yet is admitted from then
+    /// on (<see cref="DocumentSigner.AdmittedAt"/>); one it named keeps their admission, so saving a draft for any
+    /// other reason lets nobody who left the organization back in (review R2-Q02).</param>
     /// <returns>The removed signatures.</returns>
     public IReadOnlyList<DocumentSignature> SetRoute(IReadOnlyList<Guid> signerIds, SigningMode mode, DateTimeOffset moment)
     {
@@ -279,16 +280,10 @@ public sealed class Document : AuditableEntity
         var unchanged = mode == SigningMode && _signers.OrderBy(static s => s.Order).Select(static s => s.UserId).SequenceEqual(distinct);
         if (!unchanged)
         {
+            var admitted = _signers.ToDictionary(static s => s.UserId, static s => s.AdmittedAt);
             _signers.Clear();
-            _signers.AddRange(distinct.Select((userId, index) => new DocumentSigner(Id, userId, index + 1, moment)));
+            _signers.AddRange(distinct.Select((userId, index) => new DocumentSigner(Id, userId, index + 1, admitted.GetValueOrDefault(userId, moment))));
             SigningMode = mode;
-        }
-        else
-        {
-            foreach (var signer in _signers)
-            {
-                signer.Admit(moment);
-            }
         }
 
         var removed = _signatures.Where(s => !distinct.Contains(s.UserId)).ToList();

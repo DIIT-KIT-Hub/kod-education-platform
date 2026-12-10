@@ -162,7 +162,9 @@ tests/ODC.IntegrationTests  The real host over HTTP (WebApplicationFactory) on a
   events (`IIntegrationEvent` + a stable `[IntegrationEvent("module.event")]` name): the **transactional outbox**
   (`Infrastructure/Outbox`) writes them into `outbox_messages` of the database being saved, in the same save, the
   request delivers them right after it succeeded (`OutboxDelivery`: every handler in a scope of its own as the
-  system with the message's organization entered — `OrganizationScopes.RunAsServerAsync` —, the bookkeeping in a context
+  system with the message's organization entered — `OrganizationScopes.RunAsServerAsync`, whose mark (an `AsyncLocal`)
+  makes every scope the handler opens in other organizations the system's too, never the request's person (review
+  R4-Q05) —, the bookkeeping in a context
   of its own saved per message, so a handler that fails or clears its change tracker spoils nothing else; a
   cancellation is no failed attempt), and `OutboxDispatcher` delivers what is left after a minute, with growing pauses,
   dead after 10 failures (the health check turns degraded): every 5 s it visits only the databases `OutboxSchedule`
@@ -226,14 +228,20 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   group chats (a chat they were alone in goes away) and out of its one-to-one chats (`ChatMember.LeftAt`, a query
   filter leaves them out of every chat query: they read and receive nothing of them, even as a guest let in later); the
   other person keeps such a chat as history (`ChatMemberDto.HasLeft`, no new messages) until a member opens the
-  conversation again, which admits the person like a new chat would. Their documents stay. A profile copy without a
+  conversation again, which admits the person like a new chat would (`ChatMember.Return`: they join it anew then).
+  Only what they joined up to the departure goes (`ChatMember.JoinedAt` ≤ `Member.LeftAt`): a departure delivered late
+  leaves alone the chats a member let them into since (review R2-Q04). Their documents stay. A profile copy without a
   position is no member for the pickers and the signers' check: such a person is found and admitted only as anyone of
   another organization. The departure is recorded (`Member.LeftAt`, written with the `LeftOrganization` event in one
   save of the organization's database) and the admissions of that organization end in the same save of the master's
   memberships; a start or a resume announces departures before it ends the memberships it announced. A former member
   let in again is a guest: they see only the routes a member put them on after they left (`DocumentSigner.AdmittedAt`
   after `LeftAt`; `DocumentVisibility`), never what they authored or signed as a member — not to read, archive, delete,
-  take the signing turn of or sign. Archiving and deleting a document need `documents.create` (one's own) or
+  take the signing turn of or sign — and they are told of nothing else either (`DocumentFacts`: the awaited signers
+  and the author only while they see it, `DocumentSigningFactsDto.AuthorSeesIt`; review R2-T02). Only putting a
+  person on a route (again) admits them: saving a draft whose route still names a person who left keeps their
+  `AdmittedAt` and admits nobody (`Document.SetRoute`, `DocumentService.AdmitSignersAsync`; review R2-Q02); taking
+  them off and putting them on again does. Archiving and deleting a document need `documents.create` (one's own) or
   `documents.manage` (any), submitting and withdrawing `documents.create`: a guest holds neither.
 - **People of other organizations** (`ExternalParticipants`): `IsEligibleAsync` checks (an active account holding the
   permission in an organization of theirs) while a slice validates; `AdmitAsync` is called only once the change passed
@@ -760,9 +768,18 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   **The number is mandatory and unique**: an account without one cannot take the signing turn, add a signature or keep
   a file of the signing tool (`SignerTaxNumbers`, 403 `tax_number_required`, before any key is read: the wizard says
   so in its step); an administrator enters it in the user card (`UserDetailsDto.HasTaxNumber` shows its absence even
-  to one who may not see it) or in the import's РНОКПП column; one number belongs to one account
-  (`ix_users_tax_number`, 409 `tax_number_taken`: `UserDirectory.ValidateTaxNumberAsync`, the import per file and
-  database). The demo accounts are seeded with numbers (the director 1234567899). ECDSA/RSA with SHA-2 are verified
+  to one who may not see it) or in the import's РНОКПП column; one number belongs to one account, **bound by its
+  first verified signature** (review R2-Q01): the signature (a document's or the signing tool's) records
+  `User.TaxNumberConfirmedAt` (`SignerTaxNumbers.ConfirmAsync`, after the server verified it and before anything is
+  stored; the unique partial index `ix_users_confirmed_tax_number` over confirmed numbers), and another account
+  carrying a confirmed number signs nothing (409 `tax_number_taken`); a number changed on the card is unconfirmed
+  again. An administrator is refused a number (409 `tax_number_taken`: `UserDirectory.ValidateTaxNumberAsync`, the
+  import per file and against the accounts) only when an account they may see and manage holds it
+  (`FindVisibleTaxNumberHoldersAsync`: a platform administrator every account; an organization's administrator only
+  the people of their organizations who work nowhere else and hold no more than they do), so neither the card nor a
+  trial import tells whose number it is in another organization, and nobody occupies another person's number: the
+  owner's first signature binds it. `ix_users_tax_number` only indexes the numbers. The import (and its trial run)
+  is limited per person (rate limit `user-imports`, `RateLimits:UserImports`, 20 an hour). The demo accounts are seeded with numbers (the director 1234567899). ECDSA/RSA with SHA-2 are verified
   by .NET with the chain to the CA certificates of the trust list (`QualifiedCertificateTrust`: only CA certificates of
   the bundle are anchors, plus `Signing:AdditionalTrustAnchors`; OCSP/CRL when `Signing:CheckRevocation`; outside Development the start refuses extra anchors or no revocation check, `SigningSettings`; a downloaded
   list that brings a CA certificate nobody trusted before — not in the shipped copy, the current list or
@@ -791,8 +808,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   the card shows them as not verified); `/health/ready` is degraded while the IIT library does not work. Error codes:
   `signature_unreadable`, `signature_signers`, `signature_chain`, `signature_document_mismatch`, `signature_pdf_changed`,
   `signature_coverage`, `signature_timestamp`, `signature_timestamp_untrusted`, `signature_busy`, `signature_invalid`, `signature_time`, `certificate_usage`, `certificate_not_qualified`, `certificate_other_person`,
-  `certificate_expired`, `certificate_untrusted`, `certificate_revoked`, `certificate_status_unknown`, `tax_number_required`;
-  administration: `tax_number_taken`.
+  `certificate_expired`, `certificate_untrusted`, `certificate_revoked`, `certificate_status_unknown`, `tax_number_required`,
+  `tax_number_taken` (the number is bound to another account); administration: `tax_number_taken`.
 - Before signing a document the browser checks the file's SHA-256 against the registered one.
 - **Signature chain** (`SignatureChain`, `Document.AddSignature`): the author sets the route's signature
   (`Document.SetSignatureProfile`: format, packaging, level; only a cumulative format — XAdES and ASiC-S stay only

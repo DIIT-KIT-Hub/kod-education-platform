@@ -29,8 +29,15 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.HasIndex(static u => new { u.LastName, u.FirstName });
 
-        // One account per taxpayer number: the number a certificate carries names exactly one signer (review C1).
-        builder.HasIndex(static u => u.TaxNumber).IsUnique().HasDatabaseName(User.TaxNumberIndex);
+        // One account per confirmed taxpayer number: the number a certificate carries names exactly one signer (review
+        // C1), the first whose owner signed with it. An unconfirmed number may repeat, so typing a number tells an
+        // administrator nothing of the accounts of other organizations, and nobody occupies another person's number
+        // (review R2-Q01).
+        builder.HasIndex(static u => u.TaxNumber, User.TaxNumberIndex).HasDatabaseName(User.TaxNumberIndex);
+        builder.HasIndex(static u => u.TaxNumber, User.ConfirmedTaxNumberIndex)
+            .IsUnique()
+            .HasFilter("tax_number_confirmed_at IS NOT NULL")
+            .HasDatabaseName(User.ConfirmedTaxNumberIndex);
 
         // The Identity indexes (EmailIndex, UserNameIndex) in the snake_case style of the database.
         builder.HasIndex(static u => u.NormalizedEmail).HasDatabaseName("ix_users_normalized_email");

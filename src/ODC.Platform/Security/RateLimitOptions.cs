@@ -44,4 +44,11 @@ public sealed class RateLimitOptions
     /// </summary>
     [Range(1, 100_000)]
     public int EuSignProxy { get; set; } = 240;
+
+    /// <summary>
+    /// Gets or sets the user imports (a trial run counts as one) per person in an hour: a file of up to 10 000 rows
+    /// checks every address and taxpayer number at once, so nobody walks the accounts by importing again and again.
+    /// </summary>
+    [Range(1, 10_000)]
+    public int UserImports { get; set; } = 20;
 }

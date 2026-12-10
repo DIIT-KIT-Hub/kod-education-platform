@@ -1,14 +1,17 @@
 using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.Communication.Chats.Commands.PostChatMessage;
 using ODC.Modules.Communication.Chats.Domain;
+using ODC.Modules.Communication.Chats.EventHandlers;
 using ODC.Modules.Communication.Chats.Persistence;
 using ODC.Modules.Communication.Chats.Services;
 using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Reactions;
 using ODC.Platform.Shared.Domain.Tenancy;
+using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Results;
 
@@ -215,6 +218,43 @@ public sealed class ChatTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.DoesNotContain(await gone.ListAsync(CancellationToken.None), c => c.Id == chat);
         Assert.False((await gone.OpenDirectAsync(_world.EmployeeA.Id, CancellationToken.None)).IsSuccess);
         Assert.Contains(_world.ChatEvents.Removed, e => e.ChatId == chat && e.Recipients.Contains(leaving.Id));
+    }
+
+    [Fact]
+    public async Task A_departure_announced_late_leaves_alone_the_chats_joined_after_it()
+    {
+        // Review R2-Q04: the outbox delivers the departure after the person was let into chats again (as a guest, or
+        // hired again); only what they joined before the moment they left goes.
+        var person = _world.AddPerson("late.departure@example.com", (_world.AHr, _world.Employee, true));
+        var colleague = _world.As(_world.EmployeeA).Chats;
+        var before = (await colleague.CreateGroupAsync("До звільнення", [person.Id, _world.EmployeeS.Id], CancellationToken.None)).Ok();
+        var directBefore = (await colleague.OpenDirectAsync(person.Id, CancellationToken.None)).Ok();
+        var departure = DateTimeOffset.UtcNow;
+        _world.Db.Members.Single(m => m.Id == person.Id).Leave(departure);
+        await _world.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        // The database keeps microseconds: what follows must come visibly after the departure.
+        while (DateTimeOffset.UtcNow <= departure.AddMilliseconds(2))
+        {
+            await Task.Yield();
+        }
+
+        var after = (await colleague.CreateGroupAsync("Після звільнення", [person.Id, _world.EmployeeS.Id], CancellationToken.None)).Ok();
+        var directAfter = (await _world.As(_world.EmployeeS).Chats.OpenDirectAsync(person.Id, CancellationToken.None)).Ok();
+
+        var reaction = _world.As(_world.Admin).Get<IEnumerable<IDomainEventHandler<LeftOrganization>>>().OfType<ChatOffboarding>().Single();
+        await reaction.HandleAsync(new LeftOrganization(person.Id), TestContext.Current.CancellationToken);
+
+        Assert.DoesNotContain((await colleague.GetAsync(before, CancellationToken.None)).Ok().Members, m => m.User.Id == person.Id);
+        Assert.Contains((await colleague.GetAsync(after, CancellationToken.None)).Ok().Members, m => m.User.Id == person.Id);
+        Assert.True(Assert.Single((await colleague.GetAsync(directBefore, CancellationToken.None)).Ok().Members, m => m.User.Id == person.Id).HasLeft);
+        Assert.False(Assert.Single((await _world.As(_world.EmployeeS).Chats.GetAsync(directAfter, CancellationToken.None)).Ok().Members, m => m.User.Id == person.Id).HasLeft);
+
+        // A conversation a member opened again after the departure counts from then on: a second delivery keeps it.
+        Assert.True((await colleague.OpenDirectAsync(person.Id, CancellationToken.None)).IsSuccess);
+        await reaction.HandleAsync(new LeftOrganization(person.Id), TestContext.Current.CancellationToken);
+        Assert.False(Assert.Single((await colleague.GetAsync(directBefore, CancellationToken.None)).Ok().Members, m => m.User.Id == person.Id).HasLeft);
+        Assert.Contains((await colleague.GetAsync(after, CancellationToken.None)).Ok().Members, m => m.User.Id == person.Id);
     }
 
     [Fact]

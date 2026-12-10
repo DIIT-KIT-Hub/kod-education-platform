@@ -226,6 +226,48 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     }
 
     [Fact]
+    public async Task An_administrator_learns_nothing_of_the_numbers_of_accounts_they_may_not_see()
+    {
+        // Review R2-Q01: a refusal for a number held elsewhere would tell an organization's administrator whose number it
+        // is (an oracle over every organization, trial imports included) and let them occupy it. They are refused only
+        // for the accounts they administer; the signature binds a number to one account for good.
+        var users = _world.As(_world.HrA);
+        var position = new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true);
+        var elsewhere = _world.EmployeeB.TaxNumber!;
+        var shared = _world.Shared.TaxNumber!;
+
+        Assert.True((await users.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = elsewhere }))).IsSuccess);
+        Assert.True((await users.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = shared }))).IsSuccess);
+
+        // A trial import tells as little: only a number an account of theirs holds (now EmployeeA's) is a conflict.
+        _world.SheetRows = [Row(2, "twin.import@example.com", "A-HR") with { TaxNumber = elsewhere }, Row(3, "twin.shared@example.com", "A-HR") with { TaxNumber = shared }];
+        Assert.Equal([3], (await users.SendAsync(new ImportUsersCommand(File(), true))).Ok().Errors.Select(static e => e.Row));
+        Assert.True((await users.SendAsync(new CreateUserCommand(NewUser("twin.b@example.com", position) with { TaxNumber = elsewhere }))).IsSuccess);
+
+        // Nothing was confirmed, so nobody holds a number for good: the stored numbers stay unconfirmed.
+        Assert.DoesNotContain(_world.Master.Users, u => u.TaxNumberConfirmedAt != null);
+
+        // The administrator of every organization sees every account and is still refused, so they resolve a conflict.
+        var platform = await _world.As(_world.Admin).SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = _world.HrA.TaxNumber }));
+        Assert.Equal("tax_number_taken", platform.Error?.Code);
+    }
+
+    [Fact]
+    public void Imports_and_their_checks_are_limited_per_person()
+    {
+        // Review R2-Q01: a trial import is no free lookup either.
+        var options = new ODC.Platform.Security.RateLimitOptions();
+        Assert.Equal(20, options.UserImports);
+        var person = new Microsoft.AspNetCore.Http.DefaultHttpContext
+        {
+            User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([new System.Security.Claims.Claim("sub", _world.HrA.Id.ToString())], "Jwt")),
+        };
+        var anonymous = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        Assert.Equal($"user-imports:{_world.HrA.Id}", ImportUsersEndpoint.Partition(person, options.UserImports).PartitionKey);
+        Assert.StartsWith("user-imports:", ImportUsersEndpoint.Partition(anonymous, options.UserImports).PartitionKey, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Details_offer_the_whole_account_only_where_the_commands_allow_it()
     {
         var users = _world.As(_world.HrA);

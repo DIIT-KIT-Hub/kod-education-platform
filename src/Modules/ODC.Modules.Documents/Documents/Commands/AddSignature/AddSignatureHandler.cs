@@ -132,6 +132,13 @@ internal sealed class AddSignatureHandler(
             return verified.Error;
         }
 
+        // The key's holder proved the number: it is this account's from now on, unless another one proved it first.
+        var confirmed = await taxNumbers.ConfirmAsync(me, taxNumber.Value, cancellationToken);
+        if (!confirmed.IsSuccess)
+        {
+            return confirmed.Error;
+        }
+
         var (certificate, signedAt, check) = verified.Value;
         await using var content = new MemoryStream(signed, writable: false);
         var blob = await fileStorage.SaveAsync(content, "signatures", FileRules.MaxSignatureSize, cancellationToken);

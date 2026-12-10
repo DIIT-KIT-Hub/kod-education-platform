@@ -273,13 +273,17 @@ internal sealed class UserDirectory(
 
     /// <summary>
     /// Validates a taxpayer number typed for an account: ten digits with the right check digit, and no other account's
-    /// (a certificate ties a signature to one account only: <see cref="User.TaxNumberIndex"/>). An empty one is valid.
+    /// among those whose number the administrator may see (<see cref="FindVisibleTaxNumberHoldersAsync"/>). An empty
+    /// one is valid. A number another organization's account holds is not refused: refusing it would tell which numbers
+    /// (and so which dates of birth) the platform knows (review R2-Q01); a certificate still ties a signature to one
+    /// account only, the first whose owner signs with it (<see cref="User.ConfirmedTaxNumberIndex"/>).
     /// </summary>
     /// <param name="taxNumber">The number as typed.</param>
     /// <param name="accountId">The account it is for, or <see langword="null"/> for a new one.</param>
+    /// <param name="scope">The administration scope of the change.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>An error or <see langword="null"/>.</returns>
-    public async Task<Error?> ValidateTaxNumberAsync(string? taxNumber, Guid? accountId, CancellationToken cancellationToken)
+    public async Task<Error?> ValidateTaxNumberAsync(string? taxNumber, Guid? accountId, AdministrationScope scope, CancellationToken cancellationToken)
     {
         string? normalized;
         try
@@ -291,12 +295,58 @@ internal sealed class UserDirectory(
             return Error.Validation(exception.Message);
         }
 
-        if (normalized is null || !await db.Users.AnyAsync(u => u.TaxNumber == normalized && u.Id != accountId, cancellationToken))
+        if (normalized is null)
         {
             return null;
         }
 
-        return Error.Conflict(Texts.T(TaxNumberTakenMessage), TaxNumberTakenCode);
+        var holders = await FindVisibleTaxNumberHoldersAsync([normalized], scope, cancellationToken);
+        return holders.Any(h => h.Id != accountId) ? Error.Conflict(Texts.T(TaxNumberTakenMessage), TaxNumberTakenCode) : null;
+    }
+
+    /// <summary>
+    /// The accounts holding some taxpayer numbers whose number the administrator may see: every account for a
+    /// cabinet-wide scope (a platform administrator resolves conflicts), else those they may change as a whole — every
+    /// position here in the scope, no position in another organization —, as the user card shows the number
+    /// (<c>GetUser</c>). The accounts of other organizations are never revealed (review R2-Q01): the same reads run
+    /// whether any account holds a number or not.
+    /// </summary>
+    /// <param name="numbers">The normalized numbers.</param>
+    /// <param name="scope">The administration scope.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The holders the administrator may see: the account, its e-mail and the number.</returns>
+    public async Task<IReadOnlyList<(Guid Id, string Email, string TaxNumber)>> FindVisibleTaxNumberHoldersAsync(IReadOnlyCollection<string> numbers, AdministrationScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(numbers);
+        ArgumentNullException.ThrowIfNull(scope);
+        var wanted = numbers.ToList();
+        var holders = await db.Users.AsNoTracking()
+            .Where(u => u.TaxNumber != null && wanted.Contains(u.TaxNumber))
+            .Select(static u => new { u.Id, u.Email, u.TaxNumber })
+            .ToListAsync(cancellationToken);
+        if (scope.IsCabinetWide)
+        {
+            return [.. holders.Select(static h => (h.Id, h.Email!, h.TaxNumber!))];
+        }
+
+        var ids = holders.Select(static h => h.Id).ToList();
+        var units = await GetPositionUnitsAsync(ids, cancellationToken);
+        var here = context.Require().Id;
+        var elsewhere = await db.Memberships.AsNoTracking()
+            .Where(m => ids.Contains(m.UserId) && m.OrganizationId != here)
+            .Select(static m => m.UserId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var whole = holders.Where(h => units.TryGetValue(h.Id, out var placed) && scope.Covers(placed) && !elsewhere.Contains(h.Id)).ToList();
+
+        // The hierarchy rule of the card: the number of an account holding more than the administrator stays unseen.
+        var held = await GetPermissionsHereAsync([.. whole.Select(static h => h.Id)], cancellationToken);
+        return
+        [
+            .. whole
+                .Where(h => h.Id == currentUser.Id || !held.TryGetValue(h.Id, out var permissions) || permissions.All(currentUser.Has))
+                .Select(static h => (h.Id, h.Email!, h.TaxNumber!)),
+        ];
     }
 
     /// <summary>

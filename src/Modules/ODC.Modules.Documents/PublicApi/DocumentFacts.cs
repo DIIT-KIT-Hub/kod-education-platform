@@ -33,11 +33,30 @@ internal sealed class DocumentFacts(OrganizationDbContext db) : IDocumentFacts, 
             DocumentStatus.Rejected => DocumentSigningStage.Rejected,
             _ => DocumentSigningStage.Other,
         };
-        var awaiting = document.Signers.Where(s => document.IsAwaitingSignatureFrom(s.UserId)).Select(static s => s.UserId).ToList();
+
+        // Only who sees the document is told of it (review R2-T02): a former member without a position here sees only
+        // the routes a member put them on after they left (DocumentVisibility), never what they authored or signed as a
+        // member.
+        var departures = await GetDeparturesAsync([document.AuthorId, .. document.Signers.Select(static s => s.UserId)], cancellationToken);
+        var awaiting = document.Signers
+            .Where(s => document.IsAwaitingSignatureFrom(s.UserId) && (!departures.TryGetValue(s.UserId, out var left) || s.AdmittedAt > left))
+            .Select(static s => s.UserId)
+            .ToList();
         var rejection = document.Status == DocumentStatus.Rejected
             ? document.Signers.Where(static s => s.Status == SignerStatus.Rejected).MaxBy(static s => s.DecidedAt)?.Comment
             : null;
-        return new DocumentSigningFactsDto(document.Id, document.RegistrationNumber, document.Title, document.Description, stage, document.AuthorId, awaiting, document.SubmittedAt, document.CompletedAt, rejection);
+        return new DocumentSigningFactsDto(
+            document.Id,
+            document.RegistrationNumber,
+            document.Title,
+            document.Description,
+            stage,
+            document.AuthorId,
+            awaiting,
+            document.SubmittedAt,
+            document.CompletedAt,
+            rejection,
+            !departures.ContainsKey(document.AuthorId));
     }
 
     /// <inheritdoc />
@@ -56,4 +75,17 @@ internal sealed class DocumentFacts(OrganizationDbContext db) : IDocumentFacts, 
             new ContentCountDto(ContentKinds.SignedFiles, signedFiles, null),
         ];
     }
+
+    /// <summary>
+    /// The people among the given who left the organization and work here no more (no position), with the moment they
+    /// left: they act here only as guests.
+    /// </summary>
+    /// <param name="people">The people.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>When each of them left.</returns>
+    private Task<Dictionary<Guid, DateTimeOffset>> GetDeparturesAsync(IReadOnlyCollection<Guid> people, CancellationToken cancellationToken)
+        => db.Members.AsNoTracking()
+            .Where(m => people.Contains(m.Id) && m.LeftAt != null && !m.Positions.Any())
+            .Select(static m => new { m.Id, m.LeftAt })
+            .ToDictionaryAsync(static m => m.Id, static m => m.LeftAt!.Value, cancellationToken);
 }

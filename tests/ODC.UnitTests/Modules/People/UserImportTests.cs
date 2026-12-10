@@ -123,10 +123,12 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
     public async Task The_taxpayer_number_is_imported_once_per_person_and_an_empty_cell_keeps_the_stored_one()
     {
         var kept = _world.Master.Users.AsNoTracking().Single(u => u.Id == _world.EmployeeS.Id).TaxNumber;
-        var taken = _world.Master.Users.AsNoTracking().Single(u => u.Id == _world.EmployeeB.Id).TaxNumber!;
+        var taken = _world.Master.Users.AsNoTracking().Single(u => u.Id == _world.EmployeeA.Id).TaxNumber!;
+        var elsewhere = _world.Master.Users.AsNoTracking().Single(u => u.Id == _world.EmployeeB.Id).TaxNumber!;
 
         // Refused: a malformed number, a wrong check digit, two numbers for one person, one number for two people, the
-        // number of an account the file does not name.
+        // number of an account the file does not name. The number of an account of another organization tells nothing
+        // (review R2-Q01): the administrator may not learn whose it is, and its owner's signature binds it.
         _world.SheetRows =
         [
             Row(2, "short@example.com", "A-HR") with { TaxNumber = "12345" },
@@ -136,6 +138,7 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
             Row(6, "first@example.com", "A-HR") with { TaxNumber = "3000022229" },
             Row(7, "second@example.com", "A-HR") with { TaxNumber = "3000022229" },
             Row(8, "other@example.com", "A-HR") with { TaxNumber = taken },
+            Row(9, "unseen@example.com", "A-HR") with { TaxNumber = elsewhere },
         ];
         var refused = (await _world.As(_world.HrA).SendAsync(new ImportUsersCommand(File("users.csv"), DryRun: true))).Ok();
         Assert.Equal([2, 3, 4, 7, 8], refused.Errors.Select(static e => e.Row));

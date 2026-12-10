@@ -82,7 +82,7 @@ internal sealed class UpdateUserHandler(
             return positionError;
         }
 
-        if (wholeAccount && await directory.ValidateTaxNumberAsync(command.TaxNumber, id, cancellationToken) is { } taxNumberError)
+        if (wholeAccount && await directory.ValidateTaxNumberAsync(command.TaxNumber, id, scope, cancellationToken) is { } taxNumberError)
         {
             return taxNumberError;
         }

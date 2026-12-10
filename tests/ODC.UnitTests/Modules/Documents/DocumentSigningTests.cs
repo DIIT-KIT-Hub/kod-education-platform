@@ -11,6 +11,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.DownloadDocumentFiles;
+using ODC.Modules.Documents.Signing.Services;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
 using ODC.Platform.Shared.Domain.Audit;
@@ -322,6 +323,32 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         Assert.True((await World.As(World.SignerA).SendAsync(new BeginSigningTurnCommand(id))).IsSuccess);
         (await SignAsync(World.SignerA, id)).Ok();
         Assert.Equal("1234567899", World.Verifier.Last!.TaxNumber);
+    }
+
+    [Fact]
+    public async Task The_first_verified_signature_binds_the_taxpayer_number_to_its_account()
+    {
+        // Review R2-Q01: an administrator may enter a number another organization's account already has (they must not
+        // learn whose it is), so the number is bound for good by the first signature its owner's key makes; another
+        // account carrying it signs nothing after that.
+        var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);
+        var twin = World.World.Master.Users.Single(u => u.Id == World.SignerA2.Id);
+        twin.SetTaxNumber(World.SignerA.TaxNumber);
+        await World.World.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        (await SignAsync(World.SignerA, id)).Ok();
+        Assert.NotNull(World.World.Master.Users.AsNoTracking().Single(u => u.Id == World.SignerA.Id).TaxNumberConfirmedAt);
+
+        var refused = await SignAsync(World.SignerA2, id);
+        Assert.Equal(ErrorType.Conflict, refused.Failure());
+        Assert.Equal(SignerTaxNumbers.TakenCode, refused.Error!.Code);
+        Assert.Null(World.World.Master.Users.AsNoTracking().Single(u => u.Id == World.SignerA2.Id).TaxNumberConfirmedAt);
+        Assert.Single((await GetAsync(World.AuthorA, id)).Signatures);
+
+        // The owner signs on; a number changed on the card is unbound until its next signature.
+        var owner = World.World.Master.Users.Single(u => u.Id == World.SignerA.Id);
+        owner.SetTaxNumber("1234567899");
+        Assert.Null(owner.TaxNumberConfirmedAt);
     }
 
     [Fact]

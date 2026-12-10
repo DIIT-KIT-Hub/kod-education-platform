@@ -138,6 +138,13 @@ internal sealed class SaveSignedFileHandler(
                 return verified.Error;
             }
 
+            // The key's holder proved the number: it is this account's from now on, unless another one proved it first.
+            var confirmed = await taxNumbers.ConfirmAsync(me, taxNumber.Value, cancellationToken);
+            if (!confirmed.IsSuccess)
+            {
+                return confirmed.Error;
+            }
+
             var signatureBlob = await SaveAsync(signature, stored, cancellationToken);
             var originals = new List<StoredFile>();
             if (keep)

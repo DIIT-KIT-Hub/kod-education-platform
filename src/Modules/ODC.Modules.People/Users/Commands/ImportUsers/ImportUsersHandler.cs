@@ -168,18 +168,17 @@ internal sealed class ImportUsersHandler(
             permissionsOf[id] = await directory.GetPermissionsEverywhereAsync(id, cancellationToken);
         }
 
-        // A taxpayer number names one person: never two rows of the file, never another account (User.TaxNumberIndex).
-        var numbers = plans.Where(static p => p.TaxNumber is not null).Select(static p => p.TaxNumber!).ToList();
-        var holders = await db.Users.AsNoTracking()
-            .Where(u => u.TaxNumber != null && numbers.Contains(u.TaxNumber))
-            .Select(static u => new { u.TaxNumber, u.Email })
-            .ToDictionaryAsync(static u => u.TaxNumber!, static u => u.Email!, StringComparer.Ordinal, cancellationToken);
+        // A taxpayer number names one person: never two rows of the file, never another account the importer may see.
+        // The accounts of other organizations are not revealed (review R2-Q01): a trial import must not tell which
+        // numbers the platform knows; the first owner to sign with a number keeps it (User.ConfirmedTaxNumberIndex).
+        var numbers = plans.Where(static p => p.TaxNumber is not null).Select(static p => p.TaxNumber!).Distinct(StringComparer.Ordinal).ToList();
+        var holders = await directory.FindVisibleTaxNumberHoldersAsync(numbers, scope, cancellationToken);
         foreach (var repeated in plans.Where(static p => p.TaxNumber is not null).GroupBy(static p => p.TaxNumber!, StringComparer.Ordinal).Where(static g => g.Count() > 1))
         {
             errors.AddRange(repeated.Skip(1).Select(static p => new ImportRowErrorDto(p.Row, p.Email, Texts.T("Цей РНОКПП уже вказано в іншому рядку файлу."))));
         }
 
-        foreach (var plan in plans.Where(p => p.TaxNumber is not null && holders.TryGetValue(p.TaxNumber, out var holder) && !string.Equals(holder, p.Email, StringComparison.OrdinalIgnoreCase)))
+        foreach (var plan in plans.Where(p => p.TaxNumber is not null && holders.Any(h => h.TaxNumber == p.TaxNumber && !string.Equals(h.Email, p.Email, StringComparison.OrdinalIgnoreCase))))
         {
             errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T(UserDirectory.TaxNumberTakenMessage)));
         }

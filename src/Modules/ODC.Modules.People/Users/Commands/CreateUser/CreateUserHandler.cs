@@ -66,7 +66,7 @@ internal sealed class CreateUserHandler(
             return positionError;
         }
 
-        if (await directory.ValidateTaxNumberAsync(command.TaxNumber, null, cancellationToken) is { } taxNumberError)
+        if (await directory.ValidateTaxNumberAsync(command.TaxNumber, null, scope, cancellationToken) is { } taxNumberError)
         {
             return taxNumberError;
         }

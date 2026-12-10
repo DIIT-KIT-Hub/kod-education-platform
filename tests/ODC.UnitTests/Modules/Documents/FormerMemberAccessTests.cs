@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Commands.AddSignature;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
@@ -11,8 +12,10 @@ using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Home.Queries.GetDashboard;
+using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
@@ -123,21 +126,68 @@ public sealed class FormerMemberAccessTests(PostgresDatabase database) : Documen
     }
 
     [Fact]
-    public async Task Saving_a_route_again_admits_its_signers_from_then_on()
+    public async Task Saving_a_draft_that_still_names_a_former_member_lets_nobody_back_in()
     {
-        var draft = await CreateAsync(submit: false, signers: [World.SignerA]);
+        // Review R2-Q02: only putting a person on the route (again) admits them, never saving what already names them.
+        var draft = await CreateAsync(submit: false, signers: [World.SignerA, World.SignerA2]);
         Leave(World.SignerA);
         var guest = World.As(World.SignerA, permissions: Guest, access: OrganizationAccess.Guest);
+        var evidence = new RouteParticipation(World.Db);
         Assert.Equal(ErrorType.NotFound, (await guest.SendAsync(new GetDocumentQuery(draft))).Failure());
 
-        // The author saves the same route after the departure: an explicit admission.
+        // The author saves the draft after the departure, the route unchanged, then sends it for signing.
         World.Clock.Now += TimeSpan.FromMinutes(1);
+        Assert.True((await Save(draft, [World.SignerA, World.SignerA2], submit: false)).IsSuccess);
+        Assert.Equal(ErrorType.NotFound, (await guest.SendAsync(new GetDocumentQuery(draft))).Failure());
         Assert.True((await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(draft, DocumentStatus.InSigning))).IsSuccess);
         Assert.Equal(ErrorType.NotFound, (await guest.SendAsync(new GetDocumentQuery(draft))).Failure());
         Assert.True((await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(draft, DocumentStatus.Draft))).IsSuccess);
-        Assert.True((await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
-            draft, "Наказ", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [World.SignerA.Id], Cades, true, null))).IsSuccess);
+
+        // A changed route that keeps them keeps their admission as it was.
+        World.Clock.Now += TimeSpan.FromMinutes(1);
+        Assert.True((await Save(draft, [World.SignerA2, World.SignerA], submit: true)).IsSuccess);
+        Assert.Equal(ErrorType.NotFound, (await guest.SendAsync(new GetDocumentQuery(draft))).Failure());
+        Assert.False((await evidence.FindAsync([World.SignerA.Id], Token))[World.SignerA.Id]);
+
+        // Taking them off and putting them on again is an admission from then on.
+        Assert.True((await World.As(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(draft, DocumentStatus.Draft))).IsSuccess);
+        World.Clock.Now += TimeSpan.FromMinutes(1);
+        Assert.True((await Save(draft, [World.SignerA2], submit: false)).IsSuccess);
+        Assert.True((await Save(draft, [World.SignerA2, World.SignerA], submit: true)).IsSuccess);
         Assert.True((await guest.SendAsync(new GetDocumentQuery(draft))).IsSuccess);
+        Assert.True((await evidence.FindAsync([World.SignerA.Id], Token))[World.SignerA.Id]);
+    }
+
+    [Fact]
+    public async Task A_former_member_is_told_only_of_the_documents_they_still_see()
+    {
+        // Review R2-T02: a person who left and was let in again as a guest hears nothing more of the routes of their
+        // membership (neither their turn there nor the end of what they authored), only of a route put on them since.
+        var before = await CreateAsync(submit: true, signers: [World.SignerA2, World.SignerA]);
+        var authored = await CreateAsync(submit: true, signers: [World.SignerA2]);
+        Leave(World.SignerA);
+        Leave(World.AuthorA);
+        World.Clock.Now += TimeSpan.FromMinutes(1);
+        var after = (await World.As(World.RegistrarA).SendAsync(Create([World.SignerA2, World.SignerA], submit: true, unit: World.World.A.Id))).Ok();
+        LoseThePositions(World.SignerA);
+        LoseThePositions(World.AuthorA);
+
+        Assert.True((await SignAsync(World.SignerA2, before)).IsSuccess);
+        Assert.True((await SignAsync(World.SignerA2, authored)).IsSuccess);
+        Assert.True((await SignAsync(World.SignerA2, after)).IsSuccess);
+
+        var told = World.NotificationEvents.Received.Where(r => r.UserId == World.SignerA.Id || r.UserId == World.AuthorA.Id).ToList();
+        var turn = Assert.Single(told);
+        Assert.Equal((World.SignerA.Id, NotificationKind.DocumentToSign, after), (turn.UserId, turn.Notification.Kind, turn.Notification.EntityId));
+
+        // A member still hears of everything they see.
+        Assert.Contains(World.NotificationEvents.Received, r => r.UserId == World.RegistrarA.Id || r.UserId == World.SignerA2.Id);
+        var facts = World.As(World.RegistrarA).Get<IDocumentFacts>();
+        var signed = await facts.GetSigningAsync(authored, Token);
+        Assert.NotNull(signed);
+        Assert.False(signed.AuthorSeesIt);
+        Assert.Empty((await facts.GetSigningAsync(before, Token))!.AwaitingSigners);
+        Assert.Equal([World.SignerA.Id], (await facts.GetSigningAsync(after, Token))!.AwaitingSigners);
     }
 
     [Fact]
@@ -160,4 +210,28 @@ public sealed class FormerMemberAccessTests(PostgresDatabase database) : Documen
         World.Db.Members.Single(m => m.Id == user.Id).Leave(World.Clock.Now);
         World.Db.SaveChanges();
     }
+
+    /// <summary>
+    /// Takes every position of a person who left away and lets them in again as a guest of organization A (an
+    /// admitted participation), as a colleague's new route or chat would.
+    /// </summary>
+    /// <param name="user">The person.</param>
+    private void LoseThePositions(ODC.Platform.Shared.Domain.Users.User user)
+    {
+        World.Db.Members.Include(static m => m.Positions).Single(m => m.Id == user.Id).SetPositions([]);
+        World.Db.SaveChanges();
+        World.World.Master.Participations.Add(new Participation(user.Id, World.World.A.Id, World.Clock.Now, admitted: true));
+        World.World.Master.SaveChanges();
+    }
+
+    /// <summary>
+    /// Saves the draft as its author with another route.
+    /// </summary>
+    /// <param name="draft">The draft.</param>
+    /// <param name="signers">The signers in route order.</param>
+    /// <param name="submit">Whether to send it for signing after saving.</param>
+    /// <returns>The result.</returns>
+    private Task<Result> Save(Guid draft, IReadOnlyList<ODC.Platform.Shared.Domain.Users.User> signers, bool submit)
+        => World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
+            draft, "Наказ", null, DocumentKind.Order, World.World.AHr.Id, SigningMode.Sequential, [.. signers.Select(static s => s.Id)], Cades, submit, null));
 }
