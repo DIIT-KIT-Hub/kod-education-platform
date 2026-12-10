@@ -504,21 +504,34 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   start by `SignInSettings`). Every attempt is **reserved before the password is hashed** and a right password takes
   its reservations back, so parallel requests never pass a limit together (review R1-T01). The address is keyed as
   Identity normalizes it (`UserManager.NormalizeEmail`: NFC + upper case), so every spelling that finds the account
-  counts together (the Kelvin sign, a decomposed accent). Two layers:
-  - the source (`SignInThrottle`, singleton, memory of one server): typed address + client (`ClientAddress.Key`: IPv6
-    by its /64); after 5 failures it waits 30 s, doubling up to 15 min (`Backoff.Doubling`, saturating; 429
-    `sign_in_delayed`, even with the right password) while the owner elsewhere signs in as usual; at most 100 000
-    sources (expired ones first, then those whose wait ends soonest);
-  - the account (`SignInGuardStore`, table `sign_in_guards` of the master, shared by every server; one atomic upsert per
+  counts together (the Kelvin sign, a decomposed accent). The account is looked up first, then the attempt goes one
+  of two ways:
+  - a **known device** (a browser the account completed a sign-in on keeps a device cookie: `KnownDevices`,
+    `__Host-odc.device`, Data Protection, up to 5 accounts, a nonce each, 180 days; the OWASP device cookie) is judged
+    by its own guard only, never by the source's pause (review R1-Q03): `KnownDeviceLockThreshold` (10) wrong passwords
+    over the nonce's whole life (`DeviceLimits`: window and lock = `KnownDeviceLifetime`), after which it counts as
+    unknown until a sign-in completes on it again and issues a new nonce — a stolen cookie buys at most ten guesses,
+    once (review R1-Q02);
+  - any other browser is reserved by the source (`SignInThrottle`, singleton, memory of one server): typed address +
+    client (`ClientAddress.Key`: IPv6 by its /64); after 5 failures it waits 30 s, doubling up to 15 min
+    (`Backoff.Doubling`, saturating; 429 `sign_in_delayed`, even with the right password) while the owner elsewhere
+    signs in as usual; at most 100 000 sources (expired ones first, then those whose wait ends soonest); then by the
+    address (`SignInGuardStore`, table `sign_in_guards` of the master, shared by every server; one atomic upsert per
     attempt): 30 failures within an hour from unknown devices lock **new devices** for 15 min, and while the failures
-    stay at the threshold every further one locks again (one try per lock). A browser the account signed in on keeps a
-    device cookie (`KnownDevices`, `__Host-odc.device`: Data Protection, up to 5 accounts, a nonce each, 180 days; the
-    OWASP device cookie) and counts on a guard of its own (10 failures → that device waits an hour, then it counts as
-    unknown), so guessing from everywhere never locks the owner out of their own browser. Unknown addresses get guard
-    rows too (same timing). An administrator's "end all sessions" (`IIdentityService.UnlockAsync`) forgets the lock; the
-    user card shows `NewDevicesLockedUntil` and `LockedOutUntil`. `SignInGuardCleanupService` removes stale rows.
-  Identity's own lockout is fed only by wrong second-factor codes (`AccessFailedCount` is reset by every completed
-  sign-in). An unknown or passwordless account computes a dummy hash and answers the same generic error.
+    stay at the threshold every further one locks again (one try per lock). Guessing from everywhere never locks the
+    owner out of their own browser. Unknown addresses get guard rows too (same timing).
+  An administrator's "end all sessions" (`IIdentityService.UnlockAsync`) forgets the lock; the user card shows
+  `NewDevicesLockedUntil` and `LockedOutUntil`. `SignInGuardCleanupService` removes stale rows.
+  Identity's own lockout (`AccessFailedCount`, `LockoutEnd`: 5 failures, 15 min) is fed only by wrong second-factor
+  codes and wrong current passwords, counted by `AccountLockout` (platform, review R1-Q01): every attempt is
+  **reserved by one atomic `UPDATE` before its code is checked** (counted unless locked out; the fifth locks), a right
+  answer takes it back, so parallel requests — of one pending sign-in or of many, a new one per right password — never
+  check more than five codes together; the count is not reset when the lock begins (one try per lock while it stays at
+  the threshold), only by a completed sign-in, a right confirmation code or an administrator's unlock. The sign-in
+  handlers check the codes themselves (`SignInFlow.CheckAsync` / `CompleteAsync`), never Identity's
+  `TwoFactor*SignInAsync`, whose in-memory count lost parallel failures on the concurrency stamp. `AccountLockout`
+  counts real time like Identity. An unknown or passwordless account computes a dummy hash and answers the same
+  generic error.
 - **The pending sign-in is single-use** (review I1, `TwoFactorRedemptions`, table `two_factor_redemptions`): a request
   checking a second factor holds the `2fa+jwt` token's `jti` for 30 s (one atomic upsert; a parallel one answers 409
   `sign_in_busy`), a wrong code gives the hold back, and the sign-in it completes redeems the token as
@@ -545,28 +558,35 @@ e-mail is configured.
 
 - Flow (`AccountActivationService` in `ODC.Modules.Identity/Auth/Activation/Services`, slices `StartActivation`, `VerifyActivationCode`,
   `SetActivationPassword` at `/api/v1/auth/activation`, client `features/auth/pages/ActivationPage.tsx` at `/account/activate`):
-  `POST` e-mail → a 6-digit code by e-mail → `POST /code` → `POST /password` (Identity validators, `EmailConfirmed`)
+  `POST` e-mail → a 6-digit code (or a long one, below) by e-mail → `POST /code` → `POST /password` (Identity validators, `EmailConfirmed`)
   → `PasswordSignInAsync` opens the usual 2FA step (`login/authenticator` enrolment or `login/two-factor`) → photo.
 - State: `ActivationChallenge` rows (`activation_challenges`: SHA-256 of the address, nullable user, code encrypted with
   Data Protection, expiry, failed attempts, `VerifiedAt`, `VerifiedBrowser`, `xmin`), bound to the browser by the
   encrypted cookie `__Host-odc.activation` (time-limited protector, 30 min, `SameSite=Strict`) that carries a random
   nonce of its own: the right code records the SHA-256 of that nonce, and only that browser sees the password step and
   may set the password (another browser holding a ticket of the same request gets `activation_expired`). Codes of one
-  address are issued one at a time (`pg_advisory_xact_lock` inside a transaction). Only the newest row of an address is valid;
+  address are issued one at a time (`pg_advisory_xact_lock` inside a transaction). Only the newest code of an address is valid;
   rows go away after the password is set and, at the latest, a day later (`ActivationCleanupService`).
 - No enumeration: a row is written for **every** valid address (no e-mail and no matching code when there is no active
   account awaiting activation), so answers, limits and timing match (`MinimumRequestDuration` pads the request).
 - Limits in `ActivationOptions` (`Authentication:Activation`, validated at the start by `ActivationSettings`): code 10
   min, password step 15 min, 5 wrong codes, 60 s between codes, 5 codes per address per hour, 15 wrong codes per account
   across requests pause it (`User.ActivationFailures`, `ActivationPausedUntil`: 15 min, twice as long each round, at
-  most a day), 60 in total block it until a new invitation or a password reset (`ActivationBlocked`; anyone who knows
-  the address can type wrong codes, so neither is a lock only an administrator lifts). Both are **silent** (review
-  R1-T04): a wrong code is answered alike before and during a pause, a paused or blocked account gets no e-mail and its
-  codes are not compared, so the moment a pause begins tells nothing; the user card shows `ActivationPausedUntil` /
-  `ActivationBlocked`. Parallel wrong codes are all counted (`xmin`, retried). **Another browser** asking for the same
-  address while the owner's code is valid gets a request of its own (`ActivationChallenge.ForOtherBrowser`: no code
-  matches it, no e-mail; at most 20 an hour, then `too_many_codes`), never a ticket to the owner's request (review
-  R1-N01). Plus the `activation` rate limit policy (30 requests / 10 min per IP).
+  most a day); at 60 in total the account is sent only **long codes** (`User.LongActivationCodes`, column
+  `long_activation_codes`: 12 letters of Crockford's base 32, 60 bits, e-mailed as `XXXX-XXXX-XXXX`, case, spaces and
+  dashes ignored, I/L read as 1 and O as 0) and pauses no more, until a new invitation, a password reset or the
+  activation (review R1-N01: anyone who knows the address can type wrong codes, so the ceiling must not lock the owner
+  out, and a long code cannot be guessed; a six-digit code sent before opens nothing then). The pause is **silent**
+  (review R1-T04): a wrong code is answered alike before and during it, a paused account gets no e-mail and its codes
+  are not compared, so the moment a pause begins tells nothing; the user card shows `ActivationPausedUntil` /
+  `LongActivationCodes`. Parallel wrong codes are all counted (`xmin` of the request, a new `ConcurrencyStamp` of the
+  account per failure, retried). **Another browser** asking for the same address while a code is valid (within 60 s
+  of it, or once the hour's codes are used up) gets a request of its own (`ActivationChallenge.ForOtherBrowser`, no
+  e-mail; at most 20 an hour, then `too_many_codes`), never a ticket to the request that asked (review R1-N01): it has
+  attempts of its own (a stranger never uses up the owner's) and is checked against the newest code of the address,
+  so the owner whose browser asked second enters the e-mailed code there (review R1-Q04); the right code verifies that
+  request and ends the code for every other one (`EndCode`), wrong codes count toward the account. Plus the
+  `activation` rate limit policy (30 requests / 10 min per IP).
 - Error codes the client relies on: `activation_invalid`, `activation_expired`, `no_activation`, `too_many_codes` (429),
   `email_unavailable` (503). Audit: `auth.activation-code-sent`, `auth.activation-failed`, `auth.activation-locked`, `auth.account-activated`.
 - There is no self-service "forgot password": the admin resets it and the user goes through the activation again.

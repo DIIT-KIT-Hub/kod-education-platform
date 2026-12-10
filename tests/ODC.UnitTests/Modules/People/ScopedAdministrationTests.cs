@@ -303,7 +303,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
         Assert.Null(empty.LockedOutUntil);
         Assert.Null(empty.NewDevicesLockedUntil);
         Assert.Null(empty.ActivationPausedUntil);
-        Assert.False(empty.ActivationBlocked);
+        Assert.False(empty.LongActivationCodes);
 
         // Whole microseconds: what PostgreSQL keeps.
         var now = DateTimeOffset.UtcNow;
@@ -324,9 +324,9 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
         Assert.Equal(_world.EmployeeA.LockoutEnd, paused.LockedOutUntil);
         Assert.True(paused.IsLockedOut);
         Assert.NotNull(paused.NewDevicesLockedUntil);
-        Assert.False(paused.ActivationBlocked);
+        Assert.False(paused.LongActivationCodes);
 
-        // The ceiling: no pause to wait out, only a new invitation.
+        // The ceiling: no pause to wait out, long codes from now on.
         for (var i = 0; i < 45; i++)
         {
             _world.EmployeeA.RecordActivationFailure(now, 15, 60, TimeSpan.FromMinutes(15), TimeSpan.FromDays(1));
@@ -334,7 +334,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
 
         _world.Master.SaveChanges();
         var blocked = (await users.SendAsync(new GetUserQuery(_world.EmployeeA.Id))).Ok();
-        Assert.True(blocked.ActivationBlocked);
+        Assert.True(blocked.LongActivationCodes);
         Assert.Null(blocked.ActivationPausedUntil);
     }
 

@@ -1,6 +1,6 @@
 import { Info } from "lucide-react";
 import { Alert } from "@/shared/ui/Alert";
-import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
+import { Code, Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 import activationImage from "@/features/help/images/uk/activation.webp";
 
 /**
@@ -56,6 +56,15 @@ export function Content() {
             <ul>
                 <li>
                     Код діє <strong>10 хвилин</strong> і лише один раз; після 5 неправильних спроб він перестає діяти — надішліть новий.
+                </li>
+                <li>
+                    Код можна ввести й в іншому браузері чи на телефоні: там теж натисніть <Ui>Надіслати код</Ui> — нового листа не
+                    буде, але код із листа підійде. Після цього він перестає діяти всюди, крім браузера, у якому його введено.
+                </li>
+                <li>
+                    Якщо для облікового запису ввели надто багато неправильних кодів, далі надходять лише довгі коди з 12 літер і цифр
+                    (наприклад, <Code>ABCD-2345-WXYZ</Code>): натисніть <Ui>У листі код із 12 символів</Ui> і введіть його повністю —
+                    великі чи малі літери й дефіси значення не мають.
                 </li>
                 <li>
                     <Ui>Надіслати код ще раз</Ui> стає доступною через 60 секунд після попереднього листа; на одну адресу — не більше 5

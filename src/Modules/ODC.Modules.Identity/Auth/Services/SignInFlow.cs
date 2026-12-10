@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using ODC.Modules.Identity.Auth.Dtos;
+using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Shared.Auditing;
@@ -16,8 +17,9 @@ namespace ODC.Modules.Identity.Auth.Services;
 
 /// <summary>
 /// The steps of a sign-in the slices share: the user who passed the password step (the short-lived <c>2fa+jwt</c>
-/// cookie), held by one request at a time while its second factor is checked (<see cref="HoldAsync"/>), the stable error
-/// codes the client relies on and the record of a completed sign-in.
+/// cookie), held by one request at a time while its second factor is checked (<see cref="HoldAsync"/>), the check of
+/// the second factor against the account's lockout (<see cref="CheckAsync"/>), its completion, the stable error codes the
+/// client relies on and the record of a completed sign-in.
 /// </summary>
 /// <param name="signInManager">The sign-in manager.</param>
 /// <param name="userManager">The user manager.</param>
@@ -25,6 +27,7 @@ namespace ODC.Modules.Identity.Auth.Services;
 /// <param name="dataProtection">Encrypts the authenticator key being enrolled.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="redemptions">The uses of the pending sign-ins' tokens.</param>
+/// <param name="lockout">Counts the wrong codes of an account atomically, before they are checked.</param>
 /// <param name="devices">The browsers that signed in successfully.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class SignInFlow(
@@ -34,6 +37,7 @@ internal sealed class SignInFlow(
     IDataProtectionProvider dataProtection,
     IAuditLogger audit,
     TwoFactorRedemptions redemptions,
+    AccountLockout lockout,
     KnownDevices devices,
     TimeProvider timeProvider)
 {
@@ -138,6 +142,55 @@ internal sealed class SignInFlow(
 
         // Not the request's token: a cancelled request must still give its hold back.
         await redemptions.ReleaseAsync(pending.Token.Id, CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Checks the second factor of a held pending sign-in against the account's limit of wrong codes (review R1-Q01): the
+    /// attempt is counted on the account in the database before the code is checked, refused while the account is
+    /// locked out, and taken back when the code is right. The count belongs to the account, not to the pending sign-in:
+    /// parallel requests — of one pending sign-in or of many, a new one for every right password — check at most
+    /// <see cref="LockoutOptions.MaxFailedAccessAttempts"/> codes together, and a right password resets nothing.
+    /// </summary>
+    /// <param name="user">The pending user.</param>
+    /// <param name="verify">Checks the code (without counting anything).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The outcome.</returns>
+    public async Task<SecondFactorOutcome> CheckAsync(User user, Func<Task<bool>> verify, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(verify);
+        var reservation = await lockout.ReserveAsync(user, cancellationToken);
+        if (!reservation.Allowed)
+        {
+            return SecondFactorOutcome.LockedOut;
+        }
+
+        if (await verify())
+        {
+            // Not the request's token: the code was right, a cancelled request must not leave a failure behind.
+            await lockout.ReleaseAsync(user, reservation, CancellationToken.None);
+            return SecondFactorOutcome.Right;
+        }
+
+        return reservation.Locks ? SecondFactorOutcome.LockedOut : SecondFactorOutcome.Wrong;
+    }
+
+    /// <summary>
+    /// Completes a held pending sign-in whose second factor was right: the pending sign-in ends first (its token is
+    /// redeemed, and a request that lost the race to another one fails here, before a session is issued), then the
+    /// session is issued with the multi-factor method and the sign-in recorded.
+    /// </summary>
+    /// <param name="user">The pending user.</param>
+    /// <param name="rememberMe">Whether the session outlives the browser.</param>
+    /// <param name="method">How the user signed in (audit details).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task CompleteAsync(User user, bool rememberMe, string method, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        await signInManager.Context.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
+        await signInManager.SignInWithClaimsAsync(user, rememberMe, [new Claim(AppClaimTypes.AuthenticationMethod, "mfa")]);
+        await RecordSignInAsync(user, method, cancellationToken);
     }
 
     /// <summary>

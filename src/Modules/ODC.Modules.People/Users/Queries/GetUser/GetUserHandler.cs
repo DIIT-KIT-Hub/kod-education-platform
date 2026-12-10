@@ -109,8 +109,8 @@ internal sealed class GetUserHandler(
             PhotoId: user.PhotoId,
             LockedOutUntil: user.LockoutEnd > now ? user.LockoutEnd : null,
             NewDevicesLockedUntil: newDevicesLockedUntil,
-            ActivationPausedUntil: user.AwaitsActivation && !user.ActivationBlocked && user.ActivationPausedUntil > now ? user.ActivationPausedUntil : null,
-            ActivationBlocked: user.AwaitsActivation && user.ActivationBlocked);
+            ActivationPausedUntil: user.AwaitsActivation && user.ActivationPausedUntil > now ? user.ActivationPausedUntil : null,
+            LongActivationCodes: user.AwaitsActivation && user.LongActivationCodes);
     }
 
     /// <summary>

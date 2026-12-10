@@ -7815,8 +7815,8 @@ export interface components {
              * @description Until when the account gets no activation codes after too many wrong ones, if it is paused now.
              */
             activationPausedUntil: null | string;
-            /** @description Whether the wrong activation codes reached the ceiling: no codes until a new invitation or a password reset. */
-            activationBlocked: boolean;
+            /** @description Whether the wrong activation codes reached the ceiling: the account is sent only long codes until a new invitation or a password reset. */
+            longActivationCodes: boolean;
         };
         /** @description Creates or updates a user account. */
         UserFormDto: {

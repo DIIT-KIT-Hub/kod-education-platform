@@ -124,17 +124,19 @@ public sealed class User : IdentityUser<Guid>, IAuditable
 
     /// <summary>
     /// Gets until when the account gets no activation codes after too many wrong ones (anyone who knows the address can
-    /// type wrong codes, so this is a pause that ends by itself; only the overall ceiling, <see cref="ActivationBlocked"/>,
-    /// waits for an administrator).
+    /// type wrong codes, so this is a pause that ends by itself; after the overall ceiling,
+    /// <see cref="LongActivationCodes"/>, there are no pauses any more).
     /// </summary>
     public DateTimeOffset? ActivationPausedUntil { get; private set; }
 
     /// <summary>
     /// Gets a value indicating whether the wrong activation codes of the account reached the overall ceiling since its
-    /// last invitation: it gets no codes until an administrator invites it again or resets the password (review R1-T02:
-    /// the pauses alone would allow a few guesses a day forever).
+    /// last invitation: from then on it is sent only long codes that nobody guesses, and wrong codes pause it no more
+    /// (review R1-T02: the pauses alone would allow a few guesses a day forever; review R1-N01: a ceiling that blocked
+    /// the account until an administrator let anyone who knows the address lock the owner out). A new invitation, a
+    /// password reset or a completed activation returns to the short codes.
     /// </summary>
-    public bool ActivationBlocked { get; private set; }
+    public bool LongActivationCodes { get; private set; }
 
     /// <summary>
     /// Gets the registration number of the taxpayer's account card (РНОКПП), entered by an administrator: a signature is
@@ -217,23 +219,28 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     /// <summary>
     /// Counts a wrong activation code. Each time the wrong codes reach the limit again the account pauses: the first
     /// pause, then twice as long each time, at most the longest one (without overflow for any setting, review R1-T05);
-    /// once they reach the ceiling the account gets no codes until a new invitation.
+    /// once they reach the ceiling the account is sent only long codes (<see cref="LongActivationCodes"/>) and never
+    /// pauses again: a long code cannot be guessed, so further wrong codes are only counted.
     /// </summary>
     /// <param name="moment">The current moment.</param>
     /// <param name="limit">The wrong codes that start a pause.</param>
-    /// <param name="ceiling">The wrong codes after which only a new invitation lets the account be activated (0: none).</param>
+    /// <param name="ceiling">The wrong codes after which the account gets only long codes (0: none).</param>
     /// <param name="firstPause">The first pause.</param>
     /// <param name="longestPause">The longest pause.</param>
     /// <returns>What this code started.</returns>
     public ActivationFailureOutcome RecordActivationFailure(DateTimeOffset moment, int limit, int ceiling, TimeSpan firstPause, TimeSpan longestPause)
     {
         ActivationFailures = ActivationFailures == int.MaxValue ? int.MaxValue : ActivationFailures + 1;
+        if (LongActivationCodes)
+        {
+            return ActivationFailureOutcome.Counted;
+        }
+
         if (ceiling > 0 && ActivationFailures >= ceiling)
         {
-            var newly = !ActivationBlocked;
-            ActivationBlocked = true;
+            LongActivationCodes = true;
             ActivationPausedUntil = null;
-            return newly ? ActivationFailureOutcome.Blocked : ActivationFailureOutcome.Counted;
+            return ActivationFailureOutcome.LongCodes;
         }
 
         if (limit <= 0 || ActivationFailures % limit != 0)
@@ -250,17 +257,17 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     /// Tells whether the account gets no activation codes at a moment.
     /// </summary>
     /// <param name="moment">The moment.</param>
-    /// <returns><see langword="true"/> during a pause and after the ceiling.</returns>
-    public bool IsActivationPaused(DateTimeOffset moment) => ActivationBlocked || ActivationPausedUntil > moment;
+    /// <returns><see langword="true"/> during a pause (never after the ceiling: the long codes need none).</returns>
+    public bool IsActivationPaused(DateTimeOffset moment) => ActivationPausedUntil > moment;
 
     /// <summary>
-    /// Clears the wrong activation codes, the pause and the ceiling (a new invitation, a password reset, a completed
+    /// Clears the wrong activation codes, the pause and the long codes (a new invitation, a password reset, a completed
     /// activation).
     /// </summary>
     public void ResetActivationFailures()
     {
         ActivationFailures = 0;
         ActivationPausedUntil = null;
-        ActivationBlocked = false;
+        LongActivationCodes = false;
     }
 }

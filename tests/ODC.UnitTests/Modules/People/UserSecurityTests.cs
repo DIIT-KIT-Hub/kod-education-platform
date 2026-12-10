@@ -138,14 +138,14 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
         }
 
         _world.Master.SaveChanges();
-        Assert.True(_world.EmployeeA.ActivationBlocked);
-        Assert.True(_world.EmployeeA.IsActivationPaused(now.AddYears(1)));
+        Assert.True(_world.EmployeeA.LongActivationCodes);
+        Assert.Equal(60, _world.EmployeeA.ActivationFailures);
 
         Assert.True((await As(_world.HrA).SendAsync(new SendUserInvitationCommand(_world.EmployeeA.Id))).IsSuccess);
 
         _world.Master.Entry(_world.EmployeeA).Reload();
         Assert.Equal(0, _world.EmployeeA.ActivationFailures);
-        Assert.False(_world.EmployeeA.ActivationBlocked);
+        Assert.False(_world.EmployeeA.LongActivationCodes);
         Assert.False(_world.EmployeeA.IsActivationPaused(now));
         Assert.Contains($"Update {_world.EmployeeA.Email}", _identity.Calls);
         Assert.Single(_world.Emails.Sent);
@@ -173,22 +173,25 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
     }
 
     [Fact]
-    public void After_the_ceiling_of_wrong_activation_codes_only_a_new_invitation_helps()
+    public void After_the_ceiling_of_wrong_activation_codes_the_account_gets_long_codes_and_never_pauses_again()
     {
-        // R1-T02: the pauses alone allowed a few guesses a day forever.
+        // R1-T02: the pauses alone allowed a few guesses a day forever. R1-N01: a ceiling that blocked the account until
+        // an administrator let anyone who knows the address lock the owner out; long codes cannot be guessed instead.
         var user = new User("ceiling@example.com", "Тест", "Тест", null);
         var now = DateTimeOffset.UnixEpoch;
-        var outcomes = Enumerable.Range(1, 70).Select(_ => user.RecordActivationFailure(now, 15, 60, TimeSpan.FromMinutes(15), TimeSpan.FromHours(24))).ToList();
+        var outcomes = Enumerable.Range(1, 200).Select(_ => user.RecordActivationFailure(now, 15, 60, TimeSpan.FromMinutes(15), TimeSpan.FromHours(24))).ToList();
 
         Assert.Equal(3, outcomes.Count(static o => o == ActivationFailureOutcome.Paused));
-        Assert.Equal(ActivationFailureOutcome.Blocked, outcomes[59]);
-        Assert.Single(outcomes, static o => o == ActivationFailureOutcome.Blocked);
-        Assert.True(user.ActivationBlocked);
+        Assert.Equal(ActivationFailureOutcome.LongCodes, outcomes[59]);
+        Assert.Single(outcomes, static o => o == ActivationFailureOutcome.LongCodes);
+        Assert.All(outcomes.Skip(60), static o => Assert.Equal(ActivationFailureOutcome.Counted, o));
+        Assert.True(user.LongActivationCodes);
+        Assert.Equal(200, user.ActivationFailures);
         Assert.Null(user.ActivationPausedUntil);
-        Assert.True(user.IsActivationPaused(DateTimeOffset.MaxValue));
+        Assert.False(user.IsActivationPaused(now));
 
         user.ResetActivationFailures();
-        Assert.False(user.ActivationBlocked);
+        Assert.False(user.LongActivationCodes);
         Assert.False(user.IsActivationPaused(now));
     }
 

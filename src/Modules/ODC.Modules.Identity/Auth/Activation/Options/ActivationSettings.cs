@@ -21,7 +21,7 @@ internal sealed class ActivationSettings : IValidateOptions<ActivationOptions>
 
         if (options.MaxFailedAttemptsInTotal < options.MaxFailedAttemptsPerAccount)
         {
-            failures.Add("Authentication:Activation:MaxFailedAttemptsInTotal must not be below MaxFailedAttemptsPerAccount: the account would wait for a new invitation before its first pause.");
+            failures.Add("Authentication:Activation:MaxFailedAttemptsInTotal must not be below MaxFailedAttemptsPerAccount: the account would get long codes before its first pause.");
         }
 
         if (options.MaxFailedAttemptsPerAccount < options.MaxFailedAttempts)

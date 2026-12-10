@@ -80,8 +80,9 @@ export function Content() {
                 When failed attempts limit an account, the card's header shows <Ui>Sign-in limited</Ui>, and below the buttons until
                 when: <Ui>Sign-in locked until</Ui> (wrong authenticator codes), <Ui>Sign-in from new devices locked until</Ui> (password
                 guessing from many places; on devices the user has signed in on before they sign in as usual),{" "}
-                <Ui>Activation paused until</Ui> (wrong activation codes) or <Ui>Blocked until a new invitation</Ui> (too many wrong
-                activation codes in total). <Ui>Sign out all sessions</Ui> lifts the sign-in locks, <Ui>Send the invitation again</Ui>{" "}
+                <Ui>Activation paused until</Ui> (wrong activation codes) or <Ui>Long codes only: too many wrong ones</Ui> (too many wrong
+                activation codes in total: from then on only 12-character codes that cannot be guessed are sent and there are no more
+                pauses — an outsider cannot lock the owner out). <Ui>Sign out all sessions</Ui> lifts the sign-in locks, <Ui>Send the invitation again</Ui>{" "}
                 the activation limits; otherwise they end by themselves. The activation page does not tell the user about a pause, so an
                 outsider cannot find out whether the account exists.
             </p>

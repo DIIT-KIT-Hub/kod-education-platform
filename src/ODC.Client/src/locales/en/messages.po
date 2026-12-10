@@ -1773,8 +1773,8 @@ msgid "Заблоковано"
 msgstr "Blocked"
 
 #: src/features/admin/pages/UserEditorPage.tsx
-msgid "Заблоковано до нового запрошення"
-msgstr "Blocked until a new invitation"
+msgid "Лише довгі коди: забагато неправильних"
+msgstr "Long codes only: too many wrong ones"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Заблокувати"
@@ -2551,6 +2551,22 @@ msgstr "Code from the e-mail"
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Код містить 6 цифр."
 msgstr "The code has 6 digits."
+
+#: src/features/auth/pages/ActivationPage.tsx
+msgid "У листі код із 6 цифр"
+msgstr "The e-mail has a 6-digit code"
+
+#: src/features/auth/pages/ActivationPage.tsx
+msgid "У листі код із 12 символів"
+msgstr "The e-mail has a 12-character code"
+
+#: src/features/auth/pages/ActivationPage.tsx
+msgid "Код із листа (12 символів)"
+msgstr "Code from the e-mail (12 characters)"
+
+#: src/features/auth/pages/ActivationPage.tsx
+msgid "Код містить 12 літер і цифр."
+msgstr "The code has 12 letters and digits."
 
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Код підтвердження"
@@ -6700,5 +6716,5 @@ msgid "Якщо доступ потрібен для роботи, зверні�
 msgstr "If you need access for your work, contact your unit manager or system administrator."
 
 #: src/features/auth/pages/ActivationPage.tsx
-msgid "Якщо обліковий запис <0>{email}</0> очікує активації, на цю адресу надіслано 6-значний код. Він діє кілька хвилин і лише один раз."
-msgstr "If the account <0>{email}</0> is awaiting activation, a 6-digit code has been sent to this address. It works for a few minutes and only once."
+msgid "Якщо обліковий запис <0>{email}</0> очікує активації, на цю адресу надіслано одноразовий код. Він діє кілька хвилин і лише один раз."
+msgstr "If the account <0>{email}</0> is awaiting activation, a one-time code has been sent to this address. It works for a few minutes and only once."

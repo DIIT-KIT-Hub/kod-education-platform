@@ -219,6 +219,7 @@ public static class DependencyInjection
             services.AddSingleton<UserTokenProtector>();
             services.AddHttpContextAccessor();
             services.AddScoped<IIdentityService, IdentityService>();
+            services.AddScoped<AccountLockout>();
             services.AddSingleton<JwtSigningKey>();
             services.AddSingleton<JwtTokenService>();
             services.AddSingleton<RefreshTokenStore>();

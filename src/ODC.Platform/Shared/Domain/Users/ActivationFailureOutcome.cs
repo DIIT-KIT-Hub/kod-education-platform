@@ -16,7 +16,7 @@ public enum ActivationFailureOutcome
     Paused,
 
     /// <summary>
-    /// It reached the ceiling: no codes until a new invitation (<see cref="User.ActivationBlocked"/>).
+    /// It reached the ceiling: from now on the account is sent only long codes (<see cref="User.LongActivationCodes"/>).
     /// </summary>
-    Blocked,
+    LongCodes,
 }

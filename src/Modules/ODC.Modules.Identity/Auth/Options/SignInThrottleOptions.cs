@@ -4,11 +4,12 @@ using ODC.Platform.Infrastructure.Identity.Guards;
 namespace ODC.Modules.Identity.Auth.Options;
 
 /// <summary>
-/// The limits of password guessing (section <c>Authentication:SignIn</c>), in three layers checked before a password is
-/// hashed (review R1-T01): a source (an unknown device by its address, a known device by its cookie) waits after a few
-/// wrong passwords; a typed address locks every unknown device after many from everywhere; a known device that guesses
-/// too often counts as unknown (OWASP "device cookies", review L2: the owner's own devices are never locked out by
-/// guessing from elsewhere).
+/// The limits of password guessing (section <c>Authentication:SignIn</c>), checked before a password is hashed (review
+/// R1-T01). A known device (OWASP "device cookies", review L2) is judged by its own allowance alone (review R1-Q03):
+/// <see cref="KnownDeviceLockThreshold"/> wrong passwords over the life of its cookie, after which it counts as unknown
+/// until a sign-in completes on it again (review R1-Q02). An unknown device waits after a few wrong passwords of its
+/// source (typed address and client), and a typed address locks every unknown device after many from everywhere — the
+/// owner's own devices are never locked out by guessing from elsewhere.
 /// </summary>
 public sealed class SignInThrottleOptions
 {
@@ -69,17 +70,12 @@ public sealed class SignInThrottleOptions
     public TimeSpan AccountLockout { get; set; } = TimeSpan.FromMinutes(15);
 
     /// <summary>
-    /// Gets or sets the wrong passwords of one known device within <see cref="AccountWindow"/> after which it counts as
-    /// unknown for <see cref="KnownDeviceLockout"/> (a stolen device cookie buys only these tries).
+    /// Gets or sets the wrong passwords of one known device, over the whole life of its cookie, after which it counts as
+    /// unknown until a sign-in completes on it again (review R1-Q02: a stolen device cookie buys only these tries, once,
+    /// never a fresh allowance every hour).
     /// </summary>
     [Range(1, 1000)]
     public int KnownDeviceLockThreshold { get; set; } = 10;
-
-    /// <summary>
-    /// Gets or sets how long a known device that guessed too often counts as unknown.
-    /// </summary>
-    [Range(typeof(TimeSpan), "00:00:01", "7.00:00:00")]
-    public TimeSpan KnownDeviceLockout { get; set; } = TimeSpan.FromHours(1);
 
     /// <summary>
     /// Gets or sets how long a browser stays a known device of an account after its last complete sign-in (password and
@@ -94,7 +90,9 @@ public sealed class SignInThrottleOptions
     internal SignInGuardLimits AddressLimits => new(AccountLockThreshold, AccountWindow, AccountLockout);
 
     /// <summary>
-    /// Gets the limits of a known device.
+    /// Gets the limits of a known device: its failures count for the life of its cookie (no window starts them over) and
+    /// its lock lasts as long, so a device that guessed too often stays unknown; a completed sign-in issues a new nonce,
+    /// which starts from nothing.
     /// </summary>
-    internal SignInGuardLimits DeviceLimits => new(KnownDeviceLockThreshold, AccountWindow, KnownDeviceLockout);
+    internal SignInGuardLimits DeviceLimits => new(KnownDeviceLockThreshold, KnownDeviceLifetime, KnownDeviceLifetime);
 }

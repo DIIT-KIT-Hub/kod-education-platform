@@ -258,6 +258,120 @@ public sealed class SignInTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task Parallel_wrong_codes_of_many_pending_sign_ins_check_no_more_than_five()
+    {
+        // Review R1-Q01: the hold was per pending sign-in and Identity counted failures in memory, so every right password
+        // gave a new pending sign-in and parallel codes lost their counts: about fifty guesses instead of five.
+        const string email = "parallel.codes@odc.local";
+        const string password = "Parallel-Codes-Password-8";
+        await CreateAccountAsync(email);
+        using (await app.Accounts.ActivateAsync(email, password))
+        {
+        }
+
+        var pending = new List<ApiClient>();
+        try
+        {
+            for (var i = 0; i < 12; i++)
+            {
+                var client = app.CreateApiClient();
+                pending.Add(client);
+                var login = await client.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(email, password, RememberMe: false));
+                Assert.Equal(LoginResponseDto.TwoFactor, login.Next);
+            }
+
+            // A used code: always wrong.
+            var wrong = app.Accounts.LastCode(email);
+            var answers = await Task.WhenAll(pending.Select(async client =>
+            {
+                using var response = await client.PostAsync("/api/v1/auth/login/two-factor", new CodeRequestDto(wrong, RememberMe: false));
+                return response.StatusCode == HttpStatusCode.BadRequest ? "wrong" : await ApiClient.ProblemCodeAsync(response);
+            }));
+
+            Assert.Equal(4, answers.Count(static a => a == "wrong"));
+            Assert.Equal(8, answers.Count(static a => a == "locked_out"));
+            Assert.Equal(5, await AccessFailedCountAsync(email));
+
+            // Even the right code is refused now, in every pending sign-in.
+            using var right = await pending[0].PostAsync("/api/v1/auth/login/two-factor", new CodeRequestDto(app.Accounts.NextCode(email), RememberMe: false));
+            Assert.Equal("locked_out", await ApiClient.ProblemCodeAsync(right));
+            Assert.Null((await pending[0].RefreshContextAsync()).User);
+        }
+        finally
+        {
+            pending.ForEach(static client => client.Dispose());
+        }
+    }
+
+    [Fact]
+    public async Task A_new_pending_sign_in_after_the_right_password_does_not_renew_the_wrong_codes()
+    {
+        const string email = "fresh.token@odc.local";
+        const string password = "Fresh-Token-Password-6";
+        await CreateAccountAsync(email);
+        using (await app.Accounts.ActivateAsync(email, password))
+        {
+        }
+
+        using var client = app.CreateApiClient();
+        var wrong = app.Accounts.LastCode(email);
+        await client.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(email, password, RememberMe: false));
+        for (var i = 0; i < 4; i++)
+        {
+            using var guess = await client.PostAsync("/api/v1/auth/login/two-factor", new CodeRequestDto(wrong, RememberMe: false));
+            Assert.Equal(HttpStatusCode.BadRequest, guess.StatusCode);
+        }
+
+        // The right password again: a new pending sign-in, but the same allowance — one code left.
+        await client.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(email, password, RememberMe: false));
+        using var fifth = await client.PostAsync("/api/v1/auth/login/two-factor", new CodeRequestDto(wrong, RememberMe: false));
+        Assert.Equal("locked_out", await ApiClient.ProblemCodeAsync(fifth));
+        Assert.Equal(5, await AccessFailedCountAsync(email));
+
+        // Locked out: the password step answers like a wrong password.
+        using var again = await client.PostAsync("/api/v1/auth/login", new LoginRequestDto(email, password, RememberMe: false));
+        Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_known_device_is_judged_by_its_own_allowance_which_lasts_until_the_next_sign_in()
+    {
+        // Review R1-Q03: the owner's own browser waited like an anonymous source after five wrong passwords. Review R1-Q02:
+        // a stolen device cookie bought ten guesses every hour for half a year; now ten for its whole life.
+        const string email = "own.allowance@odc.local";
+        const string password = "Own-Allowance-Password-2";
+        await CreateAccountAsync(email);
+        using var owner = await app.Accounts.ActivateAsync(email, password);
+
+        // The known browser: ten wrong passwords, none of them waits.
+        for (var i = 0; i < 10; i++)
+        {
+            using var wrong = await owner.PostAsync("/api/v1/auth/login", new LoginRequestDto(email, $"Wrong-Password-{i}", RememberMe: false));
+            Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        }
+
+        // Its allowance is used up: from now on it counts as unknown, slowed down like any source.
+        await ExpectSourceWaitsAsync(owner, email);
+
+        // An hour later (and the source's wait over) it is still unknown: the allowance does not come back.
+        // (The session of that browser ended meanwhile: a new antiforgery token for the visitor.)
+        app.Clock.Advance(TimeSpan.FromHours(2));
+        await owner.RefreshContextAsync();
+        await ExpectSourceWaitsAsync(owner, email);
+
+        // A completed sign-in makes it known again, with a fresh allowance.
+        app.Clock.Advance(TimeSpan.FromMinutes(5));
+        await owner.RefreshContextAsync();
+        var login = await owner.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(email, password, RememberMe: false));
+        await app.Accounts.CompleteSecondFactorAsync(owner, email, login.Next);
+        for (var i = 0; i < 7; i++)
+        {
+            using var wrong = await owner.PostAsync("/api/v1/auth/login", new LoginRequestDto(email, $"Wrong-Again-{i}", RememberMe: false));
+            Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        }
+    }
+
+    [Fact]
     public async Task Requests_without_a_sign_in_are_refused()
     {
         using var client = app.CreateApiClient();
@@ -276,6 +390,37 @@ public sealed class SignInTests(OdcApplication app)
     {
         using var document = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         return document.RootElement.GetProperty("detail").GetString() ?? string.Empty;
+    }
+
+    /// <summary>
+    /// Expects a client to be slowed down like an unknown source: five wrong passwords answered, the sixth told to wait.
+    /// </summary>
+    /// <param name="client">The client.</param>
+    /// <param name="email">The address it types.</param>
+    /// <returns>A task.</returns>
+    private static async Task ExpectSourceWaitsAsync(ApiClient client, string email)
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            using var wrong = await client.PostAsync("/api/v1/auth/login", new LoginRequestDto(email, $"Unknown-Wrong-{i}", RememberMe: false));
+            Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        }
+
+        using var waits = await client.PostAsync("/api/v1/auth/login", new LoginRequestDto(email, "Unknown-Wrong-Last", RememberMe: false));
+        Assert.Equal(HttpStatusCode.TooManyRequests, waits.StatusCode);
+        Assert.Equal("sign_in_delayed", await ApiClient.ProblemCodeAsync(waits));
+    }
+
+    /// <summary>
+    /// Creates an account waiting for activation in the first organization and takes its invitation out of the mailbox.
+    /// </summary>
+    /// <param name="email">The e-mail.</param>
+    /// <returns>A task.</returns>
+    private async Task CreateAccountAsync(string email)
+    {
+        using var admin = await app.Accounts.AdminAsync();
+        await UserAdministration.CreateUserAsync(admin, email, "ORG", ODC.Platform.Shared.Domain.Access.SystemRoles.Employee);
+        await app.Mailbox.WaitForAsync(email);
     }
 
     /// <summary>

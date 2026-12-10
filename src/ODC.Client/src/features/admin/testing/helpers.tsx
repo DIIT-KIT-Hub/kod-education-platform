@@ -224,7 +224,7 @@ export function makeUserDetails(overrides: Partial<Schemas["UserDetailsDto"]> = 
         lockedOutUntil: null,
         newDevicesLockedUntil: null,
         activationPausedUntil: null,
-        activationBlocked: false,
+        longActivationCodes: false,
         ...overrides,
     };
 }

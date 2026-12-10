@@ -27,7 +27,8 @@ public sealed class ActivationOptions
     public TimeSpan PasswordStepLifetime { get; set; } = TimeSpan.FromMinutes(15);
 
     /// <summary>
-    /// Gets or sets how many wrong codes end a code (a new one must be requested).
+    /// Gets or sets how many wrong codes end a browser's request (a new one must be requested). A request of another
+    /// browser counts its own, so a stranger never uses up the attempts of the browser that asked for the code.
     /// </summary>
     [Range(1, 100)]
     public int MaxFailedAttempts { get; set; } = 5;
@@ -41,10 +42,11 @@ public sealed class ActivationOptions
     public int MaxFailedAttemptsPerAccount { get; set; } = 15;
 
     /// <summary>
-    /// Gets or sets the wrong codes of one account since its last invitation after which it gets no codes until an
-    /// administrator invites it again or resets the password (review R1-T02: without a ceiling the pauses would allow a
-    /// few guesses a day forever). With the defaults a guess succeeds with a chance of at most 6·10⁻⁵ per invitation, and
-    /// reaching the ceiling takes the pauses of about four hours.
+    /// Gets or sets the wrong codes of one account since its last invitation after which it is sent only long codes
+    /// (12 letters, 60 bits) and pauses no more, until a new invitation, a password reset or the activation (review
+    /// R1-T02: without a ceiling the pauses would allow a few guesses a day forever; review R1-N01: a ceiling that blocked
+    /// the account until an administrator let anyone who knows the address lock the owner out). With the defaults a
+    /// six-digit guess succeeds with a chance of at most 6·10⁻⁵ per invitation, and a long code is never guessed.
     /// </summary>
     [Range(1, 100_000)]
     public int MaxFailedAttemptsInTotal { get; set; } = 60;
@@ -75,8 +77,9 @@ public sealed class ActivationOptions
 
     /// <summary>
     /// Gets or sets how many browsers other than the one that asked for the code may start an activation of one address
-    /// per hour while a code waits to be entered (each gets a request of its own that never receives a code, review
-    /// R1-N01): past it the answer is the same as for too many codes, for every address alike.
+    /// per hour while a code waits to be entered (each gets a request of its own with attempts of its own that the
+    /// e-mailed code opens, reviews R1-N01 and R1-Q04): past it the answer is the same as for too many codes, for every
+    /// address alike.
     /// </summary>
     [Range(1, 10_000)]
     public int MaxOtherBrowsersPerHour { get; set; } = 20;

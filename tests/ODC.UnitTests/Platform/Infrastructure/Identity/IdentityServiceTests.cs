@@ -94,6 +94,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         services.AddSingleton<UserTokenProtector>();
         services.AddSingleton<TimeProvider>(_clock);
         services.AddScoped<IIdentityService, IdentityService>();
+        services.AddScoped<AccountLockout>();
         services.AddSingleton<SignInGuardStore>();
         _services = services.BuildServiceProvider();
         _scope = _services.CreateAsyncScope();
@@ -364,6 +365,54 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         Assert.Null(await guards.LockedUntilAsync(address, TestContext.Current.CancellationToken));
         Assert.Equal(0, await Users.GetAccessFailedCountAsync(user));
         Assert.True(await Identity.VerifyAuthenticatorCodeAsync(user, Code(secret, 0)));
+    }
+
+    [Fact]
+    public async Task Parallel_wrong_codes_are_all_counted_and_no_more_than_the_limit_is_checked()
+    {
+        // Review R1-Q01: Identity counted a failure in memory and saved the row, so parallel failures lost their counts on
+        // the concurrency stamp and far more than five codes were checked. Every attempt is now reserved atomically first.
+        var (user, _) = await EnrolledAsync();
+        using var gate = new Barrier(16);
+        var guesses = Enumerable.Range(0, 16).Select(i => Task.Run(async () =>
+        {
+            await using var scope = _services.CreateAsyncScope();
+            var identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+            var own = (await scope.ServiceProvider.GetRequiredService<UserManager<User>>().FindByIdAsync(user.Id.ToString()))!;
+            gate.SignalAndWait(TestContext.Current.CancellationToken);
+            return await identity.VerifyAuthenticatorCodeAsync(own, $"00000{i % 10}");
+        }));
+        Assert.All(await Task.WhenAll(guesses), Assert.False);
+
+        await using var check = _services.CreateAsyncScope();
+        var stored = await check.ServiceProvider.GetRequiredService<MasterDbContext>().Users.AsNoTracking().SingleAsync(u => u.Id == user.Id, TestContext.Current.CancellationToken);
+        Assert.Equal(5, stored.AccessFailedCount);
+        Assert.NotNull(stored.LockoutEnd);
+        Assert.True(stored.LockoutEnd > DateTimeOffset.UtcNow);
+    }
+
+    [Fact]
+    public async Task A_lockout_gives_one_try_per_lockout_while_the_failures_stay_at_the_threshold()
+    {
+        var (user, secret) = await EnrolledAsync();
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.False(await Identity.VerifyAuthenticatorCodeAsync(user, "000000"));
+        }
+
+        // The lockout ended (an administrator's unlock would also reset the count): the count stays, so one wrong code locks
+        // it again at once.
+        user.LockoutEnd = DateTimeOffset.UtcNow.AddSeconds(-1);
+        Assert.True((await Users.UpdateAsync(user)).Succeeded);
+        Assert.False(await Identity.VerifyAuthenticatorCodeAsync(user, "000000"));
+        Assert.True(await Users.IsLockedOutAsync(user));
+        Assert.Equal(6, await Users.GetAccessFailedCountAsync(user));
+
+        user.LockoutEnd = DateTimeOffset.UtcNow.AddSeconds(-1);
+        Assert.True((await Users.UpdateAsync(user)).Succeeded);
+        Assert.True(await Identity.VerifyAuthenticatorCodeAsync(user, Code(secret, 0)));
+        Assert.Equal(0, await Users.GetAccessFailedCountAsync(user));
+        Assert.False(await Users.IsLockedOutAsync(user));
     }
 
     [Fact]
