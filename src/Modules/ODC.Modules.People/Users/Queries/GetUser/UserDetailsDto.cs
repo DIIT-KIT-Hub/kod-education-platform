@@ -30,7 +30,7 @@ namespace ODC.Modules.People.Users.Queries.GetUser;
 /// <param name="NewDevicesLockedUntil">Until when wrong passwords from everywhere lock the sign-in on devices the account has not signed in on
 /// before, if they do now (its known devices still sign in).</param>
 /// <param name="ActivationPausedUntil">Until when the account gets no activation codes after too many wrong ones, if it is paused now.</param>
-/// <param name="ActivationBlocked">Whether the wrong activation codes reached the ceiling: no codes until a new invitation or a password reset.</param>
+/// <param name="LongActivationCodes">Whether the wrong activation codes reached the ceiling: the account is sent only long codes until a new invitation or a password reset.</param>
 public sealed record UserDetailsDto(
     Guid Id,
     string Email,
@@ -58,4 +58,4 @@ public sealed record UserDetailsDto(
     DateTimeOffset? LockedOutUntil,
     DateTimeOffset? NewDevicesLockedUntil,
     DateTimeOffset? ActivationPausedUntil,
-    bool ActivationBlocked);
+    bool LongActivationCodes);

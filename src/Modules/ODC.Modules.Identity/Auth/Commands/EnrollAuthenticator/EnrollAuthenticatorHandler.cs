@@ -64,7 +64,7 @@ internal sealed class EnrollAuthenticatorHandler(
     /// <returns>The recovery codes, or an error.</returns>
     private async Task<Result<RecoveryCodesResponseDto>> EnrollAsync(User pendingUser, EnrollAuthenticatorCommand request, CancellationToken cancellationToken)
     {
-        if (pendingUser is not { TwoFactorEnabled: false } user)
+        if (pendingUser is not { TwoFactorEnabled: false } user || !await signInManager.CanSignInAsync(user))
         {
             return SignInFlow.NoPendingSignIn();
         }
@@ -74,27 +74,25 @@ internal sealed class EnrollAuthenticatorHandler(
             return SignInFlow.LockedOut();
         }
 
-        // The key of this pending sign-in goes to the account now; it is enabled only after the right code.
+        // The key of this pending sign-in goes to the account now; it is enabled only after the right code. (A save that
+        // races a parallel attempt fails on the concurrency stamp the attempt changed: it never writes a count back.)
         if (!await flow.UseAuthenticatorDraftAsync(user, cancellationToken))
         {
             return SignInFlow.NoPendingSignIn();
         }
 
-        if (!await userManager.VerifyTwoFactorTokenAsync(user, userManager.Options.Tokens.AuthenticatorTokenProvider, SignInFlow.NormalizeCode(request.Code)))
+        // Counted on the account before the code is checked, like every second factor (review R1-Q01).
+        var code = SignInFlow.NormalizeCode(request.Code);
+        var outcome = await flow.CheckAsync(user, () => userManager.VerifyTwoFactorTokenAsync(user, userManager.Options.Tokens.AuthenticatorTokenProvider, code), cancellationToken);
+        if (outcome == SecondFactorOutcome.LockedOut)
         {
-            await userManager.AccessFailedAsync(user);
-            if (await userManager.IsLockedOutAsync(user))
-            {
-                await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, "Підключення автентифікатора", cancellationToken);
-                return SignInFlow.LockedOut();
-            }
-
-            return Error.Validation(Texts.T("Код неправильний. Перевірте час на телефоні та спробуйте наступний код."));
+            await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, "Підключення автентифікатора", cancellationToken);
+            return SignInFlow.LockedOut();
         }
 
-        if (!await signInManager.CanSignInAsync(user))
+        if (outcome == SecondFactorOutcome.Wrong)
         {
-            return SignInFlow.NoPendingSignIn();
+            return Error.Validation(Texts.T("Код неправильний. Перевірте час на телефоні та спробуйте наступний код."));
         }
 
         // The pending sign-in ends first: its token is redeemed, and a request that lost the race to another one

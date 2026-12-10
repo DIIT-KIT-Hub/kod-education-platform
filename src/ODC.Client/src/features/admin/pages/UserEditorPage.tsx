@@ -756,8 +756,8 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                         ...(existing.activationPausedUntil
                                             ? [[t`Активацію призупинено до`, formatDateTime(existing.activationPausedUntil)] as const]
                                             : []),
-                                        ...(existing.activationBlocked
-                                            ? [[t`Активація`, t`Заблоковано до нового запрошення`] as const]
+                                        ...(existing.longActivationCodes
+                                            ? [[t`Активація`, t`Лише довгі коди: забагато неправильних`] as const]
                                             : []),
                                     ]}
                                 />
@@ -780,6 +780,6 @@ function hasSignInLimits(user: UserDetailsDto): boolean {
         user.lockedOutUntil !== null ||
         user.newDevicesLockedUntil !== null ||
         user.activationPausedUntil !== null ||
-        user.activationBlocked
+        user.longActivationCodes
     );
 }

@@ -1765,8 +1765,8 @@ msgid "Заблоковано"
 msgstr "Заблоковано"
 
 #: src/features/admin/pages/UserEditorPage.tsx
-msgid "Заблоковано до нового запрошення"
-msgstr "Заблоковано до нового запрошення"
+msgid "Лише довгі коди: забагато неправильних"
+msgstr "Лише довгі коди: забагато неправильних"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Заблокувати"
@@ -2543,6 +2543,22 @@ msgstr "Код із листа"
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Код містить 6 цифр."
 msgstr "Код містить 6 цифр."
+
+#: src/features/auth/pages/ActivationPage.tsx
+msgid "У листі код із 6 цифр"
+msgstr "У листі код із 6 цифр"
+
+#: src/features/auth/pages/ActivationPage.tsx
+msgid "У листі код із 12 символів"
+msgstr "У листі код із 12 символів"
+
+#: src/features/auth/pages/ActivationPage.tsx
+msgid "Код із листа (12 символів)"
+msgstr "Код із листа (12 символів)"
+
+#: src/features/auth/pages/ActivationPage.tsx
+msgid "Код містить 12 літер і цифр."
+msgstr "Код містить 12 літер і цифр."
 
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Код підтвердження"
@@ -6688,5 +6704,5 @@ msgid "Якщо доступ потрібен для роботи, зверні�
 msgstr "Якщо доступ потрібен для роботи, зверніться до керівника підрозділу або системного адміністратора."
 
 #: src/features/auth/pages/ActivationPage.tsx
-msgid "Якщо обліковий запис <0>{email}</0> очікує активації, на цю адресу надіслано 6-значний код. Він діє кілька хвилин і лише один раз."
-msgstr "Якщо обліковий запис <0>{email}</0> очікує активації, на цю адресу надіслано 6-значний код. Він діє кілька хвилин і лише один раз."
+msgid "Якщо обліковий запис <0>{email}</0> очікує активації, на цю адресу надіслано одноразовий код. Він діє кілька хвилин і лише один раз."
+msgstr "Якщо обліковий запис <0>{email}</0> очікує активації, на цю адресу надіслано одноразовий код. Він діє кілька хвилин і лише один раз."

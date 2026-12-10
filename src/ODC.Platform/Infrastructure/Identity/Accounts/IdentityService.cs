@@ -12,7 +12,8 @@ namespace ODC.Platform.Infrastructure.Identity.Accounts;
 /// </summary>
 /// <param name="userManager">The user manager.</param>
 /// <param name="guards">The wrong passwords per address and device (an unlock forgets the address's).</param>
-internal sealed class IdentityService(UserManager<User> userManager, SignInGuardStore guards) : IIdentityService
+/// <param name="lockout">Counts wrong current passwords and confirmation codes atomically, before they are checked.</param>
+internal sealed class IdentityService(UserManager<User> userManager, SignInGuardStore guards, AccountLockout lockout) : IIdentityService
 {
     /// <inheritdoc />
     public async Task<Result> CreateAsync(User user)
@@ -42,16 +43,18 @@ internal sealed class IdentityService(UserManager<User> userManager, SignInGuard
     /// <inheritdoc />
     public async Task<Result> ChangePasswordAsync(User user, string currentPassword, string newPassword)
     {
-        // Wrong current passwords count toward the lockout, so a stolen session cannot be used to guess the password.
-        if (await userManager.IsLockedOutAsync(user))
+        // Wrong current passwords count toward the lockout, so a stolen session cannot be used to guess the password; the
+        // attempt is counted before the password is checked, so parallel requests cannot pass the limit together.
+        var reservation = await lockout.ReserveAsync(user, CancellationToken.None);
+        if (!reservation.Allowed)
         {
             return Error.Validation(Texts.T("Забагато невдалих спроб. Спробуйте пізніше."), "identity");
         }
 
         var result = await userManager.ChangePasswordAsync(user, currentPassword, newPassword);
-        if (result.Errors.Any(static e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch)))
+        if (!result.Errors.Any(static e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch)))
         {
-            await userManager.AccessFailedAsync(user);
+            await lockout.ReleaseAsync(user, reservation, CancellationToken.None);
         }
 
         return ToResult(result);
@@ -78,8 +81,10 @@ internal sealed class IdentityService(UserManager<User> userManager, SignInGuard
     {
         ArgumentNullException.ThrowIfNull(code);
 
-        // Failed confirmations count toward the lockout like failed sign-ins, so a stolen session cannot guess codes.
-        if (await userManager.IsLockedOutAsync(user))
+        // Failed confirmations count toward the lockout like failed sign-ins, so a stolen session cannot guess codes; each
+        // is counted before it is checked (review R1-Q01).
+        var reservation = await lockout.ReserveAsync(user, CancellationToken.None);
+        if (!reservation.Allowed)
         {
             return false;
         }
@@ -87,11 +92,11 @@ internal sealed class IdentityService(UserManager<User> userManager, SignInGuard
         var normalized = code.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
         if (await userManager.VerifyTwoFactorTokenAsync(user, userManager.Options.Tokens.AuthenticatorTokenProvider, normalized))
         {
+            await lockout.ReleaseAsync(user, reservation, CancellationToken.None);
             await userManager.ResetAccessFailedCountAsync(user);
             return true;
         }
 
-        await userManager.AccessFailedAsync(user);
         return false;
     }
 

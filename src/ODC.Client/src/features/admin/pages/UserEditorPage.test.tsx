@@ -447,10 +447,10 @@ describe("UserEditorPage — what the viewer may change", () => {
         expect(screen.getByRole("button", { name: "Надіслати запрошення ще раз" })).toBeInTheDocument();
     });
 
-    it("says that only a new invitation lets an account that reached the ceiling activate", async () => {
-        renderExisting(makeUserDetails({ awaitsActivation: true, activationBlocked: true }));
+    it("says that an account that reached the ceiling is sent only long codes", async () => {
+        renderExisting(makeUserDetails({ awaitsActivation: true, longActivationCodes: true }));
 
-        expect(await screen.findByText("Заблоковано до нового запрошення")).toBeInTheDocument();
+        expect(await screen.findByText("Лише довгі коди: забагато неправильних")).toBeInTheDocument();
         expect(screen.getByText("Вхід обмежено")).toBeInTheDocument();
     });
 

@@ -10,15 +10,17 @@ namespace ODC.Modules.Identity.Auth.Services;
 /// The browsers that signed in successfully (OWASP device cookies, review L2): the <c>__Host-odc.device</c> cookie,
 /// encrypted with Data Protection, holds a random nonce per account that completed a sign-in there (at most
 /// <see cref="MaxAccounts"/>, the newest kept) with the moment it was issued. A password typed on such a browser is
-/// guarded per device (<see cref="ODC.Platform.Infrastructure.Identity.Guards.SignInGuardStore.DeviceKey"/>), so wrong
-/// passwords from elsewhere, which lock the account for unknown devices, never lock its owner out of a known one.
+/// guarded per device (<see cref="ODC.Platform.Infrastructure.Identity.Guards.SignInGuardStore.DeviceKey"/>) and by
+/// nothing else (review R1-Q03: not by the pause of its source either), so wrong passwords from elsewhere, which lock the
+/// account for unknown devices, never lock its owner out of a known one.
 /// </summary>
 /// <remarks>
 /// Every completed sign-in issues a new nonce for its account (the device's earlier failures are forgotten with it). The
 /// cookie proves only that the browser once signed in: the password and the second factor are still asked for, so a
-/// copied cookie gives a guesser the allowance of one device (<see cref="SignInThrottleOptions.KnownDeviceLockThreshold"/>
-/// before it counts as unknown), never a way in. A nonce older than <see cref="SignInThrottleOptions.KnownDeviceLifetime"/> is
-/// ignored.
+/// copied cookie gives a guesser the allowance of one device once
+/// (<see cref="SignInThrottleOptions.KnownDeviceLockThreshold"/> wrong passwords over the nonce's whole life, after which
+/// it counts as unknown until a sign-in completes on it again; review R1-Q02), never a way in. A nonce older than
+/// <see cref="SignInThrottleOptions.KnownDeviceLifetime"/> is ignored.
 /// </remarks>
 /// <param name="httpContextAccessor">The current request.</param>
 /// <param name="dataProtection">Encrypts the cookie.</param>

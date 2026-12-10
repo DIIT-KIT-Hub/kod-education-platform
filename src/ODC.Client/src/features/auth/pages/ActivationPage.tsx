@@ -370,23 +370,25 @@ function CodeStep({ email, resendAt, expired: expiredAtStart, onResent, onVerifi
     const { t } = useLingui();
     const [expired, setExpired] = useState(expiredAtStart);
     const [resending, setResending] = useState(false);
+    const [longCode, setLongCode] = useState(false);
     const wait = useSecondsUntil(resendAt);
     const schema = z.object({ code: z.string().regex(/^\d{6}$/, t`Код містить 6 цифр.`) });
     const { control, handleSubmit, formState, reset } = useForm({ resolver: zodResolver(schema), defaultValues: { code: "" } });
 
     /**
-     * Checks the code.
-     * @param values The form values.
+     * Checks a code (six digits, or a long one sent after many wrong codes).
+     * @param code The typed code.
+     * @returns Whether the code was right.
      */
-    async function verify(values: z.infer<typeof schema>): Promise<void> {
+    async function check(code: string): Promise<boolean> {
         try {
-            onVerified(await activationApi.verify(values.code));
+            onVerified(await activationApi.verify(code));
+            return true;
         } catch (failure) {
-            reset({ code: "" });
             if (failure instanceof ApiError && failure.code === "no_activation") {
                 toast(failure.detail, { tone: "warning" });
                 await onRestart();
-                return;
+                return false;
             }
 
             if (failure instanceof ApiError && failure.code === "activation_expired") {
@@ -394,6 +396,17 @@ function CodeStep({ email, resendAt, expired: expiredAtStart, onResent, onVerifi
             }
 
             toast(describeError(failure, t`Не вдалося зв'язатися з сервером. Спробуйте ще раз.`), { tone: "error" });
+            return false;
+        }
+    }
+
+    /**
+     * Checks the six-digit code.
+     * @param values The form values.
+     */
+    async function verify(values: z.infer<typeof schema>): Promise<void> {
+        if (!(await check(values.code))) {
+            reset({ code: "" });
         }
     }
 
@@ -425,14 +438,16 @@ function CodeStep({ email, resendAt, expired: expiredAtStart, onResent, onVerifi
                 pageTitle={t`Активація облікового запису`}
                 text={
                     <Trans>
-                        Якщо обліковий запис <strong>{email}</strong> очікує активації, на цю адресу надіслано 6-значний код. Він діє кілька
-                        хвилин і лише один раз.
+                        Якщо обліковий запис <strong>{email}</strong> очікує активації, на цю адресу надіслано одноразовий код. Він діє
+                        кілька хвилин і лише один раз.
                     </Trans>
                 }
             />
 
             {expired ? (
                 <p className={styles.note}>{t`Цей код більше не діє. Надішліть новий — попередні коди перестануть діяти.`}</p>
+            ) : longCode ? (
+                <LongCodeForm onCheck={check} onShortCode={() => setLongCode(false)} />
             ) : (
                 <form className={styles.form} noValidate onSubmit={submit}>
                     <Field label={t`Код із листа`} error={formState.errors.code?.message}>
@@ -463,6 +478,9 @@ function CodeStep({ email, resendAt, expired: expiredAtStart, onResent, onVerifi
                     <Button type="submit" size="lg" block iconEnd={ArrowRight} busy={formState.isSubmitting}>
                         {t`Підтвердити`}
                     </Button>
+                    <Button variant="ghost" onClick={() => setLongCode(true)}>
+                        {t`У листі код із 12 символів`}
+                    </Button>
                 </form>
             )}
 
@@ -483,6 +501,71 @@ function CodeStep({ email, resendAt, expired: expiredAtStart, onResent, onVerifi
 
             <p className={styles.note}>{t`Лист не прийшов? Перевірте «Спам» і адресу або зверніться до адміністратора.`}</p>
         </>
+    );
+}
+
+/**
+ * Props of {@link LongCodeForm}.
+ */
+interface LongCodeFormProps {
+    /** Checks a code; resolves whether it was right. */
+    readonly onCheck: (code: string) => Promise<boolean>;
+    /** Goes back to the six-digit code. */
+    readonly onShortCode: () => void;
+}
+
+/**
+ * The long code (twelve letters and digits in groups of four) an account is sent after too many wrong codes, typed
+ * into a plain text field: spaces, dashes and the case do not matter.
+ * @param props The props.
+ * @returns The form.
+ */
+function LongCodeForm({ onCheck, onShortCode }: LongCodeFormProps) {
+    const { t } = useLingui();
+    const schema = z.object({
+        code: z
+            .string()
+            .transform((value) => value.replace(/[\s-]/g, "").toUpperCase())
+            .pipe(z.string().regex(/^[0-9A-Z]{12}$/, t`Код містить 12 літер і цифр.`)),
+    });
+    const { register, handleSubmit, formState, reset } = useForm({
+        resolver: zodResolver(schema),
+        defaultValues: { code: "" },
+    });
+
+    /**
+     * Checks the long code.
+     * @param values The form values.
+     */
+    async function verify(values: z.output<typeof schema>): Promise<void> {
+        if (!(await onCheck(values.code))) {
+            reset({ code: "" });
+        }
+    }
+
+    return (
+        <form className={styles.form} noValidate onSubmit={handleSubmit(verify)}>
+            <Field label={t`Код із листа (12 символів)`} error={formState.errors.code?.message}>
+                {(control) => (
+                    <TextInput
+                        {...control}
+                        {...register("code")}
+                        autoComplete="one-time-code"
+                        autoCapitalize="characters"
+                        spellCheck={false}
+                        placeholder="XXXX-XXXX-XXXX"
+                        readOnly={formState.isSubmitting}
+                        autoFocus
+                    />
+                )}
+            </Field>
+            <Button type="submit" size="lg" block iconEnd={ArrowRight} busy={formState.isSubmitting}>
+                {t`Підтвердити`}
+            </Button>
+            <Button variant="ghost" onClick={onShortCode}>
+                {t`У листі код із 6 цифр`}
+            </Button>
+        </form>
     );
 }
 

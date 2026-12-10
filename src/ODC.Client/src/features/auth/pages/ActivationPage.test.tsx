@@ -111,6 +111,42 @@ describe("ActivationPage", () => {
         expect(cancelled).toHaveLength(1);
     });
 
+    it("takes the long code sent after many wrong codes, with any spacing and case", async () => {
+        const page = renderFresh();
+        await startWith(page);
+        const verified = mockApi("post", "/api/v1/auth/activation/code", { firstName: "Іван", hasAuthenticator: false, hasPhoto: false });
+
+        await page.user.click(screen.getByRole("button", { name: "У листі код із 12 символів" }));
+        const field = await screen.findByRole("textbox", { name: "Код із листа (12 символів)" });
+        await page.user.type(field, "12345");
+        await page.user.click(screen.getByRole("button", { name: "Підтвердити" }));
+        expect(await screen.findByText("Код містить 12 літер і цифр.")).toBeInTheDocument();
+        expect(verified).toHaveLength(0);
+
+        await page.user.clear(field);
+        await page.user.type(field, "abcd 2345-wxyz");
+        await page.user.click(screen.getByRole("button", { name: "Підтвердити" }));
+
+        expect(await screen.findByRole("heading", { name: "Вітаємо, Іван!" })).toBeInTheDocument();
+        expect(verified[0]?.body).toEqual({ code: "ABCD2345WXYZ" });
+    });
+
+    it("empties the long code after a wrong one and goes back to six digits", async () => {
+        const page = renderFresh();
+        await startWith(page);
+        mockApi("post", "/api/v1/auth/activation/code", () => problem(400, "activation_invalid", "Невірний код."));
+
+        await page.user.click(screen.getByRole("button", { name: "У листі код із 12 символів" }));
+        const field = await screen.findByRole("textbox", { name: "Код із листа (12 символів)" });
+        await page.user.type(field, "ABCD-2345-WXYZ");
+        await page.user.click(screen.getByRole("button", { name: "Підтвердити" }));
+
+        expect(await screen.findByText("Невірний код.")).toBeInTheDocument();
+        await waitFor(() => expect(field).toHaveValue(""));
+        await page.user.click(screen.getByRole("button", { name: "У листі код із 6 цифр" }));
+        expect(await screen.findByRole("textbox", { name: "Код із листа" })).toBeInTheDocument();
+    });
+
     it("greets the user after the right code and checks the new password", async () => {
         const page = renderFresh();
         await startWith(page);

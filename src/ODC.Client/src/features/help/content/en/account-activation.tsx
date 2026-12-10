@@ -1,6 +1,6 @@
 import { Info } from "lucide-react";
 import { Alert } from "@/shared/ui/Alert";
-import { Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
+import { Code, Figure, Ref, Steps, Ui } from "@/features/help/components/Manual";
 import activationImage from "@/features/help/images/en/activation.webp";
 
 /**
@@ -58,6 +58,16 @@ export function Content() {
                 <li>
                     The code is valid for <strong>10 minutes</strong> and works only once; after 5 wrong attempts it stops working — send a
                     new one.
+                </li>
+                <li>
+                    You can enter the code in another browser or on your phone too: click <Ui>Send code</Ui> there as well — no new email
+                    arrives, but the code from the email works. After that it stops working everywhere except the browser where it was
+                    entered.
+                </li>
+                <li>
+                    If too many wrong codes were entered for the account, only long codes of 12 letters and digits arrive from then on
+                    (for example, <Code>ABCD-2345-WXYZ</Code>): click <Ui>The e-mail has a 12-character code</Ui> and enter all of it —
+                    upper or lower case and dashes do not matter.
                 </li>
                 <li>
                     <Ui>Send the code again</Ui> becomes available 60 seconds after the previous email; at most 5 codes per hour can be sent

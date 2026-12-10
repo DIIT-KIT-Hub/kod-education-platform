@@ -178,6 +178,12 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
             _clock.Advance(TimeSpan.FromMinutes(1));
         }
 
+        // While the last code can still be entered, another browser gets a request that code opens, but no new code.
+        var other = (await activation.StartAsync("flood@example.com", null, TestContext.Current.CancellationToken)).Ok();
+        Assert.Equal(55 * 60, other.Status.ResendAfterSeconds);
+        Assert.Equal(6, await CountChallengesAsync());
+
+        _clock.Advance(TimeSpan.FromMinutes(10));
         Assert.Equal("too_many_codes", (await activation.StartAsync("flood@example.com", null, TestContext.Current.CancellationToken)).Error?.Code);
     }
 
@@ -268,12 +274,13 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
     public async Task Another_browser_gets_a_request_of_its_own_and_cannot_use_up_the_owners_code()
     {
         // Review R1-N01: a stranger asking for the same address during the pause got a ticket to the owner's request and
-        // could spend its attempts (or guess its code).
+        // could spend its attempts. Now its request counts attempts of its own (and of the account), never the owner's.
         await CreateUserAsync("mine@example.com");
         await using var scope = _services.CreateAsyncScope();
         var activation = scope.ServiceProvider.GetRequiredService<AccountActivationService>();
         var owner = (await activation.StartAsync("mine@example.com", null, TestContext.Current.CancellationToken)).Ok();
         var code = CodeIn(Assert.Single(_emails.Sent));
+        var wrong = code == "000000" ? "111111" : "000000";
         _clock.Advance(TimeSpan.FromSeconds(10));
 
         var stranger = (await activation.StartAsync("mine@example.com", null, TestContext.Current.CancellationToken)).Ok();
@@ -283,20 +290,118 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
         Assert.Equal(50, stranger.Status.ResendAfterSeconds);
         Assert.Single(_emails.Sent);
 
-        // The same answers as any request; even the owner's code matches nothing there.
-        Assert.Equal(AccountActivationService.InvalidCode, (await activation.VerifyAsync(strangerFlow, code, TestContext.Current.CancellationToken)).Error?.Code);
-        for (var i = 0; i < 3; i++)
+        // The same answers as any request: four wrong codes, then the fifth ends it — the right one too.
+        for (var i = 0; i < 4; i++)
         {
-            Assert.Equal(AccountActivationService.InvalidCode, (await activation.VerifyAsync(strangerFlow, "000000", TestContext.Current.CancellationToken)).Error?.Code);
+            Assert.Equal(AccountActivationService.InvalidCode, (await activation.VerifyAsync(strangerFlow, wrong, TestContext.Current.CancellationToken)).Error?.Code);
         }
 
+        Assert.Equal(AccountActivationService.ExpiredCode, (await activation.VerifyAsync(strangerFlow, wrong, TestContext.Current.CancellationToken)).Error?.Code);
         Assert.Equal(AccountActivationService.ExpiredCode, (await activation.VerifyAsync(strangerFlow, code, TestContext.Current.CancellationToken)).Error?.Code);
 
-        // The stranger asking again keeps its own request; the owner's code still works, and nothing was counted on the account.
+        // The stranger asking again gets no fresh attempts (its request is used up: a new one, within the hourly limit
+        // of other browsers); the owner's request kept every attempt and its code still works.
         var asksAgain = (await activation.StartAsync("mine@example.com", strangerFlow, TestContext.Current.CancellationToken)).Ok();
-        Assert.Equal(strangerFlow, activation.ReadTicket(asksAgain.Ticket));
+        Assert.NotEqual(strangerFlow.ChallengeId, activation.ReadTicket(asksAgain.Ticket)!.ChallengeId);
+        Assert.Equal(5, (await scope.ServiceProvider.GetRequiredService<UserManager<User>>().FindByEmailAsync("mine@example.com"))!.ActivationFailures);
         Assert.True((await activation.VerifyAsync(activation.ReadTicket(owner.Ticket)!, code, TestContext.Current.CancellationToken)).IsSuccess);
-        Assert.Equal(0, (await scope.ServiceProvider.GetRequiredService<UserManager<User>>().FindByEmailAsync("mine@example.com"))!.ActivationFailures);
+    }
+
+    [Fact]
+    public async Task The_owner_who_asks_second_is_never_stuck_in_a_request_no_code_opens()
+    {
+        // Review R1-Q04: someone else (or the owner's other device) asked first; the owner's browser asking within the
+        // pause got a request no code matched, while the e-mail held the code of the first one.
+        await CreateUserAsync("second@example.com");
+        await using var scope = _services.CreateAsyncScope();
+        var activation = scope.ServiceProvider.GetRequiredService<AccountActivationService>();
+        var first = activation.ReadTicket((await activation.StartAsync("second@example.com", null, TestContext.Current.CancellationToken)).Ok().Ticket)!;
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        var owner = activation.ReadTicket((await activation.StartAsync("second@example.com", null, TestContext.Current.CancellationToken)).Ok().Ticket)!;
+        var code = CodeIn(Assert.Single(_emails.Sent));
+
+        // The owner types the code from the e-mail into the browser that asked second: it opens the password step there.
+        var verified = await activation.VerifyAsync(owner, $"{code[..3]}-{code[3..]}", TestContext.Current.CancellationToken);
+        Assert.True(verified.IsSuccess);
+        Assert.Equal(ActivationStage.Password, (await activation.GetStatusAsync(owner, TestContext.Current.CancellationToken)).Stage);
+
+        // The code is spent: the browser that asked first can no longer use it.
+        Assert.Equal(AccountActivationService.ExpiredCode, (await activation.VerifyAsync(first, code, TestContext.Current.CancellationToken)).Error?.Code);
+        Assert.Equal(AccountActivationService.ExpiredCode, (await activation.CompleteAsync(first, Password, TestContext.Current.CancellationToken)).Error?.Code);
+        Assert.True((await activation.CompleteAsync(owner, Password, TestContext.Current.CancellationToken)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_request_of_another_browser_follows_the_newest_code()
+    {
+        await CreateUserAsync("follows@example.com");
+        await using var scope = _services.CreateAsyncScope();
+        var activation = scope.ServiceProvider.GetRequiredService<AccountActivationService>();
+        await activation.StartAsync("follows@example.com", null, TestContext.Current.CancellationToken);
+        var other = activation.ReadTicket((await activation.StartAsync("follows@example.com", null, TestContext.Current.CancellationToken)).Ok().Ticket)!;
+        var oldCode = CodeIn(Assert.Single(_emails.Sent));
+
+        // A newer code (asked for from a third browser) replaces the old one there too.
+        _clock.Advance(TimeSpan.FromMinutes(2));
+        var third = activation.ReadTicket((await activation.StartAsync("follows@example.com", null, TestContext.Current.CancellationToken)).Ok().Ticket)!;
+        var newCode = CodeIn(_emails.Sent[^1]);
+        if (oldCode != newCode)
+        {
+            Assert.Equal(AccountActivationService.InvalidCode, (await activation.VerifyAsync(other, oldCode, TestContext.Current.CancellationToken)).Error?.Code);
+        }
+
+        Assert.True((await activation.VerifyAsync(other, newCode, TestContext.Current.CancellationToken)).IsSuccess);
+        Assert.Equal(AccountActivationService.ExpiredCode, (await activation.VerifyAsync(third, newCode, TestContext.Current.CancellationToken)).Error?.Code);
+    }
+
+    [Fact]
+    public async Task A_request_of_another_browser_opens_nothing_once_the_code_expired()
+    {
+        await CreateUserAsync("late@example.com");
+        await using var scope = _services.CreateAsyncScope();
+        var activation = scope.ServiceProvider.GetRequiredService<AccountActivationService>();
+        await activation.StartAsync("late@example.com", null, TestContext.Current.CancellationToken);
+        var other = activation.ReadTicket((await activation.StartAsync("late@example.com", null, TestContext.Current.CancellationToken)).Ok().Ticket)!;
+        var code = CodeIn(Assert.Single(_emails.Sent));
+
+        _clock.Advance(TimeSpan.FromMinutes(10) + TimeSpan.FromSeconds(1));
+        Assert.Equal(AccountActivationService.ExpiredCode, (await activation.VerifyAsync(other, code, TestContext.Current.CancellationToken)).Error?.Code);
+    }
+
+    [Fact]
+    public async Task Wrong_codes_typed_at_once_in_the_requests_of_several_browsers_are_all_counted()
+    {
+        // The account's count is changed by every browser's request: parallel failures collide on its row and are retried.
+        var user = await CreateUserAsync("crowded@example.com");
+        var flows = new List<ActivationFlow>();
+        string code;
+        await using (var start = _services.CreateAsyncScope())
+        {
+            var activation = start.ServiceProvider.GetRequiredService<AccountActivationService>();
+            await activation.StartAsync("crowded@example.com", null, TestContext.Current.CancellationToken);
+            for (var i = 0; i < 4; i++)
+            {
+                flows.Add(activation.ReadTicket((await activation.StartAsync("crowded@example.com", null, TestContext.Current.CancellationToken)).Ok().Ticket)!);
+            }
+
+            code = CodeIn(Assert.Single(_emails.Sent));
+        }
+
+        var wrong = code == "000000" ? "111111" : "000000";
+        using var gate = new Barrier(flows.Count);
+        var guesses = flows.Select(flow => Task.Run(async () =>
+        {
+            await using var scope = _services.CreateAsyncScope();
+            var activation = scope.ServiceProvider.GetRequiredService<AccountActivationService>();
+            gate.SignalAndWait(TestContext.Current.CancellationToken);
+            return (await activation.VerifyAsync(flow, wrong, TestContext.Current.CancellationToken)).Error?.Code;
+        }));
+        var answers = await Task.WhenAll(guesses);
+
+        Assert.All(answers, static a => Assert.Equal(AccountActivationService.InvalidCode, a));
+        await using var check = _services.CreateAsyncScope();
+        var stored = await check.ServiceProvider.GetRequiredService<MasterDbContext>().Users.SingleAsync(u => u.Id == user.Id, TestContext.Current.CancellationToken);
+        Assert.Equal(flows.Count, stored.ActivationFailures);
     }
 
     [Fact]
@@ -360,9 +465,10 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
     }
 
     [Fact]
-    public async Task After_the_ceiling_the_account_gets_no_code_until_it_is_invited_again()
+    public async Task After_the_ceiling_the_account_gets_long_codes_that_strangers_cannot_end()
     {
-        // Review R1-T02: the pauses alone allowed about fifteen guesses a day forever.
+        // Review R1-T02: the pauses alone allowed about fifteen guesses a day forever. Review R1-N01: blocking the account
+        // at the ceiling until an administrator acted let anyone who knows the address lock the owner out.
         var user = await CreateUserAsync("ceiling@example.com");
         var limits = _services.GetRequiredService<Microsoft.Extensions.Options.IOptions<ActivationOptions>>().Value;
         var wrongCodes = 0;
@@ -383,24 +489,77 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
             _clock.Advance(limits.LongestAccountPause + TimeSpan.FromMinutes(1));
         }
 
-        await using (var blocked = _services.CreateAsyncScope())
+        // From now on every code is long, and wrong codes pause nothing: the owner always gets the next code at once.
+        for (var round = 0; round < 3; round++)
         {
+            await using var scope = _services.CreateAsyncScope();
+            var activation = scope.ServiceProvider.GetRequiredService<AccountActivationService>();
             var sent = _emails.Sent.Count;
-            Assert.True((await blocked.ServiceProvider.GetRequiredService<AccountActivationService>().StartAsync("ceiling@example.com", null, TestContext.Current.CancellationToken)).IsSuccess);
-            Assert.Equal(sent, _emails.Sent.Count);
-            var stored = await blocked.ServiceProvider.GetRequiredService<MasterDbContext>().Users.SingleAsync(u => u.Id == user.Id, TestContext.Current.CancellationToken);
-            Assert.True(stored.ActivationBlocked);
+            var flow = activation.ReadTicket((await activation.StartAsync("ceiling@example.com", null, TestContext.Current.CancellationToken)).Ok().Ticket)!;
+            Assert.Equal(sent + 1, _emails.Sent.Count);
+            Assert.Empty(SixDigits().Matches(_emails.Sent[^1].Text));
+            Assert.Matches(LongCode(), _emails.Sent[^1].Text);
+            for (var i = 0; i < limits.MaxFailedAttempts; i++)
+            {
+                Assert.False((await activation.VerifyAsync(flow, "0000-0000-0000", TestContext.Current.CancellationToken)).IsSuccess);
+            }
 
-            // A new invitation (or a password reset) lifts it.
-            stored.ResetActivationFailures();
-            await blocked.ServiceProvider.GetRequiredService<MasterDbContext>().SaveChangesAsync(TestContext.Current.CancellationToken);
+            _clock.Advance(TimeSpan.FromMinutes(2));
         }
 
+        await using (var check = _services.CreateAsyncScope())
+        {
+            var stored = await check.ServiceProvider.GetRequiredService<MasterDbContext>().Users.SingleAsync(u => u.Id == user.Id, TestContext.Current.CancellationToken);
+            Assert.True(stored.LongActivationCodes);
+            Assert.Null(stored.ActivationPausedUntil);
+            Assert.Equal(limits.MaxFailedAttemptsInTotal + (3 * limits.MaxFailedAttempts), stored.ActivationFailures);
+        }
+
+        // The long code opens the password step, typed in lower case and with spaces too.
+        _clock.Advance(TimeSpan.FromHours(1));
+        await using var owner = _services.CreateAsyncScope();
+        var ownerActivation = owner.ServiceProvider.GetRequiredService<AccountActivationService>();
+        var ownerFlow = ownerActivation.ReadTicket((await ownerActivation.StartAsync("ceiling@example.com", null, TestContext.Current.CancellationToken)).Ok().Ticket)!;
+        var longCode = LongCode().Match(_emails.Sent[^1].Text).Value;
+        Assert.True((await ownerActivation.VerifyAsync(ownerFlow, longCode.Replace('-', ' ').ToLowerInvariant(), TestContext.Current.CancellationToken)).IsSuccess);
+        Assert.True((await ownerActivation.CompleteAsync(ownerFlow, Password, TestContext.Current.CancellationToken)).IsSuccess);
+        var activated = await owner.ServiceProvider.GetRequiredService<MasterDbContext>().Users.AsNoTracking().SingleAsync(u => u.Id == user.Id, TestContext.Current.CancellationToken);
+        Assert.False(activated.LongActivationCodes);
+        Assert.Equal(0, activated.ActivationFailures);
+    }
+
+    [Fact]
+    public async Task A_six_digit_code_sent_before_the_ceiling_opens_nothing_after_it()
+    {
+        var user = await CreateUserAsync("edge@example.com");
+        var limits = _services.GetRequiredService<Microsoft.Extensions.Options.IOptions<ActivationOptions>>().Value;
+        await using (var setup = _services.CreateAsyncScope())
+        {
+            var db = setup.ServiceProvider.GetRequiredService<MasterDbContext>();
+            var stored = await db.Users.SingleAsync(u => u.Id == user.Id, TestContext.Current.CancellationToken);
+            var past = _clock.GetUtcNow().AddDays(-2);
+            for (var i = 1; i < limits.MaxFailedAttemptsInTotal; i++)
+            {
+                stored.RecordActivationFailure(past, limits.MaxFailedAttemptsPerAccount, limits.MaxFailedAttemptsInTotal, limits.FirstAccountPause, limits.LongestAccountPause);
+            }
+
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var scope = _services.CreateAsyncScope();
+        var activation = scope.ServiceProvider.GetRequiredService<AccountActivationService>();
+        var flow = activation.ReadTicket((await activation.StartAsync("edge@example.com", null, TestContext.Current.CancellationToken)).Ok().Ticket)!;
+        var code = CodeIn(Assert.Single(_emails.Sent));
+        var wrong = code == "000000" ? "111111" : "000000";
+
+        // The last wrong code before the ceiling: from now on a six-digit code matches nothing, not even the right one.
+        Assert.Equal(AccountActivationService.InvalidCode, (await activation.VerifyAsync(flow, wrong, TestContext.Current.CancellationToken)).Error?.Code);
+        Assert.Equal(AccountActivationService.InvalidCode, (await activation.VerifyAsync(flow, code, TestContext.Current.CancellationToken)).Error?.Code);
+
         _clock.Advance(TimeSpan.FromMinutes(2));
-        await using var invited = _services.CreateAsyncScope();
-        var before = _emails.Sent.Count;
-        Assert.True((await invited.ServiceProvider.GetRequiredService<AccountActivationService>().StartAsync("ceiling@example.com", null, TestContext.Current.CancellationToken)).IsSuccess);
-        Assert.Equal(before + 1, _emails.Sent.Count);
+        var next = activation.ReadTicket((await activation.StartAsync("edge@example.com", null, TestContext.Current.CancellationToken)).Ok().Ticket)!;
+        Assert.Equal(2, _emails.Sent.Count);
+        Assert.True((await activation.VerifyAsync(next, LongCode().Match(_emails.Sent[^1].Text).Value, TestContext.Current.CancellationToken)).IsSuccess);
     }
 
     [Fact]
@@ -506,6 +665,13 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
     /// <returns>The regular expression.</returns>
     [GeneratedRegex(@"(?<!\d)\d{6}(?!\d)")]
     private static partial Regex SixDigits();
+
+    /// <summary>
+    /// Matches a long code as the e-mail shows it: three groups of four letters and digits.
+    /// </summary>
+    /// <returns>The regular expression.</returns>
+    [GeneratedRegex("(?<![0-9A-Z])[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}(?![0-9A-Z])")]
+    private static partial Regex LongCode();
 
     /// <summary>
     /// Counts the activation requests in the master database.

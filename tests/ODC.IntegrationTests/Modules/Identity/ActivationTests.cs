@@ -1,7 +1,9 @@
 using System.Net;
+using ODC.Modules.Identity.Auth.Activation.Commands.SetActivationPassword;
 using ODC.Modules.Identity.Auth.Activation.Commands.StartActivation;
 using ODC.Modules.Identity.Auth.Activation.Commands.VerifyActivationCode;
 using ODC.Modules.Identity.Auth.Activation.Dtos;
+using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Modules.People.Users.Commands.CreateUser;
 using ODC.Modules.People.Users.Dtos;
 
@@ -103,27 +105,55 @@ public sealed class ActivationTests(OdcApplication app)
     }
 
     [Fact]
-    public async Task Another_browser_asking_for_the_same_address_gets_nothing_of_the_owners_code()
+    public async Task Another_browser_asking_for_the_same_address_cannot_use_up_the_owners_attempts()
     {
         // Review R1-N01: a second browser asking during the pause between codes got a ticket to the owner's request: it
-        // could guess the code or use up its attempts.
+        // could use up its attempts. It gets a request with attempts of its own now.
         const string email = "own.request@odc.local";
         await CreateAccountAsync(email);
         using var owner = app.CreateApiClient();
         await ApiClient.ExpectAsync(await owner.PostAsync("/api/v1/auth/activation", new ActivationStartRequestDto(email)), HttpStatusCode.OK);
         var code = await app.Mailbox.WaitForCodeAsync(email);
+        var wrong = code == "000000" ? "111111" : "000000";
 
         using var stranger = app.CreateApiClient();
         await ApiClient.ExpectAsync(await stranger.PostAsync("/api/v1/auth/activation", new ActivationStartRequestDto(email)), HttpStatusCode.OK);
         for (var i = 0; i < 4; i++)
         {
-            using var guess = await stranger.PostAsync("/api/v1/auth/activation/code", new ActivationCodeRequestDto(code));
+            using var guess = await stranger.PostAsync("/api/v1/auth/activation/code", new ActivationCodeRequestDto(wrong));
             Assert.Equal("activation_invalid", await ApiClient.ProblemCodeAsync(guess));
         }
+
+        using var last = await stranger.PostAsync("/api/v1/auth/activation/code", new ActivationCodeRequestDto(wrong));
+        Assert.Equal("activation_expired", await ApiClient.ProblemCodeAsync(last));
 
         await app.MailSettledAsync();
         Assert.False(app.Mailbox.HasMailTo(email));
         await owner.PostAsync<ActivationVerifiedResponseDto>("/api/v1/auth/activation/code", new ActivationCodeRequestDto(code));
+    }
+
+    [Fact]
+    public async Task The_owner_who_asks_second_enters_the_code_the_first_request_brought()
+    {
+        // Review R1-Q04: someone else (or the owner's phone) asked first; the owner's browser asking within the pause got a
+        // request no code matched while the e-mail held the code of the first one.
+        const string email = "asks.second@odc.local";
+        await CreateAccountAsync(email);
+        using var first = app.CreateApiClient();
+        await ApiClient.ExpectAsync(await first.PostAsync("/api/v1/auth/activation", new ActivationStartRequestDto(email)), HttpStatusCode.OK);
+        var code = await app.Mailbox.WaitForCodeAsync(email);
+
+        using var owner = app.CreateApiClient();
+        await ApiClient.ExpectAsync(await owner.PostAsync("/api/v1/auth/activation", new ActivationStartRequestDto(email)), HttpStatusCode.OK);
+        await owner.PostAsync<ActivationVerifiedResponseDto>("/api/v1/auth/activation/code", new ActivationCodeRequestDto(code));
+        var login = await owner.PostAsync<LoginResponseDto>("/api/v1/auth/activation/password", new NewPasswordRequestDto("Asks-Second-Owner-4"));
+        Assert.Equal(LoginResponseDto.Setup, login.Next);
+
+        // The code is spent for the browser that asked first.
+        using var late = await first.PostAsync("/api/v1/auth/activation/code", new ActivationCodeRequestDto(code));
+        Assert.Equal("activation_expired", await ApiClient.ProblemCodeAsync(late));
+        await app.MailSettledAsync();
+        Assert.False(app.Mailbox.HasMailTo(email));
     }
 
     /// <summary>

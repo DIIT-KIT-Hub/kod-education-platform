@@ -16,12 +16,14 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Identity.Auth.Commands.SignIn;
 
 /// <summary>
-/// Verifies the password. Every attempt is reserved before its password is hashed (review R1-T01): first by its source
-/// (<see cref="SignInThrottle"/>: typed address and client, a growing wait), then by the shared guard
-/// (<see cref="SignInGuardStore"/>): on a browser that signed in to the account before (<see cref="KnownDevices"/>)
-/// by that device, elsewhere by the address. Guessing from everywhere locks the address for unknown devices only, so
-/// nobody can lock the owner out of their own browser (review L2); a known device that guesses too often counts as
-/// unknown. The right password takes both reservations back; a refused attempt answers like a wrong password.
+/// Verifies the password. Every attempt is reserved before its password is hashed (review R1-T01). On a browser that
+/// signed in to the account before (<see cref="KnownDevices"/>) it is reserved by that device alone, in the shared guard
+/// (<see cref="SignInGuardStore"/>): the owner's own browser is judged by its own allowance, never by the pause of the
+/// anonymous source (review R1-Q03). Elsewhere — and on a known device that used up its allowance, which counts as
+/// unknown until a sign-in completes on it again (review R1-Q02) — it is reserved first by its source
+/// (<see cref="SignInThrottle"/>: typed address and client, a growing wait), then by the address in the shared guard.
+/// Guessing from everywhere locks the address for unknown devices only, so nobody can lock the owner out of their own
+/// browser (review L2). The right password takes the reservations back; a refused attempt answers like a wrong password.
 /// </summary>
 /// <param name="signInManager">The sign-in manager.</param>
 /// <param name="userManager">The user manager.</param>
@@ -58,13 +60,19 @@ internal sealed class SignInHandler(
         // nothing and every spelling of one address counts together.
         var normalized = userManager.NormalizeEmail(email) ?? string.Empty;
         var addressKey = SignInGuardStore.AddressKey(normalized);
-        if (!throttle.TryReserve(addressKey, source, out var wait))
+        var user = email.Length == 0 ? null : await userManager.FindByEmailAsync(email);
+        var reservation = await ReserveDeviceAsync(user, cancellationToken);
+        if (reservation is null)
         {
-            return SignInThrottle.Delayed(wait);
+            if (!throttle.TryReserve(addressKey, source, out var wait))
+            {
+                return SignInThrottle.Delayed(wait);
+            }
+
+            // An unknown account is reserved by its address too: the answers must not tell them apart.
+            reservation = await guards.ReserveAsync(addressKey, options.Value.AddressLimits, cancellationToken);
         }
 
-        var user = email.Length == 0 ? null : await userManager.FindByEmailAsync(email);
-        var reservation = await ReserveAsync(user, addressKey, cancellationToken);
         if (!reservation.Allowed)
         {
             // The same answer and the same work as a wrong password: the lock tells a guesser nothing.
@@ -131,26 +139,21 @@ internal sealed class SignInHandler(
     }
 
     /// <summary>
-    /// Reserves the attempt in the shared guard: by the device on a browser known to the account while that device is
-    /// not locked, otherwise by the typed address (an unknown account too: the answers must not tell them apart).
+    /// Reserves the attempt of a browser known to the account by that device, while the device has allowance left.
     /// </summary>
     /// <param name="user">The account, when the address has one.</param>
-    /// <param name="addressKey">The key of the typed address.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The reservation.</returns>
-    private async Task<SignInGuardReservation> ReserveAsync(User? user, string addressKey, CancellationToken cancellationToken)
+    /// <returns>The device's reservation, or <see langword="null"/> when the browser counts as unknown (no device cookie
+    /// for the account, or the device used up its allowance).</returns>
+    private async Task<SignInGuardReservation?> ReserveDeviceAsync(User? user, CancellationToken cancellationToken)
     {
-        var limits = options.Value;
-        if (user is not null && devices.Find(user.Id) is { } nonce)
+        if (user is null || devices.Find(user.Id) is not { } nonce)
         {
-            var device = await guards.ReserveAsync(SignInGuardStore.DeviceKey(nonce), limits.DeviceLimits, cancellationToken);
-            if (device.Allowed)
-            {
-                return device;
-            }
+            return null;
         }
 
-        return await guards.ReserveAsync(addressKey, limits.AddressLimits, cancellationToken);
+        var device = await guards.ReserveAsync(SignInGuardStore.DeviceKey(nonce), options.Value.DeviceLimits, cancellationToken);
+        return device.Allowed ? device : null;
     }
 
     /// <summary>
@@ -182,7 +185,7 @@ internal sealed class SignInHandler(
         if (reservation.Locks)
         {
             var reason = reservation.Key == SignInGuardStore.DeviceKey(devices.Find(user.Id) ?? string.Empty)
-                ? "Заблоковано для цього пристрою: забагато неправильних паролів"
+                ? "Пристрій більше не вважається знайомим до наступного входу: забагато неправильних паролів"
                 : "Заблоковано для нових пристроїв: забагато неправильних паролів з різних адрес";
             await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, reason, cancellationToken);
         }
