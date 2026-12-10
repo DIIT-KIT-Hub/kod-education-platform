@@ -27,6 +27,7 @@ Worker; the server verifies every signature it stores.
 | One organization's data (people, documents, chats, audit trail) | must never be seen or changed from another organization |
 | Permissions and positions | privilege escalation |
 | Secrets: Data Protection keys, the JWT signing key, organization database passwords, file keys, SMTP | each opens the assets above |
+| Real signature samples (`Fixtures/signing-samples.enc`) and their key (`SIGNING_SAMPLES_KEY`) | the samples name their signer and taxpayer number: in git only encrypted (AES-256-GCM), the key only with the owner and in the repository's Actions secret, which a fork's pull request does not receive; every version of the archive stays in the history, so a leaked key opens all it encrypted (`docs/signing-samples.md`) |
 | Audit trails | accountability; must not be altered by the application role, and must outlive a deleted organization (kept with the platform's key before its database is dropped) |
 | Audit archives (`BackupRoot/audit`) | the entries an operator archived out of a trail: encrypted with the trail's key like backups, the only copy of those entries (a deleted organization's whole trail is the platform's) |
 | The e-mail queue (`email_outbox`) | activation codes and invitations, encrypted with Data Protection; a lost row is a lost e-mail |
@@ -154,6 +155,7 @@ the organization's), delivered by the request and, for what is left, by `OutboxD
 | Threat | Mitigation | Kept by |
 | --- | --- | --- |
 | Secrets in the repository | user secrets in development, files outside the repository in production, `.gitignore`, secret scanning with push protection | `SECURITY.md` |
+| A release that cannot migrate the installed databases | the released migrations only grow: `MigrationListTests` and the CI gate against the base branch's list; a squash only with its record and upgrade path; a database a newer or pre-squash version migrated stops the start unchanged (`KnownMigrations`) | `MigrationListTests`, `migration-list-gate.mjs`, `OrganizationDatabaseTests` |
 | Development settings in production | settings validated at start (https site address, no demo data, no `.local` administrator, Data Protection certificate) | `SettingsValidationTests`, `ProductionTests` |
 | Backups leaking data | `pg_dump` encrypted with the organization's key, files already encrypted, restore only into a suspended organization after a full check | `OrganizationDatabaseTests` |
 | Personal data in logs | no e-mail addresses in logs; audit details without document contents; the request log keeps no text of a request (`RequestValues`) | review rule (`CLAUDE.md`), `RequestLoggingTests` |

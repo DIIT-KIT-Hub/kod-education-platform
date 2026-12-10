@@ -12,7 +12,16 @@ they are: IIT is the official supplier of the software and both come from its si
 `ODC.Modules.Documents/Signing/Services/IitLibrary` binds the few functions the server needs to verify ДСТУ 4145
 signatures, and `IitSignInfo` mirrors the vendor's packed `EU_SIGN_INFO` (164 bytes on x64: `IitSignInfoLayoutTests` pins
 its size and offsets, as the vendor's C# binding `Usage/EUSignCP.cs` reads them). Terms of use: `THIRD-PARTY-NOTICES.md`. `linux-x64/ospus.ini` is an empty settings
-file of the library's registry emulation, shipped so the library never has to create one in the read-only image.
+file of the library's registry emulation, shipped so the library never has to create one in the read-only image. No
+other settings file is shipped (the vendor's `osplm.ini` turned off the revocation lists and pointed at the vendor's
+folders): the server names a settings file of its own per process under `Signing:Iit:StorePath` before it initializes the
+library and sets everything there itself — its certificate store with the trust list's CA certificates only, no
+revocation lists, OCSP of the signer's provider when `Signing:CheckRevocation` is on (anything but a good status is
+refused). `IitManifestTests` fails when another `*.ini` comes back or `ospus.ini` is not empty.
+
+On Linux the modules load each other from the folder `LD_LIBRARY_PATH` names (`libosi.so`, `euscp.so` and the
+others read it), so the service, CI and a developer's runs set it to the `iit/` folder (`docs/DEPLOYMENT.md`); a failed
+start says so in its log when the variable does not name that folder.
 
 ## The manifest
 
@@ -23,15 +32,15 @@ release (a module missing, changed or added: `/health/ready` degraded, every Д�
 `signature_unverifiable`), and checks the files it gives to browsers (`SigningLibraryIntegrity`: an error in the log and
 a degraded readiness on a difference). The client builds the same hashes of the browser group into the signing worker,
 which loads each script only after its SHA-256 matched. The files the native library writes into its own folder
-at run time are neither listed nor compared: its settings (`*.ini`, e.g. `osplm.ini` and `ospus.ini`) and the tables of
+at run time are neither listed nor compared: its settings (`*.ini`) and the tables of
 the ДСТУ 4145 curves it caches (`*.cap`), which the server removes before it loads the library, so it reads back no
 table it did not compute itself. `IitManifestTests` fails
 when the manifest and the files differ.
 
 A new release: replace both folders with the new archive's modules (keep the empty `ospus.ini`), update the release and
 hash above, rewrite the manifest (`ODC_UPDATE_IIT_MANIFEST=1 dotnet test tests/ODC.UnitTests -c Lead --no-build --
---filter-class ODC.UnitTests.Modules.Documents.IitManifestTests`, then build again so the server and the client embed
-it), review the diff of `manifest.json` and sign a test document with a real key: its card must say «Перевірено
+--filter-class ODC.UnitTests.Modules.Documents.IitManifestTests`, then build again so the server, the client and
+`tools/SampleSigner` embed it), review the diff of `manifest.json` (git shows it as text: `.gitattributes`) and sign a test document with a real key: its card must say «Перевірено
 сервером». A new browser library is the same: replace `wwwroot/lib/eusign`, rewrite the manifest, rebuild the client.
 
 ## The ДСТУ sample
@@ -48,5 +57,8 @@ with a qualified key of a provider on the trust list (a person's key whose certi
 3. Run `dotnet test tests/ODC.UnitTests -c Lead --no-build -- --filter-class ODC.UnitTests.Modules.Documents.DstuSampleTests`:
    it must pass, not skip.
 
-The signature carries the signer's certificate — the name and the РНОКПП — so git ignores everything in `Fixtures`
-but `dstu-sample.txt`: the sample stays on the machines that run the test, and CI skips it.
+The signature carries the signer's certificate — the name and the РНОКПП — so git ignores `Fixtures/signed/`
+and `Fixtures/dstu-sample.*` but `dstu-sample.txt`: the open sample stays on the machines that run
+the test, and goes into git only inside that archive (`node tools/SigningSamples/archive.mjs pack`, with the samples of
+`tools/SampleSigner`; `docs/signing-samples.md`, section 7). CI unpacks it with the repository secret
+`SIGNING_SAMPLES_KEY`, and then the test must pass; without the secret it is skipped.
