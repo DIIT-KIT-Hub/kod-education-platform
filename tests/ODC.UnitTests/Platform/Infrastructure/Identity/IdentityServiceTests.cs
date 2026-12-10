@@ -388,7 +388,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         var stored = await check.ServiceProvider.GetRequiredService<MasterDbContext>().Users.AsNoTracking().SingleAsync(u => u.Id == user.Id, TestContext.Current.CancellationToken);
         Assert.Equal(5, stored.AccessFailedCount);
         Assert.NotNull(stored.LockoutEnd);
-        Assert.True(stored.LockoutEnd > DateTimeOffset.UtcNow);
+        Assert.True(stored.LockoutEnd > _clock.GetUtcNow());
     }
 
     [Fact]
@@ -402,13 +402,13 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
 
         // The lockout ended (an administrator's unlock would also reset the count): the count stays, so one wrong code locks
         // it again at once.
-        user.LockoutEnd = DateTimeOffset.UtcNow.AddSeconds(-1);
+        user.LockoutEnd = _clock.GetUtcNow().AddSeconds(-1);
         Assert.True((await Users.UpdateAsync(user)).Succeeded);
         Assert.False(await Identity.VerifyAuthenticatorCodeAsync(user, "000000"));
         Assert.True(await Users.IsLockedOutAsync(user));
         Assert.Equal(6, await Users.GetAccessFailedCountAsync(user));
 
-        user.LockoutEnd = DateTimeOffset.UtcNow.AddSeconds(-1);
+        user.LockoutEnd = _clock.GetUtcNow().AddSeconds(-1);
         Assert.True((await Users.UpdateAsync(user)).Succeeded);
         Assert.True(await Identity.VerifyAuthenticatorCodeAsync(user, Code(secret, 0)));
         Assert.Equal(0, await Users.GetAccessFailedCountAsync(user));

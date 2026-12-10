@@ -530,7 +530,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   the threshold), only by a completed sign-in, a right confirmation code or an administrator's unlock. The sign-in
   handlers check the codes themselves (`SignInFlow.CheckAsync` / `CompleteAsync`), never Identity's
   `TwoFactor*SignInAsync`, whose in-memory count lost parallel failures on the concurrency stamp. `AccountLockout`
-  counts real time like Identity. An unknown or passwordless account computes a dummy hash and answers the same
+  reads the application's `TimeProvider`, like Identity's `UserManager` in .NET 11. An unknown or passwordless account computes a dummy hash and answers the same
   generic error.
 - **The pending sign-in is single-use** (review I1, `TwoFactorRedemptions`, table `two_factor_redemptions`): a request
   checking a second factor holds the `2fa+jwt` token's `jti` for 30 s (one atomic upsert; a parallel one answers 409
@@ -999,8 +999,8 @@ Client-only gotchas (CSS modules, CSP and Vite, Vitest cache, the manual) are in
   with 400 in the next. Testing token refresh: run the app with
   `--Authentication:Jwt:AccessTokenLifetime=00:00:10 --Authentication:Jwt:ClockSkew=00:00:01` after `--`.
 - **One clock for tokens**: `JwtTokenService` issues with the injected `TimeProvider` and checks lifetimes with the same
-  one (its own `LifetimeValidator`; the IdentityModel handler would read the system clock). Identity's lockout still
-  counts real time.
+  one (its own `LifetimeValidator`; the IdentityModel handler would read the system clock). Identity's lockout reads the
+  same `TimeProvider` (and `AccountLockout` with it).
 - **JWT clock skew and SignalR**: a token past its expiry but within the skew is renewed on requests that can set
   cookies (`JwtAuthenticationHandler`); otherwise a SignalR connection opened with it closes at once and reconnects in
   a loop until the skew runs out.

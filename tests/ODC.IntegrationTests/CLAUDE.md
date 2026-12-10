@@ -35,7 +35,7 @@ As with the unit tests, a failed build keeps the old DLL and `--no-build` runs t
 - One host and one database for all tests (`[Collection(IntegrationCollection.Name)]`, classes run one after another).
   Tests create what they look at and never rely on totals or on a clean database.
 - `TestClock` replaces `TimeProvider`: real time plus an offset that `Advance` moves forward (token lifetimes, idle
-  limits, authenticator steps). ASP.NET Core Identity's lockout counts real time, so a lockout cannot be waited out.
+  limits, authenticator steps). ASP.NET Core Identity's lockout and `AccountLockout` read it too: moving it past a lockout ends the lockout.
 - `CaServers`: the servers of the certification authorities behind the signing relay (`ca.example.test`, allowed in
   `Signing:AllowedHosts`): the relay's HTTP client gets a fake handler that records every request (`To(path)`, `All()`)
   and answers with `Answer` (200 by default; throw for an unreachable server).

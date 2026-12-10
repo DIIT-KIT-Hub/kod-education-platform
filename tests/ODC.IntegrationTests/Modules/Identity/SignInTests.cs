@@ -350,23 +350,26 @@ public sealed class SignInTests(OdcApplication app)
             Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
         }
 
-        // Its allowance is used up: from now on it counts as unknown, slowed down like any source.
-        await ExpectSourceWaitsAsync(owner, email);
+        // Its allowance is used up: from now on it counts as unknown, slowed down like any source. The same browser goes on
+        // from another address at each step (a laptop in another network): one address may post only so many sign-in
+        // requests a minute of real time (RateLimits:Account), which the test clock does not move.
+        using var second = await MovedElsewhereAsync(owner);
+        await ExpectSourceWaitsAsync(second, email);
 
         // An hour later (and the source's wait over) it is still unknown: the allowance does not come back.
         // (The session of that browser ended meanwhile: a new antiforgery token for the visitor.)
         app.Clock.Advance(TimeSpan.FromHours(2));
-        await owner.RefreshContextAsync();
-        await ExpectSourceWaitsAsync(owner, email);
+        using var third = await MovedElsewhereAsync(second);
+        await ExpectSourceWaitsAsync(third, email);
 
         // A completed sign-in makes it known again, with a fresh allowance.
         app.Clock.Advance(TimeSpan.FromMinutes(5));
-        await owner.RefreshContextAsync();
-        var login = await owner.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(email, password, RememberMe: false));
-        await app.Accounts.CompleteSecondFactorAsync(owner, email, login.Next);
+        using var fourth = await MovedElsewhereAsync(third);
+        var login = await fourth.PostAsync<LoginResponseDto>("/api/v1/auth/login", new LoginRequestDto(email, password, RememberMe: false));
+        await app.Accounts.CompleteSecondFactorAsync(fourth, email, login.Next);
         for (var i = 0; i < 7; i++)
         {
-            using var wrong = await owner.PostAsync("/api/v1/auth/login", new LoginRequestDto(email, $"Wrong-Again-{i}", RememberMe: false));
+            using var wrong = await fourth.PostAsync("/api/v1/auth/login", new LoginRequestDto(email, $"Wrong-Again-{i}", RememberMe: false));
             Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
         }
     }
@@ -409,6 +412,24 @@ public sealed class SignInTests(OdcApplication app)
         using var waits = await client.PostAsync("/api/v1/auth/login", new LoginRequestDto(email, "Unknown-Wrong-Last", RememberMe: false));
         Assert.Equal(HttpStatusCode.TooManyRequests, waits.StatusCode);
         Assert.Equal("sign_in_delayed", await ApiClient.ProblemCodeAsync(waits));
+    }
+
+    /// <summary>
+    /// The same browser at another remote address: a new client with every cookie of the given one (the device cookie
+    /// too) and a fresh antiforgery token.
+    /// </summary>
+    /// <param name="browser">The browser.</param>
+    /// <returns>The browser at its new address.</returns>
+    private async Task<ApiClient> MovedElsewhereAsync(ApiClient browser)
+    {
+        var moved = app.CreateApiClient();
+        foreach (Cookie cookie in browser.Cookies.GetAllCookies())
+        {
+            moved.Cookies.Add(cookie);
+        }
+
+        await moved.RefreshContextAsync();
+        return moved;
     }
 
     /// <summary>

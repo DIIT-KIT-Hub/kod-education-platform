@@ -640,11 +640,19 @@ public sealed partial class OrganizationProvisioning(
         try
         {
             await connection.OpenAsync(cancellationToken);
+
+            // pg_advisory_lock returns void (it returns once the lock is held), pg_try_advisory_lock whether it took it.
             await using var command = new NpgsqlCommand(
-                wait ? "SELECT pg_advisory_lock(hashtextextended(@key, 0)) IS NULL" : "SELECT pg_try_advisory_lock(hashtextextended(@key, 0))",
+                wait ? "SELECT pg_advisory_lock(hashtextextended(@key, 0))" : "SELECT pg_try_advisory_lock(hashtextextended(@key, 0))",
                 connection);
             command.CommandTimeout = wait ? 0 : command.CommandTimeout;
             command.Parameters.AddWithValue("key", key);
+            if (wait)
+            {
+                await command.ExecuteNonQueryAsync(cancellationToken);
+                return connection;
+            }
+
             if (await command.ExecuteScalarAsync(cancellationToken) is true)
             {
                 return connection;

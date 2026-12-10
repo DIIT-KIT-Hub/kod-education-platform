@@ -30,7 +30,8 @@ namespace ODC.Platform.Infrastructure.Identity.Accounts;
 /// </remarks>
 /// <param name="db">The master database context of the request (Identity's store uses the same one).</param>
 /// <param name="identity">The Identity options (the threshold and the duration of a lockout).</param>
-public sealed class AccountLockout(MasterDbContext db, IOptions<IdentityOptions> identity)
+/// <param name="timeProvider">The clock (the one Identity's <see cref="UserManager{TUser}"/> reads).</param>
+public sealed class AccountLockout(MasterDbContext db, IOptions<IdentityOptions> identity, TimeProvider timeProvider)
 {
     /// <summary>
     /// Reserves an attempt: counts it unless the account is locked out, and locks it out when the count reaches the
@@ -44,9 +45,9 @@ public sealed class AccountLockout(MasterDbContext db, IOptions<IdentityOptions>
         ArgumentNullException.ThrowIfNull(user);
         var options = identity.Value.Lockout;
 
-        // Identity's lockout counts real time (UserManager reads the system clock), so the reservation does too: one
-        // moment decides for both whether the account is locked out.
-        var now = Truncate(TimeProvider.System.GetUtcNow());
+        // Identity's UserManager reads the lockout with the application's TimeProvider, so the reservation does too: one
+        // clock decides for both whether the account is locked out.
+        var now = Truncate(timeProvider.GetUtcNow());
         var lockEnd = now + options.DefaultLockoutTimeSpan;
         var threshold = options.MaxFailedAccessAttempts;
         var id = user.Id;
