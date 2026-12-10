@@ -80,6 +80,12 @@ export interface VerifyResult {
     readonly content: { readonly name: string; readonly data: Uint8Array<ArrayBuffer> } | null;
     /** A PDF with bytes after its newest signature: what was added later is not signed. */
     readonly changedAfterSigning?: boolean;
+    /**
+     * A PDF whose structure the browser could not read through its cross-reference (encrypted, broken, or beyond the
+     * reader's limits): the library checked the signatures, but nothing tells whether the file was changed after the
+     * newest one, so the page warns instead of calling the signatures valid.
+     */
+    readonly structureUnchecked?: boolean;
 }
 
 /**
@@ -104,6 +110,7 @@ const workerMessages: Record<string, MessageDescriptor> = {
     "Не вдалося знайти сертифікат ключа. Оберіть надавача вручну або додайте файли сертифікатів.": msg`Не вдалося знайти сертифікат ключа. Оберіть надавача вручну або додайте файли сертифікатів.`,
     "Не вдалося отримати позначку часу. Оберіть базовий формат підпису (CAdES-BES, XAdES-B-B чи PAdES-B-B) або повторіть пізніше.": msg`Не вдалося отримати позначку часу. Оберіть базовий формат підпису (CAdES-BES, XAdES-B-B чи PAdES-B-B) або повторіть пізніше.`,
     "Не вдалося перевірити статус сертифіката (OCSP). Спробуйте пізніше.": msg`Не вдалося перевірити статус сертифіката (OCSP). Спробуйте пізніше.`,
+    "Не вдалося прочитати будову останньої підписаної версії PDF, тож не можна перевірити, що в ній нічого не змінено після підписів. Підписання зупинено.": msg`Не вдалося прочитати будову останньої підписаної версії PDF, тож не можна перевірити, що в ній нічого не змінено після підписів. Підписання зупинено.`,
     "Не передано жодного файлу.": msg`Не передано жодного файлу.`,
     "Невідома помилка бібліотеки підпису.": msg`Невідома помилка бібліотеки підпису.`,
     "Невідомий формат підпису.": msg`Невідомий формат підпису.`,

@@ -91,6 +91,28 @@ describe("VerifySignaturePage", () => {
         expect(screen.queryByText("Підписи дійсні")).not.toBeInTheDocument();
     });
 
+    it("warns instead of calling the signatures valid when the PDF's structure could not be checked (R6-Q01)", async () => {
+        signing.verifyResult = {
+            format: "PAdES",
+            container: "nakaz.pdf",
+            structureUnchecked: true,
+            content: null,
+            signatures: [{ signer: makeKeyOwner(), time: "2026-11-30T08:00:00Z", isTimeStamp: false, isClaimed: true }],
+        };
+        const page = renderVerify();
+        await page.user.upload(fileInput(), new File(["pdf"], "nakaz.pdf"));
+        await page.user.click(screen.getByRole("button", { name: "Перевірити" }));
+
+        const warning = (await screen.findByText("Будову PDF не вдалося перевірити")).closest("[role]");
+        expect(warning).toHaveAttribute("role", "alert");
+        expect(within(warning as HTMLElement).getByText("PAdES · nakaz.pdf · підписів: 1")).toBeInTheDocument();
+        expect(within(warning as HTMLElement).getByText(/браузер не зміг прочитати будову файлу/)).toBeInTheDocument();
+        expect(screen.queryByText("Підписи дійсні")).not.toBeInTheDocument();
+        expect(screen.queryByText("Файл змінено після останнього підпису")).not.toBeInTheDocument();
+        // The signatures the library read are still listed.
+        expect(screen.getByText("1. Шевченко Тарас Григорович")).toBeInTheDocument();
+    });
+
     it("reports a file that does not pass and a library that cannot load", async () => {
         signing.verifyFailure = new Error("У файлі не знайдено підписів.");
         const page = renderVerify();

@@ -194,7 +194,17 @@ there is none, `GET login/pending` (password already set → the authenticator s
   `BES` or the baseline `B-LTA` … `B-B`, highest first); the algorithm is the signer's choice when signing
   (`AlgorithmField`, also on a document's key step), never part of a route nor sent to the server,
   the checks of the signed version a signature is added to in `previousVersion.ts` (pure: the worker passes the
-  library's functions in; Vite bundles it into the worker). `isCumulative` (there) names the formats whose next signature
+  library's functions in; Vite bundles it into the worker; `checkPrevious` is async). A signed PDF is read through its
+  cross-reference as a viewer reads it, never by searching its text: `pdfStructure.ts` (`PdfParser` without recursion,
+  `PdfFile`: `startxref`, tables, cross-reference streams with PNG predictors, `/Prev`, hybrid `/XRefStm`, object
+  streams, Flate through `DecompressionStream`; `PdfUpdate`: what follows a signed version, byte by byte, every object
+  listed exactly where it stands; `PdfBudget` with the server's `PdfLimits` and a deadline) and `pdfSignatures.ts`
+  (`readPdfSignatures`: the signature dictionaries a viewer reaches, the time-stamps and whether the newest signature
+  covers the file but its B-LT/B-LTA data, by the server's `PdfIncrement` rules; `agreesWithLibrary`). Anything it
+  cannot read gives `readable: false`: signing refuses it (`unreadableStructure`) and `VerifyPanel` shows «Будову PDF не
+  вдалося перевірити» (`VerifyResult.structureUnchecked`) instead of «Підписи дійсні». Their tests write real PDFs with
+  `src/test/pdf.ts` (`PdfBuilder`: cross-reference offsets, signers, validation data, time-stamps;
+  `compressedDocument`: object and cross-reference streams, hybrid files, predictors). `isCumulative` (there) names the formats whose next signature
   is added to the newest signed version: CAdES, PAdES and ASiC-E. The library appends nothing to XAdES and ASiC-S
   (`CtxASiCAppendSign` answers "not supported" for ASiC-S), so on their routes every signer signs the document itself
   and the server sends no base version.

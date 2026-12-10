@@ -806,15 +806,26 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   (`BaseSignatureId` must equal `LatestSignature`), so the newest signature file holds the document with all signatures
   ("Document with all signatures" on the card). XAdES and ASiC-S have no append in the IIT library (ASiC-S: "operation not supported"): independent signatures, base null.
   The worker appends with `CtxAppendSign` / `CtxPDFSignData` on the signed PDF / `CtxASiCAppendSign` after checking the
-  previous version (signature count, same document, a PDF signed to its last byte by a range that is a signature's:
-  `pdfSignedToTheEnd` counts only a `/ByteRange` starting at 0, leaving out exactly a `/Contents <hex>` string and
-  written inside the bytes it covers; only the validation data a B-LT signer appends — a `/Type /DSS` store, the
-  catalog with nothing but its `/DSS` added, the document information — and the document time-stamps of B-LTA (a
-  dictionary `/SubFilter /ETSI.RFC3161`, `/Type /DocTimeStamp` or none, covering the file before it) may follow it;
-  every signature dictionary the reading finds must be one the library counts — `agreesWithLibrary`: its count of
-  signatures, or of signatures and time-stamps —, so a dictionary nobody signed fails the check). The server accepts only "previous version + exactly one signature + its long-term
-  data" (`DocumentSignatureVerifier`). Removing a signer from the route drops the whole
-  cumulative chain.
+  previous version (signature count, same document, a PDF signed to its last byte by a range that is a signature's).
+  The PDF is read as a viewer reads it, never by searching its text (review R6-Q01, M25: `shared/signing/pdfStructure.ts`
+  and `pdfSignatures.ts`, the client's twin of `PdfFile`/`PdfUpdate`/`PdfIncrement`): through `startxref` and its
+  cross-reference sections (tables, cross-reference streams with PNG predictors, `/Prev`, the `/XRefStm` of a hybrid
+  file, object streams; Flate through the browser's `DecompressionStream`), within the server's `PdfLimits` (no
+  recursion, depth, values, objects, sections, inflated bytes, a 10 s deadline). Its signature dictionaries are the
+  values of the form's signature fields and every object in use that is one; a signature's `/ByteRange` starts at 0
+  and leaves out exactly its `/Contents <hex>` string, written inside the bytes it covers. What follows the newest
+  signature is read revision by revision, every object listed by its cross-reference exactly where it stands (an
+  object hidden in another stream's data, a definition listed twice or not at all, an entry pointing at an older
+  definition: unreadable), and may only be the validation data a B-LT signer appends — new objects that are no page,
+  annotation, field or signature, the catalog with nothing but its `/DSS` changed, the document information — and the
+  document time-stamps of B-LTA (`/SubFilter /ETSI.RFC3161`, `/Type /DocTimeStamp` or none, covering the file before it,
+  their update changing nothing the signed version shows), as `PdfIncrement.CheckLongTerm` rules; every signature
+  dictionary the reading finds must be one the library counts — `agreesWithLibrary`: its count of signatures, or of
+  signatures and time-stamps —, so a dictionary nobody signed fails the check. A structure the reader cannot read
+  (encrypted, broken, beyond its limits) decides nothing: the worker refuses to append to it, and the tool's
+  verification shows «Будову PDF не вдалося перевірити» (`structureUnchecked`) instead of «Підписи дійсні». The server
+  accepts only "previous version + exactly one signature + its long-term data" (`DocumentSignatureVerifier`). Removing
+  a signer from the route drops the whole cumulative chain.
 - **Annulled signatures** (`AnnulledSignature`, review M7): a signature that stops counting (a new file, the signer
   taken off the route) is kept with its file and the document version it signed (`Document.Annul`); the card lists them
   ("Анульовані підписи") with both downloads (`/annulled-signatures/{id}/file` and `/document`). A previous file is
