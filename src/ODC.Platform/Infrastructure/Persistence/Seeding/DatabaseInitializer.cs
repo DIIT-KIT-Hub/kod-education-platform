@@ -37,6 +37,8 @@ namespace ODC.Platform.Infrastructure.Persistence.Seeding;
 /// <param name="userManager">The user manager.</param>
 /// <param name="options">The seed options.</param>
 /// <param name="organizationOptions">The settings of the organizations' databases.</param>
+/// <param name="databaseOptions">The pools of the master database and the log.</param>
+/// <param name="configuration">The configuration (whether the log has a database of its own).</param>
 /// <param name="emailOptions">The e-mail settings (the address of the activation page).</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="seeds">What the modules do at the start.</param>
@@ -53,6 +55,8 @@ public sealed partial class DatabaseInitializer(
     UserManager<User> userManager,
     IOptions<SeedOptions> options,
     IOptions<OrganizationOptions> organizationOptions,
+    IOptions<DatabaseOptions> databaseOptions,
+    IConfiguration configuration,
     IOptions<EmailOptions> emailOptions,
     TimeProvider timeProvider,
     IEnumerable<IModuleSeed> seeds,
@@ -149,6 +153,7 @@ public sealed partial class DatabaseInitializer(
         await db.Database.MigrateAsync(cancellationToken);
         db.Database.SetCommandTimeout(null);
         await ReportPowersAsync(cancellationToken);
+        await ReportConnectionBudgetAsync(cancellationToken);
 
         var roles = await SeedRolesAsync(cancellationToken);
         var types = await SeedUnitTypesAsync(cancellationToken);
@@ -184,6 +189,16 @@ public sealed partial class DatabaseInitializer(
     /// <param name="logger">The logger.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "The application's database account (ConnectionStrings:Database) holds SUPERUSER, CREATEDB, CREATEROLE or BYPASSRLS: a stolen password or an injected query could create, drop or take over databases and roles and rewrite the platform's audit trail. Give CREATEDB and CREATEROLE to the account of ConnectionStrings:Administration and take every one of them from the application's account (docs/DEPLOYMENT.md)")]
     private static partial void LogPowerfulAccount(ILogger logger);
+
+    /// <summary>
+    /// Logs that the pools of every server may need more connections than the PostgreSQL server admits.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="needed">The connections the pools may hold at once.</param>
+    /// <param name="available">The connections the server admits for ordinary accounts.</param>
+    /// <param name="organizations">The organizations' databases counted.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The connection pools may need {Needed} connections of the PostgreSQL server, which admits {Available} (max_connections less the reserved ones) for {Organizations} organizations: under load new connections would be refused. Lower Database:MaxPoolSize or Organizations:MaxPoolSize, or raise max_connections (docs/DEPLOYMENT.md)")]
+    private static partial void LogConnectionBudget(ILogger logger, int needed, int available, int organizations);
 
     /// <summary>
     /// Logs that the first administrator was created and where it is activated (not the address: logs keep no e-mail
@@ -283,6 +298,26 @@ public sealed partial class DatabaseInitializer(
         if (powerful)
         {
             LogPowerfulAccount(logger);
+        }
+    }
+
+    /// <summary>
+    /// Warns when the pools of every server (the master's, the log's, every organization's) and the start's own
+    /// connections may need more than the PostgreSQL server admits for ordinary accounts (review R5-Q02): the formula of
+    /// <see cref="DatabaseOptions.ConnectionsOfAllServers"/>, documented in docs/DEPLOYMENT.md.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when checked.</returns>
+    private async Task ReportConnectionBudgetAsync(CancellationToken cancellationToken)
+    {
+        var available = await db.Database
+            .SqlQueryRaw<int>("SELECT current_setting('max_connections')::int - current_setting('superuser_reserved_connections')::int - coalesce(nullif(current_setting('reserved_connections', true), '')::int, 0) AS \"Value\"")
+            .SingleAsync(cancellationToken);
+        var organizations = await db.Organizations.CountAsync(static o => o.State != OrganizationState.Deleting, cancellationToken);
+        var needed = databaseOptions.Value.ConnectionsOfAllServers(organizations, organizationOptions.Value, configuration.GetConnectionString("Logs") is { Length: > 0 });
+        if (needed > available)
+        {
+            LogConnectionBudget(logger, needed, available, organizations);
         }
     }
 
@@ -495,8 +530,9 @@ public sealed partial class DatabaseInitializer(
         switch (organization.State)
         {
             case OrganizationState.Deleting:
+                // Under the lock of that organization, like the background work (which may hold it on another server).
                 LogDeletionFinished(logger, organization.Code);
-                await lifecycle.RemoveAsync(organization, cancellationToken);
+                await lifecycle.FinishDeletionAsync(id, wait: false, cancellationToken);
                 return;
             case OrganizationState.Creating:
                 // Finished as the background work does it, in a scope of its own and under the lock of that

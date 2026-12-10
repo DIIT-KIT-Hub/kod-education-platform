@@ -162,6 +162,69 @@ public sealed class AuditArchiveTests(PostgresDatabase database) : IClassFixture
         Assert.Equal(["users.created"], await master.AuditEntries.Select(e => e.Action).ToListAsync(Token));
     }
 
+    [Fact]
+    public async Task A_trail_larger_than_one_batch_goes_in_batches_under_one_archiving_entry()
+    {
+        // Review R4-Q02: the deletion goes in batches (each statement with the long limit), all of them in the
+        // transaction of the one archiving entry, so the trigger lets each of them go.
+        var (connectionString, archives) = Prepare();
+        var count = (AuditArchives.DeleteBatchSize * 2) + 1;
+        await ExecuteAsync(
+            connectionString,
+            $"INSERT INTO audit_entries (id, occurred_at, action, entity_id) SELECT gen_random_uuid(), TIMESTAMPTZ '{Cut.AddDays(-30):O}' + make_interval(secs => n), 'users.updated', n::text FROM generate_series(1, {count}) AS n");
+        await AddAsync(Entry(Cut.AddDays(1), "users.created"));
+        using var folder = new TemporaryFolder();
+        var key = EncryptedFile.NewKey();
+
+        var archive = await archives.ArchiveAsync(connectionString, key, "platform", folder.Path, Cut, Token);
+
+        Assert.Equal(count, archive.Count);
+        var lines = 0;
+        await foreach (var unused in AuditArchives.ReadAsync(archive.File!, key, Token))
+        {
+            lines++;
+        }
+
+        Assert.Equal(count, lines);
+        await using var master = new MasterDbContext(database.MasterOptions);
+        Assert.Equal(["users.created", AuditActions.AuditArchived], await master.AuditEntries.OrderBy(e => e.OccurredAt).Select(e => e.Action).ToListAsync(Token));
+    }
+
+    [Fact]
+    public async Task An_archive_given_to_another_key_reads_back_the_same_and_one_the_key_does_not_open_stays()
+    {
+        // Review R5-Q01: the archives of an organization being deleted go to the platform's key under the same name.
+        var (connectionString, archives) = Prepare();
+        await AddAsync(Entry(Cut.AddDays(-2), "users.created"), Entry(Cut.AddDays(-1), "users.updated"));
+        using var folder = new TemporaryFolder();
+        var own = EncryptedFile.NewKey();
+        var platform = EncryptedFile.NewKey();
+        var archive = await archives.ArchiveAsync(connectionString, own, "org", folder.Path, Cut, Token);
+
+        Assert.True(await AuditArchives.ReEncryptAsync(archive.File!, own, platform, Token));
+
+        Assert.Equal([Path.GetFileName(archive.File!)], folder.Files());
+        var lines = new List<string>();
+        await foreach (var line in AuditArchives.ReadAsync(archive.File!, platform, Token))
+        {
+            lines.Add(line);
+        }
+
+        Assert.Equal(2, lines.Count);
+        Assert.Contains("\"users.updated\"", lines[1], StringComparison.Ordinal);
+        await Assert.ThrowsAnyAsync<Exception>(async () =>
+        {
+            await foreach (var unused in AuditArchives.ReadAsync(archive.File!, own, Token))
+            {
+            }
+        });
+
+        // Done again (a deletion finished by the next round): the old key opens nothing, the file stays as it is.
+        var before = await File.ReadAllBytesAsync(archive.File!, Token);
+        Assert.False(await AuditArchives.ReEncryptAsync(archive.File!, own, platform, Token));
+        Assert.Equal(before, await File.ReadAllBytesAsync(archive.File!, Token));
+    }
+
     /// <summary>
     /// An entry of the trail.
     /// </summary>

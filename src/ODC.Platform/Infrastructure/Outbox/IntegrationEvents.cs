@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ODC.Platform.Messaging;
 using ODC.Platform.Modules;
 using ODC.SharedKernel.Events;
 
@@ -46,12 +47,14 @@ public static class IntegrationEvents
     /// </summary>
     /// <param name="integrationEvent">The event.</param>
     /// <param name="now">The current moment.</param>
-    /// <returns>The message.</returns>
-    public static OutboxMessage ToMessage(IIntegrationEvent integrationEvent, DateTimeOffset now)
+    /// <param name="batch">The messages written with it (the writing scope's <see cref="OutboxLedger.Batch"/>), or
+    /// <see langword="null"/> for a batch of its own.</param>
+    /// <returns>The message (going first in its batch when its event is marked so).</returns>
+    public static OutboxMessage ToMessage(IIntegrationEvent integrationEvent, DateTimeOffset now, Guid? batch = null)
     {
         ArgumentNullException.ThrowIfNull(integrationEvent);
         var type = integrationEvent.GetType();
-        return new OutboxMessage(NameOf(type), JsonSerializer.Serialize(integrationEvent, type, Json), now);
+        return new OutboxMessage(NameOf(type), JsonSerializer.Serialize(integrationEvent, type, Json), now, batch, IntegrationEventOrder.IsFirst(type));
     }
 
     /// <summary>

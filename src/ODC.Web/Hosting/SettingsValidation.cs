@@ -39,6 +39,7 @@ public static class SettingsValidation
         services.AddOptions<SeedOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SessionLifetimeOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<OrganizationOptions>().ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<DatabaseOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<PasswordSecurityOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<JwtOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<StorageOptions>().ValidateDataAnnotations().ValidateOnStart();

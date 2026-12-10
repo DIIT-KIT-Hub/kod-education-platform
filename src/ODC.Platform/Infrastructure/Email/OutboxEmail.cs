@@ -28,11 +28,18 @@ public sealed class OutboxEmail : Entity
     /// </summary>
     /// <param name="payload">The encrypted message.</param>
     /// <param name="createdAt">When it was queued.</param>
-    public OutboxEmail(byte[] payload, DateTimeOffset createdAt)
+    /// <param name="id">The identifier (also the e-mail's <c>Message-ID</c>): one derived from the outbox message whose
+    /// reaction sends it, so a second delivery of that reaction queues nothing new and, should the first be sent already,
+    /// sends the same e-mail (review R4-Q04); <see langword="null"/> for a new one.</param>
+    public OutboxEmail(byte[] payload, DateTimeOffset createdAt, Guid? id = null)
     {
         Payload = payload ?? throw new ArgumentNullException(nameof(payload));
         CreatedAt = createdAt;
         NextAttemptAt = createdAt;
+        if (id is { } key)
+        {
+            Id = key;
+        }
     }
 
     /// <summary>
@@ -72,6 +79,13 @@ public sealed class OutboxEmail : Entity
     /// Gets the kind of the last failure (no addresses or texts).
     /// </summary>
     public string? LastError { get; private set; }
+
+    /// <summary>
+    /// Gives a claimed message back untried (the sender stopped, or its lease is about to run out): due again at once,
+    /// no attempt counted.
+    /// </summary>
+    /// <param name="now">The time.</param>
+    public void Release(DateTimeOffset now) => NextAttemptAt = now;
 
     /// <summary>
     /// Records a failed attempt: the next one after a growing pause, or none after <see cref="MaxAttempts"/>.

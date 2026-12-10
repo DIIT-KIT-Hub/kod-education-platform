@@ -108,7 +108,10 @@ internal sealed class SignedFileRetention(
                 {
                     keys.AddRange(file.StorageKeys());
                     db.SignedFiles.Remove(file);
-                    audit.Add(AuditActions.SignedFileExpired, nameof(SignedFile), file.Id.ToString(), file.Title);
+
+                    // The identifier and the shape only: the file names are masked in the record of changes and stay out
+                    // of the details too (review R4-T04).
+                    audit.Add(AuditActions.SignedFileExpired, nameof(SignedFile), file.Id.ToString(), $"Файлів: {file.FileCount}; {file.Format}");
                 }
 
                 await db.SaveChangesAsync(ct);

@@ -1,4 +1,8 @@
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Email;
 
@@ -9,11 +13,15 @@ namespace ODC.Platform.Infrastructure.Email;
 /// message may hold an activation code) before the request that causes it is acknowledged — with the save of the change
 /// (<see cref="Enqueue"/>) or in a save of its own (<see cref="SendAsync"/>) — and <see cref="SmtpEmailSender"/> sends from
 /// there with retries, so a restart, a mail server that is down or ten thousand invitations of an import lose nothing.
+/// The messages a reaction to an integration event sends get identifiers derived from that event's outbox message
+/// (<see cref="KeyOf"/>): a second delivery of the reaction queues nothing that is still waiting and sends again, with
+/// the same <c>Message-ID</c>, only what already went (review R4-Q04).
 /// </summary>
 /// <param name="options">The e-mail settings.</param>
 /// <param name="queue">The encryption and the sender's wake signal.</param>
 /// <param name="master">The master database of the scope (<see cref="Enqueue"/>).</param>
 /// <param name="scopes">Creates the scope of a save of its own (<see cref="SendAsync"/>).</param>
+/// <param name="delivered">The outbox message whose reaction runs in this scope, if any.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class EmailOutbox(
@@ -21,6 +29,7 @@ internal sealed partial class EmailOutbox(
     EmailQueue queue,
     MasterDbContext master,
     IServiceScopeFactory scopes,
+    DeliveredMessage delivered,
     TimeProvider time,
     ILogger<EmailOutbox> logger) : IEmailOutbox
 {
@@ -69,9 +78,49 @@ internal sealed partial class EmailOutbox(
         await using var scope = scopes.CreateAsyncScope();
         var own = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
         var now = time.GetUtcNow();
-        own.OutboxEmails.AddRange(messages.Select(m => new OutboxEmail(queue.Seal(m), now)));
-        await own.SaveChangesAsync(cancellationToken);
+        var rows = messages.Select((m, index) => (Message: m, Id: delivered.Id is { } origin ? KeyOf(origin, index, m) : (Guid?)null)).ToList();
+        if (delivered.Id is not null)
+        {
+            // A second delivery of the reaction: what is still waiting is not queued twice.
+            var ids = rows.Select(static r => r.Id!.Value).ToList();
+            var waiting = await own.OutboxEmails.AsNoTracking().Where(e => ids.Contains(e.Id)).Select(static e => e.Id).ToListAsync(cancellationToken);
+            rows.RemoveAll(r => waiting.Contains(r.Id!.Value));
+            if (rows.Count == 0)
+            {
+                return;
+            }
+        }
+
+        own.OutboxEmails.AddRange(rows.Select(r => new OutboxEmail(queue.Seal(r.Message), now, r.Id)));
+        try
+        {
+            await own.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (delivered.Id is not null && DatabaseErrors.IsUniqueViolation(exception))
+        {
+            // Two deliveries of the same reaction at once: the other one queued them.
+            return;
+        }
+
         queue.Wake();
+    }
+
+    /// <summary>
+    /// The identifier of a message a reaction sends: derived from the outbox message, the message's place among those
+    /// of the call and its recipient and subject, so the same reaction delivered again names the same e-mail.
+    /// </summary>
+    /// <param name="origin">The outbox message whose reaction sends it.</param>
+    /// <param name="index">Its place in the call.</param>
+    /// <param name="message">The message.</param>
+    /// <returns>The identifier (a version 8 UUID).</returns>
+    internal static Guid KeyOf(Guid origin, int index, EmailMessage message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(FormattableString.Invariant($"odc.email|{origin:N}|{index}|{message.To}|{message.Subject}")));
+        var bytes = hash.AsSpan(0, 16).ToArray();
+        bytes[6] = (byte)((bytes[6] & 0x0F) | 0x80);
+        bytes[8] = (byte)((bytes[8] & 0x3F) | 0x80);
+        return new Guid(bytes, bigEndian: true);
     }
 
     /// <summary>

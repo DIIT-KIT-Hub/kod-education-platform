@@ -87,7 +87,10 @@ deliberate squash rewrites the file (`ODC_UPDATE_MIGRATION_LIST=rewrite`). Datab
 cannot be migrated or restored (`docs/DEPLOYMENT.md`).
 
 Operator commands (the app with its usual settings does the work and stops; run as the service's account, never as root:
-the command refuses with exit 2 unless `ODC_ALLOW_ROOT=true`; `docs/ORGANIZATION-DATABASES.md`):
+the command refuses with exit 2 unless `ODC_ALLOW_ROOT=true`; on Unix the start and every command also refuse with exit
+2 while an existing data folder — `App_Data`, `Storage:PrivateRoot`, `Organizations:BackupRoot`, the log's — belongs to
+another account than the process's, unless `ODC_ALLOW_OTHER_ACCOUNT=true`: `Hosting/DataFolders`;
+`docs/ORGANIZATION-DATABASES.md`):
 `dotnet run --project src/ODC.Web -c Lead -- migrate` | `backup CODE|--all` | `restore CODE FOLDER` |
 `rotate-passwords CODE|--all` | `trust-list [approve TAG]` | `audit-archive CODE|platform|--all YYYY-MM-DD` |
 `audit-archive show CODE|platform FILE` (`Hosting/OperatorCommands`).
@@ -169,7 +172,11 @@ tests/ODC.IntegrationTests  The real host over HTTP (WebApplicationFactory) on a
   expects a due message in (a save that wrote messages, a failed delivery's next attempt, the next message a visit
   saw), and once a minute it sweeps the master and every ready organization with one indexed read each (an advisory
   lock per database for a visit). The events of one change go in `IntegrationEventOrder` (`First = true`:
-  `GuestsAdmitted` before the rest). `inbox_messages` remembers which handler had which message, so a retry runs only
+  `GuestsAdmitted` before the rest), and that order is a dependency, not a hint (review R4-Q01): every message a scope
+  writes carries the scope's `OutboxLedger.Batch` (`outbox_messages.batch`) and a first one `goes_first`; a delivery
+  (the request's or the dispatcher's) runs the first messages first and puts the others of their batch off, with no
+  attempt counted (`OutboxMessage.Postpone`), while one of the same database is neither processed nor dead, to the
+  moment it is tried again — a dead admission keeps nothing waiting. `inbox_messages` remembers which handler had which message, so a retry runs only
   the others. Their handlers get only what the event carries (no current user), are audited as the system naming the
   event (`PendingAudit.BeginReaction`) and must bear a second delivery: one that writes into another database keys
   what it writes by the message (`DeliveredMessage.Id`, scoped; notifications keep it as `OriginId`, unique with the
@@ -306,7 +313,13 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   answers 409 `concurrency`); only a suspended organization is deleted (a failed creation removes itself), and before its
   database is dropped its whole audit trail is kept (`AuditArchives.KeepTrailOfAsync`: JSON lines in
   `Organizations:BackupRoot/audit` encrypted with the platform's key, read back before the drop, audited as
-  `organizations.trail-exported`; operator command `audit-archive show platform FILE`); a rotation of the
+  `organizations.trail-exported`; operator command `audit-archive show platform FILE`), and the operator's earlier
+  archives of its trail are encrypted again with the platform's key under the same names (`AdoptArchivesOfAsync`:
+  read back first; `show` falls back to the platform's key, also under the former code). The request that deletes it
+  works under a lock of that organization (`FinishDeletionAsync`); one cut off (a client or a proxy that gave up) or
+  failed is finished by `OrganizationCreationService.FinishDeletionsAsync` within 30 s, and the client asks again
+  while one is `Deleting`. The operator's archive deletes the archived rows in batches of 5 000 (`DeleteBatchSize`),
+  each with the long command limit; a rotation of the
   passwords has two phases (`PendingOwnerPassword`/`PendingAppPassword` stored, the roles changed, then made current;
   the start settles an interrupted one by trying which passwords sign in: `SettlePasswordChangeAsync`).
 - **PostgreSQL roles** (`OrganizationDatabaseAdmin`, with the administration account: `ConnectionStrings:Administration`,
@@ -325,7 +338,11 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `OrganizationDatabases.ConnectionStringOf` builds the app role's connection once per organization and password (a
   pool of `Organizations:MaxPoolSize`, 10, per server; the app role's `CONNECTION LIMIT` is the pools of
   `Organizations:Servers` servers and two more, applied at every start),
-  `OwnerConnectionStringOf` the owner's.
+  `OwnerConnectionStringOf` the owner's. The master's pool is `Database:MaxPoolSize` (30 per server, applied to
+  `ConnectionStrings:Database` whatever it says: Npgsql's default of 100 let a burst take every connection; review
+  R5-Q02), a log of its own `Database:LogsMaxPoolSize` (2; in the master it shares the master's pool:
+  `DatabaseOptions.Pooled`); every start warns when `DatabaseOptions.ConnectionsOfAllServers` exceeds what
+  `max_connections` admits (`DatabaseInitializer.ReportConnectionBudgetAsync`).
   `Organizations:SeparateRoles=false` uses the master's credentials for every database. A suspension locks the app role
   (`NOLOGIN`).
 - **Files** (`LocalFileStorage`, scoped): `{PrivateRoot}/orgs/{organization}/…` with the organization's key and
@@ -626,7 +643,14 @@ e-mail is configured.
   (`OutboxEmail`, the message encrypted with Data Protection) → `SmtpEmailSender` background service, woken by
   `EmailQueue` after a save and else every 15 s (memory holds no message), MailKit: due rows claimed for a lease with
   `FOR UPDATE SKIP LOCKED`, a failure tried again after a growing pause up to 10 times, a permanent refusal dropped,
-  so a restart or a mail server that is down loses nothing; settings
+  so a restart or a mail server that is down loses nothing; the outcome of each message is saved as soon as the server
+  answered it, a batch stops 5 minutes before its 15-minute lease runs out and what a stop or the lease left untried is
+  due again at once (`OutboxEmail.Release`, review R4-Q03). Duplicates that remain possible are made harmless (review
+  R4-Q04): every attempt of a row carries the row's identifier as its `Message-ID` (a message the server took whose
+  answer or save was lost goes again as the same e-mail), and the e-mails of a reaction to an integration event get
+  identifiers derived from its outbox message (`EmailOutbox.KeyOf`: a second delivery queues nothing still waiting).
+  What a request sends with `SendAsync` after its own save (an invitation, a reset notice) is lost if the process dies
+  in between — "Надіслати запрошення ще раз" repeats it; settings
   `Email:*` in `EmailOptions`, password only in user secrets): requests never wait for SMTP; nothing is sent without
   `Email:Host` and `Email:FromAddress`. Bodies are built by `EmailLayout` (inline-styled tables in the cabinet's
   style, plain text twin) inside `EmailLayout.InLanguage(user.Language, …)` so `Texts.T` follows the recipient. New
@@ -713,7 +737,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   limit of saves per person and a server-wide lane (`SignedFileChecks`, 503 `signing_busy`); DSTU checks of the tool
   take the IIT library only while no document signature waits (`IitGate`, `NationalSignaturePriority`); copies of
   people who left are deleted after `RetentionDaysAfterDeparture` (`SignedFileRetention`, audit
-  `signing.signed-file-expired`); audit `signing.files-signed` / `signing.signed-file-deleted`; only the owner lists,
+  `signing.signed-file-expired`); audit `signing.files-signed` / `signing.signed-file-deleted` (their details give
+  the number of files and the format, never a file name); only the owner lists,
   downloads and deletes them).
 - **The relay** (`EuSignProxyEndpoint`) asks for the antiforgery token (the worker adds `X-CSRF-TOKEN` to the library's
   requests, `sendTokenToRelay`), contacts only hosts of the trust list or `Signing:AllowedHosts` (DNS names with a dot)

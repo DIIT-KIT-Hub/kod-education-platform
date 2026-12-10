@@ -276,23 +276,32 @@ function createdId(result: unknown): string {
     return (result as { id: string }).id;
 }
 
-/** How often a page asks again while an organization is being created in the background (ms). */
+/** How often a page asks again while an organization is being created or deleted in the background (ms). */
 export const organizationProgressInterval = 2000;
 
 /**
- * The registry of organizations (platform administrators); asked again while one is being created, so its
+ * Whether the background work is still changing an organization (its creation, or a deletion a request did not finish).
+ * @param state The organization's state.
+ * @returns True while it is being created or deleted.
+ */
+function inProgress(state: string | undefined) {
+    return state === "Creating" || state === "Deleting";
+}
+
+/**
+ * The registry of organizations (platform administrators); asked again while one is being created or deleted, so its
  * state follows the background work.
  */
 export const organizationsQuery = queryOptions({
     queryKey: adminKeys.organizations,
     queryFn: ({ signal }) => unwrap(api.GET("/api/v1/organizations", { signal })),
     refetchInterval: (query) =>
-        query.state.data?.some((organization) => organization.state === "Creating") ? organizationProgressInterval : false,
+        query.state.data?.some((organization) => inProgress(organization.state)) ? organizationProgressInterval : false,
 });
 
 /**
  * One organization in detail (platform administrators), by its code; an unknown one is shown as such by the page. It is
- * asked again while the organization is being created in the background.
+ * asked again while the organization is being created or deleted in the background.
  * @param code The code of the organization.
  * @returns The query.
  */
@@ -303,7 +312,7 @@ export function organizationQuery(code: string) {
         meta: { loadErrors: "refusal-is-content" },
         refetchInterval: (query) =>
             // A failed creation removes the organization: the 404 ends the asking (the page keeps the last answer).
-            query.state.status === "success" && query.state.data?.state === "Creating" ? organizationProgressInterval : false,
+            query.state.status === "success" && inProgress(query.state.data?.state) ? organizationProgressInterval : false,
     });
 }
 

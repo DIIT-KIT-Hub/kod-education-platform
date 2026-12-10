@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using ODC.Platform.Shared.Signatures;
 using ODC.Web.Hosting;
 
@@ -80,6 +82,67 @@ public sealed class OperatorCommandTests
             Assert.Contains("not as root", reason, StringComparison.Ordinal);
             Assert.Contains("ODC_ALLOW_ROOT", reason, StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public void The_start_and_the_commands_do_not_run_as_another_account_than_the_owner_of_the_data_folders()
+    {
+        (string, uint?)[] folders = [("/opt/odc/App_Data", 998), ("/var/lib/odc/storage", 998), ("/var/backups/odc", null)];
+
+        Assert.Null(DataFolders.RefuseOwner(folders, 998, null));
+        Assert.Null(DataFolders.RefuseOwner([("/opt/odc/App_Data", null)], 1000, null));
+        Assert.Null(DataFolders.RefuseOwner(folders, null, null));
+
+        // Another non-root account (an administrator's own) and root alike.
+        foreach (var account in new uint[] { 1000, 0 })
+        {
+            var reason = DataFolders.RefuseOwner(folders, account, null);
+            Assert.NotNull(reason);
+            Assert.Contains("/opt/odc/App_Data (uid 998)", reason, StringComparison.Ordinal);
+            Assert.DoesNotContain("/var/backups/odc", reason, StringComparison.Ordinal);
+            Assert.Contains(DataFolders.AllowVariable, reason, StringComparison.Ordinal);
+        }
+
+        Assert.NotNull(DataFolders.RefuseOwner([("/opt/odc/App_Data", 998), ("/var/log/odc", 1000)], 998, "false"));
+        Assert.Null(DataFolders.RefuseOwner(folders, 1000, "TRUE"));
+    }
+
+    [Fact]
+    public void The_data_folders_are_the_application_data_the_private_files_the_backups_and_the_log()
+    {
+        using var folder = new TemporaryFolder();
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Storage:PrivateRoot"] = "/srv/odc/storage",
+            ["Organizations:BackupRoot"] = "backups",
+            ["Logs:FilePath"] = "App_Data/logs/odc-.log",
+        }).Build();
+        using var services = new ServiceCollection()
+            .AddSingleton<IConfiguration>(configuration)
+            .AddSingleton<IHostEnvironment>(folder.Environment)
+            .Configure<ODC.Platform.Infrastructure.Files.StorageOptions>(configuration.GetSection("Storage"))
+            .Configure<ODC.Platform.Infrastructure.Tenancy.Databases.OrganizationOptions>(configuration.GetSection("Organizations"))
+            .BuildServiceProvider();
+
+        var folders = DataFolders.Of(services);
+
+        Assert.Equal(
+            [Path.Combine(folder.Path, "App_Data"), Path.GetFullPath("/srv/odc/storage"), Path.Combine(folder.Path, "backups"), Path.Combine(folder.Path, "App_Data", "logs")],
+            folders);
+    }
+
+    [Fact]
+    public void On_unix_a_folder_this_process_created_is_its_own()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no owner of a folder in this sense: it is not checked.");
+        using var folder = new TemporaryFolder();
+
+        var account = DataFolders.CurrentAccount();
+
+        Assert.NotNull(account);
+        Assert.Equal(account, DataFolders.OwnerOf(folder.Path));
+        Assert.Null(DataFolders.OwnerOf(Path.Combine(folder.Path, "missing")));
+        Assert.Null(DataFolders.RefuseOwner([(folder.Path, DataFolders.OwnerOf(folder.Path))], account, null));
     }
 
     [Fact]

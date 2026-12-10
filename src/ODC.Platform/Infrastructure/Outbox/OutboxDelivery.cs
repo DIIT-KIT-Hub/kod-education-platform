@@ -67,7 +67,7 @@ internal sealed partial class OutboxDelivery(
         // Raised after the request's last save: written on their own, into the database of the request's organization.
         DbContext database = organization.Current is null ? provider.GetRequiredService<MasterDbContext>() : provider.GetRequiredService<OrganizationDbContext>();
         var now = time.GetUtcNow();
-        var messages = IntegrationEventOrder.Sort(events).Select(e => (Message: IntegrationEvents.ToMessage(e, now), Event: e)).ToList();
+        var messages = IntegrationEventOrder.Sort(events).Select(e => (Message: IntegrationEvents.ToMessage(e, now, ledger.Batch), Event: e)).ToList();
         foreach (var (message, _) in messages)
         {
             database.Add(message);
@@ -180,12 +180,25 @@ internal sealed partial class OutboxDelivery(
             .Select(static i => (i.MessageId, i.Handler))
             .ToHashSet();
         var key = here?.Id ?? OutboxSchedule.Master;
+        var waiting = await FindWaitedForAsync(database, messages, ids, cancellationToken);
         var processed = 0;
-        foreach (var (message, known) in messages)
+
+        // The first messages of their batches before the others (a stable order: the rest keep theirs).
+        foreach (var (message, known) in messages.OrderBy(static m => m.Message.GoesFirst ? 0 : 1).ToList())
         {
             if (cancellationToken.IsCancellationRequested)
             {
                 break;
+            }
+
+            if (!message.GoesFirst && waiting.TryGetValue(message.Batch, out var until))
+            {
+                // Its batch's first message (an admission of guests) is still due: this one waits for it, no attempt
+                // counted, and is delivered when that one is tried again (review R4-Q01).
+                message.Postpone(until > time.GetUtcNow() ? until : time.GetUtcNow());
+                schedule.Expect(key, message.NextAttemptAt);
+                await database.SaveChangesAsync(CancellationToken.None);
+                continue;
             }
 
             string? error;
@@ -219,6 +232,11 @@ internal sealed partial class OutboxDelivery(
                 {
                     LogFailed(logger, message.Type, message.Id, message.Attempts, error);
                     schedule.Expect(key, message.NextAttemptAt);
+                    if (message.GoesFirst)
+                    {
+                        // The rest of its batch waits for its next attempt; a dead one keeps nothing waiting.
+                        waiting[message.Batch] = message.NextAttemptAt;
+                    }
                 }
             }
 
@@ -251,6 +269,30 @@ internal sealed partial class OutboxDelivery(
     /// <returns>The method of <see cref="IDomainEventHandler{TEvent}"/>.</returns>
     private static MethodInfo MethodOf(Type eventType) =>
         Methods.GetOrAdd(eventType, static type => typeof(IDomainEventHandler<>).MakeGenericType(type).GetMethod(nameof(IDomainEventHandler<IDomainEvent>.HandleAsync))!);
+
+    /// <summary>
+    /// Finds the first messages still due that other messages of the delivery wait for but that it does not deliver
+    /// itself (not due yet: tried again later; the dispatcher took only part of a batch).
+    /// </summary>
+    /// <param name="database">The bookkeeping context.</param>
+    /// <param name="messages">The messages of the delivery.</param>
+    /// <param name="ids">Their identifiers.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>For each batch that waits, when its first message is tried next.</returns>
+    private static async Task<Dictionary<Guid, DateTimeOffset>> FindWaitedForAsync(DbContext database, IReadOnlyList<(OutboxMessage Message, IIntegrationEvent? Event)> messages, List<Guid> ids, CancellationToken cancellationToken)
+    {
+        var batches = messages.Where(static m => !m.Message.GoesFirst).Select(static m => m.Message.Batch).Distinct().ToList();
+        if (batches.Count == 0)
+        {
+            return [];
+        }
+
+        var firsts = await database.Set<OutboxMessage>().AsNoTracking()
+            .Where(m => m.GoesFirst && batches.Contains(m.Batch) && m.ProcessedAt == null && m.DeadAt == null && !ids.Contains(m.Id))
+            .Select(static m => new { m.Batch, m.NextAttemptAt })
+            .ToListAsync(cancellationToken);
+        return firsts.GroupBy(static m => m.Batch).ToDictionary(static g => g.Key, static g => g.Max(static m => m.NextAttemptAt));
+    }
 
     /// <summary>
     /// Logs a failed delivery that will be tried again.
