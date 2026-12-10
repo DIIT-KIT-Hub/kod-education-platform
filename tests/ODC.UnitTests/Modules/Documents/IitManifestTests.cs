@@ -49,7 +49,7 @@ public sealed class IitManifestTests : IDisposable
         Assert.Equal(groups.Keys, manifest.Groups.Order(StringComparer.Ordinal));
         foreach (var (group, folder) in groups)
         {
-            Assert.True(manifest.Compare(group, folder) is [], $"{group}: {string.Join("; ", manifest.Compare(group, folder))}. A new release of the IIT library: set ODC_UPDATE_IIT_MANIFEST=1 and run {nameof(IitManifestTests)}.");
+            Assert.True(manifest.Compare(group, folder) is [], $"{group}: {string.Join("; ", manifest.Compare(group, folder))}. A new release of the IIT library: set ODC_UPDATE_IIT_MANIFEST=1 and run dotnet test tests/ODC.UnitTests -c <your configuration> --no-build -- --filter-class {typeof(IitManifestTests).FullName}");
         }
 
         Assert.Equal(current.ReplaceLineEndings("\n"), File.ReadAllText(file).ReplaceLineEndings("\n"));
@@ -70,6 +70,23 @@ public sealed class IitManifestTests : IDisposable
         Assert.Contains("data/CACertificates.p7b", IitManifest.Shipped.FilesOf(IitManifest.Browser).Keys);
         Assert.Contains("EUSignCP.dll", IitManifest.Shipped.FilesOf("windows-x64").Keys);
         Assert.Contains("euscp.so", IitManifest.Shipped.FilesOf("linux-x64").Keys);
+    }
+
+    [Fact]
+    public void The_repository_ships_no_settings_of_the_native_library_but_an_empty_user_file()
+    {
+        // The server names a settings file of its own before the library starts and makes every setting itself (the
+        // store, revocation by OCSP as Signing:CheckRevocation says), so no settings file ships with the modules — the
+        // vendor's osplm.ini (CheckCRLs=0, a store in /data/certificates) included — but the empty ospus.ini that keeps
+        // the library from creating one in a read-only folder (review R7-Q05).
+        var native = Path.Combine(ServerAssemblies.RepositoryRoot(), "src", "ODC.Web", "Native", "iit");
+        var settings = Directory.EnumerateFiles(native, "*", SearchOption.AllDirectories)
+            .Where(static f => f.EndsWith(".ini", StringComparison.OrdinalIgnoreCase))
+            .Select(f => Path.GetRelativePath(native, f).Replace(Path.DirectorySeparatorChar, '/'))
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(["linux-x64/ospus.ini"], settings);
+        Assert.Equal(0, new FileInfo(Path.Combine(native, "linux-x64", "ospus.ini")).Length);
     }
 
     [Fact]

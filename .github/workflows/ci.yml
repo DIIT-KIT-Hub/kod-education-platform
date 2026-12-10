@@ -90,7 +90,24 @@ jobs:
         run: |
           dotnet ef migrations has-pending-model-changes --project src/ODC.Web --configuration Release --no-build --context MasterDbContext
           dotnet ef migrations has-pending-model-changes --project src/ODC.Web --configuration Release --no-build --context OrganizationDbContext
-      # The IIT library's Linux modules come with the build (iit/ next to the tests); they load each other from there.
+      # Real qualified signatures of every format the cabinet offers (docs/signing-samples.md) name their signer, so the
+      # repository keeps them only encrypted (tests/ODC.UnitTests/Modules/Documents/Fixtures/signing-samples.enc). With
+      # the repository secret SIGNING_SAMPLES_KEY they are unpacked and their tests must pass, not skip (the step names the
+      # kinds it unpacked in ODC_SIGNING_SAMPLES); without it — a pull request from a fork gets no secrets, or the secret
+      # is not set yet — they skip, and the run says so.
+      - name: Signing samples (decrypted with the repository secret)
+        env:
+          SIGNING_SAMPLES_KEY: ${{ secrets.SIGNING_SAMPLES_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -n "${SIGNING_SAMPLES_KEY:-}" ]; then
+            node tools/SigningSamples/archive.mjs unpack --require --github-env "$GITHUB_ENV"
+          else
+            echo "::notice title=Signing samples skipped::SIGNING_SAMPLES_KEY is not available to this run (a pull request from a fork, or the secret is not set): the tests of real qualified signatures (SignatureSampleTests, DstuSampleTests) skip."
+          fi
+      # The IIT library's Linux modules come with the build (iit/ next to the tests). LD_LIBRARY_PATH names that folder
+      # here as the systemd unit of docs/DEPLOYMENT.md names /opt/odc/iit in production: the library's loader (libosi.so)
+      # looks for its modules there, so the tests load the library the way the server does.
       - name: Unit tests (TRX, coverage)
         run: dotnet test tests/ODC.UnitTests -c Release --no-build --results-directory TestResults/unit --report-trx --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
         env:
@@ -121,6 +138,38 @@ jobs:
           set -euo pipefail
           dotnet list OrganizationalDocumentsCabinet.slnx package --vulnerable --include-transitive | tee vulnerable.txt
           ! grep -q "has the following vulnerable packages" vulnerable.txt
+
+  # MigrationListTests cannot tell a deliberate squash from a local ODC_UPDATE_MIGRATION_LIST=rewrite (review R5-N02):
+  # the released migrations of the branch a change goes into must stay the first ones of the change, unless
+  # docs/migration-squashes.md records the squash with the hash of the new list (the gate prints it).
+  migrations:
+    name: Released migrations (the base branch's list stays a prefix)
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: The migration list only appends to the base's
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "pull_request" ]; then
+            base="origin/$BASE_REF"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            # A push compares with the branch as it was (a forced push too: its old head is fetched by its id).
+            git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch --no-tags --quiet origin "$BEFORE" || true
+            base="$BEFORE"
+          else
+            echo "A new branch: nothing to compare."
+            exit 0
+          fi
+          node .github/migrations/migration-list-gate.mjs "$base"
 
   client:
     name: Client (typecheck, lint, tests, build, audit)
@@ -199,8 +248,11 @@ jobs:
       # Kestrel serves https://localhost:7181 with the development certificate (the tests ignore its trust).
       - run: dotnet dev-certs https
       - run: dotnet build ../ODC.Web/ODC.Web.csproj -c Release -p:SkipClientBuild=true
+      # The IIT library is found as in production (docs/DEPLOYMENT.md: LD_LIBRARY_PATH names the iit/ folder of the app).
       - name: Start the server (migrations and the demo data on the first start)
         run: nohup node scripts/e2e-server.mjs > e2e-server.log 2>&1 &
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/src/ODC.Web/bin/Release/net11.0/iit
       - run: pnpm e2e
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()

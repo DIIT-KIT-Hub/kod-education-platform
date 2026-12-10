@@ -28,6 +28,12 @@
 /src/ODC.Web/wwwroot/lib/eusign/                        @ShpurykGleb
 /src/ODC.Web/Native/                                    @ShpurykGleb
 /src/ODC.Client/src/shared/signing/                     @ShpurykGleb
+/tools/                                                 @ShpurykGleb
+/tests/ODC.UnitTests/Modules/Documents/Fixtures/        @ShpurykGleb
+
+# Migrations: a squash is a recorded decision (docs/migration-squashes.md, checked by .github/migrations)
+/src/ODC.Web/Migrations/                                @ShpurykGleb
+/docs/migration-squashes.md                             @ShpurykGleb
 
 # Build, CI and security policy; the shape of the modular monolith (project references)
 /.github/                                               @ShpurykGleb

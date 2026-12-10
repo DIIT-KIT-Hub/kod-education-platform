@@ -26,4 +26,23 @@ internal static class Required
 
         Assert.SkipWhen(missing, reason);
     }
+
+    /// <summary>
+    /// Skips a test of real qualified signatures whose samples are not on this machine — or fails it when the build server
+    /// decrypted samples of that kind from the repository's archive (<c>tools/SigningSamples/archive.mjs unpack</c> names
+    /// them in <c>ODC_SIGNING_SAMPLES</c>, e.g. <c>signed,dstu</c>): with the key at hand the samples must be verified, not
+    /// skipped. Without the key (a pull request from a fork, a developer without samples) the test skips with the reason.
+    /// </summary>
+    /// <param name="kind">The kind of samples: <c>signed</c> (the signing tool's matrix) or <c>dstu</c> (the ДСТУ sample).</param>
+    /// <param name="reason">What is missing and how to make it.</param>
+    public static void SkipWithoutSigningSamples(string kind, string reason)
+    {
+        var unpacked = (Environment.GetEnvironmentVariable("ODC_SIGNING_SAMPLES") ?? string.Empty).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (unpacked.Contains(kind, StringComparer.Ordinal))
+        {
+            Assert.Fail($"{reason} The build server unpacked samples of this kind ({kind}), so they must be here.");
+        }
+
+        Assert.Skip(reason);
+    }
 }
