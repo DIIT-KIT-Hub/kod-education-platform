@@ -6,7 +6,9 @@ namespace ODC.Platform.Infrastructure.Outbox;
 /// An integration event written in the same save as the change that raised it (the transactional outbox). The request
 /// delivers it right after it succeeded; a message still due after <see cref="Grace"/> (the process stopped, a handler
 /// failed) is delivered by <see cref="OutboxDispatcher"/>, again after a growing pause, until <see cref="MaxAttempts"/>
-/// failures make it dead. Kept in the master database and in every organization's database.
+/// failures make it dead. Kept in the master database and in every organization's database. The messages one scope (a
+/// request, a reaction) writes share a <see cref="Batch"/>; one of them that <see cref="GoesFirst"/> (an admission of
+/// guests) is delivered before the others of its batch, which wait while it is due (review R4-Q01).
 /// </summary>
 public sealed class OutboxMessage
 {
@@ -41,12 +43,16 @@ public sealed class OutboxMessage
     /// <param name="type">The event's stable name.</param>
     /// <param name="payload">The event as JSON.</param>
     /// <param name="occurredAt">When it was written.</param>
-    public OutboxMessage(string type, string payload, DateTimeOffset occurredAt)
+    /// <param name="batch">The messages written with it (<see langword="null"/>: a batch of its own).</param>
+    /// <param name="goesFirst">Whether the others of its batch wait for it.</param>
+    public OutboxMessage(string type, string payload, DateTimeOffset occurredAt, Guid? batch = null, bool goesFirst = false)
     {
         Type = type;
         Payload = payload;
         OccurredAt = occurredAt;
         NextAttemptAt = occurredAt + Grace;
+        Batch = batch ?? Id;
+        GoesFirst = goesFirst;
     }
 
     /// <summary>
@@ -77,6 +83,17 @@ public sealed class OutboxMessage
     /// Gets when it was written.
     /// </summary>
     public DateTimeOffset OccurredAt { get; private set; }
+
+    /// <summary>
+    /// Gets the messages written with it: the scope that wrote them (a request, a reaction), or the message itself.
+    /// </summary>
+    public Guid Batch { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the other messages of its batch are delivered only after it (an event marked
+    /// <see cref="IntegrationEventAttribute.First"/>): while it is neither processed nor dead they wait.
+    /// </summary>
+    public bool GoesFirst { get; private set; }
 
     /// <summary>
     /// Gets the failed deliveries so far.
@@ -112,6 +129,13 @@ public sealed class OutboxMessage
         ProcessedAt = now;
         Error = null;
     }
+
+    /// <summary>
+    /// Puts the delivery off without counting an attempt: a message of a batch whose first message is still due waits
+    /// for it, and is delivered right after it (also sooner than the grace a request's new message has).
+    /// </summary>
+    /// <param name="until">When it may be delivered (when the message it waits for is tried again).</param>
+    public void Postpone(DateTimeOffset until) => NextAttemptAt = until;
 
     /// <summary>
     /// Records a failed delivery and plans the next one.

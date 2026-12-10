@@ -385,7 +385,14 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
         Assert.Empty(await World.Db.SignedFiles.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken));
         Assert.Empty(World.Files.Stored);
         Assert.Equal(2, World.Files.Deleted.Count);
-        Assert.Contains(World.Audit.Entries, e => e.Action == AuditActions.SignedFileExpired && e.EntityId == id.ToString() && e.Details == "a.txt");
+        var expired = Assert.Single(World.Audit.Entries, static e => e.Action == AuditActions.SignedFileExpired);
+        Assert.Equal(id.ToString(), expired.EntityId);
+        Assert.Equal("Файлів: 1; CAdES", expired.Details);
+
+        // No entry about the signing tool's files names a file (review R4-T04): the names are masked content.
+        Assert.All(
+            World.Audit.Entries.Where(static e => e.Action is AuditActions.FilesSigned or AuditActions.SignedFileExpired or AuditActions.SignedFileDeleted),
+            static e => Assert.DoesNotContain("a.txt", e.Details ?? string.Empty, StringComparison.Ordinal));
     }
 
     [Fact]

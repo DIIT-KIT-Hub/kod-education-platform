@@ -17,8 +17,13 @@ namespace ODC.Platform.Infrastructure.Email;
 /// server refuses for good (a 5xx answer, a malformed address) are deleted; a failed connection or a temporary refusal
 /// tries the message again later (<see cref="OutboxEmail.Failed"/>: a growing pause, at most
 /// <see cref="OutboxEmail.MaxAttempts"/> times). The rows are claimed for a lease in one statement (<c>FOR UPDATE SKIP
-/// LOCKED</c>), so two instances never send one message at once. Addresses are never logged. With <see cref="EmailOptions.PickupDirectory"/>
-/// the messages are written as <c>.eml</c> files instead (development, tests).
+/// LOCKED</c>), so two instances never send one message at once: a batch stops trying further messages
+/// <see cref="LeaseMargin"/> before its lease runs out, the outcome of every message is saved as soon as the server
+/// answered it, and what a stop or the lease left untried is due again at once (review R4-Q03). The one window left —
+/// the server took a message and the answer or the save did not come (a stop, a crash) — sends it again with the same
+/// <c>Message-ID</c> (the row's identifier), which mail programs show once (review R4-Q04). Addresses are never logged.
+/// With <see cref="EmailOptions.PickupDirectory"/> the messages are written as <c>.eml</c> files instead (development,
+/// tests).
 /// </summary>
 /// <param name="queue">The encryption of the messages and the wake signal of the outbox.</param>
 /// <param name="scopes">Creates scopes of the master database.</param>
@@ -50,6 +55,11 @@ internal sealed partial class SmtpEmailSender(
     private static readonly TimeSpan Lease = TimeSpan.FromMinutes(15);
 
     /// <summary>
+    /// How long before its lease runs out a batch stops trying further messages (another instance may claim them then).
+    /// </summary>
+    private static readonly TimeSpan LeaseMargin = TimeSpan.FromMinutes(5);
+
+    /// <summary>
     /// How often the table is looked at without a new message.
     /// </summary>
     private static readonly TimeSpan Poll = TimeSpan.FromSeconds(15);
@@ -58,6 +68,95 @@ internal sealed partial class SmtpEmailSender(
     /// When the failed messages were last cleared.
     /// </summary>
     private DateTimeOffset _cleared;
+
+    /// <summary>
+    /// Builds the MIME message.
+    /// </summary>
+    /// <param name="id">The message's row: its Message-ID, the same at every attempt (a message sent twice is one
+    /// message to the mail programs; review R4-Q04).</param>
+    /// <param name="message">The message.</param>
+    /// <param name="settings">The e-mail settings.</param>
+    /// <returns>The MIME message.</returns>
+    internal static MimeMessage ToMime(Guid id, EmailMessage message, EmailOptions settings)
+    {
+        var from = string.IsNullOrWhiteSpace(settings.FromAddress) ? "no-reply@localhost" : settings.FromAddress;
+        var mime = new MimeMessage();
+        mime.From.Add(new MailboxAddress(settings.FromName, from));
+        mime.MessageId = FormattableString.Invariant($"{id:N}@{from[(from.LastIndexOf('@') + 1)..]}");
+        mime.To.Add(new MailboxAddress(message.ToName, message.To));
+        mime.Subject = message.Subject;
+
+        // RFC 3834: an automatic message, so mail programs do not send out-of-office answers to it.
+        mime.Headers.Add("Auto-Submitted", "auto-generated");
+        mime.Body = new BodyBuilder { HtmlBody = message.Html, TextBody = message.Text }.ToMessageBody();
+        return mime;
+    }
+
+    /// <summary>
+    /// Sends one batch of due messages (claimed for a lease). The outcome of each message is saved as soon as the mail
+    /// server answered it, so a stop in the middle of a batch sends nothing again that was sent; what the batch did not
+    /// try (a stop, a lease about to run out) is given back at once without counting an attempt (review R4-Q03).
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>How many messages were due.</returns>
+    internal async Task<int> SendDueAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var now = time.GetUtcNow();
+
+        // One statement claims the due rows for a lease (no transaction held while the mail server answers): another
+        // instance skips them, and a crash in the middle makes them due again only after the lease.
+        var leased = now + Lease;
+        var due = await master.OutboxEmails.FromSql($"UPDATE email_outbox SET next_attempt_at = {leased} WHERE id IN (SELECT id FROM email_outbox WHERE failed_at IS NULL AND next_attempt_at <= {now} ORDER BY created_at, id LIMIT {BatchSize} FOR UPDATE SKIP LOCKED) RETURNING *")
+            .ToListAsync(cancellationToken);
+        if (due.Count == 0)
+        {
+            return 0;
+        }
+
+        var open = due.ToHashSet();
+        async Task SettleAsync(OutboxEmail row, string? error)
+        {
+            if (error is null)
+            {
+                master.OutboxEmails.Remove(row);
+            }
+            else
+            {
+                row.Failed(time.GetUtcNow(), error);
+            }
+
+            open.Remove(row);
+
+            // Kept even when the stop comes now: a sent message is never sent again.
+            await master.SaveChangesAsync(CancellationToken.None);
+        }
+
+        try
+        {
+            // Another instance may claim the rows once the lease ran out: the batch stops well before.
+            await DeliverAsync(due, leased - LeaseMargin, SettleAsync, cancellationToken);
+        }
+        finally
+        {
+            if (open.Count > 0)
+            {
+                // Not tried (or not answered: the stop came while the server had it, so it may arrive twice — with the
+                // same Message-ID): due again at once, no attempt counted.
+                var back = time.GetUtcNow();
+                foreach (var row in open)
+                {
+                    row.Release(back);
+                }
+
+                await master.SaveChangesAsync(CancellationToken.None);
+                queue.Wake();
+            }
+        }
+
+        return due.Count;
+    }
 
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -95,6 +194,14 @@ internal sealed partial class SmtpEmailSender(
     private static partial void LogDeferred(ILogger logger, int count, Exception exception);
 
     /// <summary>
+    /// Logs messages given back because the lease of the batch is about to run out.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="count">How many.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The lease of {Count} e-mail(s) runs out; they are given back for the next round")]
+    private static partial void LogLeaseRunsOut(ILogger logger, int count);
+
+    /// <summary>
     /// Logs a message refused for good.
     /// </summary>
     /// <param name="logger">The logger.</param>
@@ -109,25 +216,6 @@ internal sealed partial class SmtpEmailSender(
     /// <param name="exception">The failure.</param>
     [LoggerMessage(Level = LogLevel.Error, Message = "A round of sending e-mails failed")]
     private static partial void LogRoundFailed(ILogger logger, Exception exception);
-
-    /// <summary>
-    /// Builds the MIME message.
-    /// </summary>
-    /// <param name="message">The message.</param>
-    /// <param name="settings">The e-mail settings.</param>
-    /// <returns>The MIME message.</returns>
-    private static MimeMessage ToMime(EmailMessage message, EmailOptions settings)
-    {
-        var mime = new MimeMessage();
-        mime.From.Add(new MailboxAddress(settings.FromName, string.IsNullOrWhiteSpace(settings.FromAddress) ? "no-reply@localhost" : settings.FromAddress));
-        mime.To.Add(new MailboxAddress(message.ToName, message.To));
-        mime.Subject = message.Subject;
-
-        // RFC 3834: an automatic message, so mail programs do not send out-of-office answers to it.
-        mime.Headers.Add("Auto-Submitted", "auto-generated");
-        mime.Body = new BodyBuilder { HtmlBody = message.Html, TextBody = message.Text }.ToMessageBody();
-        return mime;
-    }
 
     /// <summary>
     /// Sends the due messages whenever new ones arrive or the poll interval passes.
@@ -168,54 +256,18 @@ internal sealed partial class SmtpEmailSender(
     }
 
     /// <summary>
-    /// Sends one batch of due messages (claimed for a lease).
-    /// </summary>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>How many messages were due.</returns>
-    private async Task<int> SendDueAsync(CancellationToken cancellationToken)
-    {
-        await using var scope = scopes.CreateAsyncScope();
-        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
-        var now = time.GetUtcNow();
-
-        // One statement claims the due rows for a lease (no transaction held while the mail server answers): another
-        // instance skips them, and a crash in the middle makes them due again only after the lease.
-        var leased = now + Lease;
-        var due = await master.OutboxEmails.FromSql($"UPDATE email_outbox SET next_attempt_at = {leased} WHERE id IN (SELECT id FROM email_outbox WHERE failed_at IS NULL AND next_attempt_at <= {now} ORDER BY created_at LIMIT {BatchSize} FOR UPDATE SKIP LOCKED) RETURNING *")
-            .ToListAsync(cancellationToken);
-        if (due.Count == 0)
-        {
-            return 0;
-        }
-
-        var failures = await DeliverAsync(due, cancellationToken);
-        foreach (var row in due)
-        {
-            if (failures.TryGetValue(row.Id, out var error))
-            {
-                row.Failed(now, error);
-            }
-            else
-            {
-                master.OutboxEmails.Remove(row);
-            }
-        }
-
-        // The outcome is kept even when the stop comes now: a sent message is never sent again.
-        await master.SaveChangesAsync(CancellationToken.None);
-        return due.Count;
-    }
-
-    /// <summary>
-    /// Delivers messages: through the pickup folder or one SMTP connection.
+    /// Delivers messages: through the pickup folder or one SMTP connection, settling each as soon as its outcome is
+    /// known.
     /// </summary>
     /// <param name="rows">The messages.</param>
+    /// <param name="deadline">When the batch stops trying further messages (the lease is about to run out).</param>
+    /// <param name="settle">Records the outcome of a message: <see langword="null"/> when it is done (sent, or refused
+    /// for good), else the kind of failure of a message tried again later.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The kind of failure of each message that is tried again later (the others are done).</returns>
-    private async Task<Dictionary<Guid, string>> DeliverAsync(List<OutboxEmail> rows, CancellationToken cancellationToken)
+    /// <returns>A task.</returns>
+    private async Task DeliverAsync(List<OutboxEmail> rows, DateTimeOffset deadline, Func<OutboxEmail, string?, Task> settle, CancellationToken cancellationToken)
     {
         var settings = options.Value;
-        var failures = new Dictionary<Guid, string>();
         var messages = new List<(OutboxEmail Row, EmailMessage Message)>();
         foreach (var row in rows)
         {
@@ -227,6 +279,7 @@ internal sealed partial class SmtpEmailSender(
             {
                 // Unreadable (the keys were replaced): it can never be sent.
                 LogRefused(logger, exception);
+                await settle(row, null);
             }
         }
 
@@ -234,14 +287,15 @@ internal sealed partial class SmtpEmailSender(
         {
             var folder = Path.GetFullPath(settings.PickupDirectory!, environment.ContentRootPath);
             Directory.CreateDirectory(folder);
-            foreach (var (_, message) in messages)
+            foreach (var (row, message) in messages)
             {
                 var path = Path.Combine(folder, FormattableString.Invariant($"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.eml"));
-                await ToMime(message, settings).WriteToAsync(path, cancellationToken);
+                await ToMime(row.Id, message, settings).WriteToAsync(path, cancellationToken);
+                await settle(row, null);
             }
 
             LogSent(logger, messages.Count);
-            return failures;
+            return;
         }
 
         using var client = new SmtpClient();
@@ -262,22 +316,35 @@ internal sealed partial class SmtpEmailSender(
         catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
         {
             LogDeferred(logger, messages.Count, exception);
-            return messages.ToDictionary(static m => m.Row.Id, _ => exception.GetType().Name);
+            foreach (var (row, _) in messages)
+            {
+                await settle(row, exception.GetType().Name);
+            }
+
+            return;
         }
 
         var sent = 0;
         for (var index = 0; index < messages.Count; index++)
         {
+            if (time.GetUtcNow() >= deadline)
+            {
+                // The rest is given back for the next round (SendDueAsync).
+                LogLeaseRunsOut(logger, messages.Count - index);
+                break;
+            }
+
             var (row, message) = messages[index];
+            string? error = null;
             try
             {
-                await client.SendAsync(new SendRequest(ToMime(message, settings)), cancellationToken);
+                await client.SendAsync(new SendRequest(ToMime(row.Id, message, settings)), cancellationToken);
                 sent++;
             }
             catch (SmtpCommandException exception) when ((int)exception.StatusCode < 500)
             {
                 // A temporary refusal (4xx): later.
-                failures[row.Id] = $"{exception.GetType().Name} {(int)exception.StatusCode}";
+                error = $"{exception.GetType().Name} {(int)exception.StatusCode}";
             }
             catch (Exception exception) when (exception is SmtpCommandException or ParseException or FormatException)
             {
@@ -290,11 +357,13 @@ internal sealed partial class SmtpEmailSender(
                 LogDeferred(logger, messages.Count - index, exception);
                 foreach (var (rest, _) in messages.Skip(index))
                 {
-                    failures[rest.Id] = exception.GetType().Name;
+                    await settle(rest, exception.GetType().Name);
                 }
 
                 break;
             }
+
+            await settle(row, error);
         }
 
         if (client.IsConnected)
@@ -303,7 +372,6 @@ internal sealed partial class SmtpEmailSender(
         }
 
         LogSent(logger, sent);
-        return failures;
     }
 
     /// <summary>

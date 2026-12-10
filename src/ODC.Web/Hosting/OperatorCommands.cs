@@ -23,7 +23,8 @@ namespace ODC.Web.Hosting;
 /// <item><c>audit-archive CODE|platform|--all YYYY-MM-DD</c>: archives the audit entries of a trail older than the day
 /// (UTC) into an encrypted file and removes them, recording the archiving in the trail (<see cref="AuditArchives"/>);
 /// <c>audit-archive show CODE|platform FILE</c> prints the entries of an archive (a path, or a name in its folder; the
-/// trail a deleted organization left is the platform's: review I8.4).</item>
+/// trail a deleted organization left and its earlier archives are the platform's, read with the platform's key also
+/// under its former code: reviews I8.4 and R5-Q01).</item>
 /// </list>
 /// </summary>
 internal static class OperatorCommands
@@ -217,12 +218,16 @@ internal static class OperatorCommands
                     Organization? organization = null;
                     if (!string.Equals(command[2], AuditArchives.PlatformTrail, StringComparison.OrdinalIgnoreCase))
                     {
-                        if (await ChooseOrganizationsAsync(services, command[2], cancellationToken) is not [var chosen])
+                        // A code no organization has any more: its archives were given to the platform when it was deleted
+                        // (review R5-Q01), so they are read with the platform's key.
+                        if (await ChooseOrganizationsAsync(services, command[2], cancellationToken) is [var chosen])
                         {
-                            return await ReportUnknownAsync(error, command[2]);
+                            organization = chosen;
                         }
-
-                        organization = chosen;
+                        else
+                        {
+                            await error.WriteLineAsync($"No organization with the code {command[2]}: the archive is read with the platform's key (the archives of a deleted organization are the platform's).".AsMemory(), cancellationToken);
+                        }
                     }
 
                     try

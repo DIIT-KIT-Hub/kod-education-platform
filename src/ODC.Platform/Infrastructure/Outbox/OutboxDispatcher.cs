@@ -259,6 +259,7 @@ internal sealed partial class OutboxDispatcher(
             var due = await database.Set<OutboxMessage>()
                 .Where(m => m.ProcessedAt == null && m.DeadAt == null && m.NextAttemptAt <= now)
                 .OrderBy(static m => m.OccurredAt)
+                .ThenByDescending(static m => m.GoesFirst)
                 .ThenBy(static m => m.Id)
                 .Take(BatchSize)
                 .ToListAsync(cancellationToken);

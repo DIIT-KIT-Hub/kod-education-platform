@@ -38,6 +38,15 @@ try
 
     // Wrong settings stop here, before a database is migrated or seeded with them (SettingsValidation).
     await app.Services.ValidateSettingsAsync();
+
+    // The start and the commands run as the account that owns the data folders (Unix; review R5-T04): another one would
+    // leave keys, files, backups or archives the service cannot read.
+    if (DataFolders.Check(app.Services) is { } foreign)
+    {
+        await Console.Error.WriteLineAsync(foreign);
+        return 2;
+    }
+
     if (command is not null)
     {
         // The host is not started for a command, so Ctrl+C is not hooked by it: the first one cancels the command (its

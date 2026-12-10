@@ -55,11 +55,15 @@ public static class DependencyInjection
             ArgumentNullException.ThrowIfNull(configuration);
             ArgumentNullException.ThrowIfNull(environment);
 
-            var connectionString = configuration.GetConnectionString("Database")
-                ?? throw new InvalidOperationException("Connection string 'ConnectionStrings:Database' is not configured.");
+            // The master's pool is limited by Database:MaxPoolSize (Npgsql's default of 100 lets a burst of requests take
+            // every connection of the server; review R5-Q02); the organizations' strings derived from it set their own.
+            var connectionString = DatabaseOptions.Pooled(
+                configuration.GetConnectionString("Database") ?? throw new InvalidOperationException("Connection string 'ConnectionStrings:Database' is not configured."),
+                DatabaseOptions.Read(configuration).MaxPoolSize);
 
             services.AddSingleton(TimeProvider.System);
             services.AddMemoryCache();
+            services.Configure<DatabaseOptions>(configuration.GetSection(DatabaseOptions.SectionName));
             services.Configure<OrganizationOptions>(configuration.GetSection(OrganizationOptions.SectionName));
             services.AddSingleton<OrganizationSecrets>();
 

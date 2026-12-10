@@ -277,6 +277,58 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task A_deletion_cut_off_is_finished_by_the_background_work_and_the_organizations_archives_stay_readable()
+    {
+        using var admin = await app.Accounts.AdminAsync();
+        var (id, code) = await CreateOrganizationAsync(admin);
+        await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/suspend", null));
+
+        // An archive the operator made earlier, encrypted with the organization's own key (review R5-Q01).
+        var registry = app.Services.GetRequiredService<OrganizationRegistry>();
+        var organization = (await registry.FindAsync(id, TestContext.Current.CancellationToken))!;
+        var archives = app.Services.GetRequiredService<AuditArchives>();
+        Directory.CreateDirectory(archives.Folder);
+        var name = $"{code.ToLowerInvariant()}-before-20260101-20261208-020000.jsonl.odc";
+        var path = Path.Combine(archives.Folder, name);
+        await using (var target = File.Create(path))
+        {
+            using var writer = EncryptedFile.Write(target, app.Services.GetRequiredService<FileKeys>().Of(organization), AuditArchives.Binding);
+            await writer.WriteAsync("{\"action\":\"structure.changed\"}\n"u8.ToArray(), TestContext.Current.CancellationToken);
+            await writer.CompleteAsync(TestContext.Current.CancellationToken);
+        }
+
+        // A deletion whose request was cut off after it began (review R5-Q03): the background work finishes it.
+        await app.InScopeAsync(async services =>
+        {
+            var master = services.GetRequiredService<MasterDbContext>();
+            var stored = await master.Organizations.SingleAsync(o => o.Id == id, TestContext.Current.CancellationToken);
+            stored.BeginDeletion();
+            await master.SaveChangesAsync(TestContext.Current.CancellationToken);
+            return true;
+        });
+        registry.Invalidate();
+        await app.Services.GetRequiredService<OrganizationCreationService>().FinishDeletionsAsync(TestContext.Current.CancellationToken);
+        await Eventually.UntilAsync(
+            async () => !await app.InScopeAsync(services => services.GetRequiredService<MasterDbContext>().Organizations.AnyAsync(o => o.Id == id, TestContext.Current.CancellationToken)),
+            TimeSpan.FromSeconds(60),
+            "the background work finishing the deletion");
+
+        // The earlier archive is the platform's now: read with its former code or as the platform's, under the same name.
+        foreach (var trail in new[] { code, AuditArchives.PlatformTrail })
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            Assert.Equal(0, await ODC.Web.Hosting.OperatorCommands.RunAsync(app.Services, ["audit-archive", "show", trail, name], output, error, TestContext.Current.CancellationToken));
+            Assert.Contains("\"action\":\"structure.changed\"", output.ToString(), StringComparison.Ordinal);
+        }
+
+        var exported = await app.InScopeAsync(services => services.GetRequiredService<MasterDbContext>().AuditEntries.AsNoTracking()
+            .SingleAsync(e => e.Action == AuditActions.OrganizationTrailExported && e.EntityId == id.ToString(), TestContext.Current.CancellationToken));
+        Assert.Contains("перешифрованих ключем платформи: 1", exported.Details, StringComparison.Ordinal);
+        File.Delete(path);
+    }
+
+    [Fact]
     public async Task An_organization_is_created_in_the_background_with_the_administrators_choice_of_its_root()
     {
         // Review I7.7: the request only registers it; review I8.1: the root unit gets the type and order chosen, not the

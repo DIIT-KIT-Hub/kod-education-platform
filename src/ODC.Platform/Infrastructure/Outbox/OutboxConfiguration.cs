@@ -22,6 +22,9 @@ internal sealed class OutboxConfiguration : IEntityTypeConfiguration<OutboxMessa
         builder.HasIndex(static m => m.NextAttemptAt).HasFilter("processed_at IS NULL AND dead_at IS NULL");
         builder.HasIndex(static m => m.ProcessedAt);
         builder.HasIndex(static m => m.DeadAt).HasFilter("dead_at IS NOT NULL");
+
+        // A delivery looks up the first messages still due of the batches it delivers (review R4-Q01).
+        builder.HasIndex(static m => m.Batch).HasFilter("goes_first AND processed_at IS NULL AND dead_at IS NULL");
     }
 
     /// <inheritdoc />

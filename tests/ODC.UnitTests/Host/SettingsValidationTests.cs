@@ -137,6 +137,57 @@ public sealed class SettingsValidationTests
     }
 
     [Fact]
+    public async Task The_pool_of_the_master_database_is_limited_and_keeps_its_range()
+    {
+        await using var provider = Validating(new()
+        {
+            ["Email:SiteUrl"] = "https://odc.example.com",
+            ["Seed:AdminEmail"] = "admin@example.com",
+            ["Database:MaxPoolSize"] = "1000",
+        });
+
+        var failure = await Assert.ThrowsAsync<OptionsValidationException>(() => provider.ValidateSettingsAsync(TestContext.Current.CancellationToken));
+
+        Assert.Contains(failure.Failures, static message => message.Contains(nameof(DatabaseOptions.MaxPoolSize), StringComparison.Ordinal));
+        Assert.Equal(30, new DatabaseOptions().MaxPoolSize);
+    }
+
+    [Fact]
+    public void The_master_and_the_log_get_their_pools_whatever_the_connection_string_says()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Database:MaxPoolSize"] = "40",
+            ["Database:LogsMaxPoolSize"] = "nonsense",
+        }).Build();
+
+        var pools = DatabaseOptions.Read(configuration);
+        var master = DatabaseOptions.Pooled("Host=db;Database=odc;Maximum Pool Size=100;Minimum Pool Size=50", pools.MaxPoolSize);
+
+        Assert.Equal((40, DatabaseOptions.DefaultLogsMaxPoolSize), (pools.MaxPoolSize, pools.LogsMaxPoolSize));
+        var parsed = new Npgsql.NpgsqlConnectionStringBuilder(master);
+        Assert.Equal((40, 40), (parsed.MaxPoolSize, parsed.MinPoolSize));
+
+        // The log in the master database shares the master's pool: the same text is the same pool.
+        Assert.Equal(master, DatabaseOptions.Pooled("Host=db;Database=odc;Maximum Pool Size=100;Minimum Pool Size=50", pools.MaxPoolSize));
+        Assert.Equal(30, DatabaseOptions.Read(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Database:MaxPoolSize"] = "0" }).Build()).MaxPoolSize);
+    }
+
+    [Fact]
+    public void The_connections_of_every_server_follow_the_documented_formula()
+    {
+        var organizations = new OrganizationOptions { MaxPoolSize = 10, Servers = 2, MigrationParallelism = 4 };
+        var pools = new DatabaseOptions { MaxPoolSize = 30, LogsMaxPoolSize = 2 };
+
+        // One server: the master's pool, the log's own pool and one pool per organization.
+        Assert.Equal(30 + 2 + (5 * 10), pools.ConnectionsOfOneServer(5, organizations, separateLogs: true));
+        Assert.Equal(30 + (5 * 10), pools.ConnectionsOfOneServer(5, organizations, separateLogs: false));
+
+        // Every server, and the start's own: the owners' migrations and the administration account.
+        Assert.Equal((2 * 82) + 4 + 1, pools.ConnectionsOfAllServers(5, organizations, separateLogs: true));
+    }
+
+    [Fact]
     public void A_role_password_is_sent_as_its_scram_verifier()
     {
         var salt = Enumerable.Range(1, 16).Select(static b => (byte)b).ToArray();
@@ -167,6 +218,7 @@ public sealed class SettingsValidationTests
             .Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName))
             .Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName))
             .Configure<SessionLifetimeOptions>(configuration.GetSection(SessionLifetimeOptions.SectionName))
+            .Configure<DatabaseOptions>(configuration.GetSection(DatabaseOptions.SectionName))
             .AddSettingsValidation()
             .BuildServiceProvider();
     }

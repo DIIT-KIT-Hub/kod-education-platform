@@ -14,6 +14,12 @@ public sealed class OutboxLedger
     private readonly List<(DbContext Database, OutboxMessage Message, IIntegrationEvent Event)> _written = [];
 
     /// <summary>
+    /// Gets the batch of every message this scope writes (<see cref="OutboxMessage.Batch"/>): an admission of guests
+    /// written in one save goes before the events of every save of the same request (review R4-Q01).
+    /// </summary>
+    public Guid Batch { get; } = Guid.CreateVersion7();
+
+    /// <summary>
     /// Remembers a written message.
     /// </summary>
     /// <param name="database">The context that saves it.</param>

@@ -10,8 +10,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using MimeKit;
 using ODC.Platform.Infrastructure.Email;
+using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Email;
@@ -218,6 +220,102 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
         Assert.All(left, static r => Assert.Equal((1, "SocketException"), (r.Attempts, r.LastError)));
     }
 
+    [Fact]
+    public async Task A_stop_in_the_middle_of_a_batch_keeps_what_was_sent_and_gives_the_rest_back_at_once()
+    {
+        // Review R4-Q03: the outcome of each message is saved when the server answered it; the untried rest is due again
+        // at once, no attempt counted (formerly the whole batch waited for its lease and the sent ones went again).
+        database.Reset();
+        await using var server = new FakeSmtpServer();
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 10, 9, 0, 0, TimeSpan.Zero));
+        await using var services = Services();
+        await QueueAsync(services, Smtp(server.Port), clock, Message("first@example.com"), Message("hang@example.com"), Message("third@example.com"));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        server.OnRecipient = recipient =>
+        {
+            if (recipient.StartsWith("hang", StringComparison.Ordinal))
+            {
+                stop.Cancel();
+            }
+        };
+        using var sender = new SmtpEmailSender(services.GetRequiredService<EmailQueue>(), services.GetRequiredService<IServiceScopeFactory>(), Options.Create(Smtp(server.Port)), _folder.Environment, clock, NullLogger<SmtpEmailSender>.Instance);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sender.SendDueAsync(stop.Token));
+
+        Assert.Equal(["first@example.com"], server.Delivered);
+        var left = await StoredAsync(services);
+        Assert.Equal(2, left.Count);
+        Assert.All(left, r => Assert.Equal((0, clock.GetUtcNow()), (r.Attempts, r.NextAttemptAt)));
+    }
+
+    [Fact]
+    public async Task A_batch_stops_before_its_lease_runs_out_and_gives_the_rest_back()
+    {
+        // Review R4-Q03: another instance may claim the rows once the lease ran out, so the batch stops well before.
+        database.Reset();
+        await using var server = new FakeSmtpServer();
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 10, 9, 0, 0, TimeSpan.Zero));
+        await using var services = Services();
+        await QueueAsync(services, Smtp(server.Port), clock, Message("first@example.com"), Message("second@example.com"), Message("third@example.com"));
+        server.OnRecipient = recipient =>
+        {
+            if (recipient.StartsWith("first", StringComparison.Ordinal))
+            {
+                clock.Advance(TimeSpan.FromMinutes(11));
+            }
+        };
+        using var sender = new SmtpEmailSender(services.GetRequiredService<EmailQueue>(), services.GetRequiredService<IServiceScopeFactory>(), Options.Create(Smtp(server.Port)), _folder.Environment, clock, NullLogger<SmtpEmailSender>.Instance);
+
+        Assert.Equal(3, await sender.SendDueAsync(Token));
+
+        Assert.Equal(["first@example.com"], server.Delivered);
+        var left = await StoredAsync(services);
+        Assert.Equal(2, left.Count);
+        Assert.All(left, r => Assert.Equal((0, clock.GetUtcNow()), (r.Attempts, r.NextAttemptAt)));
+    }
+
+    [Fact]
+    public void Every_attempt_of_a_message_carries_the_message_id_of_its_row()
+    {
+        // Review R4-Q04: a message sent again (the answer or the save after it was lost) is the same e-mail.
+        var id = Guid.NewGuid();
+
+        var first = SmtpEmailSender.ToMime(id, Message("a@example.com"), Smtp(25));
+        var again = SmtpEmailSender.ToMime(id, Message("a@example.com"), Smtp(25));
+
+        Assert.Equal($"{id:N}@example.com", first.MessageId);
+        Assert.Equal(first.MessageId, again.MessageId);
+        Assert.Equal($"{id:N}@localhost", SmtpEmailSender.ToMime(id, Message("a@example.com"), Pickup()).MessageId);
+    }
+
+    [Fact]
+    public async Task A_reaction_delivered_again_queues_its_e_mails_once_under_the_same_identifiers()
+    {
+        // Review R4-Q04: the e-mails of a reaction are named by its outbox message, so a second delivery adds nothing
+        // still waiting (and would send one already sent with the same Message-ID).
+        database.Reset();
+        await using var services = Services();
+        var origin = Guid.NewGuid();
+        EmailMessage[] messages = [Message("a@example.com"), Message("b@example.com")];
+        for (var delivery = 0; delivery < 2; delivery++)
+        {
+            await using var scope = services.CreateAsyncScope();
+            await Outbox(scope, Pickup(), origin).SendAsync(messages, Token);
+        }
+
+        var stored = await StoredAsync(services);
+        Assert.Equal(new[] { EmailOutbox.KeyOf(origin, 0, messages[0]), EmailOutbox.KeyOf(origin, 1, messages[1]) }.Order(), stored.Select(static s => s.Id).Order());
+        Assert.NotEqual(EmailOutbox.KeyOf(origin, 0, messages[0]), EmailOutbox.KeyOf(Guid.NewGuid(), 0, messages[0]));
+
+        // Outside a reaction every call queues new e-mails.
+        await using (var scope = services.CreateAsyncScope())
+        {
+            await Outbox(scope, Pickup()).SendAsync(messages, Token);
+        }
+
+        Assert.Equal(4, (await StoredAsync(services)).Count);
+    }
+
     /// <summary>
     /// A plain message.
     /// </summary>
@@ -230,14 +328,35 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     /// </summary>
     /// <param name="scope">The scope (its master database).</param>
     /// <param name="options">The settings.</param>
+    /// <param name="origin">The outbox message whose reaction sends the e-mails, if any.</param>
+    /// <param name="clock">The clock (the system's by default).</param>
     /// <returns>The outbox.</returns>
-    private static EmailOutbox Outbox(AsyncServiceScope scope, EmailOptions options) => new(
+    private static EmailOutbox Outbox(AsyncServiceScope scope, EmailOptions options, Guid? origin = null, TimeProvider? clock = null) => new(
         Options.Create(options),
         scope.ServiceProvider.GetRequiredService<EmailQueue>(),
         scope.ServiceProvider.GetRequiredService<MasterDbContext>(),
         scope.ServiceProvider.GetRequiredService<IServiceScopeFactory>(),
-        TimeProvider.System,
+        new DeliveredMessage { Id = origin },
+        clock ?? TimeProvider.System,
         NullLogger<EmailOutbox>.Instance);
+
+    /// <summary>
+    /// Queues messages one after another, a second apart on a clock, so the sender takes them in this order.
+    /// </summary>
+    /// <param name="services">The services.</param>
+    /// <param name="options">The settings.</param>
+    /// <param name="clock">The clock.</param>
+    /// <param name="messages">The messages.</param>
+    /// <returns>A task.</returns>
+    private static async Task QueueAsync(ServiceProvider services, EmailOptions options, FakeTimeProvider clock, params EmailMessage[] messages)
+    {
+        foreach (var message in messages)
+        {
+            await using var scope = services.CreateAsyncScope();
+            await Outbox(scope, options, clock: clock).SendAsync([message], Token);
+            clock.Advance(TimeSpan.FromSeconds(1));
+        }
+    }
 
     /// <summary>
     /// Settings that write e-mails into the folder <c>mail</c> of the content root.
@@ -407,6 +526,11 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
         /// </summary>
         public IReadOnlyList<string> Delivered => [.. _delivered];
 
+        /// <summary>
+        /// Gets or sets what runs when a recipient is named (before the answer; <c>hang@…</c> is never answered).
+        /// </summary>
+        public Action<string>? OnRecipient { get; set; }
+
         /// <inheritdoc />
         public async ValueTask DisposeAsync()
         {
@@ -475,6 +599,13 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
                         break;
                     case "RCPT":
                         recipient = line[(line.IndexOf('<', StringComparison.Ordinal) + 1)..line.IndexOf('>', StringComparison.Ordinal)];
+                        OnRecipient?.Invoke(recipient);
+                        if (recipient.StartsWith("hang@", StringComparison.Ordinal))
+                        {
+                            // Never answers (a server that went quiet): the client waits until it gives up.
+                            await Task.Delay(Timeout.Infinite, _stop.Token);
+                        }
+
                         await writer.WriteLineAsync(recipient.Split('@')[0] switch
                         {
                             "later" => "450 4.2.1 Try again later",

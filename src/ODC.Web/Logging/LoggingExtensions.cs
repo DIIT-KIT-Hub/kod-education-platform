@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Npgsql;
 using NpgsqlTypes;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Web.Realtime;
 using Serilog;
 using Serilog.Events;
@@ -137,12 +138,22 @@ internal static partial class LoggingExtensions
     private static partial void LogIndexFailed(Microsoft.Extensions.Logging.ILogger logger, string table, Exception exception);
 
     /// <summary>
-    /// The database of the log: <c>ConnectionStrings:Logs</c>, else the master's.
+    /// The database of the log: <c>ConnectionStrings:Logs</c> with a small pool of its own
+    /// (<c>Database:LogsMaxPoolSize</c>), else the master's with the master's pool — the same text, so the log shares the
+    /// master's pool instead of Npgsql's default of 100 more connections (review R5-Q02).
     /// </summary>
     /// <param name="configuration">The configuration.</param>
     /// <returns>The connection string, or null.</returns>
     private static string? ConnectionStringOf(IConfiguration configuration)
-        => configuration.GetConnectionString("Logs") is { Length: > 0 } logs ? logs : configuration.GetConnectionString("Database");
+    {
+        var pools = DatabaseOptions.Read(configuration);
+        if (configuration.GetConnectionString("Logs") is { Length: > 0 } logs)
+        {
+            return DatabaseOptions.Pooled(logs, pools.LogsMaxPoolSize);
+        }
+
+        return configuration.GetConnectionString("Database") is { Length: > 0 } master ? DatabaseOptions.Pooled(master, pools.MaxPoolSize) : null;
+    }
 
     /// <summary>
     /// A plain table name (lower-case letters, digits and underscores), safe to put into a statement.

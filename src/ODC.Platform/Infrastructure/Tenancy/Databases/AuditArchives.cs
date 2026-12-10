@@ -24,7 +24,10 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// and every removal leaves its own entry behind. An organization's trail is archived as its database's owner (the
 /// application role may only read and add). Before a deleted organization's database is dropped, its whole trail is kept
 /// the same way with the platform's key (<see cref="KeepTrailOfAsync"/>, review I8.4): the platform keeps it after the
-/// organization's key is gone, and the operator reads it with <c>audit-archive show platform FILE</c>.
+/// organization's key is gone, and the operator reads it with <c>audit-archive show platform FILE</c>. The operator's
+/// earlier archives of that organization are encrypted again with the platform's key at the same time
+/// (<see cref="AdoptArchivesOfAsync"/>, review R5-Q01), so they stay readable too. The deletion of the archived rows
+/// goes in batches of <see cref="DeleteBatchSize"/>, each statement with the long limit (review R4-Q02).
 /// </summary>
 /// <param name="databases">Where the organizations' databases are.</param>
 /// <param name="keys">The keys of the files.</param>
@@ -78,7 +81,12 @@ public sealed class AuditArchives(
     public const string PlatformTrail = "platform";
 
     /// <summary>
-    /// How long the reading of a trail may take (a large one is read row by row).
+    /// The archived entries deleted by one statement.
+    /// </summary>
+    internal const int DeleteBatchSize = 5000;
+
+    /// <summary>
+    /// How long one statement over a trail may take (the reading of a large one row by row, a batch of the deletion).
     /// </summary>
     private const int CommandTimeoutSeconds = 600;
 
@@ -146,7 +154,43 @@ public sealed class AuditArchives(
     }
 
     /// <summary>
-    /// Reads the entries of an archive (one JSON object each).
+    /// Gives the operator's archives of an organization's trail to the platform before the organization is deleted
+    /// (review R5-Q01): every <c>&lt;code&gt;-before-…</c> archive the organization's key opens is encrypted again with the
+    /// platform's key, read back and compared, and replaces the original under the same name (the archiving entries of
+    /// the trail, kept by <see cref="KeepTrailOfAsync"/>, name it). The organization's key goes with its registry row; the
+    /// platform's key keeps every archive readable (<c>audit-archive show platform FILE</c>). An archive the key does not
+    /// open — of an earlier organization of the same code, given to the platform already — stays as it is, so a deletion
+    /// that is finished again does the same.
+    /// </summary>
+    /// <param name="organization">The organization being deleted (its key is still in the registry).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>How many archives were encrypted again.</returns>
+    public async Task<int> AdoptArchivesOfAsync(Organization organization, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        if (!Directory.Exists(Folder))
+        {
+            return 0;
+        }
+
+        var own = keys.Of(organization);
+        var platform = await keys.GetPlatformKeyAsync(cancellationToken);
+        var adopted = 0;
+        foreach (var file in Directory.EnumerateFiles(Folder, $"{organization.Code.ToLowerInvariant()}-before-*.jsonl.odc").Order(StringComparer.Ordinal).ToList())
+        {
+            if (await ReEncryptAsync(file, own, platform, cancellationToken))
+            {
+                adopted++;
+            }
+        }
+
+        return adopted;
+    }
+
+    /// <summary>
+    /// Reads the entries of an archive (one JSON object each). An organization's archive is read with its key, or with
+    /// the platform's when it was given to the platform (<see cref="AdoptArchivesOfAsync"/>); the archives of a deleted
+    /// organization are the platform's.
     /// </summary>
     /// <param name="organization">The organization, or <see langword="null"/> for the platform's trail.</param>
     /// <param name="file">The archive: a path, or a file name in <see cref="Folder"/> (as the audit entries name it).</param>
@@ -160,7 +204,8 @@ public sealed class AuditArchives(
             file = Path.Combine(Folder, file);
         }
 
-        var key = organization is null ? await keys.GetPlatformKeyAsync(cancellationToken) : keys.Of(organization);
+        var platform = await keys.GetPlatformKeyAsync(cancellationToken);
+        var key = organization is not null && await OpensWithAsync(file, keys.Of(organization), cancellationToken) ? keys.Of(organization) : platform;
         await foreach (var line in ReadAsync(file, key, cancellationToken))
         {
             yield return line;
@@ -181,6 +226,60 @@ public sealed class AuditArchives(
         while (await reader.ReadLineAsync(cancellationToken) is { } line)
         {
             yield return line;
+        }
+    }
+
+    /// <summary>
+    /// Encrypts an archive again with another key: the copy is written beside it, read back and compared with the
+    /// original's entries, then replaces it.
+    /// </summary>
+    /// <param name="file">The archive.</param>
+    /// <param name="from">The key it should open with.</param>
+    /// <param name="to">The new key.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="true"/> when it was encrypted again; <see langword="false"/> when <paramref name="from"/>
+    /// does not open it (it is left as it is).</returns>
+    internal static async Task<bool> ReEncryptAsync(string file, byte[] from, byte[] to, CancellationToken cancellationToken)
+    {
+        if (!await OpensWithAsync(file, from, cancellationToken))
+        {
+            return false;
+        }
+
+        var (count, hash) = await DigestAsync(file, from, cancellationToken);
+        var temporary = file + ".tmp";
+        try
+        {
+            await using (var target = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
+            {
+                using var writer = EncryptedFile.Write(target, to, Binding);
+                await using var content = EncryptedFile.Read(File.OpenRead(file), from, Binding);
+                var buffer = new byte[EncryptedFile.ChunkSize];
+                int read;
+                while ((read = await content.ReadAsync(buffer, cancellationToken)) > 0)
+                {
+                    await writer.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                }
+
+                await writer.CompleteAsync(cancellationToken);
+                await target.FlushAsync(cancellationToken);
+            }
+
+            var (copied, copyHash) = await DigestAsync(temporary, to, cancellationToken);
+            if (copied != count || !copyHash.SequenceEqual(hash))
+            {
+                throw new InvalidOperationException($"The audit archive {Path.GetFileName(file)} does not read back as written with the platform's key; the original is kept.");
+            }
+
+            File.Move(temporary, file, overwrite: true);
+            return true;
+        }
+        finally
+        {
+            if (File.Exists(temporary))
+            {
+                File.Delete(temporary);
+            }
         }
     }
 
@@ -243,14 +342,12 @@ public sealed class AuditArchives(
                 await record.ExecuteNonQueryAsync(cancellationToken);
             }
 
-            await using (var remove = new NpgsqlCommand("DELETE FROM audit_entries WHERE occurred_at < @before", connection, transaction))
+            // In batches, each with the long limit (review R4-Q02): one statement over a large trail ran past the usual 30 s.
+            // Every batch is of this transaction, so the trigger lets each through by the archiving entry written above.
+            var deleted = await DeleteArchivedAsync(connection, transaction, before, cancellationToken);
+            if (deleted != count)
             {
-                remove.Parameters.AddWithValue("before", before);
-                var deleted = await remove.ExecuteNonQueryAsync(cancellationToken);
-                if (deleted != count)
-                {
-                    throw new InvalidOperationException($"{deleted} entries would be deleted, {count} were archived; nothing was deleted.");
-                }
+                throw new InvalidOperationException($"{deleted} entries would be deleted, {count} were archived; nothing was deleted.");
             }
 
             committing = true;
@@ -273,6 +370,39 @@ public sealed class AuditArchives(
             }
 
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Deletes the archived entries in batches of <see cref="DeleteBatchSize"/>, inside the archiving's transaction (the
+    /// append-only trigger admits them by its archiving entry), each statement with the long limit.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="transaction">The transaction of the archiving.</param>
+    /// <param name="before">The moment.</param>
+    /// <param name="cancellationToken">The cancellation token (between and within the batches: the whole archiving is
+    /// rolled back).</param>
+    /// <returns>The entries deleted.</returns>
+    private static async Task<long> DeleteArchivedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, DateTimeOffset before, CancellationToken cancellationToken)
+    {
+        long deleted = 0;
+        await using var remove = new NpgsqlCommand(
+            "DELETE FROM audit_entries WHERE id IN (SELECT id FROM audit_entries WHERE occurred_at < @before ORDER BY occurred_at, id LIMIT @batch)",
+            connection,
+            transaction)
+        {
+            CommandTimeout = CommandTimeoutSeconds,
+        };
+        remove.Parameters.AddWithValue("before", before);
+        remove.Parameters.AddWithValue("batch", DeleteBatchSize);
+        while (true)
+        {
+            var batch = await remove.ExecuteNonQueryAsync(cancellationToken);
+            deleted += batch;
+            if (batch < DeleteBatchSize)
+            {
+                return deleted;
+            }
         }
     }
 
@@ -328,6 +458,27 @@ public sealed class AuditArchives(
         }
 
         return (count, hash.GetHashAndReset());
+    }
+
+    /// <summary>
+    /// Whether a key opens an archive (its first chunk decrypts and authenticates).
+    /// </summary>
+    /// <param name="file">The archive.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="true"/> when it opens.</returns>
+    private static async Task<bool> OpensWithAsync(string file, byte[] key, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var content = EncryptedFile.Read(File.OpenRead(file), key, Binding);
+            await content.ReadExactlyAsync(new byte[1], cancellationToken);
+            return true;
+        }
+        catch (Exception exception) when (exception is CryptographicException or EndOfStreamException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

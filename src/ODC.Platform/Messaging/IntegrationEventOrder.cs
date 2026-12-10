@@ -33,6 +33,6 @@ public static class IntegrationEventOrder
     /// </summary>
     /// <param name="type">The event type.</param>
     /// <returns>True when it goes first.</returns>
-    private static bool IsFirst(Type type) =>
+    internal static bool IsFirst(Type type) =>
         Firsts.GetOrAdd(type, static t => t.GetCustomAttribute<IntegrationEventAttribute>()?.First == true);
 }

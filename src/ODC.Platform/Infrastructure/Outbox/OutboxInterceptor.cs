@@ -114,7 +114,7 @@ internal sealed class OutboxInterceptor(DomainEvents domainEvents, OutboxLedger 
         var now = time.GetUtcNow();
         foreach (var integrationEvent in IntegrationEventOrder.Sort(events))
         {
-            var message = IntegrationEvents.ToMessage(integrationEvent, now);
+            var message = IntegrationEvents.ToMessage(integrationEvent, now, ledger.Batch);
             context.Add(message);
             _pending.Add((context, message, integrationEvent));
         }

@@ -492,6 +492,74 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
     }
 
     [Fact]
+    public async Task The_other_events_of_a_request_wait_while_its_admission_is_not_delivered()
+    {
+        // Review R4-Q01: an admission that failed keeps the rest of its batch back (no attempt counted), and the round
+        // that delivers it delivers them after it.
+        database.Reset();
+        var person = Guid.NewGuid();
+        Log.AdmitFailures = 1;
+
+        Assert.True((await SendAsync(new Leave(person, Admit: true))).IsSuccess);
+
+        Assert.Empty(Log.Entries);
+        var messages = await MessagesAsync();
+        var admission = Assert.Single(messages, static m => m.GoesFirst);
+        var departure = Assert.Single(messages, static m => !m.GoesFirst);
+        Assert.Equal("organizations.guests-admitted", admission.Type);
+        Assert.Equal(admission.Batch, departure.Batch);
+        Assert.Equal((1, 0), (admission.Attempts, departure.Attempts));
+        Assert.Null(departure.ProcessedAt);
+        Assert.Equal(admission.NextAttemptAt, departure.NextAttemptAt);
+        Assert.Equal(0, await InboxAsync(departure.Id));
+
+        _time.Advance(TimeSpan.FromSeconds(5));
+        var round = await RoundAsync();
+
+        Assert.Equal(2, round.Processed);
+        Assert.Equal([$"admitted {person}", $"recorded {person}", $"flaky {person}"], Log.Entries);
+        Assert.All(await MessagesAsync(), static m => Assert.NotNull(m.ProcessedAt));
+    }
+
+    [Fact]
+    public async Task The_dispatcher_delivers_an_admission_before_its_batch_and_a_dead_one_keeps_nothing_waiting()
+    {
+        database.Reset();
+        var (waiting, freed) = (Guid.NewGuid(), Guid.NewGuid());
+        var (batch, deadBatch) = (Guid.NewGuid(), Guid.NewGuid());
+        var at = _time.GetUtcNow() - OutboxMessage.Grace;
+        await using (var setup = new MasterDbContext(database.MasterOptions))
+        {
+            // Written in the order a crash may leave them: the departure first, its admission after it.
+            setup.Add(IntegrationEvents.ToMessage(new LeftOrganization(waiting), at, batch));
+            setup.Add(IntegrationEvents.ToMessage(new GuestsAdmitted(Guid.NewGuid(), [waiting]), at, batch));
+
+            // An admission given up long ago: the rest of its batch goes without it.
+            var dead = IntegrationEvents.ToMessage(new GuestsAdmitted(Guid.NewGuid(), [freed]), at, deadBatch);
+            for (var attempt = 0; attempt < OutboxMessage.MaxAttempts; attempt++)
+            {
+                dead.Failed(at, "gone");
+            }
+
+            setup.Add(dead);
+            setup.Add(IntegrationEvents.ToMessage(new LeftOrganization(freed), at, deadBatch));
+            await setup.SaveChangesAsync(Token);
+        }
+
+        Log.AdmitFailures = 1;
+        var round = await RoundAsync();
+
+        Assert.Equal(1, round.Processed);
+        Assert.Equal([$"recorded {freed}", $"flaky {freed}"], Log.Entries);
+        var held = Assert.Single(await MessagesAsync(), m => m.Batch == batch && !m.GoesFirst);
+        Assert.Equal((0, (DateTimeOffset?)null), (held.Attempts, held.ProcessedAt));
+
+        _time.Advance(TimeSpan.FromSeconds(5));
+        Assert.Equal(2, (await RoundAsync()).Processed);
+        Assert.Equal([$"recorded {freed}", $"flaky {freed}", $"admitted {waiting}", $"recorded {waiting}", $"flaky {waiting}"], Log.Entries);
+    }
+
+    [Fact]
     public void Every_integration_event_has_one_stable_name_and_survives_its_json()
     {
         var types = ServerAssemblies.Types()
@@ -586,7 +654,9 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
     /// <param name="FailAfterSave">Whether the handler fails after saving.</param>
     /// <param name="RaiseAfterSave">Whether the event is raised after the save.</param>
     /// <param name="RolledBack">Whether the save happens in a transaction that is rolled back.</param>
-    internal sealed record Leave(Guid UserId, bool Fail = false, bool FailAfterSave = false, bool RaiseAfterSave = false, bool RolledBack = false) : ICommand<Result>;
+    /// <param name="Admit">Whether the change also admits the person somewhere (raises <see cref="GuestsAdmitted"/> after
+    /// the departure: its order puts it first).</param>
+    internal sealed record Leave(Guid UserId, bool Fail = false, bool FailAfterSave = false, bool RaiseAfterSave = false, bool RolledBack = false, bool Admit = false) : ICommand<Result>;
 
     /// <summary>
     /// What the reactions did, and how often <see cref="Flaky"/> still fails.
@@ -607,6 +677,11 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         /// Gets or sets how many more times <see cref="Flaky"/> fails.
         /// </summary>
         public int FlakyFailures { get; set; }
+
+        /// <summary>
+        /// Gets or sets how many more times <see cref="Admitter"/> fails.
+        /// </summary>
+        public int AdmitFailures { get; set; }
 
         /// <summary>
         /// Gets or sets a value indicating whether <see cref="Picky"/> cannot be created.
@@ -649,6 +724,11 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
                 domainEvents.Raise(new LeftOrganization(request.UserId));
             }
 
+            if (request.Admit)
+            {
+                domainEvents.Raise(new GuestsAdmitted(Guid.NewGuid(), [request.UserId]));
+            }
+
             if (request.Fail)
             {
                 return Result.Failure(Error.Validation("Ні."));
@@ -683,6 +763,28 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         {
             ArgumentNullException.ThrowIfNull(domainEvent);
             journal.Entries.Add($"recorded {domainEvent.UserId}");
+            return Task.CompletedTask;
+        }
+    }
+
+    /// <summary>
+    /// The reaction to an admission (like the platform's <c>GuestAdmission</c>), failing while
+    /// <see cref="Journal.AdmitFailures"/> says so.
+    /// </summary>
+    /// <param name="journal">The journal.</param>
+    internal sealed class Admitter(Journal journal) : IDomainEventHandler<GuestsAdmitted>
+    {
+        /// <inheritdoc />
+        public Task HandleAsync(GuestsAdmitted domainEvent, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(domainEvent);
+            if (journal.AdmitFailures > 0)
+            {
+                journal.AdmitFailures--;
+                throw new InvalidOperationException("The admission broke.");
+            }
+
+            journal.Entries.AddRange(domainEvent.UserIds.Select(static id => $"admitted {id}"));
             return Task.CompletedTask;
         }
     }
