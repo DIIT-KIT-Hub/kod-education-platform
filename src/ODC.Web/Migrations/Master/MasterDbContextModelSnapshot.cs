@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210130550_ConfirmTaxNumbersBySignature";
+    public override string LastMigrationId => "20261210132023_ApproveTrustListsInTheDatabase";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -351,6 +351,49 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_ticket_messages_ticket_id_created_at");
 
                 b.ToTable("ticket_messages");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Signing.Domain.TrustApproval", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("ApprovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("approved_at");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)")
+                    .HasColumnName("description");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("ListTag")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("list_tag");
+
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("value");
+
+                b.HasKey("Id")
+                    .HasName("pk_trust_list_approvals");
+
+                b.HasIndex("Kind", "Value")
+                    .IsUnique()
+                    .HasDatabaseName("ix_trust_list_approvals_kind_value");
+
+                b.ToTable("trust_list_approvals");
             });
 
         modelBuilder.Entity("ODC.Modules.Identity.Auth.Activation.Domain.ActivationChallenge", b =>

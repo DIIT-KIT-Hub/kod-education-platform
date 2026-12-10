@@ -6,3 +6,4 @@
 Master|20261208230143_InitialCreate
 Organization|20261208230203_InitialCreate
 Master|20261210130550_ConfirmTaxNumbersBySignature
+Master|20261210132023_ApproveTrustListsInTheDatabase
