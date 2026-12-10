@@ -17,13 +17,13 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208230203_InitialCreate";
+    public override string LastMigrationId => "20261210132638_OrderOutboxBatches";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "citext");
@@ -1439,6 +1439,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("attempts");
 
+                b.Property<Guid>("Batch")
+                    .HasColumnType("uuid")
+                    .HasColumnName("batch");
+
                 b.Property<DateTimeOffset?>("DeadAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("dead_at");
@@ -1447,6 +1451,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(2000)
                     .HasColumnType("character varying(2000)")
                     .HasColumnName("error");
+
+                b.Property<bool>("GoesFirst")
+                    .HasColumnType("boolean")
+                    .HasColumnName("goes_first");
 
                 b.Property<DateTimeOffset>("NextAttemptAt")
                     .HasColumnType("timestamp with time zone")
@@ -1473,6 +1481,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_outbox_messages");
+
+                b.HasIndex("Batch")
+                    .HasDatabaseName("ix_outbox_messages_batch")
+                    .HasFilter("goes_first AND processed_at IS NULL AND dead_at IS NULL");
 
                 b.HasIndex("DeadAt")
                     .HasDatabaseName("ix_outbox_messages_dead_at")

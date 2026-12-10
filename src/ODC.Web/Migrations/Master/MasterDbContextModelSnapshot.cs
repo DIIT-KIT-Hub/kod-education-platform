@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210132023_ApproveTrustListsInTheDatabase";
+    public override string LastMigrationId => "20261210132630_OrderOutboxBatches";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -695,6 +695,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("attempts");
 
+                b.Property<Guid>("Batch")
+                    .HasColumnType("uuid")
+                    .HasColumnName("batch");
+
                 b.Property<DateTimeOffset?>("DeadAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("dead_at");
@@ -703,6 +707,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(2000)
                     .HasColumnType("character varying(2000)")
                     .HasColumnName("error");
+
+                b.Property<bool>("GoesFirst")
+                    .HasColumnType("boolean")
+                    .HasColumnName("goes_first");
 
                 b.Property<DateTimeOffset>("NextAttemptAt")
                     .HasColumnType("timestamp with time zone")
@@ -729,6 +737,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_outbox_messages");
+
+                b.HasIndex("Batch")
+                    .HasDatabaseName("ix_outbox_messages_batch")
+                    .HasFilter("goes_first AND processed_at IS NULL AND dead_at IS NULL");
 
                 b.HasIndex("DeadAt")
                     .HasDatabaseName("ix_outbox_messages_dead_at")
