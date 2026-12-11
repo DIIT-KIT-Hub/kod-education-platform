@@ -261,6 +261,20 @@ export class SigningClient {
     }
 
     /**
+     * Checks the signed version a signature made on a secure carrier is going to be added to, as {@link sign} checks it
+     * for a file key: the number of signatures, the same document and, for a PDF, nothing changed after them. The
+     * buffers are transferred.
+     * @param format The format (only the cumulative ones are checked).
+     * @param previous The newest signed version.
+     * @param document The registered document.
+     * @param signatures The number of signatures the version must hold.
+     * @returns Resolves when the version passed.
+     */
+    async checkPrevious(format: SignFormat, previous: ArrayBuffer, document: ArrayBuffer, signatures: number): Promise<void> {
+        await this.call("check", { format, previous, document, signatures }, [previous, document]);
+    }
+
+    /**
      * Verifies a signature container.
      * @param files The container and, for a detached signature, the signed file.
      * @returns The verification result.

@@ -9,6 +9,7 @@ import type {
     SignResult,
     VerifyResult,
 } from "@/shared/signing/client";
+import type { KeyDevice, TokenMissing } from "@/shared/signing/token";
 
 /**
  * A call the page made to the signing worker.
@@ -33,7 +34,19 @@ export type SigningCall =
       }
     | { readonly command: "verify"; readonly files: readonly string[] }
     | { readonly command: "reset" }
-    | { readonly command: "dispose" };
+    | { readonly command: "dispose" }
+    | { readonly command: "token.devices" }
+    | { readonly command: "token.readKey"; readonly device: string; readonly pin: string }
+    | {
+          readonly command: "token.sign";
+          readonly format: SignFormat;
+          readonly level: SignLevel;
+          readonly algorithm: SignAlgorithm;
+          readonly files: readonly string[];
+          readonly previous: { readonly text: string; readonly signatures: number } | null;
+      }
+    | { readonly command: "token.reset" }
+    | { readonly command: "token.dispose" };
 
 /**
  * The owner of the test key.
@@ -72,6 +85,12 @@ export const signing = {
     verifyResult: null as VerifyResult | null,
     /** A failure of a verification (used when there is no result). */
     verifyFailure: new Error("Not scripted."),
+    /** What the IIT web library misses on the computer (keys on secure carriers), or null when it answers. */
+    tokenMissing: null as TokenMissing | null,
+    /** The carriers it sees. */
+    tokenDevices: [{ id: "2:0", type: "е.ключ ІІТ Алмаз-1К", device: "0001" }] as readonly KeyDevice[],
+    /** A failure of reading the key on a carrier, or null. */
+    tokenReadFailure: null as Error | null,
     /** The calls of every client, in order. */
     calls: [] as SigningCall[],
 };
@@ -87,6 +106,9 @@ export function resetSigning(): void {
     signing.signature = new Uint8Array([0x30, 0x82, 0x01]);
     signing.verifyResult = null;
     signing.verifyFailure = new Error("Not scripted.");
+    signing.tokenMissing = null;
+    signing.tokenDevices = [{ id: "2:0", type: "е.ключ ІІТ Алмаз-1К", device: "0001" }];
+    signing.tokenReadFailure = null;
     signing.calls = [];
 }
 
@@ -163,6 +185,14 @@ export class FakeSigningClient {
     }
 
     /**
+     * Checks a signed version (for a key on a secure carrier).
+     * @returns Resolves at once.
+     */
+    checkPrevious(): Promise<void> {
+        return Promise.resolve();
+    }
+
+    /**
      * Verifies a signature container.
      * @param files The container and the signed file.
      * @returns {@link signing}.verifyResult, else fails with {@link signing}.verifyFailure.
@@ -186,6 +216,86 @@ export class FakeSigningClient {
      */
     dispose(): void {
         signing.calls.push({ command: "dispose" });
+    }
+}
+
+/**
+ * Stands in for `TokenSigningClient` (the IIT web library on the computer, which a test has not): the same methods,
+ * answering from {@link signing}. Pass it as the `token` of a panel, or
+ * `vi.mock("@/shared/signing/token", async (original) => ({ ...(await original()), TokenSigningClient: (await import("@/test/signing")).FakeTokenClient }))`.
+ */
+export class FakeTokenClient {
+    /**
+     * Lists the carriers.
+     * @returns {@link signing}.tokenDevices, or fails with what is missing.
+     */
+    async devices(): Promise<KeyDevice[]> {
+        signing.calls.push({ command: "token.devices" });
+        if (signing.tokenMissing) {
+            // Loaded when called: a mock of the token module imports this file while it is being built.
+            const { TokenUnavailableError } = await import("@/shared/signing/token");
+            throw new TokenUnavailableError(signing.tokenMissing);
+        }
+
+        return [...signing.tokenDevices];
+    }
+
+    /**
+     * Reads the key on a carrier.
+     * @param device The carrier.
+     * @param pin The PIN.
+     * @returns The owner.
+     */
+    readKey(device: string, pin: string): Promise<KeyOwner> {
+        signing.calls.push({ command: "token.readKey", device, pin });
+        return signing.tokenReadFailure ? Promise.reject(signing.tokenReadFailure) : Promise.resolve(makeKeyOwner());
+    }
+
+    /**
+     * Signs.
+     * @param format The format.
+     * @param _packaging The packaging.
+     * @param level The level.
+     * @param algorithm The algorithm of a DSTU 4145 key.
+     * @param files The files.
+     * @param previous The signed version to add to.
+     * @returns The signature.
+     */
+    sign(
+        format: SignFormat,
+        _packaging: SignPackaging,
+        level: SignLevel,
+        algorithm: SignAlgorithm,
+        files: readonly SignFile[],
+        previous: { readonly data: ArrayBuffer; readonly signatures: number } | null,
+    ): Promise<SignResult> {
+        signing.calls.push({
+            command: "token.sign",
+            format,
+            level,
+            algorithm,
+            files: files.map((file) => file.name),
+            previous: previous ? { text: text(previous.data), signatures: previous.signatures } : null,
+        });
+        return signing.signFailure
+            ? Promise.reject(signing.signFailure)
+            : Promise.resolve({ signature: signing.signature, signedAt: "2026-12-01T10:00:00Z" });
+    }
+
+    /**
+     * Releases the key.
+     * @returns Resolves at once.
+     */
+    resetKey(): Promise<void> {
+        signing.calls.push({ command: "token.reset" });
+        return Promise.resolve();
+    }
+
+    /**
+     * Forgets the carriers.
+     */
+    dispose(): void {
+        signing.calls.push({ command: "token.dispose" });
     }
 }
 

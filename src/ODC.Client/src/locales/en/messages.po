@@ -244,6 +244,14 @@ msgstr "PAdES. Data and signature are stored in a PDF file (*.pdf)"
 msgid "PDF, DOCX, XLSX, ODT та інші · до 25 МБ. Для PAdES оберіть PDF."
 msgstr "PDF, DOCX, XLSX, ODT and more · up to 25 MB. Choose a PDF for PAdES."
 
+#: src/shared/signing/TokenKeyFields.tsx
+msgid "PIN-код носія"
+msgstr "Carrier PIN"
+
+#: src/shared/signing/TokenKeyFields.tsx
+msgid "PIN-код передається лише веб-бібліотеці ІІТ на Вашому комп'ютері, не на сервер."
+msgstr "The PIN goes only to the IIT web library on your computer, not to the server."
+
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "QR-код для автентифікатора"
 msgstr "QR code for the authenticator"
@@ -619,6 +627,10 @@ msgstr "Enter the 6 digits from the authenticator app."
 msgid "Введіть 6-значний код із застосунку."
 msgstr "Enter the 6-digit code from the app."
 
+#: src/shared/signing/TokenKeyFields.tsx
+msgid "Введіть PIN-код носія."
+msgstr "Enter the carrier's PIN."
+
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Введіть код з додатка-автентифікатора."
 msgstr "Enter the code from the authenticator app."
@@ -647,6 +659,26 @@ msgstr "Type at least two characters."
 #: src/features/help/components/HelpSearch.tsx
 msgid "Введіть щонайменше два символи. Шукаємо в назвах, підзаголовках і тексті всіх сторінок."
 msgstr "Type at least two characters. Titles, subheadings and the text of every page are searched."
+
+#: src/shared/signing/TokenKeyFields.tsx
+msgid "Веб-бібліотека ІІТ для Linux (deb)"
+msgstr "IIT web library for Linux (deb)"
+
+#: src/shared/signing/TokenKeyFields.tsx
+msgid "Веб-бібліотека ІІТ для macOS"
+msgstr "IIT web library for macOS"
+
+#: src/shared/signing/TokenKeyFields.tsx
+msgid "Веб-бібліотека ІІТ для Windows"
+msgstr "IIT web library for Windows"
+
+#: src/shared/signing/token.ts
+msgid "Веб-бібліотека ІІТ на комп'ютері застаріла. Оновіть її, тоді перезапустіть браузер."
+msgstr "The IIT web library on this computer is out of date. Update it, then restart the browser."
+
+#: src/shared/signing/token.ts
+msgid "Веб-бібліотека ІІТ на комп'ютері не відповідає. Перевірте носій і спробуйте ще раз."
+msgstr "The IIT web library on this computer does not answer. Check the carrier and try again."
 
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Версія після цього підпису"
@@ -1312,6 +1344,10 @@ msgstr "Actions"
 msgid "Дійсний до"
 msgstr "Valid until"
 
+#: src/shared/signing/token.ts
+msgid "Дію скасовано."
+msgstr "The action was cancelled."
+
 #: src/shared/signing/SignatureChoice.tsx
 msgid "Для XAdES підпис в одному файлі з даними (enveloped) доступний лише для одного файлу XML: підпис вкладається в сам документ."
 msgstr "For XAdES, the signature in one file with the data (enveloped) is available for a single XML file only: the signature goes inside the document itself."
@@ -1484,6 +1520,10 @@ msgstr "Permissions"
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Дозволити коментарі"
 msgstr "Allow comments"
+
+#: src/shared/signing/TokenKeyFields.tsx
+msgid "Докладно — у посібнику, розділ «Підписання захищеним носієм»."
+msgstr "See the manual, section “Signing with a hardware token”."
 
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
@@ -1959,6 +1999,10 @@ msgstr "Secure your sign-in"
 msgid "Захищений носій"
 msgstr "Hardware token"
 
+#: src/shared/signing/TokenKeyFields.tsx
+msgid "Захищений носій недоступний"
+msgstr "The hardware token is unavailable"
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Зачекайте своєї черги"
 msgstr "Waiting for your turn"
@@ -2264,6 +2308,7 @@ msgid "Зображення не може бути більшим за 15 МБ."
 msgstr "The image cannot be larger than 15 MB."
 
 #: src/shared/signing/KeyPanel.tsx
+#: src/shared/signing/TokenKeyFields.tsx
 msgid "Зчитати ключ"
 msgstr "Read key"
 
@@ -2480,6 +2525,10 @@ msgstr "Your key and password are processed only in your browser (Web Worker) an
 #: src/shared/signing/SigningWizard.tsx
 msgid "Ключ і підпис"
 msgstr "Key and signature"
+
+#: src/shared/signing/TokenKeyFields.tsx
+msgid "Ключ лишається на носії: підпис створює веб-бібліотека ІІТ на Вашому комп'ютері."
+msgstr "The key stays on the carrier: the IIT web library on your computer makes the signature."
 
 #: src/features/signing/components/SigningInfo.tsx
 msgid "Ключ не покидає браузер"
@@ -3186,6 +3235,10 @@ msgstr "Could not complete the action. Try again."
 msgid "Не вдалося вилучити людину з чату."
 msgstr "Could not remove the person from the chat."
 
+#: src/shared/signing/token.ts
+msgid "Не вдалося відкрити носій ключа: перевірте PIN-код і чи під'єднано носій."
+msgstr "Could not open the key carrier: check the PIN and that the carrier is connected."
+
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Не вдалося додати людей."
 msgstr "Could not add the people."
@@ -3198,12 +3251,18 @@ msgstr "Could not add the reaction."
 msgid "Не вдалося експортувати користувачів. Спробуйте ще раз."
 msgstr "Could not export the users. Please try again."
 
+#: src/shared/signing/token.ts
+msgid "Не вдалося з'єднатися з веб-бібліотекою ІІТ на комп'ютері. Встановіть її, тоді перезапустіть браузер."
+msgstr "Could not connect to the IIT web library on this computer. Install it, then restart the browser."
+
 #: src/shared/signing/client.ts
+#: src/shared/signing/token.ts
 msgid "Не вдалося завантажити {0} ({1})."
 msgstr "Couldn't load {0} ({1})."
 
 #: src/shared/signing/client.ts
 #: src/shared/signing/SigningWizard.tsx
+#: src/shared/signing/token.ts
 msgid "Не вдалося завантажити бібліотеку підпису."
 msgstr "Couldn't load the signing library."
 
@@ -3287,6 +3346,10 @@ msgstr "Could not reach the server. Check your connection and try again."
 msgid "Не вдалося зв'язатися з сервером. Спробуйте ще раз."
 msgstr "Could not reach the server. Try again."
 
+#: src/shared/signing/token.ts
+msgid "Не вдалося звернутися до носія ключа. Перевірте, що його під'єднано, і спробуйте ще раз."
+msgstr "Could not reach the key carrier. Check that it is connected and try again."
+
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Не вдалося згенерувати коди. Спробуйте ще раз."
 msgstr "Could not generate the codes. Try again."
@@ -3310,6 +3373,10 @@ msgstr "Could not rename the chat."
 msgid "Не вдалося змінити сповіщення."
 msgstr "Could not change the notifications."
 
+#: src/shared/signing/token.ts
+msgid "Не вдалося знайти сертифікат ключа ні на носії, ні в надавача."
+msgstr "The key's certificate was found neither on the carrier nor at the provider."
+
 #: src/shared/signing/client.ts
 msgid "Не вдалося знайти сертифікат ключа. Оберіть надавача вручну або додайте файли сертифікатів."
 msgstr "Couldn't find the key certificate. Choose the provider manually or add certificate files."
@@ -3327,6 +3394,7 @@ msgid "Не вдалося обробити файл. Спробуйте ще р
 msgstr "Could not process the file. Try again."
 
 #: src/shared/signing/client.ts
+#: src/shared/signing/token.ts
 msgid "Не вдалося отримати позначку часу. Оберіть базовий формат підпису (CAdES-BES, XAdES-B-B чи PAdES-B-B) або повторіть пізніше."
 msgstr "Could not obtain a timestamp. Choose a basic signature format (CAdES-BES, XAdES-B-B or PAdES-B-B) or try again later."
 
@@ -3335,6 +3403,7 @@ msgid "Не вдалося очистити історію."
 msgstr "Could not clear the history."
 
 #: src/shared/signing/client.ts
+#: src/shared/signing/token.ts
 msgid "Не вдалося перевірити статус сертифіката (OCSP). Спробуйте пізніше."
 msgstr "Couldn't check the certificate status (OCSP). Try again later."
 
@@ -3353,6 +3422,10 @@ msgstr "The organization's database could not be read. See the server log for de
 #: src/shared/signing/client.ts
 msgid "Не вдалося прочитати будову останньої підписаної версії PDF, тож не можна перевірити, що в ній нічого не змінено після підписів. Підписання зупинено."
 msgstr "The structure of the latest signed version of the PDF could not be read, so it cannot be checked that nothing was changed in it after the signatures. Signing has been stopped."
+
+#: src/shared/signing/token.ts
+msgid "Не вдалося прочитати ключ з носія. Перевірте, що його під'єднано, і спробуйте ще раз."
+msgstr "Could not read the key from the carrier. Check that it is connected and try again."
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не вдалося розпочати підписання."
@@ -3377,6 +3450,10 @@ msgstr "Not all steps are complete."
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не зберігати"
 msgstr "Do not keep"
+
+#: src/shared/signing/token.ts
+msgid "Не знайдено розширення «ІІТ Користувач ЦСК» у браузері. Встановіть його та веб-бібліотеку ІІТ, тоді перезавантажте сторінку."
+msgstr "The “IIT CA User” extension was not found in this browser. Install it and the IIT web library, then reload the page."
 
 #: src/features/help/pages/HelpTopicPage.tsx
 msgid "Не знайшли відповіді?"
@@ -3404,6 +3481,7 @@ msgid "Не перевірено сервером: прийнято без кр�
 msgstr "Not verified by the server: accepted without a cryptographic check"
 
 #: src/shared/signing/client.ts
+#: src/shared/signing/token.ts
 msgid "Не передано жодного файлу."
 msgstr "No file was passed."
 
@@ -3440,14 +3518,17 @@ msgid "Невдалі спроби та блокування"
 msgstr "Failed attempts and lockout"
 
 #: src/shared/signing/client.ts
+#: src/shared/signing/token.ts
 msgid "Невідома помилка бібліотеки підпису."
 msgstr "Unknown signing library error."
 
 #: src/shared/signing/client.ts
+#: src/shared/signing/token.ts
 msgid "Невідомий рівень підпису {0} для формату {1}."
 msgstr "Unknown signature level {0} for the format {1}."
 
 #: src/shared/signing/client.ts
+#: src/shared/signing/token.ts
 msgid "Невідомий формат підпису."
 msgstr "Unknown signature format."
 
@@ -3471,6 +3552,7 @@ msgid "Немає доступу до телефону? <0>Увійти за р�
 msgstr "No access to your phone? <0>Sign in with a recovery code</0>."
 
 #: src/shared/signing/client.ts
+#: src/shared/signing/token.ts
 msgid "Немає зв'язку з сервером надавача (ЦСК). Перевірте з'єднання та спробуйте ще раз."
 msgstr "Can't reach the provider's (CA) server. Check your connection and try again."
 
@@ -3481,6 +3563,10 @@ msgstr "Missing the type you need?"
 #: src/features/chats/components/NewChatDialog.tsx
 msgid "Необов'язково: без назви чат називається іменами учасників."
 msgstr "Optional: without a title the chat is named after its members."
+
+#: src/shared/signing/token.ts
+msgid "Неправильний PIN-код або на носії немає ключа."
+msgstr "Wrong PIN, or there is no key on the carrier."
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -3786,6 +3872,18 @@ msgstr "Number or subject"
 msgid "Номер, тема або автор"
 msgstr "Number, subject or author"
 
+#: src/shared/signing/TokenKeyFields.tsx
+msgid "Носіїв не знайдено: під'єднайте носій і оновіть перелік."
+msgstr "No carriers found: connect a carrier and refresh the list."
+
+#: src/shared/signing/TokenKeyFields.tsx
+msgid "Носій ключа"
+msgstr "Key carrier"
+
+#: src/shared/signing/token.ts
+msgid "Носій ключа не знайдено. Оновіть перелік носіїв."
+msgstr "The key carrier was not found. Refresh the list of carriers."
+
 #: src/features/chats/components/Composer.tsx
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Нумерований список"
@@ -3802,6 +3900,14 @@ msgstr "Choose a date"
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Оберіть зображення"
 msgstr "Choose an image"
+
+#: src/shared/signing/TokenKeyFields.tsx
+msgid "Оберіть носій"
+msgstr "Choose a carrier"
+
+#: src/shared/signing/TokenKeyFields.tsx
+msgid "Оберіть носій ключа."
+msgstr "Choose the key carrier."
 
 #: src/features/chats/components/NewChatDialog.tsx
 msgid "Оберіть одну людину для особистого чату або кількох — для групового."
@@ -3940,6 +4046,14 @@ msgstr "separate from the data (detached)"
 #: src/features/news/components/Discussion.tsx
 msgid "Оновити"
 msgstr "Reload"
+
+#: src/shared/signing/TokenKeyFields.tsx
+msgid "Оновити перелік"
+msgstr "Refresh the list"
+
+#: src/shared/signing/TokenKeyFields.tsx
+msgid "Оновлення веб-бібліотеки ІІТ для Windows"
+msgstr "IIT web library update for Windows"
 
 #: src/features/admin/pages/UsersImportPage.tsx
 #: src/features/tickets/pages/TicketsAdminPage.tsx
@@ -4337,6 +4451,10 @@ msgstr "Validate"
 msgid "Перевірити будь-який підпис можна на сторінці <0>«Перевірка підпису»</0>."
 msgstr "You can verify any signature on the <0>Signature verification</0> page."
 
+#: src/shared/signing/TokenKeyFields.tsx
+msgid "Перевірити ще раз"
+msgstr "Check again"
+
 #: src/features/signing/pages/SigningPages.tsx
 msgid "Перевірка підпису"
 msgstr "Signature verification"
@@ -4470,6 +4588,10 @@ msgstr "Your name, email and positions are changed by the administrator of your 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Під час наступного входу користувач прив'яже новий."
 msgstr "The user links a new one at the next sign-in."
+
+#: src/shared/signing/TokenKeyFields.tsx
+msgid "Під'єднання до веб-бібліотеки ІІТ на комп'ютері…"
+msgstr "Connecting to the IIT web library on this computer…"
 
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Підзаголовок"
@@ -4728,6 +4850,10 @@ msgstr "Verify and sign in"
 #: src/features/tickets/components/TicketThread.tsx
 msgid "Підтримка"
 msgstr "Support"
+
+#: src/shared/signing/TokenKeyFields.tsx
+msgid "Після встановлення розширення перезавантажте сторінку."
+msgstr "After installing the extension, reload the page."
 
 #: src/features/auth/pages/RecoveryPage.tsx
 msgid "Після входу згенеруйте нові резервні коди у профілі."
@@ -5504,6 +5630,14 @@ msgctxt "document-kind"
 msgid "Розпорядження"
 msgstr "Directive"
 
+#: src/shared/signing/TokenKeyFields.tsx
+msgid "Розширення «ІІТ Користувач ЦСК» для Chrome, Edge та Opera"
+msgstr "“IIT CA User” extension for Chrome, Edge and Opera"
+
+#: src/shared/signing/TokenKeyFields.tsx
+msgid "Розширення «ІІТ Користувач ЦСК» для Firefox"
+msgstr "“IIT CA User” extension for Firefox"
+
 #: src/features/admin/pages/RolesPage.tsx
 msgid "Ролей не знайдено"
 msgstr "No roles found"
@@ -5605,10 +5739,12 @@ msgid "сертифікат відкликано"
 msgstr "the certificate is revoked"
 
 #: src/shared/signing/client.ts
+#: src/shared/signing/token.ts
 msgid "Сертифікат ключа визнано недійсним за відповіддю OCSP."
 msgstr "The key certificate was reported invalid by OCSP."
 
 #: src/shared/signing/client.ts
+#: src/shared/signing/token.ts
 msgid "Сертифікат ключа скасовано (у списку відкликаних)."
 msgstr "The key certificate has been revoked (it is on the revocation list)."
 
@@ -5762,6 +5898,7 @@ msgid "Сповіщень немає"
 msgstr "No notifications"
 
 #: src/shared/signing/client.ts
+#: src/shared/signing/token.ts
 msgid "Спочатку зчитайте ключ."
 msgstr "Read the key first."
 
@@ -5964,6 +6101,7 @@ msgid "Стосується ключів ДСТУ 4145; ключі ECDSA та RS
 msgstr "Applies to DSTU 4145 keys; ECDSA and RSA keys sign with their own algorithm."
 
 #: src/shared/signing/client.ts
+#: src/shared/signing/token.ts
 msgid "Строк дії сертифіката ключа закінчився або ще не настав."
 msgstr "The key certificate has expired or is not yet valid."
 
@@ -6124,6 +6262,10 @@ msgstr "Unit types"
 #: src/features/admin/pages/UnitTypesPage.tsx
 msgid "Типів ще немає"
 msgstr "No types yet"
+
+#: src/shared/signing/KeyPanel.tsx
+msgid "токен чи смарт-картка"
+msgstr "token or smart card"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -6345,6 +6487,7 @@ msgid "Файл «{0}» має недозволений тип."
 msgstr "The file “{0}” has a type that is not allowed."
 
 #: src/shared/signing/client.ts
+#: src/shared/signing/token.ts
 msgid "Файл бібліотеки підпису {0} не збігається з перевіреною версією. Підписання неможливе: повідомте адміністратора кабінету."
 msgstr "The signing library file {0} does not match the checked version. Signing is not possible: tell the administrator of the cabinet."
 
@@ -6520,6 +6663,10 @@ msgstr "This is an organization"
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Це оригінал без підписів. Підписані файли завантажуйте в розділі «Підписи»."
 msgstr "This is the original without signatures. Download the signed files in the “Signatures” section."
+
+#: src/shared/signing/token.ts
+msgid "Цей браузер не підтримує захищені носії ключів. Відкрийте кабінет у Chrome, Edge, Opera чи Firefox на комп'ютері."
+msgstr "This browser does not support hardware tokens. Open the cabinet in Chrome, Edge, Opera or Firefox on a computer."
 
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Цей код більше не діє. Надішліть новий — попередні коди перестануть діяти."

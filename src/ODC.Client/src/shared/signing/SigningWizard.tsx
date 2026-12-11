@@ -48,8 +48,9 @@ import {
     signatureKind,
     type FixedParameters,
 } from "./formats";
-import { KeyPanel, OwnerCard } from "./KeyPanel";
+import { KeyPanel, OwnerCard, type KeyKind } from "./KeyPanel";
 import { isCumulative } from "./previousVersion";
+import { TokenSigningClient } from "./token";
 import { AlgorithmField, SignatureChoice } from "./SignatureChoice";
 import styles from "./Signing.module.css";
 import { saveSignedFile, signedFileKeys, signedFileLimitsQuery } from "./signedFiles";
@@ -180,6 +181,10 @@ async function download(url: string): Promise<ArrayBuffer> {
 export function SigningWizard({ target, active, onBusyChange, onSigned }: SigningWizardProps) {
     const { t } = useLingui();
     const [client] = useState(() => new SigningClient());
+    // A key on a secure carrier is used through the IIT web library on the computer; the worker still checks the signed
+    // version its signature is added to.
+    const [token] = useState(() => new TokenSigningClient((...check) => client.init().then(() => client.checkPrevious(...check))));
+    const [keyKind, setKeyKind] = useState<KeyKind>("file");
     const documentMode = target.kind === "document";
     const [round, setRound] = useState(0);
     const [files, setFiles] = useState<readonly DataFile[]>([]);
@@ -279,6 +284,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         setOwner(null);
         setKeyRound((value) => value + 1);
         client.resetKey().catch(() => undefined);
+        token.resetKey().catch(() => undefined);
     }
 
     /**
@@ -437,7 +443,13 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     }, [active]);
 
     // Leaving the page wipes every key the worker held.
-    useEffect(() => () => client.dispose(), [client]);
+    useEffect(
+        () => () => {
+            client.dispose();
+            token.dispose();
+        },
+        [client, token],
+    );
 
     /**
      * Signs with the key read on the last step and, for a document, uploads the signature.
@@ -484,8 +496,12 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 originals = payload.map((item) => new File([item.data.slice(0)], item.name, { type: "application/octet-stream" }));
             }
 
-            await client.init();
-            signed = await client.sign(chosenFormat, chosenPackaging, chosenLevel, algorithm, payload, base);
+            if (keyKind === "token") {
+                signed = await token.sign(chosenFormat, chosenPackaging, chosenLevel, algorithm, payload, base);
+            } else {
+                await client.init();
+                signed = await client.sign(chosenFormat, chosenPackaging, chosenLevel, algorithm, payload, base);
+            }
 
             // The private key is released before anything is uploaded: a slow or failed upload never keeps it in memory.
             forget();
@@ -713,7 +729,11 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             )}
             {/* A document's signer chooses the algorithm here, before the key is read: the route does not fix it. */}
             {documentMode && <AlgorithmField value={algorithm} onChange={setAlgorithm} />}
-            {owner ? <OwnerCard owner={owner} onForget={forget} /> : <KeyPanel key={keyRound} client={client} onRead={setOwner} />}
+            {owner ? (
+                <OwnerCard owner={owner} onForget={forget} />
+            ) : (
+                <KeyPanel key={keyRound} client={client} token={token} kind={keyKind} onKindChange={setKeyKind} onRead={setOwner} />
+            )}
         </div>
     );
 

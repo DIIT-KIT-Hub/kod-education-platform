@@ -8,6 +8,7 @@ components below, which keep their own terms. Whoever distributes or deploys ODC
 | Component | Where | Terms |
 | --- | --- | --- |
 | IIT EUSignCP-JS (the browser signing library and its trust list data) | `src/ODC.Web/wwwroot/lib/eusign` | Proprietary, © IIT (АТ «ІІТ»). See [the IIT signing library](#the-iit-signing-library). |
+| IIT EndUser library 1.3.108 (the page's client of the IIT web library, for hardware tokens) | `src/ODC.Web/wwwroot/lib/eusign/web` | Proprietary, © IIT (АТ «ІІТ»). See [the IIT signing library](#the-iit-signing-library). |
 | IIT EUSignCP-CS native modules («ІІТ Користувач ЦСК») | `src/ODC.Web/Native/iit` | Proprietary, © IIT (АТ «ІІТ»). See [the IIT signing library](#the-iit-signing-library). |
 
 ### The IIT signing library
@@ -20,7 +21,8 @@ What is known, and nothing more:
 - **Source.** Both are the vendor's public downloads, used unchanged: the native modules from
   `https://iit.com.ua/download/EUSignCP-CS-20260824.zip` (release and SHA-256 of the archive in
   `src/ODC.Web/Native/iit/README.md`), the browser library and its trust list data from the vendor's EUSignCP-JS
-  package. `src/ODC.Web/Native/iit/manifest.json` pins the SHA-256 of every file the cabinet ships; the server refuses
+  package, the EndUser library (`wwwroot/lib/eusign/web/euscp.enduser.js`) cut unchanged from the ID.GOV.UA sign
+  widget v20260209 until IIT supplies its integrator copy. `src/ODC.Web/Native/iit/manifest.json` pins the SHA-256 of every file the cabinet ships; the server refuses
   native modules that differ and reports a browser library that differs (`docs/SIGNING.md`).
 - **Terms.** The EUSignCP-CS archive carries no license file — only the vendor's documentation (`.doc`) — and the
   browser library's files carry no license header. The project uses the

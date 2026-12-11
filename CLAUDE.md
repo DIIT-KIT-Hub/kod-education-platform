@@ -756,7 +756,13 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 ## Security invariants (do not break)
 
 - The private key and its password never leave the browser: they go only to the Web Worker
-  (`src/ODC.Client/src/shared/signing/eusign.worker.js`, IIT EUSignCP-JS). The server receives the finished signature
+  (`src/ODC.Client/src/shared/signing/eusign.worker.js`, IIT EUSignCP-JS). A key on a hardware token never leaves the
+  carrier: the page's IIT EndUser library (`wwwroot/lib/eusign/web/euscp.enduser.js`, 1.3.108, pinned in the manifest
+  and run with its SHA-256 as `<script integrity>`; `shared/signing/token.ts`) hands the PIN through the IIT browser
+  extension to the IIT web library on the user's computer, which signs and talks to the providers (CMP, OCSP, TSP)
+  itself, outside the relay (the owner's decision of 2026-12-11; `docs/threat-model.md`). The client starts it only
+  when the extension marked the page (else it would try the sign agent on `localhost:8083`, which the CSP refuses) and
+  drops the extension's replies posted by another window. The server receives the finished signature
   file only (never certificate data or a time reported by the browser), public OCSP/TSP/CMP messages through
   `/api/v1/eusign/proxy`, and from the file signing tool — only when the user ticks "keep a copy in the cabinet", and
   only after the wizard released the key (it releases it right after signing, before any upload, documents too) — the

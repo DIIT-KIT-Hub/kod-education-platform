@@ -175,6 +175,15 @@ describe("SigningClient", () => {
         worker().reply({ id: worker().last().id, result: { format: "PAdES" } });
         await expect(verified).resolves.toEqual({ format: "PAdES" });
 
+        // A signature of a key on a secure carrier: the worker only checks the signed version it is added to.
+        const previous = new ArrayBuffer(5);
+        const document = new ArrayBuffer(6);
+        const checked = client.checkPrevious("AsicE", previous, document, 2);
+        expect(worker().last()).toMatchObject({ cmd: "check", params: { format: "AsicE", signatures: 2 } });
+        expect(worker().last().transfer).toEqual([previous, document]);
+        worker().reply({ id: worker().last().id, result: null });
+        await expect(checked).resolves.toBeUndefined();
+
         const reset = client.resetKey();
         expect(worker().last().cmd).toBe("reset");
         worker().reply({ id: worker().last().id, result: null });

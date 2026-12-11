@@ -154,6 +154,24 @@ export function Content() {
                             through your qualified provider or choose the signature format B-LT.
                         </td>
                     </tr>
+                    <tr>
+                        <td>The “IIT CA User” extension was not found in this browser…</td>
+                        <td>
+                            Install the extension and the IIT web library from the links in the signing window and reload the page (see
+                            “Signing with a hardware token”).
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            Could not connect to the IIT web library on this computer… / The IIT web library on this computer is out of
+                            date…
+                        </td>
+                        <td>Install or update the IIT web library, restart the browser and click “Check again”.</td>
+                    </tr>
+                    <tr>
+                        <td>Wrong PIN, or there is no key on the carrier.</td>
+                        <td>Enter the carrier's PIN again. After several mistakes the carrier may lock — then contact your provider.</td>
+                    </tr>
                 </tbody>
             </Table>
         </>

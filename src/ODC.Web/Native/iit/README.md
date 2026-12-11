@@ -25,8 +25,9 @@ start says so in its log when the variable does not name that folder.
 
 ## The manifest
 
-`manifest.json` pins the SHA-256 of every file the cabinet ships of the library: the browser library and its bundled
-trust list (`browser`: `wwwroot/lib/eusign`) and the modules of each platform (`linux-x64`, `windows-x64`). It is
+`manifest.json` pins the SHA-256 of every file the cabinet ships of the library: the browser library, its bundled
+trust list and the EndUser library of the page for hardware tokens (`browser`: `wwwroot/lib/eusign`, the last one
+`web/euscp.enduser.js`, which the client runs with that SHA-256 as its `<script integrity>`) and the modules of each platform (`linux-x64`, `windows-x64`). It is
 embedded into the Documents module. At start the server refuses to load native modules whose folder is not exactly the
 release (a module missing, changed or added: `/health/ready` degraded, every ДСТУ signature refused with 503
 `signature_unverifiable`), and checks the files it gives to browsers (`SigningLibraryIntegrity`: an error in the log and

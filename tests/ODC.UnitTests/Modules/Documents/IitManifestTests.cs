@@ -66,7 +66,8 @@ public sealed class IitManifestTests : IDisposable
             Assert.Equal(file.FilesOf(group).OrderBy(static f => f.Key, StringComparer.Ordinal), IitManifest.Shipped.FilesOf(group).OrderBy(static f => f.Key, StringComparer.Ordinal));
         }
 
-        Assert.Equal(["euscp.ex.js", "euscpm.js", "euscpt.js"], IitManifest.Shipped.FilesOf(IitManifest.Browser).Keys.Where(static f => f.EndsWith(".js", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+        // The worker's scripts (file keys) and the page's EndUser library (keys on secure carriers, through the web library).
+        Assert.Equal(["euscp.ex.js", "euscpm.js", "euscpt.js", "web/euscp.enduser.js"], IitManifest.Shipped.FilesOf(IitManifest.Browser).Keys.Where(static f => f.EndsWith(".js", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
         Assert.Contains("data/CACertificates.p7b", IitManifest.Shipped.FilesOf(IitManifest.Browser).Keys);
         Assert.Contains("EUSignCP.dll", IitManifest.Shipped.FilesOf("windows-x64").Keys);
         Assert.Contains("euscp.so", IitManifest.Shipped.FilesOf("linux-x64").Keys);

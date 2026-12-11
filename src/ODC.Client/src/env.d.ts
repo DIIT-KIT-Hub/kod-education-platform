@@ -9,6 +9,9 @@
  */
 declare const __EUSIGN_LIBRARY__: Readonly<Record<string, string>>;
 
+/** The integrity (`sha256-…`) of the IIT EndUser library for keys on secure carriers, from the same manifest (vite.config.ts). */
+declare const __EUSIGN_WRAPPER_INTEGRITY__: string;
+
 declare module "*.po" {
     import type { Messages } from "@lingui/core";
 

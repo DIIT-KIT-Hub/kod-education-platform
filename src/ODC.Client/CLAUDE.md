@@ -218,6 +218,15 @@ there is none, `GET login/pending` (password already set → the authenticator s
   taxpayer number; the wizard shows it in its first step and reads no key.
   Keep the order: key read only on the last step, released after signing / going back / closing / leaving. The private
   key and its password never leave the worker.
+  **Hardware tokens** (`token.ts`, `TokenSigningClient`; `TokenKeyFields.tsx`; `KeyPanel` «Захищений носій», the
+  wizard keeps the chosen `KeyKind`): the IIT EndUser library 1.3.108 in SW mode runs on the page (it talks to the IIT
+  extension through `window.postMessage`, so not in a worker), loaded once from `/lib/eusign/web/euscp.enduser.js` with
+  `__EUSIGN_WRAPPER_INTEGRITY__` (vite.config.ts, from the manifest) as its `integrity`. It starts only when the
+  extension's marker is on the page; a missing extension, native library or an old one is a `TokenUnavailableError`
+  (`missing`), and the panel shows what to install. It signs with the same formats and levels as the worker; the
+  worker's `check` command (`SigningClient.checkPrevious`) checks the signed version first. Tests: `FakeTokenClient`
+  (`@/test/signing`, `signing.tokenMissing`, `tokenDevices`, `tokenReadFailure`); `token.test.ts` drives the real
+  client with a fake EndUser library and stands in for the script's load (happy-dom loads no scripts).
 - **Manual** (`features/help`, routes `/help` and `/help/:topicId`): a user guide, not technical documentation. It is
   a docs-style site inside the cabinet: its route sits outside `AppShell` (no cabinet sidebar) but behind
   `requireReadyUser`, so only signed-in users see it. `HelpLayout` has the chapter navigation (`HelpNav`), the search

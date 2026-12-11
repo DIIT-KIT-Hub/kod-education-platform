@@ -662,6 +662,19 @@ function sendTokenToRelay(proxy) {
     };
 }
 
+/**
+ * The library's functions the checks of a signed version use (`previousVersion.ts`).
+ * @returns {import("./previousVersion").SignedVersionReader} The functions.
+ */
+function previousChecks() {
+    return {
+        pdfSignatures: (bytes) => library().PDFGetSignsCount(bytes),
+        cadesSignatures: (bytes) => library().CtxGetSignsCount(verifyContext, bytes),
+        asicSignatures: (bytes) => library().ASiCGetSignsCount(bytes),
+        cadesContent: (bytes) => (library().IsDataInSignedDataAvailable(bytes) ? library().GetDataFromSignedData(bytes) : null),
+    };
+}
+
 /** Command handlers. */
 const handlers = {
     /**
@@ -772,12 +785,7 @@ const handlers = {
         const previous = prior ? new Uint8Array(prior.data) : null;
         if (prior && previous) {
             // A signed PDF is read through its cross-reference; its streams are inflated asynchronously.
-            await checkPrevious(params.format, previous, first.data, prior.signatures, {
-                pdfSignatures: (bytes) => library().PDFGetSignsCount(bytes),
-                cadesSignatures: (bytes) => library().CtxGetSignsCount(verifyContext, bytes),
-                asicSignatures: (bytes) => library().ASiCGetSignsCount(bytes),
-                cadesContent: (bytes) => (library().IsDataInSignedDataAvailable(bytes) ? library().GetDataFromSignedData(bytes) : null),
-            });
+            await checkPrevious(params.format, previous, first.data, prior.signatures, previousChecks());
 
             // The page may have released the key ("reset") while the check was waiting.
             if (!privateKey) {
@@ -857,6 +865,24 @@ const handlers = {
         }
 
         return { signature, signedAt: new Date().toISOString() };
+    },
+
+    /**
+     * Checks the signed version a signature made with a key on a secure carrier is going to be added to, as "sign" checks
+     * it for a file key (the IIT web library on the computer signs that one; this library only reads the version).
+     * @param {{format: string, previous: ArrayBuffer, document: ArrayBuffer, signatures: number}} params The format, the
+     * signed version, the document and the number of signatures the version must hold.
+     * @returns {Promise<null>} Nothing, once the version passed.
+     */
+    async check(params) {
+        await checkPrevious(
+            params.format,
+            new Uint8Array(params.previous),
+            new Uint8Array(params.document),
+            params.signatures,
+            previousChecks(),
+        );
+        return null;
     },
 
     /**

@@ -19,6 +19,24 @@ function eusignLibraryHashes(): Record<string, string> {
 }
 
 /**
+ * The integrity of the IIT EndUser library the page loads to sign with a key on a secure carrier (`web/euscp.enduser.js`
+ * of the same manifest group): a `<script integrity>` value, so the browser runs only those bytes
+ * (`shared/signing/token.ts`).
+ * @returns The integrity value (`sha256-` and the base64 digest).
+ */
+function eusignWrapperIntegrity(): string {
+    const manifest = JSON.parse(readFileSync(new URL("../ODC.Web/Native/iit/manifest.json", import.meta.url), "utf8")) as {
+        browser: Record<string, string>;
+    };
+    const hex = manifest.browser["web/euscp.enduser.js"];
+    if (!hex) {
+        throw new Error("Native/iit/manifest.json does not pin web/euscp.enduser.js.");
+    }
+
+    return `sha256-${Buffer.from(hex, "hex").toString("base64")}`;
+}
+
+/**
  * The application is served by ODC.Web from the same origin as the API, in development too (`pnpm dev` rebuilds into
  * `dist`, which ODC.Web serves at the root of the site).
  */
@@ -26,6 +44,7 @@ export default defineConfig(({ mode }) => ({
     base: "/",
     define: {
         __EUSIGN_LIBRARY__: JSON.stringify(eusignLibraryHashes()),
+        __EUSIGN_WRAPPER_INTEGRITY__: JSON.stringify(eusignWrapperIntegrity()),
     },
     worker: {
         // Workers get a Content-Security-Policy of their own from ODC.Web (SecurityHeadersMiddleware.WorkersPath):

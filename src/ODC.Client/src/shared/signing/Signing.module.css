@@ -32,6 +32,39 @@
     cursor: pointer;
 }
 
+/* A carrier of a key on a secure carrier and the button that lists them again. */
+.deviceRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-2);
+    align-items: center;
+}
+
+.deviceRow > :first-child {
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+
+/* What to install for keys on secure carriers. */
+.links {
+    display: grid;
+    gap: var(--ds-space-1);
+    margin: var(--ds-space-2) 0;
+    padding-inline-start: var(--ds-space-5);
+}
+
+.links a {
+    font-weight: 650;
+    text-underline-offset: 3px;
+}
+
+/* A note with an icon in front. */
+.note {
+    display: flex;
+    gap: var(--ds-space-2);
+    align-items: flex-start;
+}
+
 /* The result of a signature. */
 .result {
     display: grid;

@@ -107,9 +107,9 @@ export function Content() {
                     <summary>Which signature format should I choose?</summary>
                     <div>
                         <p>
-                            Unless the recipient requires something else — the recommended <strong>ASIC-E</strong> (it is chosen at
-                            first). For a PDF that must open in a regular viewer — <strong>PAdES</strong>; for a single file in the format
-                            most common in Ukraine — <strong>CAdES</strong>. Details — “
+                            Unless the recipient requires something else — the recommended <strong>ASIC-E</strong> (it is chosen at first).
+                            For a PDF that must open in a regular viewer — <strong>PAdES</strong>; for a single file in the format most
+                            common in Ukraine — <strong>CAdES</strong>. Details — “
                             <Ref to="signing-formats">Signature formats and levels</Ref>”.
                         </p>
                     </div>
@@ -118,8 +118,9 @@ export function Content() {
                     <summary>My key is on a token (Almaz, Crystal) or in the cloud (Diia.Signature). Can I sign?</summary>
                     <div>
                         <p>
-                            Not yet: for now you sign with a file key (Key-6.dat, PFX, JKS, etc.); signing with hardware and cloud keys is in
-                            development. Most providers, including Diia and the State Tax Service, also issue file keys free of charge.
+                            With a key on a token, yes: choose <Ui>Hardware token</Ui> and install the IIT web library and the browser
+                            extension once (see “<Ref to="signing-keys">Keys and providers</Ref>”). Cloud keys are in development; most
+                            providers, including Diia and the State Tax Service, also issue file keys free of charge.
                         </p>
                     </div>
                 </details>

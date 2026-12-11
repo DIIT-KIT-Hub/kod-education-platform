@@ -14,6 +14,12 @@ vi.mock("@/shared/signing/client", async (original) => ({
     SigningClient: (await import("@/test/signing")).FakeSigningClient,
 }));
 
+// Nor the IIT web library of the computer (keys on secure carriers).
+vi.mock("@/shared/signing/token", async (original) => ({
+    ...(await original<typeof import("@/shared/signing/token")>()),
+    TokenSigningClient: (await import("@/test/signing")).FakeTokenClient,
+}));
+
 /** The content of the stored document. */
 const documentText = "%PDF-1.7 наказ";
 
@@ -324,6 +330,65 @@ describe("SigningWizard", () => {
             expect(await screen.findByText("Документ підписано")).toBeInTheDocument();
             expect(signCall()).toMatchObject({ format: "CAdES", packaging: "Enveloped", previous: { text: signedText, signatures: 1 } });
             expect((uploads[0]?.body as FormData).get("baseSignatureId")).toBe("s1");
+        });
+
+        it("signs with a key on a secure carrier through the IIT web library and uploads the signature like any other", async () => {
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            mockApi("get", "/api/v1/documents/{id}/signatures/{signatureId}/file", () => file("order.pdf.p7s", signedText));
+            const session = makeSession({
+                baseSignatureId: "s1",
+                baseSha256: (await hashOf(signedText)).toUpperCase(),
+                profile: { format: "CAdES", packaging: "Enveloped", level: "XL-CSK" },
+                signatureCount: 1,
+            });
+            mockApi("post", "/api/v1/documents/{id}/signing-session", session);
+            const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
+            const { user } = renderPage(<Host target={await documentTarget()} />);
+
+            expect(await screen.findByText("Підпис додається до попередніх")).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("radio", { name: /Захищений носій/ }));
+            expect(await screen.findByRole("combobox", { name: "Носій ключа" })).toHaveTextContent("е.ключ ІІТ Алмаз-1К — 0001");
+            await user.type(screen.getByLabelText("PIN-код носія"), "1234");
+            await user.click(screen.getByRole("button", { name: "Зчитати ключ" }));
+            expect(await screen.findByText("Шевченко Тарас Григорович")).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(await screen.findByText("Документ підписано")).toBeInTheDocument();
+            expect(signing.calls).toContainEqual({ command: "token.readKey", device: "2:0", pin: "1234" });
+            expect(signing.calls).toContainEqual(
+                expect.objectContaining({
+                    command: "token.sign",
+                    format: "CAdES",
+                    level: "XL-CSK",
+                    previous: { text: signedText, signatures: 1 },
+                }),
+            );
+            expect(signingCommands()).not.toContain("sign");
+            // The key is released before the upload.
+            expect(signingCommands().indexOf("token.reset")).toBeLessThan(signingCommands().length);
+            expect((uploads[0]?.body as FormData).get("baseSignatureId")).toBe("s1");
+        });
+
+        it("says what to install when the IIT web library or its extension is missing", async () => {
+            signing.tokenMissing = "extension";
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
+            const { user } = renderPage(<Host target={await documentTarget()} />);
+
+            await user.click(await screen.findByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("radio", { name: /Захищений носій/ }));
+
+            expect(await screen.findByText(/Не знайдено розширення «ІІТ Користувач ЦСК»/)).toBeInTheDocument();
+            expect(screen.getByRole("link", { name: "Веб-бібліотека ІІТ для Windows" })).toHaveAttribute(
+                "href",
+                "https://iit.com.ua/download/productfiles/EUSignWebInstall.exe",
+            );
+            expect(screen.getByText("Після встановлення розширення перезавантажте сторінку.")).toBeInTheDocument();
+
+            signing.tokenMissing = null;
+            await user.click(screen.getByRole("button", { name: "Перевірити ще раз" }));
+            expect(await screen.findByRole("combobox", { name: "Носій ключа" })).toBeInTheDocument();
         });
 
         it("signs the document itself on an ASiC-S route: its signatures stay apart, nothing is appended", async () => {

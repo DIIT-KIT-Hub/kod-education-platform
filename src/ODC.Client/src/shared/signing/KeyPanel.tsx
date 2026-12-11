@@ -14,6 +14,11 @@ import { toast } from "@/shared/ui/Toast";
 import type { KeyOwner, SigningClient } from "./client";
 import { keyAccept } from "./formats";
 import styles from "./Signing.module.css";
+import type { TokenSigningClient } from "./token";
+import { TokenKeyFields } from "./TokenKeyFields";
+
+/** The kinds of key the panel reads: a key file, or a key on a secure carrier through the IIT web library. */
+export type KeyKind = "file" | "token";
 
 /**
  * Props of {@link KeyPanel}.
@@ -21,19 +26,26 @@ import styles from "./Signing.module.css";
 export interface KeyPanelProps {
     /** The worker client. */
     readonly client: SigningClient;
+    /** The client of the IIT web library for keys on secure carriers (without it only a file key is offered). */
+    readonly token?: TokenSigningClient;
+    /** The kind of key chosen (kept by the wizard, so it survives a new round of the panel). */
+    readonly kind?: KeyKind;
+    /** Called when another kind is chosen. */
+    readonly onKindChange?: (kind: KeyKind) => void;
     /** Called with the owner once the key is read. */
     readonly onRead: (owner: KeyOwner) => void;
 }
 
 /**
- * Reads a file key: provider, key file, password and optional certificates. The key file and the password go only to
+ * Reads a key: a file key (provider, key file, password and optional certificates) or, with a {@link TokenSigningClient},
+ * a key on a secure carrier ({@link TokenKeyFields}). The key file and the password go only to
  * the Web Worker; the password field is cleared as soon as it is handed over. Remount the panel (a new `key`) to clear
  * it after the key is released: a key that finishes reading after the panel was replaced is released, not reported.
  * Not a form: browsers neither submit it anywhere nor offer to save the key's password.
  * @param props The props.
  * @returns The panel.
  */
-export function KeyPanel({ client, onRead }: KeyPanelProps) {
+export function KeyPanel({ client, token, kind = "file", onKindChange, onRead }: KeyPanelProps) {
     const { t } = useLingui();
     const [providers, setProviders] = useState<readonly string[] | null>(null);
     const [provider, setProvider] = useState("-1");
@@ -117,18 +129,35 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
         }
     }
 
+    const kinds = (
+        <Segmented
+            label={t`Тип ключа`}
+            value={token ? kind : "file"}
+            onChange={(value) => {
+                if (value === "file" || value === "token") {
+                    onKindChange?.(value);
+                }
+            }}
+            options={[
+                { value: "file", label: t`Файловий ключ`, hint: "Key-6.dat, PFX, JKS…" },
+                { value: "token", label: t`Захищений носій`, hint: t`токен чи смарт-картка`, disabled: !token },
+                { value: "cloud", label: t`Хмарний / Дія.Підпис`, hint: t`у розробці`, disabled: true },
+            ]}
+        />
+    );
+
+    if (token && kind === "token") {
+        return (
+            <div className={layout.stack}>
+                {kinds}
+                <TokenKeyFields token={token} onRead={onRead} />
+            </div>
+        );
+    }
+
     return (
         <div className={layout.stack}>
-            <Segmented
-                label={t`Тип ключа`}
-                value="file"
-                onChange={() => undefined}
-                options={[
-                    { value: "file", label: t`Файловий ключ`, hint: "Key-6.dat, PFX, JKS…" },
-                    { value: "token", label: t`Захищений носій`, hint: t`у розробці`, disabled: true },
-                    { value: "cloud", label: t`Хмарний / Дія.Підпис`, hint: t`у розробці`, disabled: true },
-                ]}
-            />
+            {kinds}
             <Field label={t`Надавач електронних довірчих послуг`}>
                 {(control) => (
                     <Select
