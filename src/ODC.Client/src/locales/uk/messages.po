@@ -1773,10 +1773,6 @@ msgid "Заблоковано"
 msgstr "Заблоковано"
 
 #: src/features/admin/pages/UserEditorPage.tsx
-msgid "Лише довгі коди: забагато неправильних"
-msgstr "Лише довгі коди: забагато неправильних"
-
-#: src/features/admin/pages/UserEditorPage.tsx
 msgid "Заблокувати"
 msgstr "Заблокувати"
 
@@ -2547,19 +2543,6 @@ msgstr "Код із застосунку-автентифікатора при �
 msgid "Код із листа"
 msgstr "Код із листа"
 
-#: src/features/auth/components/AuthenticatorEnrollment.tsx
-#: src/features/auth/pages/ActivationPage.tsx
-msgid "Код містить 6 цифр."
-msgstr "Код містить 6 цифр."
-
-#: src/features/auth/pages/ActivationPage.tsx
-msgid "У листі код із 6 цифр"
-msgstr "У листі код із 6 цифр"
-
-#: src/features/auth/pages/ActivationPage.tsx
-msgid "У листі код із 12 символів"
-msgstr "У листі код із 12 символів"
-
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Код із листа (12 символів)"
 msgstr "Код із листа (12 символів)"
@@ -2567,6 +2550,11 @@ msgstr "Код із листа (12 символів)"
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Код містить 12 літер і цифр."
 msgstr "Код містить 12 літер і цифр."
+
+#: src/features/auth/components/AuthenticatorEnrollment.tsx
+#: src/features/auth/pages/ActivationPage.tsx
+msgid "Код містить 6 цифр."
+msgstr "Код містить 6 цифр."
 
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Код підтвердження"
@@ -2769,6 +2757,10 @@ msgstr "Лист"
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Лист не прийшов? Перевірте «Спам» і адресу або зверніться до адміністратора."
 msgstr "Лист не прийшов? Перевірте «Спам» і адресу або зверніться до адміністратора."
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Лише довгі коди: забагато неправильних"
+msgstr "Лише довгі коди: забагато неправильних"
 
 #: src/features/admin/pages/UnitEditorPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
@@ -6166,6 +6158,14 @@ msgstr "У картці немає РНОКПП: сервер приймає л�
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "У картці немає РНОКПП: сервер приймає лише підпис ключем, у сертифікаті якого РНОКПП облікового запису. Внести його може адміністратор, що керує всіма організаціями користувача."
 msgstr "У картці немає РНОКПП: сервер приймає лише підпис ключем, у сертифікаті якого РНОКПП облікового запису. Внести його може адміністратор, що керує всіма організаціями користувача."
+
+#: src/features/auth/pages/ActivationPage.tsx
+msgid "У листі код із 12 символів"
+msgstr "У листі код із 12 символів"
+
+#: src/features/auth/pages/ActivationPage.tsx
+msgid "У листі код із 6 цифр"
+msgstr "У листі код із 6 цифр"
 
 #: src/shared/signing/KeyPanel.tsx
 msgid "у розробці"

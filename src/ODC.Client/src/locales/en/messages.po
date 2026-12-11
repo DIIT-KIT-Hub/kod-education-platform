@@ -1773,10 +1773,6 @@ msgid "Заблоковано"
 msgstr "Blocked"
 
 #: src/features/admin/pages/UserEditorPage.tsx
-msgid "Лише довгі коди: забагато неправильних"
-msgstr "Long codes only: too many wrong ones"
-
-#: src/features/admin/pages/UserEditorPage.tsx
 msgid "Заблокувати"
 msgstr "Block"
 
@@ -2547,19 +2543,6 @@ msgstr "A code from the authenticator app at every sign-in."
 msgid "Код із листа"
 msgstr "Code from the e-mail"
 
-#: src/features/auth/components/AuthenticatorEnrollment.tsx
-#: src/features/auth/pages/ActivationPage.tsx
-msgid "Код містить 6 цифр."
-msgstr "The code has 6 digits."
-
-#: src/features/auth/pages/ActivationPage.tsx
-msgid "У листі код із 6 цифр"
-msgstr "The e-mail has a 6-digit code"
-
-#: src/features/auth/pages/ActivationPage.tsx
-msgid "У листі код із 12 символів"
-msgstr "The e-mail has a 12-character code"
-
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Код із листа (12 символів)"
 msgstr "Code from the e-mail (12 characters)"
@@ -2567,6 +2550,11 @@ msgstr "Code from the e-mail (12 characters)"
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Код містить 12 літер і цифр."
 msgstr "The code has 12 letters and digits."
+
+#: src/features/auth/components/AuthenticatorEnrollment.tsx
+#: src/features/auth/pages/ActivationPage.tsx
+msgid "Код містить 6 цифр."
+msgstr "The code has 6 digits."
 
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Код підтвердження"
@@ -2769,6 +2757,10 @@ msgstr "Letter"
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Лист не прийшов? Перевірте «Спам» і адресу або зверніться до адміністратора."
 msgstr "No e-mail? Check the spam folder and the address, or contact your administrator."
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Лише довгі коди: забагато неправильних"
+msgstr "Long codes only: too many wrong ones"
 
 #: src/features/admin/pages/UnitEditorPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
@@ -6166,6 +6158,14 @@ msgstr "The card has no taxpayer ID: the server accepts only a signature made wi
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "У картці немає РНОКПП: сервер приймає лише підпис ключем, у сертифікаті якого РНОКПП облікового запису. Внести його може адміністратор, що керує всіма організаціями користувача."
 msgstr "The card has no taxpayer ID: the server accepts only a signature made with a key whose certificate carries the account's taxpayer ID. It can be entered by an administrator who manages all of the user's organizations."
+
+#: src/features/auth/pages/ActivationPage.tsx
+msgid "У листі код із 12 символів"
+msgstr "The e-mail has a 12-character code"
+
+#: src/features/auth/pages/ActivationPage.tsx
+msgid "У листі код із 6 цифр"
+msgstr "The e-mail has a 6-digit code"
 
 #: src/shared/signing/KeyPanel.tsx
 msgid "у розробці"
