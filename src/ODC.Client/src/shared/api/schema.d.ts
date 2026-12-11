@@ -1565,78 +1565,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/signing/tax-number/challenge": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["TaxNumberChallengeDto"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/signing/tax-number/confirmation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ConfirmTaxNumberRequestDto"];
-                };
-            };
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/signing/files/limits": {
         parameters: {
             query?: never;
@@ -1743,6 +1671,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/signing/tax-number/challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TaxNumberChallengeDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/signing/files/{id}": {
         parameters: {
             query?: never;
@@ -1773,6 +1736,43 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/signing/tax-number/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfirmTaxNumberRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5024,7 +5024,10 @@ export interface components {
     schemas: {
         /** @description The one-time code from the activation e-mail. */
         ActivationCodeRequestDto: {
-            /** @description The code (six digits; spaces and dashes are ignored). */
+            /**
+             * @description The code (six digits, or twelve letters and digits once an account was sent long codes; spaces and
+             *                 dashes are ignored).
+             */
             code: string;
         };
         /**
@@ -5497,6 +5500,16 @@ export interface components {
          * @enum {unknown}
          */
         CommentSort: "Best" | "Newest" | "Oldest";
+        /** @description Body of `POST /api/v1/signing/tax-number/confirmation`: the challenge and its signature. */
+        ConfirmTaxNumberRequestDto: {
+            /** @description The token of `POST /api/v1/signing/tax-number/challenge`. */
+            challenge: string;
+            /**
+             * @description The base64 of an enveloped CAdES signature file (`.p7s`, any CAdES level) whose content is exactly the bytes of
+             *     the challenge's `data`.
+             */
+            signature: string;
+        };
         /** @description The body of a 201 answer: the identifier of the created record (its address is in the `Location` header). */
         CreatedIdDto: {
             /**
@@ -7006,13 +7019,13 @@ export interface components {
             taxNumber: null | string;
             /**
              * @description Whether the number is bound to this account by a signature of the cabinet's
-             *     challenge (the signing window confirms it before the first signature).
+             *                 challenge (the signing window confirms it before the first signature).
              */
             taxNumberConfirmed: boolean;
             /**
              * @description Whether the person may enter or change their own number in the profile
-             *     (`PUT /api/v1/profile/tax-number`): a platform administrator; everyone else asks an administrator, who enters it
-             *     in the employee's card.
+             *                 (`PUT /api/v1/profile/tax-number`): a platform administrator; everyone else asks an administrator, who enters it
+             *                 in the employee's card.
              */
             canEditTaxNumber: boolean;
         };
@@ -7254,41 +7267,6 @@ export interface components {
             /** @description Gets or sets the signature level (e.g. `B-LT`). */
             level?: null | string;
         };
-        /**
-         * @description The answer of `POST /api/v1/signing/tax-number/challenge`: the account's taxpayer number is bound already, or the
-         *     challenge to sign.
-         */
-        TaxNumberChallengeDto: {
-            /** @description Whether the account's number is confirmed already (then the rest is empty). */
-            confirmed: boolean;
-            /** @description The opaque token to send back with the signature (`POST /api/v1/signing/tax-number/confirmation`). */
-            challenge: null | string;
-            /**
-             * @description The exact bytes to sign, in base64: a Ukrainian statement in UTF-8 naming the number, the account, a one-time code and
-             *     the moment. Sign them as an enveloped CAdES signature (the bytes inside the `.p7s` file).
-             */
-            data: null | string;
-            /**
-             * Format: date-time
-             * @description Until when the challenge may be answered.
-             */
-            expiresAt: null | string;
-        };
-        /** @description Body of `POST /api/v1/signing/tax-number/confirmation`: the challenge and its signature. */
-        ConfirmTaxNumberRequestDto: {
-            /** @description The token of `POST /api/v1/signing/tax-number/challenge`. */
-            challenge: string;
-            /**
-             * @description The base64 of an enveloped CAdES signature file (`.p7s`, any CAdES level) whose content is exactly the bytes of
-             *     the challenge's `data`.
-             */
-            signature: string;
-        };
-        /** @description Body of `PUT /api/v1/profile/tax-number`. */
-        UpdateProfileTaxNumberRequestDto: {
-            /** @description The person's own taxpayer number (РНОКПП, ten digits); empty removes it. */
-            taxNumber?: null | string;
-        };
         /** @description The limits of keeping a copy of a signature made with the file signing tool. */
         SignedFileLimitsDto: {
             /**
@@ -7435,6 +7413,26 @@ export interface components {
             permissions: string[];
             /** @description Whether it is a leadership role. */
             isLeadership: boolean;
+        };
+        /**
+         * @description The answer of `POST /api/v1/signing/tax-number/challenge`: the account's taxpayer number is bound already, or the
+         *     challenge to sign.
+         */
+        TaxNumberChallengeDto: {
+            /** @description Whether the account's number is confirmed already (then the rest is empty). */
+            confirmed: boolean;
+            /** @description The opaque token to send back with the signature (`POST /api/v1/signing/tax-number/confirmation`). */
+            challenge: null | string;
+            /**
+             * @description The exact bytes to sign, in base64: a Ukrainian statement in UTF-8 naming the number, the account, a one-time code and
+             *     the moment. Sign them as an enveloped CAdES signature (the bytes inside the `.p7s` file).
+             */
+            data: null | string;
+            /**
+             * Format: date-time
+             * @description Until when the challenge may be answered.
+             */
+            expiresAt: null | string;
         };
         /** @description Body of `PUT /api/v1/tickets/{id}/assignee`. */
         TicketAssigneeRequestDto: {
@@ -7896,6 +7894,11 @@ export interface components {
             /** @description Gets or sets a value indicating whether to send the document for signing after saving. */
             submit?: boolean;
         };
+        /** @description Body of `PUT /api/v1/profile/tax-number`. */
+        UpdateProfileTaxNumberRequestDto: {
+            /** @description The person's own taxpayer number (РНОКПП, ten digits); empty removes it. */
+            taxNumber: null | string;
+        };
         /** @description Full information about a user account. */
         UserDetailsDto: {
             /**
@@ -7958,13 +7961,13 @@ export interface components {
             photoId: null | string;
             /**
              * Format: date-time
-             * @description Until when wrong second-factor codes lock the account out everywhere (IsLockedOut), if they do now.
+             * @description Until when wrong second-factor codes lock the account out everywhere (bool UserDetailsDto.IsLockedOut), if they do now.
              */
             lockedOutUntil: null | string;
             /**
              * Format: date-time
              * @description Until when wrong passwords from everywhere lock the sign-in on devices the account has not signed in on
-             *     before, if they do now (its known devices still sign in).
+             *                 before, if they do now (its known devices still sign in).
              */
             newDevicesLockedUntil: null | string;
             /**
@@ -8175,6 +8178,7 @@ export type ChatTitleRequestDto = components['schemas']['ChatTitleRequestDto'];
 export type CodeRequestDto = components['schemas']['CodeRequestDto'];
 export type CommentRequestDto = components['schemas']['CommentRequestDto'];
 export type CommentSort = components['schemas']['CommentSort'];
+export type ConfirmTaxNumberRequestDto = components['schemas']['ConfirmTaxNumberRequestDto'];
 export type CreatedIdDto = components['schemas']['CreatedIdDto'];
 export type CreateDocumentFormDto = components['schemas']['CreateDocumentFormDto'];
 export type CreateGroupChatRequestDto = components['schemas']['CreateGroupChatRequestDto'];
@@ -8268,6 +8272,7 @@ export type SpreadsheetFormat = components['schemas']['SpreadsheetFormat'];
 export type StepUpRequestDto = components['schemas']['StepUpRequestDto'];
 export type SubmitTicketFormDto = components['schemas']['SubmitTicketFormDto'];
 export type SystemRoleDto = components['schemas']['SystemRoleDto'];
+export type TaxNumberChallengeDto = components['schemas']['TaxNumberChallengeDto'];
 export type TicketAssigneeRequestDto = components['schemas']['TicketAssigneeRequestDto'];
 export type TicketAttachmentDto = components['schemas']['TicketAttachmentDto'];
 export type TicketCategory = components['schemas']['TicketCategory'];
@@ -8293,6 +8298,7 @@ export type UnitTypeItemDto = components['schemas']['UnitTypeItemDto'];
 export type UnitTypeRefDto = components['schemas']['UnitTypeRefDto'];
 export type UnreadCountResponseDto = components['schemas']['UnreadCountResponseDto'];
 export type UpdateDocumentFormDto = components['schemas']['UpdateDocumentFormDto'];
+export type UpdateProfileTaxNumberRequestDto = components['schemas']['UpdateProfileTaxNumberRequestDto'];
 export type UserDetailsDto = components['schemas']['UserDetailsDto'];
 export type UserFormDto = components['schemas']['UserFormDto'];
 export type UserIdResponseDto = components['schemas']['UserIdResponseDto'];
