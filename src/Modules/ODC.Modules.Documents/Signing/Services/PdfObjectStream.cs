@@ -27,6 +27,12 @@ internal sealed class PdfObjectStream
     private readonly PdfBudget _budget;
 
     /// <summary>
+    /// The objects built so far, by index: each slot is built once, however many readings of the check ask for it
+    /// (review R3-V01).
+    /// </summary>
+    private readonly Dictionary<int, PdfObject> _built = [];
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="PdfObjectStream"/> class.
     /// </summary>
     /// <param name="container">The object stream's number.</param>
@@ -114,6 +120,11 @@ internal sealed class PdfObjectStream
     public PdfObject Read(int index, bool build, Action<int>? references = null)
     {
         var number = NumberAt(index);
+        if (build && _built.TryGetValue(index, out var known))
+        {
+            return known;
+        }
+
         var start = _first + _pairs[index].Offset;
         var end = index + 1 < _pairs.Length ? _first + _pairs[index + 1].Offset : _data.Length;
         var parser = new PdfParser(_data, start, end, _budget);
@@ -123,6 +134,12 @@ internal sealed class PdfObjectStream
             throw PdfStructureException.Malformed("An object stream's slot holds more than one value.");
         }
 
-        return new PdfObject(number, 0, value) { Container = Container, Index = index };
+        var found = new PdfObject(number, 0, value) { Container = Container, Index = index };
+        if (build)
+        {
+            _built[index] = found;
+        }
+
+        return found;
     }
 }

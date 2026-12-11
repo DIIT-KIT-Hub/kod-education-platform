@@ -198,9 +198,9 @@ there is none, `GET login/pending` (password already set → the authenticator s
   cross-reference as a viewer reads it, never by searching its text: `pdfStructure.ts` (`PdfParser` without recursion,
   `PdfFile`: `startxref`, tables, cross-reference streams with PNG predictors, `/Prev`, hybrid `/XRefStm`, object
   streams, Flate through `DecompressionStream`; `PdfUpdate`: what follows a signed version, byte by byte, every object
-  listed exactly where it stands; `PdfBudget` with the server's `PdfLimits` and a deadline) and `pdfSignatures.ts`
+  listed exactly where it stands, the revisions a viewer reaches from the last `startxref` of the file; `PdfBudget` with the server's `PdfLimits`, a deadline and the objects built once per reading — no object may lie inside another) and `pdfSignatures.ts`
   (`readPdfSignatures`: the signature dictionaries a viewer reaches, the time-stamps and whether the newest signature
-  covers the file but its B-LT/B-LTA data, by the server's `PdfIncrement` rules; `agreesWithLibrary`). Anything it
+  covers the file but its B-LT/B-LTA data, by the server's `PdfIncrement` rules; `agreesWithLibrary`; the XMP metadata of a time-stamp's update compared by `pdfMetadata.ts`, a small XML reader of its own: the worker has no DOM). Anything it
   cannot read gives `readable: false`: signing refuses it (`unreadableStructure`) and `VerifyPanel` shows «Будову PDF не
   вдалося перевірити» (`VerifyResult.structureUnchecked`) instead of «Підписи дійсні». Their tests write real PDFs with
   `src/test/pdf.ts` (`PdfBuilder`: cross-reference offsets, signers, validation data, time-stamps;

@@ -15,7 +15,9 @@ namespace ODC.IntegrationTests.Modules.Documents;
 /// and killed the whole process. Through both ways a PDF signature reaches the server — the signing tool's files and a
 /// document's signature — it is now refused with 400 <c>signature_unreadable</c>, and the server goes on answering.
 /// So is a signed version of a few kilobytes whose compressed cross-reference streams name millions of entries (review
-/// R3-Q01: each section held its entries until all were merged, gigabytes for one check).
+/// R3-Q01: each section held its entries until all were merged, gigabytes for one check), and so is one whose objects
+/// are written inside one another's strings (review R3-V01: a hundred nested pages sharing one content of a few
+/// megabytes made the check build every page whole, more than a gigabyte for an 8 MB file).
 /// </summary>
 /// <param name="app">The application.</param>
 [Collection(IntegrationCollection.Name)]
@@ -67,6 +69,30 @@ public sealed class HostilePdfTests(OdcApplication app)
 
         // The whole process (the host and the test together) allocated far less than the 2.4 GB the check took before.
         Assert.InRange(GC.GetTotalAllocatedBytes(precise: true) - before, 0, 400L * 1024 * 1024);
+        using var list = await engineer.GetAsync("/api/v1/signing/files");
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+    }
+
+    [Fact]
+    public async Task Objects_written_inside_one_another_are_refused_within_little_memory()
+    {
+        using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        var basis = Overlapping(pages: 100, content: 4 * 1024 * 1024);
+        var signed = Signed(basis, redefined: (4, "[1 2 3 4]"));
+        var before = GC.GetTotalAllocatedBytes(precise: true);
+
+        using (var response = await engineer.SendFormAsync(
+            HttpMethod.Post,
+            "/api/v1/signing/files",
+            [("Format", nameof(SignatureFormat.PAdES)), ("Packaging", nameof(SignaturePackaging.Enveloped)), ("Level", "B-B")],
+            new UploadedFile("signature", "order.pdf", signed, "application/pdf"),
+            new UploadedFile("files", "order.pdf", Encoding.Latin1.GetBytes(basis.Text), "application/pdf")))
+        {
+            await ExpectTooComplexAsync(response);
+        }
+
+        // The whole process allocated far less than the hundred copies of the content the check built before.
+        Assert.InRange(GC.GetTotalAllocatedBytes(precise: true) - before, 0, 300L * 1024 * 1024);
         using var list = await engineer.GetAsync("/api/v1/signing/files");
         Assert.Equal(HttpStatusCode.OK, list.StatusCode);
     }
@@ -200,19 +226,75 @@ public sealed class HostilePdfTests(OdcApplication app)
     }
 
     /// <summary>
+    /// A PDF whose page tree holds <paramref name="pages"/> pages (objects 10 on) and an array (object 4); each page is
+    /// written inside the literal string of the one before and the last one holds <paramref name="content"/> bytes, so
+    /// the string of every page holds all that follows it. The cross-reference lists each page where it begins.
+    /// </summary>
+    /// <param name="pages">How many pages.</param>
+    /// <param name="content">How many bytes the last page's string holds.</param>
+    /// <returns>The file as text and the offset of its cross-reference.</returns>
+    private static (string Text, int Xref) Overlapping(int pages, int content)
+    {
+        var kids = string.Join(' ', Enumerable.Range(10, pages).Select(static n => string.Create(CultureInfo.InvariantCulture, $"{n} 0 R")));
+        var text = new StringBuilder("%PDF-1.7\n");
+        var offsets = new SortedDictionary<int, int>();
+        (int Number, string Body)[] objects =
+        [
+            (1, "<< /Type /Catalog /Pages 2 0 R >>"),
+            (2, string.Create(CultureInfo.InvariantCulture, $"<< /Type /Pages /Kids [{kids}] /Count {pages} >>")),
+            (4, "[1 2 3]"),
+        ];
+        foreach (var (number, body) in objects)
+        {
+            offsets[number] = text.Length;
+            text.Append(CultureInfo.InvariantCulture, $"{number} 0 obj\n{body}\nendobj\n");
+        }
+
+        for (var number = 10; number < 10 + pages; number++)
+        {
+            offsets[number] = text.Length;
+            text.Append(CultureInfo.InvariantCulture, $"{number} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /X (");
+        }
+
+        text.Append('x', content);
+        for (var number = 10; number < 10 + pages; number++)
+        {
+            text.Append(") >>\nendobj\n");
+        }
+
+        var xref = text.Length;
+        text.Append("xref\n0 1\n0000000000 65535 f \n");
+        foreach (var (number, offset) in offsets)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"{number} 1\n{offset:D10} 00000 n \n");
+        }
+
+        text.Append(CultureInfo.InvariantCulture, $"trailer\n<< /Size {10 + pages} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+        return (text.ToString(), xref);
+    }
+
+    /// <summary>
     /// Appends a signature to a PDF: an incremental update with a signature dictionary whose byte range covers
     /// everything but its contents (which hold no real signature: the server refuses the PDF before reading it).
     /// </summary>
     /// <param name="basis">The PDF and the offset of its cross-reference.</param>
+    /// <param name="redefined">An object the update defines again, if any.</param>
     /// <returns>The signed PDF.</returns>
-    private static byte[] Signed((string Text, int Xref) basis)
+    private static byte[] Signed((string Text, int Xref) basis, (int Number, string Body)? redefined = null)
     {
         const string Placeholder = "/ByteRange [0 0000000000 0000000000 0000000000]";
         var text = new StringBuilder(basis.Text);
+        var entries = new StringBuilder();
+        if (redefined is var (number, body))
+        {
+            entries.Append(CultureInfo.InvariantCulture, $"{number} 1\n{text.Length:D10} 00000 n \n");
+            text.Append(CultureInfo.InvariantCulture, $"{number} 0 obj\n{body}\nendobj\n");
+        }
+
         var signature = text.Length;
         text.Append(CultureInfo.InvariantCulture, $"3 0 obj\n<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached {Placeholder} /Contents <{new string('0', 64)}> >>\nendobj\n");
         var xref = text.Length;
-        text.Append(CultureInfo.InvariantCulture, $"xref\n3 1\n{signature:D10} 00000 n \ntrailer\n<< /Size 4 /Prev {basis.Xref} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+        text.Append(CultureInfo.InvariantCulture, $"xref\n3 1\n{signature:D10} 00000 n \n{entries}trailer\n<< /Size 4 /Prev {basis.Xref} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
 
         var pdf = text.ToString();
         var first = pdf.IndexOf('<', pdf.IndexOf("/Contents", signature, StringComparison.Ordinal));

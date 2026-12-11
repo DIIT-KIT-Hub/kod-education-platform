@@ -12,6 +12,12 @@ internal sealed record PdfObject(int Number, int Generation, PdfValue Value)
     /// <summary>Gets the offset of its header in the file, or -1 inside an object stream.</summary>
     public int Offset { get; init; } = -1;
 
+    /// <summary>
+    /// Gets the byte after it as read: after <c>endobj</c> when its value was built, after the value when it was only
+    /// scanned, or -1 inside an object stream.
+    /// </summary>
+    public int End { get; init; } = -1;
+
     /// <summary>Gets a value indicating whether it is a stream.</summary>
     public bool IsStream { get; init; }
 
@@ -52,7 +58,7 @@ internal sealed record PdfObject(int Number, int Generation, PdfValue Value)
         var value = parser.ReadValue(build, references);
         if (!build)
         {
-            return new PdfObject(number, generation, value) { Offset = offset };
+            return new PdfObject(number, generation, value) { Offset = offset, End = parser.Position };
         }
 
         var isStream = parser.ReadObjectEnd(
@@ -62,6 +68,7 @@ internal sealed record PdfObject(int Number, int Generation, PdfValue Value)
         return new PdfObject(number, generation, value)
         {
             Offset = offset,
+            End = parser.Position,
             IsStream = isStream,
             DataStart = dataStart,
             DataLength = dataLength,

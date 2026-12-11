@@ -5,7 +5,10 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// sections, from the last <c>startxref</c> along <c>/Prev</c>, the newest entry of a number winning — never by
 /// searching the text, so a definition hidden in another stream's data or a second definition the cross-reference does
 /// not list counts for nothing (review R3-T01). Objects are read when asked for; <see cref="IsReferenced"/> reads every
-/// object in use once (each must stand where its entry says) for the numbers they refer to.
+/// object in use once (each must stand where its entry says) for the numbers they refer to. No object may overlap
+/// another: an entry that points inside an object another entry names (into one of its literal strings, say) is
+/// refused, so nested objects cannot make the reading build the same bytes again and again (review R3-V01), and what a
+/// reading builds is kept for the whole check (<see cref="PdfBudget.Objects"/>).
 /// </summary>
 internal sealed class PdfFile
 {
@@ -48,6 +51,11 @@ internal sealed class PdfFile
     /// The numbers the trailers refer to, once read.
     /// </summary>
     private HashSet<int>? _trailerReferences;
+
+    /// <summary>
+    /// The offsets the entries of objects in the file name, in ascending order, once an object is read.
+    /// </summary>
+    private int[]? _offsets;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PdfFile"/> class.
@@ -393,13 +401,45 @@ internal sealed class PdfFile
             throw PdfStructureException.Malformed("A cross-reference entry points outside the file.");
         }
 
-        var found = PdfObject.Read(At(entry.Value), build, references, IndirectLength);
+        var found = (build ? _budget.Objects.Find(_pdf, entry.Value, Length) : null)
+            ?? PdfObject.Read(At(entry.Value), build, references, IndirectLength);
         if (found.Number != number || found.Generation != entry.Generation)
         {
             throw PdfStructureException.Malformed("Another object stands where the cross-reference points.");
         }
 
+        CheckAlone(entry.Value, found.End);
+        if (build)
+        {
+            _budget.Objects.Keep(_pdf, entry.Value, Length, found);
+        }
+
         return found;
+    }
+
+    /// <summary>
+    /// Refuses an object that holds where another entry points (review R3-V01): a cross-reference entry that points
+    /// inside an object — into one of its literal strings, say — makes that string part of two objects, and a chain of
+    /// such objects made the reading build the same bytes once per object. No writer lays objects over one another.
+    /// </summary>
+    /// <param name="offset">The offset the object's entry names.</param>
+    /// <param name="end">The byte after the object as read.</param>
+    private void CheckAlone(int offset, int end)
+    {
+        if (_offsets is null)
+        {
+            _offsets = [.. _entries.Values.Where(static e => e.Type == 1).Select(static e => e.Value)];
+            Array.Sort(_offsets);
+            _budget.Bytes(_offsets.Length);
+        }
+
+        // The first offset after the object's own.
+        var next = Array.BinarySearch(_offsets, offset + 1);
+        next = next < 0 ? ~next : next;
+        if (next < _offsets.Length && _offsets[next] < end)
+        {
+            throw PdfStructureException.Malformed("A cross-reference entry points inside another object.");
+        }
     }
 
     /// <summary>
@@ -429,13 +469,22 @@ internal sealed class PdfFile
             throw PdfStructureException.Malformed("An object stream is not in the file.");
         }
 
-        var found = PdfObject.Read(At(entry.Value), build: true, references: null, DirectOrInFileLength);
+        var kept = _budget.Objects.FindStream(_pdf, entry.Value, Length);
+        var found = kept?.Container ?? PdfObject.Read(At(entry.Value), build: true, references: null, DirectOrInFileLength);
         if (found.Number != container || found.Generation != entry.Generation)
         {
             throw PdfStructureException.Malformed("Another object stands where the cross-reference points.");
         }
 
-        return PdfObjectStream.Open(_pdf, found, _budget);
+        CheckAlone(entry.Value, found.End);
+        if (kept is { } known)
+        {
+            return known.Stream;
+        }
+
+        var stream = PdfObjectStream.Open(_pdf, found, _budget);
+        _budget.Objects.KeepStream(_pdf, entry.Value, Length, found, stream);
+        return stream;
     }
 
     /// <summary>

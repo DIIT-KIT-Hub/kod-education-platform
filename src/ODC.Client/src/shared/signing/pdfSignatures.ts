@@ -19,6 +19,7 @@ import {
     PdfUpdate,
     type PdfRevision,
     type PdfValue,
+    decode,
     entryOf,
     integerOf,
     latin1,
@@ -29,6 +30,7 @@ import {
     same,
     typeOf,
 } from "./pdfStructure";
+import { changesOnlyDates } from "./pdfMetadata";
 
 /**
  * What the reading of a signed PDF found.
@@ -315,7 +317,9 @@ function isValidSignature(pdf: Uint8Array, object: PdfObject): PdfByteRange | nu
 /**
  * Tells whether the newest signature covers the file but its long-term data (the server's
  * `PdfIncrement.CheckLongTerm`): from where its bytes end, revisions of validation data and of document time-stamps
- * (each covering everything before it to the end of its update) follow one another to the end of the file.
+ * (each covering everything before it to the end of its update) follow one another to the end of the file. What follows
+ * the signed bytes is read once to the end of the file ({@link PdfUpdate}): every byte belongs to a revision a viewer
+ * reaches from the last `startxref` it takes, and no comment hides another (review R6-V01).
  * @param pdf The file.
  * @param found The signature dictionaries whose byte range is a signature's.
  * @param budget The budget of the reading.
@@ -330,13 +334,15 @@ async function signedToTheEnd(pdf: Uint8Array, found: readonly FoundSignature[],
     // A signature lies inside the bytes it covers, so none stands after those of the newest one.
     let at = Math.max(...signers.map((s) => (s.range ? s.range.second + s.range.rest : 0)));
     while (at < pdf.length) {
-        const rest = await PdfUpdate.read(pdf, at, pdf.length, await PdfFile.read(pdf, at, budget), budget);
+        // The validation data before the next time-stamp (all of it when there is none) is judged on this very reading.
+        const before = await PdfFile.read(pdf, at, budget);
+        const rest = await PdfUpdate.read(pdf, at, pdf.length, before, budget);
         const stamped = rest.revisions.find((r) => r.objects.some((o) => isSignatureDictionary(o.value)));
         if (stamped === undefined) {
-            return run(pdf, at, pdf.length, budget, isValidationData);
+            return isValidationData(new Change(before, rest, budget));
         }
 
-        if (stamped.start > at && !(await run(pdf, at, stamped.start, budget, isValidationData))) {
+        if (stamped.start > at && !isValidationData(new Change(before, rest.before(stamped), budget))) {
             return false;
         }
 
@@ -377,7 +383,9 @@ async function run(pdf: Uint8Array, boundary: number, end: number, budget: PdfBu
 
     const before = await PdfFile.read(pdf, boundary, budget);
     const update = await PdfUpdate.read(pdf, boundary, end, before, budget);
-    return rule(new Change(before, update, budget));
+    const change = new Change(before, update, budget);
+    await change.decodeMetadata(pdf);
+    return rule(change);
 }
 
 /**
@@ -493,7 +501,16 @@ function isAllowedRedefinition(change: Change, defined: PdfObject, validationDat
     }
 
     if (number === change.metadataNumber) {
-        return was.isStream && typeOf(was) === "Metadata" && typeOf(defined) === "Metadata" && change.before.referenceCount(number) === 1;
+        // The stream's dictionary keeps every entry but how its data is written, and the XMP only its dates, tool,
+        // producer and instance (review R3-V05).
+        return (
+            was.isStream &&
+            typeOf(was) === "Metadata" &&
+            typeOf(defined) === "Metadata" &&
+            change.before.referenceCount(number) === 1 &&
+            sameExcept(defined.value, was.value, ["Length", "Filter", "DecodeParms"]) &&
+            change.metadataChangesOnlyDates()
+        );
     }
 
     if (was.isStream) {
@@ -855,6 +872,9 @@ class Change {
     /** The lists of annotations of the signed version's pages, once read. */
     private annotationLists: Set<number> | null = null;
 
+    /** The decoded metadata of the signed version and of the update, when the update writes it again. */
+    private metadata: { readonly was: Uint8Array; readonly now: Uint8Array } | null = null;
+
     /**
      * Creates the change.
      * @param before The signed version.
@@ -905,6 +925,32 @@ class Change {
     /** The number of the document's metadata stream, or -1. */
     get metadataNumber(): number {
         return numberOf(entryOf(this.catalog, "Metadata"));
+    }
+
+    /**
+     * Decodes the metadata of the signed version and of the update when the update writes it again (decoding is
+     * asynchronous, the rules are not).
+     * @param pdf The file.
+     */
+    async decodeMetadata(pdf: Uint8Array): Promise<void> {
+        const number = this.metadataNumber;
+        const was = number >= 0 ? this.before.get(number) : undefined;
+        const now = number >= 0 ? this.update.newest(number) : undefined;
+        if (was?.isStream === true && now?.isStream === true) {
+            this.metadata = {
+                was: await decode(pdf, was.dataStart, was.dataLength, was.value, this.budget),
+                now: await decode(pdf, now.dataStart, now.dataLength, now.value, this.budget),
+            };
+        }
+    }
+
+    /**
+     * Tells whether the update's metadata differs from the signed version's only in the properties a signer may write
+     * again ({@link Change.decodeMetadata} must have run).
+     * @returns Whether it does.
+     */
+    metadataChangesOnlyDates(): boolean {
+        return this.metadata !== null && changesOnlyDates(this.metadata.was, this.metadata.now, this.budget);
     }
 
     /** The root of the signed version's page tree. */

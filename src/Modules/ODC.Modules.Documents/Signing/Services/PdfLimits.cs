@@ -66,6 +66,15 @@ internal sealed record PdfLimits
     public long MaxDecodedBytes { get; init; } = 64L * 1024 * 1024;
 
     /// <summary>
+    /// Gets how many bytes the strings and names one check builds may come to, counted by the length of their tokens
+    /// before they are decoded (review R3-V01: <see cref="MaxValues"/> counts values, not bytes, so a few objects whose
+    /// cross-reference entries point inside one another's literal strings made one 8 MB file build gigabytes of
+    /// strings). Like <see cref="MaxDecodedBytes"/>, it bounds what a check holds; a signed document's strings (its
+    /// signature values, its names and dates) come to kilobytes.
+    /// </summary>
+    public long MaxStringBytes { get; init; } = 64L * 1024 * 1024;
+
+    /// <summary>
     /// Gets how long one check may work.
     /// </summary>
     public TimeSpan Deadline { get; init; } = TimeSpan.FromSeconds(10);
