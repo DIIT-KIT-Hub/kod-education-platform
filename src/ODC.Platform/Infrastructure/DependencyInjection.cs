@@ -139,6 +139,7 @@ public static class DependencyInjection
             services.AddKeyProtection(configuration, environment);
 
             services.Configure<PasswordSecurityOptions>(configuration.GetSection(PasswordSecurityOptions.SectionName));
+            services.Configure<AccountLockoutOptions>(configuration.GetSection(AccountLockoutOptions.SectionName));
             services.AddHttpClient(PwnedPasswordValidator.HttpClientName, static client =>
             {
                 client.Timeout = TimeSpan.FromSeconds(5);

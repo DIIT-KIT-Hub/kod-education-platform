@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211123809_AuditTrailOwnerOnlyArchive";
+    public override string LastMigrationId => "20261211205806_ActivationSourcesAndLockoutNotices";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -402,6 +402,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<DateTimeOffset?>("CodeEndedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("code_ended_at");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
@@ -430,6 +434,12 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(512)
                     .HasColumnType("bytea")
                     .HasColumnName("protected_code");
+
+                b.Property<string>("Source")
+                    .HasMaxLength(64)
+                    .HasColumnType("character(64)")
+                    .HasColumnName("source")
+                    .IsFixedLength();
 
                 b.Property<Guid?>("UserId")
                     .HasColumnType("uuid")
@@ -1266,6 +1276,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("LockoutEnd")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("lockout_end");
+
+                b.Property<DateTimeOffset?>("LockoutNoticeSentAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("lockout_notice_sent_at");
 
                 b.Property<bool>("LongActivationCodes")
                     .HasColumnType("boolean")

@@ -139,6 +139,14 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     public bool LongActivationCodes { get; private set; }
 
     /// <summary>
+    /// Gets when the owner was last told by e-mail that wrong second-factor codes (or wrong current passwords) locked the
+    /// account (review R1-V03), or <see langword="null"/>. Written by <c>AccountLockout</c> in the save that queues the
+    /// notice, so a notice is sent once per lock and at most once per <c>Authentication:Lockout:NoticeInterval</c>.
+    /// </summary>
+    [AuditIgnore]
+    public DateTimeOffset? LockoutNoticeSentAt { get; internal set; }
+
+    /// <summary>
     /// Gets the registration number of the taxpayer's account card (РНОКПП), entered by an administrator: a signature is
     /// accepted only with a certificate that carries the same number (<see cref="Users.TaxNumber"/>), so without it the
     /// person cannot sign. Unique among the confirmed numbers (<see cref="ConfirmedTaxNumberIndex"/>); an administrator
@@ -217,7 +225,8 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     public void SetPhoto(Guid photoId) => PhotoId = photoId;
 
     /// <summary>
-    /// Counts a wrong activation code. Each time the wrong codes reach the limit again the account pauses: the first
+    /// Counts an activation code check (reserved before the code is compared, review R1-V01: a right code takes it back
+    /// with <see cref="ReleaseActivationFailure"/>). Each time the wrong codes reach the limit again the account pauses: the first
     /// pause, then twice as long each time, at most the longest one (without overflow for any setting, review R1-T05);
     /// once they reach the ceiling the account is sent only long codes (<see cref="LongActivationCodes"/>) and never
     /// pauses again: a long code cannot be guessed, so further wrong codes are only counted.
@@ -251,6 +260,25 @@ public sealed class User : IdentityUser<Guid>, IAuditable
         var paused = Backoff.Doubling(firstPause, (ActivationFailures / limit) - 1, longestPause);
         ActivationPausedUntil = paused >= DateTimeOffset.MaxValue - moment ? DateTimeOffset.MaxValue : moment + paused;
         return ActivationFailureOutcome.Paused;
+    }
+
+    /// <summary>
+    /// Takes a code check back that <see cref="RecordActivationFailure"/> reserved before the code was compared (review
+    /// R1-V01): the code was right, so it does not count, and the pause or the long codes it started end.
+    /// </summary>
+    /// <param name="outcome">What the reservation started.</param>
+    public void ReleaseActivationFailure(ActivationFailureOutcome outcome)
+    {
+        ActivationFailures = Math.Max(0, ActivationFailures - 1);
+        switch (outcome)
+        {
+            case ActivationFailureOutcome.Paused:
+                ActivationPausedUntil = null;
+                break;
+            case ActivationFailureOutcome.LongCodes:
+                LongActivationCodes = false;
+                break;
+        }
     }
 
     /// <summary>

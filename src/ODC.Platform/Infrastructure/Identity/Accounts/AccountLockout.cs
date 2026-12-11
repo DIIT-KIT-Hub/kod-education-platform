@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Email;
 
 namespace ODC.Platform.Infrastructure.Identity.Accounts;
 
@@ -20,7 +21,16 @@ namespace ODC.Platform.Infrastructure.Identity.Accounts;
 /// <para>
 /// The failures are not reset when the account locks out: while they stay at the threshold every further failure locks
 /// it again, so after a lockout a guesser gets one try per lockout, never a fresh allowance. A completed sign-in, a right
-/// confirmation code and an administrator's unlock reset them.
+/// confirmation code and an administrator's unlock reset them. <c>AccessFailedCount</c> is therefore the count of
+/// wrong answers in a row, and every lock past the threshold lasts twice as long as the one before (review R1-V03:
+/// 15 minutes, 30, an hour, …), up to <see cref="AccountLockoutOptions.LongestLockout"/>, so a guesser who knows the
+/// password gets a handful of tries a day instead of one every quarter of an hour.
+/// </para>
+/// <para>
+/// Each lock tells the owner by e-mail (<see cref="NotifyAsync"/>): someone who reached the second factor knows the
+/// password. The notice is queued in the save that records it (<c>User.LockoutNoticeSentAt</c>, claimed by one
+/// conditional <c>UPDATE</c>), once per lock and at most once per <see cref="AccountLockoutOptions.NoticeInterval"/>,
+/// whichever request locked it.
 /// </para>
 /// <para>
 /// Each statement gives the row a new concurrency stamp, and the account loaded by the request (the context Identity's
@@ -29,13 +39,22 @@ namespace ODC.Platform.Infrastructure.Identity.Accounts;
 /// </para>
 /// </remarks>
 /// <param name="db">The master database context of the request (Identity's store uses the same one).</param>
-/// <param name="identity">The Identity options (the threshold and the duration of a lockout).</param>
+/// <param name="identity">The Identity options (the threshold and the duration of the first lockout).</param>
+/// <param name="lockout">The growth of the lockouts and the notices.</param>
+/// <param name="outbox">Queues the notice to the owner.</param>
+/// <param name="emailOptions">The e-mail settings (the address of the cabinet).</param>
 /// <param name="timeProvider">The clock (the one Identity's <see cref="UserManager{TUser}"/> reads).</param>
-public sealed class AccountLockout(MasterDbContext db, IOptions<IdentityOptions> identity, TimeProvider timeProvider)
+public sealed class AccountLockout(
+    MasterDbContext db,
+    IOptions<IdentityOptions> identity,
+    IOptions<AccountLockoutOptions> lockout,
+    IEmailOutbox outbox,
+    IOptions<EmailOptions> emailOptions,
+    TimeProvider timeProvider)
 {
     /// <summary>
     /// Reserves an attempt: counts it unless the account is locked out, and locks it out when the count reaches the
-    /// threshold.
+    /// threshold: for the first lockout's duration, twice as long for every failure past it, at most the longest lockout.
     /// </summary>
     /// <param name="user">The account (its values are updated to the database's).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -48,7 +67,8 @@ public sealed class AccountLockout(MasterDbContext db, IOptions<IdentityOptions>
         // Identity's UserManager reads the lockout with the application's TimeProvider, so the reservation does too: one
         // clock decides for both whether the account is locked out.
         var now = Truncate(timeProvider.GetUtcNow());
-        var lockEnd = now + options.DefaultLockoutTimeSpan;
+        var first = options.DefaultLockoutTimeSpan.TotalSeconds;
+        var longest = Math.Max(first, lockout.Value.LongestLockout.TotalSeconds);
         var threshold = options.MaxFailedAccessAttempts;
         var id = user.Id;
         var stamp = Guid.NewGuid().ToString();
@@ -57,7 +77,9 @@ public sealed class AccountLockout(MasterDbContext db, IOptions<IdentityOptions>
                 UPDATE users AS u SET
                     access_failed_count = u.access_failed_count + 1,
                     lockout_end = CASE
-                        WHEN u.lockout_enabled AND u.access_failed_count + 1 >= {threshold} THEN {lockEnd}
+                        WHEN u.lockout_enabled AND u.access_failed_count + 1 >= {threshold} THEN {now} + make_interval(secs => LEAST(
+                            {longest}::float8,
+                            {first}::float8 * power(2::float8, LEAST(u.access_failed_count + 1 - {threshold}, 30)::float8)))
                         ELSE u.lockout_end END,
                     concurrency_stamp = {stamp}
                 WHERE u.id = {id} AND (u.lockout_end IS NULL OR u.lockout_end <= {now})
@@ -116,6 +138,33 @@ public sealed class AccountLockout(MasterDbContext db, IOptions<IdentityOptions>
     }
 
     /// <summary>
+    /// Tells the owner that a wrong answer locked the account (review R1-V03): claims the notice of this lock on the
+    /// account's row and queues the e-mail in the same save, so a notice goes out once per lock, at most once per
+    /// <see cref="AccountLockoutOptions.NoticeInterval"/>, and never without its record or the record without it. Called
+    /// after a wrong answer whose reservation locked the account; nothing happens otherwise, or without e-mail.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <param name="reservation">The reservation of the wrong answer.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="true"/> when a notice was queued.</returns>
+    public async Task<bool> NotifyAsync(User user, LockoutReservation reservation, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(reservation);
+        if (!reservation.Locks || reservation.LockedUntil is not { } until || !outbox.IsEnabled || string.IsNullOrEmpty(user.Email))
+        {
+            return false;
+        }
+
+        if (db.Database.CurrentTransaction is not null)
+        {
+            return await ClaimNoticeAsync(user, reservation.Failures, until, cancellationToken);
+        }
+
+        return await ModelRules.InTransactionAsync(db, ct => ClaimNoticeAsync(user, reservation.Failures, until, ct), cancellationToken);
+    }
+
+    /// <summary>
     /// Cuts a moment to the microseconds PostgreSQL keeps, so a value read back equals the one written.
     /// </summary>
     /// <param name="moment">The moment.</param>
@@ -133,6 +182,45 @@ public sealed class AccountLockout(MasterDbContext db, IOptions<IdentityOptions>
         property.OriginalValue = value;
         property.CurrentValue = value;
         property.IsModified = false;
+    }
+
+    /// <summary>
+    /// Claims the notice of a lock on the account's row and queues the e-mail in the same save (inside a transaction).
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <param name="failures">The wrong answers in a row.</param>
+    /// <param name="until">The end of the lock the notice is about.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="true"/> when a notice was queued.</returns>
+    private async Task<bool> ClaimNoticeAsync(User user, int failures, DateTimeOffset until, CancellationToken cancellationToken)
+    {
+        var now = Truncate(timeProvider.GetUtcNow());
+        var since = now - lockout.Value.NoticeInterval;
+        var id = user.Id;
+
+        // Only the lock this answer started (another request may have locked it again since) and only when no notice
+        // went out within the interval: parallel wrong answers that locked it together send one notice.
+        var claimed = await db.Database.ExecuteSqlAsync(
+            $"UPDATE users SET lockout_notice_sent_at = {now} WHERE id = {id} AND lockout_end = {until} AND (lockout_notice_sent_at IS NULL OR lockout_notice_sent_at <= {since})",
+            cancellationToken);
+        if (claimed == 0)
+        {
+            return false;
+        }
+
+        var entry = db.Entry(user);
+        if (entry.State == EntityState.Detached)
+        {
+            user.LockoutNoticeSentAt = now;
+        }
+        else
+        {
+            Adopt(entry.Property(static u => u.LockoutNoticeSentAt), (DateTimeOffset?)now);
+        }
+
+        outbox.Enqueue(AccountEmails.SecondFactorLockout(user, failures, until, emailOptions.Value.SiteUrl));
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     /// <summary>

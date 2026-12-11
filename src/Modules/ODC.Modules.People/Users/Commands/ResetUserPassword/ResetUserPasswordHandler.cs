@@ -27,14 +27,16 @@ internal sealed class ResetUserPasswordHandler(ICurrentUser currentUser, IIdenti
             return user.Error;
         }
 
+        // The notice goes into the save that removes the password (review R4-Q03): never a reset without its notice.
+        directory.QueuePasswordResetNotice(user.Value);
         var result = await identity.RemovePasswordAsync(user.Value);
         if (!result.IsSuccess)
         {
+            directory.DiscardNotices();
             return result.Error;
         }
 
         await audit.WriteAsync(AuditActions.PasswordReset, currentUser.Id, currentUser.DisplayName, $"Скинуто пароль {user.Value.Email}", cancellationToken);
-        await directory.NotifyPasswordResetAsync(user.Value, cancellationToken);
         return Result.Success();
     }
 }

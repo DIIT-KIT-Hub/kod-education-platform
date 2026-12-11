@@ -44,7 +44,7 @@ export function Content() {
             </Steps>
             <p>
                 A wrong code shows the message “The code is incorrect or has already been used. Enter the next code from the app.” Wrong
-                codes count towards the failed attempts limit (5 attempts — blocked for 15 minutes).
+                codes count towards the failed attempts limit (5 attempts — blocked for 15 minutes, each next lockout twice as long).
             </p>
         </>
     );

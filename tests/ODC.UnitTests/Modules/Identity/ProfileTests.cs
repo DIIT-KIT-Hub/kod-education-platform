@@ -102,6 +102,35 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     }
 
     [Fact]
+    public async Task The_notice_to_the_former_address_is_written_by_the_save_that_changes_the_e_mail()
+    {
+        // Review R4-Q03: the notice was sent after the change was committed, in a save of its own with the request's token,
+        // so a process that died or a request that was cancelled in between changed the address without telling the
+        // former one.
+        using var outbox = new RealEmailOutbox(_world.Master);
+        var previous = _world.Admin.Email!;
+
+        var result = await As(_world.Admin, outbox).SendAsync(new UpdateProfileCommand(new ProfileUpdateRequestDto(null, null, null, "moved@example.com", null, _identity.ValidCode)));
+
+        Assert.True(result.IsSuccess);
+        Assert.Contains(outbox.Saves, static save => save.Changed.Contains(nameof(User.Email)) && save.Notices == 1);
+        Assert.Equal(previous, Assert.Single(outbox.Stored()).To);
+    }
+
+    [Fact]
+    public async Task A_refused_e_mail_change_leaves_no_notice_behind()
+    {
+        using var outbox = new RealEmailOutbox(_world.Master);
+        _identity.Outcome = Error.Validation("Не вдалося.");
+
+        var result = await As(_world.Admin, outbox).SendAsync(new UpdateProfileCommand(new ProfileUpdateRequestDto(null, null, null, "moved@example.com", null, _identity.ValidCode)));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(0, outbox.Pending());
+        Assert.Empty(outbox.Stored());
+    }
+
+    [Fact]
     public async Task An_administrator_changes_their_names_and_e_mail()
     {
         var withoutCode = await As(_world.Admin).SendAsync(new UpdateProfileCommand(new ProfileUpdateRequestDto(" Петренко ", "Петро", " ", "Petro@Example.com ", null)));
@@ -265,6 +294,19 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     /// </summary>
     /// <returns>The upload.</returns>
     private static FileUpload Photo() => new(new MemoryStream([0x89, 0x50, 0x4E, 0x47, 1, 2, 3]), "me.png", "image/png", 7);
+
+    /// <summary>
+    /// The services of a user with the scripted identity service, the recorded audit and the real e-mail outbox.
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <param name="outbox">The real outbox.</param>
+    /// <returns>The services.</returns>
+    private TwoOrganizations.Services As(User user, RealEmailOutbox outbox) => _world.As(user, services =>
+    {
+        _identity.Register(services);
+        _audit.Register(services);
+        outbox.Register(services);
+    });
 
     /// <summary>
     /// The services of a user with the scripted identity service and the recorded audit.

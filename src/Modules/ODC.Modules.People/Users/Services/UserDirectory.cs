@@ -656,18 +656,42 @@ internal sealed class UserDirectory(
     }
 
     /// <summary>
-    /// Tells the owner that the password was reset (when e-mail is configured and the account is active).
+    /// Queues the notice to the owner that the password is being reset (when e-mail is configured and the account is
+    /// active): call it before the save that removes the password, which writes the notice with it (review R4-Q03), and
+    /// <see cref="DiscardNotices"/> when that save is refused.
     /// </summary>
     /// <param name="user">The user.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A task.</returns>
-    public async Task NotifyPasswordResetAsync(User user, CancellationToken cancellationToken)
+    public void QueuePasswordResetNotice(User user)
     {
+        ArgumentNullException.ThrowIfNull(user);
         if (outbox.IsEnabled && user.IsActive)
         {
-            await outbox.SendAsync([AccountEmails.PasswordReset(user, emailOptions.Value.SiteUrl)], cancellationToken);
+            outbox.Enqueue(AccountEmails.PasswordReset(user, emailOptions.Value.SiteUrl));
         }
     }
+
+    /// <summary>
+    /// Queues the notice to the former address that an administrator changed the e-mail of the account (review R4-Q03):
+    /// call it before the save of the change, which writes the notice with it. Only an address the owner proved (the
+    /// activation confirms it) is told, so a mistyped address of an account never activated learns nothing of it.
+    /// </summary>
+    /// <param name="user">The user (already with the new address).</param>
+    /// <param name="previousEmail">The former address.</param>
+    /// <param name="previousConfirmed">Whether the owner proved the former address.</param>
+    public void QueueEmailChangedNotice(User user, string? previousEmail, bool previousConfirmed)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        if (outbox.IsEnabled && user.IsActive && previousConfirmed && !string.IsNullOrEmpty(previousEmail)
+            && !string.Equals(previousEmail, user.Email, StringComparison.OrdinalIgnoreCase))
+        {
+            outbox.Enqueue(AccountEmails.EmailChanged(user, previousEmail, emailOptions.Value.SiteUrl, byAdministrator: true));
+        }
+    }
+
+    /// <summary>
+    /// Takes back the notices queued for a change that was refused.
+    /// </summary>
+    public void DiscardNotices() => outbox.Discard();
 
     /// <summary>
     /// Compares a stored optional text with a requested one the way the domain normalizes it (trimmed, empty means none).

@@ -1,12 +1,14 @@
 using System.Globalization;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Localization;
 
 namespace ODC.Platform.Shared.Email;
 
 /// <summary>
-/// E-mails about the account itself: the invitation of a new account, the notice of a password reset and the one-time
-/// activation code. None of them carries a password; the owner chooses one on the activation page.
+/// E-mails about the account itself: the invitation of a new account, the notice of a password reset, the one-time
+/// activation code, the notice of a changed address and the notice of a lock after wrong codes. None of them carries a
+/// password; the owner chooses one on the activation page.
 /// </summary>
 public static class AccountEmails
 {
@@ -90,20 +92,50 @@ public static class AccountEmails
     /// <param name="user">The user (already with the new address).</param>
     /// <param name="previousEmail">The former address, which receives the notice.</param>
     /// <param name="siteUrl">The public address of the cabinet.</param>
+    /// <param name="byAdministrator">Whether an administrator changed it (the owner changes it in the profile).</param>
     /// <returns>The e-mail in the user's language.</returns>
-    public static EmailMessage EmailChanged(User user, string previousEmail, string siteUrl)
+    public static EmailMessage EmailChanged(User user, string previousEmail, string siteUrl, bool byAdministrator = false)
     {
         ArgumentNullException.ThrowIfNull(user);
         return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(previousEmail, user.FullName, new EmailContent(
             Texts.T("Електронну пошту облікового запису КОД змінено"),
             Texts.T("Безпека"),
             Texts.T("Пошту облікового запису змінено"),
-            Texts.T("Для входу до Кабінету організаційних документів тепер використовується інша адреса. Листи про обліковий запис більше не надходитимуть на цю."),
+            byAdministrator
+                ? Texts.T("Адміністратор змінив адресу, якою Ви входите до Кабінету організаційних документів. Листи про обліковий запис більше не надходитимуть на цю.")
+                : Texts.T("Для входу до Кабінету організаційних документів тепер використовується інша адреса. Листи про обліковий запис більше не надходитимуть на цю."),
             [new(Texts.T("Нова адреса"), user.Email!)],
             null,
             Texts.T("Відкрити кабінет"),
             siteUrl.TrimEnd('/') + "/",
             Texts.T("Якщо Ви цього не робили, негайно зверніться до адміністратора."))));
+    }
+
+    /// <summary>
+    /// Builds the notice that wrong second-factor codes (or wrong current passwords) locked the account (review R1-V03):
+    /// the owner learns that someone may know the password.
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <param name="failures">The wrong answers in a row.</param>
+    /// <param name="lockedUntil">The end of the lock.</param>
+    /// <param name="siteUrl">The public address of the cabinet.</param>
+    /// <returns>The e-mail in the user's language.</returns>
+    public static EmailMessage SecondFactorLockout(User user, int failures, DateTimeOffset lockedUntil, string siteUrl)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, user.FullName, new EmailContent(
+            Texts.T("Вхід до КОД тимчасово заблоковано"),
+            Texts.T("Безпека"),
+            Texts.T("Забагато неправильних кодів"),
+            Texts.T("Після правильного пароля кілька разів поспіль введено неправильний код автентифікатора (або неправильний поточний пароль), тому вхід тимчасово заблоковано. Кожне наступне блокування триває вдвічі довше."),
+            [
+                new(Texts.T("Неправильних спроб поспіль"), failures.ToString(CultureInfo.CurrentCulture)),
+                new(Texts.T("Заблоковано до"), TimeZoneInfo.ConvertTime(lockedUntil, KyivTime.Zone).ToString("d MMMM yyyy, HH:mm", CultureInfo.CurrentCulture)),
+            ],
+            null,
+            Texts.T("Відкрити кабінет"),
+            siteUrl.TrimEnd('/') + "/",
+            Texts.T("Якщо це були не Ви, хтось може знати Ваш пароль: після розблокування змініть його в профілі або попросіть адміністратора скинути його."))));
     }
 
     /// <summary>

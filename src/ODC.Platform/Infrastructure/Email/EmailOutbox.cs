@@ -34,6 +34,11 @@ internal sealed partial class EmailOutbox(
     ILogger<EmailOutbox> logger) : IEmailOutbox
 {
     /// <summary>
+    /// The rows <see cref="Enqueue"/> added in this scope (<see cref="Discard"/> takes back those not written yet).
+    /// </summary>
+    private readonly List<OutboxEmail> _enqueued = [];
+
+    /// <summary>
     /// Whether the sender is woken after the scope's next save of the master database.
     /// </summary>
     private bool _wakesAfterSave;
@@ -51,12 +56,29 @@ internal sealed partial class EmailOutbox(
             return;
         }
 
-        master.OutboxEmails.Add(new OutboxEmail(queue.Seal(message), time.GetUtcNow()));
+        var row = new OutboxEmail(queue.Seal(message), time.GetUtcNow());
+        master.OutboxEmails.Add(row);
+        _enqueued.Add(row);
         if (!_wakesAfterSave)
         {
             _wakesAfterSave = true;
             master.SavedChanges += (_, _) => queue.Wake();
         }
+    }
+
+    /// <inheritdoc />
+    public void Discard()
+    {
+        foreach (var row in _enqueued)
+        {
+            var entry = master.Entry(row);
+            if (entry.State == EntityState.Added)
+            {
+                entry.State = EntityState.Detached;
+            }
+        }
+
+        _enqueued.Clear();
     }
 
     /// <inheritdoc />

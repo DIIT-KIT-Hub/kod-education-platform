@@ -164,5 +164,12 @@
   "Причина": "Reason",
   "Кабінет зберігає лише підписи, які перевірив сервер.": "The cabinet keeps only signatures the server verified.",
   "Сервер зараз перевіряє багато підписів. Спробуйте зберегти файл трохи пізніше.": "The server is verifying many signatures right now. Try to keep the file a little later.",
-  "Кілька файлів підписують у форматі XAdES або в контейнері ASiC-E.": "Several files are signed in the XAdES format or in an ASiC-E container."
+  "Кілька файлів підписують у форматі XAdES або в контейнері ASiC-E.": "Several files are signed in the XAdES format or in an ASiC-E container.",
+  "Адміністратор змінив адресу, якою Ви входите до Кабінету організаційних документів. Листи про обліковий запис більше не надходитимуть на цю.": "An administrator changed the address you sign in to the Organizational Documents Cabinet with. E-mails about the account will no longer come to this one.",
+  "Вхід до КОД тимчасово заблоковано": "ODC sign-in temporarily locked",
+  "Забагато неправильних кодів": "Too many wrong codes",
+  "Після правильного пароля кілька разів поспіль введено неправильний код автентифікатора (або неправильний поточний пароль), тому вхід тимчасово заблоковано. Кожне наступне блокування триває вдвічі довше.": "After the right password, a wrong authenticator code (or a wrong current password) was entered several times in a row, so sign-in is temporarily locked. Every next lockout lasts twice as long.",
+  "Неправильних спроб поспіль": "Wrong attempts in a row",
+  "Заблоковано до": "Locked until",
+  "Якщо це були не Ви, хтось може знати Ваш пароль: після розблокування змініть його в профілі або попросіть адміністратора скинути його.": "If this was not you, someone may know your password: once the lock ends, change it in your profile or ask an administrator to reset it."
 }

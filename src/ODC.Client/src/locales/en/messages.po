@@ -1224,8 +1224,8 @@ msgid "Вхід до кабінету"
 msgstr "Sign in to the cabinet"
 
 #: src/features/auth/pages/LockoutPage.tsx
-msgid "Вхід до облікового запису тимчасово заблоковано на 15 хвилин через кілька невдалих спроб. Спробуйте пізніше або зверніться до адміністратора."
-msgstr "Sign-in to this account is locked for 15 minutes after several failed attempts. Try again later or contact your administrator."
+msgid "Вхід до облікового запису тимчасово заблоковано через кілька невдалих спроб; кожне наступне блокування триває вдвічі довше. Спробуйте пізніше або зверніться до адміністратора."
+msgstr "Sign-in to this account is temporarily locked after several failed attempts; every next lockout lasts twice as long. Try again later or contact your administrator."
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Вхід з нових пристроїв заблоковано до"
@@ -3704,6 +3704,10 @@ msgstr "Wrong password or damaged key file."
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Неправильний РНОКПП: контрольна цифра не збігається."
 msgstr "Invalid taxpayer ID: the check digit does not match."
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Неправильних кодів поспіль"
+msgstr "Wrong codes in a row"
 
 #: src/features/notifications/components/NotificationItem.tsx
 msgid "Непрочитане"

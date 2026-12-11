@@ -151,7 +151,7 @@ public sealed class ActivationTests(OdcApplication app)
 
         // The code is spent for the browser that asked first.
         using var late = await first.PostAsync("/api/v1/auth/activation/code", new ActivationCodeRequestDto(code));
-        Assert.Equal("activation_expired", await ApiClient.ProblemCodeAsync(late));
+        Assert.Equal("activation_invalid", await ApiClient.ProblemCodeAsync(late));
         await app.MailSettledAsync();
         Assert.False(app.Mailbox.HasMailTo(email));
     }

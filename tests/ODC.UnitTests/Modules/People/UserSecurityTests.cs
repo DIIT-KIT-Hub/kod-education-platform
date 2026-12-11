@@ -1,7 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.People.Users.Commands.ResetUserAuthenticator;
+using ODC.Modules.People.Users.Commands.ResetUserPassword;
 using ODC.Modules.People.Users.Commands.RevokeUserSessions;
 using ODC.Modules.People.Users.Commands.SendUserInvitation;
+using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Queries.ExportUsers;
 using ODC.Modules.People.Users.Queries.GetUserImportTemplate;
@@ -302,6 +304,62 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
     }
 
     [Fact]
+    public async Task A_password_reset_writes_its_notice_in_the_save_that_removes_the_password()
+    {
+        // Review R4-Q03: the notice went out after the reset was saved, in a save of its own: lost when the process died
+        // in between.
+        using var outbox = new RealEmailOutbox(_world.Master);
+
+        var result = await As(_world.HrA, outbox).SendAsync(new ResetUserPasswordCommand(_world.EmployeeA.Id));
+
+        Assert.True(result.IsSuccess);
+        Assert.Contains(outbox.Saves, static save => save.Changed.Contains(nameof(User.SecurityStamp)) && save.Notices == 1);
+        Assert.Equal(_world.EmployeeA.Email, Assert.Single(outbox.Stored()).To);
+    }
+
+    [Fact]
+    public async Task A_refused_password_reset_leaves_no_notice_behind()
+    {
+        using var outbox = new RealEmailOutbox(_world.Master);
+        _identity.Outcome = Error.Validation("Не вдалося.");
+
+        var result = await As(_world.HrA, outbox).SendAsync(new ResetUserPasswordCommand(_world.EmployeeA.Id));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(0, outbox.Pending());
+        Assert.Empty(outbox.Stored());
+    }
+
+    [Fact]
+    public async Task An_administrator_who_changes_a_confirmed_address_tells_it_in_the_save_of_the_change()
+    {
+        // Review R4-Q03: an administrator's change of the address told the former one nothing at all.
+        var person = _world.AddPerson("confirmed@example.com", (_world.AHr, _world.Employee, true));
+        person.EmailConfirmed = true;
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        using var outbox = new RealEmailOutbox(_world.Master);
+
+        var result = await As(_world.Admin, outbox).SendAsync(new UpdateUserCommand(person.Id, new UserFormDto("renamed@example.com", person.LastName, person.FirstName, person.MiddleName, person.PhoneNumber, [new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true)], [], [], person.TaxNumber)));
+
+        Assert.True(result.IsSuccess);
+        Assert.Contains(outbox.Saves, static save => save.Changed.Contains(nameof(User.Email)) && save.Notices == 1);
+        Assert.Equal("confirmed@example.com", Assert.Single(outbox.Stored()).To);
+    }
+
+    [Fact]
+    public async Task An_address_the_owner_never_confirmed_is_not_told_of_its_change()
+    {
+        // A mistyped address of an account never activated belongs to someone else: it learns nothing.
+        var person = _world.AddPerson("typo@example.com", (_world.AHr, _world.Employee, true));
+        using var outbox = new RealEmailOutbox(_world.Master);
+
+        var result = await As(_world.Admin, outbox).SendAsync(new UpdateUserCommand(person.Id, new UserFormDto("fixed@example.com", person.LastName, person.FirstName, person.MiddleName, person.PhoneNumber, [new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true)], [], [], person.TaxNumber)));
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(outbox.Stored());
+    }
+
+    [Fact]
     public async Task Only_holders_of_the_import_permission_get_the_template()
     {
         Assert.Equal(ErrorType.Forbidden, (await As(_world.EmployeeA).SendAsync(new GetUserImportTemplateQuery(SpreadsheetFormat.Csv))).Failure());
@@ -319,6 +377,19 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
     });
 
     /// <summary>
+    /// The services of a user with the scripted identity service, the recorded audit and the real e-mail outbox.
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <param name="outbox">The real outbox.</param>
+    /// <returns>The services.</returns>
+    private TwoOrganizations.Services As(User user, RealEmailOutbox outbox) => _world.As(user, services =>
+    {
+        _identity.Register(services);
+        _audit.Register(services);
+        outbox.Register(services);
+    });
+
+    /// <summary>
     /// An outbox without e-mail settings.
     /// </summary>
     private sealed class DisabledOutbox : IEmailOutbox
@@ -328,6 +399,11 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
 
         /// <inheritdoc />
         public void Enqueue(EmailMessage message) => throw new InvalidOperationException("E-mail is off.");
+
+        /// <inheritdoc />
+        public void Discard()
+        {
+        }
 
         /// <inheritdoc />
         public Task SendAsync(IReadOnlyCollection<EmailMessage> messages, CancellationToken cancellationToken) => throw new InvalidOperationException("E-mail is off.");

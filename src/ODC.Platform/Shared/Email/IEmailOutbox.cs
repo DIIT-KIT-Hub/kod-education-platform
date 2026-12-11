@@ -21,6 +21,12 @@ public interface IEmailOutbox
     void Enqueue(EmailMessage message);
 
     /// <summary>
+    /// Takes back the e-mails <see cref="Enqueue"/> added that no save has written yet: the change they tell about was
+    /// refused (a validator, a conflict), so the next save of the scope must not send them.
+    /// </summary>
+    void Discard();
+
+    /// <summary>
     /// Writes e-mails into the outbox now, in a save of their own, and returns once they are stored: for a message about
     /// a change already saved (an invitation, a new request). A failure throws, so the caller fails instead of
     /// acknowledging a message it lost.

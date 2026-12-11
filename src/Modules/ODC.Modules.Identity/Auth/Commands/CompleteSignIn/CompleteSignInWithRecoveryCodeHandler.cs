@@ -48,7 +48,7 @@ internal sealed class CompleteSignInWithRecoveryCodeHandler(SignInManager<User> 
                     completed = true;
                     return Result.Success();
                 case SecondFactorOutcome.LockedOut:
-                    await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, "Резервний код", cancellationToken);
+                    await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, SignInFlow.LockDetails(user, "Резервний код"), cancellationToken);
                     return SignInFlow.LockedOut();
                 default:
                     await audit.WriteAsync(AuditActions.SignInFailed, user.Id, user.FullName, "Неправильний резервний код", cancellationToken);

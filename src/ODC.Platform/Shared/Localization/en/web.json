@@ -31,7 +31,7 @@
   "Цей тип файлу не підтримується.": "This file type is not supported.",
   "Розмір файлу не може перевищувати {0} МБ.": "The file size cannot exceed {0} MB.",
   "Електронна пошта": "Email",
-  "Вхід до облікового запису тимчасово заблоковано на 15 хвилин через кілька невдалих спроб. Спробуйте пізніше або зверніться до адміністратора.": "Sign-in to this account is locked for 15 minutes after several failed attempts. Try again later or contact your administrator.",
+  "Вхід до облікового запису тимчасово заблоковано через кілька невдалих спроб; кожне наступне блокування триває вдвічі довше. Спробуйте пізніше або зверніться до адміністратора.": "Sign-in to this account is temporarily locked after several failed attempts; every next lockout lasts twice as long. Try again later or contact your administrator.",
   "КОД": "ODC",
   "Неправильна електронна пошта або пароль. Після кількох невдалих спроб вхід тимчасово блокується.": "Incorrect email or password. After several failed attempts, sign-in is temporarily locked.",
   "Обліковий запис заблоковано. Зверніться до адміністратора.": "This account is blocked. Contact your administrator.",

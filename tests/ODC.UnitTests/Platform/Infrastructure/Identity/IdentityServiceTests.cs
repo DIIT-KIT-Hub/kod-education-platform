@@ -5,15 +5,18 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.Passwords;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.TwoFactor;
+using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Results;
 
@@ -96,6 +99,16 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<AccountLockout>();
         services.AddSingleton<SignInGuardStore>();
+
+        // The real outbox: the notice of a lockout is a row of the master database written with its record.
+        services.Configure<EmailOptions>(static options =>
+        {
+            options.PickupDirectory = "not-used-by-these-tests";
+            options.SiteUrl = "https://odc.test";
+        });
+        services.AddSingleton<EmailQueue>();
+        services.AddScoped<DeliveredMessage>();
+        services.AddScoped<IEmailOutbox, EmailOutbox>();
         _services = services.BuildServiceProvider();
         _scope = _services.CreateAsyncScope();
     }
@@ -389,6 +402,9 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         Assert.Equal(5, stored.AccessFailedCount);
         Assert.NotNull(stored.LockoutEnd);
         Assert.True(stored.LockoutEnd > _clock.GetUtcNow());
+
+        // Only the attempt that locked it tells the owner (review R1-V03).
+        Assert.Single(await NoticesAsync());
     }
 
     [Fact]
@@ -413,6 +429,76 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         Assert.True(await Identity.VerifyAuthenticatorCodeAsync(user, Code(secret, 0)));
         Assert.Equal(0, await Users.GetAccessFailedCountAsync(user));
         Assert.False(await Users.IsLockedOutAsync(user));
+    }
+
+    [Fact]
+    public async Task Every_lock_past_the_threshold_lasts_twice_as_long_up_to_a_day()
+    {
+        // Review R1-V03: the lock had no growth and no ceiling, so a guesser who knew the password got a try every
+        // quarter of an hour for ever. Every lock past the threshold now doubles, up to Authentication:Lockout:LongestLockout.
+        var (user, _) = await EnrolledAsync();
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.False(await Identity.VerifyAuthenticatorCodeAsync(user, "000000"));
+        }
+
+        var minutes = new List<double>();
+        for (var lockout = 0; lockout < 9; lockout++)
+        {
+            var at = _clock.GetUtcNow();
+            Assert.False(await Identity.VerifyAuthenticatorCodeAsync(user, "000000"));
+            var stored = await StoredAsync(user.Id);
+            minutes.Add((stored.LockoutEnd!.Value - at).TotalMinutes);
+            _clock.Advance(stored.LockoutEnd.Value - at + TimeSpan.FromSeconds(1));
+        }
+
+        Assert.Equal([15, 30, 60, 120, 240, 480, 960, 1440, 1440], minutes);
+        Assert.Equal(13, (await StoredAsync(user.Id)).AccessFailedCount);
+    }
+
+    [Fact]
+    public async Task A_lock_tells_the_owner_by_e_mail_at_most_once_an_hour()
+    {
+        // Review R1-V03: the owner never learned that someone who knows the password was guessing the second factor.
+        var (user, _) = await EnrolledAsync();
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.False(await Identity.VerifyAuthenticatorCodeAsync(user, "000000"));
+        }
+
+        Assert.Empty(await NoticesAsync());
+        Assert.False(await Identity.VerifyAuthenticatorCodeAsync(user, "000000"));
+        var notice = Assert.Single(await NoticesAsync());
+        Assert.Equal(user.Email, notice.To);
+        Assert.Equal("Вхід до КОД тимчасово заблоковано", notice.Subject);
+        Assert.Contains("Неправильних спроб поспіль", notice.Text, StringComparison.Ordinal);
+        var first = await StoredAsync(user.Id);
+        Assert.Equal(_clock.GetUtcNow(), first.LockoutNoticeSentAt);
+
+        // The next lock within the hour tells nobody again; the one after it does.
+        _clock.Advance(TimeSpan.FromMinutes(16));
+        Assert.False(await Identity.VerifyAuthenticatorCodeAsync(user, "000000"));
+        Assert.Single(await NoticesAsync());
+
+        _clock.Advance(TimeSpan.FromMinutes(31));
+        Assert.False(await Identity.VerifyAuthenticatorCodeAsync(user, "000000"));
+        Assert.Single(await NoticesAsync());
+
+        _clock.Advance(TimeSpan.FromMinutes(61));
+        Assert.False(await Identity.VerifyAuthenticatorCodeAsync(user, "000000"));
+        Assert.Equal(2, (await NoticesAsync()).Count);
+    }
+
+    [Fact]
+    public async Task A_wrong_current_password_that_locks_the_account_tells_the_owner()
+    {
+        var user = await CreateAsync("p@example.com", Password);
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.False((await Identity.ChangePasswordAsync(user, "Wrong-Password-123", "Another-Strong-Pass-77")).IsSuccess);
+        }
+
+        Assert.Equal(user.Email, Assert.Single(await NoticesAsync()).To);
     }
 
     [Fact]
@@ -513,6 +599,29 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
     /// <returns>The upper-case hex hash.</returns>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA5350:Do Not Use Weak Cryptographic Algorithms", Justification = "The range API is keyed by SHA-1.")]
     private static string RangeHash(string password) => Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(password)));
+
+    /// <summary>
+    /// Reads an account as the database holds it.
+    /// </summary>
+    /// <param name="id">The account.</param>
+    /// <returns>The stored values.</returns>
+    private async Task<User> StoredAsync(Guid id)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<MasterDbContext>().Users.AsNoTracking().SingleAsync(u => u.Id == id, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Reads the e-mails waiting in the outbox, oldest first.
+    /// </summary>
+    /// <returns>The messages.</returns>
+    private async Task<List<EmailMessage>> NoticesAsync()
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var rows = await scope.ServiceProvider.GetRequiredService<MasterDbContext>().OutboxEmails.AsNoTracking().OrderBy(static e => e.CreatedAt).ToListAsync(TestContext.Current.CancellationToken);
+        var queue = _services.GetRequiredService<EmailQueue>();
+        return [.. rows.Select(row => queue.Open(row.Payload))];
+    }
 
     /// <summary>
     /// Creates an account, optionally with a password.

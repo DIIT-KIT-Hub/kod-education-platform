@@ -425,6 +425,7 @@ describe("UserEditorPage — what the viewer may change", () => {
             makeUserDetails({
                 lockedOutUntil: "2026-12-08T10:15:00Z",
                 newDevicesLockedUntil: "2026-12-08T11:30:00Z",
+                secondFactorFailures: 7,
             }),
         );
 
@@ -434,6 +435,8 @@ describe("UserEditorPage — what the viewer may change", () => {
         expect(screen.getByText(formatDateTime("2026-12-08T10:15:00Z"))).toBeInTheDocument();
         expect(screen.getByText("Вхід з нових пристроїв заблоковано до")).toBeInTheDocument();
         expect(screen.getByText(formatDateTime("2026-12-08T11:30:00Z"))).toBeInTheDocument();
+        expect(screen.getByText("Неправильних кодів поспіль")).toBeInTheDocument();
+        expect(screen.getByText("7")).toBeInTheDocument();
         expect(screen.queryByText("Активацію призупинено до")).not.toBeInTheDocument();
     });
 

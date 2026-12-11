@@ -100,12 +100,15 @@ internal sealed class UpdateUserHandler(
             .Concat(managed.Select(p => (p.UnitId, p.RoleId, p.Title, p.IsPrimary && !foreignPrimary)))
             .ToList();
 
-        return await DomainErrors.RunGuardedAsync(async () =>
+        var saved = await DomainErrors.RunGuardedAsync(async () =>
         {
             if (wholeAccount)
             {
+                // The former address the owner proved is told, in the save of the change (review R4-Q03).
+                var previous = entity.Email;
                 entity.Email = email;
                 entity.UserName = email;
+                directory.QueueEmailChangedNotice(entity, previous, entity.EmailConfirmed);
                 entity.UpdatePersonalData(command.LastName, command.FirstName, command.MiddleName, command.PhoneNumber);
                 entity.SetTaxNumber(command.TaxNumber);
                 if (currentUser.Has(Permissions.Roles.Manage))
@@ -124,5 +127,12 @@ internal sealed class UpdateUserHandler(
 
             return updated;
         });
+
+        if (!saved.IsSuccess)
+        {
+            directory.DiscardNotices();
+        }
+
+        return saved;
     }
 }

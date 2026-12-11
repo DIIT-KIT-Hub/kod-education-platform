@@ -17,8 +17,10 @@ internal sealed class ActivationChallengeConfiguration : IEntityTypeConfiguratio
         builder.Property(static c => c.EmailHash).HasMaxLength(ActivationChallenge.EmailHashLength).IsFixedLength();
         builder.Property(static c => c.ProtectedCode).HasMaxLength(512);
         builder.Property(static c => c.VerifiedBrowser).HasMaxLength(ActivationChallenge.EmailHashLength).IsFixedLength();
+        builder.Property(static c => c.Source).HasMaxLength(ActivationChallenge.EmailHashLength).IsFixedLength();
 
-        // PostgreSQL "xmin": parallel guesses of one code are all counted, and only one can verify it.
+        // PostgreSQL "xmin": a write of a request that another one changed meanwhile fails instead of overwriting it (the
+        // checks of one address are serialized by an advisory lock as well).
         builder.Property<uint>("Version").IsRowVersion();
         builder.HasIndex(static c => new { c.EmailHash, c.CreatedAt });
         builder.HasIndex(static c => c.CreatedAt);

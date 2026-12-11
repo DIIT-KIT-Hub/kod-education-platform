@@ -16,8 +16,15 @@ export function Content() {
             </p>
             <p>
                 After <strong>5 wrong codes</strong> in a row (authenticator or recovery codes), sign-in is temporarily blocked for{" "}
-                <strong>15 minutes</strong>. A wrong current password when changing your password and wrong verification codes in the
-                profile also count towards this limit.
+                <strong>15 minutes</strong>. Every further mistake after a lockout locks it again, each time twice as long (30 minutes, an
+                hour and so on, at most <strong>a day</strong>), until you sign in successfully or an administrator lifts the lockout. A
+                wrong current password when changing your password and wrong verification codes in the profile also count towards this
+                limit.
+            </p>
+            <p>
+                You get an e-mail “ODC sign-in temporarily locked” about every such lockout (at most once an hour). The authenticator code
+                is asked for only after the right password, so if it was not you, someone may know your password: change it in the
+                profile or ask an administrator to reset it.
             </p>
             <p>
                 For security reasons, the sign-in page gives the same answer to any error: “Incorrect email or password. After several
@@ -29,7 +36,8 @@ export function Content() {
                 account is blocked. Contact your administrator.”
             </p>
             <p>
-                An administrator sees on the user's page until when the lockout lasts and can lift it earlier with the{" "}
+                An administrator sees on the user's page until when the lockout lasts and how many wrong codes were entered in a row, and
+                can lift it earlier with the{" "}
                 <Ui>Sign out all sessions</Ui> button.
             </p>
         </>

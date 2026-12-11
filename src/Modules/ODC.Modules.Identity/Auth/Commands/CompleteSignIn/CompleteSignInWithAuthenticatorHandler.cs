@@ -50,7 +50,7 @@ internal sealed class CompleteSignInWithAuthenticatorHandler(SignInManager<User>
                     completed = true;
                     return Result.Success();
                 case SecondFactorOutcome.LockedOut:
-                    await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, null, cancellationToken);
+                    await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, SignInFlow.LockDetails(user), cancellationToken);
                     return SignInFlow.LockedOut();
                 default:
                     await audit.WriteAsync(AuditActions.SignInFailed, user.Id, user.FullName, "Неправильний код автентифікатора", cancellationToken);

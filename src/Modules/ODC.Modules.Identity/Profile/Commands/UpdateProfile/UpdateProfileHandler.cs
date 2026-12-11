@@ -22,7 +22,7 @@ namespace ODC.Modules.Identity.Profile.Commands.UpdateProfile;
 /// <param name="account">The current user's account.</param>
 /// <param name="identity">The identity store.</param>
 /// <param name="audit">The audit logger.</param>
-/// <param name="outbox">Sends the notice to the former address.</param>
+/// <param name="outbox">Queues the notice to the former address with the change.</param>
 /// <param name="emailOptions">The e-mail settings (the address of the cabinet).</param>
 internal sealed class UpdateProfileHandler(
     MasterDbContext db,
@@ -97,12 +97,19 @@ internal sealed class UpdateProfileHandler(
             user.UserName = email;
             user.UpdatePersonalData(lastName, firstName, middleName, update.PhoneNumber);
             audit.Add(AuditActions.UserUpdated, nameof(User), user.Id.ToString(), $"Змінено {user.Email} (профіль)");
+            if (emailChanged && previous is not null && outbox.IsEnabled)
+            {
+                // The notice to the former address is written by the save of the change itself (review R4-Q03): never a
+                // change without its notice (a process that dies after the commit), never a notice of a change refused.
+                outbox.Enqueue(AccountEmails.EmailChanged(user, previous, emailOptions.Value.SiteUrl));
+            }
+
             return await identity.UpdateAsync(user);
         });
 
-        if (saved.IsSuccess && emailChanged && previous is not null && outbox.IsEnabled)
+        if (!saved.IsSuccess)
         {
-            await outbox.SendAsync([AccountEmails.EmailChanged(user, previous, emailOptions.Value.SiteUrl)], cancellationToken);
+            outbox.Discard();
         }
 
         return saved;

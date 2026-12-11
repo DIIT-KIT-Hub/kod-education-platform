@@ -79,7 +79,20 @@ internal sealed class SignInFlow(
     /// </summary>
     /// <returns>The error.</returns>
     public static Error LockedOut()
-        => new(LockedOutCode, Texts.T("Вхід до облікового запису тимчасово заблоковано на 15 хвилин через кілька невдалих спроб. Спробуйте пізніше або зверніться до адміністратора."), ErrorType.Forbidden);
+        => new(LockedOutCode, Texts.T("Вхід до облікового запису тимчасово заблоковано через кілька невдалих спроб; кожне наступне блокування триває вдвічі довше. Спробуйте пізніше або зверніться до адміністратора."), ErrorType.Forbidden);
+
+    /// <summary>
+    /// Describes a lock for the audit trail: the wrong answers in a row and the end of the lock (review R1-V03).
+    /// </summary>
+    /// <param name="user">The account (with the values the lockout read from the database).</param>
+    /// <param name="context">What was being checked, or <see langword="null"/>.</param>
+    /// <returns>The details.</returns>
+    public static string LockDetails(User user, string? context = null)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        var details = $"Неправильних спроб поспіль: {user.AccessFailedCount}, до {user.LockoutEnd:O}";
+        return context is null ? details : $"{context}. {details}";
+    }
 
     /// <summary>
     /// The error of a missing password step.
@@ -149,7 +162,8 @@ internal sealed class SignInFlow(
     /// attempt is counted on the account in the database before the code is checked, refused while the account is
     /// locked out, and taken back when the code is right. The count belongs to the account, not to the pending sign-in:
     /// parallel requests — of one pending sign-in or of many, a new one for every right password — check at most
-    /// <see cref="LockoutOptions.MaxFailedAccessAttempts"/> codes together, and a right password resets nothing.
+    /// <see cref="LockoutOptions.MaxFailedAccessAttempts"/> codes together, and a right password resets nothing. A wrong
+    /// code that locks the account tells the owner by e-mail (<see cref="AccountLockout.NotifyAsync"/>, review R1-V03).
     /// </summary>
     /// <param name="user">The pending user.</param>
     /// <param name="verify">Checks the code (without counting anything).</param>
@@ -172,7 +186,14 @@ internal sealed class SignInFlow(
             return SecondFactorOutcome.Right;
         }
 
-        return reservation.Locks ? SecondFactorOutcome.LockedOut : SecondFactorOutcome.Wrong;
+        if (!reservation.Locks)
+        {
+            return SecondFactorOutcome.Wrong;
+        }
+
+        // Not the request's token: the lock is in place, its notice must not be lost with a cancelled request.
+        await lockout.NotifyAsync(user, reservation, CancellationToken.None);
+        return SecondFactorOutcome.LockedOut;
     }
 
     /// <summary>
