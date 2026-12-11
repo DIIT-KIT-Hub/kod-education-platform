@@ -262,6 +262,7 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "signing.signed-file-deleted": msg({ message: "Видалення підписаного файлу", context: "audit" }),
     "signing.signed-file-expired": msg({ message: "Видалення підписаного файлу після виходу з організації", context: "audit" }),
     "signing.trust-list-approved": msg({ message: "Підтверджено список довіри", context: "audit" }),
+    "signing.tax-number-confirmed": msg({ message: "Підтвердження РНОКПП підписом", context: "audit" }),
     "audit.archived": msg({ message: "Архівування журналу аудиту", context: "audit" }),
     "outbox.retried": msg({ message: "Повторна доставка події з черги", context: "audit" }),
     "outbox.discarded": msg({ message: "Подію вилучено з черги", context: "audit" }),

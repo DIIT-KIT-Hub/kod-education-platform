@@ -98,8 +98,9 @@ export function Content() {
                     <div>
                         <p>
                             No. The key is read only in your browser, in a separate protected thread, and is released from memory right
-                            after signing. Only the finished signature (for documents) and service requests to the provider reach the
-                            server: the certificate status check and the timestamp (only a hash of the data).
+                            after signing. Only the finished signature (for documents, and once the signature of the cabinet's short
+                            statement that confirms your taxpayer ID) and service requests to the provider reach the server: the certificate
+                            status check and the timestamp (only a hash of the data).
                         </p>
                     </div>
                 </details>

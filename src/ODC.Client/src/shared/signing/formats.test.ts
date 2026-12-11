@@ -12,6 +12,7 @@ import {
     levels,
     levelsOf,
     packagings,
+    packagingProblem,
     packagingsOf,
     preferredFormat,
     routeFormats,
@@ -222,25 +223,34 @@ describe("signature file names", () => {
     });
 
     it("signs containers enveloped whatever was chosen", () => {
-        expect(effectivePackaging("AsicE", "Detached", false)).toBe("Enveloped");
-        expect(effectivePackaging("CAdES", "Detached", false)).toBe("Detached");
-        expect(effectivePackaging("CAdES", "Enveloped", false)).toBe("Enveloped");
+        expect(effectivePackaging("AsicE", "Detached")).toBe("Enveloped");
+        expect(effectivePackaging("PAdES", "Detached")).toBe("Enveloped");
+        expect(effectivePackaging("CAdES", "Detached")).toBe("Detached");
+        expect(effectivePackaging("CAdES", "Enveloped")).toBe("Enveloped");
     });
 });
 
 describe("XAdES enveloped", () => {
-    it("is offered only for one XML file: the signature goes inside the signed document", () => {
-        expect(packagingsOf("XAdES", true).map((item) => item.id)).toEqual(["Detached", "Enveloped"]);
-        expect(packagingsOf("XAdES", false).map((item) => item.id)).toEqual(["Detached"]);
-        expect(packagingsOf("CAdES", false).map((item) => item.id)).toEqual(["Detached", "Enveloped"]);
-        expect(packagingsOf("PAdES", true)).toEqual([]);
-        expect(packagingsOf("AsicS", true)).toEqual([]);
+    it("is always offered, as Дія offers it, beside detached", () => {
+        expect(packagingsOf("XAdES").map((item) => item.id)).toEqual(["Detached", "Enveloped"]);
+        expect(packagingsOf("CAdES").map((item) => item.id)).toEqual(["Detached", "Enveloped"]);
+        expect(packagingsOf("PAdES")).toEqual([]);
+        expect(packagingsOf("AsicS")).toEqual([]);
+        expect(packagingsOf("AsicE")).toEqual([]);
     });
 
-    it("turns detached for a file that is no XML", () => {
-        expect(effectivePackaging("XAdES", "Enveloped", false)).toBe("Detached");
-        expect(effectivePackaging("XAdES", "Enveloped", true)).toBe("Enveloped");
-        expect(effectivePackaging("XAdES", "Detached", true)).toBe("Detached");
+    it("keeps the chosen packaging: nothing turns detached behind the user's back", () => {
+        expect(effectivePackaging("XAdES", "Enveloped")).toBe("Enveloped");
+        expect(effectivePackaging("XAdES", "Detached")).toBe("Detached");
+    });
+
+    it("signs one XML file only, and says why otherwise", () => {
+        expect(packagingProblem("XAdES", "Enveloped", 1, true)).toBeNull();
+        expect(packagingProblem("XAdES", "Enveloped", 0, false)).toBeNull();
+        expect(packagingProblem("XAdES", "Detached", 3, false)).toBeNull();
+        expect(packagingProblem("CAdES", "Enveloped", 1, false)).toBeNull();
+        expect(packagingProblem("XAdES", "Enveloped", 1, false)?.message).toContain("оберіть файл XML");
+        expect(packagingProblem("XAdES", "Enveloped", 2, false)?.message).toContain("Кілька файлів");
     });
 
     it.each([

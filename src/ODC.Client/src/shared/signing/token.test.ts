@@ -291,6 +291,28 @@ describe("TokenSigningClient: the key", () => {
             serial: "AB",
             validFrom: "2026-01-01T00:00:00.000Z",
             validTo: "2028-01-01T00:00:00.000Z",
+            country: null,
+            // Every certificate of the key, as Дія lists them: key agreement and the signing one (DS + NR).
+            certificates: [
+                {
+                    usage: 16,
+                    keyType: "DSTU4145",
+                    serial: "",
+                    issuer: "",
+                    validFrom: null,
+                    validTo: null,
+                    data: expect.any(Uint8Array) as unknown,
+                },
+                {
+                    usage: 3,
+                    keyType: "DSTU4145",
+                    serial: "",
+                    issuer: "",
+                    validFrom: "2026-01-01T00:00:00.000Z",
+                    validTo: "2028-01-01T00:00:00.000Z",
+                    data: expect.any(Uint8Array) as unknown,
+                },
+            ],
         });
     });
 

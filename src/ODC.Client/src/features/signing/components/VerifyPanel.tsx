@@ -1,9 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
 import { BadgeCheck, FileSignature, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
-import { formatDateTime } from "@/shared/i18n/format";
 import { SigningClient, type VerifyResult } from "@/shared/signing/client";
-import { OwnerCard } from "@/shared/signing/KeyPanel";
+import { SignatureReport } from "@/shared/signing/SignatureReport";
+import type { ProtocolInput } from "@/shared/signing/signatureRows";
 import { DownloadButton } from "@/shared/signing/SigningWizard";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
@@ -12,8 +12,37 @@ import { FileDrop } from "@/shared/ui/FileDrop";
 import { toast } from "@/shared/ui/Toast";
 
 /**
- * Verifies a signed file in the browser: who signed, the certificate, the time and the integrity of the data. Nothing
- * is uploaded.
+ * The moment of a verification (read in a handler, never during render).
+ * @returns Now.
+ */
+function verifiedAt(): Date {
+    return new Date();
+}
+
+/**
+ * What the protocol of a verification names: the signature file, and the signed files — those beside a detached
+ * signature, the content of an enveloped one, else the signed file itself (a PDF, a container).
+ * @param result The verification.
+ * @param files The files the user chose.
+ * @param at When it was verified.
+ * @returns The protocol's input.
+ */
+function protocolOf(result: VerifyResult, files: readonly File[], at: Date): ProtocolInput {
+    const signature = files.find((item) => item.name === result.container) ?? files[0];
+    const signatureFile = { name: signature?.name ?? result.container, size: signature?.size ?? 0 };
+    const beside = files.filter((item) => item !== signature).map((item) => ({ name: item.name, size: item.size }));
+    const dataFiles =
+        beside.length > 0
+            ? beside
+            : result.content
+              ? [{ name: result.content.name, size: result.content.data.byteLength }]
+              : [signatureFile];
+    return { result, signatureFile, dataFiles, createdAt: at };
+}
+
+/**
+ * Verifies a signed file in the browser: who signed, the certificate, the time and the integrity of the data, with
+ * every signer's details as Дія shows them and the protocol of the verification to download. Nothing is uploaded.
  * @returns The panel.
  */
 export function VerifyPanel() {
@@ -21,6 +50,7 @@ export function VerifyPanel() {
     const [client] = useState(() => new SigningClient());
     const [files, setFiles] = useState<readonly File[]>([]);
     const [result, setResult] = useState<VerifyResult | null>(null);
+    const [protocol, setProtocol] = useState<ProtocolInput | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
 
@@ -37,10 +67,13 @@ export function VerifyPanel() {
         setBusy(true);
         setError(null);
         setResult(null);
+        setProtocol(null);
         try {
             await client.init();
             const payload = await Promise.all(files.map(async (file) => ({ name: file.name, data: await file.arrayBuffer() })));
-            setResult(await client.verify(payload));
+            const verified = await client.verify(payload);
+            setResult(verified);
+            setProtocol(protocolOf(verified, files, verifiedAt()));
         } catch (failure) {
             toast(failure instanceof Error ? failure.message : String(failure), { tone: "error" });
         } finally {
@@ -64,6 +97,7 @@ export function VerifyPanel() {
                 onFiles={(selected) => {
                     setFiles(selected);
                     setResult(null);
+                    setProtocol(null);
                     setError(null);
                 }}
             />
@@ -95,23 +129,7 @@ export function VerifyPanel() {
                                 {t`Підписи стосуються попередньої версії PDF: те, що додано в кінець файлу пізніше, ніхто не підписував.`}
                             </Alert>
                         )}
-                        {result.signatures.map((signature, index) => (
-                            <OwnerCard
-                                key={index}
-                                owner={signature.signer}
-                                title={`${index + 1}. ${signature.signer.fullName || signature.signer.commonName}`}
-                                extra={[
-                                    [
-                                        signature.isTimeStamp
-                                            ? t`Позначка часу`
-                                            : signature.isClaimed
-                                              ? t`Час підпису (вказаний у документі)`
-                                              : t`Час підпису`,
-                                        formatDateTime(signature.time),
-                                    ],
-                                ]}
-                            />
-                        ))}
+                        {protocol && <SignatureReport input={protocol} />}
                         {result.content && <DownloadButton bytes={result.content.data} fileName={result.content.name} />}
                     </>
                 )}

@@ -29,6 +29,9 @@ function makeProfile(overrides: Partial<Schemas["ProfileDto"]> = {}): Schemas["P
         language: null,
         photoId: null,
         canEditPersonalData: false,
+        taxNumber: null,
+        taxNumberConfirmed: false,
+        canEditTaxNumber: false,
         ...overrides,
     };
 }

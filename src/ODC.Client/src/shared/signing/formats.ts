@@ -313,9 +313,7 @@ export function signatureName(format: SignFormat, level: string | null | undefin
  * @returns The format identifiers in the order of {@link formats}.
  */
 export function routeFormats(pdf: boolean, kept?: SignFormat | null): SignFormat[] {
-    return formats
-        .filter((format) => (isCumulative(format.id) || format.id === kept) && (!format.pdf || pdf))
-        .map((format) => format.id);
+    return formats.filter((format) => (isCumulative(format.id) || format.id === kept) && (!format.pdf || pdf)).map((format) => format.id);
 }
 
 /**
@@ -359,35 +357,48 @@ export function isXmlFile(name: string, contentType?: string | null): boolean {
 }
 
 /**
- * The packagings offered for a format: both for CAdES; for XAdES enveloped (the signature inside the signed XML
- * document) only when one XML file is signed, else detached only; none for the formats without a choice.
+ * The packagings offered for a format («Тип підпису»), as Дія offers them: detached and enveloped for CAdES and XAdES,
+ * none for the formats without a choice. XAdES enveloped puts the signature inside the signed XML document, so it
+ * signs one XML file only: {@link packagingProblem} says so when anything else is chosen, instead of hiding the type.
  * @param format The format.
- * @param xml Whether exactly one file is signed and it is XML.
  * @returns The packagings.
  */
-export function packagingsOf(format: SignFormat, xml: boolean): typeof packagings {
-    if (!formats.find((info) => info.id === format)?.packaging) {
-        return [];
-    }
-
-    return format === "XAdES" && !xml ? packagings.filter((item) => item.id === "Detached") : packagings;
+export function packagingsOf(format: SignFormat): typeof packagings {
+    return formats.find((info) => info.id === format)?.packaging ? packagings : [];
 }
 
 /**
- * The packaging that goes with a format: formats without a choice are always enveloped, and XAdES is detached unless
- * one XML file is signed.
+ * The packaging that goes with a format: the formats without a choice are always enveloped (the data is in the signed
+ * file or the container), CAdES and XAdES keep the one chosen.
  * @param format The format.
  * @param packaging The chosen packaging.
- * @param xml Whether exactly one file is signed and it is XML.
  * @returns The packaging to sign with.
  */
-export function effectivePackaging(format: SignFormat, packaging: SignPackaging, xml: boolean): SignPackaging {
-    const offered = packagingsOf(format, xml);
-    if (offered.length === 0) {
-        return "Enveloped";
+export function effectivePackaging(format: SignFormat, packaging: SignPackaging): SignPackaging {
+    return packagingsOf(format).length === 0 ? "Enveloped" : packaging;
+}
+
+/**
+ * Why a packaging cannot sign the files, as Дія refuses it: XAdES enveloped needs exactly one XML file (the signature
+ * goes inside that document), and several files are signed only detached.
+ * @param format The format.
+ * @param packaging The packaging (as {@link effectivePackaging} gives it).
+ * @param count The number of files (0 while none is chosen: nothing is refused yet).
+ * @param xml Whether exactly one file is signed and it is XML.
+ * @returns The reason, or null when it signs them.
+ */
+export function packagingProblem(format: SignFormat, packaging: SignPackaging, count: number, xml: boolean): MessageDescriptor | null {
+    if (format !== "XAdES" || packaging !== "Enveloped" || count === 0) {
+        return null;
     }
 
-    return offered.some((item) => item.id === packaging) ? packaging : "Detached";
+    if (count > 1) {
+        return msg`Кілька файлів у форматі XAdES підписуються лише з типом «Підпис та дані в окремих файлах (detached)».`;
+    }
+
+    return xml
+        ? null
+        : msg`Тип «Підпис та дані в одному файлі (enveloped)» формату XAdES вкладає підпис у сам документ XML: оберіть файл XML або тип «Підпис та дані в окремих файлах (detached)».`;
 }
 
 /**

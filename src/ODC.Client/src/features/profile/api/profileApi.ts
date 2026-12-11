@@ -26,4 +26,5 @@ export const profileApi = {
     language: (language: string) => unwrap(api.PUT("/api/v1/auth/language", { body: { language } })),
     recoveryCodes: (code: string) => unwrap(api.POST("/api/v1/profile/recovery-codes", { body: { code } })),
     signOutEverywhere: () => unwrap(api.POST("/api/v1/profile/sign-out-everywhere")),
+    taxNumber: (taxNumber: string | null) => unwrap(api.PUT("/api/v1/profile/tax-number", { body: { taxNumber } })),
 };

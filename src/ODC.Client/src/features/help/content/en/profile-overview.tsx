@@ -1,5 +1,5 @@
 import profileImage from "@/features/help/images/en/profile.webp";
-import { Figure, Ui } from "@/features/help/components/Manual";
+import { Figure, Ref, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "profile-overview" (English).
@@ -31,6 +31,14 @@ export function Content() {
                 <li>
                     <strong>Contacts</strong> — <Ui>Email (login)</Ui> and <Ui>Phone</Ui>. Enter the number in the +380… format and click{" "}
                     <Ui>Save</Ui> — “Changes saved.” appears.
+                </li>
+                <li>
+                    <strong>Taxpayer ID</strong> — your taxpayer ID (RNOKPP), without which you cannot sign (or <Ui>Not entered</Ui>), and a
+                    badge: <Ui>Confirmed by a signature</Ui> — the number is already tied to your account by a signature of your key;{" "}
+                    <Ui>Not confirmed yet</Ui> — the signing window asks for it before your first signature (see “
+                    <Ref to="signing-how">How electronic signatures work in ODC</Ref>”). The administrator enters the number on your
+                    employee card. A system administrator who manages every organization enters their own: type the 10 digits in the{" "}
+                    <Ui>Taxpayer ID</Ui> field and click <Ui>Save</Ui>. A changed number must be confirmed by a signature again.
                 </li>
             </ul>
             <p>

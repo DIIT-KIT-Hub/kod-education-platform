@@ -21,6 +21,7 @@ import { toast } from "@/shared/ui/Toast";
 import { Wizard } from "@/shared/ui/Wizard";
 import {
     SigningClient,
+    type SignFile,
     type KeyOwner,
     type SignAlgorithm,
     type SignFormat,
@@ -40,6 +41,7 @@ import {
     isXmlFile,
     levelName,
     maxDataBytes,
+    packagingProblem,
     packagings,
     preferredFormat,
     recommendedFormat,
@@ -52,6 +54,9 @@ import { KeyPanel, OwnerCard, type KeyKind } from "./KeyPanel";
 import { isCumulative } from "./previousVersion";
 import { TokenSigningClient } from "./token";
 import { AlgorithmField, SignatureChoice } from "./SignatureChoice";
+import { SignatureReport } from "./SignatureReport";
+import { confirmTaxNumber } from "./taxNumberConfirmation";
+import type { ProtocolFile, ProtocolInput } from "./signatureRows";
 import styles from "./Signing.module.css";
 import { saveSignedFile, signedFileKeys, signedFileLimitsQuery } from "./signedFiles";
 
@@ -122,6 +127,38 @@ interface FilesResult {
     readonly summary: string;
     /** What became of the copy in the cabinet. */
     readonly copy: CopyOutcome;
+}
+
+/**
+ * Verifies a signature the wizard just made, as Дія does before it shows the result: the worker reads it back with the
+ * IIT library (also one a secure carrier made), so the page shows every signer's details and offers the protocol. A
+ * failure only leaves the details out: the signature was made, and a document's was verified by the server.
+ * @param client The worker (it needs no key to verify).
+ * @param signed The signature.
+ * @param fileName The name of the signed file.
+ * @param data The files that were signed (their names and sizes for the protocol).
+ * @param beside Copies of the files a detached signature is verified against (empty for the other kinds).
+ * @returns What the report shows, or null.
+ */
+async function verifySigned(
+    client: SigningClient,
+    signed: SignResult,
+    fileName: string,
+    data: readonly ProtocolFile[],
+    beside: readonly SignFile[],
+): Promise<ProtocolInput | null> {
+    try {
+        await client.init();
+        const result = await client.verify([{ name: fileName, data: signed.signature.slice().buffer }, ...beside]);
+        return {
+            result,
+            signatureFile: { name: fileName, size: signed.signature.byteLength },
+            dataFiles: data,
+            createdAt: new Date(signed.signedAt),
+        };
+    } catch {
+        return null;
+    }
 }
 
 /**
@@ -205,6 +242,8 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     const [filesResult, setFilesResult] = useState<FilesResult | null>(null);
     const queries = useQueryClient();
     const [documentSigned, setDocumentSigned] = useState(false);
+    // The verification of what was just signed: the signers' details and the protocol of the result.
+    const [report, setReport] = useState<ProtocolInput | null>(null);
 
     const names = files.map((file) => file.name);
     // A document is signed as its route asks: the author chose the format, the packaging and the level.
@@ -220,7 +259,10 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     // XAdES puts the signature inside the signed file (enveloped) only for one XML file.
     const xml = files.length === 1 && files.every((file) => isXmlFile(file.name, file.file?.type));
     const chosenFormat = preferredFormat(format, available);
-    const chosenPackaging = fixed ? fixed.packaging : effectivePackaging(chosenFormat, packaging, xml);
+    const chosenPackaging = fixed ? fixed.packaging : effectivePackaging(chosenFormat, packaging);
+    // XAdES enveloped puts the signature inside the one XML document signed: anything else is refused here, as Дія
+    // refuses it, and never signed detached behind the user's back.
+    const packagingIssue = fixed ? null : packagingProblem(chosenFormat, chosenPackaging, files.length, xml);
     const formatInfo = formats.find((info) => info.id === chosenFormat);
     const integrityOk = !documentMode || data.kind === "ready";
     const chosenLevel = fixed ? fixed.level : asLevel(chosenFormat, level);
@@ -464,6 +506,10 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         const fileName = signatureFileName(chosenFormat, names);
         let signed: SignResult;
         let originals: File[] = [];
+        let dataFiles: ProtocolFile[];
+        let beside: SignFile[];
+        // Why the cabinet could not bind the number before keeping a copy of files, or null.
+        let unconfirmed: string | null = null;
         try {
             const payload = await Promise.all(
                 files.map(async (file) => ({
@@ -496,6 +542,31 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 originals = payload.map((item) => new File([item.data.slice(0)], item.name, { type: "application/octet-stream" }));
             }
 
+            dataFiles = payload.map((item) => ({ name: item.name, size: item.data.byteLength }));
+            // A detached signature is verified against the files beside it: the worker takes the bytes it signs.
+            beside = chosenPackaging === "Detached" ? payload.map((item) => ({ name: item.name, data: item.data.slice(0) })) : [];
+
+            // Whatever the server is to keep (a document's signature, a copy of files) needs the person's number bound
+            // to the account by a signature of the server's challenge (review R2-V01): the same key signs it first, once.
+            // A document waits for it; a copy of files does not hold the signature back: the files are signed, no copy
+            // is sent, and the result says why (the number is taken, the key is another person's, …), never a vaguer
+            // refusal of the copy.
+            if (target.kind === "document" || keep) {
+                const confirming = confirmTaxNumber((challenge) =>
+                    keyKind === "token"
+                        ? token.sign("CAdES", "Enveloped", "BES", algorithm, challenge, null)
+                        : client.init().then(() => client.sign("CAdES", "Enveloped", "BES", algorithm, challenge, null)),
+                );
+                if (target.kind === "document") {
+                    await confirming;
+                } else {
+                    unconfirmed = await confirming.then(
+                        () => null,
+                        (failure: unknown) => describeError(failure, t`Не вдалося підтвердити РНОКПП підписом.`),
+                    );
+                }
+            }
+
             if (keyKind === "token") {
                 signed = await token.sign(chosenFormat, chosenPackaging, chosenLevel, algorithm, payload, base);
             } else {
@@ -522,7 +593,9 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         }
 
         let copy: CopyOutcome = { kind: "none" };
-        if (target.kind === "files" && keep) {
+        if (unconfirmed !== null) {
+            copy = { kind: "failed", reason: unconfirmed };
+        } else if (target.kind === "files" && keep) {
             // The cabinet keeps the signature (and the files beside a detached one) in "My signed files" once the
             // server verified it against the files as the user's; it reads the certificate and the time from the
             // signature itself. A refusal still leaves the signed file to download here.
@@ -539,6 +612,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             }
         }
 
+        setReport(await verifySigned(client, signed, fileName, dataFiles, beside));
         if (target.kind === "document") {
             // The stored signature ended the turn on the server.
             turnTaken.current = false;
@@ -558,7 +632,13 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     }
 
     if (documentSigned) {
-        return <SigningResult title={t`Документ підписано`} text={t`Підпис збережено.`} />;
+        return (
+            <SigningResult
+                title={t`Документ підписано`}
+                text={t`Підпис збережено.`}
+                report={report && <SignatureReport input={report} />}
+            />
+        );
     }
 
     if (filesResult) {
@@ -567,6 +647,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 title={t`Файл підписано`}
                 text={filesResult.summary}
                 fileName={filesResult.fileName}
+                report={report && <SignatureReport input={report} />}
                 note={
                     filesResult.copy.kind === "kept" ? (
                         <p className={styles.resultSaved}>
@@ -595,6 +676,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                     icon={RefreshCw}
                     onClick={() => {
                         setFilesResult(null);
+                        setReport(null);
                         setFiles([]);
                         setRound((value) => value + 1);
                     }}
@@ -679,7 +761,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 offered={available}
                 format={chosenFormat}
                 packaging={chosenPackaging}
-                xml={xml}
+                packagingError={packagingIssue ? t(packagingIssue) : null}
                 level={chosenLevel}
                 onFormatChange={setFormat}
                 onPackagingChange={setPackaging}
@@ -763,6 +845,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                                   title: t`Параметри`,
                                   description: t`Формат, алгоритм і тип кваліфікованого електронного підпису, копія в кабінеті.`,
                                   content: parametersStep,
+                                  complete: packagingIssue === null,
                               },
                           ]),
                     {
@@ -823,6 +906,8 @@ interface SigningResultProps {
     readonly note?: ReactNode;
     /** The actions. */
     readonly children?: ReactNode;
+    /** What the verification of the signed file tells (after the actions). */
+    readonly report?: ReactNode;
 }
 
 /**
@@ -830,7 +915,7 @@ interface SigningResultProps {
  * @param props The props.
  * @returns The result.
  */
-export function SigningResult({ title, text, fileName, note, children }: SigningResultProps) {
+export function SigningResult({ title, text, fileName, note, children, report }: SigningResultProps) {
     return (
         <div className={styles.result} role="status">
             <span className={styles.resultIcon}>
@@ -846,6 +931,7 @@ export function SigningResult({ title, text, fileName, note, children }: Signing
             )}
             {note}
             {children && <div className={styles.actions}>{children}</div>}
+            {report}
         </div>
     );
 }

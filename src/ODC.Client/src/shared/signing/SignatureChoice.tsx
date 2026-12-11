@@ -1,9 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import layout from "@/shared/styles/layout.module.css";
-import { Badge } from "@/shared/ui/Badge";
 import { Field } from "@/shared/ui/Field";
-import { Segmented } from "@/shared/ui/Segmented";
 import { Select } from "@/shared/ui/Select";
 import type { SignAlgorithm, SignFormat, SignLevel, SignPackaging } from "./client";
 import {
@@ -15,9 +13,9 @@ import {
     isContainer,
     levelsOf,
     packagingsOf,
+    recommendedFormat,
     signatureKind,
 } from "./formats";
-import styles from "./Signing.module.css";
 
 /**
  * Props of {@link SignatureChoice}.
@@ -29,8 +27,11 @@ export interface SignatureChoiceProps {
     readonly format: SignFormat;
     /** The chosen packaging (CAdES, XAdES). */
     readonly packaging: SignPackaging;
-    /** Whether exactly one file is signed and it is XML: only then is XAdES offered enveloped. */
-    readonly xml: boolean;
+    /**
+     * Why the chosen packaging cannot sign the files (XAdES enveloped of anything but one XML file: {@link
+     * packagingProblem}), shown under «Тип підпису»; the step or the route cannot go on while it stands.
+     */
+    readonly packagingError?: string | null;
     /** The chosen level (for ASiC it also decides the signature inside). */
     readonly level: SignLevel;
     /** Called with another format (the level is set to the format's default as well). */
@@ -44,9 +45,11 @@ export interface SignatureChoiceProps {
 }
 
 /**
- * Every format, type and level of a qualified signature: the format («Виберіть, в якому форматі підписати документ»),
- * then «Тип підпису» (detached or enveloped for CAdES and XAdES — XAdES enveloped only for one XML file —, the signature
- * inside for ASiC; none for PAdES) and «Формат підпису» (the levels of that kind of signature, highest first).
+ * Every format, type and level of a qualified signature, as Дія offers them: the format as a list («Виберіть, в якому
+ * форматі підписати документ», ASiC-E marked recommended with Дія's advice under it), then «Тип підпису» (detached or
+ * enveloped for CAdES and XAdES — XAdES enveloped puts the signature inside the signed XML document, so another file
+ * shows {@link SignatureChoiceProps.packagingError} instead of signing detached —, the signature inside for ASiC; none
+ * for PAdES) and «Формат підпису» (the levels of that kind of signature, highest first).
  * @param props The props.
  * @returns The fields.
  */
@@ -54,7 +57,7 @@ export function SignatureChoice({
     offered,
     format,
     packaging,
-    xml,
+    packagingError,
     level,
     onFormatChange,
     onPackagingChange,
@@ -63,36 +66,32 @@ export function SignatureChoice({
 }: SignatureChoiceProps) {
     const { t } = useLingui();
     const kind = signatureKind(format, level);
-    const offeredPackagings = packagingsOf(format, xml);
-    // XAdES enveloped puts the signature inside the signed XML document, so any other file is signed detached.
-    const xmlOnly = format === "XAdES" && !xml;
+    const offeredPackagings = packagingsOf(format);
 
     return (
         <div className={layout.stack}>
-            <Field label={t`Виберіть, в якому форматі підписати документ`}>
-                {() => (
-                    <Segmented
-                        stacked
-                        label={t`Виберіть, в якому форматі підписати документ`}
+            <Field
+                label={t`Виберіть, в якому форматі підписати документ`}
+                hint={
+                    offered.includes(recommendedFormat)
+                        ? t`Рекомендуємо підписувати документи у форматі ASIC-E. Це уніфікований формат, що підтримується в більшості країн Європи та дозволяє підписувати кілька файлів одночасно.`
+                        : undefined
+                }
+            >
+                {(control) => (
+                    <Select
+                        {...control}
                         value={format}
                         onChange={(value) => {
-                            onFormatChange(value);
-                            onLevelChange(defaultLevel(value));
+                            const next = value as SignFormat;
+                            onFormatChange(next);
+                            onLevelChange(defaultLevel(next));
                         }}
                         options={formats
                             .filter((info) => offered.includes(info.id))
                             .map((info) => ({
                                 value: info.id,
-                                label: (
-                                    <span className={styles.formatLabel}>
-                                        <span>{t(info.label)}</span>
-                                        {info.recommended && (
-                                            <Badge tone="outline" className={styles.recommended}>
-                                                {t`Рекомендовано`}
-                                            </Badge>
-                                        )}
-                                    </span>
-                                ),
+                                label: info.recommended ? t`${t(info.label)} (рекомендовано)` : t(info.label),
                             }))}
                     />
                 )}
@@ -101,9 +100,10 @@ export function SignatureChoice({
             {offeredPackagings.length > 0 && (
                 <Field
                     label={t`Тип підпису`}
+                    error={packagingError ?? undefined}
                     hint={
-                        xmlOnly
-                            ? t`Для XAdES підпис в одному файлі з даними (enveloped) доступний лише для одного файлу XML: підпис вкладається в сам документ.`
+                        format === "XAdES" && !packagingError
+                            ? t`Підпис в одному файлі з даними (enveloped) вкладається в сам документ XML, тож так підписується один файл XML.`
                             : undefined
                     }
                 >

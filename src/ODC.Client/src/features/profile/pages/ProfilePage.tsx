@@ -12,6 +12,7 @@ import { moduleNames } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
 import { localeNames, locales, type Locale } from "@/shared/i18n/i18n";
 import { moduleIcons } from "@/shared/lib/moduleIcons";
+import { hasTaxNumberCheckDigit } from "@/shared/lib/taxNumber";
 import { reloadAuthContext } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Avatar } from "@/shared/ui/Avatar";
@@ -53,6 +54,7 @@ export function ProfilePage() {
                     </div>
                     <div className={layout.stackLg}>
                         <Contacts profile={profile.data} />
+                        <TaxNumber profile={profile.data} />
                         <Language />
                     </div>
                 </div>
@@ -168,6 +170,103 @@ function Modules({ profile }: ProfileCardProps) {
                     ))}
                 </List>
             </details>
+        </Card>
+    );
+}
+
+/**
+ * «РНОКПП»: the person's own taxpayer number, which every signature must carry, and whether a signature of the
+ * cabinet's challenge bound it to this account (the signing window asks for that before the first signature). A
+ * platform administrator, who has nobody above to ask, enters and changes their own here; everyone else sees it and is
+ * told that an administrator enters it in the employee's card. A change unbinds the number until it is confirmed again.
+ * @param props The profile.
+ * @returns The card.
+ */
+function TaxNumber({ profile }: ProfileCardProps) {
+    const { t } = useLingui();
+    const queryClient = useQueryClient();
+    const schema = z.object({
+        taxNumber: z
+            .string()
+            .trim()
+            .regex(/^(\d{10})?$/, t`РНОКПП має складатися з 10 цифр.`)
+            .refine(
+                (value) => value === "" || !/^\d{10}$/.test(value) || hasTaxNumberCheckDigit(value),
+                t`Неправильний РНОКПП: контрольна цифра не збігається.`,
+            ),
+    });
+    const { register, handleSubmit, formState, reset, setError } = useForm({
+        resolver: zodResolver(schema),
+        defaultValues: { taxNumber: profile.taxNumber ?? "" },
+    });
+
+    /**
+     * Saves the number (empty removes it).
+     * @param values The form values.
+     */
+    async function save(values: z.infer<typeof schema>): Promise<void> {
+        try {
+            await profileApi.taxNumber(values.taxNumber || null);
+            reset(values);
+            await queryClient.invalidateQueries({ queryKey: profileKeys.all });
+            toast(t`РНОКПП збережено.`);
+        } catch (failure) {
+            if (failure instanceof ApiError && failure.code === "tax_number_taken") {
+                setError("taxNumber", { message: failure.detail || t`Цей РНОКПП уже має інший обліковий запис.` });
+                return;
+            }
+
+            toast(describeError(failure, t`Не вдалося зберегти РНОКПП. Спробуйте ще раз.`), { tone: "error" });
+        }
+    }
+
+    const status = profile.taxNumber ? (
+        profile.taxNumberConfirmed ? (
+            <Badge tone="inverse" icon={ShieldCheck}>
+                {t`Підтверджено підписом`}
+            </Badge>
+        ) : (
+            <Badge tone="dashed">{t`Ще не підтверджено`}</Badge>
+        )
+    ) : null;
+
+    return (
+        <Card title={t`РНОКПП`} actions={status}>
+            {profile.canEditTaxNumber ? (
+                <form className={layout.stack} noValidate onSubmit={handleSubmit(save)}>
+                    <Field
+                        label={t`РНОКПП`}
+                        hint={t`Сервер приймає лише підпис ключем, у сертифікаті якого цей РНОКПП. Після зміни його треба підтвердити підписом знову.`}
+                        error={formState.errors.taxNumber?.message}
+                    >
+                        {(ids) => (
+                            <TextInput
+                                {...ids}
+                                {...register("taxNumber")}
+                                inputMode="numeric"
+                                autoComplete="off"
+                                maxLength={10}
+                                placeholder="1234567899"
+                            />
+                        )}
+                    </Field>
+                    <div>
+                        <Button type="submit" variant="secondary" icon={Save} busy={formState.isSubmitting} disabled={!formState.isDirty}>
+                            {t`Зберегти`}
+                        </Button>
+                    </div>
+                </form>
+            ) : (
+                <p className={styles.taxNumber}>{profile.taxNumber ?? t`Не вказано`}</p>
+            )}
+            <p className={[layout.textSm, layout.muted].join(" ")}>
+                {profile.canEditTaxNumber
+                    ? t`Ви адміністратор усіх організацій, тож вносите свій РНОКПП самі.`
+                    : t`РНОКПП вносить адміністратор кабінету у Вашу картку працівника.`}{" "}
+                {profile.taxNumberConfirmed
+                    ? t`Номер пов'язано з Вашим обліковим записом підписом Вашим ключем.`
+                    : t`Під час першого підпису вікно підписання підтвердить його саме: Ваш ключ підпише короткий запит кабінету.`}
+            </p>
         </Card>
     );
 }

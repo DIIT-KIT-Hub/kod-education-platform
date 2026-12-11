@@ -23,7 +23,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { z } from "zod";
-import { hasTaxNumberCheckDigit } from "@/features/admin/lib/taxNumber";
+import { hasTaxNumberCheckDigit } from "@/shared/lib/taxNumber";
 import { describeError } from "@/shared/api/problem";
 import type { PermissionDto, RoleOptionDto, UnitOptionDto, UserDetailsDto } from "@/shared/api/schema";
 import { formatDateTime } from "@/shared/i18n/format";

@@ -1,7 +1,8 @@
 import { useLingui } from "@lingui/react/macro";
-import { FileKey, FileBadge, KeyRound, RefreshCw } from "lucide-react";
+import { Download, FileKey, FileBadge, KeyRound, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { formatDateTime } from "@/shared/i18n/format";
+import { formatDate, formatDateTime } from "@/shared/i18n/format";
+import { saveBlob } from "@/shared/lib/download";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
@@ -11,7 +12,8 @@ import { PasswordInput } from "@/shared/ui/PasswordInput";
 import { Segmented } from "@/shared/ui/Segmented";
 import { Select } from "@/shared/ui/Select";
 import { toast } from "@/shared/ui/Toast";
-import type { KeyOwner, SigningClient } from "./client";
+import { certificateFileName, orderCertificates, usageLabels } from "./certificates";
+import type { KeyCertificate, KeyOwner, SigningClient } from "./client";
 import { keyAccept } from "./formats";
 import styles from "./Signing.module.css";
 import type { TokenSigningClient } from "./token";
@@ -223,12 +225,15 @@ export interface OwnerCardProps {
 }
 
 /**
- * The owner of a key or a signature, from the certificate.
+ * The owner of a key or a signature, from the certificate. A key read in the browser also lists every certificate of
+ * the key as Дія does after reading it — what each is for («ЕЦП», «Неспростовність», «Протоколи розподілу ключів»
+ * with the key type), `EU-<serial>.cer` to download — and what a certificate is.
  * @param props The props.
  * @returns The card.
  */
 export function OwnerCard({ owner, onForget, title, extra = [] }: OwnerCardProps) {
     const { t } = useLingui();
+    const certificates = owner.certificates ?? [];
     return (
         <div className={styles.owner} data-inverse>
             <div className={layout.rowBetween}>
@@ -247,11 +252,80 @@ export function OwnerCard({ owner, onForget, title, extra = [] }: OwnerCardProps
                     [t`РНОКПП`, owner.drfo],
                     [t`ЄДРПОУ`, owner.edrpou],
                     [t`Надавач`, owner.issuer],
-                    [t`Сертифікат №`, owner.serial],
-                    [t`Дійсний до`, owner.validTo ? formatDateTime(owner.validTo) : null],
+                    // The list below names every certificate with its own number and term.
+                    ...(certificates.length > 0
+                        ? []
+                        : [
+                              [t`Сертифікат №`, owner.serial] as const,
+                              [t`Дійсний до`, owner.validTo ? formatDateTime(owner.validTo) : null] as const,
+                          ]),
                     ...extra,
                 ]}
             />
+            {certificates.length > 0 && <KeyCertificates certificates={certificates} />}
+        </div>
+    );
+}
+
+/**
+ * Props of {@link KeyCertificates}.
+ */
+interface KeyCertificatesProps {
+    /** The certificates of the key. */
+    readonly certificates: readonly KeyCertificate[];
+}
+
+/**
+ * «Сертифікати» of a key read in the browser: one row per certificate with what its key is for and its file, which
+ * downloads as `EU-<serial>.cer` (the DER the library holds; the certificate is public, nothing of the key goes with
+ * it), then «Що таке сертифікат?».
+ * @param props The props.
+ * @returns The list.
+ */
+function KeyCertificates({ certificates }: KeyCertificatesProps) {
+    const { t } = useLingui();
+    return (
+        <div className={styles.certificates}>
+            <span className={styles.certificatesTitle}>{t`Сертифікати`}</span>
+            <ul className={styles.certificateList}>
+                {orderCertificates(certificates).map((certificate) => {
+                    const fileName = certificateFileName(certificate);
+                    const usage = usageLabels(certificate.usage, certificate.keyType).join(", ") || t`Сертифікат`;
+                    const term =
+                        certificate.validFrom && certificate.validTo
+                            ? t`чинний з ${formatDate(certificate.validFrom)} до ${formatDate(certificate.validTo)}`
+                            : null;
+                    return (
+                        <li key={`${certificate.serial}-${certificate.usage}`}>
+                            <button
+                                type="button"
+                                className={styles.certificate}
+                                aria-label={t`Завантажити сертифікат ${fileName}: ${usage}`}
+                                onClick={() => saveBlob(new Blob([certificate.data], { type: "application/pkix-cert" }), fileName)}
+                            >
+                                <FileBadge aria-hidden className={styles.certificateIcon} />
+                                <span className={styles.certificateText}>
+                                    <span className={styles.certificateUsage}>{usage}</span>
+                                    <span className={styles.certificateFile}>
+                                        {fileName}
+                                        {term && <> · {term}</>}
+                                    </span>
+                                </span>
+                                <Download aria-hidden className={styles.certificateIcon} />
+                            </button>
+                        </li>
+                    );
+                })}
+            </ul>
+            <details className={styles.details}>
+                <summary>{t`Що таке сертифікат?`}</summary>
+                <p className={styles.certificateHelp}>
+                    {t`Сертифікат підтверджує, що відкритий ключ належить саме тій особі, чиї дані в ньому записано. Його видає кваліфікований надавач електронних довірчих послуг; він містить дані власника й надавача та строк чинності.`}
+                </p>
+                <p className={styles.certificateHelp}>
+                    {t`Сертифікат «Неспростовність» засвідчує кваліфікований електронний підпис: саме ним підписують документи. Сертифікат протоколів розподілу ключів служить для шифрування. Файли *.cer відкриваються засобами операційної системи; особистий ключ у них не входить.`}
+                </p>
+            </details>
         </div>
     );
 }

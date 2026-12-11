@@ -1,5 +1,7 @@
 import { screen, within } from "@testing-library/react";
+import { expect } from "vitest";
 import type {
+    KeyCertificate,
     KeyOwner,
     SignAlgorithm,
     SignFile,
@@ -68,6 +70,34 @@ export function makeKeyOwner(): KeyOwner {
 }
 
 /**
+ * The certificates of a DSTU 4145 key as the library lists them: the signing one (digital signature and
+ * non-repudiation) and the key agreement one.
+ * @returns The certificates.
+ */
+export function makeKeyCertificates(): KeyCertificate[] {
+    return [
+        {
+            usage: 0x10,
+            keyType: "DSTU4145",
+            serial: "5E984D526F82F38F0400000036CB1F01CDB1B305",
+            issuer: "Тестовий надавач",
+            validFrom: "2026-01-01T00:00:00Z",
+            validTo: "2028-01-01T00:00:00Z",
+            data: new Uint8Array([0x30, 0x82, 0x10]),
+        },
+        {
+            usage: 0x03,
+            keyType: "DSTU4145",
+            serial: "5E984D526F82F38F0400000036CB1F01CCB1B305",
+            issuer: "Тестовий надавач",
+            validFrom: "2026-01-01T00:00:00Z",
+            validTo: "2028-01-01T00:00:00Z",
+            data: new Uint8Array([0x30, 0x82, 0x03]),
+        },
+    ];
+}
+
+/**
  * What the fake worker answers and what it was asked; {@link resetSigning} before each test.
  */
 export const signing = {
@@ -77,6 +107,8 @@ export const signing = {
     initFailure: null as Error | null,
     /** A failure of reading the key, or null. */
     readKeyFailure: null as Error | null,
+    /** The owner a read key names, or null for {@link makeKeyOwner}. */
+    owner: null as KeyOwner | null,
     /** A failure of signing, or null. */
     signFailure: null as Error | null,
     /** The signature the worker makes. */
@@ -102,6 +134,7 @@ export function resetSigning(): void {
     signing.providers = ["Тестовий надавач"];
     signing.initFailure = null;
     signing.readKeyFailure = null;
+    signing.owner = null;
     signing.signFailure = null;
     signing.signature = new Uint8Array([0x30, 0x82, 0x01]);
     signing.verifyResult = null;
@@ -149,7 +182,7 @@ export class FakeSigningClient {
      */
     readKey(fileName: string, _key: ArrayBuffer, password: string, provider: number, certificates: ArrayBuffer[]): Promise<KeyOwner> {
         signing.calls.push({ command: "readKey", fileName, password, provider, certificates: certificates.length });
-        return signing.readKeyFailure ? Promise.reject(signing.readKeyFailure) : Promise.resolve(makeKeyOwner());
+        return signing.readKeyFailure ? Promise.reject(signing.readKeyFailure) : Promise.resolve(signing.owner ?? makeKeyOwner());
     }
 
     /**
@@ -342,4 +375,34 @@ export async function chooseOption(user: Clicker, label: string, option: string 
     const combobox = screen.getByRole("combobox", { name: label });
     await user.click(combobox);
     await user.click(listOf(combobox).getByRole("option", { name: option }));
+}
+
+/** The label of the format choice of `SignatureChoice` (a drop-down, as in Дія). */
+export const formatChoice = "Виберіть, в якому форматі підписати документ";
+
+/**
+ * Reads the formats the format choice offers, each by the name its option begins with (`XAdES`, `PAdES`, `CAdES`,
+ * `ASIC-E`, `ASIC-S`).
+ * @param user Clicks.
+ * @returns The names, in order.
+ */
+export async function formatsOffered(user: Clicker): Promise<string[]> {
+    return (await optionsOf(user, formatChoice)).map((text) => text.slice(0, text.indexOf(".")));
+}
+
+/**
+ * Chooses a format by the name its option begins with.
+ * @param user Clicks.
+ * @param name The name (`ASIC-E`).
+ */
+export async function chooseFormat(user: Clicker, name: string): Promise<void> {
+    await chooseOption(user, formatChoice, new RegExp(`^${name}\\.`));
+}
+
+/**
+ * Says which format is chosen, by the name its option begins with.
+ * @param name The name (`CAdES`).
+ */
+export function expectFormat(name: string): void {
+    expect(screen.getByRole("combobox", { name: formatChoice }).textContent ?? "").toMatch(new RegExp(`^${name}\\.`));
 }

@@ -67,6 +67,17 @@ import { importVerified } from "./libraryIntegrity";
  * @property {IitMethod} CtxReadPrivateKeyBinary
  * @property {IitMethod} CtxFreePrivateKey
  * @property {IitMethod} CtxGetOwnCertificate
+ * @property {IitMethod} CtxEnumOwnCertificates
+ * @property {IitMethod} CtxGetSignerInfo
+ * @property {IitMethod} GetSignType
+ * @property {IitMethod} PDFGetSignerInfo
+ * @property {IitMethod} PDFGetSignType
+ * @property {IitMethod} ASiCGetSignerInfo
+ * @property {IitMethod} ASiCGetSignLevel
+ * @property {IitMethod} ASiCGetSignType
+ * @property {IitMethod} ASiCGetASiCType
+ * @property {IitMethod} XAdESGetSignerInfo
+ * @property {IitMethod} XAdESGetSignLevel
  * @property {IitMethod} CtxGetSignsCount
  * @property {IitMethod} CtxSignData
  * @property {IitMethod} CtxAppendSign
@@ -125,6 +136,8 @@ import { importVerified } from "./libraryIntegrity";
  * @property {number} EU_CERT_KEY_TYPE_RSA
  * @property {number} EU_CERT_KEY_TYPE_ECDSA
  * @property {number} EU_KEY_USAGE_DIGITAL_SIGNATURE
+ * @property {number} EU_KEY_USAGE_NON_REPUDATION
+ * @property {number} EU_KEY_USAGE_KEY_AGREEMENT
  * @property {number} EU_CTX_SIGN_DSTU4145_WITH_GOST34311
  * @property {number} EU_CTX_SIGN_DSTU4145_WITH_DSTU7564
  * @property {number} EU_CTX_SIGN_RSA_WITH_SHA
@@ -541,6 +554,7 @@ function readPrivateKey(keyBytes, password, provider) {
  */
 function describeOwner(owner, certificate) {
     return {
+        country: (certificate && certificate.subjCountry) || null,
         fullName: owner.subjFullName || owner.subjCN || "",
         commonName: owner.subjCN || "",
         organization: owner.subjOrg || null,
@@ -552,6 +566,153 @@ function describeOwner(owner, certificate) {
         validFrom: certificate && certificate.certBeginTime ? new Date(certificate.certBeginTime).toISOString() : null,
         validTo: certificate && certificate.certEndTime ? new Date(certificate.certEndTime).toISOString() : null,
     };
+}
+
+/** The object identifier of the extended key usage of an electronic seal (Ukrainian profile). */
+const STAMP_USAGE = "1.2.804.2.1.1.1.3.9";
+
+/**
+ * The name of a certificate's public key type.
+ * @param {number} type The library's EU_CERT_KEY_TYPE_ value.
+ * @returns {"DSTU4145"|"RSA"|"ECDSA"|null} The name, or null for an unknown type.
+ */
+function keyTypeOf(type) {
+    switch (type) {
+        case scope.EU_CERT_KEY_TYPE_DSTU4145:
+            return "DSTU4145";
+        case scope.EU_CERT_KEY_TYPE_RSA:
+            return "RSA";
+        case scope.EU_CERT_KEY_TYPE_ECDSA:
+            return "ECDSA";
+        default:
+            return null;
+    }
+}
+
+/**
+ * Describes a certificate of a key: what its key is for, its type, serial number, issuer, validity and its bytes (the
+ * page offers it as a .cer download).
+ * @param {any} info The library's extended certificate info.
+ * @param {Uint8Array} data The certificate (DER).
+ * @returns {object} The summary.
+ */
+function describeCertificate(info, data) {
+    return {
+        usage: Number(info.keyUsageType) || 0,
+        keyType: keyTypeOf(info.publicKeyType),
+        serial: info.serial || "",
+        issuer: info.issuerCN || info.issuer || "",
+        validFrom: isoTime(info.certBeginTime),
+        validTo: isoTime(info.certEndTime),
+        data: new Uint8Array(data),
+    };
+}
+
+/**
+ * Lists every certificate of the key read: the signature (and non-repudiation) certificate and the key agreement one
+ * of a DSTU 4145 key, those of RSA and ECDSA keys.
+ * @returns {object[]} The certificates, as {@link describeCertificate} describes them.
+ */
+function ownCertificates() {
+    const list = [];
+    // A key holds a handful of certificates; the bound only guards against a library that never ends the enumeration.
+    for (let index = 0; index < 32; index++) {
+        let certificate;
+        try {
+            certificate = library().CtxEnumOwnCertificates(privateKey, index);
+        } catch (error) {
+            if (errorCodeOf(error) === END_OF_ENUM) {
+                break;
+            }
+
+            throw error;
+        }
+
+        if (!certificate) {
+            break;
+        }
+
+        list.push(describeCertificate(certificate.GetInfoEx(), certificate.GetData()));
+    }
+
+    return list;
+}
+
+/**
+ * What the certificate of a verified signature says about the signer, as Дія's protocol shows it: the key type
+ * (the signature algorithm), whether the certificate is qualified, whether the key is on a qualified device and
+ * whether it is an electronic seal.
+ * @param {any|null} info The library's extended certificate info of the signer, or null when it could not be read.
+ * @returns {object} The details (nulls when unknown).
+ */
+function signerDetails(info) {
+    if (!info) {
+        return { keyType: null, qualified: null, qscd: null, stamp: false };
+    }
+
+    const usages = String(info.extKeyUsages || "");
+    const stamp =
+        info.publicKeyType === scope.EU_CERT_KEY_TYPE_DSTU4145 &&
+        (Number(info.keyUsageType) & scope.EU_KEY_USAGE_DIGITAL_SIGNATURE) !== 0 &&
+        (usages.includes(STAMP_USAGE) || usages.includes("Цифрова печатка"));
+    return { keyType: keyTypeOf(info.publicKeyType), qualified: Boolean(info.isPowerCert), qscd: Boolean(info.isQSCD), stamp };
+}
+
+/**
+ * Runs a library call that only adds detail; a failure leaves the detail out instead of failing the verification.
+ * @template T
+ * @param {() => T} read The call.
+ * @returns {T|null} Its result, or null.
+ */
+function optional(read) {
+    try {
+        return read();
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * The level of a CAdES signature by the library's sign type (EU_SIGN_TYPE_CADES_…).
+ * @param {number|null} type The sign type.
+ * @returns {string|null} The level («XL-CSK», «XL», «C», «T», «BES»), or null.
+ */
+function cadesLevelOf(type) {
+    if (type === null) {
+        return null;
+    }
+
+    if ((type & scope.EU_SIGN_TYPE_CADES_X_LONG_TRUSTED) !== 0) {
+        return "XL-CSK";
+    }
+
+    const levels = /** @type {[number, string][]} */ ([
+        [scope.EU_SIGN_TYPE_CADES_X_LONG, "XL"],
+        [scope.EU_SIGN_TYPE_CADES_C, "C"],
+        [scope.EU_SIGN_TYPE_CADES_T, "T"],
+        [scope.EU_SIGN_TYPE_CADES_BES, "BES"],
+    ]);
+    return levels.find(([value]) => (type & value) !== 0)?.[1] ?? null;
+}
+
+/**
+ * The level of a XAdES or PAdES signature by the library's baseline level (B-B 1, B-T 4, B-LT 16, B-LTA 32).
+ * @param {number|null} level The level.
+ * @returns {string|null} The level («B-LTA», «B-LT», «B-T», «B-B»), or null.
+ */
+function baselineLevelOf(level) {
+    switch (level) {
+        case 32:
+            return "B-LTA";
+        case 16:
+            return "B-LT";
+        case 4:
+            return "B-T";
+        case 1:
+            return "B-B";
+        default:
+            return null;
+    }
 }
 
 /**
@@ -591,18 +752,26 @@ function pdfClaimedTime(value) {
  * otherwise (PDF only) the time the signature dictionary claims.
  * @param {any} signInfo The library sign info.
  * @param {string|null} [claimedTime] The time claimed by the container (PDF /M).
+ * @param {any|null} [signer] The signer's certificate (the library's EndUserCertificate), when it could be read.
+ * @param {string|null} [level] The signature's level, when the library told it.
  * @returns {object} The summary.
  */
-function describeSignature(signInfo, claimedTime) {
+function describeSignature(signInfo, claimedTime, signer = null, level = null) {
     const owner = signInfo.ownerInfo || {};
     const time = signInfo.timeInfo || {};
     const signed = time.isTimeAvail ? isoTime(time.time) : null;
     const stamp = time.isSignTimeStampAvail ? isoTime(time.signTimeStamp) : null;
+    const info = signer ? signer.GetInfoEx() : null;
+    // As Дія reads it: the qualified time-stamp of the signature first, then the time the signature holds (a
+    // time-stamp of the data, or only the signing-time attribute), then what the document claims.
     return {
-        signer: describeOwner(owner, null),
-        time: signed || stamp || claimedTime || null,
-        isTimeStamp: signed ? Boolean(time.isTimeStamp) : Boolean(stamp),
+        signer: describeOwner(owner, info),
+        time: stamp || signed || claimedTime || null,
+        isTimeStamp: stamp ? true : Boolean(signed && time.isTimeStamp),
+        isSignatureTimeStamp: Boolean(stamp),
         isClaimed: !signed && !stamp && Boolean(claimedTime),
+        level,
+        ...signerDetails(info),
     };
 }
 
@@ -748,7 +917,7 @@ const handlers = {
 
             const { info, algorithm } = resolveSigningCertificate();
             signAlgorithm = algorithm;
-            return describeOwner(owner, info);
+            return { ...describeOwner(owner, info), certificates: ownCertificates() };
         } catch (error) {
             releaseKey();
             if (errorCodeOf(error) === END_OF_ENUM) {
@@ -899,6 +1068,12 @@ const handlers = {
         let content = null;
         let changedAfterSigning = false;
         let structureUnchecked = false;
+        /** @type {"Detached"|"Enveloped"|null} */
+        let packaging = null;
+        /** @type {"CAdES"|"XAdES"|null} */
+        let kind = null;
+        /** @type {"S"|"E"|null} */
+        let asic = null;
 
         if (/\.pdf$/i.test(container.name)) {
             format = "PAdES";
@@ -915,7 +1090,14 @@ const handlers = {
 
             const count = library().PDFGetSignsCount(container.data);
             for (let i = 0; i < count; i++) {
-                signatures.push(describeSignature(library().PDFVerifyData(i, container.data), pdfClaimedTime(reading.signingTimes[i])));
+                signatures.push(
+                    describeSignature(
+                        library().PDFVerifyData(i, container.data),
+                        pdfClaimedTime(reading.signingTimes[i]),
+                        optional(() => library().PDFGetSignerInfo(i, container.data)),
+                        baselineLevelOf(optional(() => library().PDFGetSignType(i, container.data))),
+                    ),
+                );
             }
 
             // Tied to the signatures the library reports: a dictionary written to look like a signature is none (R6-N01).
@@ -925,16 +1107,48 @@ const handlers = {
             changedAfterSigning = reading.readable && !(reading.signedToTheEnd && agreesWithLibrary(reading, count));
         } else if (/\.(asics|asice|scs|sce|zip)$/i.test(container.name)) {
             format = "ASiC";
+            // ASiC-S (one file) or ASiC-E (extended): the library reads the container, the name is only a fallback.
+            const type = optional(() => library().ASiCGetASiCType(container.data));
+            asic =
+                type === scope.EU_ASIC_TYPE_S
+                    ? "S"
+                    : type === scope.EU_ASIC_TYPE_E
+                      ? "E"
+                      : /\.(asics|scs)$/i.test(container.name)
+                        ? "S"
+                        : /\.(asice|sce)$/i.test(container.name)
+                          ? "E"
+                          : null;
             const count = library().ASiCGetSignsCount(container.data);
+            // The signature inside (EU_ASIC_SIGN_TYPE_CADES or _XADES) decides how its level reads.
+            const inside = optional(() => library().ASiCGetSignType(container.data));
+            kind = inside === scope.EU_ASIC_SIGN_TYPE_CADES ? "CAdES" : inside === scope.EU_ASIC_SIGN_TYPE_XADES ? "XAdES" : null;
             for (let i = 0; i < count; i++) {
-                signatures.push(describeSignature(library().ASiCVerifyData(i, container.data)));
+                const level = optional(() => library().ASiCGetSignLevel(i, container.data));
+                signatures.push(
+                    describeSignature(
+                        library().ASiCVerifyData(i, container.data),
+                        null,
+                        optional(() => library().ASiCGetSignerInfo(i, container.data)),
+                        kind === "CAdES" ? cadesLevelOf(level) : baselineLevelOf(level),
+                    ),
+                );
             }
         } else if (/\.xml$/i.test(container.name)) {
             format = "XAdES";
             const references = data.length > 0 ? data.map((f) => new scope.EndUserReference(f.name, f.data)) : null;
             const count = library().XAdESGetSignsCount(container.data);
+            // Files beside the signature make it detached; otherwise the data is inside the XML document.
+            packaging = references ? "Detached" : "Enveloped";
             for (let i = 0; i < count; i++) {
-                signatures.push(describeSignature(library().XAdESVerifyData(references, i, container.data)));
+                signatures.push(
+                    describeSignature(
+                        library().XAdESVerifyData(references, i, container.data),
+                        null,
+                        optional(() => library().XAdESGetSignerInfo(i, container.data)),
+                        baselineLevelOf(optional(() => library().XAdESGetSignLevel(i, container.data))),
+                    ),
+                );
             }
         } else {
             const internal = library().IsDataInSignedDataAvailable(container.data);
@@ -943,11 +1157,19 @@ const handlers = {
             }
 
             const count = library().CtxGetSignsCount(verifyContext, container.data);
+            packaging = internal ? "Enveloped" : "Detached";
             for (let i = 0; i < count; i++) {
                 const info = internal
                     ? library().VerifyDataInternalOnTimeEx(i, container.data, null, false, false)
                     : library().VerifyDataOnTimeEx(firstOf(data).data, i, container.data, null, false, false);
-                signatures.push(describeSignature(info));
+                signatures.push(
+                    describeSignature(
+                        info,
+                        null,
+                        optional(() => library().CtxGetSignerInfo(verifyContext, i, container.data)),
+                        cadesLevelOf(optional(() => library().GetSignType(i, container.data))),
+                    ),
+                );
             }
 
             if (internal) {
@@ -962,7 +1184,7 @@ const handlers = {
             throw new Error(t("У файлі не знайдено підписів."));
         }
 
-        return { format, container: container.name, signatures, content, changedAfterSigning, structureUnchecked };
+        return { format, container: container.name, packaging, kind, asic, signatures, content, changedAfterSigning, structureUnchecked };
     },
 
     /**

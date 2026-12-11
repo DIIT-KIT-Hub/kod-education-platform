@@ -1,5 +1,5 @@
 import signingFilesImage from "@/features/help/images/en/signing-files.webp";
-import { Figure, Note, Ref, Steps, Ui } from "@/features/help/components/Manual";
+import { Code, Figure, Note, Ref, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "signing-wizard" (English).
@@ -28,9 +28,10 @@ export function Content() {
             <h2>Step 2. Parameters</h2>
             <Steps>
                 <li>
-                    In the list <Ui>Choose the format to sign the document in</Ui>, choose one of the formats of a qualified signature.
-                    Only the formats available for the selected files are shown (PAdES only for PDF; CAdES and ASIC-S only for a single
-                    file). The recommended <Ui>ASIC-E</Ui> with the <Ui>Recommended</Ui> badge is chosen at first.
+                    In the list <Ui>Choose the format to sign the document in</Ui>, choose one of the formats of a qualified signature. Only
+                    the formats available for the selected files are shown (PAdES only for PDF; CAdES and ASIC-S only for a single file).
+                    The recommended <Ui>ASIC-E</Ui> is chosen at first: the list marks it “(recommended)”, and the hint under the field says
+                    why — it is a unified format supported in most European countries, and it signs several files at once.
                 </li>
                 <li>
                     Choose the <Ui>Signature algorithm</Ui>: <Ui>DSTU 4145 with DSTU 7564</Ui> (at first) or{" "}
@@ -38,9 +39,10 @@ export function Content() {
                 </li>
                 <li>
                     Choose the <Ui>Signature type</Ui>: for CAdES and XAdES — <Ui>Signature and data in separate files (detached)</Ui> or{" "}
-                    <Ui>Signature and data in one file (enveloped)</Ui> (in XAdES only for a single XML file: the signature goes inside the
-                    document itself; for other files XAdES offers detached only); for ASIC-E and ASIC-S — the signature inside the
-                    container, <Ui>CAdES</Ui> or <Ui>XAdES</Ui>. PAdES has no type.
+                    <Ui>Signature and data in one file (enveloped)</Ui>; for ASIC-E and ASIC-S — the signature inside the container,{" "}
+                    <Ui>CAdES</Ui> or <Ui>XAdES</Ui>. PAdES has no type. In XAdES the enveloped type places the signature inside the XML
+                    document itself, so it signs exactly one XML file: for another file or several files an explanation appears under the
+                    field and <Ui>Next</Ui> is disabled — choose detached or another format.
                 </li>
                 <li>
                     Choose the <Ui>Signature format</Ui>. For CAdES, <Ui>CAdES-X Long – Long-term with full CA data for verification</Ui> is
@@ -49,8 +51,8 @@ export function Content() {
                 </li>
                 <li>
                     If you wish, tick <Ui>Keep a copy in the cabinet</Ui>. Without it neither the files nor the signature leave your device.
-                    If a copy cannot be kept (several files outside XAdES or ASiC-E, files too large or not enough space), the
-                    explanation <Ui>The copy will not be kept</Ui> appears below the box.
+                    If a copy cannot be kept (several files outside XAdES or ASiC-E, files too large or not enough space), the explanation{" "}
+                    <Ui>The copy will not be kept</Ui> appears below the box.
                 </li>
                 <li>
                     Click <Ui>Next</Ui>. What each option means — see “<Ref to="signing-formats">Signature formats and levels</Ref>”.
@@ -73,27 +75,40 @@ export function Content() {
                     immediately.
                 </li>
                 <li>
-                    The key owner card appears: full name, organization, position, individual tax number / EDRPOU code, provider,
-                    certificate number and validity period. Make sure this is your key. You can choose a different key with the{" "}
+                    The key owner card appears: the full name, <Ui>Organization</Ui>, <Ui>Position</Ui>, <Ui>Taxpayer ID</Ui>,{" "}
+                    <Ui>EDRPOU code</Ui>, <Ui>Provider</Ui>. Make sure this is your key. You can choose a different key with the{" "}
                     <Ui>Another key</Ui> button.
                 </li>
                 <li>
-                    Click <Ui>Sign</Ui>. The key is released from memory right after signing — before anything is sent to the server.
+                    Below the owner's data is the <Ui>Certificates</Ui> list: every certificate of the key with its purpose (for example{" "}
+                    <Ui>Digital signature (DSTU 4145)</Ui>, <Ui>Non-repudiation (DSTU 4145)</Ui>,{" "}
+                    <Ui>Key agreement protocols (DSTU 4145)</Ui>), the file name <Code>EU-&lt;serial number&gt;.cer</Code> and its validity.
+                    Click a certificate to download it: a certificate is public and holds nothing of the private key. The fold-out{" "}
+                    <Ui>What is a certificate?</Ui> under the list explains what it is.
                 </li>
                 <li>
-                    After successful signing, “File signed” appears with the format, signature format and time. Click <Ui>Download …</Ui> to
-                    save the result. If you did not keep a copy in the cabinet, the signed file exists only on this device — download it
-                    right away. To sign other files, click <Ui>Sign other files</Ui> — you'll need to read the key again.
+                    Click <Ui>Sign</Ui>. The key is released from memory right after signing — before anything is sent to the server. If you
+                    ticked <Ui>Keep a copy in the cabinet</Ui> and your taxpayer ID is not confirmed yet, the same key confirms it first
+                    (see “<Ref to="signing-how">How electronic signatures work in ODC</Ref>”).
+                </li>
+                <li>
+                    After successful signing, “File signed” appears with the format, signature format and time, and below it the details of
+                    every signature in the file and the verification report (see “<Ref to="signing-verify">Verifying a signature</Ref>”).
+                    Click <Ui>Download the signed file</Ui> to save the result. If you did not keep a copy in the cabinet, the signed file
+                    exists only on this device — download it right away. To sign other files, click <Ui>Sign other files</Ui> — you'll need
+                    to read the key again.
                 </li>
             </Steps>
             <h2>My signed files</h2>
             <p>
                 If you ticked <Ui>Keep a copy in the cabinet</Ui>, after signing the browser sends the signature and the signed files to the
                 server. The server verifies the signature just like a document's (whose certificate, whether it is valid, whether it signs
-                exactly these files) and keeps only a signature it verified as yours; otherwise no copy is kept and the result shows why.
-                Kept copies appear in the <Ui>My signed files</Ui> list below the tool marked <Ui>Verified by the server</Ui> with the
-                signer's name. With a detached signature the files themselves are kept beside it. Copies kept earlier without a check are
-                marked <Ui>Not verified by the server</Ui>. The space already used is shown above the list.
+                exactly these files) and keeps only a signature it verified as yours; otherwise no copy is kept and the result shows why. A
+                copy needs a taxpayer ID confirmed by a signature: if it could not be confirmed, the files are signed all the same and can
+                be downloaded, but no copy is kept in the cabinet. Kept copies appear in the <Ui>My signed files</Ui> list below the tool
+                marked <Ui>Verified by the server</Ui> with the signer's name. With a detached signature the files themselves are kept
+                beside it. Copies kept earlier without a check are marked <Ui>Not verified by the server</Ui>. The space already used is
+                shown above the list.
             </p>
             <p>
                 Limits: at most 60 MB of files per signature (by default), up to 50 files (several files only in ASiC-E) and 500 MB per

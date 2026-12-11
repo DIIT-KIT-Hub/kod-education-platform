@@ -3,9 +3,38 @@ import { msg } from "@lingui/core/macro";
 import { antiforgeryTokenNow } from "@/shared/api/client";
 
 /**
+ * The type of a certificate's public key: the national DSTU 4145, RSA or ECDSA.
+ */
+export type KeyType = "DSTU4145" | "RSA" | "ECDSA";
+
+/**
+ * What the key of a certificate is for (the library's EU_KEY_USAGE_ bits): a signature, non-repudiation, key agreement.
+ */
+export const keyUsage = { digitalSignature: 0x01, nonRepudiation: 0x02, keyAgreement: 0x10 } as const;
+
+/**
+ * A certificate of a key read in the browser, as the signing window lists it (and offers it for download).
+ */
+export interface KeyCertificate {
+    /** What the key is for: the {@link keyUsage} bits. */
+    readonly usage: number;
+    /** The type of the public key, or null when the library does not name it. */
+    readonly keyType: KeyType | null;
+    readonly serial: string;
+    /** The qualified trust service provider that issued it. */
+    readonly issuer: string;
+    readonly validFrom: string | null;
+    readonly validTo: string | null;
+    /** The certificate itself (DER). */
+    readonly data: Uint8Array<ArrayBuffer>;
+}
+
+/**
  * The owner of a key or of a verified signature, from the certificate.
  */
 export interface KeyOwner {
+    /** The country of the subject (ISO code, e.g. UA), when the certificate names it. */
+    readonly country?: string | null;
     readonly fullName: string;
     readonly commonName: string;
     readonly organization: string | null;
@@ -18,6 +47,8 @@ export interface KeyOwner {
     readonly serial: string;
     readonly validFrom: string | null;
     readonly validTo: string | null;
+    /** Every certificate of a key read in the browser (absent for the signer of a verified signature). */
+    readonly certificates?: readonly KeyCertificate[];
 }
 
 /**
@@ -63,10 +94,22 @@ export interface SignResult {
  */
 export interface VerifiedSignature {
     readonly signer: KeyOwner;
-    /** The signing time, the signature time-stamp or the time claimed by the document. */
+    /** The signature time-stamp, else the signing time, else the time claimed by the document. */
     readonly time: string | null;
     readonly isTimeStamp: boolean;
+    /** Whether the time is that of the signature's qualified time-stamp (else the signing-time attribute or a claim). */
+    readonly isSignatureTimeStamp?: boolean;
     readonly isClaimed: boolean;
+    /** The level the library read («XL-CSK», «T», «B-LT»…), when it told it. */
+    readonly level?: string | null;
+    /** The signer's key type (the signature algorithm). */
+    readonly keyType?: KeyType | null;
+    /** Whether the signer's certificate is qualified. */
+    readonly qualified?: boolean | null;
+    /** Whether the signer's key is on a qualified signature creation device. */
+    readonly qscd?: boolean | null;
+    /** Whether it is an electronic seal rather than a person's signature. */
+    readonly stamp?: boolean;
 }
 
 /**
@@ -75,6 +118,12 @@ export interface VerifiedSignature {
 export interface VerifyResult {
     readonly format: string;
     readonly container: string;
+    /** CAdES and XAdES: whether the data is in the signature file (enveloped) or beside it (detached). */
+    readonly packaging?: SignPackaging | null;
+    /** ASiC: the kind of signature inside. */
+    readonly kind?: "CAdES" | "XAdES" | null;
+    /** ASiC: simple (one file, ASiC-S) or extended (ASiC-E). */
+    readonly asic?: "S" | "E" | null;
     readonly signatures: readonly VerifiedSignature[];
     /** The signed data of an enveloped signature. */
     readonly content: { readonly name: string; readonly data: Uint8Array<ArrayBuffer> } | null;

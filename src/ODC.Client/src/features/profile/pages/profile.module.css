@@ -145,3 +145,13 @@
     align-items: flex-end;
     gap: var(--ds-space-3);
 }
+
+/* Taxpayer number ----------------------------------------------------------------------------------------------- */
+
+.taxNumber {
+    margin: 0;
+    font-size: var(--ds-fs-lg);
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+}

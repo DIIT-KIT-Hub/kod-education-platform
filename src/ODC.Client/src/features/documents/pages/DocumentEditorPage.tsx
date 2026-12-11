@@ -26,7 +26,7 @@ import type { DocumentEditModelDto, DocumentKind, SignatureProfileDto, UnitOptio
 import { documentKindNames, signingModeNames } from "@/shared/i18n/display";
 import { formatFileSize } from "@/shared/i18n/format";
 import type { SignFormat, SignLevel, SignPackaging } from "@/shared/signing/client";
-import { asLevel, breaksChain, effectivePackaging, isXmlFile, routeFormats } from "@/shared/signing/formats";
+import { asLevel, breaksChain, effectivePackaging, isXmlFile, packagingProblem, routeFormats } from "@/shared/signing/formats";
 import { SignatureChoice } from "@/shared/signing/SignatureChoice";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
@@ -160,13 +160,15 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
     });
 
     const pdf = file ? /\.pdf$/i.test(file.name) : (existing?.file.isPdf ?? false);
-    // XAdES puts the signature inside the document (enveloped) only for an XML file.
+    // XAdES puts the signature inside the document (enveloped) only for an XML file: another one is refused, not
+    // silently signed detached.
     const xml = file ? isXmlFile(file.name, file.type) : existing ? isXmlFile(existing.file.fileName, existing.file.contentType) : false;
     // A route an earlier version set to XAdES or ASiC-S keeps that format on offer.
     const offered = routeFormats(pdf, existing?.signature.format);
     const format: SignFormat = chosenFormat && offered.includes(chosenFormat) ? chosenFormat : pdf ? "PAdES" : "CAdES";
     const level: SignLevel = asLevel(format, chosenLevel);
-    const signature: SignatureProfileDto = { format, packaging: effectivePackaging(format, packaging, xml), level };
+    const signature: SignatureProfileDto = { format, packaging: effectivePackaging(format, packaging), level };
+    const packagingIssue = packagingProblem(format, signature.packaging, file || existing ? 1 : 0, xml);
     // Another format, packaging or (ASiC) signature inside cannot continue the signatures already made: the whole
     // chain is annulled. Another level of the same kind keeps them.
     const reformatted =
@@ -544,7 +546,7 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
                                 offered={offered}
                                 format={format}
                                 packaging={signature.packaging}
-                                xml={xml}
+                                packagingError={packagingIssue ? t(packagingIssue) : null}
                                 level={level}
                                 onFormatChange={setFormat}
                                 onPackagingChange={setPackaging}
@@ -565,7 +567,7 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
                                 block
                                 icon={Send}
                                 busy={submitting === "submit"}
-                                disabled={busy || signers.length === 0}
+                                disabled={busy || signers.length === 0 || packagingIssue !== null}
                                 onClick={handleSubmit((values) => save(values, true))}
                             >
                                 {existing ? t`Зберегти й надіслати на підпис` : t`Створити й надіслати на підпис`}
@@ -575,7 +577,7 @@ function DocumentForm({ existing, units }: DocumentFormProps) {
                                 block
                                 icon={Save}
                                 busy={submitting === "draft"}
-                                disabled={busy}
+                                disabled={busy || packagingIssue !== null}
                                 onClick={handleSubmit((values) => save(values, false))}
                             >
                                 {existing ? t`Зберегти зміни` : t`Зберегти чернетку`}

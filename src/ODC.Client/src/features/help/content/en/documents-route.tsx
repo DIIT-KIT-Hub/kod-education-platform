@@ -60,9 +60,12 @@ export function Content() {
             <p>
                 XAdES and ASIC-S are not offered for a new route: no next signature can be added to them, so the participants' signatures
                 are independent and do not come together in one file. A route set to XAdES or ASIC-S earlier keeps its format: every
-                participant signs the document separately, and the card keeps each one's signature file. Changing the format
-                or type of a document that already has signatures (for a container, CAdES to XAdES or back) annuls them (they stay on the
-                card), and every participant signs again; another signature format of the same type keeps the existing signatures.
+                participant signs the document separately, and the card keeps each one's signature file. XAdES with the type{" "}
+                <Ui>Signature and data in one file (enveloped)</Ui> places the signature inside the document itself, so it needs an XML
+                document: for another file an explanation appears under the <Ui>Signature type</Ui> field, and the document cannot be saved
+                until you choose another type or format. Changing the format or type of a document that already has signatures (for a
+                container, CAdES to XAdES or back) annuls them (they stay on the card), and every participant signs again; another signature
+                format of the same type keeps the existing signatures.
             </p>
         </>
     );

@@ -88,6 +88,8 @@ export function Content() {
                             The taxpayer ID: 10 digits with a valid check digit (as on the employee card). Without it the person cannot
                             sign. An empty cell keeps the number the account already has; exports leave this column empty. One taxpayer ID
                             is one person: the same number in rows of two addresses or on another person's account is an error of the row.
+                            Before their first signature the person confirms their taxpayer ID with their own key; a changed number is
+                            confirmed again.
                         </td>
                     </tr>
                 </tbody>

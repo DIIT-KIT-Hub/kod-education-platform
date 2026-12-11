@@ -9,8 +9,8 @@ export function Content() {
         <>
             <p>
                 The cabinet offers every format, type, level and algorithm of a qualified electronic signature. First choose the format (
-                <Ui>Choose the format to sign the document in</Ui>), then the <Ui>Signature algorithm</Ui>, the <Ui>Signature type</Ui>{" "}
-                and the <Ui>Signature format</Ui>.
+                <Ui>Choose the format to sign the document in</Ui>), then the <Ui>Signature algorithm</Ui>, the <Ui>Signature type</Ui> and
+                the <Ui>Signature format</Ui>.
             </p>
             <h2>Format</h2>
             <Table>
@@ -30,8 +30,8 @@ export function Content() {
                             <Code>*.xml</Code>
                         </td>
                         <td>
-                            An XML signature; several files can be signed at once. Needed when the recipient requires XML. It is not
-                            offered for a new document route: XAdES signatures are not gathered in one file.
+                            An XML signature; several files can be signed at once. Needed when the recipient requires XML. It is not offered
+                            for a new document route: XAdES signatures are not gathered in one file.
                         </td>
                     </tr>
                     <tr>
@@ -60,8 +60,8 @@ export function Content() {
                             <Code>*.asice</Code>
                         </td>
                         <td>
-                            A container (archive) with one or several files and the signature. The recommended format (the{" "}
-                            <Ui>Recommended</Ui> badge): the file signing wizard chooses it first. In a document's route every next
+                            A container (archive) with one or several files and the signature. The recommended format (marked
+                            “(recommended)” in the list): the file signing wizard chooses it first. In a document's route every next
                             signature is added to the same container.
                         </td>
                     </tr>
@@ -90,8 +90,8 @@ export function Content() {
                 <li>
                     For CAdES and XAdES: <Ui>Signature and data in separate files (detached)</Ui> — the signature file sits next to the
                     original — or <Ui>Signature and data in one file (enveloped)</Ui> — one file holds both the document and the signature.
-                    In XAdES the second type is available for a single XML file only: the signature goes inside the document itself; XAdES
-                    signs any other file detached.
+                    In XAdES the second type places the signature inside the XML document itself, so it suits a single XML file only: for
+                    another file or several files an explanation appears under the field, and you cannot go on until you choose detached.
                 </li>
                 <li>
                     For ASIC-E and ASIC-S — which signature the container holds: <Ui>CAdES</Ui> or <Ui>XAdES</Ui>. The list of signature

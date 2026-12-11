@@ -1565,6 +1565,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/signing/tax-number/challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TaxNumberChallengeDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/signing/tax-number/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfirmTaxNumberRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/signing/files/limits": {
         parameters: {
             query?: never;
@@ -1795,6 +1867,43 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/api/v1/profile/tax-number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateProfileTaxNumberRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/profile/sign-out-everywhere": {
@@ -6893,6 +7002,19 @@ export interface components {
              *                 scope covers the whole account (a system administrator always); the others ask their administrator or HR.
              */
             canEditPersonalData: boolean;
+            /** @description The person's own taxpayer number (РНОКПП), when entered: nobody signs without it. */
+            taxNumber: null | string;
+            /**
+             * @description Whether the number is bound to this account by a signature of the cabinet's
+             *     challenge (the signing window confirms it before the first signature).
+             */
+            taxNumberConfirmed: boolean;
+            /**
+             * @description Whether the person may enter or change their own number in the profile
+             *     (`PUT /api/v1/profile/tax-number`): a platform administrator; everyone else asks an administrator, who enters it
+             *     in the employee's card.
+             */
+            canEditTaxNumber: boolean;
         };
         /**
          * @description Body of `PATCH /api/v1/profile`. The name and the e-mail are optional: only users who administer their whole
@@ -7131,6 +7253,41 @@ export interface components {
             packaging?: components["schemas"]["SignaturePackaging"];
             /** @description Gets or sets the signature level (e.g. `B-LT`). */
             level?: null | string;
+        };
+        /**
+         * @description The answer of `POST /api/v1/signing/tax-number/challenge`: the account's taxpayer number is bound already, or the
+         *     challenge to sign.
+         */
+        TaxNumberChallengeDto: {
+            /** @description Whether the account's number is confirmed already (then the rest is empty). */
+            confirmed: boolean;
+            /** @description The opaque token to send back with the signature (`POST /api/v1/signing/tax-number/confirmation`). */
+            challenge: null | string;
+            /**
+             * @description The exact bytes to sign, in base64: a Ukrainian statement in UTF-8 naming the number, the account, a one-time code and
+             *     the moment. Sign them as an enveloped CAdES signature (the bytes inside the `.p7s` file).
+             */
+            data: null | string;
+            /**
+             * Format: date-time
+             * @description Until when the challenge may be answered.
+             */
+            expiresAt: null | string;
+        };
+        /** @description Body of `POST /api/v1/signing/tax-number/confirmation`: the challenge and its signature. */
+        ConfirmTaxNumberRequestDto: {
+            /** @description The token of `POST /api/v1/signing/tax-number/challenge`. */
+            challenge: string;
+            /**
+             * @description The base64 of an enveloped CAdES signature file (`.p7s`, any CAdES level) whose content is exactly the bytes of
+             *     the challenge's `data`.
+             */
+            signature: string;
+        };
+        /** @description Body of `PUT /api/v1/profile/tax-number`. */
+        UpdateProfileTaxNumberRequestDto: {
+            /** @description The person's own taxpayer number (РНОКПП, ten digits); empty removes it. */
+            taxNumber?: null | string;
         };
         /** @description The limits of keeping a copy of a signature made with the file signing tool. */
         SignedFileLimitsDto: {

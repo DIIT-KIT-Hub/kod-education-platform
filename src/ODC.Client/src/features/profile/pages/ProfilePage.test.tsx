@@ -41,6 +41,9 @@ function makeProfile(overrides: Partial<Schemas["ProfileDto"]> = {}): Schemas["P
         language: "uk",
         photoId: null,
         canEditPersonalData: false,
+        taxNumber: null,
+        taxNumberConfirmed: false,
+        canEditTaxNumber: false,
         ...overrides,
     };
 }
@@ -209,5 +212,83 @@ describe("ProfilePage", () => {
         renderPage(<ProfilePage />, { path: "/profile" });
 
         expect(await screen.findByText("Сервер недоступний.")).toBeInTheDocument();
+    });
+    describe("РНОКПП", () => {
+        it("shows an employee their number and who enters it, with no field to change it", async () => {
+            renderProfile(makeProfile({ taxNumber: "1234567899", taxNumberConfirmed: true }));
+
+            expect(await screen.findByRole("heading", { name: "РНОКПП" })).toBeInTheDocument();
+            expect(screen.getByText("1234567899")).toBeInTheDocument();
+            expect(screen.getByText("Підтверджено підписом")).toBeInTheDocument();
+            expect(screen.getByText(/РНОКПП вносить адміністратор кабінету у Вашу картку працівника\./)).toBeInTheDocument();
+            expect(screen.queryByRole("textbox", { name: "РНОКПП" })).not.toBeInTheDocument();
+        });
+
+        it("says when the number is missing or not yet confirmed", async () => {
+            renderProfile(makeProfile({ taxNumber: null }));
+
+            expect(await screen.findByText("Не вказано")).toBeInTheDocument();
+            expect(screen.queryByText("Ще не підтверджено")).not.toBeInTheDocument();
+            expect(screen.getByText(/Під час першого підпису вікно підписання підтвердить його саме/)).toBeInTheDocument();
+        });
+
+        it("lets a platform administrator enter their own number and reads the profile again", async () => {
+            const calls = mockApi("put", "/api/v1/profile/tax-number", 204);
+            const page = renderProfile(makeProfile({ canEditTaxNumber: true }));
+
+            const field = await screen.findByRole("textbox", { name: "РНОКПП" });
+            expect(screen.getByText(/Ви адміністратор усіх організацій, тож вносите свій РНОКПП самі\./)).toBeInTheDocument();
+            await page.user.type(field, "1234567899");
+            mockApi("get", "/api/v1/profile", makeProfile({ canEditTaxNumber: true, taxNumber: "1234567899" }));
+            await page.user.click(screen.getAllByRole("button", { name: "Зберегти" }).at(-1) as HTMLElement);
+
+            expect(await screen.findByText("РНОКПП збережено.")).toBeInTheDocument();
+            expect(calls[0]?.body).toEqual({ taxNumber: "1234567899" });
+            expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBeTruthy();
+            expect(await screen.findByText("Ще не підтверджено")).toBeInTheDocument();
+        });
+
+        it("checks the length and the check digit before sending", async () => {
+            const calls = mockApi("put", "/api/v1/profile/tax-number", 204);
+            const page = renderProfile(makeProfile({ canEditTaxNumber: true }));
+            const field = await screen.findByRole("textbox", { name: "РНОКПП" });
+            const save = screen.getAllByRole("button", { name: "Зберегти" }).at(-1) as HTMLElement;
+
+            await page.user.type(field, "12345");
+            await page.user.click(save);
+            expect(await screen.findByText("РНОКПП має складатися з 10 цифр.")).toBeInTheDocument();
+
+            await page.user.clear(field);
+            await page.user.type(field, "1234567890");
+            await page.user.click(save);
+            expect(await screen.findByText("Неправильний РНОКПП: контрольна цифра не збігається.")).toBeInTheDocument();
+            expect(calls).toHaveLength(0);
+        });
+
+        it("removes the number when the field is emptied", async () => {
+            const calls = mockApi("put", "/api/v1/profile/tax-number", 204);
+            const page = renderProfile(makeProfile({ canEditTaxNumber: true, taxNumber: "1234567899", taxNumberConfirmed: true }));
+
+            await page.user.clear(await screen.findByRole("textbox", { name: "РНОКПП" }));
+            await page.user.click(screen.getAllByRole("button", { name: "Зберегти" }).at(-1) as HTMLElement);
+
+            await waitFor(() => expect(calls).toHaveLength(1));
+            expect(calls[0]?.body).toEqual({ taxNumber: null });
+        });
+
+        it("shows under the field that another account holds the number", async () => {
+            mockApi(
+                "put",
+                "/api/v1/profile/tax-number",
+                problem(409, "tax_number_taken", "Цей РНОКПП уже вказано в іншому обліковому записі."),
+            );
+            const page = renderProfile(makeProfile({ canEditTaxNumber: true }));
+
+            await page.user.type(await screen.findByRole("textbox", { name: "РНОКПП" }), "1234567899");
+            await page.user.click(screen.getAllByRole("button", { name: "Зберегти" }).at(-1) as HTMLElement);
+
+            expect(await screen.findByText("Цей РНОКПП уже вказано в іншому обліковому записі.")).toBeInTheDocument();
+            expect(screen.getByRole("textbox", { name: "РНОКПП" })).toHaveAttribute("aria-invalid", "true");
+        });
     });
 });

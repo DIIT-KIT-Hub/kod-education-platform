@@ -21,7 +21,9 @@ export function Content() {
                 <li>
                     <strong>The “Document” step.</strong> The browser downloads the file and compares its SHA-256 fingerprint with the
                     registered one. If everything is fine — “Integrity confirmed”. If the fingerprint doesn't match — “The file checksum
-                    doesn't match the registered one. Signing is not allowed.” (contact your administrator). Click <Ui>Next</Ui>.
+                    doesn't match the registered one. Signing is not allowed.” (contact your administrator). If your account has no taxpayer
+                    ID, a message says so here, and you cannot sign until the number is entered (see “
+                    <Ref to="signing-how">How electronic signatures work in ODC</Ref>”). Click <Ui>Next</Ui>.
                 </li>
                 <li>
                     You don't choose the format, the signature type and the signature format: the author set them on the route (see “
@@ -31,10 +33,18 @@ export function Content() {
                 </li>
                 <li>
                     <strong>The “Key and signature” step.</strong> Select the key file, enter the password, click <Ui>Read key</Ui>, check
-                    the owner's details and click <Ui>Sign</Ui>. More about keys — “<Ref to="signing-keys">Keys and providers</Ref>”.
+                    the owner's details (the key card with its certificates is described in “
+                    <Ref to="signing-wizard">Signing files: the step-by-step wizard</Ref>”) and click <Ui>Sign</Ui>. More about keys — “
+                    <Ref to="signing-keys">Keys and providers</Ref>”.
                 </li>
                 <li>
-                    “Document signed” appears — “Signature saved. The page will refresh automatically.” The signature appears in the
+                    If you sign for the first time (or your taxpayer ID was changed), the same key first confirms your taxpayer ID: the
+                    window signs a short statement of the cabinet, and the server checks that the certificate carries exactly your number.
+                    You need not do anything separately.
+                </li>
+                <li>
+                    “Document signed” appears — “The signature has been saved.”, and below it the details of your signature and the
+                    verification report button (see “<Ref to="signing-verify">Verifying a signature</Ref>”). The signature appears in the
                     “Signatures” card, and your step in the route becomes “Signed”.
                 </li>
             </Steps>
@@ -45,9 +55,9 @@ export function Content() {
             <p>
                 <strong>All signatures in one file.</strong> Each next signer adds their signature to the file the previous signers signed:
                 CAdES gives one <Code>.p7s</Code> with every signature, PAdES one PDF with every signature, ASiC-E one container. The
-                “Document” step shows how many signatures the file already has. XAdES and ASiC-S cannot do this, so they are not offered
-                for a new route; in documents that were set to them earlier, every participant signs the document itself in a signature
-                file of their own.
+                “Document” step shows how many signatures the file already has. XAdES and ASiC-S cannot do this, so they are not offered for
+                a new route; in documents that were set to them earlier, every participant signs the document itself in a signature file of
+                their own.
             </p>
             <p>
                 <strong>Taking turns in a parallel route.</strong> While one signer is signing the document (up to 10 minutes), the others

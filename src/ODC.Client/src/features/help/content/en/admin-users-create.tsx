@@ -17,10 +17,13 @@ export function Content() {
                     <Ui>Taxpayer ID</Ui>, <Ui>Email (login)</Ui> (required, unique).
                 </li>
                 <li>
-                    The <Ui>Taxpayer ID</Ui> (RNOKPP, 10 digits; the cabinet checks the last one, the check digit) is needed by everyone
-                    who signs: the server accepts a person's signature only with a key whose certificate carries the same number, so a
-                    namesake with another key cannot sign for them. Without it the person cannot sign documents, and the card shows the
-                    mark <Ui>No taxpayer ID</Ui>. One taxpayer ID can be on one account only.
+                    The <Ui>Taxpayer ID</Ui> (RNOKPP, 10 digits; the cabinet checks the last one, the check digit) is needed by everyone who
+                    signs: the server accepts a person's signature only with a key whose certificate carries the same number, so a namesake
+                    with another key cannot sign for them. Without it the person cannot sign documents, and the card shows the mark{" "}
+                    <Ui>No taxpayer ID</Ui>. One taxpayer ID, one account: the number is finally bound to the person when, before their
+                    first signature, they confirm it with their own key (the signing window does it by itself, see “
+                    <Ref to="signing-how">How electronic signatures work in ODC</Ref>”). If the number is changed, the person has to confirm
+                    it again.
                 </li>
                 <li>
                     Add at least one position (see “<Ref to="admin-users-edit">Personal details and positions</Ref>”) — without a position

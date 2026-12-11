@@ -1,4 +1,4 @@
-import { Table } from "@/features/help/components/Manual";
+import { Ref, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "signing-problems" (English).
@@ -61,6 +61,16 @@ export function Content() {
                         <td>Reduce the file size (for example, compress the PDF) or split it into parts.</td>
                     </tr>
                     <tr>
+                        <td>
+                            The XAdES type “Signature and data in one file (enveloped)” places the signature inside the XML document itself:
+                            … / Several files in XAdES are signed only with the type “Signature and data in separate files (detached)”.
+                        </td>
+                        <td>
+                            Under the <Ui>Signature type</Ui> field: the enveloped type of XAdES suits a single XML file only. Choose{" "}
+                            <Ui>Signature and data in separate files (detached)</Ui> or another format (for example the recommended ASIC-E).
+                        </td>
+                    </tr>
+                    <tr>
                         <td>Couldn't load the signing module: the cabinet may have been updated. Reload the page.</td>
                         <td>The page was opened before the cabinet was updated. Reload it (F5) and start signing again.</td>
                     </tr>
@@ -81,7 +91,38 @@ export function Content() {
                         <td>
                             The server ties a signature to you only by the taxpayer ID, so without one on your employee card you cannot sign
                             (the signing window says so before you choose a key). Ask the administrator of the cabinet to enter your
-                            taxpayer ID.
+                            taxpayer ID. A system administrator who manages every organization enters their own taxpayer ID themself, in the{" "}
+                            <Ui>Taxpayer ID</Ui> card of the profile.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Confirm your taxpayer ID with a signature before you sign for the first time: …</td>
+                        <td>
+                            Your taxpayer ID is not tied to your account yet (or it was changed). Click <Ui>Sign</Ui> again: the signing
+                            window first confirms the number with your key (see “
+                            <Ref to="signing-how">How electronic signatures work in ODC</Ref>”). Sign with your own key, whose certificate
+                            carries the same taxpayer ID as your card.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Your taxpayer ID has already been confirmed by a signature in another account of the cabinet: …</td>
+                        <td>
+                            The number is already bound to another account — one person signs from one account only. If you have another
+                            account in the cabinet, sign from it; otherwise contact the administrator of all organizations.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>The taxpayer ID confirmation request is invalid or has expired. Confirm your taxpayer ID again.</td>
+                        <td>
+                            A confirmation request is valid for a few minutes and was not signed in time (or the number on the card was
+                            changed). Click <Ui>Sign</Ui> again — the cabinet issues a new request.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>This taxpayer ID is already on another person's account: …</td>
+                        <td>
+                            When saving a taxpayer ID in the profile or on an employee card: another account already has this number. Check
+                            the digits; if the number is right, contact the administrator of all organizations.
                         </td>
                     </tr>
                     <tr>

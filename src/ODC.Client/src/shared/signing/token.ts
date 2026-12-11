@@ -2,7 +2,9 @@ import { i18n, type MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import {
     SigningError,
+    type KeyCertificate,
     type KeyOwner,
+    type KeyType,
     type SignAlgorithm,
     type SignFile,
     type SignFormat,
@@ -147,7 +149,13 @@ interface EndUserCertificate {
         readonly certHashType?: number;
         readonly certBeginTime?: Date | string | number | null;
         readonly certEndTime?: Date | string | number | null;
+        readonly serial?: string;
+        readonly issuerCN?: string;
+        readonly issuer?: string;
+        readonly subjCountry?: string;
     };
+    /** The certificate (DER), when the library hands it over. */
+    readonly data?: Uint8Array | null;
 }
 
 /** A named file of the library: the input and the result of ASiC and XAdES. */
@@ -452,6 +460,47 @@ function isoTime(value: Date | string | number | null | undefined): string | nul
 }
 
 /**
+ * The name of a certificate's public key type.
+ * @param type The library's key type.
+ * @returns The name, or null for an unknown one.
+ */
+function keyTypeOf(type: number): KeyType | null {
+    switch (type) {
+        case constants.keyType.dstu4145:
+            return "DSTU4145";
+        case constants.keyType.rsa:
+            return "RSA";
+        case constants.keyType.ecdsa:
+            return "ECDSA";
+        default:
+            return null;
+    }
+}
+
+/**
+ * Describes a certificate of the key as the signing window lists it (the file key's worker does the same).
+ * @param certificate The library's certificate.
+ * @returns The certificate.
+ */
+function describeCertificate(certificate: EndUserCertificate): KeyCertificate {
+    const info = certificate.infoEx;
+    const data = new Uint8Array(certificate.data?.byteLength ?? 0);
+    if (certificate.data) {
+        data.set(certificate.data);
+    }
+
+    return {
+        usage: Number(info.keyUsageType) || 0,
+        keyType: keyTypeOf(info.publicKeyType),
+        serial: info.serial ?? "",
+        issuer: info.issuerCN || info.issuer || "",
+        validFrom: isoTime(info.certBeginTime),
+        validTo: isoTime(info.certEndTime),
+        data,
+    };
+}
+
+/**
  * The signing certificate of a key and its algorithm: a DSTU 4145 certificate first, then RSA, then ECDSA, as the
  * signing worker picks it for a file key.
  * @param certificates The key's certificates.
@@ -539,7 +588,8 @@ export class TokenSigningClient {
         }
 
         const owner = await within(endUser.ReadPrivateKey({ ...media, password: pin }), timeouts.key);
-        const chosen = signingCertificate(await within(endUser.GetOwnCertificates(), timeouts.key));
+        const own = await within(endUser.GetOwnCertificates(), timeouts.key);
+        const chosen = signingCertificate(own);
         if (!chosen) {
             await this.resetKey();
             throw toSigningError({ code: CERT_NOT_FOUND });
@@ -548,6 +598,7 @@ export class TokenSigningClient {
         this.algorithm = chosen.algorithm;
         const info = chosen.certificate.infoEx;
         return {
+            country: info.subjCountry || null,
             fullName: owner.subjFullName || owner.subjCN || "",
             commonName: owner.subjCN || "",
             organization: owner.subjOrg || null,
@@ -558,6 +609,7 @@ export class TokenSigningClient {
             serial: owner.serial || "",
             validFrom: isoTime(info.certBeginTime),
             validTo: isoTime(info.certEndTime),
+            certificates: own.map(describeCertificate),
         };
     }
 

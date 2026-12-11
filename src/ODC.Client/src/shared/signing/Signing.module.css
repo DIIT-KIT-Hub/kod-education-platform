@@ -17,6 +17,82 @@
     animation: var(--ds-anim-scale-in);
 }
 
+/* The certificates of a key read in the browser, inside the owner's card (an inverse surface). */
+.certificates {
+    display: grid;
+    gap: var(--ds-space-2);
+    padding-top: var(--ds-space-3);
+    border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.certificatesTitle {
+    font-size: var(--ds-fs-sm);
+    font-weight: 650;
+    opacity: 0.8;
+}
+
+.certificateList {
+    display: grid;
+    gap: var(--ds-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* A certificate to download: the ink of an inverse surface is the page's own colour. */
+.certificate {
+    composes: ink from "../styles/ink.module.css";
+    --_ink: var(--ds-color-on-inverse);
+    --_ink-fg: var(--ds-color-inverse);
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-3);
+    width: 100%;
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    border-radius: var(--ds-radius-md);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.certificate:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+.certificateIcon {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.certificateText {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    gap: var(--ds-space-1);
+}
+
+.certificateUsage {
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.certificateFile {
+    font-size: var(--ds-fs-sm);
+    opacity: 0.8;
+    overflow-wrap: anywhere;
+}
+
+.certificateHelp {
+    margin: 0;
+    font-size: var(--ds-fs-sm);
+    line-height: 1.5;
+}
+
 .details {
     display: grid;
     gap: var(--ds-space-3);
@@ -182,18 +258,47 @@
     white-space: nowrap;
 }
 
-/* A format of the choice: its description and, on the recommended one, a badge after it. */
-.formatLabel {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--ds-space-2) var(--ds-space-3);
+/* What the verification of a signed file tells, signer by signer, and its protocol to download (as Дія shows them). */
+.report {
+    display: grid;
+    gap: var(--ds-space-3);
+    width: min(100%, 40rem);
+    text-align: start;
 }
 
-/* The badge follows the card's ink, so it stays readable on the chosen (filled) card and under the hover. */
-.formatLabel .recommended {
-    position: relative;
-    background: transparent;
-    border-color: currentColor;
+.reportSigner {
+    padding: var(--ds-space-4) var(--ds-space-5);
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface);
+}
+
+.reportWarning {
+    color: var(--ds-color-danger);
+    font-weight: 650;
+}
+
+.reportProtocol {
+    composes: ink from "../styles/ink.module.css";
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-3);
+    width: 100%;
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border: 1px solid var(--ds-color-border-strong);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
     color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.reportProtocol:focus-visible {
+    outline: 2px solid var(--ds-color-focus, currentColor);
+    outline-offset: 2px;
+}
+
+.reportProtocol:disabled {
+    cursor: progress;
 }

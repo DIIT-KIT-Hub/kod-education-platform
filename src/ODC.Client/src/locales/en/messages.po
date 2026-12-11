@@ -45,6 +45,11 @@ msgstr "[deleted]"
 msgid "{0, plural, one {# файл} few {# файли} many {# файлів} other {# файлу}}"
 msgstr "{0, plural, one {# file} other {# files}}"
 
+#. placeholder {0}: t(info.label)
+#: src/shared/signing/SignatureChoice.tsx
+msgid "{0} (рекомендовано)"
+msgstr "{0} (recommended)"
+
 #. placeholder {0}: quoted[0]
 #. placeholder {1}: quoted[1]
 #: src/features/help/components/Manual.tsx
@@ -433,6 +438,7 @@ msgid "актуальна"
 msgstr "up to date"
 
 #: src/shared/signing/SignatureChoice.tsx
+#: src/shared/signing/signatureRows.ts
 #: src/shared/signing/SigningWizard.tsx
 msgid "Алгоритм підпису"
 msgstr "Signature algorithm"
@@ -493,6 +499,14 @@ msgstr "The organization's database has not been updated to the current schema, 
 #: src/features/admin/pages/AdminPage.tsx
 msgid "Бази організацій: стан, призупинення, видалення, паролі."
 msgstr "Organizations' databases: state, suspension, deletion, passwords."
+
+#: src/shared/signing/signatureRows.ts
+msgid "Базовий ({name})"
+msgstr "Basic ({name})"
+
+#: src/shared/signing/signatureRows.ts
+msgid "Базовий (CAdES-BES)"
+msgstr "Basic (CAdES-BES)"
 
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Базу оновлено"
@@ -691,6 +705,10 @@ msgstr "Take it"
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Ви"
 msgstr "You"
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Ви адміністратор усіх організацій, тож вносите свій РНОКПП самі."
+msgstr "You administer every organization, so you enter your own taxpayer number yourself."
 
 #: src/app/layout/OrganizationSwitcher.tsx
 msgid "Ви тут працюєте"
@@ -1061,6 +1079,10 @@ msgstr "Reply"
 msgid "Відскануйте QR-код або введіть ключ нижче."
 msgstr "Scan the QR code or enter the key below."
 
+#: src/shared/signing/signatureRows.ts
+msgid "Відсутній"
+msgstr "None"
+
 #: src/shared/i18n/display.ts
 msgid "Відхилено"
 msgstr "Rejected"
@@ -1304,6 +1326,10 @@ msgstr "Group chats and members"
 msgid "Далі"
 msgstr "Next"
 
+#: src/shared/signing/signatureRows.ts
+msgid "Дата та час"
+msgstr "Date and time"
+
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Двофакторна автентифікація"
 msgstr "Two-factor authentication"
@@ -1347,10 +1373,6 @@ msgstr "Valid until"
 #: src/shared/signing/token.ts
 msgid "Дію скасовано."
 msgstr "The action was cancelled."
-
-#: src/shared/signing/SignatureChoice.tsx
-msgid "Для XAdES підпис в одному файлі з даними (enveloped) доступний лише для одного файлу XML: підпис вкладається в сам документ."
-msgstr "For XAdES, the signature in one file with the data (enveloped) is available for a single XML file only: the signature goes inside the document itself."
 
 #: src/features/help/components/Manual.tsx
 msgid "Для всіх користувачів"
@@ -1693,6 +1715,10 @@ msgstr "Available to you"
 msgid "Дочекайтеся, поки завантажаться фото."
 msgstr "Wait until the photos are uploaded."
 
+#: src/shared/signing/certificates.ts
+msgid "ДСТУ 4145"
+msgstr "DSTU 4145"
+
 #: src/shared/signing/formats.ts
 msgid "ДСТУ 4145 з ГОСТ 34.311"
 msgstr "DSTU 4145 with GOST 34.311"
@@ -1723,6 +1749,10 @@ msgstr "User export"
 msgid "Експорт користувачів розпочато. Файл завантажиться, щойно буде готовий."
 msgstr "User export started. The file will download as soon as it is ready."
 
+#: src/shared/signing/signatureRows.ts
+msgid "Електронна печатка"
+msgstr "Electronic seal"
+
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/auth/pages/LoginPage.tsx
 #: src/features/tickets/pages/TicketPage.tsx
@@ -1741,6 +1771,10 @@ msgstr "Electronic document management for any organization: structure, approval
 #: src/shared/i18n/display.ts
 msgid "Електронний підпис"
 msgstr "Electronic signature"
+
+#: src/shared/signing/certificates.ts
+msgid "ЕЦП"
+msgstr "Digital signature"
 
 #: src/features/help/components/RoleReference.tsx
 msgid "Є"
@@ -1789,6 +1823,34 @@ msgstr "with the data (enveloped)"
 #: src/features/admin/pages/AuditPage.tsx
 msgid "З дати"
 msgstr "From date"
+
+#: src/shared/signing/signatureRows.ts
+msgid "З повними даними для архівного зберігання ({name})"
+msgstr "With full data for archiving ({name})"
+
+#: src/shared/signing/signatureRows.ts
+msgid "З повними даними для перевірки ({name})"
+msgstr "With full validation data ({name})"
+
+#: src/shared/signing/signatureRows.ts
+msgid "З повними даними для перевірки (CAdES-X Long)"
+msgstr "With full validation data (CAdES-X Long)"
+
+#: src/shared/signing/signatureRows.ts
+msgid "З повними даними ЦСК для перевірки (CAdES-X Long)"
+msgstr "With the CA's full validation data (CAdES-X Long)"
+
+#: src/shared/signing/signatureRows.ts
+msgid "З позначкою часу від ЕП ({name})"
+msgstr "With a signature time-stamp ({name})"
+
+#: src/shared/signing/signatureRows.ts
+msgid "З позначкою часу від ЕП (CAdES-T)"
+msgstr "With a signature time-stamp (CAdES-T)"
+
+#: src/shared/signing/signatureRows.ts
+msgid "З посиланнями на повні дані для перевірки (CAdES-C)"
+msgstr "With references to the full validation data (CAdES-C)"
 
 #: src/features/help/pages/HelpHomePage.tsx
 msgid "З чого почати"
@@ -1865,6 +1927,14 @@ msgstr "Download {fileName}"
 #: src/shared/signing/SigningWizard.tsx
 msgid "Завантажити підписаний файл"
 msgstr "Download the signed file"
+
+#: src/shared/signing/SignatureReport.tsx
+msgid "Завантажити протокол {fileName}"
+msgstr "Download the report {fileName}"
+
+#: src/shared/signing/KeyPanel.tsx
+msgid "Завантажити сертифікат {fileName}: {usage}"
+msgstr "Download the certificate {fileName}: {usage}"
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Завантажте його зараз, щоб не втратити."
@@ -2456,6 +2526,10 @@ msgstr "Categories"
 msgid "Категорія"
 msgstr "Category"
 
+#: src/shared/signing/signatureRows.ts
+msgid "Кваліфікований"
+msgstr "Qualified"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Кваліфікований електронний підпис будь-яких файлів у браузері та перевірка підписів."
@@ -2514,6 +2588,10 @@ msgctxt "help"
 msgid "Кілька організацій в одному кабінеті"
 msgstr "Several organizations in one cabinet"
 
+#: src/shared/signing/formats.ts
+msgid "Кілька файлів у форматі XAdES підписуються лише з типом «Підпис та дані в окремих файлах (detached)»."
+msgstr "Several files in XAdES are signed only with the type “Signature and data in separate files (detached)”."
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Ключ зчитується лише у Вашому браузері; пароль не передається на сервер."
 msgstr "The key is read only in your browser; the password is not sent to the server."
@@ -2563,9 +2641,22 @@ msgstr "Code"
 #: src/app/layout/AppShell.tsx
 #: src/features/auth/components/AuthLayout.tsx
 #: src/features/help/components/HelpLayout.tsx
+#: src/shared/signing/signatureRows.ts
 #: src/shared/ui/DocumentTitle.tsx
 msgid "КОД"
 msgstr "ODC"
+
+#: src/shared/signing/signatureRows.ts
+msgid "КОД — кабінет організаційних документів"
+msgstr "ODC — Organizational Documents Cabinet"
+
+#: src/shared/signing/signatureRows.ts
+msgid "КОД · перевірено бібліотекою ІІТ у браузері"
+msgstr "ODC · verified by the IIT library in the browser"
+
+#: src/shared/signing/signatureRows.ts
+msgid "Код ЄДРПОУ"
+msgstr "EDRPOU code"
 
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/auth/pages/TwoFactorPage.tsx
@@ -2741,6 +2832,10 @@ msgstr "A short summary or a comment for the signers."
 msgctxt "help"
 msgid "Короткий огляд: що чекає на Вашу дію, ключові показники та свіжі новини."
 msgstr "A quick overview: what awaits your action, key indicators and the latest news."
+
+#: src/shared/signing/signatureRows.ts
+msgid "Країна"
+msgstr "Country"
 
 #: src/shared/i18n/display.ts
 msgid "Критичний"
@@ -3101,6 +3196,14 @@ msgstr "Name of the signed file"
 msgid "Назва посади"
 msgstr "Position title"
 
+#: src/shared/signing/signatureRows.ts
+msgid "Назва файлу без підпису"
+msgstr "Name of the file without the signature"
+
+#: src/shared/signing/signatureRows.ts
+msgid "Назва файлу з підписом"
+msgstr "Name of the file with the signature"
+
 #: src/features/chats/components/MembersDialog.tsx
 #: src/features/chats/components/NewChatDialog.tsx
 msgid "Назва чату"
@@ -3322,6 +3425,10 @@ msgstr "Could not save the message."
 msgid "Не вдалося зберегти публікацію. Спробуйте ще раз."
 msgstr "Could not save the post. Try again."
 
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Не вдалося зберегти РНОКПП. Спробуйте ще раз."
+msgstr "Could not save the taxpayer number. Try again."
+
 #: src/features/admin/pages/RoleEditorPage.tsx
 msgid "Не вдалося зберегти роль. Спробуйте ще раз."
 msgstr "Could not save the role. Try again."
@@ -3411,6 +3518,10 @@ msgstr "Couldn't check the certificate status (OCSP). Try again later."
 msgid "Не вдалося переслати повідомлення."
 msgstr "Could not forward the message."
 
+#: src/shared/signing/SigningWizard.tsx
+msgid "Не вдалося підтвердити РНОКПП підписом."
+msgstr "Could not confirm the taxpayer number by a signature."
+
 #: src/features/chats/components/NewChatDialog.tsx
 msgid "Не вдалося почати чат."
 msgstr "Could not start the chat."
@@ -3439,9 +3550,21 @@ msgstr "Could not copy"
 msgid "Не вдалося створити організацію"
 msgstr "The organization could not be created"
 
+#: src/shared/signing/SignatureReport.tsx
+msgid "Не вдалося створити протокол."
+msgstr "Could not create the report."
+
+#: src/shared/signing/signatureRows.ts
+msgid "Не визначено"
+msgstr "Not determined"
+
 #: src/features/auth/pages/LoginPage.tsx
 msgid "Не використовуйте на спільних комп'ютерах."
 msgstr "Don't use this on shared computers."
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Не вказано"
+msgstr "Not entered"
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не всі кроки завершено."
@@ -3578,6 +3701,7 @@ msgid "Неправильний пароль або пошкоджений фа�
 msgstr "Wrong password or damaged key file."
 
 #: src/features/admin/pages/UserEditorPage.tsx
+#: src/features/profile/pages/ProfilePage.tsx
 msgid "Неправильний РНОКПП: контрольна цифра не збігається."
 msgstr "Invalid taxpayer ID: the check digit does not match."
 
@@ -3609,6 +3733,10 @@ msgstr "Unread"
 #: src/features/notifications/pages/NotificationsPage.tsx
 msgid "Непрочитані ({unread})"
 msgstr "Unread ({unread})"
+
+#: src/shared/signing/certificates.ts
+msgid "Неспростовність"
+msgstr "Non-repudiation"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Нижче"
@@ -3867,6 +3995,10 @@ msgstr "Number"
 #: src/features/tickets/pages/TicketsPage.tsx
 msgid "Номер або тема"
 msgstr "Number or subject"
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Номер пов'язано з Вашим обліковим записом підписом Вашим ключем."
+msgstr "The number is bound to your account by a signature of your key."
 
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 msgid "Номер, тема або автор"
@@ -4200,6 +4332,10 @@ msgstr "Organization"
 msgid "Організація «{0}» знову працює."
 msgstr "The organization “{0}” works again."
 
+#: src/shared/signing/signatureRows.ts
+msgid "Організація (установа)"
+msgstr "Organization (institution)"
+
 #: src/features/admin/pages/UnitsPage.tsx
 msgid "Організація верхнього рівня"
 msgstr "Top-level organization"
@@ -4349,6 +4485,10 @@ msgstr "Awaiting activation"
 msgid "Очікують мого підпису"
 msgstr "Awaiting my signature"
 
+#: src/shared/signing/signatureRows.ts
+msgid "П.І.Б."
+msgstr "Full name"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Панель адміністрування"
@@ -4423,6 +4563,10 @@ msgstr "The password has been reset. The user will get an e-mail with instructio
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Пароль, двофакторна автентифікація, резервні коди та входи на інших пристроях."
 msgstr "Password, two-factor authentication, recovery codes and sign-ins on other devices."
+
+#: src/shared/signing/signatureRows.ts
+msgid "Перевірені файли:"
+msgstr "Verified files:"
 
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Перевірено сервером"
@@ -4589,6 +4733,10 @@ msgstr "Your name, email and positions are changed by the administrator of your 
 msgid "Під час наступного входу користувач прив'яже новий."
 msgstr "The user links a new one at the next sign-in."
 
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Під час першого підпису вікно підписання підтвердить його саме: Ваш ключ підпише короткий запит кабінету."
+msgstr "At your first signature the signing window confirms it by itself: your key signs a short request of the cabinet."
+
 #: src/shared/signing/TokenKeyFields.tsx
 msgid "Під'єднання до веб-бібліотеки ІІТ на комп'ютері…"
 msgstr "Connecting to the IIT web library on this computer…"
@@ -4625,6 +4773,14 @@ msgstr "Signature"
 msgid "підпис PDF охоплює не весь файл"
 msgstr "the PDF signature does not cover the whole file"
 
+#: src/shared/signing/SignatureChoice.tsx
+msgid "Підпис в одному файлі з даними (enveloped) вкладається в сам документ XML, тож так підписується один файл XML."
+msgstr "A signature in one file with the data (enveloped) is placed inside the XML document itself, so one XML file is signed this way."
+
+#: src/shared/signing/signatureRows.ts
+msgid "Підпис дійсний"
+msgstr "The signature is valid"
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Підпис додається до попередніх"
 msgstr "Your signature joins the previous ones"
@@ -4645,13 +4801,37 @@ msgstr "The signature and the files will be sent to the server after signing: it
 msgid "Підпис кількох файлів кабінет зберігає лише у форматі XAdES або в контейнері ASiC-E."
 msgstr "The cabinet keeps a signature of several files only in the XAdES format or in an ASiC-E container."
 
+#: src/shared/signing/signatureRows.ts
+msgid "Підпис та дані в архіві (ASiC-S)"
+msgstr "Signature and data in an archive (ASiC-S)"
+
+#: src/shared/signing/signatureRows.ts
+msgid "Підпис та дані в архіві (розширений) (ASiC-E)"
+msgstr "Signature and data in an archive (extended) (ASiC-E)"
+
+#: src/shared/signing/signatureRows.ts
+msgid "Підпис та дані в одному файлі (CAdES enveloped)"
+msgstr "Signature and data in one file (CAdES enveloped)"
+
 #: src/shared/signing/formats.ts
 msgid "Підпис та дані в одному файлі (enveloped)"
 msgstr "Signature and data in one file (enveloped)"
 
+#: src/shared/signing/signatureRows.ts
+msgid "Підпис та дані в одному файлі (XAdES enveloped)"
+msgstr "Signature and data in one file (XAdES enveloped)"
+
+#: src/shared/signing/signatureRows.ts
+msgid "Підпис та дані в окремих файлах (CAdES detached)"
+msgstr "Signature and data in separate files (CAdES detached)"
+
 #: src/shared/signing/formats.ts
 msgid "Підпис та дані в окремих файлах (detached)"
 msgstr "Signature and data in separate files (detached)"
+
+#: src/shared/signing/signatureRows.ts
+msgid "Підпис та дані в окремих файлах (XAdES detached)"
+msgstr "Signature and data in separate files (XAdES detached)"
 
 #: src/shared/i18n/display.ts
 msgid "Підписав(-ла)"
@@ -4664,6 +4844,10 @@ msgstr "Signed version"
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Підписаний PDF"
 msgstr "Signed PDF"
+
+#: src/shared/signing/signatureRows.ts
+msgid "Підписаний PDF-файл (PAdES)"
+msgstr "Signed PDF file (PAdES)"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Підписаний PDF: підписи вбудовано в сам документ."
@@ -4761,8 +4945,17 @@ msgid "Підписи буде анульовано"
 msgstr "The signatures will be annulled"
 
 #: src/features/signing/components/VerifyPanel.tsx
+#: src/shared/signing/signatureRows.ts
 msgid "Підписи дійсні"
 msgstr "Signatures are valid"
+
+#: src/shared/signing/signatureRows.ts
+msgid "Підписи дійсні, але файл змінено після останнього підпису"
+msgstr "The signatures are valid, but the file was changed after the last signature"
+
+#: src/shared/signing/signatureRows.ts
+msgid "Підписи підтверджено бібліотекою, будову PDF не вдалося перевірити"
+msgstr "The library confirmed the signatures; the structure of the PDF could not be checked"
 
 #: src/features/signing/components/VerifyPanel.tsx
 msgid "Підписи стосуються попередньої версії PDF: те, що додано в кінець файлу пізніше, ніхто не підписував."
@@ -4779,6 +4972,10 @@ msgstr "Signatures that stopped counting after the document changed. Their files
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Підписів ще немає"
 msgstr "No signatures yet"
+
+#: src/shared/signing/signatureRows.ts
+msgid "Підписувач"
+msgstr "Signer"
 
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Підпишіть файл вище — він з’явиться тут."
@@ -4832,6 +5029,15 @@ msgstr "Units: {0}"
 #: src/features/auth/pages/TwoFactorPage.tsx
 msgid "Підтвердження входу"
 msgstr "Sign-in confirmation"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Підтвердження РНОКПП підписом"
+msgstr "Taxpayer number confirmed by a signature"
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Підтверджено підписом"
+msgstr "Confirmed by a signature"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -5009,10 +5215,6 @@ msgstr "Like"
 msgid "Позначити прочитаним"
 msgstr "Mark read"
 
-#: src/features/signing/components/VerifyPanel.tsx
-msgid "Позначка часу"
-msgstr "Timestamp"
-
 #: src/features/signing/components/SignedFiles.tsx
 msgid "позначку часу документа видав не довірений надавач"
 msgstr "the document time-stamp comes from an untrusted authority"
@@ -5150,6 +5352,7 @@ msgstr "No positions assigned"
 #: src/features/admin/pages/UsersPage.tsx
 #: src/features/structure/pages/UnitPage.tsx
 #: src/shared/signing/KeyPanel.tsx
+#: src/shared/signing/signatureRows.ts
 msgid "Посада"
 msgstr "Position"
 
@@ -5437,6 +5640,23 @@ msgctxt "document-kind"
 msgid "Протокол"
 msgstr "Minutes"
 
+#: src/shared/signing/signatureRows.ts
+msgid "ПРОТОКОЛ"
+msgstr "REPORT"
+
+#: src/shared/signing/signatureRows.ts
+msgid "Протокол створення та перевірки кваліфікованого та удосконаленого електронного підпису"
+msgstr "Report on the creation and verification of a qualified and advanced electronic signature"
+
+#. placeholder {0}: formatDate(input.createdAt.toISOString())
+#: src/shared/signing/SignatureReport.tsx
+msgid "Протокол створення та перевірки кваліфікованого та удосконаленого електронного підпису від {0}"
+msgstr "Report on the creation and verification of a qualified and advanced electronic signature of {0}"
+
+#: src/shared/signing/certificates.ts
+msgid "Протоколи розподілу ключів"
+msgstr "Key agreement protocols"
+
 #: src/app/layout/navigation.ts
 #: src/features/profile/components/ProfileTabs.tsx
 msgid "Профіль"
@@ -5565,6 +5785,10 @@ msgstr "The recovery code is too long."
 msgid "Резервні коди"
 msgstr "Recovery codes"
 
+#: src/shared/signing/signatureRows.ts
+msgid "Результат перевірки підпису"
+msgstr "Result of the signature verification"
+
 #: src/features/help/components/HelpSearch.tsx
 msgid "Результати пошуку"
 msgstr "Search results"
@@ -5574,8 +5798,8 @@ msgid "Реквізити"
 msgstr "Details"
 
 #: src/shared/signing/SignatureChoice.tsx
-msgid "Рекомендовано"
-msgstr "Recommended"
+msgid "Рекомендуємо підписувати документи у форматі ASIC-E. Це уніфікований формат, що підтримується в більшості країн Європи та дозволяє підписувати кілька файлів одночасно."
+msgstr "We recommend signing documents in ASiC-E. It is a unified format supported in most European countries, and it signs several files at once."
 
 #: src/features/admin/components/AuditChanges.tsx
 msgid "Решту змін не записано: запис завеликий."
@@ -5586,11 +5810,22 @@ msgid "Рівень"
 msgstr "Level"
 
 #: src/features/admin/pages/UserEditorPage.tsx
+#: src/features/profile/pages/ProfilePage.tsx
 #: src/shared/signing/KeyPanel.tsx
+#: src/shared/signing/signatureRows.ts
 msgid "РНОКПП"
 msgstr "Taxpayer ID"
 
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "РНОКПП вносить адміністратор кабінету у Вашу картку працівника."
+msgstr "The cabinet's administrator enters the taxpayer number in your employee card."
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "РНОКПП збережено."
+msgstr "Taxpayer number saved."
+
 #: src/features/admin/pages/UserEditorPage.tsx
+#: src/features/profile/pages/ProfilePage.tsx
 msgid "РНОКПП має складатися з 10 цифр."
 msgstr "The taxpayer ID must consist of 10 digits."
 
@@ -5630,6 +5865,14 @@ msgstr "Divider"
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Розмір бази"
 msgstr "Database size"
+
+#: src/shared/signing/signatureRows.ts
+msgid "Розмір файлу без підпису"
+msgstr "Size of the file without the signature"
+
+#: src/shared/signing/signatureRows.ts
+msgid "Розмір файлу з підписом"
+msgstr "Size of the file with the signature"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Розмір файлу не може перевищувати 25 МБ."
@@ -5732,6 +5975,23 @@ msgstr "the server does not verify this format or a signature of several files"
 msgid "Сервер прибрав усе, що встиг створити. Причина — у журналі аудиту («Невдале створення організації») та в журналі сервера; спробуйте створити її ще раз."
 msgstr "The server removed everything it had created. The reason is in the audit log (“Organization creation failed”) and the server log; try to create it again."
 
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Сервер приймає лише підпис ключем, у сертифікаті якого цей РНОКПП. Після зміни його треба підтвердити підписом знову."
+msgstr "The server accepts only a signature by a key whose certificate carries this number. After a change it must be confirmed by a signature again."
+
+#: src/shared/signing/signatureRows.ts
+msgid "Серійний номер"
+msgstr "Serial number"
+
+#: src/shared/signing/KeyPanel.tsx
+#: src/shared/signing/signatureRows.ts
+msgid "Сертифікат"
+msgstr "Certificate"
+
+#: src/shared/signing/KeyPanel.tsx
+msgid "Сертифікат «Неспростовність» засвідчує кваліфікований електронний підпис: саме ним підписують документи. Сертифікат протоколів розподілу ключів служить для шифрування. Файли *.cer відкриваються засобами операційної системи; особистий ключ у них не входить."
+msgstr "The “Non-repudiation” certificate certifies the qualified electronic signature: documents are signed with it. The key agreement certificate serves for encryption. The operating system opens *.cer files; they never contain the private key."
+
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "сертифікат №"
 msgstr "certificate No."
@@ -5739,6 +5999,10 @@ msgstr "certificate No."
 #: src/shared/signing/KeyPanel.tsx
 msgid "Сертифікат №"
 msgstr "Certificate No."
+
+#: src/shared/signing/signatureRows.ts
+msgid "Сертифікат виданий"
+msgstr "Certificate issued by"
 
 #: src/features/signing/components/SignedFiles.tsx
 msgid "сертифікат видано іншій особі"
@@ -5769,6 +6033,14 @@ msgstr "the certificate is not from the trust list"
 #: src/features/signing/components/SignedFiles.tsx
 msgid "сертифікат не кваліфікований"
 msgstr "the certificate is not qualified"
+
+#: src/shared/signing/KeyPanel.tsx
+msgid "Сертифікат підтверджує, що відкритий ключ належить саме тій особі, чиї дані в ньому записано. Його видає кваліфікований надавач електронних довірчих послуг; він містить дані власника й надавача та строк чинності."
+msgstr "A certificate confirms that the public key belongs to the person whose data it holds. A qualified trust service provider issues it; it holds the owner's and the provider's data and its period of validity."
+
+#: src/shared/signing/KeyPanel.tsx
+msgid "Сертифікати"
+msgstr "Certificates"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Сесії завершено."
@@ -6014,6 +6286,10 @@ msgctxt "help"
 msgid "Створення облікового запису"
 msgstr "Creating an account"
 
+#: src/shared/signing/signatureRows.ts
+msgid "створення та перевірки кваліфікованого та удосконаленого електронного підпису"
+msgstr "on the creation and verification of a qualified and advanced electronic signature"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Створення та редагування публікації"
@@ -6232,15 +6508,24 @@ msgstr "Temporarily locked"
 msgid "Тип"
 msgstr "Type"
 
+#: src/shared/signing/formats.ts
+msgid "Тип «Підпис та дані в одному файлі (enveloped)» формату XAdES вкладає підпис у сам документ XML: оберіть файл XML або тип «Підпис та дані в окремих файлах (detached)»."
+msgstr "The XAdES type “Signature and data in one file (enveloped)” places the signature inside the XML document itself: choose an XML file or the type “Signature and data in separate files (detached)”."
+
 #: src/shared/signing/KeyPanel.tsx
 msgid "Тип ключа"
 msgstr "Key type"
+
+#: src/shared/signing/signatureRows.ts
+msgid "Тип контейнера"
+msgstr "Container type"
 
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Тип можна видалити, коли жоден підрозділ його не має."
 msgstr "A type can be deleted once no unit uses it."
 
 #: src/shared/signing/SignatureChoice.tsx
+#: src/shared/signing/signatureRows.ts
 #: src/shared/signing/SigningWizard.tsx
 msgid "Тип підпису"
 msgstr "Signature type"
@@ -6339,6 +6624,10 @@ msgstr "This PDF has no signatures. If you downloaded it from a document card, t
 msgid "У черзі на створення"
 msgstr "Waiting to be created"
 
+#: src/shared/signing/signatureRows.ts
+msgid "Увага: час підпису не підтверджено кваліфікованою електронною позначкою часу. Для постійного зберігання електронних даних вона обов’язкова (частина четверта статті 26 Закону України «Про електронну ідентифікацію та електронні довірчі послуги»)."
+msgstr "Note: the signing time is not confirmed by a qualified electronic time-stamp. Permanent storage of electronic data requires one (part four of Article 26 of the Law of Ukraine “On Electronic Identification and Electronic Trust Services”)."
+
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Увесь журнал"
 msgstr "The whole log"
@@ -6359,6 +6648,10 @@ msgstr "Sign in"
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Увімкнено"
 msgstr "Enabled"
+
+#: src/shared/signing/signatureRows.ts
+msgid "Удосконалений"
+msgstr "Advanced"
 
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Уже активували обліковий запис? <0>Увійдіть з паролем</0>."
@@ -6598,6 +6891,7 @@ msgid "Формат"
 msgstr "Format"
 
 #: src/shared/signing/SignatureChoice.tsx
+#: src/shared/signing/signatureRows.ts
 #: src/shared/signing/SigningWizard.tsx
 msgid "Формат підпису"
 msgstr "Signature format"
@@ -6682,6 +6976,10 @@ msgstr "This browser does not support hardware tokens. Open the cabinet in Chrom
 msgid "Цей код більше не діє. Надішліть новий — попередні коди перестануть діяти."
 msgstr "This code no longer works. Send a new one — earlier codes stop working."
 
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Цей РНОКПП уже має інший обліковий запис."
+msgstr "Another account already has this taxpayer number."
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Цей тип файлу не підтримується."
 msgstr "This file type is not supported."
@@ -6699,13 +6997,25 @@ msgstr "Integrity confirmed"
 msgid "Час"
 msgstr "Time"
 
-#: src/features/signing/components/VerifyPanel.tsx
+#: src/shared/signing/signatureRows.ts
 msgid "Час підпису"
 msgstr "Signing time"
 
-#: src/features/signing/components/VerifyPanel.tsx
-msgid "Час підпису (вказаний у документі)"
-msgstr "Signing time (as stated in the document)"
+#: src/shared/signing/signatureRows.ts
+msgid "Час підпису (вказаний у документі, не підтверджено кваліфікованою позначкою часу)"
+msgstr "Signing time (stated in the document, not confirmed by a qualified time-stamp)"
+
+#: src/shared/signing/signatureRows.ts
+msgid "Час підпису (не підтверджено кваліфікованою позначкою часу для підпису від Надавача)"
+msgstr "Signing time (not confirmed by a qualified signature time-stamp of the provider)"
+
+#: src/shared/signing/signatureRows.ts
+msgid "Час підпису (підтверджено кваліфікованою позначкою часу для даних від Надавача)"
+msgstr "Signing time (confirmed by a qualified content time-stamp of the provider)"
+
+#: src/shared/signing/signatureRows.ts
+msgid "Час підпису (підтверджено кваліфікованою позначкою часу для підпису від Надавача)"
+msgstr "Signing time (confirmed by a qualified signature time-stamp of the provider)"
 
 #: src/features/signing/components/SignedFiles.tsx
 msgid "час підпису не збігається з часом збереження"
@@ -6791,6 +7101,12 @@ msgctxt "help"
 msgid "Чиї документи Ви бачите"
 msgstr "Whose documents you see"
 
+#. placeholder {0}: formatDate(certificate.validFrom)
+#. placeholder {1}: formatDate(certificate.validTo)
+#: src/shared/signing/KeyPanel.tsx
+msgid "чинний з {0} до {1}"
+msgstr "valid from {0} to {1}"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Читання новин"
@@ -6819,6 +7135,10 @@ msgstr "File encryption"
 #: src/features/news/components/Discussion.tsx
 msgid "Ще відповідей: {hidden}"
 msgstr "More replies: {hidden}"
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Ще не підтверджено"
+msgstr "Not confirmed yet"
 
 #: src/features/tickets/pages/NewTicketPage.tsx
 msgid "Що Ви робили, що очікували побачити і що сталося натомість. Для помилки — кроки, щоб її повторити."
@@ -6854,6 +7174,10 @@ msgstr "What the Organizational Documents Cabinet is"
 msgctxt "help"
 msgid "Що таке КОД, як влаштований інтерфейс і від чого залежить, що Ви бачите."
 msgstr "What ODC is, how the interface works and what determines what you see."
+
+#: src/shared/signing/KeyPanel.tsx
+msgid "Що таке сертифікат?"
+msgstr "What is a certificate?"
 
 #: src/features/auth/pages/ChangePasswordPage.tsx
 msgid "Щонайменше 12 символів: великі й малі латинські літери та цифри."

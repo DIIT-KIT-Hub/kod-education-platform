@@ -45,19 +45,19 @@ session, signing, styles, ui) ← `src/features/<feature>` (a feature never impo
 Folders (`src/test/architecture.test.ts`):
 
 - A feature holds only folders, each of one kind:
-  - `api/<feature>Api.ts`: its queries and calls;
-  - `components/`, `pages/`;
-  - `hooks/`: `use…` hooks and contexts;
-  - `lib/`: plain logic (`flow.ts`, `display.ts`, `send.ts`, the manual's `contents.ts`);
-  - `testing/helpers.ts(x)`: factories and helpers of its tests;
-  - `assets/`, and the manual's `content/` and `images/`.
+    - `api/<feature>Api.ts`: its queries and calls;
+    - `components/`, `pages/`;
+    - `hooks/`: `use…` hooks and contexts;
+    - `lib/`: plain logic (`flow.ts`, `display.ts`, `send.ts`, the manual's `contents.ts`);
+    - `testing/helpers.ts(x)`: factories and helpers of its tests;
+    - `assets/`, and the manual's `content/` and `images/`.
 - A test lives beside what it tests (`pages/notifications.test.tsx` covers the pages).
 - Any folder holds code files or folders with code, never both. Only `src/` itself keeps `main.tsx` and `env.d.ts`. Cross-feature state (the auth context, permissions) lives
-in `shared/session`. Imports across folders use `@/` (`./x` only for a sibling): every override of the rule repeats
-`aliasAcrossFolders`, since an override replaces the rule's options. The lint also runs `jsx-a11y` (recommended;
-`no-autofocus` off) and type-aware rules (floating and misused promises, `await` of a non-promise, needless casts); a
-deliberate exception (a backdrop click that Escape already covers, a grid whose days take the focus) is an
-`eslint-disable-next-line` with the reason on the line above.
+  in `shared/session`. Imports across folders use `@/` (`./x` only for a sibling): every override of the rule repeats
+  `aliasAcrossFolders`, since an override replaces the rule's options. The lint also runs `jsx-a11y` (recommended;
+  `no-autofocus` off) and type-aware rules (floating and misused promises, `await` of a non-promise, needless casts); a
+  deliberate exception (a backdrop click that Escape already covers, a grid whose days take the focus) is an
+  `eslint-disable-next-line` with the reason on the line above.
 
 `features/auth`: `LoginPage`, `TwoFactorPage`, `RecoveryPage`, `SetupAuthenticatorPage` (re-enrolment after an
 authenticator reset), `ActivationPage` (the activation wizard), `PhotoPage`, `ChangePasswordPage` (voluntary, from
@@ -186,11 +186,14 @@ there is none, `GET login/pending` (password already set → the authenticator s
   level the author chose for the route, so there is no parameters step), `KeyPanel`, format rules in `formats.ts`
   (`routeFormats(pdf, kept)`: the formats a route may take — the cumulative CAdES, PAdES (a PDF only) and ASiC-E, plus
   the XAdES or ASiC-S an earlier version set for the route; `levels`, `asLevel(format, value)`, `levelName`,
-  `signatureName`, `breaksChain`, `isXmlFile`, `packagingsOf`/`effectivePackaging(format, packaging, xml)`),
-  `SignatureChoice` (every format, type, level and algorithm of a qualified signature: the format — ASiC-E recommended
-  and first for files —, «Алгоритм підпису», «Тип підпису» — detached/enveloped (XAdES enveloped, the signature inside
-  the signed XML document, only for one XML file: the `xml` prop; any other file is signed detached), or the CAdES/XAdES
-  inside an ASiC container, which follows from the level —, «Формат підпису»: the CAdES levels `XL-CSK` `XL` `C` `T`
+  `signatureName`, `breaksChain`, `isXmlFile`, `packagingsOf(format)`, `effectivePackaging(format, packaging)`,
+  `packagingProblem(format, packaging, count, xml)`: why a choice cannot be signed, never a silent change of it),
+  `SignatureChoice` (every format, type, level and algorithm of a qualified signature, as Дія offers them: the format
+  — a `Select` «Виберіть, в якому форматі підписати документ», ASiC-E first for files, «(рекомендовано)» and Дія's
+  tip —, «Алгоритм підпису», «Тип підпису» — detached/enveloped for CAdES and XAdES alike (XAdES enveloped puts the
+  signature inside the signed XML document, so it takes exactly one XML file: otherwise `packagingProblem` gives the
+  field's error through the `packagingError` prop and the wizard's «Далі» / the editor's saves are disabled), or the
+  CAdES/XAdES inside an ASiC container, which follows from the level —, «Формат підпису»: the CAdES levels `XL-CSK` `XL` `C` `T`
   `BES` or the baseline `B-LTA` … `B-B`, highest first); the algorithm is the signer's choice when signing
   (`AlgorithmField`, also on a document's key step), never part of a route nor sent to the server,
   the checks of the signed version a signature is added to in `previousVersion.ts` (pure: the worker passes the
@@ -215,7 +218,23 @@ there is none, `GET login/pending` (password already set → the authenticator s
   its scripts from `ODC.Web/Native/iit/manifest.json` into `__EUSIGN_LIBRARY__`, and `libraryIntegrity.ts` fetches
   every script, checks them all and only then runs them from `blob:` URLs of the checked bytes (a mismatch stops the
   worker before any key is read). The signing session answers 403 `tax_number_required` for an account without a
-  taxpayer number; the wizard shows it in its first step and reads no key.
+  taxpayer number; the wizard shows it in its first step and reads no key. Before a signature the server keeps (a
+  document's, a copy of files) the wizard binds the number (`taxNumberConfirmation.ts`, review R2-V01):
+  `POST /api/v1/signing/tax-number/challenge`; unless `confirmed`, the read key signs its `data` as an enveloped CAdES-BES
+  (`odc-tax-number-confirmation.txt`) and `POST …/confirmation` sends it; a refusal stops a document's signing with the
+  server's message (a copy of files is then refused by the server, the signed file stays to download). A platform
+  administrator enters their own number in the profile (`ProfilePage` «РНОКПП», `PUT /api/v1/profile/tax-number`,
+  `canEditTaxNumber`); the check digit is `shared/lib/taxNumber.ts` (the user card uses it too).
+  **What the key and the signature show, as Дія does**: the worker returns every certificate of a read key
+  (`KeyOwner.certificates`: usage bits, key type, serial, issuer, validity, the DER) and `KeyPanel` lists them under
+  «Сертифікати» (`certificates.ts`: «ЕЦП» / «Неспростовність» / «Протоколи розподілу ключів (ДСТУ 4145)», the file name
+  `EU-<serial>.cer`, a click downloads it) with «Що таке сертифікат?»; `verify` returns per signature the signer,
+  country, key type, level, qualified / QSCD / seal and which time-stamp confirms the time (`VerifiedSignature`), plus
+  the container's packaging, kind and ASiC type. `signatureRows.ts` turns them into Дія's rows (Підписувач … Сертифікат;
+  `containerName`, `levelTitle`, `timeRow`) and `protocolDocument` into the protocol; `SignatureReport` shows the rows
+  and downloads `<name>_Validation_Report.pdf`, written in the browser by `pdfWriter.ts` (`buildTextPdf`: text
+  pages with Manrope subsets embedded by `trueType.ts`; loaded only on click). The wizard verifies what it signed
+  (after the key was released) and shows the report under its result; `VerifyPanel` shows it for checked files.
   Keep the order: key read only on the last step, released after signing / going back / closing / leaving. The private
   key and its password never leave the worker.
   **Hardware tokens** (`token.ts`, `TokenSigningClient`; `TokenKeyFields.tsx`; `KeyPanel` «Захищений носій», the

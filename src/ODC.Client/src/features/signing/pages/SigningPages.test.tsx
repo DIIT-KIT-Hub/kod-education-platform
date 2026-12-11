@@ -5,6 +5,16 @@ import { renderPage } from "@/test/render";
 import { makeKeyOwner, resetSigning, signing, signingCommands } from "@/test/signing";
 import { SignFilesPage, VerifySignaturePage } from "./SigningPages";
 
+vi.mock("@/shared/signing/pdfWriter", () => ({
+    buildTextPdf: vi.fn((document: { lines: readonly unknown[] }) => {
+        protocols.push(document);
+        return Promise.resolve(new Uint8Array([0x25, 0x50, 0x44, 0x46]));
+    }),
+}));
+
+/** The protocols the page asked the (mocked) PDF writer for. */
+const protocols: { readonly lines: readonly unknown[] }[] = [];
+
 vi.mock("@/shared/signing/client", async (original) => ({
     ...(await original<typeof import("@/shared/signing/client")>()),
     SigningClient: (await import("@/test/signing")).FakeSigningClient,
@@ -12,6 +22,7 @@ vi.mock("@/shared/signing/client", async (original) => ({
 
 beforeEach(() => {
     resetSigning();
+    protocols.length = 0;
 });
 
 /**
@@ -76,12 +87,26 @@ describe("VerifySignaturePage", () => {
         expect(await screen.findByText("Підписи дійсні")).toBeInTheDocument();
         expect(screen.getByText("PAdES · PDF · підписів: 3")).toBeInTheDocument();
         expect(screen.getByText("Файл змінено після останнього підпису")).toBeInTheDocument();
-        expect(screen.getByText("1. Шевченко Тарас Григорович")).toBeInTheDocument();
-        expect(screen.getByText("2. Ковальчук І.")).toBeInTheDocument();
-        expect(screen.getByText("Позначка часу")).toBeInTheDocument();
-        expect(screen.getByText("Час підпису (вказаний у документі)")).toBeInTheDocument();
-        expect(screen.getByText("Час підпису")).toBeInTheDocument();
+        // Every signer as Дія lists them: numbered, the time with what confirms it, the container and the level.
+        expect(screen.getByText("Підписувач - 1")).toBeInTheDocument();
+        expect(screen.getByText("Підписувач - 2")).toBeInTheDocument();
+        expect(screen.getByText("Ковальчук І.")).toBeInTheDocument();
+        expect(screen.getByText("Час підпису (підтверджено кваліфікованою позначкою часу для даних від Надавача)")).toBeInTheDocument();
+        expect(screen.getByText("Час підпису (вказаний у документі, не підтверджено кваліфікованою позначкою часу)")).toBeInTheDocument();
+        expect(
+            screen.getByText("Час підпису (не підтверджено кваліфікованою позначкою часу для підпису від Надавача)"),
+        ).toBeInTheDocument();
+        expect(screen.getAllByText("Підписаний PDF-файл (PAdES)")).toHaveLength(3);
+        expect(screen.getAllByText("1234567890")).toHaveLength(3);
         expect(signing.calls).toContainEqual({ command: "verify", files: ["nakaz.pdf.p7s", "nakaz.pdf"] });
+
+        // The protocol of the verification, named as Дія names it, made in the browser.
+        await page.user.click(screen.getByRole("button", { name: "Завантажити протокол nakaz_Validation_Report.pdf" }));
+        await waitFor(() => expect(saved.map((file) => file.name)).toEqual(["nakaz_Validation_Report.pdf"]));
+        expect(JSON.stringify(protocols[0]?.lines)).toContain("ПРОТОКОЛ");
+        expect(JSON.stringify(protocols[0]?.lines)).toContain("Назва файлу без підпису");
+        expect(JSON.stringify(protocols[0]?.lines)).toContain("nakaz.pdf.p7s");
+        saved.length = 0;
 
         await page.user.click(screen.getByRole("button", { name: "Завантажити nakaz.pdf" }));
         expect(saved.map((file) => file.name)).toEqual(["nakaz.pdf"]);
@@ -110,7 +135,8 @@ describe("VerifySignaturePage", () => {
         expect(screen.queryByText("Підписи дійсні")).not.toBeInTheDocument();
         expect(screen.queryByText("Файл змінено після останнього підпису")).not.toBeInTheDocument();
         // The signatures the library read are still listed.
-        expect(screen.getByText("1. Шевченко Тарас Григорович")).toBeInTheDocument();
+        expect(screen.getByText("Підписувач")).toBeInTheDocument();
+        expect(screen.getAllByText("Шевченко Тарас Григорович")).toHaveLength(2);
     });
 
     it("reports a file that does not pass and a library that cannot load", async () => {

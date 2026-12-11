@@ -47,6 +47,35 @@ export function Content() {
                     <strong>Verifying signed files</strong> on the <Ui>Verify</Ui> tab.
                 </li>
             </ul>
+            <h2>The taxpayer ID and its confirmation by a signature</h2>
+            <p>
+                The cabinet ties a signature to a person by the <strong>taxpayer ID</strong> (RNOKPP, the registration number of the
+                taxpayer's card): the server accepts a signature only with a key whose certificate carries the taxpayer ID of your account.
+                So even a namesake with another key cannot sign for you.
+            </p>
+            <ul>
+                <li>
+                    Your account must have a taxpayer ID. The administrator enters it on your employee card (see “
+                    <Ref to="admin-users-create">Creating an account</Ref>”); a system administrator who manages every organization enters
+                    their own number themself, in the <Ui>Taxpayer ID</Ui> card of the profile. Your profile shows your number and whether
+                    it is confirmed (see “<Ref to="profile-overview">My profile</Ref>”).
+                </li>
+                <li>
+                    Before your first signature of a document (or the first copy of signed files you keep in the cabinet) the number must be{" "}
+                    <strong>confirmed by a signature</strong>. You need not do anything separately: after you click <Ui>Sign</Ui>, the
+                    signing window first signs a short statement of the cabinet with your taxpayer ID and a one-time code using the chosen
+                    key and sends it to the server. The server verifies that signature just like a document's and binds the number to your
+                    account only if the key's certificate carries exactly that number. Only then is the document itself signed.
+                </li>
+                <li>
+                    This happens once: the profile then shows <Ui>Confirmed by a signature</Ui>. If the taxpayer ID on the card is changed,
+                    it must be confirmed again — the signing window does it at the next signature.
+                </li>
+                <li>One taxpayer ID can be confirmed in one account of the cabinet only: one person signs from one account.</li>
+            </ul>
+            <p>
+                What to do if the confirmation fails — see “<Ref to="signing-problems">Error messages and what to do</Ref>”.
+            </p>
         </>
     );
 }
