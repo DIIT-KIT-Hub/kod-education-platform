@@ -813,12 +813,18 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `signature_timestamp` when broken or not of the covered bytes, 400 `signature_timestamp_untrusted` for an authority
   the trust list does not name. The reader
   is bounded (R3-T02, R3-Q01, R3-Q02: `PdfParser` without recursion, `PdfLimits`: depth 64, 100 000 items per array or
-  dictionary, a million values, 16 MB inflated per stream and 64 MB per check, 1024 sections, 500 000 object numbers
+  dictionary, a million values, 64 MB of strings and names per check (by their tokens' length: R3-V01), 16 MB inflated per stream and 64 MB per check, 1024 sections, 500 000 object numbers
   per file in all its sections together — each section merged as it is read, an entry of 12 bytes per distinct
   number, never a section kept —, 4 million cross-reference entries read per check, 16 document time-stamps, 10 s
   counted in work units that include the bytes every scan passes over (comments, strings, inflated data); Flate and
-  PNG predictors only; the XMP metadata may be written again only with new dates, tool, producer and instance
-  identifiers: `PdfMetadata`, R3-Q04): a PDF over a limit answers 400 `signature_unreadable` ("too complex"), one whose cross-reference does not
+  PNG predictors only; no object lies inside another — an entry pointing into another object's string is refused
+  and every object built is kept for the check, `PdfBudget.Objects` (R3-V01); the XMP metadata may be written again only with new dates, tool, producer, instance
+  identifiers and history, compared element by element and attribute by attribute at any depth (a changing property
+  holds only a value: text, RDF containers, `stEvt:*`), and its stream's dictionary keeps every entry but `/Length`,
+  `/Filter`, `/DecodeParms`: `PdfMetadata`, R3-Q04, R3-V05; what follows a signed version is read as the revisions a
+  viewer reaches from the last `startxref` of the file, wherever it stands — a comment holding `startxref` after the
+  signed version, a comment between `startxref` and its offset, a last `%%EOF` before the last `startxref` are
+  refused: `PdfUpdate`, R6-V01): a PDF over a limit answers 400 `signature_unreadable` ("too complex"), one whose cross-reference does not
   match its objects 400 `signature_unreadable` too; `PdfInspection` (singleton) runs at most half the processors' checks
   at once and answers 503 `signature_busy` after 10 s in the queue — the signing tool keeps nothing then), takes the certificate and the time from the signature (a verified RFC 3161
   signature time-stamp of a trusted authority first, else the signing-time attribute within ±10 minutes of the
@@ -917,15 +923,17 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   and `pdfSignatures.ts`, the client's twin of `PdfFile`/`PdfUpdate`/`PdfIncrement`): through `startxref` and its
   cross-reference sections (tables, cross-reference streams with PNG predictors, `/Prev`, the `/XRefStm` of a hybrid
   file, object streams; Flate through the browser's `DecompressionStream`), within the server's `PdfLimits` (no
-  recursion, depth, values, objects, sections, inflated bytes, a 10 s deadline). Its signature dictionaries are the
+  recursion, depth, values, bytes of strings, objects, sections, inflated bytes, a 10 s deadline; no object inside
+  another, each built once per reading: R3-V01). Its signature dictionaries are the
   values of the form's signature fields and every object in use that is one; a signature's `/ByteRange` starts at 0
   and leaves out exactly its `/Contents <hex>` string, written inside the bytes it covers. What follows the newest
   signature is read revision by revision, every object listed by its cross-reference exactly where it stands (an
   object hidden in another stream's data, a definition listed twice or not at all, an entry pointing at an older
-  definition: unreadable), and may only be the validation data a B-LT signer appends — new objects that are no page,
+  definition, a `startxref` in a comment, a last `%%EOF` before the last `startxref`: unreadable, R6-V01), and may only be the validation data a B-LT signer appends — new objects that are no page,
   annotation, field or signature, the catalog with nothing but its `/DSS` changed, the document information — and the
   document time-stamps of B-LTA (`/SubFilter /ETSI.RFC3161`, `/Type /DocTimeStamp` or none, covering the file before it,
-  their update changing nothing the signed version shows), as `PdfIncrement.CheckLongTerm` rules; every signature
+  their update changing nothing the signed version shows, the XMP metadata only its dates, tools and history:
+  `pdfMetadata.ts`, the twin of `PdfMetadata`), as `PdfIncrement.CheckLongTerm` rules; every signature
   dictionary the reading finds must be one the library counts — `agreesWithLibrary`: its count of signatures, or of
   signatures and time-stamps —, so a dictionary nobody signed fails the check. A structure the reader cannot read
   (encrypted, broken, beyond its limits) decides nothing: the worker refuses to append to it, and the tool's

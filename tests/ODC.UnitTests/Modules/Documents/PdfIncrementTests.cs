@@ -418,6 +418,103 @@ public sealed class PdfIncrementTests
     }
 
     [Fact]
+    public void Objects_laid_over_one_another_are_refused_within_little_memory()
+    {
+        // A hundred pages, each written inside a literal string of the one before, all holding one content of 4 MB: an
+        // update that redefines an array made the check build every page, 100 × 4 MB of strings (review R3-V01: an
+        // 8 MB file took 1.4 GB). An entry that points inside another object is refused now, after one page at most.
+        var basis = OverlappingPages(100, 4 * 1024 * 1024);
+        var (pdf, range) = PdfFixture.Sign(PdfFixture.Append(basis, Trailer, [(10, "[1 2 3 4]"), .. Signature]));
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Equal(PdfCheck.Malformed, PdfIncrement.CheckUpdate(pdf, basis.Length, pdf.Length, range, new PdfBudget(PdfLimits.Default)));
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 64L * 1024 * 1024);
+
+        // The reference scan meets the overlap too, without building anything.
+        (pdf, range) = PdfFixture.Sign(PdfFixture.Append(basis, Trailer, Signature));
+        Assert.Equal(PdfCheck.Malformed, PdfIncrement.CheckUpdate(pdf, basis.Length, pdf.Length, range, new PdfBudget(PdfLimits.Default)));
+
+        // The same pages one after another are read.
+        var apart = OverlappingPages(3, 1_000, nested: false);
+        Assert.Equal(PdfCheck.Accepted, Check(Signature, basis: apart));
+        Assert.Equal(PdfCheck.Changed, Check([(10, "[1 2 3 4]"), .. Signature], basis: apart));
+    }
+
+    [Fact]
+    public void The_bytes_of_the_strings_a_check_builds_are_bounded()
+    {
+        (int, string)[] padded = [(11, "<< /Type /Font /Pad (" + new string('x', 2_000) + ") /Hex <" + new string('0', 2_000) + "> >>"), .. Signature];
+        Assert.Equal(PdfCheck.Accepted, Check(padded));
+        Assert.Equal(PdfCheck.TooComplex, Check(padded, limits: PdfLimits.Default with { MaxStringBytes = 3_000 }));
+
+        // Names count too.
+        Assert.Equal(PdfCheck.TooComplex, Check([(11, "<< /" + new string('N', 4_000) + " 1 >>"), .. Signature], limits: PdfLimits.Default with { MaxStringBytes = 3_000 }));
+    }
+
+    [Fact]
+    public void A_check_builds_each_object_of_its_file_once()
+    {
+        var (pdf, _) = PdfFixture.Sign(PdfFixture.Append(Basis, Trailer, Signature));
+        var budget = new PdfBudget(PdfLimits.Default);
+
+        // The signed version and the whole file share the page: it is built once for the check.
+        var page = PdfFile.Read(pdf, Basis.Length, budget).Get(3);
+        Assert.Same(page, PdfFile.Read(pdf, pdf.Length, budget).Get(3));
+        Assert.NotSame(page, PdfFile.Read(pdf, pdf.Length, new PdfBudget(PdfLimits.Default)).Get(3));
+
+        // An object is taken again only by a reading that reads it the same: one that ends inside it does not, and one
+        // that goes on after an object ending at the first reading's end may read its last token longer.
+        var cache = new PdfObjectCache();
+        var inside = new PdfObject(1, 0, PdfValue.Null) { End = 90 };
+        cache.Keep(pdf, 10, 100, inside);
+        Assert.Same(inside, cache.Find(pdf, 10, 100));
+        Assert.Same(inside, cache.Find(pdf, 10, 200));
+        Assert.Null(cache.Find(pdf, 10, 80));
+        Assert.Null(cache.Find([.. pdf], 10, 100));
+        var atTheEnd = new PdfObject(1, 0, PdfValue.Null) { End = 100 };
+        cache.Keep(pdf, 20, 100, atTheEnd);
+        Assert.Same(atTheEnd, cache.Find(pdf, 20, 100));
+        Assert.Null(cache.Find(pdf, 20, 200));
+    }
+
+    [Fact]
+    public void A_startxref_hidden_in_a_comment_after_the_signed_bytes_is_refused()
+    {
+        // Validation data whose certificate's data holds a revision that changes the page's content, and a comment at
+        // the end naming it: viewers search the file backwards for startxref, so they show "Pay 900" (review R6-V01).
+        var (validated, _, range) = Validated(LongTerm);
+        var signed = Encoding.Latin1.GetString(validated);
+        var (hidden, xref) = HiddenRevision(signed);
+        var pdf = Encoding.Latin1.GetBytes(hidden + string.Create(CultureInfo.InvariantCulture, $"% startxref {xref}\n%%EOF\n"));
+
+        var viewer = PdfFile.Read(pdf, pdf.Length, new PdfBudget(PdfLimits.Default));
+        Assert.Contains("Pay 900", Encoding.Latin1.GetString(viewer.Decode(viewer.Get(4)!)), StringComparison.Ordinal);
+        Assert.Equal((PdfCheck.Malformed, PdfPart.ValidationData), Verdict(Inspect(pdf, range)));
+
+        // Without the comment no viewer reaches the hidden revision: it is nothing but a certificate's data.
+        Assert.Equal((PdfCheck.Accepted, PdfPart.ValidationData), Verdict(Inspect(Encoding.Latin1.GetBytes(hidden), range)));
+
+        // A comment between startxref and its offset, a comment naming startxref anywhere after the signed bytes.
+        var last = signed.LastIndexOf("startxref\n", StringComparison.Ordinal);
+        var commented = Encoding.Latin1.GetBytes(string.Concat(signed.AsSpan(0, last), "startxref % 9\n", signed.AsSpan(last + "startxref\n".Length)));
+        Assert.Equal((PdfCheck.Malformed, PdfPart.ValidationData), Verdict(Inspect(commented, range)));
+        Assert.Equal((PdfCheck.Malformed, PdfPart.ValidationData), Verdict(Inspect(Encoding.Latin1.GetBytes(signed + "% the startxref is 9\n"), range)));
+        Assert.Equal((PdfCheck.Accepted, PdfPart.ValidationData), Verdict(Inspect(Encoding.Latin1.GetBytes(signed + "% a comment\n"), range)));
+
+        // A file whose last %%EOF comes before its last startxref: a reader that looks back from %%EOF takes another.
+        Assert.Equal((PdfCheck.Malformed, PdfPart.ValidationData), Verdict(Inspect(Encoding.Latin1.GetBytes(signed[..^"%%EOF\n".Length]), range)));
+    }
+
+    [Fact]
+    public void A_startxref_hidden_in_a_comment_of_the_signature_update_is_refused()
+    {
+        var update = Signed();
+        Assert.Equal(PdfCheck.Accepted, Read(update + "% a comment\n", Basis.Length));
+        Assert.Equal(PdfCheck.Malformed, Read(update + "% startxref 9\n", Basis.Length));
+        var eof = update.LastIndexOf("%%EOF\n", StringComparison.Ordinal);
+        Assert.Equal(PdfCheck.Malformed, Read(string.Concat(update.AsSpan(0, eof), "%%EOF startxref 9\n", update.AsSpan(eof + "%%EOF\n".Length)), Basis.Length));
+    }
+
+    [Fact]
     public void The_metadata_may_change_only_its_dates_and_tools()
     {
         // The signed version with XMP metadata (object 25); a signer's tool writes it again with new dates.
@@ -438,6 +535,25 @@ public sealed class PdfIncrementTests
         // Another title (review R3-Q04: the whole stream could be replaced), or metadata that is no XML any more.
         Assert.Equal(PdfCheck.Changed, Check([(25, Metadata("Pay 900", "2026-12-06", dateAsElement: false)), .. Signature], basis: basis));
         Assert.Equal(PdfCheck.Changed, Check([(25, PdfFixture.Stream("/Type /Metadata /Subtype /XML", "Pay 900"u8.ToArray())), .. Signature], basis: basis));
+
+        // A history of saves may be written, with its events as elements or as attributes.
+        const string History = "<xmpMM:History xmlns:xmpMM=\"http://ns.adobe.com/xap/1.0/mm/\" xmlns:stEvt=\"http://ns.adobe.com/xap/1.0/sType/ResourceEvent#\"><rdf:Seq>{0}</rdf:Seq></xmpMM:History>";
+        var saved = string.Format(CultureInfo.InvariantCulture, History, "<rdf:li rdf:parseType=\"Resource\"><stEvt:action>saved</stEvt:action><stEvt:when>2026-12-06</stEvt:when></rdf:li>");
+        var savedAsAttributes = string.Format(CultureInfo.InvariantCulture, History, "<rdf:li><rdf:Description stEvt:action=\"saved\" stEvt:when=\"2026-12-06\"/></rdf:li>");
+        Assert.Equal(PdfCheck.Accepted, Check([(25, Metadata("Pay 100", "2026-12-06", dateAsElement: false, history: saved)), .. Signature], basis: basis));
+        Assert.Equal(PdfCheck.Accepted, Check([(25, Metadata("Pay 100", "2026-12-06", dateAsElement: false, history: savedAsAttributes)), .. Signature], basis: basis));
+
+        // A title nested inside a property that may change (review R3-V05): as an element in the date, as an attribute
+        // or an element of an event of the history; any other attribute or element there.
+        var title = "<dc:title><rdf:Alt><rdf:li xml:lang=\"x-default\">Pay 900</rdf:li></rdf:Alt></dc:title>";
+        Assert.Equal(PdfCheck.Changed, Check([(25, Metadata("Pay 100", "2026-12-06", dateAsElement: true, inDate: title)), .. Signature], basis: basis));
+        Assert.Equal(PdfCheck.Changed, Check([(25, Metadata("Pay 100", "2026-12-06", dateAsElement: false, history: string.Format(CultureInfo.InvariantCulture, History, "<rdf:li><rdf:Description stEvt:action=\"saved\" dc:title=\"Pay 900\"/></rdf:li>"))), .. Signature], basis: basis));
+        Assert.Equal(PdfCheck.Changed, Check([(25, Metadata("Pay 100", "2026-12-06", dateAsElement: false, history: string.Format(CultureInfo.InvariantCulture, History, "<rdf:li rdf:parseType=\"Resource\">" + title + "</rdf:li>"))), .. Signature], basis: basis));
+        Assert.Equal(PdfCheck.Changed, Check([(25, Metadata("Pay 100", "2026-12-06", dateAsElement: true, inDate: "<rdf:Description rdf:about=\"\"/>")), .. Signature], basis: basis));
+
+        // The stream's dictionary keeps its entries: no other subtype, no metadata of the metadata.
+        Assert.Equal(PdfCheck.Changed, Check([(25, Metadata("Pay 100", "2026-12-06", dateAsElement: false, dictionary: "/Type /Metadata /Subtype /Other")), .. Signature], basis: basis));
+        Assert.Equal(PdfCheck.Changed, Check([(25, Metadata("Pay 100", "2026-12-06", dateAsElement: false, dictionary: "/Type /Metadata /Subtype /XML /Metadata 4 0 R")), .. Signature], basis: basis));
     }
 
     [Fact]
@@ -516,17 +632,20 @@ public sealed class PdfIncrementTests
     /// <param name="title">The title.</param>
     /// <param name="date">The modification and metadata date.</param>
     /// <param name="dateAsElement">Whether the modification date is an element rather than an attribute.</param>
+    /// <param name="inDate">What the modification date element holds after the date.</param>
+    /// <param name="history">The history of the document (<c>xmpMM:History</c>), after the metadata date.</param>
+    /// <param name="dictionary">The stream's dictionary besides its length.</param>
     /// <returns>The stream object's body.</returns>
-    private static string Metadata(string title, string date, bool dateAsElement)
+    private static string Metadata(string title, string date, bool dateAsElement, string inDate = "", string history = "", string dictionary = "/Type /Metadata /Subtype /XML")
     {
         var modified = dateAsElement ? string.Empty : $" xmp:ModifyDate=\"{date}\"";
-        var element = dateAsElement ? $"<xmp:ModifyDate>{date}</xmp:ModifyDate>" : string.Empty;
+        var element = dateAsElement ? $"<xmp:ModifyDate>{date}{inDate}</xmp:ModifyDate>" : string.Empty;
         var xml = "<?xpacket begin=\"\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?><x:xmpmeta xmlns:x=\"adobe:ns:meta/\">"
             + "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">"
             + $"<rdf:Description rdf:about=\"\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"{modified}>"
             + $"<dc:title><rdf:Alt><rdf:li xml:lang=\"x-default\">{title}</rdf:li></rdf:Alt></dc:title>{element}"
-            + $"<xmp:MetadataDate>{date}</xmp:MetadataDate></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end=\"w\"?>";
-        return PdfFixture.Stream("/Type /Metadata /Subtype /XML", Encoding.UTF8.GetBytes(xml));
+            + $"<xmp:MetadataDate>{date}</xmp:MetadataDate>{history}</rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end=\"w\"?>";
+        return PdfFixture.Stream(dictionary, Encoding.UTF8.GetBytes(xml));
     }
 
     /// <summary>
@@ -580,6 +699,84 @@ public sealed class PdfIncrementTests
     /// <param name="check">The check.</param>
     /// <returns>The verdict and its part.</returns>
     private static (PdfCheck Verdict, PdfPart Part) Verdict((PdfCheck Verdict, PdfPart Part, IReadOnlyList<PdfByteRange> Stamps) check) => (check.Verdict, check.Part);
+
+    /// <summary>
+    /// The signed version with more pages (objects 100 on) and an array (object 10), each page holding a literal
+    /// string: nested, each page is written inside the string of the one before and the last one holds the content,
+    /// so every page's string holds all that follows it (review R3-V01); apart, each holds the content.
+    /// </summary>
+    /// <param name="count">How many pages.</param>
+    /// <param name="content">How many bytes the content has.</param>
+    /// <param name="nested">Whether the pages are written inside one another.</param>
+    /// <returns>The file as text.</returns>
+    private static string OverlappingPages(int count, int content, bool nested = true)
+    {
+        static string Page(int number) => string.Create(CultureInfo.InvariantCulture, $"{number} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /X (");
+        var numbers = Enumerable.Range(100, count).ToArray();
+        var kids = string.Join(' ', numbers.Select(static n => string.Create(CultureInfo.InvariantCulture, $"{n} 0 R")));
+        var filler = new string('x', content);
+        (int Number, string Body)[] pages;
+        if (nested)
+        {
+            // The first page's body holds the others: each begins a line inside the string of the one before.
+            var body = new StringBuilder("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /X (");
+            foreach (var number in numbers.Skip(1))
+            {
+                body.Append('\n').Append(Page(number));
+            }
+
+            body.Append(filler);
+            for (var i = 1; i < count; i++)
+            {
+                body.Append(") >>\nendobj\n");
+            }
+
+            pages = [(numbers[0], body.Append(") >>").ToString())];
+        }
+        else
+        {
+            pages = [.. numbers.Select(n => (n, $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /X ({filler}) >>"))];
+        }
+
+        var text = PdfFixture.Write(
+            Trailer,
+            [
+                (1, "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R] >> >>"),
+                (2, string.Create(CultureInfo.InvariantCulture, $"<< /Type /Pages /Kids [3 0 R {kids}] /Count {count + 1} >>")),
+                (3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> /Annots [6 0 R] >>"),
+                (4, "<< /Length 29 >> stream\nBT /F1 12 Tf (Pay 100) Tj ET\nendstream"),
+                (5, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"),
+                (6, "<< /FT /Tx /T (Amount) /V (100) /Type /Annot /Subtype /Widget /Rect [10 10 90 30] /P 3 0 R >>"),
+                (7, "<< /Producer (Word) /ModDate (D:20261201) >>"),
+                (10, "[1 2 3]"),
+                .. pages,
+            ]);
+
+        // The table lists the pages written inside the first one where they begin.
+        var entries = string.Concat(numbers.Skip(nested ? 1 : count).Select(n => Entry(n, PdfFixture.OffsetOf(text, n))));
+        var trailer = text.LastIndexOf("trailer\n", StringComparison.Ordinal);
+        return string.Concat(text.AsSpan(0, trailer), entries, text.AsSpan(trailer));
+    }
+
+    /// <summary>
+    /// Appends validation data whose one new object, a certificate's data, holds a whole revision that changes the
+    /// page's content to "Pay 900": its definition, a table listing it and a trailer whose <c>/Prev</c> is the file's
+    /// last table. No viewer reaches it unless a <c>startxref</c> names it (review R6-V01).
+    /// </summary>
+    /// <param name="pdf">The file so far.</param>
+    /// <returns>The file as text and where the hidden revision's table stands.</returns>
+    private static (string Pdf, int Xref) HiddenRevision(string pdf)
+    {
+        const string Header = "21 0 obj\n";
+        var data = new StringBuilder("4 0 obj\n<< /Length 29 >> stream\nBT /F1 12 Tf (Pay 900) Tj ET\nendstream\nendobj\nxref\n4 1\n{0:D10} 00000 n \n")
+            .Append(CultureInfo.InvariantCulture, $"trailer\n<< /Size 22 /Prev {PdfFixture.StartXref(pdf)} /Root 1 0 R /Info 7 0 R >>\n")
+            .ToString();
+        var length = data.Length - "{0:D10}".Length + 10;
+        var start = pdf.Length + Header.Length + string.Create(CultureInfo.InvariantCulture, $"<< /Length {length} >> stream\n").Length;
+        data = string.Format(CultureInfo.InvariantCulture, data, start);
+        var text = PdfFixture.Append(pdf, Trailer, [(21, string.Create(CultureInfo.InvariantCulture, $"<< /Length {data.Length} >> stream\n{data}\nendstream"))]);
+        return (text, start + data.IndexOf("xref\n", StringComparison.Ordinal));
+    }
 
     /// <summary>
     /// The signature with its widget written another way.

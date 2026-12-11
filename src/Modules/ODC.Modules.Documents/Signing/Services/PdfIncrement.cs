@@ -96,7 +96,9 @@ internal static class PdfIncrement
     /// only its dictionary with an invisible field and widget, nothing the document shows) whose dictionary is a
     /// document time-stamp (<c>/Type /DocTimeStamp</c>, <c>/SubFilter /ETSI.RFC3161</c>) and whose byte range covers
     /// everything before it to the end of its update. Each time-stamp starts the next part. Another signature there is a
-    /// second signer.
+    /// second signer. What follows the signed bytes is read once to the end of the file (<see cref="PdfUpdate"/>): every
+    /// byte belongs to a revision a viewer reaches from the last <c>startxref</c> it takes, and no comment hides another
+    /// (review R6-V01).
     /// </summary>
     /// <param name="pdf">The whole file.</param>
     /// <param name="signedLength">Where the bytes the new signature covers end.</param>
@@ -109,10 +111,16 @@ internal static class PdfIncrement
         var stamps = new List<PdfByteRange>();
         for (var at = signedLength; at < pdf.Length;)
         {
+            // Everything after the part's start is read once, to the end of the file: the revisions a viewer reaches
+            // from the last startxref (review R6-V01). The validation data before the next time-stamp (all of it when
+            // there is none) is judged on this very reading.
+            PdfFile before;
+            PdfUpdate rest;
             PdfUpdate.Revision? stamped;
             try
             {
-                var rest = PdfUpdate.Read(pdf, at, pdf.Length, PdfFile.Read(pdf, at, budget), budget);
+                before = PdfFile.Read(pdf, at, budget);
+                rest = PdfUpdate.Read(pdf, at, pdf.Length, before, budget);
                 stamped = rest.Revisions.FirstOrDefault(static r => r.Objects.Any(static o => IsSignatureDictionary(o.Value)));
             }
             catch (PdfStructureException exception)
@@ -120,14 +128,13 @@ internal static class PdfIncrement
                 return (exception.TooComplex ? PdfCheck.TooComplex : PdfCheck.Malformed, PdfPart.ValidationData, stamps);
             }
 
-            if (stamped is null)
+            if (stamped is null || stamped.Start > at)
             {
-                return (CheckValidationData(pdf, at, pdf.Length, budget), PdfPart.ValidationData, stamps);
-            }
-
-            if (stamped.Start > at && CheckValidationData(pdf, at, stamped.Start, budget) is var data and not PdfCheck.Accepted)
-            {
-                return (data, PdfPart.ValidationData, stamps);
+                var data = Judge(() => IsValidationData(new Change(before, stamped is null ? rest : rest.Before(stamped), budget)));
+                if (stamped is null || data != PdfCheck.Accepted)
+                {
+                    return (data, PdfPart.ValidationData, stamps);
+                }
             }
 
             var dictionary = stamped.Objects.First(static o => IsSignatureDictionary(o.Value)).Value;
@@ -192,11 +199,24 @@ internal static class PdfIncrement
             return PdfCheck.Malformed;
         }
 
-        try
+        return Judge(() =>
         {
             var before = PdfFile.Read(pdf, boundary, budget);
             var update = PdfUpdate.Read(pdf, boundary, end, before, budget);
-            return rule(new Change(before, update, budget)) ? PdfCheck.Accepted : PdfCheck.Changed;
+            return rule(new Change(before, update, budget));
+        });
+    }
+
+    /// <summary>
+    /// Turns a decision into a verdict: a structure the reading cannot read is malformed or too complex.
+    /// </summary>
+    /// <param name="decide">Reads what it needs and tells whether the rules accept it.</param>
+    /// <returns>The verdict.</returns>
+    private static PdfCheck Judge(Func<bool> decide)
+    {
+        try
+        {
+            return decide() ? PdfCheck.Accepted : PdfCheck.Changed;
         }
         catch (PdfStructureException exception)
         {
@@ -322,7 +342,10 @@ internal static class PdfIncrement
 
         if (number == change.MetadataNumber)
         {
+            // The stream's dictionary keeps every entry but how its data is written (review R3-V05: no /Metadata of the
+            // metadata, no other subtype), and the XMP only its dates, tool, producer and instance.
             return was.IsStream && was.Type == "Metadata" && defined.Type == "Metadata" && change.Before.ReferenceCount(number) == 1
+                && SameExcept(defined.Value, was.Value, ["Length", "Filter", "DecodeParms"])
                 && PdfMetadata.ChangesOnlyDates(change.Before.Decode(was), change.Before.Decode(defined), change.Budget);
         }
 

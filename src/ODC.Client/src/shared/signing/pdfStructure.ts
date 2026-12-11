@@ -12,7 +12,9 @@
  * deadline ({@link PdfBudget}). Whatever it cannot read throws {@link PdfStructureError}; the caller then decides
  * nothing from the file. Flate data is inflated with the browser's `DecompressionStream`, so reading is asynchronous
  * where a stream is decoded (cross-reference and object streams); every object stream is decoded when the file is read,
- * and the rest of the reading is synchronous.
+ * and the rest of the reading is synchronous. No object may lie inside another (an entry pointing into another object's
+ * string is refused), the strings and names a reading builds are bounded by their bytes, and every object built is
+ * kept for the whole reading (review R3-V01), so nested objects cannot make it build the same bytes again and again.
  */
 
 /**
@@ -75,6 +77,11 @@ export interface PdfLimits {
     readonly maxStreamBytes: number;
     /** How many bytes all the streams of one reading may inflate to. */
     readonly maxDecodedBytes: number;
+    /**
+     * How many bytes the strings and names one reading builds may come to, counted by their tokens before they are
+     * decoded (review R3-V01: values are counted, not their bytes).
+     */
+    readonly maxStringBytes: number;
     /** How long one reading may work, in milliseconds. */
     readonly deadline: number;
 }
@@ -89,6 +96,7 @@ export const pdfLimits: PdfLimits = {
     maxSections: 1_024,
     maxStreamBytes: 16 * 1024 * 1024,
     maxDecodedBytes: 64 * 1024 * 1024,
+    maxStringBytes: 64 * 1024 * 1024,
     deadline: 10_000,
 };
 
@@ -98,11 +106,18 @@ const stepsPerClockCheck = 1024;
 /**
  * What one reading may still spend: its deadline, the values it builds and the bytes it inflates. Every loop of the
  * reading calls {@link PdfBudget.step}, so the deadline holds whatever the input. It also keeps the streams decoded so
- * far (by where their data lies), so reading the same file again up to another length inflates nothing twice.
+ * far (by where their data lies) and the objects built from the file (by their offset), so reading the same file again
+ * up to another length inflates and builds nothing twice (review R3-V01).
  */
 export class PdfBudget {
     /** The decoded streams by `start:length` of their data. */
     readonly decodedStreams = new Map<string, Uint8Array>();
+
+    /** The objects built from {@link PdfBudget.objectsOf} by their offset, with the length of the reading that built them. */
+    private readonly builtObjects = new Map<number, { readonly object: PdfObject; readonly length: number }>();
+
+    /** The file the kept objects were built from. */
+    private objectsOf: Uint8Array | null = null;
 
     /** The moment the reading must end. */
     private readonly deadline: number;
@@ -118,6 +133,9 @@ export class PdfBudget {
 
     /** The cross-reference entries gone through. */
     private xrefEntries = 0;
+
+    /** The bytes of the strings and names built. */
+    private stringBytes = 0;
 
     /**
      * Starts a budget.
@@ -163,6 +181,54 @@ export class PdfBudget {
         if (this.decodedBytes > this.limits.maxDecodedBytes) {
             throw limit("Too many inflated bytes.");
         }
+    }
+
+    /**
+     * Counts the bytes of a string or a name about to be built (its token's length).
+     * @param bytes The bytes.
+     */
+    strings(bytes: number): void {
+        this.stringBytes += bytes;
+        if (this.stringBytes > this.limits.maxStringBytes) {
+            throw limit("Too many bytes of strings.");
+        }
+    }
+
+    /**
+     * Finds an object an earlier reading built from the file at an offset, if a reading up to `length` would build the
+     * same: it ended before that reading's end, and before its own reading's end unless both end at the same place (the
+     * last token of an object ending exactly at the end may read longer in a longer part).
+     * @param file The file.
+     * @param offset The offset its entry names.
+     * @param length The length of the reading.
+     * @returns The object, or undefined.
+     */
+    findObject(file: Uint8Array, offset: number, length: number): PdfObject | undefined {
+        const kept = file === this.objectsOf ? this.builtObjects.get(offset) : undefined;
+        return kept !== undefined && kept.object.end <= length && (kept.object.end < kept.length || length === kept.length)
+            ? kept.object
+            : undefined;
+    }
+
+    /**
+     * Keeps an object built from the file (not a stream whose length is a reference: another reading may resolve it to
+     * another length).
+     * @param file The file.
+     * @param offset The offset its entry names.
+     * @param length The length of the reading that built it.
+     * @param object The object.
+     */
+    keepObject(file: Uint8Array, offset: number, length: number, object: PdfObject): void {
+        if (object.isStream && entryOf(object.value, "Length")?.kind === "reference") {
+            return;
+        }
+
+        if (file !== this.objectsOf) {
+            this.builtObjects.clear();
+            this.objectsOf = file;
+        }
+
+        this.builtObjects.set(offset, { object, length });
     }
 }
 
@@ -369,6 +435,13 @@ export class PdfParser {
     position: number;
 
     /**
+     * Whether a comment holding `startxref` is refused (what follows a signed version, review R6-V01): a reader that
+     * searches the file backwards for the keyword, as many viewers do, would take the one in the comment and follow it
+     * to a revision the check never saw.
+     */
+    refusesStartxrefInComments = false;
+
+    /**
      * Creates a parser.
      * @param data The data.
      * @param start Where reading starts.
@@ -391,8 +464,13 @@ export class PdfParser {
             if (isWhite(b)) {
                 this.position++;
             } else if (b === 0x25) {
+                const comment = this.position;
                 while (this.position < this.end && this.byte(this.position) !== 0x0d && this.byte(this.position) !== 0x0a) {
                     this.position++;
+                }
+
+                if (this.refusesStartxrefInComments && indexOf(this.data, "startxref", comment, this.position) >= 0) {
+                    throw malformed("A comment holds startxref: a reader searching for it would take another revision.");
                 }
             } else {
                 return;
@@ -845,6 +923,7 @@ export class PdfParser {
      * @returns The name, each byte as a Latin-1 character.
      */
     private decodeName(token: Token): string {
+        this.budget.strings(token.end - token.start);
         let name = "";
         for (let at = token.start + 1; at < token.end; at++) {
             const b = this.byte(at);
@@ -877,7 +956,9 @@ export class PdfParser {
      * @returns The bytes.
      */
     private decodeLiteral(token: Token): Uint8Array {
-        const bytes: number[] = [];
+        this.budget.strings(token.end - token.start);
+        const bytes = new Uint8Array(Math.max(token.end - token.start - 2, 0));
+        let length = 0;
         const last = token.end - 1;
         let at = token.start + 1;
         while (at < last) {
@@ -887,19 +968,19 @@ export class PdfParser {
                     at++;
                 }
 
-                bytes.push(0x0a);
+                bytes[length++] = 0x0a;
                 continue;
             }
 
             if (b !== 0x5c) {
-                bytes.push(b);
+                bytes[length++] = b;
                 continue;
             }
 
             const e = this.byte(at++);
             const escaped = escapes.get(e);
             if (escaped !== undefined) {
-                bytes.push(escaped);
+                bytes[length++] = escaped;
             } else if (e === 0x0d) {
                 if (at < last && this.byte(at) === 0x0a) {
                     at++;
@@ -912,13 +993,13 @@ export class PdfParser {
                     code = code * 8 + (this.byte(at++) - 0x30);
                 }
 
-                bytes.push(code & 0xff);
+                bytes[length++] = code & 0xff;
             } else {
-                bytes.push(e);
+                bytes[length++] = e;
             }
         }
 
-        return Uint8Array.from(bytes);
+        return length === bytes.length ? bytes : bytes.slice(0, length);
     }
 
     /**
@@ -927,6 +1008,7 @@ export class PdfParser {
      * @returns The bytes.
      */
     private decodeHex(token: Token): Uint8Array {
+        this.budget.strings(token.end - token.start);
         const bytes: number[] = [];
         let high = -1;
         for (let at = token.start + 1; at < token.end - 1; at++) {
@@ -964,7 +1046,7 @@ export interface PdfObject {
     readonly value: PdfValue;
     /** The offset of its header in the file, or -1 inside an object stream. */
     readonly offset: number;
-    /** Where it ends in the file (after `endobj`), or -1 when not known. */
+    /** Where it ends in the file (after `endobj` when built, after its value when scanned), or -1 inside an object stream. */
     readonly end: number;
     /** Whether it is a stream. */
     readonly isStream: boolean;
@@ -991,7 +1073,8 @@ export function typeOf(object: PdfObject): string | null {
  * Reads an indirect object at the parser's position: `12 0 obj`, the value and, when the value is built, `endobj` or
  * the stream with its data (found by its length).
  * @param parser The parser, at the object's header.
- * @param build Whether to build the value; otherwise only its references are scanned and the end is not read.
+ * @param build Whether to build the value; otherwise only its references are scanned and the end is not read (the
+ * object then ends after its value).
  * @param references Called with the numbers the object refers to.
  * @param length Resolves a stream's /Length.
  * @returns The object.
@@ -1010,7 +1093,17 @@ function readObject(
     }
 
     const value = parser.readValue(build, references);
-    const base = { ...header, value, offset, end: -1, isStream: false, dataStart: -1, dataLength: 0, container: -1, index: -1 };
+    const base = {
+        ...header,
+        value,
+        offset,
+        end: parser.position,
+        isStream: false,
+        dataStart: -1,
+        dataLength: 0,
+        container: -1,
+        index: -1,
+    };
     if (!build) {
         return base;
     }
@@ -1185,7 +1278,13 @@ function unpredict(data: Uint8Array, parameters: PdfValue): Uint8Array {
  * @param budget The budget of the reading.
  * @returns The decoded bytes.
  */
-async function decode(data: Uint8Array, start: number, length: number, dictionary: PdfValue, budget: PdfBudget): Promise<Uint8Array> {
+export async function decode(
+    data: Uint8Array,
+    start: number,
+    length: number,
+    dictionary: PdfValue,
+    budget: PdfBudget,
+): Promise<Uint8Array> {
     const key = `${start}:${length}`;
     const known = budget.decodedStreams.get(key);
     if (known) {
@@ -1256,6 +1355,9 @@ class PdfObjectStream {
         private readonly budget: PdfBudget,
     ) {}
 
+    /** The objects built so far, by index: each slot is built once (review R3-V01). */
+    private readonly built = new Map<number, PdfObject>();
+
     /** How many objects it holds. */
     get count(): number {
         return this.pairs.length;
@@ -1313,6 +1415,11 @@ class PdfObjectStream {
      * @returns The object.
      */
     read(index: number, build: boolean, references?: (number: number) => void): PdfObject {
+        const known = build ? this.built.get(index) : undefined;
+        if (known !== undefined) {
+            return known;
+        }
+
         const pair = this.pairs[index];
         if (pair === undefined) {
             throw malformed("An index outside the object stream.");
@@ -1327,7 +1434,7 @@ class PdfObjectStream {
             throw malformed("An object stream's slot holds more than one value.");
         }
 
-        return {
+        const found: PdfObject = {
             number: pair[0],
             generation: 0,
             value,
@@ -1339,6 +1446,11 @@ class PdfObjectStream {
             container: this.container,
             index,
         };
+        if (build) {
+            this.built.set(index, found);
+        }
+
+        return found;
     }
 }
 
@@ -1607,6 +1719,29 @@ function lastIndexOf(data: Uint8Array, word: string, before: number): number {
 }
 
 /**
+ * Finds the first occurrence of an ASCII word in a range of bytes.
+ * @param data The bytes.
+ * @param word The word.
+ * @param from Where the search starts.
+ * @param to Where the range ends.
+ * @returns Its offset, or -1.
+ */
+function indexOf(data: Uint8Array, word: string, from: number, to: number): number {
+    for (let at = from; at + word.length <= to; at++) {
+        let found = true;
+        for (let i = 0; i < word.length && found; i++) {
+            found = data[at + i] === word.charCodeAt(i);
+        }
+
+        if (found) {
+            return at;
+        }
+    }
+
+    return -1;
+}
+
+/**
  * Adds the numbers a built value refers to, without recursion.
  * @param value The value.
  * @param references The numbers.
@@ -1650,6 +1785,9 @@ export class PdfFile {
 
     /** The numbers the trailers refer to, once read. */
     private trailerReferences: Set<number> | null = null;
+
+    /** The offsets the entries of objects in the file name, in ascending order, once an object is read. */
+    private offsets: Int32Array | null = null;
 
     /**
      * Creates the file.
@@ -1914,12 +2052,48 @@ export class PdfFile {
             throw malformed("A cross-reference entry points outside the file.");
         }
 
-        const found = readObject(this.at(entry.value), build, references, (value) => this.indirectLength(value));
+        const found =
+            (build ? this.budget.findObject(this.pdf, entry.value, this.length) : undefined) ??
+            readObject(this.at(entry.value), build, references, (value) => this.indirectLength(value));
         if (found.number !== number || found.generation !== entry.extra) {
             throw malformed("Another object stands where the cross-reference points.");
         }
 
+        this.checkAlone(entry.value, found.end);
+        if (build) {
+            this.budget.keepObject(this.pdf, entry.value, this.length, found);
+        }
+
         return found;
+    }
+
+    /**
+     * Refuses an object that holds where another entry points (review R3-V01): an entry that points inside an object —
+     * into one of its literal strings, say — makes that string part of two objects, and a chain of such objects made
+     * the reading build the same bytes once per object. No writer lays objects over one another.
+     * @param offset The offset the object's entry names.
+     * @param end The byte after the object as read.
+     */
+    private checkAlone(offset: number, end: number): void {
+        if (this.offsets === null) {
+            this.offsets = Int32Array.from([...this.entries.values()].filter((e) => e.type === 1).map((e) => e.value)).sort();
+        }
+
+        // The first offset after the object's own.
+        let low = 0;
+        let high = this.offsets.length;
+        while (low < high) {
+            const middle = (low + high) >>> 1;
+            if ((this.offsets[middle] ?? 0) <= offset) {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
+        }
+
+        if (low < this.offsets.length && (this.offsets[low] ?? 0) < end) {
+            throw malformed("A cross-reference entry points inside another object.");
+        }
     }
 
     /**
@@ -1947,11 +2121,15 @@ export class PdfFile {
             throw malformed("An object stream is not in the file.");
         }
 
-        const found = readObject(this.at(entry.value), true, undefined, (value) => this.inFileLength(value));
+        const found =
+            this.budget.findObject(this.pdf, entry.value, this.length) ??
+            readObject(this.at(entry.value), true, undefined, (value) => this.inFileLength(value));
         if (found.number !== container || found.generation !== entry.extra) {
             throw malformed("Another object stands where the cross-reference points.");
         }
 
+        this.checkAlone(entry.value, found.end);
+        this.budget.keepObject(this.pdf, entry.value, this.length, found);
         return PdfObjectStream.open(this.pdf, found, this.budget);
     }
 
@@ -2027,6 +2205,29 @@ export interface PdfRevision {
 }
 
 /**
+ * Checks that a viewer takes the `startxref` that closes the last revision (review R6-V01): the last occurrence of the
+ * keyword in the bytes read, wherever it stands (a comment, a string, a stream's data), is that one; and in a file read
+ * to its end the last `%%EOF` of the file, if any, comes after it.
+ * @param pdf The whole file.
+ * @param from Where the update starts.
+ * @param end Where the part read ends.
+ * @param lastStartxref Where the keyword that closes the last revision stands.
+ */
+function checkViewersStartxref(pdf: Uint8Array, from: number, end: number, lastStartxref: number): void {
+    const keyword = lastIndexOf(pdf, "startxref", end);
+    if (keyword !== lastStartxref || keyword < from) {
+        throw malformed("A viewer would take another startxref than the one of the last revision.");
+    }
+
+    if (end === pdf.length) {
+        const eof = lastIndexOf(pdf, "%%EOF", end);
+        if (eof >= 0 && eof < lastStartxref) {
+            throw malformed("The last %%EOF comes before the last revision's startxref.");
+        }
+    }
+}
+
+/**
  * Tells whether an entry names exactly this definition.
  * @param entry The entry.
  * @param defined The definition.
@@ -2061,6 +2262,13 @@ function updateStreamLength(value: PdfValue | undefined): number {
  * before the revision must repeat the current entry of that number, never an older definition, and no object in use
  * is freed. So every object a viewer can reach is one the check sees, and every object the check sees is the one a
  * viewer uses.
+ *
+ * The revisions are those a viewer reaches from the `startxref` it takes (review R6-V01): viewers search the file
+ * backwards for the last `startxref`, wherever it stands, and follow it and the /Prev chain. So no comment of the
+ * update may hold `startxref`, only white space may stand between the keyword and its offset, the last `startxref` of
+ * the bytes read must be the one that closes the last revision, and the last `%%EOF` of a file read to its end must
+ * come after it. A revision hidden in a stream's data and named by a `startxref` in a comment reaches no viewer then:
+ * such a file is refused.
  */
 export class PdfUpdate {
     /** The revisions, oldest first. */
@@ -2090,7 +2298,9 @@ export class PdfUpdate {
         const update = new PdfUpdate();
         const state = new Map<number, PdfXrefEntry>();
         const parser = new PdfParser(pdf, from, end, budget);
+        parser.refusesStartxrefInComments = true;
         let revision: PdfRevision = { start: from, end: -1, objects: [], section: null };
+        let lastStartxref = -1;
         while (!parser.atEnd()) {
             budget.step();
             const at = parser.position;
@@ -2105,10 +2315,21 @@ export class PdfUpdate {
             }
 
             if (parser.tryReadKeyword("startxref")) {
-                if (revision.section === null || parser.readInteger() !== revision.section.offset) {
+                // A viewer reads the offset right after the keyword: nothing but white space may stand between them.
+                let offset = parser.position;
+                while (offset < end && isWhite(pdf[offset] ?? -1)) {
+                    offset++;
+                }
+
+                if (
+                    revision.section === null ||
+                    (offset < end && pdf[offset] === 0x25) ||
+                    parser.readInteger() !== revision.section.offset
+                ) {
                     throw malformed("startxref does not name the revision's cross-reference.");
                 }
 
+                lastStartxref = at;
                 revision.end = parser.position;
                 update.close(revision, before, state);
                 revision = { start: parser.position, end: -1, objects: [], section: null };
@@ -2136,7 +2357,30 @@ export class PdfUpdate {
             throw malformed("The update ends without a cross-reference and startxref.");
         }
 
+        checkViewersStartxref(pdf, from, end, lastStartxref);
         return update;
+    }
+
+    /**
+     * The part of the update before one of its revisions, as a reading that ended where that revision starts reads it
+     * (its revisions were read and checked the same way), so the part is not read again.
+     * @param revision The revision.
+     * @returns The revisions before it.
+     */
+    before(revision: PdfRevision): PdfUpdate {
+        const part = new PdfUpdate();
+        for (const earlier of this.revisions) {
+            if (earlier === revision) {
+                break;
+            }
+
+            part.revisions.push(earlier);
+            for (const found of earlier.objects) {
+                part.newestDefinitions.set(found.number, found);
+            }
+        }
+
+        return part;
     }
 
     /**

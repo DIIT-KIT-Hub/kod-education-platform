@@ -9,7 +9,8 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// the process with a stack overflow). Names and strings are decoded as a viewer decodes them, a dictionary with a key
 /// twice is refused (a viewer would take one of them, the check could take the other: review R3-T01), and every token
 /// counts against the deadline of the <see cref="PdfBudget"/>. A value is either built (<c>build: true</c>, counted
-/// against <see cref="PdfLimits.MaxValues"/>) or only scanned for its references, which builds nothing.
+/// against <see cref="PdfLimits.MaxValues"/>, its strings and names against <see cref="PdfLimits.MaxStringBytes"/>) or
+/// only scanned for its references, which builds nothing.
 /// </summary>
 /// <param name="data">The data.</param>
 /// <param name="start">Where reading starts.</param>
@@ -74,6 +75,13 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
     public byte[] Data => data;
 
     /// <summary>
+    /// Gets a value indicating whether a comment holding <c>startxref</c> is refused (what follows a signed version,
+    /// review R6-V01): a reader that searches the file backwards for the keyword, as many viewers do, would take the one
+    /// in the comment and follow it to a revision the check never saw.
+    /// </summary>
+    public bool RefusesStartxrefInComments { get; init; }
+
+    /// <summary>
     /// Tells whether a byte is white space (PDF: NUL, tab, line feed, form feed, carriage return, space).
     /// </summary>
     /// <param name="b">The byte.</param>
@@ -102,9 +110,15 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
             }
             else if (b == '%')
             {
+                var comment = Position;
                 while (Position < end && data[Position] is not ((byte)'\r' or (byte)'\n'))
                 {
                     Position++;
+                }
+
+                if (RefusesStartxrefInComments && data.AsSpan(comment, Position - comment).IndexOf("startxref"u8) >= 0)
+                {
+                    throw PdfStructureException.Malformed("A comment holds startxref: a reader searching for it would take another revision.");
                 }
             }
             else
@@ -612,6 +626,7 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
     /// <returns>The name, each byte as a Latin-1 character.</returns>
     private string DecodeName(Token token)
     {
+        budget.Strings(token.End - token.Start);
         var raw = data.AsSpan(token.Start + 1, token.End - token.Start - 1);
         if (raw.IndexOf((byte)'#') < 0)
         {
@@ -648,13 +663,15 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
 
     /// <summary>
     /// Decodes a literal string (ISO 32000-2 §7.3.4.2): escapes, octal codes, line continuations, ends of line read as
-    /// a line feed.
+    /// a line feed. Its bytes are counted against <see cref="PdfLimits.MaxStringBytes"/> before anything is allocated.
     /// </summary>
     /// <param name="token">The token.</param>
     /// <returns>The bytes.</returns>
     private byte[] DecodeLiteral(Token token)
     {
-        var bytes = new List<byte>(token.End - token.Start);
+        budget.Strings(token.End - token.Start);
+        var bytes = new byte[Math.Max(token.End - token.Start - 2, 0)];
+        var length = 0;
         var at = token.Start + 1;
         var last = token.End - 1;
         while (at < last)
@@ -667,13 +684,13 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
                     at++;
                 }
 
-                bytes.Add((byte)'\n');
+                bytes[length++] = (byte)'\n';
                 continue;
             }
 
             if (b != '\\')
             {
-                bytes.Add(b);
+                bytes[length++] = b;
                 continue;
             }
 
@@ -681,19 +698,19 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
             switch (e)
             {
                 case (byte)'n':
-                    bytes.Add((byte)'\n');
+                    bytes[length++] = (byte)'\n';
                     break;
                 case (byte)'r':
-                    bytes.Add((byte)'\r');
+                    bytes[length++] = (byte)'\r';
                     break;
                 case (byte)'t':
-                    bytes.Add((byte)'\t');
+                    bytes[length++] = (byte)'\t';
                     break;
                 case (byte)'b':
-                    bytes.Add((byte)'\b');
+                    bytes[length++] = (byte)'\b';
                     break;
                 case (byte)'f':
-                    bytes.Add((byte)'\f');
+                    bytes[length++] = (byte)'\f';
                     break;
                 case (byte)'\r':
                     if (at < last && data[at] == '\n')
@@ -711,24 +728,26 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
                         code = (code * 8) + (data[at++] - '0');
                     }
 
-                    bytes.Add((byte)code);
+                    bytes[length++] = (byte)code;
                     break;
                 default:
-                    bytes.Add(e);
+                    bytes[length++] = e;
                     break;
             }
         }
 
-        return [.. bytes];
+        return length == bytes.Length ? bytes : bytes.AsSpan(0, length).ToArray();
     }
 
     /// <summary>
-    /// Decodes a hexadecimal string; a missing last digit is zero.
+    /// Decodes a hexadecimal string; a missing last digit is zero. Its bytes are counted against
+    /// <see cref="PdfLimits.MaxStringBytes"/> before anything is allocated.
     /// </summary>
     /// <param name="token">The token.</param>
     /// <returns>The bytes.</returns>
     private byte[] DecodeHex(Token token)
     {
+        budget.Strings(token.End - token.Start);
         var bytes = new List<byte>((token.End - token.Start) / 2);
         var high = -1;
         for (var at = token.Start + 1; at < token.End - 1; at++)

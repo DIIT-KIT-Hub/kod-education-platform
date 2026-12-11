@@ -3,11 +3,13 @@ using System.Diagnostics;
 namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>
-/// What one check of a PDF may still spend (<see cref="PdfLimits"/>): its deadline, the values it builds, the bytes it
-/// inflates and the cross-reference entries it reads. Work is counted in units — a step of a loop, or the bytes a scan
-/// passes over (a comment, a string, a run of inflated data, a predictor's rows) — and the clock is read every few
-/// thousand units, so no single pass runs long past the deadline whatever its input (review R3-Q02: the clock used to
-/// be read only every 1024 steps, however many bytes each step scanned).
+/// What one check of a PDF may still spend (<see cref="PdfLimits"/>): its deadline, the values it builds, the bytes of
+/// the strings and names it builds, the bytes it inflates and the cross-reference entries it reads. Work is counted in
+/// units — a step of a loop, or the bytes a scan passes over (a comment, a string, a run of inflated data, a
+/// predictor's rows) — and the clock is read every few thousand units, so no single pass runs long past the deadline
+/// whatever its input (review R3-Q02: the clock used to be read only every 1024 steps, however many bytes each step
+/// scanned). It also keeps what the check has read of its file (<see cref="Objects"/>), so reading the file again up
+/// to another length builds no object twice (review R3-V01).
 /// </summary>
 /// <param name="limits">The limits.</param>
 internal sealed class PdfBudget(PdfLimits limits)
@@ -48,6 +50,11 @@ internal sealed class PdfBudget(PdfLimits limits)
     private long _decoded;
 
     /// <summary>
+    /// The bytes of the strings and names built.
+    /// </summary>
+    private long _strings;
+
+    /// <summary>
     /// The cross-reference entries read.
     /// </summary>
     private long _xrefEntries;
@@ -56,6 +63,11 @@ internal sealed class PdfBudget(PdfLimits limits)
     /// Gets the limits.
     /// </summary>
     public PdfLimits Limits => limits;
+
+    /// <summary>
+    /// Gets the objects and object streams the check has read of its file.
+    /// </summary>
+    public PdfObjectCache Objects { get; } = new();
 
     /// <summary>
     /// Counts a step of work and refuses the check once its deadline has passed.
@@ -89,6 +101,20 @@ internal sealed class PdfBudget(PdfLimits limits)
         if (_decoded > limits.MaxDecodedBytes)
         {
             throw PdfStructureException.Limit("Too many inflated bytes.");
+        }
+    }
+
+    /// <summary>
+    /// Counts the bytes of a string or a name about to be built (the length of its token, which its decoded bytes never
+    /// exceed), before anything is allocated for it.
+    /// </summary>
+    /// <param name="bytes">The bytes.</param>
+    public void Strings(long bytes)
+    {
+        _strings += bytes;
+        if (_strings > limits.MaxStringBytes)
+        {
+            throw PdfStructureException.Limit("Too many bytes of strings.");
         }
     }
 

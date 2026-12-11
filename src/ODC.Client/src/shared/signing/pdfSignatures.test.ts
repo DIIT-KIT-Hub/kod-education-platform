@@ -14,7 +14,7 @@ import {
     type StreamEntry,
 } from "@/test/pdf";
 import { agreesWithLibrary, pdfSignedToTheEnd, readPdfSignatures } from "./pdfSignatures";
-import { PdfBudget, PdfFile, type PdfLimits, pdfLimits } from "./pdfStructure";
+import { PdfBudget, PdfFile, type PdfLimits, PdfStructureError, pdfLimits } from "./pdfStructure";
 
 /** A page whose content was changed after signing. */
 const changedPage = "4 0 obj\n<< /Length 14 >>\nstream\nBT (900) Tj ET\nendstream\nendobj\n";
@@ -482,5 +482,162 @@ describe("the reading through the cross-reference (R6-Q01, M25)", () => {
         expect(await verdict(compressed, { ...pdfLimits, maxStreamBytes: 16 }), "a stream inflated").toBe("unreadable");
         expect(await verdict(compressed, { ...pdfLimits, maxDecodedBytes: 16 }), "every stream inflated").toBe("unreadable");
         expect(await verdict(bytes(compressed.text.replace(/stream\nx/, "stream\ny"))), "broken compressed data").toBe("unreadable");
+    });
+});
+
+describe("objects laid over one another (R3-V01)", () => {
+    /**
+     * A document with a second page written inside a literal string of a first one, the cross-reference listing both.
+     * @param nested Whether the second page stands inside the first one's string (else after it).
+     * @returns The builder.
+     */
+    const pages = (nested: boolean) => {
+        const pdf = new PdfBuilder("");
+        pdf.size = 8;
+        const inner = "7 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /X (content) >>\nendobj\n";
+        const outer = nested
+            ? `6 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /X (\n${inner}) >>\nendobj\n`
+            : `6 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /X (content) >>\nendobj\n${inner}`;
+        return pdf.revise(
+            "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R 6 0 R 7 0 R] /Count 3 >>\nendobj\n" +
+                "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>\nendobj\n" +
+                "4 0 obj\n<< /Length 16 >>\nstream\nBT (order) Tj ET\nendstream\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n" +
+                outer,
+        );
+    };
+
+    it("refuses an entry that points inside another object", async () => {
+        const nested = pages(true);
+        const file = await PdfFile.read(nested.bytes, nested.bytes.length, new PdfBudget());
+        expect(file.get(7), "the inner page alone").toBeDefined();
+        expect(() => file.get(6), "the page that holds it").toThrow(PdfStructureError);
+        expect(await verdict(nested.sign())).toBe("unreadable");
+
+        expect(await verdict(pages(false).sign()), "the same pages one after another").toBe("signed");
+    });
+
+    it("builds each object of the file once for the whole reading", async () => {
+        const pdf = new PdfBuilder().sign().validationData();
+        const budget = new PdfBudget();
+        const signedLength = pdf.text.lastIndexOf("%%EOF", pdf.text.lastIndexOf("%%EOF") - 1) + 6;
+        const page = (await PdfFile.read(pdf.bytes, signedLength, budget)).get(3);
+        expect((await PdfFile.read(pdf.bytes, pdf.bytes.length, budget)).get(3)).toBe(page);
+        expect((await PdfFile.read(pdf.bytes, pdf.bytes.length, new PdfBudget())).get(3)).not.toBe(page);
+    });
+
+    it("counts the bytes of the strings and names it builds", async () => {
+        const signed = new PdfBuilder().sign();
+        expect(await verdict(signed)).toBe("signed");
+        expect(await verdict(signed, { ...pdfLimits, maxStringBytes: 16 })).toBe("unreadable");
+    });
+});
+
+describe("the startxref a viewer takes (R6-V01)", () => {
+    /**
+     * Validation data whose one new object, a certificate's data, holds a whole revision that changes the page's
+     * content: its definition, a table listing it and a trailer whose /Prev is the file's table before.
+     * @returns The builder and where the hidden revision's table stands.
+     */
+    const hiddenRevision = () => {
+        const pdf = new PdfBuilder().sign().validationData();
+        const n = pdf.size++;
+        const start = pdf.text.length;
+        const data = (at: number) =>
+            `4 0 obj\n<< /Length 14 >>\nstream\nBT (900) Tj ET\nendstream\nendobj\nxref\n4 1\n${pad(at)} 00000 n \n` +
+            `trailer\n<< /Size ${pdf.size} /Prev ${pdf.xref} /Root 1 0 R /Info 5 0 R >>\n`;
+        const header = `${n} 0 obj\n<< /Length ${data(0).length} >>\nstream\n`;
+        const content = data(start + header.length);
+        const xref = start + header.length + content.indexOf("xref\n");
+        pdf.update(`${header}${content}\nendstream\nendobj\n`, { entries: new Map([[n, start]]) });
+        return { pdf, xref };
+    };
+
+    it("refuses a startxref in a comment after the signed bytes", async () => {
+        const { pdf, xref } = hiddenRevision();
+        const commented = bytes(`${pdf.text}% startxref ${xref}\n%%EOF\n`);
+
+        // A viewer takes the last startxref and shows the hidden content.
+        const viewer = await PdfFile.read(commented, commented.length, new PdfBudget());
+        expect(viewer.get(4)?.offset).toBe(pdf.text.indexOf("4 0 obj", pdf.text.lastIndexOf("stream\n4 0 obj")));
+        expect(await verdict(commented)).toBe("unreadable");
+
+        // Without the comment no viewer reaches it: it is nothing but a certificate's data.
+        expect(await verdict(pdf)).toBe("signed");
+    });
+
+    it("refuses any other way of making a viewer take another startxref", async () => {
+        const pdf = new PdfBuilder().sign().validationData();
+        const last = pdf.text.lastIndexOf("startxref\n");
+        const between = `${pdf.text.slice(0, last)}startxref % 9\n${pdf.text.slice(last + "startxref\n".length)}`;
+        expect(await verdict(bytes(between)), "a comment between the keyword and its offset").toBe("unreadable");
+        expect(await verdict(bytes(`${pdf.text}% the startxref is 9\n`)), "a comment naming it").toBe("unreadable");
+        expect(await verdict(bytes(`${pdf.text}% a comment\n`)), "another comment").toBe("signed");
+        expect(await verdict(bytes(pdf.text.slice(0, -"%%EOF\n".length))), "the last %%EOF before the last startxref").toBe("unreadable");
+    });
+});
+
+describe("the metadata of a document time-stamp's update (R3-V05)", () => {
+    /** The namespace of RDF. */
+    const rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+
+    /**
+     * XMP metadata with a title, a modification date and a history.
+     * @param date The modification date.
+     * @param inDate What the date element holds after the date.
+     * @param history The history (inside its sequence).
+     * @returns The XML.
+     */
+    const xmp = (date: string, inDate = "", history = "") =>
+        `<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="${rdf}">` +
+        `<rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">` +
+        `<dc:title><rdf:Alt><rdf:li xml:lang="x-default">Pay 100</rdf:li></rdf:Alt></dc:title><xmp:ModifyDate>${date}${inDate}</xmp:ModifyDate>` +
+        `<xmpMM:History xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/" xmlns:stEvt="http://ns.adobe.com/xap/1.0/sType/ResourceEvent#"><rdf:Seq>${history}</rdf:Seq></xmpMM:History>` +
+        `</rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>`;
+
+    /**
+     * The metadata stream as object 6.
+     * @param xml Its XML.
+     * @param dictionary Its dictionary but the length.
+     * @returns The object.
+     */
+    const metadata = (xml: string, dictionary = "/Type /Metadata /Subtype /XML") =>
+        `6 0 obj\n<< ${dictionary} /Length ${xml.length} >>\nstream\n${xml}\nendstream\nendobj\n`;
+
+    /**
+     * Signs a document with metadata and time-stamps it with the metadata written again.
+     * @param again The metadata of the time-stamp's update.
+     * @returns The verdict.
+     */
+    const stamped = (again: string) => {
+        const pdf = new PdfBuilder(undefined, " /Metadata 6 0 R");
+        pdf.size = 7;
+        return verdict(
+            pdf
+                .update(metadata(xmp("2026-12-01")))
+                .sign()
+                .validationData()
+                .stamp({ extra: again }),
+        );
+    };
+
+    it("may change only the dates, tools and history", async () => {
+        expect(await stamped(metadata(xmp("2026-12-06"))), "a new date").toBe("signed");
+        const saved = '<rdf:li rdf:parseType="Resource"><stEvt:action>saved</stEvt:action></rdf:li>';
+        expect(await stamped(metadata(xmp("2026-12-06", "", saved))), "a history of saves").toBe("signed");
+        expect(
+            await stamped(metadata(xmp("2026-12-06", "", '<rdf:li><rdf:Description stEvt:action="saved"/></rdf:li>'))),
+            "events as attributes",
+        ).toBe("signed");
+    });
+
+    it("refuses a title nested inside a property that may change, and another dictionary", async () => {
+        const title = '<dc:title><rdf:Alt><rdf:li xml:lang="x-default">Pay 900</rdf:li></rdf:Alt></dc:title>';
+        expect(await stamped(metadata(xmp("2026-12-06", title))), "a title inside the date").toBe("changed");
+        expect(
+            await stamped(metadata(xmp("2026-12-06", "", '<rdf:li><rdf:Description stEvt:action="saved" dc:title="Pay 900"/></rdf:li>'))),
+            "a title as an attribute of an event",
+        ).toBe("changed");
+        expect(await stamped(metadata(xmp("2026-12-06").replace("Pay 100", "Pay 900"))), "another title").toBe("changed");
+        expect(await stamped(metadata(xmp("2026-12-06"), "/Type /Metadata /Subtype /Other")), "another subtype").toBe("changed");
     });
 });

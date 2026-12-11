@@ -10,6 +10,14 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// and the instance's identifier and history. Everything else — the title, the author, the subject, any other property —
 /// must stay as it was, so the update cannot make a viewer show other properties than the signed version.
 /// The XML is read as a stream of tokens (no DTD, no resolver, no recursion, every token counted by the budget).
+/// <para>
+/// The comparison is structural over the whole tree: every element and attribute outside those properties is compared,
+/// at any depth, and a property that may change may hold nothing but a value — text, the RDF containers of a value
+/// (<c>rdf:Seq</c>, <c>rdf:Bag</c>, <c>rdf:Alt</c>, <c>rdf:li</c>, <c>rdf:Description</c>) and the fields of a history
+/// event (<c>stEvt:*</c>), with no attribute but a language, <c>rdf:parseType</c> and those fields (review R3-V05: a
+/// title nested inside a date, as an element or as an attribute of an <c>rdf:Description</c>, was left out of the
+/// comparison with the date, and viewers that look for <c>dc:title</c> anywhere showed it).
+/// </para>
 /// </summary>
 internal static class PdfMetadata
 {
@@ -17,6 +25,31 @@ internal static class PdfMetadata
     /// How deep the metadata's elements may nest (XMP nests a handful of levels).
     /// </summary>
     private const int MaxDepth = 64;
+
+    /// <summary>
+    /// The namespace of RDF.
+    /// </summary>
+    private const string Rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+
+    /// <summary>
+    /// The namespace of the fields of a history event (<c>xmpMM:History</c>).
+    /// </summary>
+    private const string ResourceEvent = "http://ns.adobe.com/xap/1.0/sType/ResourceEvent#";
+
+    /// <summary>
+    /// The namespace of namespace declarations.
+    /// </summary>
+    private const string Xmlns = "http://www.w3.org/2000/xmlns/";
+
+    /// <summary>
+    /// The namespace of <c>xml:lang</c>.
+    /// </summary>
+    private const string Xml = "http://www.w3.org/XML/1998/namespace";
+
+    /// <summary>
+    /// The RDF elements a value may be written with.
+    /// </summary>
+    private static readonly HashSet<string> RdfContainers = new(StringComparer.Ordinal) { "Seq", "Bag", "Alt", "li", "Description" };
 
     /// <summary>
     /// The properties a signer may write again: namespace and local name.
@@ -58,7 +91,7 @@ internal static class PdfMetadata
     /// <summary>
     /// Reads the metadata as tokens: each element with its attributes (sorted, namespace declarations left out), each
     /// text that is not only white space, each end of an element; the properties a signer may change are left out
-    /// whole, as elements and as attributes.
+    /// whole, as elements and as attributes, once <see cref="SkipValue"/> found nothing but a value in them.
     /// </summary>
     /// <param name="xml">The decoded metadata.</param>
     /// <param name="budget">The budget of the check.</param>
@@ -91,7 +124,11 @@ internal static class PdfMetadata
                 switch (reader.NodeType)
                 {
                     case XmlNodeType.Element when Changing.Contains((reader.NamespaceURI, reader.LocalName)):
-                        reader.Skip();
+                        if (!SkipValue(reader, budget))
+                        {
+                            return null;
+                        }
+
                         skipped = !reader.EOF;
                         break;
                     case XmlNodeType.Element:
@@ -128,6 +165,78 @@ internal static class PdfMetadata
         }
 
         return tokens;
+    }
+
+    /// <summary>
+    /// Moves past a property a signer may write again, checking that it holds nothing but a value (review R3-V05):
+    /// text, the RDF containers of a value and the fields of a history event, with no other attribute than a language,
+    /// <c>rdf:parseType</c> and those fields. Like <see cref="XmlReader.Skip"/>, it leaves the reader on the node after
+    /// the property's end.
+    /// </summary>
+    /// <param name="reader">The reader, on the property's element.</param>
+    /// <param name="budget">The budget of the check.</param>
+    /// <returns>Whether the property holds only a value.</returns>
+    private static bool SkipValue(XmlReader reader, PdfBudget budget)
+    {
+        var depth = reader.Depth;
+        if (!HoldsOnlyValueAttributes(reader, budget))
+        {
+            return false;
+        }
+
+        if (reader.IsEmptyElement)
+        {
+            reader.Read();
+            return true;
+        }
+
+        while (reader.Read())
+        {
+            budget.Step();
+            switch (reader.NodeType)
+            {
+                case XmlNodeType.EndElement when reader.Depth == depth:
+                    reader.Read();
+                    return true;
+                case XmlNodeType.Element:
+                    var partOfValue = reader.NamespaceURI == ResourceEvent || (reader.NamespaceURI == Rdf && RdfContainers.Contains(reader.LocalName));
+                    if (reader.Depth >= MaxDepth || !partOfValue || !HoldsOnlyValueAttributes(reader, budget))
+                    {
+                        return false;
+                    }
+
+                    break;
+                case XmlNodeType.Text or XmlNodeType.CDATA:
+                    budget.Bytes(reader.Value.Length);
+                    break;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Tells whether the element the reader stands on has only the attributes of a value: namespace declarations, a
+    /// language, <c>rdf:parseType</c> and the fields of a history event.
+    /// </summary>
+    /// <param name="reader">The reader, on an element.</param>
+    /// <param name="budget">The budget of the check.</param>
+    /// <returns>Whether it has.</returns>
+    private static bool HoldsOnlyValueAttributes(XmlReader reader, PdfBudget budget)
+    {
+        var only = true;
+        if (reader.MoveToFirstAttribute())
+        {
+            do
+            {
+                budget.Bytes(reader.Value.Length);
+                only &= reader.NamespaceURI is Xmlns or Xml or ResourceEvent || (reader.NamespaceURI == Rdf && reader.LocalName == "parseType");
+            }
+            while (reader.MoveToNextAttribute());
+            reader.MoveToElement();
+        }
+
+        return only;
     }
 
     /// <summary>

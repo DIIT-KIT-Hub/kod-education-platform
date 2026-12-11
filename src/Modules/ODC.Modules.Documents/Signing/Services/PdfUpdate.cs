@@ -9,6 +9,15 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// that points before the revision must repeat the current entry of that number (an object listed again unchanged),
 /// never an older definition, and no object in use is freed. So every object a viewer can reach is one the check
 /// sees, and every object the check sees is the one a viewer uses.
+/// <para>
+/// The revisions are those a viewer reaches from the <c>startxref</c> it takes (review R6-V01): viewers search the file
+/// backwards for the last <c>startxref</c>, wherever it stands, and follow it and the <c>/Prev</c> chain. So no comment
+/// of the update may hold <c>startxref</c>, only white space may stand between the keyword and its offset, the last
+/// <c>startxref</c> of the bytes read must be the one that closes the last revision, and the last <c>%%EOF</c> of a
+/// file read to its end must come after it (a reader that looks back from the last <c>%%EOF</c> finds that keyword
+/// too). A revision hidden in a stream's data and named by a <c>startxref</c> in a comment reaches no viewer then: such
+/// a file is refused.
+/// </para>
 /// </summary>
 internal sealed class PdfUpdate
 {
@@ -51,8 +60,9 @@ internal sealed class PdfUpdate
         ArgumentNullException.ThrowIfNull(budget);
         var update = new PdfUpdate();
         var state = new Dictionary<int, PdfXrefEntry>();
-        var parser = new PdfParser(pdf, from, end, budget);
+        var parser = new PdfParser(pdf, from, end, budget) { RefusesStartxrefInComments = true };
         var revision = new Revision { Start = from };
+        var lastStartxref = -1;
         while (!parser.AtEnd())
         {
             budget.Step();
@@ -76,11 +86,19 @@ internal sealed class PdfUpdate
 
             if (parser.TryReadKeyword("startxref"u8))
             {
-                if (revision.Section is null || parser.ReadInteger() != revision.Section.Offset)
+                // A viewer reads the offset right after the keyword: nothing but white space may stand between them.
+                var offset = parser.Position;
+                while (offset < end && PdfParser.IsWhite(pdf[offset]))
+                {
+                    offset++;
+                }
+
+                if (revision.Section is null || (offset < end && pdf[offset] == '%') || parser.ReadInteger() != revision.Section.Offset)
                 {
                     throw PdfStructureException.Malformed("startxref does not name the revision's cross-reference.");
                 }
 
+                lastStartxref = at;
                 revision.End = parser.Position;
                 update.Close(revision, before, state, budget);
                 revision = new Revision { Start = parser.Position };
@@ -114,6 +132,7 @@ internal sealed class PdfUpdate
             throw PdfStructureException.Malformed("The update ends without a cross-reference and startxref.");
         }
 
+        CheckViewersStartxref(pdf, from, end, lastStartxref, budget);
         return update;
     }
 
@@ -125,6 +144,27 @@ internal sealed class PdfUpdate
     public PdfObject? Newest(int number) => _newest.GetValueOrDefault(number);
 
     /// <summary>
+    /// Gets the part of the update before one of its revisions, as a reading that ended where that revision starts
+    /// reads it (its revisions were read and checked the same way), so the part is not read again.
+    /// </summary>
+    /// <param name="revision">The revision.</param>
+    /// <returns>The revisions before it.</returns>
+    public PdfUpdate Before(Revision revision)
+    {
+        var part = new PdfUpdate();
+        foreach (var earlier in Revisions.TakeWhile(r => r != revision))
+        {
+            part.Revisions.Add(earlier);
+            foreach (var found in earlier.Objects)
+            {
+                part._newest[found.Number] = found;
+            }
+        }
+
+        return part;
+    }
+
+    /// <summary>
     /// The length of a stream of the update: written in its dictionary (an update has no reason to write it elsewhere,
     /// and its objects are read in order, before their cross-reference).
     /// </summary>
@@ -132,6 +172,39 @@ internal sealed class PdfUpdate
     /// <returns>The length.</returns>
     private static long StreamLength(PdfValue? value)
         => value is not null && value.TryInteger(out var length) ? length : throw PdfStructureException.Malformed("A stream of the update has no direct /Length.");
+
+    /// <summary>
+    /// Checks that a viewer takes the <c>startxref</c> that closes the last revision (review R6-V01): the last
+    /// occurrence of the keyword in the bytes read, wherever it stands (a comment, a string, a stream's data), is that
+    /// one; and in a file read to its end the last <c>%%EOF</c> of the file, if any, comes after it.
+    /// </summary>
+    /// <param name="pdf">The whole file.</param>
+    /// <param name="from">Where the update starts.</param>
+    /// <param name="end">Where the part read ends.</param>
+    /// <param name="lastStartxref">Where the keyword that closes the last revision stands.</param>
+    /// <param name="budget">The budget of the check.</param>
+    private static void CheckViewersStartxref(byte[] pdf, int from, int end, int lastStartxref, PdfBudget budget)
+    {
+        var part = pdf.AsSpan(from, end - from);
+        var keyword = part.LastIndexOf("startxref"u8);
+        budget.Bytes(part.Length - Math.Max(keyword, 0));
+        if (from + keyword != lastStartxref)
+        {
+            throw PdfStructureException.Malformed("A viewer would take another startxref than the one of the last revision.");
+        }
+
+        if (end != pdf.Length)
+        {
+            return;
+        }
+
+        var eof = pdf.AsSpan(0, end).LastIndexOf("%%EOF"u8);
+        budget.Bytes(end - Math.Max(eof, 0));
+        if (eof >= 0 && eof < lastStartxref)
+        {
+            throw PdfStructureException.Malformed("The last %%EOF comes before the last revision's startxref.");
+        }
+    }
 
     /// <summary>
     /// Tells whether an entry names exactly this definition.

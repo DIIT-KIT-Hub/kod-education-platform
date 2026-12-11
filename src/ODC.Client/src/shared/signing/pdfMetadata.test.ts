@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { bytes } from "@/test/pdf";
+import { changesOnlyDates } from "./pdfMetadata";
+import { PdfBudget } from "./pdfStructure";
+
+/** The namespaces of the metadata. */
+const namespaces =
+    'xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/" ' +
+    'xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/" xmlns:stEvt="http://ns.adobe.com/xap/1.0/sType/ResourceEvent#"';
+
+/**
+ * XMP metadata with a title and the given properties.
+ * @param title The title.
+ * @param properties More properties of the description.
+ * @param attributes More attributes of the description.
+ * @returns The XML.
+ */
+const xmp = (title: string, properties = "", attributes = "") =>
+    `<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF ${namespaces}>` +
+    `<rdf:Description rdf:about=""${attributes}>\n  <dc:title><rdf:Alt><rdf:li xml:lang="x-default">${title}</rdf:li></rdf:Alt></dc:title>${properties}</rdf:Description>` +
+    `</rdf:RDF></x:xmpmeta><?xpacket end="w"?>`;
+
+/**
+ * Compares two metadata texts.
+ * @param was The signed version's.
+ * @param now The update's.
+ * @returns Whether only the changing properties differ.
+ */
+const compare = (was: string, now: string) => changesOnlyDates(bytes(was), bytes(now), new PdfBudget());
+
+describe("changesOnlyDates", () => {
+    it("lets the dates, tools, producer, instance and history change", () => {
+        const signed = xmp("Pay 100", "<xmp:ModifyDate>2026-12-01</xmp:ModifyDate>", ' xmp:CreatorTool="Word"');
+        expect(compare(signed, signed)).toBe(true);
+        expect(compare(signed, xmp("Pay 100", "<xmp:ModifyDate>2026-12-06</xmp:ModifyDate>", ' xmp:CreatorTool="IIT"'))).toBe(true);
+        const history =
+            '<xmpMM:History><rdf:Seq><rdf:li rdf:parseType="Resource"><stEvt:action>saved</stEvt:action></rdf:li>' +
+            '<rdf:li><rdf:Description stEvt:action="saved" stEvt:when="2026-12-06"/></rdf:li></rdf:Seq></xmpMM:History>';
+        expect(compare(signed, xmp("Pay 100", `<xmp:ModifyDate>2026-12-06</xmp:ModifyDate>${history}`, ' xmp:CreatorTool="IIT"'))).toBe(
+            true,
+        );
+        expect(
+            compare(
+                xmp("Pay 100"),
+                xmp("Pay 100", '<xmp:CreatorTool><rdf:Alt><rdf:li xml:lang="x-default">IIT</rdf:li></rdf:Alt></xmp:CreatorTool>'),
+            ),
+        ).toBe(true);
+    });
+
+    it("reads entities and character references as a viewer does", () => {
+        expect(compare(xmp("Pay &amp; 100"), xmp("Pay &#38; 100", "<xmp:MetadataDate>2026</xmp:MetadataDate>"))).toBe(true);
+        expect(compare(xmp("Pay 100"), xmp("Pay &#x31;00", "<xmp:MetadataDate>2026</xmp:MetadataDate>"))).toBe(true);
+        expect(compare(xmp("Pay 100"), xmp("Pay &unknown; 100"))).toBe(false);
+    });
+
+    it("refuses anything else, at any depth", () => {
+        const date = (inside: string) => xmp("Pay 100", `<xmp:ModifyDate>2026-12-06${inside}</xmp:ModifyDate>`);
+        expect(compare(xmp("Pay 100"), xmp("Pay 900")), "another title").toBe(false);
+        expect(
+            compare(xmp("Pay 100"), date('<dc:title><rdf:Alt><rdf:li xml:lang="x-default">Pay 900</rdf:li></rdf:Alt></dc:title>')),
+            "a title in a date",
+        ).toBe(false);
+        expect(compare(xmp("Pay 100"), date('<rdf:Description dc:title="Pay 900"/>')), "a title as an attribute in a date").toBe(false);
+        expect(compare(xmp("Pay 100"), date('<rdf:Description rdf:about=""/>')), "another attribute in a date").toBe(false);
+        expect(compare(xmp("Pay 100"), xmp("Pay 100", "", ' dc:creator="Somebody"')), "another attribute").toBe(false);
+        expect(compare(xmp("Pay 100"), xmp("Pay 100", "<dc:description>900</dc:description>")), "another property").toBe(false);
+    });
+
+    it("keeps metadata that is no readable XML byte for byte", () => {
+        expect(compare("Pay 100", "Pay 100")).toBe(true);
+        expect(compare("Pay 100", "Pay 900")).toBe(false);
+        expect(compare(xmp("Pay 100"), `<!DOCTYPE x [<!ENTITY t "Pay 900">]>${xmp("&t;")}`), "a document type").toBe(false);
+        expect(compare(xmp("Pay 100"), xmp("Pay 100").replace("</rdf:RDF>", "")), "an element left open").toBe(false);
+        expect(compare(xmp("Pay 100"), xmp("Pay 100").replace("dc:title>", "zz:title>")), "an unbound prefix").toBe(false);
+    });
+});
