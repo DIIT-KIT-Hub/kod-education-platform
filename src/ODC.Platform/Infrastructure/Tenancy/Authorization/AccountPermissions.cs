@@ -21,6 +21,49 @@ public sealed class AccountPermissions(IServiceScopeFactory scopes, Organization
     /// <inheritdoc />
     public Task<IReadOnlySet<string>> GetCompleteUnionAsync(Guid userId, CancellationToken cancellationToken) => ReadAsync(userId, complete: true, cancellationToken);
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlySet<string>>> GetCompleteUnionsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        var unions = userIds.Distinct().ToDictionary(static id => id, static _ => new HashSet<string>(StringComparer.Ordinal));
+        if (unions.Count == 0)
+        {
+            return new Dictionary<Guid, IReadOnlySet<string>>();
+        }
+
+        IReadOnlyDictionary<Guid, List<Guid>> members;
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            members = await scope.ServiceProvider.GetRequiredService<Memberships>().GetMembershipsOfAsync(unions.Keys, cancellationToken);
+        }
+
+        // One read per organization for all of its accounts among them.
+        foreach (var (organizationId, people) in members)
+        {
+            if (await registry.FindAsync(organizationId, cancellationToken) is not { } organization)
+            {
+                continue;
+            }
+
+            if (await organizations.TryRunAsync(
+                organization,
+                services => services.GetRequiredService<IPermissionResolver>().GetEffectivePermissionsAsync(people, cancellationToken),
+                cancellationToken) is (true, { } granted))
+            {
+                foreach (var (id, permissions) in granted)
+                {
+                    unions[id].UnionWith(permissions);
+                }
+            }
+            else if (organization.IsActive)
+            {
+                throw new OrganizationUnavailableException();
+            }
+        }
+
+        return unions.ToDictionary(static u => u.Key, static u => (IReadOnlySet<string>)u.Value);
+    }
+
     /// <summary>
     /// Reads the union of the permissions.
     /// </summary>

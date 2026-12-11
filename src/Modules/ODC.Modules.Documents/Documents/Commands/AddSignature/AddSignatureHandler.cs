@@ -25,7 +25,7 @@ namespace ODC.Modules.Documents.Documents.Commands.AddSignature;
 /// <param name="verifier">Verifies the signature file against the document.</param>
 /// <param name="desk">The shared document rules (who sees a document).</param>
 /// <param name="audit">The audit logger.</param>
-/// <param name="taxNumbers">The taxpayer number the signer signs under.</param>
+/// <param name="taxNumbers">The taxpayer number the signer signs under (confirmed by this account).</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class AddSignatureHandler(
     OrganizationDbContext db,
@@ -87,7 +87,9 @@ internal sealed class AddSignatureHandler(
             return DocumentService.CannotSign();
         }
 
-        var taxNumber = await taxNumbers.RequireAsync(me, cancellationToken);
+        // The number must be bound to this account by a signature of the cabinet's challenge (review R2-V01): a document
+        // signature never binds it, so a signature the owner made elsewhere cannot hand their number to another account.
+        var taxNumber = await taxNumbers.RequireConfirmedAsync(me, cancellationToken);
         if (!taxNumber.IsSuccess)
         {
             return taxNumber.Error;
@@ -130,13 +132,6 @@ internal sealed class AddSignatureHandler(
         if (!verified.IsSuccess)
         {
             return verified.Error;
-        }
-
-        // The key's holder proved the number: it is this account's from now on, unless another one proved it first.
-        var confirmed = await taxNumbers.ConfirmAsync(me, taxNumber.Value, cancellationToken);
-        if (!confirmed.IsSuccess)
-        {
-            return confirmed.Error;
         }
 
         var (certificate, signedAt, check) = verified.Value;

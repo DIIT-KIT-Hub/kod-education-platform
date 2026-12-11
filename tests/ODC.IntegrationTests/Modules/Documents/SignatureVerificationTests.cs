@@ -1,8 +1,13 @@
+using System.Globalization;
 using System.Net;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
+using ODC.Modules.Documents.Signing.Commands.ConfirmTaxNumber;
+using ODC.Modules.Documents.Signing.Commands.IssueTaxNumberChallenge;
+using ODC.Modules.Identity.Profile.Commands.UpdateProfileTaxNumber;
+using ODC.Modules.Identity.Profile.Queries.GetProfile;
 
 namespace ODC.IntegrationTests.Modules.Documents;
 
@@ -28,6 +33,8 @@ public sealed class SignatureVerificationTests(OdcApplication app)
         var id = await DocumentRegistry.SubmitAsync(engineer, "Наказ про КЕП", Text, director.Context!.User!.Id);
         var bytes = Encoding.UTF8.GetBytes(Text);
         var now = app.Clock.GetUtcNow();
+        using var key = app.Authority.Issue(TestAuthority.Person("Шевченко", "Олександр Іванович", "1234567899"), now.AddDays(-1), now.AddYears(1), rsa: true);
+        await TaxNumbers.ConfirmAsync(director, key, now);
 
         // A certificate with every qualified extension but issued by nobody the cabinet trusts.
         using var forgedKey = TestAuthority.SelfSigned(TestAuthority.Person("Шевченко", "Олександр Іванович", "1234567899"), now.AddDays(-1), now.AddYears(1));
@@ -38,7 +45,6 @@ public sealed class SignatureVerificationTests(OdcApplication app)
         Assert.Equal("certificate_other_person", await RefusalAsync(director, id, Sign(otherKey, bytes, now)));
 
         // The director's own key over other bytes.
-        using var key = app.Authority.Issue(TestAuthority.Person("Шевченко", "Олександр Іванович", "1234567899"), now.AddDays(-1), now.AddYears(1), rsa: true);
         Assert.Equal("signature_document_mismatch", await RefusalAsync(director, id, Sign(key, Encoding.UTF8.GetBytes("Інший текст"), now)));
 
         // The route asks for CAdES: a signature in another format is refused before anything is verified.
@@ -59,6 +65,80 @@ public sealed class SignatureVerificationTests(OdcApplication app)
         Assert.Equal(key.SerialNumber, signature.Certificate.SerialNumber, ignoreCase: true);
         Assert.Equal("Шевченко Олександр Іванович", signature.Certificate.SubjectFullName);
         Assert.Equal(DocumentStatus.Signed, details.Status);
+    }
+
+    [Fact]
+    public async Task A_platform_administrator_enters_their_own_number_and_binds_it_with_a_signature_of_the_challenge()
+    {
+        // Review R2-V01: the number is bound to the account only by a signature of the cabinet's challenge (the account,
+        // the number and a one-time code) made with a key carrying it; the profile shows the state.
+        using var admin = await app.Accounts.AdminAsync();
+        var number = FreshTaxNumber();
+        using (var entered = await admin.PutAsync("/api/v1/profile/tax-number", new UpdateProfileTaxNumberRequestDto(number)))
+        {
+            await ApiClient.ExpectAsync(entered, HttpStatusCode.NoContent);
+        }
+
+        var profile = await admin.GetAsync<ProfileDto>("/api/v1/profile");
+        Assert.Equal((number, false, true), (profile.TaxNumber, profile.TaxNumberConfirmed, profile.CanEditTaxNumber));
+
+        var challenge = await admin.PostAsync<TaxNumberChallengeDto>("/api/v1/signing/tax-number/challenge", null);
+        Assert.False(challenge.Confirmed);
+        var data = Convert.FromBase64String(challenge.Data!);
+        Assert.Contains(number, Encoding.UTF8.GetString(data), StringComparison.Ordinal);
+        var now = app.Clock.GetUtcNow();
+        using var key = app.Authority.Issue(TestAuthority.Person("Адміністратор", "Кабінету", number), now.AddDays(-1), now.AddYears(1));
+
+        // A detached signature, another text or a changed challenge confirm nothing.
+        Assert.Equal("signature_document_mismatch", await ConfirmationRefusalAsync(admin, challenge.Challenge!, TestAuthority.Sign(key, data, now)));
+        Assert.Equal("signature_document_mismatch", await ConfirmationRefusalAsync(admin, challenge.Challenge!, TestAuthority.SignEnveloped(key, Encoding.UTF8.GetBytes(Text), now)));
+        Assert.Equal("tax_number_challenge_invalid", await ConfirmationRefusalAsync(admin, challenge.Challenge![..^4] + "AAAA", TestAuthority.SignEnveloped(key, data, now)));
+        Assert.False((await admin.GetAsync<ProfileDto>("/api/v1/profile")).TaxNumberConfirmed);
+
+        using (var confirmed = await admin.PostAsync("/api/v1/signing/tax-number/confirmation", new ConfirmTaxNumberRequestDto(challenge.Challenge!, Convert.ToBase64String(TestAuthority.SignEnveloped(key, data, now)))))
+        {
+            await ApiClient.ExpectAsync(confirmed, HttpStatusCode.NoContent);
+        }
+
+        Assert.True((await admin.GetAsync<ProfileDto>("/api/v1/profile")).TaxNumberConfirmed);
+        Assert.True((await admin.PostAsync<TaxNumberChallengeDto>("/api/v1/signing/tax-number/challenge", null)).Confirmed);
+
+        // An employee enters no number of their own.
+        using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        Assert.False((await engineer.GetAsync<ProfileDto>("/api/v1/profile")).CanEditTaxNumber);
+        using var refused = await engineer.PutAsync("/api/v1/profile/tax-number", new UpdateProfileTaxNumberRequestDto(FreshTaxNumber()));
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+    }
+
+    /// <summary>
+    /// A valid taxpayer number nobody in the run has (its check digit computed as <c>TaxNumber</c> checks it).
+    /// </summary>
+    /// <returns>The number.</returns>
+    private static string FreshTaxNumber()
+    {
+        int[] weights = [-1, 5, 7, 9, 4, 6, 10, 5, 7];
+        var digits = Random.Shared.Next(500_000_000, 999_999_999).ToString("D9", CultureInfo.InvariantCulture);
+        var sum = 0;
+        for (var i = 0; i < weights.Length; i++)
+        {
+            sum += weights[i] * (digits[i] - '0');
+        }
+
+        return digits + ((((sum % 11) + 11) % 11) % 10).ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// Sends a confirmation of a number the server must refuse and returns the refusal's code.
+    /// </summary>
+    /// <param name="person">The person's client.</param>
+    /// <param name="challenge">The challenge.</param>
+    /// <param name="signature">The signature.</param>
+    /// <returns>The problem code.</returns>
+    private static async Task<string?> ConfirmationRefusalAsync(ApiClient person, string challenge, byte[] signature)
+    {
+        using var response = await person.PostAsync("/api/v1/signing/tax-number/confirmation", new ConfirmTaxNumberRequestDto(challenge, Convert.ToBase64String(signature)));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        return await ApiClient.ProblemCodeAsync(response);
     }
 
     /// <summary>

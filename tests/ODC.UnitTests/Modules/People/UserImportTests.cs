@@ -164,6 +164,25 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
     }
 
     [Fact]
+    public async Task A_row_that_repeats_the_number_its_account_holds_is_not_checked_again()
+    {
+        // Review R2-V03: two accounts carry one number (entered before, by administrators who could not see each other);
+        // re-importing one of them with the number it has changes nothing and is no conflict, a new number still is.
+        var twin = _world.Master.Users.Single(u => u.Id == _world.EmployeeA.Id);
+        twin.SetTaxNumber(_world.Master.Users.AsNoTracking().Single(u => u.Id == _world.EmployeeS.Id).TaxNumber);
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        _world.SheetRows =
+        [
+            Row(2, _world.EmployeeA.Email!, "A-HR") with { TaxNumber = twin.TaxNumber },
+            Row(3, "fresh@example.com", "A-HR") with { TaxNumber = twin.TaxNumber },
+        ];
+        var result = (await _world.As(_world.HrA).SendAsync(new ImportUsersCommand(File("users.csv"), DryRun: true))).Ok();
+
+        Assert.Equal([3], result.Errors.Select(static e => e.Row));
+    }
+
+    [Fact]
     public async Task An_account_the_identity_store_refuses_stops_the_whole_import()
     {
         var identity = new ScriptedIdentity(_world.Master) { Outcome = Error.Validation("Пошта вже зайнята.") };

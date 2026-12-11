@@ -82,7 +82,9 @@ internal sealed class UpdateUserHandler(
             return positionError;
         }
 
-        if (wholeAccount && await directory.ValidateTaxNumberAsync(command.TaxNumber, id, scope, cancellationToken) is { } taxNumberError)
+        // The number is checked only when it changes (review R2-V03): one held by another account too never blocks an
+        // edit of the name or the positions.
+        if (wholeAccount && await directory.ValidateTaxNumberChangeAsync(command.TaxNumber, entity, scope, cancellationToken) is { } taxNumberError)
         {
             return taxNumberError;
         }

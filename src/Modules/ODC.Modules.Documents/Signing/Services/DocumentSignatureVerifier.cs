@@ -281,8 +281,14 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
 
         var document = Bytes(evidence.Document);
 
-        // A detached signature decodes with empty content (Detached tells only how the object was constructed).
+        // A detached signature decodes with empty content (Detached tells only how the object was constructed); one that
+        // must hold the bytes (the confirmation of a taxpayer number) is refused without them.
         if (cms.ContentInfo.Content.Length > 0 && !cms.ContentInfo.Content.AsSpan().SequenceEqual(document))
+        {
+            return OtherDocument();
+        }
+
+        if (evidence.Enveloped && (cms.ContentInfo.Content.Length == 0 || evidence.Previous is not null))
         {
             return OtherDocument();
         }

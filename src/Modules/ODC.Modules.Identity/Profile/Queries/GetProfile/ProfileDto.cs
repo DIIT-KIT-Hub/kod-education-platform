@@ -24,6 +24,12 @@ namespace ODC.Modules.Identity.Profile.Queries.GetProfile;
 /// <param name="PhotoId">The profile photo, if uploaded.</param>
 /// <param name="CanEditPersonalData">Whether the user may change own name and e-mail: an administrator of users whose
 /// scope covers the whole account (a system administrator always); the others ask their administrator or HR.</param>
+/// <param name="TaxNumber">The person's own taxpayer number (РНОКПП), when entered: nobody signs without it.</param>
+/// <param name="TaxNumberConfirmed">Whether the number is bound to this account by a signature of the cabinet's
+/// challenge (the signing window confirms it before the first signature).</param>
+/// <param name="CanEditTaxNumber">Whether the person may enter or change their own number in the profile
+/// (<c>PUT /api/v1/profile/tax-number</c>): a platform administrator; everyone else asks an administrator, who enters it
+/// in the employee's card.</param>
 public sealed record ProfileDto(
     Guid Id,
     string FullName,
@@ -41,4 +47,7 @@ public sealed record ProfileDto(
     DateTimeOffset? LastSignInAt,
     string? Language,
     Guid? PhotoId,
-    bool CanEditPersonalData);
+    bool CanEditPersonalData,
+    string? TaxNumber,
+    bool TaxNumberConfirmed,
+    bool CanEditTaxNumber);

@@ -76,6 +76,23 @@ public sealed class TestAuthority : IDisposable
     }
 
     /// <summary>
+    /// Makes an enveloped CAdES signature (the signed bytes inside) with a signing time: the answer to the cabinet's
+    /// challenge of a taxpayer number.
+    /// </summary>
+    /// <param name="certificate">The certificate with its key.</param>
+    /// <param name="data">The signed bytes.</param>
+    /// <param name="at">The signing time.</param>
+    /// <returns>The signature.</returns>
+    public static byte[] SignEnveloped(X509Certificate2 certificate, byte[] data, DateTimeOffset at)
+    {
+        var cms = new SignedCms(new ContentInfo(data), detached: false);
+        var signer = new CmsSigner(SubjectIdentifierType.IssuerAndSerialNumber, certificate) { IncludeOption = X509IncludeOption.EndCertOnly };
+        signer.SignedAttributes.Add(new Pkcs9SigningTime(at.UtcDateTime));
+        cms.ComputeSignature(signer);
+        return cms.Encode();
+    }
+
+    /// <summary>
     /// A certificate signed by nobody but its own key, with every extension a qualified one has (the forged one).
     /// </summary>
     /// <param name="subject">The owner.</param>

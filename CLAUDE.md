@@ -828,18 +828,35 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   issued to the signer (the taxpayer number of the account, `User.TaxNumber`, ten digits with the check digit `TaxNumber` verifies: the certificate's `TINUA-…` serialNumber or ДРФО attribute must equal it, `DocumentSignatureVerifier.TaxNumberOf`; the name decides nothing, and a certificate without a number is refused as `certificate_other_person`), in force at the signing time.
   **The number is mandatory and unique**: an account without one cannot take the signing turn, add a signature or keep
   a file of the signing tool (`SignerTaxNumbers`, 403 `tax_number_required`, before any key is read: the wizard says
-  so in its step); an administrator enters it in the user card (`UserDetailsDto.HasTaxNumber` shows its absence even
-  to one who may not see it) or in the import's РНОКПП column; one number belongs to one account, **bound by its
-  first verified signature** (review R2-Q01): the signature (a document's or the signing tool's) records
-  `User.TaxNumberConfirmedAt` (`SignerTaxNumbers.ConfirmAsync`, after the server verified it and before anything is
-  stored; the unique partial index `ix_users_confirmed_tax_number` over confirmed numbers), and another account
-  carrying a confirmed number signs nothing (409 `tax_number_taken`); a number changed on the card is unconfirmed
-  again. An administrator is refused a number (409 `tax_number_taken`: `UserDirectory.ValidateTaxNumberAsync`, the
-  import per file and against the accounts) only when an account they may see and manage holds it
-  (`FindVisibleTaxNumberHoldersAsync`: a platform administrator every account; an organization's administrator only
-  the people of their organizations who work nowhere else and hold no more than they do), so neither the card nor a
-  trial import tells whose number it is in another organization, and nobody occupies another person's number: the
-  owner's first signature binds it. `ix_users_tax_number` only indexes the numbers. The import (and its trial run)
+  so in its step; the message tells a platform administrator to enter it in the profile, anyone else to ask the
+  administrator); an administrator enters it in the user card (`UserDetailsDto.HasTaxNumber` shows its absence even
+  to one who may not see it) or in the import's РНОКПП column, and a platform administrator (`administration.all`)
+  enters their own in the profile (`PUT /api/v1/profile/tax-number`; `ProfileDto.TaxNumber`, `TaxNumberConfirmed`,
+  `CanEditTaxNumber`). One number belongs to one account, **bound only by a signature of the cabinet's challenge**
+  (review R2-V01; R2-Q01 bound it by any first verified signature, but a signature of arbitrary bytes — a document the
+  owner signed elsewhere — proves nothing about the account it is sent from): `POST /api/v1/signing/tax-number/challenge`
+  (`TaxNumberChallenges`: a Data Protection token of the account, the number, a 256-bit nonce and the issue time, ten
+  minutes on the application's clock; `Data` is the Ukrainian statement naming the number, the account's identifier,
+  the nonce and the time) → the owner signs exactly those bytes as an **enveloped** CAdES with their key →
+  `POST /api/v1/signing/tax-number/confirmation` (rate limit `tax-number-confirmations`, `RateLimits:TaxNumberConfirmations`,
+  20 an hour per person): the server's verifier checks it like a document signature (`SignatureEvidence.Enveloped`:
+  the content must be the challenge, a detached one is refused), and `SignerTaxNumbers.ConfirmAsync` records
+  `User.TaxNumberConfirmedAt` atomically with the audit entry `signing.tax-number-confirmed` (no number in it; the
+  unique partial index `ix_users_confirmed_tax_number` over confirmed numbers; 409 `tax_number_taken` when another
+  account confirmed it — told only after the key proved the number; 400 `tax_number_challenge_invalid` for a token
+  that is changed, expired, of another account or of a number changed since). A document signature and a file of the
+  signing tool **require** a confirmed number (`SignerTaxNumbers.RequireConfirmedAsync`, before the signature is read:
+  409 `tax_number_unconfirmed`, the same answer whatever other accounts hold, so a stooge account learns nothing);
+  the turn needs only a number; a number changed on the card is unconfirmed again. An administrator is refused a number
+  (409 `tax_number_taken`: `UserDirectory.ValidateTaxNumberAsync`, the import per file and against the accounts) only
+  when it changes (review R2-V03: `ValidateTaxNumberChangeAsync`; a row or card repeating the stored number is not
+  checked) and an account they may see and manage holds it (`FindVisibleTaxNumberHoldersAsync`: the same reads
+  whoever holds it; a platform administrator every account; an organization's administrator only the people of their
+  organizations who work nowhere else and hold no more than they do), so neither the card nor a trial import tells whose
+  number it is in another organization (review R2-V02), and nobody occupies another person's number: the owner's
+  confirmation binds it. `ix_users_tax_number` only indexes the numbers. The import counts what its accounts that
+  work elsewhere hold everywhere in one pass (`IAccountPermissions.GetCompleteUnionsAsync`: one read per organization,
+  review R2-Q06). The import (and its trial run)
   is limited per person (rate limit `user-imports`, `RateLimits:UserImports`, 20 an hour). The demo accounts are seeded with numbers (the director 1234567899). ECDSA/RSA with SHA-2 are verified
   by .NET with the chain to the CA certificates of the trust list (`QualifiedCertificateTrust`: only CA certificates of
   the bundle are anchors, plus `Signing:AdditionalTrustAnchors`; OCSP/CRL when `Signing:CheckRevocation`; outside Development the start refuses extra anchors or no revocation check, `SigningSettings`; a downloaded

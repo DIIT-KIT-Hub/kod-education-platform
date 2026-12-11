@@ -24,4 +24,25 @@ public interface IAccountPermissions
     /// <returns>The permissions.</returns>
     /// <exception cref="Across.OrganizationUnavailableException">An active organization of the account did not answer.</exception>
     Task<IReadOnlySet<string>> GetCompleteUnionAsync(Guid userId, CancellationToken cancellationToken) => GetUnionAsync(userId, cancellationToken);
+
+    /// <summary>
+    /// The complete unions (<see cref="GetCompleteUnionAsync"/>) of several accounts at once: each organization of any of
+    /// them is asked once for all of its accounts (review R2-Q06: an import of many rows must not ask every
+    /// organization once per row). The same decisions as one account at a time.
+    /// </summary>
+    /// <param name="userIds">The accounts.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The permissions of each account (an account without organizations holds none).</returns>
+    /// <exception cref="Across.OrganizationUnavailableException">An active organization of an account did not answer.</exception>
+    async Task<IReadOnlyDictionary<Guid, IReadOnlySet<string>>> GetCompleteUnionsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        var unions = new Dictionary<Guid, IReadOnlySet<string>>();
+        foreach (var id in userIds.Distinct())
+        {
+            unions[id] = await GetCompleteUnionAsync(id, cancellationToken);
+        }
+
+        return unions;
+    }
 }

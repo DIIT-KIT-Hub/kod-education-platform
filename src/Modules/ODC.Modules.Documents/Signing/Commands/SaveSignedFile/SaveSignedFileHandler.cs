@@ -29,7 +29,7 @@ namespace ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
 /// Only a signature the server verified is kept: anything else is refused and leaves nothing behind.
 /// </summary>
 /// <param name="db">The database context.</param>
-/// <param name="taxNumbers">The taxpayer number the signer signs under.</param>
+/// <param name="taxNumbers">The taxpayer number the signer signs under (confirmed by this account).</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="fileStorage">The private file storage.</param>
 /// <param name="verifier">Verifies the signature against the signed files.</param>
@@ -84,7 +84,8 @@ internal sealed class SaveSignedFileHandler(
             return Error.Forbidden();
         }
 
-        var taxNumber = await taxNumbers.RequireAsync(me, cancellationToken);
+        // Only a number this account confirmed by a signature of the cabinet's challenge (review R2-V01).
+        var taxNumber = await taxNumbers.RequireConfirmedAsync(me, cancellationToken);
         if (!taxNumber.IsSuccess)
         {
             return taxNumber.Error;
@@ -136,13 +137,6 @@ internal sealed class SaveSignedFileHandler(
             if (!verified.IsSuccess)
             {
                 return verified.Error;
-            }
-
-            // The key's holder proved the number: it is this account's from now on, unless another one proved it first.
-            var confirmed = await taxNumbers.ConfirmAsync(me, taxNumber.Value, cancellationToken);
-            if (!confirmed.IsSuccess)
-            {
-                return confirmed.Error;
             }
 
             var signatureBlob = await SaveAsync(signature, stored, cancellationToken);

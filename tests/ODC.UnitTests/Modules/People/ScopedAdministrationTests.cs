@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.Communication.Contracts.Dtos;
 using ODC.Modules.Communication.Contracts.Queries;
@@ -250,6 +251,26 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
         // The administrator of every organization sees every account and is still refused, so they resolve a conflict.
         var platform = await _world.As(_world.Admin).SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = _world.HrA.TaxNumber }));
         Assert.Equal("tax_number_taken", platform.Error?.Code);
+    }
+
+    [Fact]
+    public async Task The_number_is_checked_only_when_it_changes()
+    {
+        // Review R2-V03: an organization's administrator entered a number another account holds (they could not see
+        // it); the administrator of every organization, who sees both, still edits that account's name and positions with
+        // the number it has — only a change to a number someone else holds is refused.
+        var position = new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true);
+        var twin = _world.EmployeeB.TaxNumber!;
+        Assert.True((await _world.As(_world.HrA).SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = twin }))).IsSuccess);
+        var platform = _world.As(_world.Admin);
+
+        var renamed = await platform.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { LastName = "Перейменована", TaxNumber = $" {twin} " }));
+        Assert.True(renamed.IsSuccess, renamed.Error?.Message);
+        Assert.Equal("Перейменована", _world.Master.Users.AsNoTracking().Single(u => u.Id == _world.EmployeeA.Id).LastName);
+
+        var changed = await platform.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = _world.HrA.TaxNumber }));
+        Assert.Equal("tax_number_taken", changed.Error?.Code);
+        Assert.Equal(twin, _world.Master.Users.AsNoTracking().Single(u => u.Id == _world.EmployeeA.Id).TaxNumber);
     }
 
     [Fact]

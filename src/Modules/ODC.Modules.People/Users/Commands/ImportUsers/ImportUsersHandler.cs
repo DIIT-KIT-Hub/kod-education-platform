@@ -160,25 +160,29 @@ internal sealed class ImportUsersHandler(
         // The hierarchy rule counts what an account holds in every organization it works in, as the editor does: an
         // account that works elsewhere is refused below unless the importer administers every organization, and such an
         // importer may still lack a permission (an individual denial), so its permissions elsewhere are read too
-        // (review R2-N03). The rest hold permissions only here, read in one go for all rows.
+        // (review R2-N03) — for all of them in one pass, one read per organization (review R2-Q06). The rest hold
+        // permissions only here, read in one go for all rows.
         var permissionsOf = (await directory.GetPermissionsHereAsync([.. existing.Values.Select(static u => u.Id)], cancellationToken))
             .ToDictionary(static p => p.Key, static p => (IEnumerable<string>)p.Value);
-        foreach (var id in await directory.GetAccountsWorkingElsewhereAsync([.. existing.Values.Select(static u => u.Id)], cancellationToken))
+        var workingElsewhere = await directory.GetAccountsWorkingElsewhereAsync([.. existing.Values.Select(static u => u.Id)], cancellationToken);
+        foreach (var (id, held) in await directory.GetPermissionsEverywhereAsync(workingElsewhere, cancellationToken))
         {
-            permissionsOf[id] = await directory.GetPermissionsEverywhereAsync(id, cancellationToken);
+            permissionsOf[id] = held;
         }
 
         // A taxpayer number names one person: never two rows of the file, never another account the importer may see.
         // The accounts of other organizations are not revealed (review R2-Q01): a trial import must not tell which
-        // numbers the platform knows; the first owner to sign with a number keeps it (User.ConfirmedTaxNumberIndex).
-        var numbers = plans.Where(static p => p.TaxNumber is not null).Select(static p => p.TaxNumber!).Distinct(StringComparer.Ordinal).ToList();
+        // numbers the platform knows; the owner who confirms a number with their key keeps it (User.ConfirmedTaxNumberIndex).
+        // A row that repeats the number its account holds changes nothing and is not checked (review R2-V03).
+        var changing = plans.Where(p => p.TaxNumber is not null && !(existing.TryGetValue(p.Email, out var holder) && string.Equals(holder.TaxNumber, p.TaxNumber, StringComparison.Ordinal))).ToList();
+        var numbers = changing.Select(static p => p.TaxNumber!).Distinct(StringComparer.Ordinal).ToList();
         var holders = await directory.FindVisibleTaxNumberHoldersAsync(numbers, scope, cancellationToken);
         foreach (var repeated in plans.Where(static p => p.TaxNumber is not null).GroupBy(static p => p.TaxNumber!, StringComparer.Ordinal).Where(static g => g.Count() > 1))
         {
             errors.AddRange(repeated.Skip(1).Select(static p => new ImportRowErrorDto(p.Row, p.Email, Texts.T("Цей РНОКПП уже вказано в іншому рядку файлу."))));
         }
 
-        foreach (var plan in plans.Where(p => p.TaxNumber is not null && holders.Any(h => h.TaxNumber == p.TaxNumber && !string.Equals(h.Email, p.Email, StringComparison.OrdinalIgnoreCase))))
+        foreach (var plan in changing.Where(p => holders.Any(h => h.TaxNumber == p.TaxNumber && !string.Equals(h.Email, p.Email, StringComparison.OrdinalIgnoreCase))))
         {
             errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T(UserDirectory.TaxNumberTakenMessage)));
         }

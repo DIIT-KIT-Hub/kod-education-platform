@@ -6,6 +6,7 @@ using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.PublicApi;
+using ODC.Modules.Documents.Signing.Commands.ConfirmTaxNumber;
 using ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
 using ODC.Modules.Documents.Signing.Domain;
 using ODC.Modules.Documents.Signing.Endpoints;
@@ -73,6 +74,14 @@ public sealed class DocumentsModule : IModule
         services.AddSingleton<SignedFileChecks>();
         services.AddScoped<SignedFileQuota>();
         services.AddScoped<SignerTaxNumbers>();
+        services.AddSingleton<TaxNumberChallenges>();
+
+        // The confirmations of a taxpayer number: per person (else per client), each verifies a signature.
+        services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
+        {
+            var limit = settings.Value.TaxNumberConfirmations;
+            options.AddPolicy(ConfirmTaxNumberEndpoint.RateLimitPolicy, context => ConfirmTaxNumberEndpoint.Partition(context, limit));
+        });
         services.AddScoped<SignedFileRetention>();
         services.AddHostedService<SignedFileRetentionService>();
 

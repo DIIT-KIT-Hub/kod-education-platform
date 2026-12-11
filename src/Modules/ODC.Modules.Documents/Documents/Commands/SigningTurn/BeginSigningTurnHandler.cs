@@ -58,7 +58,9 @@ internal sealed class BeginSigningTurnHandler(OrganizationDbContext db, ICurrent
                 return Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."));
             }
 
-            // Without a taxpayer number the server would refuse the signature: the signer learns it before their key.
+            // Without a taxpayer number the server would refuse the signature: the signer learns it before their key. An
+            // unconfirmed one still takes the turn: the window confirms it (a signature of the cabinet's challenge) once
+            // the key is read, before it signs; only the signature itself requires it confirmed (review R2-V01).
             if (attempt == 1 && await taxNumbers.RequireAsync(me, cancellationToken) is { IsSuccess: false } missing)
             {
                 return missing.Error;
