@@ -36,6 +36,14 @@ try
 
     var app = builder.Build();
 
+    // Outside Development a runtime without the security fixes this release relies on stops the start and every
+    // command (review R7-V03; in Development a warning).
+    if (RuntimeVersion.Check(app.Services) is { } outdated)
+    {
+        await Console.Error.WriteLineAsync(outdated);
+        return 2;
+    }
+
     // Wrong settings stop here, before a database is migrated or seeded with them (SettingsValidation).
     await app.Services.ValidateSettingsAsync();
 

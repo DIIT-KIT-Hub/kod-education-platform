@@ -7,7 +7,9 @@ project you change. User and operator documentation is `README.md` and `docs/` (
 
 ## Prerequisites
 
-- .NET SDK 11.0.100+ (`global.json`), Node.js 24+, pnpm (`corepack enable`), PostgreSQL 14+ (CI uses 18) with an
+- .NET SDK 11.0.100+ (`global.json`, the newest patch is picked) with the runtime **11.0.1 or newer** (the security
+  bulletin's fixes: a host outside Development refuses an older runtime, `Hosting/RuntimeVersion`, and CI fails on
+  one), Node.js 24+, pnpm (`corepack enable`), PostgreSQL 14+ (CI uses 18) with an
   account that has `CREATEDB` and `CREATEROLE` for the tests.
 - Secrets in the user secrets of `src/ODC.Web` (`ConnectionStrings:Database`, `Seed:DemoPassword`, `Email:*`), never in
   files of the repository. For local runs set `Email:PickupDirectory` so codes land in `.eml` files.
@@ -20,17 +22,45 @@ project you change. User and operator documentation is `README.md` and `docs/` (
    drift from `develop` and hide problems until the merge; merge `develop` into yours often and open the pull request
    early (as a draft).
 3. CI (`.github/workflows/ci.yml`) must pass: the Release build with locked restores, the migration drift check, the
-   check that the released migrations only grow (`.github/migrations/migration-list-gate.mjs`), the
+   check that the released migrations only grow and keep their files byte for byte (`.github/migrations/migration-list-gate.mjs`,
+   with the self-tests of the CI gates), the runtime check, the
    unit and integration tests on PostgreSQL with the coverage minimums, the vulnerable package list, the client checks
-   and build, CodeQL. Do not lower a coverage minimum or add a CodeQL exception to make a pull request pass without
-   saying why in it.
+   and build, the end-to-end tests, CodeQL. Do not lower a coverage minimum or add a CodeQL exception to make a pull request pass without
+   saying why in it; an exception names one finding — rule, file, line and the text of the line
+   (`.github/codeql/accepted.json`, format in `.github/codeql/codeql-gate.mjs`) — and the gate prints the entry to paste.
 4. Changes to tenancy, identity, signing, encrypted files, CI or the security policy need a review by their code
    owners (`.github/CODEOWNERS`). Everything else needs one approving review.
 5. Squash or rebase small fix-ups before the merge; the history of `develop` should read as a list of finished changes.
 
-Repository settings that back this up (administrators): branch protection of `develop` with required status checks,
-required reviews and code owner reviews, no force pushes; secret scanning with push protection; private vulnerability
-reporting; Dependabot alerts.
+## Repository settings
+
+CI only judges; what makes its verdict binding are settings of the repository on GitHub, which the owner applies (they
+are not part of any file here). Each of them closes a gap a review found (round 5: R5-V01, R7-V01, R7-Q01, R7-Q06):
+
+1. **Branch protection** (Settings → Branches → Add rule, or Settings → Rules → Rulesets targeting the branches) of
+   `develop` **and** `KOD/full-refactoring`:
+   - *Require a pull request before merging*, 1 approval, *Dismiss stale pull request approvals when new commits are
+     pushed*, *Require review from Code Owners*, *Require approval of the most recent reviewable push*;
+   - *Require status checks to pass before merging* and *Require branches to be up to date before merging*, with these
+     required checks (the jobs' names, as GitHub shows them):
+     - `Released migrations (a transition the base allows) and the gates' self-tests`
+     - `Server (build, migrations, unit and integration tests, vulnerable packages)`
+     - `Client (typecheck, lint, tests, build, audit)`
+     - `End-to-end (Playwright on the built client and a running server)`
+     - `CodeQL (csharp)`
+     - `CodeQL (javascript-typescript)`
+   - *Do not allow bypassing the above settings* (administrators included), *Block force pushes*, *Restrict deletions*;
+     no direct pushes (a ruleset: *Restrict updates* except through pull requests).
+   A push to these branches still runs the whole workflow and is never cancelled by a newer one, so every transition of
+   the branch is judged (the migration gate compares each push with the branch as it was).
+2. **Environment `signing-samples`** (Settings → Environments): deployment branches `develop` and
+   `KOD/full-refactoring` only, optionally the key's owner as a required reviewer, the secret `SIGNING_SAMPLES_KEY`
+   there and **nowhere else** (delete a repository or organization secret of that name: CI fails every pull request
+   while one exists). Step by step: `docs/signing-samples.md`, section 8.
+3. **Actions** (Settings → Actions → General): *Require approval for all outside collaborators* for workflows of pull
+   requests from forks; workflow permissions *Read repository contents* (the workflow asks for nothing more).
+4. **Security** (Settings → Code security): secret scanning with push protection, private vulnerability reporting,
+   Dependabot alerts.
 
 ## Before you open a pull request
 
@@ -49,8 +79,9 @@ cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test && pnpm build
   translation.
 - A model change comes with its migration (`dotnet ef migrations add …`, one set per context; see `CLAUDE.md`), appended
   to `tests/ODC.UnitTests/Architecture/MigrationList.txt`. Never run `dotnet ef database update`. A merged migration
-  is never removed, renamed or reordered; a deliberate squash records the new list's hash, the previous list and the
-  upgrade path in `docs/migration-squashes.md`, or CI refuses it.
+  is never removed, renamed, reordered or edited (its `.cs` and `.Designer.cs` stay byte for byte); a deliberate squash
+  records its transition — the hash of the previous list → the hash of the new one, as the gate prints them —, the
+  previous list and the upgrade path in `docs/migration-squashes.md`, or CI refuses it.
 - A new endpoint: name its permission (`[RequirePermission]` / `[NoPermission]`), keep the antiforgery token for
   state-changing methods, add it to `IsolationMatrixTests` if it takes an identifier, and regenerate the REST API table
   of `docs/API.md` (`ODC_UPDATE_DOCS=1 dotnet test tests/ODC.UnitTests -c Release --no-build -- --filter-class

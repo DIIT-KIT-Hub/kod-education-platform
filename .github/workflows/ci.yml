@@ -9,16 +9,24 @@ on:
 permissions:
   contents: read
 
-# A newer run of the same ref makes the older one pointless (a push on top of a push, a pull request updated again).
+# A pull request updated again makes its older run pointless, so a newer run of the same pull request cancels it. A
+# push or a run by hand is never cancelled nor replaced (review R7-Q06): each run of a protected branch judges one
+# transition (the migration gate compares the push with the branch as it was), so every one must run to the end — each
+# gets a group of its own (the run's id; a shared group would still cancel a pending run when a third one comes).
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.event_name == 'pull_request' && format('ci-{0}-{1}', github.workflow, github.ref) || format('ci-{0}-run-{1}', github.workflow, github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   server:
     name: Server (build, migrations, unit and integration tests, vulnerable packages)
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # The key of the real signing samples (docs/signing-samples.md, sections 7 and 8) is a secret of the environment
+    # "signing-samples" only, whose deployment branches are the protected ones (review R7-V01): a run of their own code
+    # (a push, or a run by hand on them) enters it and must verify the samples (review R7-Q01); a pull request — even
+    # from a branch of this repository, whose workflow its author could change — enters no environment and gets no key.
+    environment: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/KOD/full-refactoring') && 'signing-samples' || '' }}
     services:
       postgres:
         image: postgres:18@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
@@ -37,13 +45,21 @@ jobs:
       ODC_TEST_DATABASE: Host=localhost;Port=5432;Database=odc;Username=odc_ci;Password=odc-ci-nosuper
       # pg_dump / pg_restore 18 for the backup and restore test.
       ODC_TEST_PG_TOOLS: /usr/lib/postgresql/18/bin
+      # A run of a protected branch's own code (the same condition as the environment above).
+      ODC_TRUSTED_RUN: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/KOD/full-refactoring') && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      # global.json names the oldest SDK the repository builds with (rollForward latestPatch); the newest SDK of the
+      # 11.0.1xx band is installed beside it and picked, so the build, the tests and the server run on a runtime with
+      # the fixes of the security bulletin (11.0.1 or newer: review R7-V03; the next step checks it).
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
+          dotnet-version: 11.0.1xx
           global-json-file: global.json
+      - name: .NET runtime with the security fixes (11.0.1 or newer)
+        run: node .github/dotnet/runtime-gate.mjs 11.0.1
       - name: PostgreSQL 18 client tools (PGDG)
         run: |
           set -euo pipefail
@@ -91,19 +107,30 @@ jobs:
           dotnet ef migrations has-pending-model-changes --project src/ODC.Web --configuration Release --no-build --context MasterDbContext
           dotnet ef migrations has-pending-model-changes --project src/ODC.Web --configuration Release --no-build --context OrganizationDbContext
       # Real qualified signatures of every format the cabinet offers (docs/signing-samples.md) name their signer, so the
-      # repository keeps them only encrypted (tests/ODC.UnitTests/Modules/Documents/Fixtures/signing-samples.enc). With
-      # the repository secret SIGNING_SAMPLES_KEY they are unpacked and their tests must pass, not skip (the step names the
-      # kinds it unpacked in ODC_SIGNING_SAMPLES); without it — a pull request from a fork gets no secrets, or the secret
-      # is not set yet — they skip, and the run says so.
-      - name: Signing samples (decrypted with the repository secret)
+      # repository keeps them only encrypted (tests/ODC.UnitTests/Modules/Documents/Fixtures/signing-samples.enc). A run of
+      # a protected branch's own code unpacks them with the key of the environment "signing-samples", and their tests must
+      # pass, not skip (the step names the kinds it unpacked in ODC_SIGNING_SAMPLES); without the key there the job fails,
+      # so the branches are never green without the real signatures verified (review R7-Q01). Every other run (pull
+      # requests, forks, other branches) skips them with a notice — and fails when the key reaches it anyway (a repository
+      # or organization secret of that name would hand it to any pull request: review R7-V01).
+      - name: Signing samples (decrypted only in runs of the protected branches)
         env:
-          SIGNING_SAMPLES_KEY: ${{ secrets.SIGNING_SAMPLES_KEY }}
+          SIGNING_SAMPLES_KEY: ${{ env.ODC_TRUSTED_RUN == 'true' && secrets.SIGNING_SAMPLES_KEY || '' }}
+          KEY_REACHES_THIS_RUN: ${{ secrets.SIGNING_SAMPLES_KEY != '' }}
         run: |
           set -euo pipefail
-          if [ -n "${SIGNING_SAMPLES_KEY:-}" ]; then
+          if [ "$ODC_TRUSTED_RUN" = "true" ]; then
+            if [ -z "${SIGNING_SAMPLES_KEY:-}" ]; then
+              echo "::error title=Signing samples key missing::A run of a protected branch must verify the real signing samples, but SIGNING_SAMPLES_KEY is not a secret of the environment signing-samples (docs/signing-samples.md, section 8)."
+              exit 1
+            fi
             node tools/SigningSamples/archive.mjs unpack --require --github-env "$GITHUB_ENV"
           else
-            echo "::notice title=Signing samples skipped::SIGNING_SAMPLES_KEY is not available to this run (a pull request from a fork, or the secret is not set): the tests of real qualified signatures (SignatureSampleTests, DstuSampleTests) skip."
+            if [ "$KEY_REACHES_THIS_RUN" = "true" ]; then
+              echo "::error title=Signing samples key exposed::SIGNING_SAMPLES_KEY reaches a run of code that is not a protected branch's: it is a repository or organization secret. Delete it there and keep it only in the environment signing-samples (docs/signing-samples.md, section 8)."
+              exit 1
+            fi
+            echo "::notice title=Signing samples skipped::Only runs of the protected branches get the key of the signing samples (environment signing-samples): the tests of real qualified signatures (SignatureSampleTests, DstuSampleTests) skip in this run."
           fi
       # The IIT library's Linux modules come with the build (iit/ next to the tests). LD_LIBRARY_PATH names that folder
       # here as the systemd unit of docs/DEPLOYMENT.md names /opt/odc/iit in production: the library's loader (libosi.so)
@@ -143,12 +170,14 @@ jobs:
           dotnet list OrganizationalDocumentsCabinet.slnx package --vulnerable --include-transitive | tee vulnerable.txt
           ! grep -q "has the following vulnerable packages" vulnerable.txt
 
-  # MigrationListTests cannot tell a deliberate squash from a local ODC_UPDATE_MIGRATION_LIST=rewrite (review R5-N02):
-  # the released migrations of the branch a change goes into must stay the first ones of the change, unless
-  # docs/migration-squashes.md records the squash with the hash of the new list (the gate prints it).
+  # MigrationListTests cannot tell a deliberate squash from a local ODC_UPDATE_MIGRATION_LIST=rewrite (review R5-N02) and
+  # never sees the content of a migration: this gate judges the transition from the base to the change (review R5-V01)
+  # — the base's migrations stay the first ones and keep their files byte for byte, unless docs/migration-squashes.md
+  # records that very transition (the gate prints it). It runs for pull requests (make it a required check of the
+  # protected branches: CONTRIBUTING.md, "Repository settings") and for every push, which is never cancelled (above);
+  # a base that cannot be read fails instead of passing unseen. The self-tests of the CI gates run first.
   migrations:
-    name: Released migrations (the base branch's list stays a prefix)
-    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    name: Released migrations (a transition the base allows) and the gates' self-tests
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -156,24 +185,34 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: The migration list only appends to the base's
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+      - name: Self-tests of the CI gates (migrations, CodeQL exceptions, runtime)
+        run: node --test .github/migrations/migration-list-gate.test.mjs .github/codeql/codeql-gate.test.mjs .github/dotnet/runtime-gate.test.mjs
+      - name: The migration list only appends to the base's and released migrations stay unchanged
         env:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
           BEFORE: ${{ github.event.before }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
           if [ "$EVENT" = "pull_request" ]; then
             base="origin/$BASE_REF"
-          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
-            # A push compares with the branch as it was (a forced push too: its old head is fetched by its id).
-            git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch --no-tags --quiet origin "$BEFORE" || true
+          elif [ "$EVENT" = "push" ] && [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            # A push compares with the branch as it was (a forced push too: its old head is fetched by its id); a head
+            # that cannot be fetched fails the job, it is never skipped.
+            git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch --no-tags --quiet origin "$BEFORE" || {
+              echo "::error title=Migration list::The previous head $BEFORE of this branch cannot be fetched: the transition cannot be judged."
+              exit 1
+            }
             base="$BEFORE"
           else
-            echo "A new branch: nothing to compare."
-            exit 0
+            # A new branch or a run by hand: everything since the branch left the default branch.
+            base=$(git merge-base HEAD "origin/$DEFAULT_BRANCH")
           fi
-          node .github/migrations/migration-list-gate.mjs "$base"
+          node .github/migrations/migration-list-gate.mjs "$base" HEAD
 
   client:
     name: Client (typecheck, lint, tests, build, audit)
@@ -239,9 +278,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      # global.json names the oldest SDK the repository builds with (rollForward latestPatch); the newest SDK of the
+      # 11.0.1xx band is installed beside it and picked, so the build, the tests and the server run on a runtime with
+      # the fixes of the security bulletin (11.0.1 or newer: review R7-V03; the next step checks it).
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
+          dotnet-version: 11.0.1xx
           global-json-file: global.json
+      - name: .NET runtime with the security fixes (11.0.1 or newer)
+        working-directory: .
+        run: node .github/dotnet/runtime-gate.mjs 11.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 24
@@ -286,6 +332,7 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         if: matrix.language == 'csharp'
         with:
+          dotnet-version: 11.0.1xx
           global-json-file: global.json
       - uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
         with:

@@ -97,22 +97,37 @@ another account than the process's, unless `ODC_ALLOW_OTHER_ACCOUNT=true`: `Host
 `outbox discard CODE|platform ID --yes` (`Hosting/OperatorCommands`).
 
 **CI** (`.github/workflows/ci.yml`, on pushes to `develop` and `KOD/full-refactoring`, pull requests and by hand; a newer
-run of the same ref cancels the older one): the server job builds in
+run of the same pull request cancels the older one, a push or a run by hand is never cancelled — each gets a concurrency
+group of its own, review R7-Q06): every job that needs .NET installs the newest 11.0.1xx SDK beside the one `global.json`
+names (`11.0.100`, `rollForward: latestPatch` picks the newest) and `.github/dotnet/runtime-gate.mjs` fails the job on a
+runtime older than 11.0.1 (the security bulletin; the host refuses one at its start: `Hosting/RuntimeVersion`, review
+R7-V03); the server job builds in
 Release (locked restores), checks that both models match their migrations (`dotnet ef migrations
-has-pending-model-changes`), unpacks the real signature samples when the secret `SIGNING_SAMPLES_KEY` is set (`tools/SigningSamples/archive.mjs`,
-`docs/signing-samples.md`: then their tests must pass; a fork skips them with a notice), runs the unit and integration tests
+has-pending-model-changes`), unpacks the real signature samples (`tools/SigningSamples/archive.mjs`,
+`docs/signing-samples.md`) only in runs of the protected branches' own code — a push or a run by hand on them, which
+enter the GitHub environment `signing-samples` that alone holds the secret `SIGNING_SAMPLES_KEY` (review R7-V01) — and
+there their tests must pass and a missing key fails the job (R7-Q01); pull requests (also from branches of this
+repository) and forks skip them with a notice and fail when the key reaches them anyway (a repository secret of that
+name). It runs the unit and integration tests
 (`LD_LIBRARY_PATH` names the IIT modules' folder, as the systemd unit of `docs/DEPLOYMENT.md` does) — like the e2e job, under the account `odc_ci`
 (`CREATEDB`, `CREATEROLE`, never `SUPERUSER`, as in production; `AdministrationAccountTests` reproduces the PostgreSQL 16+
 `GRANT … WITH ADMIN OPTION`) — on a PostgreSQL 18 service with `pg_dump` 18 (TRX and
 Cobertura reports as artifacts; `.github/coverage/coverage-gate.mjs` fails a run below its minimum line coverage —
 raise the minimums in `ci.yml` when coverage grows) and lists vulnerable NuGet packages; the client job runs
 typecheck, lint, tests, the production build and `pnpm audit --prod`; the e2e job runs Playwright (`pnpm e2e`) on
-the built client and a Release server with the demo data; the migrations job fails when the base's `MigrationList.txt` is not a prefix of the new one unless
-`docs/migration-squashes.md` records the new list's hash (`.github/migrations/migration-list-gate.mjs`); CodeQL (C# and JavaScript/TypeScript) keeps its
+the built client and a Release server with the demo data; the migrations job (pull requests, pushes, by hand) first runs
+the self-tests of the CI gates (`node --test` of `.github/{migrations,codeql,dotnet}/*.test.mjs`), then
+`.github/migrations/migration-list-gate.mjs` judges the **transition** from the base (a pull request's base branch, a
+push's previous head — fetched, or the job fails) to the change: the base's migrations stay the first ones and every
+migration both name keeps its files (`<id>.cs`, `<id>.Designer.cs`) byte for byte, unless `docs/migration-squashes.md`
+records exactly that transition (`` `<hash of the base's list>` → `<hash of the new list>` ``, review R5-V01); CodeQL (C# and JavaScript/TypeScript) keeps its
 SARIF as an artifact and `.github/codeql/codeql-gate.mjs` fails on an error or a security severity of 7.0+ unless
-`.github/codeql/accepted.json` lists it with the reason. On the build server (`CI=true`) a test that needs PostgreSQL
-or its tools fails instead of skipping (`Required.SkipWhen` in both test projects). Secret scanning and push protection
-are repository settings on GitHub, not part of the workflow. Process and policy: `CONTRIBUTING.md` (small pull requests
+`.github/codeql/accepted.json` lists that very finding — rule, file, start line and the trimmed text of the line (and the
+SARIF fingerprint, optionally) with the reason; another finding of the rule in the file, or the same one moved, blocks
+(review R7-V04). On the build server (`CI=true`) a test that needs PostgreSQL
+or its tools fails instead of skipping (`Required.SkipWhen` in both test projects). The repository settings CI relies on
+(branch protection with the required checks, the environment `signing-samples`, secret scanning and push protection)
+are the owner's, listed in `CONTRIBUTING.md` ("Repository settings"). Process and policy: `CONTRIBUTING.md` (small pull requests
 into `develop` with CI), `SECURITY.md` (reporting, secrets), `docs/threat-model.md` (update it with a new asset, entry
 point or trust boundary), `.github/CODEOWNERS` (tenancy, identity, signing). The REST API table of `docs/API.md` is
 generated (`ApiReferenceTests`, `ODC_UPDATE_DOCS=1`).
@@ -487,8 +502,12 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - **Settings are validated at startup** (`Hosting/SettingsValidation`, called in `Program` right after `Build()`):
   every options class must bind and keep its data annotations; outside Development `Email:SiteUrl` must be https and
   not local, `Seed:DemoData` must be off and `Seed:AdminEmail` not `.local`. Production needs a Data Protection
-  certificate on every OS. The first administrator is seeded only into a master without other accounts.
-  `docs/DEPLOYMENT.md` is the operator's checklist (nginx, systemd, `appsettings.Production.json`).
+  certificate on every OS. The first administrator is seeded only into a master without other accounts. Before the
+  settings, `Hosting/RuntimeVersion` checks the runtime (review R7-V03): outside Development the start and every
+  operator command exit 2 (logged as critical) on a `Microsoft.NETCore.App` or `Microsoft.AspNetCore.App` older than
+  11.0.1 (`RuntimeVersion.Minimum`, the security bulletin's fix; `Runtime:MinimumVersion` may only raise it); in
+  Development a warning (a host of the integration tests in Production skips on such a machine and fails on the build
+  server). `docs/DEPLOYMENT.md` is the operator's checklist (nginx, systemd, `appsettings.Production.json`).
 - `AccountSetupMiddleware`: until a profile photo is uploaded, the API answers 403 (except `/api/v1/auth` and
   `/api/v1/profile/photo`); the client's guards lead the user to the same step.
 

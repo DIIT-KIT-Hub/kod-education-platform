@@ -34,10 +34,12 @@
 # Migrations: a squash is a recorded decision (docs/migration-squashes.md, checked by .github/migrations)
 /src/ODC.Web/Migrations/                                @ShpurykGleb
 /docs/migration-squashes.md                             @ShpurykGleb
+/docs/signing-samples.md                                @ShpurykGleb
 
 # Build, CI and security policy; the shape of the modular monolith (project references)
 /.github/                                               @ShpurykGleb
 /Directory.Build.props                                  @ShpurykGleb
+/global.json                                            @ShpurykGleb
 /Directory.Packages.props                               @ShpurykGleb
 /src/ODC.Server.props                                   @ShpurykGleb
 /src/**/*.csproj                                        @ShpurykGleb
