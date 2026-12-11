@@ -214,10 +214,14 @@ there is none, `GET login/pending` (password already set → the authenticator s
   The worker (`eusign.worker.js`, plain JS under `// @ts-check`: `pnpm typecheck` checks it against its JSDoc) is
   bundled by Vite (`new Worker(new URL(...))`) into `assets/workers/`, which the server answers with a CSP of its own
   (`script-src blob:`, `connect-src 'self'`). The IIT library stays in `ODC.Web/wwwroot/lib/eusign` (16 MB, served
-  compressed by `MapStaticAssets`; the trust list fallback lives there too); `vite.config.ts` builds the SHA-256 of
-  its scripts from `ODC.Web/Native/iit/manifest.json` into `__EUSIGN_LIBRARY__`, and `libraryIntegrity.ts` fetches
-  every script, checks them all and only then runs them from `blob:` URLs of the checked bytes (a mismatch stops the
-  worker before any key is read). The signing session answers 403 `tax_number_required` for an account without a
+  compressed by `MapStaticAssets`; the server's fallback of the trust list lives there too, never fetched by a
+  browser); `vite.config.ts` builds the SHA-256 of its scripts from `ODC.Web/Native/iit/manifest.json` into
+  `__EUSIGN_LIBRARY__`, and `libraryIntegrity.ts` fetches every script, checks them all and only then runs them from
+  `blob:` URLs of the checked bytes (a mismatch stops the worker before any key is read). The trust list is the
+  server's (`/api/v1/eusign/providers`, `/certificates`: the list its operator approved, so it is not built in):
+  `trustList.ts` (`readTrustList`) checks each file against the SHA-256 the server sends as its entity tag
+  (`TrustList.ETag`; a weak `W/` tag of a compressing proxy is read too) before the worker or the token page hands it
+  to the library, and refuses a file without one or with other bytes (review R6-V02). The signing session answers 403 `tax_number_required` for an account without a
   taxpayer number; the wizard shows it in its first step and reads no key. Before a signature the server keeps (a
   document's, a copy of files) the wizard binds the number (`taxNumberConfirmation.ts`, review R2-V01):
   `POST /api/v1/signing/tax-number/challenge`; unless `confirmed`, the read key signs its `data` as an enveloped CAdES-BES
@@ -240,7 +244,8 @@ there is none, `GET login/pending` (password already set → the authenticator s
   **Hardware tokens** (`token.ts`, `TokenSigningClient`; `TokenKeyFields.tsx`; `KeyPanel` «Захищений носій», the
   wizard keeps the chosen `KeyKind`): the IIT EndUser library 1.3.108 in SW mode runs on the page (it talks to the IIT
   extension through `window.postMessage`, so not in a worker), loaded once from `/lib/eusign/web/euscp.enduser.js` with
-  `__EUSIGN_WRAPPER_INTEGRITY__` (vite.config.ts, from the manifest) as its `integrity`. It starts only when the
+  `__EUSIGN_WRAPPER_INTEGRITY__` (vite.config.ts, from the manifest) as its `integrity`, and started with the trust
+  list `readTrustList` checked. It starts only when the
   extension's marker is on the page; a missing extension, native library or an old one is a `TokenUnavailableError`
   (`missing`), and the panel shows what to install. It signs with the same formats and levels as the worker; the
   worker's `check` command (`SigningClient.checkPrevious`) checks the signed version first. Tests: `FakeTokenClient`

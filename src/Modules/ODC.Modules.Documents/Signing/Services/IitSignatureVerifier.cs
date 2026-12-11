@@ -1,10 +1,13 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Platform.Shared.Signatures;
@@ -21,6 +24,17 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// signature, so the chain is built from the store only. One call at a time (the library keeps global state), the
 /// signatures of documents first (<see cref="IitGate"/>): the check and the status at the CA are two turns, so a signer
 /// of a document waiting behind a signature of the file signing tool gets the library between them.
+/// <para>
+/// The library never connects anywhere on its own (review R3-V04): it works offline, without OCSP, time-stamp, LDAP,
+/// CMP servers or a proxy, so nothing a signature or a certificate in it names (an OCSP responder, a policy, a
+/// reference's URI) can make it contact a host or wait for one. The one call that goes online is the status of a
+/// certificate the server checked itself (<see cref="StatusOf"/>, with <see cref="SigningOptions.CheckRevocation"/>):
+/// only then is the library taken online, for that call, and only after every OCSP server it may ask for that
+/// certificate — the access point the trust list gives its CA (each one a plain host name and port,
+/// <see cref="AccessPoint"/>) and the addresses the certificate names (servers of the providers) — resolved to public
+/// addresses only (<see cref="ResolvesToPublic"/>, like the relay's <see cref="PublicAddresses"/>); the library's own
+/// timeout bounds the request. A library that could not be taken offline again is never used again.
+/// </para>
 /// </summary>
 /// <param name="store">The trust list.</param>
 /// <param name="options">The signing options.</param>
@@ -64,6 +78,11 @@ internal sealed partial class IitSignatureVerifier(
     /// The certificates of each trust list snapshot (the time-stamping authorities' among them; read once per snapshot).
     /// </summary>
     private readonly ConditionalWeakTable<TrustList, X509Certificate2Collection> _bundles = [];
+
+    /// <summary>
+    /// The OCSP access points of each trust list snapshot that are plain host names and ports (read once per snapshot).
+    /// </summary>
+    private readonly ConditionalWeakTable<TrustList, List<(string Issuer, string Address, string Port)>> _accessPoints = [];
 
     /// <summary>
     /// The library once it started.
@@ -321,6 +340,108 @@ internal sealed partial class IitSignatureVerifier(
     }
 
     /// <summary>
+    /// An OCSP access point of the trust list as the library may be given it (review R3-V04): a plain host name with a dot
+    /// and an optional path of plain characters — no scheme, user, port, query or anything else a URL parser could read
+    /// another host from — and a port number (80 when the list names none).
+    /// </summary>
+    /// <param name="address">The address (<c>ocspAccessPointAddress</c>, e.g. <c>ca.tax.gov.ua/services/ocsp/</c>).</param>
+    /// <param name="port">The port (<c>ocspAccessPointPort</c>).</param>
+    /// <returns>The address and port, or <see langword="null"/> for anything else.</returns>
+    internal static (string Address, string Port)? AccessPoint(string? address, string? port)
+    {
+        if (address is null || TrustList.HostOf(address) is null || !PlainAddress().IsMatch(address))
+        {
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(port))
+        {
+            return (address, "80");
+        }
+
+        return int.TryParse(port, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number is > 0 and <= 65535
+            ? (address, number.ToString(CultureInfo.InvariantCulture))
+            : null;
+    }
+
+    /// <summary>
+    /// The hosts the library may ask about a certificate's status: the access point of its CA in the trust list and the
+    /// OCSP addresses the certificate names.
+    /// </summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <param name="accessPoints">The access points of the trust list.</param>
+    /// <returns>The hosts, or <see langword="null"/> when the certificate's addresses cannot be read.</returns>
+    internal static List<string>? HostsAskedFor(X509Certificate2 certificate, IEnumerable<(string Issuer, string Address, string Port)> accessPoints)
+    {
+        ArgumentNullException.ThrowIfNull(certificate);
+        ArgumentNullException.ThrowIfNull(accessPoints);
+        var issuer = certificate.GetNameInfo(X509NameType.SimpleName, forIssuer: true);
+        var hosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var point in accessPoints.Where(p => string.Equals(p.Issuer, issuer, StringComparison.Ordinal)))
+        {
+            if (TrustList.HostOf(point.Address) is { } host)
+            {
+                hosts.Add(host);
+            }
+        }
+
+        if (certificate.Extensions[AuthorityInformationAccessOid] is { } extension)
+        {
+            try
+            {
+                foreach (var address in new X509AuthorityInformationAccessExtension(extension.RawData, extension.Critical).EnumerateOcspUris())
+                {
+                    if (TrustList.HostOf(address) is not { } host)
+                    {
+                        return null;
+                    }
+
+                    hosts.Add(host);
+                }
+            }
+            catch (CryptographicException)
+            {
+                return null;
+            }
+        }
+
+        return [.. hosts];
+    }
+
+    /// <summary>
+    /// Whether every host resolves, and only to public addresses (no loopback, private, link-local or other internal
+    /// network; <see cref="PublicAddresses.IsPublic"/>): the library connects by itself to whichever address it picks, so
+    /// a name with one internal address among public ones is refused too.
+    /// </summary>
+    /// <param name="hosts">The hosts.</param>
+    /// <param name="resolve">Resolves a host (within a time limit).</param>
+    /// <returns>Whether they all do.</returns>
+    internal static bool ResolvesToPublic(IEnumerable<string> hosts, Func<string, IReadOnlyList<IPAddress>> resolve)
+    {
+        ArgumentNullException.ThrowIfNull(hosts);
+        ArgumentNullException.ThrowIfNull(resolve);
+        foreach (var host in hosts)
+        {
+            IReadOnlyList<IPAddress> addresses;
+            try
+            {
+                addresses = resolve(host);
+            }
+            catch (Exception exception) when (exception is SocketException or OperationCanceledException or ArgumentException)
+            {
+                return false;
+            }
+
+            if (addresses.Count == 0 || !addresses.All(PublicAddresses.IsPublic))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// The signature with no certificate but the signer's (the chain then comes from the library's store only).
     /// </summary>
     /// <param name="signature">The signature.</param>
@@ -388,26 +509,43 @@ internal sealed partial class IitSignatureVerifier(
     }
 
     /// <summary>
-    /// The OCSP access points of the providers (each CA name with its provider's server).
+    /// The OCSP access points of the providers (each CA name with its provider's server), only those that are plain host
+    /// names and ports (<see cref="AccessPoint"/>); the others are logged and left out, so the library is never given an
+    /// address of another form.
     /// </summary>
     /// <param name="providers">The provider list (<c>CAs.json</c>).</param>
+    /// <param name="logger">The logger.</param>
     /// <returns>The access points.</returns>
-    private static List<(string Issuer, string Address, string Port)> AccessPoints(byte[] providers)
+    private static List<(string Issuer, string Address, string Port)> AccessPoints(byte[] providers, ILogger logger)
     {
         using var document = JsonDocument.Parse(providers);
         var result = new List<(string, string, string)>();
         foreach (var entry in document.RootElement.EnumerateArray())
         {
-            var address = entry.TryGetProperty("ocspAccessPointAddress", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString() : null;
-            if (TrustList.HostOf(address) is null)
+            if (entry.ValueKind != JsonValueKind.Object)
             {
                 continue;
             }
 
-            var port = entry.TryGetProperty("ocspAccessPointPort", out var p) && p.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(p.GetString()) ? p.GetString()! : "80";
-            foreach (var name in entry.GetProperty("issuerCNs").EnumerateArray())
+            var address = entry.TryGetProperty("ocspAccessPointAddress", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString() : null;
+            if (string.IsNullOrWhiteSpace(address) || !entry.TryGetProperty("issuerCNs", out var names) || names.ValueKind != JsonValueKind.Array)
             {
-                result.Add((name.GetString()!, address!, port));
+                continue;
+            }
+
+            var port = entry.TryGetProperty("ocspAccessPointPort", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
+            if (AccessPoint(address, port) is not { } point)
+            {
+                LogAccessPointSkipped(logger, address, port ?? string.Empty);
+                continue;
+            }
+
+            foreach (var name in names.EnumerateArray())
+            {
+                if (name.ValueKind == JsonValueKind.String && name.GetString() is { Length: > 0 } issuer)
+                {
+                    result.Add((issuer, point.Address, point.Port));
+                }
             }
         }
 
@@ -547,6 +685,39 @@ internal sealed partial class IitSignatureVerifier(
     private static partial void LogOtherSigner(ILogger logger, string verified, string carried);
 
     /// <summary>
+    /// Logs an OCSP access point of the trust list the library is not given.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="address">The address.</param>
+    /// <param name="port">The port.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The OCSP access point {Address} (port {Port}) of the trust list is no plain host name and port: the IIT library is not given it")]
+    private static partial void LogAccessPointSkipped(ILogger logger, string address, string port);
+
+    /// <summary>
+    /// Logs a status that was not asked because a server the library would ask has no public address.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="serial">The certificate's serial number.</param>
+    /// <param name="hosts">The servers.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The status of certificate {Serial} was not asked: an OCSP server the IIT library would ask ({Hosts}) does not resolve, or not only to public addresses")]
+    private static partial void LogNotPublic(ILogger logger, string serial, string hosts);
+
+    /// <summary>
+    /// Logs a library that could not be taken offline again after a status: it is not used any more.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="error">The library's error.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "The IIT library could not be taken offline again after an OCSP request ({Error}): it is not used until the server restarts, signatures of the national algorithms are refused as unverifiable")]
+    private static partial void LogStayedOnline(ILogger logger, string error);
+
+    /// <summary>
+    /// The addresses an access point or a certificate may name: a host with a dot and a path of plain characters.
+    /// </summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex("^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?:/[A-Za-z0-9._~/-]*)?$", RegexOptions.CultureInvariant)]
+    private static partial Regex PlainAddress();
+
+    /// <summary>
     /// Runs one step with the library: waits for the turn of the priority, starts the library and stocks its store with
     /// the trust list.
     /// </summary>
@@ -611,8 +782,7 @@ internal sealed partial class IitSignatureVerifier(
     }
 
     /// <summary>
-    /// Verifies a detached signature with the library (inside a turn): the value and the chain from the store, offline
-    /// unless revocation is checked.
+    /// Verifies a detached signature with the library (inside a turn): the value and the chain from the store, offline.
     /// </summary>
     /// <param name="library">The library.</param>
     /// <param name="stripped">The signature carrying no certificate but the signer's.</param>
@@ -621,7 +791,8 @@ internal sealed partial class IitSignatureVerifier(
     /// <returns>The outcome.</returns>
     private NationalSignatureResult VerifyValue(IitLibrary library, byte[] stripped, byte[] document, X509Certificate2 signer)
     {
-        var error = library.Verify(document, stripped, offline: !options.Value.CheckRevocation, noCrls: true, out var verified);
+        // Offline always: the status is a turn of its own (StatusOf).
+        var error = library.Verify(document, stripped, offline: true, noCrls: true, out var verified);
         return Checked(library, error, verified, signer);
     }
 
@@ -657,11 +828,13 @@ internal sealed partial class IitSignatureVerifier(
 
     /// <summary>
     /// The status of a verified signer's (or time-stamping authority's) certificate at its CA by OCSP, when revocation is
-    /// checked: a turn of its own, so a document waiting meanwhile goes first.
+    /// checked: a turn of its own, so a document waiting meanwhile goes first. The only call that takes the library online
+    /// (review R3-V04), and only once every server it may ask about this certificate resolves to public addresses only;
+    /// it is offline again before the turn ends.
     /// </summary>
     /// <param name="priority">Whose turn it is.</param>
     /// <param name="list">The trust list.</param>
-    /// <param name="certificate">The certificate.</param>
+    /// <param name="certificate">The certificate (its addresses were checked to be the providers' servers).</param>
     /// <returns>The outcome.</returns>
     private NationalSignatureResult StatusOf(NationalSignaturePriority priority, TrustList list, X509Certificate2 certificate)
     {
@@ -670,9 +843,26 @@ internal sealed partial class IitSignatureVerifier(
             return NationalSignatureResult.Verified;
         }
 
+        // Resolved before the turn, so a slow name server never holds the library.
+        List<string>? hosts;
+        try
+        {
+            hosts = HostsAskedFor(certificate, _accessPoints.GetValue(list, l => AccessPoints(l.Providers, logger)));
+        }
+        catch (JsonException)
+        {
+            hosts = null;
+        }
+
+        if (hosts is not { Count: > 0 } || !ResolvesToPublic(hosts, Resolve))
+        {
+            LogNotPublic(logger, certificate.SerialNumber, hosts is null ? "unreadable" : string.Join(", ", hosts));
+            return NationalSignatureResult.RevocationUnknown;
+        }
+
         return InTurn(priority, list, library =>
         {
-            var error = library.CheckByOcsp(certificate.RawData);
+            var error = Online(library, () => library.CheckByOcsp(certificate.RawData));
             if (error == IitLibrary.ErrorNone)
             {
                 return NationalSignatureResult.Verified;
@@ -683,6 +873,51 @@ internal sealed partial class IitSignatureVerifier(
                 ? NationalSignatureResult.Revoked
                 : NationalSignatureResult.RevocationUnknown;
         });
+    }
+
+    /// <summary>
+    /// Runs a call of the library online (OCSP on, the offline mode off) and takes it offline again whatever happens; a
+    /// library that cannot be taken offline again is dropped (<see cref="Start"/> gives no library until a restart), so no
+    /// later verification runs online.
+    /// </summary>
+    /// <param name="library">The library (inside a turn).</param>
+    /// <param name="call">The call.</param>
+    /// <returns>Its error code, or the error of going online.</returns>
+    private int Online(IitLibrary library, Func<int> call)
+    {
+        try
+        {
+            var error = library.SetOcsp(true);
+            if (error == IitLibrary.ErrorNone)
+            {
+                error = library.SetOffline(false);
+            }
+
+            return error == IitLibrary.ErrorNone ? call() : error;
+        }
+        finally
+        {
+            var offline = library.SetOffline(true);
+            var ocsp = library.SetOcsp(false);
+            if (offline != IitLibrary.ErrorNone || ocsp != IitLibrary.ErrorNone)
+            {
+                _library = null;
+                _stored = null;
+                _problem = $"the library could not be taken offline again: {library.Describe(offline != IitLibrary.ErrorNone ? offline : ocsp)}";
+                LogStayedOnline(logger, _problem);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Resolves a host within the timeout of the library's connections.
+    /// </summary>
+    /// <param name="host">The host.</param>
+    /// <returns>Its addresses.</returns>
+    private IReadOnlyList<IPAddress> Resolve(string host)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Clamp(options.Value.ProxyTimeoutSeconds, 1, 120)));
+        return Dns.GetHostAddressesAsync(host, limit.Token).GetAwaiter().GetResult();
     }
 
     /// <summary>
@@ -742,7 +977,7 @@ internal sealed partial class IitSignatureVerifier(
 
     /// <summary>
     /// Starts the library once (in a turn of the gate): no dialogs, no saved settings, a store of its own, no proxy, time
-    /// stamps, LDAP or CMP, OCSP of the providers when revocation is checked.
+    /// stamps, LDAP or CMP, offline and without OCSP (a status takes it online for its call: <see cref="Online"/>).
     /// </summary>
     /// <returns>The library, or null.</returns>
     private IitLibrary? Start()
@@ -791,8 +1026,8 @@ internal sealed partial class IitSignatureVerifier(
             Require(library, library.SetRuntimeParameter("UIMode", 0), "turn the dialogs off");
             Require(library, library.SetRuntimeParameter("ConnectionsTimeout", Math.Clamp(settings.ProxyTimeoutSeconds, 1, 120) * 1000), "set the timeout");
             Require(library, library.DisableServices(), "turn the services off");
-            Require(library, library.SetOffline(!settings.CheckRevocation), "set the mode");
-            Require(library, library.SetOcsp(settings.CheckRevocation), "set OCSP");
+            Require(library, library.SetOffline(true), "set the mode");
+            Require(library, library.SetOcsp(false), "set OCSP");
             _library = library;
             LogStarted(logger, folder);
             return library;
@@ -833,7 +1068,7 @@ internal sealed partial class IitSignatureVerifier(
             // answer refuses the signature), never from a list the library would have to download or keep.
             Require(library, library.SetFileStore(folder, checkCrls: false, autoDownloadCrls: false, saveLoadedCertificates: false), "set the store");
             Require(library, library.SaveCertificates(list.Certificates), "save the CA certificates");
-            foreach (var (issuer, address, port) in AccessPoints(list.Providers))
+            foreach (var (issuer, address, port) in _accessPoints.GetValue(list, l => AccessPoints(l.Providers, logger)))
             {
                 Require(library, library.SetOcspAccessPoint(issuer, address, port), "set an OCSP access point");
             }

@@ -6843,6 +6843,11 @@ msgstr "A .p7s signature file; for any type of document."
 msgid "Файл підпису XAdES (.xml): кожен учасник підписує документ окремо, підписи не збираються в одному файлі."
 msgstr "XAdES signature file (.xml): every participant signs the document separately; the signatures are not gathered in one file."
 
+#: src/shared/signing/client.ts
+#: src/shared/signing/token.ts
+msgid "Файл списку довіри {0} не збігається з тим, що схвалив сервер. Підписання неможливе: оновіть сторінку або повідомте адміністратора кабінету."
+msgstr "The trust list file {0} does not match the one the server approved. Signing is not possible: reload the page or tell the cabinet's administrator."
+
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "Файли"

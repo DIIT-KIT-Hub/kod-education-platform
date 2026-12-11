@@ -13,6 +13,7 @@ import {
     type SignResult,
 } from "./client";
 import { isCumulative } from "./previousVersion";
+import { readTrustList as readCheckedTrustList, trustListChanged, trustListUrls, type TrustList } from "./trustList";
 
 /**
  * Signing with a key on a secure carrier (a token or a smart card: Алмаз-1К, Кристал-1, SecureToken, ... ) through the IIT
@@ -23,11 +24,9 @@ import { isCumulative } from "./previousVersion";
  * from the computer, not through the cabinet's relay. The server verifies the signature as it verifies every other.
  */
 
-/** The library's own addresses: the script beside the IIT library and the trust list of the server. */
+/** The library's own address: the script beside the IIT library (the trust list comes from `trustListUrls`). */
 const config = {
     script: "/lib/eusign/web/euscp.enduser.js",
-    casUrl: "/api/v1/eusign/providers",
-    certificatesUrl: "/api/v1/eusign/certificates",
 };
 
 /**
@@ -219,19 +218,13 @@ export interface EndUserModule {
     readonly EndUser: new (path: string, libraryType: number) => EndUserApi;
 }
 
-/** The trust list the library starts with: the server's providers and CA certificates. */
-interface TrustList {
-    readonly providers: unknown[];
-    readonly certificates: Uint8Array;
-}
-
 /** What the client needs from the page; the tests put stand-ins in. */
 export interface TokenEnvironment {
     /** Whether the IIT extension marked the page. */
     readonly extensionInstalled: () => boolean;
     /** Runs the EndUser library and returns its global. */
     readonly loadLibrary: () => Promise<EndUserModule>;
-    /** Reads the server's trust list. */
+    /** Reads the server's trust list, checked against the digests the server gave it (`trustList.ts`). */
     readonly trustList: () => Promise<TrustList>;
 }
 
@@ -345,23 +338,27 @@ function runLibrary(): Promise<EndUserModule> {
 }
 
 /**
- * Reads the server's trust list.
+ * Reads the server's trust list the way the worker does (review R6-V02): each file is checked against the SHA-256 the
+ * server gave it, so the native library on the computer, which contacts the providers' servers directly, gets only the
+ * list the server approved.
  * @returns The providers and the CA certificates.
+ * @throws {SigningError} When a file could not be fetched or is not the one the server approved.
  */
 async function readTrustList(): Promise<TrustList> {
-    const read = async (url: string) => {
-        const response = await fetch(new URL(url, window.location.origin), { credentials: "same-origin" });
-        if (!response.ok) {
-            throw new SigningError(-1, i18n._({ ...msg`Не вдалося завантажити {0} ({1}).`, values: { 0: url, 1: response.status } }));
-        }
-
-        return response;
-    };
-    const [providers, certificates] = await Promise.all([
-        read(config.casUrl).then((response) => response.json() as Promise<unknown[]>),
-        read(config.certificatesUrl).then(async (response) => new Uint8Array(await response.arrayBuffer())),
-    ]);
-    return { providers, certificates };
+    const absolute = (path: string) => new URL(path, window.location.origin).href;
+    try {
+        return await readCheckedTrustList({
+            providers: absolute(trustListUrls.providers),
+            certificates: absolute(trustListUrls.certificates),
+        });
+    } catch (error) {
+        const args = error instanceof Error && "args" in error && Array.isArray(error.args) ? error.args.map(String) : [];
+        const descriptor =
+            error instanceof Error && error.message === trustListChanged
+                ? msg`Файл списку довіри {0} не збігається з тим, що схвалив сервер. Підписання неможливе: оновіть сторінку або повідомте адміністратора кабінету.`
+                : msg`Не вдалося завантажити {0} ({1}).`;
+        throw new SigningError(-1, i18n._({ ...descriptor, values: { 0: args[0] ?? "", 1: args[1] ?? "" } }));
+    }
 }
 
 /** The page's environment. */

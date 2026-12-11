@@ -260,9 +260,15 @@ public sealed class SigningProxyTests(OdcApplication app)
             Assert.Equal(HttpStatusCode.OK, first.StatusCode);
             Assert.Equal(type, first.Content.Headers.ContentType?.MediaType);
             Assert.True(first.Headers.CacheControl is { Private: true, NoCache: true, NoStore: false }, first.Headers.CacheControl?.ToString());
-            Assert.NotEmpty(await first.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+            var body = await first.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken);
+            Assert.NotEmpty(body);
             var version = first.Headers.ETag;
             Assert.NotNull(version);
+
+            // The tag is the SHA-256 of the very bytes served: the browser checks the list against it before it hands it
+            // to the signing library (review R6-V02, shared/signing/trustList.ts).
+            Assert.False(version.IsWeak);
+            Assert.Equal($"\"{Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(body))}\"", version.Tag);
 
             using var again = new HttpRequestMessage(HttpMethod.Get, path);
             again.Headers.IfNoneMatch.Add(version);

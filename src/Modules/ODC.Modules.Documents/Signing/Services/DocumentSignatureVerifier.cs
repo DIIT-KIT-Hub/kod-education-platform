@@ -386,37 +386,59 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         }
 
         // A XAdES signatures file may grow by the new signature: every earlier one stays in it whole (its value and its
-        // unsigned properties: a time-stamp, validation data).
+        // unsigned properties: a time-stamp, validation data), compared as the files write them, character for character
+        // (review R3-V03: XadesDocument.SignatureMarkups, within the budget). A file the previous version holds as it is
+        // adds nothing and is not read again; the previous file is only scanned, never built.
         var xmlAdded = new List<(byte[] Bytes, XadesDocument Document, XmlElement Signature, int Index)>();
         foreach (var (name, bytes) in entries.Where(static e => IsXmlSignatures(e.Key)))
         {
+            byte[]? was = null;
+            if (before?.TryGetValue(name, out was) == true && was.AsSpan().SequenceEqual(bytes))
+            {
+                continue;
+            }
+
             if (XadesDocument.Load(bytes, budget) is not { } signaturesFile)
             {
                 return Unreadable();
             }
 
-            var earlier = new List<string>();
-            if (before?.TryGetValue(name, out var was) == true)
+            var signatures = signaturesFile.Signatures;
+            var earlier = new Dictionary<string, int>(StringComparer.Ordinal);
+            List<string>? markups = null;
+            if (was is not null)
             {
-                if (XadesDocument.Load(was, budget) is not { } wasFile)
+                if (XadesDocument.SignatureMarkups(was, budget) is not { } kept)
                 {
                     return NotThePrevious();
                 }
 
-                earlier.AddRange(wasFile.Signatures.Select(XadesSignature.WholeOf));
+                foreach (var markup in kept)
+                {
+                    earlier[markup] = earlier.GetValueOrDefault(markup) + 1;
+                }
+
+                markups = XadesDocument.SignatureMarkups(bytes, budget);
+                if (markups is null || markups.Count != signatures.Count)
+                {
+                    return Unreadable();
+                }
             }
 
-            var signatures = signaturesFile.Signatures;
             for (var i = 0; i < signatures.Count; i++)
             {
                 budget.Step();
-                if (!earlier.Remove(XadesSignature.WholeOf(signatures[i])))
+                if (markups is not null && earlier.TryGetValue(markups[i], out var left) && left > 0)
+                {
+                    earlier[markups[i]] = left - 1;
+                }
+                else
                 {
                     xmlAdded.Add((bytes, signaturesFile, signatures[i], i));
                 }
             }
 
-            if (earlier.Count > 0)
+            if (earlier.Values.Any(static left => left > 0))
             {
                 return NotThePrevious();
             }
@@ -600,7 +622,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
 
         var binding = signature.Bind(files);
         var stamp = signature.StampHere() is { } stamped ? new TimeStamp(stamped.At, stamped.Authority, stamped.Extra) : null;
-        return new Reading(null, new XmlRead(signature, binding is not null && binding.SignsTheFiles() ? binding : null, file, stamp));
+        return new Reading(null, new XmlRead(signature, binding is not null && binding.SignsTheFiles(signature.Budget) ? binding : null, file, stamp));
     }
 
     /// <summary>

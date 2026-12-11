@@ -1,0 +1,51 @@
+{
+    "$comment": [
+        "Where the browser files of the IIT signing library come from (review R7-V06). tools/IitProvenance/verify.mjs",
+        "downloads the sources, checks each against the SHA-256 recorded here, rebuilds the files the cabinet ships from",
+        "them and compares those with the group 'browser' of manifest.json. README.md, 'Provenance of the browser files'."
+    ],
+    "recorded": "2026-12-11",
+    "sources": [
+        {
+            "url": "https://id.gov.ua/sign-widget/v20260209/js/euscp.worker.ex.js",
+            "description": "The Web Worker of the ID.GOV.UA sign widget v20260209: IIT EUSignCP-JS, its parts one after another, each after a comment naming it.",
+            "size": 16735569,
+            "lastModified": "2026-08-31 09:41 GMT",
+            "sha256": "03f983d9d5c6b20fde103c45b5a5d6be21fcda0aed6eaa3d091e9354183d1231",
+            "sections": {
+                "marker": "//./src/ExtLibrary/euscp/{name}",
+                "rule": "From the end of a part's comment to the next part's comment, without the line break right after the comment, CR LF written as LF.",
+                "files": [
+                    "euscpt.js",
+                    "euscpm.js",
+                    "euscp.ex.js"
+                ]
+            }
+        },
+        {
+            "url": "https://id.gov.ua/sign-widget/v20260209/assets/index.php-D6piJpZW.js",
+            "description": "The page script of the same widget: it bundles the IIT EndUser library (euscp.js, classVersion 1.3.108) as one minified module.",
+            "size": 728677,
+            "lastModified": "2026-08-31 11:09 GMT",
+            "sha256": "dd14136af0cdb9245d9b65493bed47818521eb666de0c18e84da60b6693d2401",
+            "module": {
+                "file": "web/euscp.enduser.js",
+                "start": "(function(n,r){e.exports=r()})(wm,(function(){return",
+                "end": "}))})(Ii)",
+                "rule": "The text between start (found once) and the first end after it is the module; the file is wrapper.before + module + wrapper.after.",
+                "wrapper": {
+                    "before": "/* The IIT EndUser library (euscp.js, classVersion 1.3.108, JSC IIT): the page uses it to sign with a key on a secure\n   carrier through the IIT web library (its browser extension and the native library on the computer). Taken unchanged\n   from the ID.GOV.UA sign widget v20260209 (assets/index.php-D6piJpZW.js, minified again by that build); to be replaced\n   with the copy IIT gives to integrators (supp@iit.org.ua). Pinned by src/ODC.Web/Native/iit/manifest.json (group\n   browser) and loaded with that SHA-256 as its integrity (shared/signing/token.ts). */\n(function (root, factory) {\n    if (typeof module === \"object\" && module.exports) {\n        module.exports = factory();\n    } else {\n        root.EUSignEndUser = factory();\n    }\n})(typeof globalThis !== \"undefined\" ? globalThis : this, function () {\n    return ",
+                    "after": ";\n});\n"
+                }
+            }
+        }
+    ],
+    "data": {
+        "$comment": "The bundled fallback of the trust list. The server replaces it with the list it downloads and its operator approves, so a difference is reported, not a failure.",
+        "files": {
+            "data/CAs.json": "https://iit.com.ua/download/productfiles/CAs.json",
+            "data/CACertificates.p7b": "https://iit.com.ua/download/productfiles/CACertificates.p7b"
+        }
+    },
+    "vendor": "IIT gives integrators EUSignCP-JS on request (supp@iit.org.ua); iit.com.ua publishes no JavaScript archive (checked 2026-12-11)."
+}

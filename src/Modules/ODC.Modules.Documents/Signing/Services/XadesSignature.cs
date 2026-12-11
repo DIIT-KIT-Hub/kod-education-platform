@@ -19,7 +19,11 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// by an outside address: an outside URI is one of the signed files. Everything is read within the check's
 /// <see cref="XadesBudget"/> (review R3-Q03): the file was loaded by <see cref="XadesDocument"/>, a signature has at
 /// most <see cref="XadesLimits.MaxReferences"/> references, <see cref="XadesLimits.MaxObjects"/> objects and
-/// <see cref="XadesLimits.MaxCertificates"/> certificates, and every loop and canonicalization counts against it.
+/// <see cref="XadesLimits.MaxCertificates"/> certificates, and every loop counts against it. So does every byte its
+/// transforms and digests process (review R3-V02): each canonical form, each base64 text decoded and each byte hashed.
+/// No element is referenced twice (a reference repeating another is refused as too complex), an object's text is
+/// decoded once for the whole check, and a reference of the signed properties' type that points elsewhere fails the
+/// signature before anything of it is processed.
 /// </summary>
 internal sealed class XadesSignature
 {
@@ -132,6 +136,12 @@ internal sealed class XadesSignature
     private readonly (string Method, byte[] Value)? _certificateDigest;
 
     /// <summary>
+    /// The bytes the text of each object a reference points at decodes to (<see langword="null"/> when it is no base64),
+    /// so the binding and the verification decode an object once (review R3-V02).
+    /// </summary>
+    private readonly Dictionary<XmlElement, byte[]?> _held = [];
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="XadesSignature"/> class.
     /// </summary>
     /// <param name="document">The file the signature lies in.</param>
@@ -222,25 +232,14 @@ internal sealed class XadesSignature
     public bool IsVerifiableHere => Methods.ContainsKey(Method);
 
     /// <summary>
-    /// The whole of a signature as the file writes it: what an appended file must keep of every earlier signature (its
-    /// value, and its unsigned properties — a time-stamp, validation data — too).
-    /// </summary>
-    /// <param name="signature">The <c>ds:Signature</c> element.</param>
-    /// <returns>Its markup.</returns>
-    public static string WholeOf(XmlElement signature)
-    {
-        ArgumentNullException.ThrowIfNull(signature);
-        return signature.OuterXml;
-    }
-
-    /// <summary>
     /// Reads a signature of a document.
     /// </summary>
     /// <param name="document">The document.</param>
     /// <param name="element">The <c>ds:Signature</c> element.</param>
     /// <param name="index">Its index among the signatures of the file.</param>
     /// <returns>The signature, or <see langword="null"/> when it cannot be read.</returns>
-    /// <exception cref="XadesLimitException">The signature goes beyond a limit.</exception>
+    /// <exception cref="XadesLimitException">The signature goes beyond a limit, or two of its references point at the same
+    /// element of the file.</exception>
     public static XadesSignature? Read(XadesDocument document, XmlElement element, int index)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -249,7 +248,7 @@ internal sealed class XadesSignature
         if (Child(element, "SignedInfo", Ds) is not { } signedInfo
             || Child(signedInfo, "CanonicalizationMethod", Ds) is not { } canonicalization
             || Child(signedInfo, "SignatureMethod", Ds)?.GetAttribute("Algorithm") is not { Length: > 0 } method
-            || Base64(Child(element, "SignatureValue", Ds)?.InnerText) is not { } value)
+            || Base64(Child(element, "SignatureValue", Ds)?.InnerText, budget) is not { } value)
         {
             return null;
         }
@@ -258,22 +257,27 @@ internal sealed class XadesSignature
         XadesBudget.AtMost(listed.Count, budget.Limits.MaxReferences, "references");
         XadesBudget.AtMost(Children(element, "Object", Ds).Count, budget.Limits.MaxObjects, "objects");
         var references = new List<Reference>();
+        var pointedAt = new HashSet<string>(StringComparer.Ordinal);
         foreach (var reference in listed)
         {
             budget.Step();
             var transforms = Child(reference, "Transforms", Ds) is { } list ? Children(list, "Transform", Ds) : [];
             if (Child(reference, "DigestMethod", Ds)?.GetAttribute("Algorithm") is not { Length: > 0 } digestMethod
-                || Base64(Child(reference, "DigestValue", Ds)?.InnerText) is not { } digest)
+                || Base64(Child(reference, "DigestValue", Ds)?.InnerText, budget) is not { } digest)
             {
                 return null;
             }
 
-            references.Add(new Reference(
-                reference.HasAttribute("URI") ? reference.GetAttribute("URI") : null,
-                reference.GetAttribute("Type"),
-                transforms,
-                digestMethod,
-                digest));
+            var uri = reference.HasAttribute("URI") ? reference.GetAttribute("URI") : null;
+
+            // A signature names each element it covers once (review R3-V02): a reference repeating another would have the
+            // same element decoded or canonicalized and hashed again, by the server and by the provider's library alike.
+            if (uri is { Length: > 1 } && uri[0] == '#' && !pointedAt.Add(uri))
+            {
+                throw new XadesLimitException("Two references point at the same element.");
+            }
+
+            references.Add(new Reference(uri, reference.GetAttribute("Type"), transforms, digestMethod, digest));
         }
 
         if (references.Count == 0)
@@ -282,7 +286,7 @@ internal sealed class XadesSignature
         }
 
         var properties = Descendants(element, "SignedProperties").FirstOrDefault();
-        var certificate = properties is null ? null : CertificateDigest(properties);
+        var certificate = properties is null ? null : CertificateDigest(properties, budget);
         var time = properties is null ? null : Descendants(properties, "SigningTime").FirstOrDefault()?.InnerText.Trim();
         DateTimeOffset? signingTime = DateTimeOffset.TryParse(time, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed) ? parsed : null;
 
@@ -293,7 +297,7 @@ internal sealed class XadesSignature
         foreach (var text in texts)
         {
             budget.Step();
-            if (Base64(text.InnerText) is not { } raw)
+            if (Base64(text.InnerText, budget) is not { } raw)
             {
                 return null;
             }
@@ -308,7 +312,7 @@ internal sealed class XadesSignature
             }
         }
 
-        var signer = SignerAmong(carried, certificate);
+        var signer = SignerAmong(carried, certificate, budget);
         return new XadesSignature(document, element, index, signedInfo, canonicalization, method, references, value, properties, certificate)
         {
             Signer = signer,
@@ -358,7 +362,7 @@ internal sealed class XadesSignature
                     data[reference] = files[file].Data;
                 }
             }
-            else if (target is not null && target.ParentNode == Element && target.LocalName == "Object" && target.NamespaceURI == Ds && Base64(target.InnerText) is { } held)
+            else if (target is not null && target.ParentNode == Element && target.LocalName == "Object" && target.NamespaceURI == Ds && Held(target) is { } held)
             {
                 file = -1;
                 for (var i = 0; i < files.Count && file < 0; i++)
@@ -441,7 +445,14 @@ internal sealed class XadesSignature
             }
             else if (reference.Uri is { } uri && uri.StartsWith('#') && _document.Target(uri) is { } target)
             {
-                octets = Octets(target, reference.Transforms, _document);
+                // A reference of the signed properties' type stands for them and nothing else: one pointing elsewhere fails
+                // the signature before its element is processed (review R3-V02).
+                if (string.Equals(reference.Type, SignedPropertiesType, StringComparison.Ordinal) && target != _signedProperties)
+                {
+                    return false;
+                }
+
+                octets = Octets(target, reference.Transforms);
                 propertiesCovered |= target == _signedProperties;
             }
             else
@@ -449,7 +460,7 @@ internal sealed class XadesSignature
                 return false;
             }
 
-            if (octets is null || !CryptographicOperations.FixedTimeEquals(Hash(hash, octets), reference.Digest))
+            if (octets is null || !CryptographicOperations.FixedTimeEquals(Hash(hash, octets, Budget), reference.Digest))
             {
                 return false;
             }
@@ -458,7 +469,7 @@ internal sealed class XadesSignature
         if (!propertiesCovered
             || _certificateDigest is not { } named
             || !Digests.TryGetValue(named.Method, out var certificateHash)
-            || !CryptographicOperations.FixedTimeEquals(Hash(certificateHash, signer.RawData), named.Value)
+            || !CryptographicOperations.FixedTimeEquals(Hash(certificateHash, signer.RawData, Budget), named.Value)
             || Canonical(_signedInfo, _canonicalization, _document) is not { } signed)
         {
             return false;
@@ -493,7 +504,7 @@ internal sealed class XadesSignature
     {
         if (Descendants(Element, "SignatureTimeStamp").FirstOrDefault() is not { } stamp
             || Child(Element, "SignatureValue", Ds) is not { } value
-            || Base64(Descendants(stamp, "EncapsulatedTimeStamp").FirstOrDefault()?.InnerText) is not { } token)
+            || Base64(Descendants(stamp, "EncapsulatedTimeStamp").FirstOrDefault()?.InnerText, Budget) is not { } token)
         {
             return null;
         }
@@ -551,12 +562,13 @@ internal sealed class XadesSignature
     /// <c>SigningCertificate</c>: the first certificate's <c>CertDigest</c>).
     /// </summary>
     /// <param name="properties">The signed properties.</param>
+    /// <param name="budget">The budget of the check.</param>
     /// <returns>The algorithm and the digest, or <see langword="null"/>.</returns>
-    private static (string Method, byte[] Value)? CertificateDigest(XmlElement properties)
+    private static (string Method, byte[] Value)? CertificateDigest(XmlElement properties, XadesBudget budget)
     {
         var digest = Descendants(properties, "CertDigest").FirstOrDefault();
         var method = digest is null ? null : Child(digest, "DigestMethod", Ds)?.GetAttribute("Algorithm");
-        var value = digest is null ? null : Base64(Child(digest, "DigestValue", Ds)?.InnerText);
+        var value = digest is null ? null : Base64(Child(digest, "DigestValue", Ds)?.InnerText, budget);
         return method is { Length: > 0 } && value is not null ? (method, value) : null;
     }
 
@@ -566,12 +578,13 @@ internal sealed class XadesSignature
     /// </summary>
     /// <param name="carried">The certificates.</param>
     /// <param name="named">The digest the signed properties name.</param>
+    /// <param name="budget">The budget of the check.</param>
     /// <returns>The certificate, or <see langword="null"/>.</returns>
-    private static X509Certificate2? SignerAmong(List<X509Certificate2> carried, (string Method, byte[] Value)? named)
+    private static X509Certificate2? SignerAmong(List<X509Certificate2> carried, (string Method, byte[] Value)? named, XadesBudget budget)
     {
         if (named is { } digest && Digests.TryGetValue(digest.Method, out var hash))
         {
-            return carried.FirstOrDefault(c => CryptographicOperations.FixedTimeEquals(Hash(hash, c.RawData), digest.Value));
+            return carried.FirstOrDefault(c => CryptographicOperations.FixedTimeEquals(Hash(hash, c.RawData, budget), digest.Value));
         }
 
         var endEntities = carried.Where(static c => c.Extensions.OfType<X509BasicConstraintsExtension>().FirstOrDefault() is not { CertificateAuthority: true })
@@ -634,22 +647,6 @@ internal sealed class XadesSignature
     };
 
     /// <summary>
-    /// The octets a reference to an element covers: its text decoded (the base64 transform), else the element
-    /// canonicalized (by its one canonicalization transform, else canonical XML 1.0).
-    /// </summary>
-    /// <param name="target">The element.</param>
-    /// <param name="transforms">The reference's transforms.</param>
-    /// <param name="context">The file the element lies in.</param>
-    /// <returns>The octets, or <see langword="null"/> for transforms not understood.</returns>
-    private static byte[]? Octets(XmlElement target, IReadOnlyList<XmlElement> transforms, XadesDocument context) => transforms switch
-    {
-        [] => Canonical(target, C14N, null, context),
-        [var only] when only.GetAttribute("Algorithm") == Base64Transform => Base64(target.InnerText),
-        [var only] => Canonical(target, only, context),
-        _ => null,
-    };
-
-    /// <summary>
     /// Canonicalizes an element by a canonicalization method element (its algorithm and, for the exclusive one, its list
     /// of inclusive prefixes).
     /// </summary>
@@ -704,32 +701,59 @@ internal sealed class XadesSignature
         transform.LoadInput(subset);
         using var output = (Stream)transform.GetOutput(typeof(Stream));
         using var bytes = new MemoryStream();
-        output.CopyTo(bytes);
-        context.Budget.Canonicalized(bytes.Length);
+
+        // Counted chunk by chunk: a form beyond the budget is refused before it is copied whole.
+        var chunk = new byte[64 * 1024];
+        int read;
+        while ((read = output.Read(chunk)) > 0)
+        {
+            context.Budget.Processed(read);
+            bytes.Write(chunk, 0, read);
+        }
+
         return bytes.ToArray();
     }
 
     /// <summary>
-    /// Hashes data.
+    /// Hashes data, counted against the check's budget.
     /// </summary>
     /// <param name="hash">The algorithm.</param>
     /// <param name="data">The data.</param>
+    /// <param name="budget">The budget of the check.</param>
     /// <returns>The digest.</returns>
-    private static byte[] Hash(HashAlgorithmName hash, byte[] data)
-        => hash == HashAlgorithmName.SHA512 ? SHA512.HashData(data) : hash == HashAlgorithmName.SHA384 ? SHA384.HashData(data) : SHA256.HashData(data);
+    /// <exception cref="XadesLimitException">The check processed too many bytes or outlived its deadline.</exception>
+    private static byte[] Hash(HashAlgorithmName hash, byte[] data, XadesBudget budget)
+    {
+        budget.Processed(data.Length);
+        return hash == HashAlgorithmName.SHA512 ? SHA512.HashData(data) : hash == HashAlgorithmName.SHA384 ? SHA384.HashData(data) : SHA256.HashData(data);
+    }
 
     /// <summary>
-    /// Decodes base64 text (with any white space).
+    /// Decodes base64 text (with any white space), its characters counted against the check's budget before the work.
     /// </summary>
     /// <param name="text">The text.</param>
+    /// <param name="budget">The budget of the check.</param>
     /// <returns>The bytes, or <see langword="null"/>.</returns>
-    private static byte[]? Base64(string? text)
+    /// <exception cref="XadesLimitException">The check processed too many bytes or outlived its deadline.</exception>
+    private static byte[]? Base64(string? text, XadesBudget budget)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
             return null;
         }
 
+        // The decoder skips the white space XML writes between the lines (space, tab, line breaks) itself.
+        budget.Processed(text.Length);
+        try
+        {
+            return Convert.FromBase64String(text);
+        }
+        catch (FormatException)
+        {
+            // Other white space (rare): taken out first, as before.
+        }
+
+        budget.Processed(text.Length);
         try
         {
             return Convert.FromBase64String(string.Concat(text.Where(static c => !char.IsWhiteSpace(c))));
@@ -739,6 +763,39 @@ internal sealed class XadesSignature
             return null;
         }
     }
+
+    /// <summary>
+    /// The bytes the text of an object of the signature decodes to, decoded once for the check (review R3-V02).
+    /// </summary>
+    /// <param name="target">The object.</param>
+    /// <returns>The bytes, or <see langword="null"/> when its text is no base64.</returns>
+    /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
+    private byte[]? Held(XmlElement target)
+    {
+        if (!_held.TryGetValue(target, out var held))
+        {
+            _held[target] = held = Base64(target.InnerText, Budget);
+        }
+
+        return held;
+    }
+
+    /// <summary>
+    /// The octets a reference to an element covers: its text decoded (the base64 transform; an object of the signature
+    /// is decoded once for the check), else the element canonicalized (by its one canonicalization transform, else
+    /// canonical XML 1.0).
+    /// </summary>
+    /// <param name="target">The element.</param>
+    /// <param name="transforms">The reference's transforms.</param>
+    /// <returns>The octets, or <see langword="null"/> for transforms not understood.</returns>
+    /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
+    private byte[]? Octets(XmlElement target, IReadOnlyList<XmlElement> transforms) => transforms switch
+    {
+        [] => Canonical(target, C14N, null, _document),
+        [var only] when only.GetAttribute("Algorithm") == Base64Transform => target.ParentNode == Element ? Held(target) : Base64(target.InnerText, Budget),
+        [var only] => Canonical(target, only, _document),
+        _ => null,
+    };
 
     /// <summary>
     /// The octets a reference of an enveloped signature to its own document covers: the document without this
@@ -787,12 +844,15 @@ internal sealed class XadesSignature
         /// Whether every file referenced by a SHA-2 digest has that digest: a signature of other bytes is of another
         /// document, whoever verifies its value (a digest of the national algorithms is left to the library).
         /// </summary>
+        /// <param name="budget">The budget of the check (the files hashed count against it).</param>
         /// <returns>Whether no file differs.</returns>
-        public bool SignsTheFiles()
+        /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
+        public bool SignsTheFiles(XadesBudget budget)
         {
+            ArgumentNullException.ThrowIfNull(budget);
             foreach (var (reference, file) in Data)
             {
-                if (Digests.TryGetValue(reference.DigestMethod, out var hash) && !CryptographicOperations.FixedTimeEquals(Hash(hash, file), reference.Digest))
+                if (Digests.TryGetValue(reference.DigestMethod, out var hash) && !CryptographicOperations.FixedTimeEquals(Hash(hash, file, budget), reference.Digest))
                 {
                     return false;
                 }
