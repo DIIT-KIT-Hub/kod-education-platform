@@ -33,6 +33,11 @@ const sidebarEase = "cubic-bezier(0.65, 0, 0.35, 1)";
  * Collapses or expands the desktop sidebar with transforms only (FLIP): the panel slides (CSS, `translate`), the page
  * takes its new width at once — one layout — and slides from where it was to where it is (Web Animations, on the
  * compositor). The rail's layout switches while the panel is narrow: after a collapse, before an expansion.
+ *
+ * The end is the end of the moves themselves, never a timer of their length: a transition and an animation begin at the
+ * next frame, and the first frame after the click carries the page's new layout, which on a full page takes tens of
+ * milliseconds. A timer of 320 ms switched the rail's layout while the panel still had a fifth of its way to go — the
+ * entries jumped to the rail's column and the labels vanished in a panel some 20 px too wide, which then closed.
  * @param page The page inside the main area (null on a first render: it simply switches).
  */
 function moveSidebar(page: HTMLElement | null): void {
@@ -54,11 +59,13 @@ function moveSidebar(page: HTMLElement | null): void {
     }
 
     const after = page.getBoundingClientRect().left;
-    page.animate([{ transform: `translateX(${before - after}px)` }, { transform: "none" }], {
+    const slide = page.animate([{ transform: `translateX(${before - after}px)` }, { transform: "none" }], {
         duration: sidebarMove,
         easing: sidebarEase,
     });
-    setTimeout(() => {
+    // The style was computed above, so the panel's, its content's and the toggle's transitions exist by now.
+    const moves = [slide, ...("getAnimations" in document ? document.getAnimations().filter(isSidebarSlide) : [])];
+    void Promise.race([Promise.allSettled(moves.map((move) => move.finished)), stalled(sidebarMove * 4)]).then(() => {
         if (collapsing) {
             toggleSidebar();
         }
@@ -66,7 +73,27 @@ function moveSidebar(page: HTMLElement | null): void {
         // The move ends two frames later: the rail's layout and React's render of it (a microtask later) land while
         // the sections' transitions are still off, so no list slides open under the finished rail.
         requestAnimationFrame(() => requestAnimationFrame(() => root.removeAttribute("data-sidebar-moving")));
-    }, sidebarMove);
+    });
+}
+
+/**
+ * Tells whether an animation is one of the sidebar's slides: a CSS transition of `translate` (the panel, its content
+ * and the toggle move by it; nothing else on the page transitions that property).
+ * @param animation An animation of the document.
+ * @returns Whether it moves the sidebar.
+ */
+function isSidebarSlide(animation: Animation): boolean {
+    return typeof CSSTransition === "function" && animation instanceof CSSTransition && animation.transitionProperty === "translate";
+}
+
+/**
+ * Resolves after a time: the last resort of a move whose animations never finish (a tab hidden meanwhile pauses
+ * nothing, but a browser may drop them), so the sidebar never stays half switched.
+ * @param milliseconds How long.
+ * @returns The promise.
+ */
+function stalled(milliseconds: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
 /**

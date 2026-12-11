@@ -144,7 +144,11 @@ describe("AppShell", () => {
         const root = document.documentElement;
         root.setAttribute("data-sidebar", "expanded");
         vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({ matches: true, media: query }) as MediaQueryList);
-        const animate = vi.fn();
+        // The page's slide ends only when the test says so: the rail's layout must wait for it, never for a timer.
+        const slides: (() => void)[] = [];
+        const animate = vi.fn(() => ({ finished: new Promise<void>((resolve) => slides.push(resolve)) }));
+        /** Ends the newest slide. */
+        const finish = (): void => slides.at(-1)?.();
         Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, value: animate });
         try {
             const { user } = renderShell("/", [Permissions.newsView]);
@@ -155,6 +159,10 @@ describe("AppShell", () => {
             // A second click while the panel moves is ignored.
             await user.click(screen.getByRole("button", { name: "Згорнути меню" }));
             expect(animate).toHaveBeenCalledTimes(1);
+            // Long after the move's nominal 320 ms the panel still moves, and the rail's layout still waits.
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            expect(root).toHaveAttribute("data-sidebar", "expanded");
+            finish();
             await waitFor(() => expect(root).toHaveAttribute("data-sidebar", "collapsed"));
             await waitFor(() => expect(root).not.toHaveAttribute("data-sidebar-moving"));
 
@@ -168,6 +176,7 @@ describe("AppShell", () => {
             await user.click(screen.getByRole("button", { name: "Розгорнути меню" }));
             expect(root).toHaveAttribute("data-sidebar", "expanded");
             expect(root).toHaveAttribute("data-sidebar-moving", "expand");
+            finish();
             await waitFor(() => expect(root).not.toHaveAttribute("data-sidebar-moving"));
         } finally {
             delete (HTMLElement.prototype as { animate?: unknown }).animate;
