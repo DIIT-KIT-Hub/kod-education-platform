@@ -198,17 +198,21 @@ internal sealed class TrustList
                 fingerprints.Add(Fingerprint(certificate));
             }
 
-            // The published bundle carries no signature: a downloaded one never brings a certificate the copy shipped with
-            // the app, the current list or the operator did not already trust (TrustDecisions, reviews R3-N01, R3-T06);
-            // a bundle that does carry a signature must not carry a broken one.
+            // The publisher signs neither file (the bundle is a PKCS#7 of certificates only, with no signer), so no
+            // signature can vouch for a downloaded list (review L14). What does is the channel — HTTPS straight to the
+            // publisher, no proxy of the system, no redirect, public addresses only (TrustListRefreshService) — and the
+            // operator's approval of every CA certificate and server nobody trusted before (TrustDecisions, reviews
+            // R3-N01, R3-T06). A signature checked against the certificate it carries itself would prove nothing (anyone
+            // can make one), so the list claims none: a bundle that carries a signature is not the publisher's file.
             if (bundle.SignerInfos.Count > 0)
             {
-                bundle.CheckSignature(verifySignatureOnly: true);
+                error = "The certificate bundle carries a signature, which the publisher's bundle never does: it is not the published file.";
+                return false;
             }
         }
         catch (CryptographicException)
         {
-            error = "The certificate bundle is not a valid PKCS#7 file or its signature does not verify.";
+            error = "The certificate bundle is not a valid PKCS#7 file.";
             return false;
         }
 

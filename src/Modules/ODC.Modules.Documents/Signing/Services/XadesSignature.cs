@@ -495,26 +495,22 @@ internal sealed class XadesSignature
     /// <summary>
     /// Reads the signature time-stamp (<c>xades:SignatureTimeStamp</c>: an RFC 3161 token over the canonical
     /// <c>ds:SignatureValue</c> element) when .NET can verify it: the token's own signature and that it stamps this
-    /// signature's value. A token of the national algorithms is left out (the signing time then comes from the signed
-    /// properties), as for CAdES.
+    /// signature's value. A token of the national algorithms is left out here: <see cref="NationalStampHere"/> hands it
+    /// to the provider's library (review L12).
     /// </summary>
     /// <returns>The time, the authority's certificate and the certificates the token carries; or <see langword="null"/>.</returns>
     /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
     public (DateTimeOffset At, X509Certificate2 Authority, X509Certificate2Collection Extra)? StampHere()
     {
-        if (Descendants(Element, "SignatureTimeStamp").FirstOrDefault() is not { } stamp
-            || Child(Element, "SignatureValue", Ds) is not { } value
-            || Base64(Descendants(stamp, "EncapsulatedTimeStamp").FirstOrDefault()?.InnerText, Budget) is not { } token)
+        if (StampParts() is not { } parts)
         {
             return null;
         }
 
-        var canonicalization = Child(stamp, "CanonicalizationMethod", Ds);
-        var covered = canonicalization is null ? Canonical(value, C14N, null, _document) : Canonical(value, canonicalization, _document);
+        var (token, covered) = parts;
         try
         {
-            if (covered is not null
-                && Rfc3161TimestampToken.TryDecode(token, out var decoded, out _)
+            if (Rfc3161TimestampToken.TryDecode(token, out var decoded, out _)
                 && decoded.VerifySignatureForData(covered, out var authority)
                 && authority is not null)
             {
@@ -528,6 +524,16 @@ internal sealed class XadesSignature
 
         return null;
     }
+
+    /// <summary>
+    /// The signature time-stamp of the national algorithms (ДСТУ 4145 with ГОСТ 34.311 or ДСТУ 7564), which .NET cannot
+    /// verify, with the bytes it must stamp (the canonical <c>ds:SignatureValue</c> element): the provider's library
+    /// verifies it (review L12).
+    /// </summary>
+    /// <returns>The token and the bytes it stamps; or <see langword="null"/> when there is no such token.</returns>
+    /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
+    public (byte[] Token, byte[] Covered)? NationalStampHere() =>
+        StampParts() is { } parts && TimeStampTokens.IsNational(parts.Token) == true ? parts : null;
 
     /// <summary>
     /// The first child element of a name.
@@ -762,6 +768,25 @@ internal sealed class XadesSignature
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// The token of the signature time-stamp and the bytes it stamps: the canonical <c>ds:SignatureValue</c> element.
+    /// </summary>
+    /// <returns>The token and the bytes; or <see langword="null"/> when the signature has no readable time-stamp.</returns>
+    /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
+    private (byte[] Token, byte[] Covered)? StampParts()
+    {
+        if (Descendants(Element, "SignatureTimeStamp").FirstOrDefault() is not { } stamp
+            || Child(Element, "SignatureValue", Ds) is not { } value
+            || Base64(Descendants(stamp, "EncapsulatedTimeStamp").FirstOrDefault()?.InnerText, Budget) is not { } token)
+        {
+            return null;
+        }
+
+        var canonicalization = Child(stamp, "CanonicalizationMethod", Ds);
+        var covered = canonicalization is null ? Canonical(value, C14N, null, _document) : Canonical(value, canonicalization, _document);
+        return covered is null ? null : (token, covered);
     }
 
     /// <summary>

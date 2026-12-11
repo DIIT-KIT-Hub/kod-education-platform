@@ -299,6 +299,15 @@ internal static class OperatorCommands
             }
 
             organizations = command[2] == "--all" ? [.. chosen.Where(static o => o.State == OrganizationState.Active)] : chosen;
+
+            // A suspended organization's database refuses the application's role (NOLOGIN) and nothing is delivered there
+            // before it is resumed (then the dispatcher delivers what waits, and this command brings the dead back): say so
+            // instead of failing to connect.
+            if (organizations is [{ State: OrganizationState.Suspended } suspended])
+            {
+                await error.WriteLineAsync($"The organization {suspended.Code} is suspended: its outbox is read once it is resumed.".AsMemory(), cancellationToken);
+                return 1;
+            }
         }
 
         List<(string Trail, Organization? Organization)> trails = [];

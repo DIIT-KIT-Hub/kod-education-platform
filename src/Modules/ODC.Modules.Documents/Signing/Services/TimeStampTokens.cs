@@ -55,6 +55,28 @@ internal static class TimeStampTokens
     }
 
     /// <summary>
+    /// The time a token states (<c>genTime</c> of its <c>TSTInfo</c>), read without verifying anything: only for a token
+    /// already verified.
+    /// </summary>
+    /// <param name="token">The token.</param>
+    /// <returns>The time, or <see langword="null"/> when it is no token.</returns>
+    public static DateTimeOffset? TimeOf(byte[] token)
+    {
+        try
+        {
+            var cms = new SignedCms();
+            cms.Decode(token);
+            return cms.ContentInfo.ContentType.Value == TstInfoOid && Rfc3161TimestampTokenInfo.TryDecode(cms.ContentInfo.Content, out var info, out _)
+                ? info.Timestamp
+                : null;
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Splits a token into its content (the DER of the <c>TSTInfo</c>) and the token without it, carrying no
     /// certificate but the authority's.
     /// </summary>

@@ -906,10 +906,11 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   refused: `PdfUpdate`, R6-V01): a PDF over a limit answers 400 `signature_unreadable` ("too complex"), one whose cross-reference does not
   match its objects 400 `signature_unreadable` too; `PdfInspection` (singleton) runs at most half the processors' checks
   at once and answers 503 `signature_busy` after 10 s in the queue — the signing tool keeps nothing then), takes the certificate and the time from the signature (a verified RFC 3161
-  signature time-stamp of a trusted authority first, else the signing-time attribute within ±10 minutes of the
+  signature time-stamp of a trusted authority first — SHA-2 by .NET, one of the national algorithms in a CAdES or
+  XAdES signature by the IIT library (`INationalSignatures.VerifyTimeStamp` over the signature value or the canonical
+  `ds:SignatureValue`, review L12) —, else the signing-time attribute within ±10 minutes of the
   submission and the receipt and no further back than the signing turn (`SignatureChain.TurnDuration`: a browser's
-  clock moves a time without a stamp by minutes, not days; a ДСТУ time-stamp the IIT library verified is not read
-  yet), else the receipt), and checks the certificate: signing key usage, qualified statements,
+  clock moves a time without a stamp by minutes, not days), else the receipt), and checks the certificate: signing key usage, qualified statements,
   issued to the signer (the taxpayer number of the account, `User.TaxNumber`, ten digits with the check digit `TaxNumber` verifies: the certificate's `TINUA-…` serialNumber or ДРФО attribute must equal it, `DocumentSignatureVerifier.TaxNumberOf`; the name decides nothing, and a certificate without a number is refused as `certificate_other_person`), in force at the signing time.
   **The number is mandatory and unique**: an account without one cannot take the signing turn, add a signature or keep
   a file of the signing tool (`SignerTaxNumbers`, 403 `tax_number_required`, before any key is read: the wizard says
@@ -952,7 +953,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   so one decision holds for every server — another server takes the approved list at its next readiness check or
   refresh —; `TrustListStore`, `ITrustListApproval`, operator command `trust-list [approve TAG]` (the tag covers both
   files), audit `signing.trust-list-approved` (in the same save as the approvals), readiness degraded; removals need no
-  approval; the download uses no system proxy and public addresses only); the
+  approval; the download uses HTTPS straight to the publisher, no system proxy, no redirect and public addresses only — the publisher signs neither file, so the channel and the approvals vouch for a list and a bundle that carries a signature is refused, review L14); the
   national algorithms (ДСТУ 4145, ГОСТ 34.311, ДСТУ 7564) by the IIT native library on the server
   (`IitSignatureVerifier`, `Signing:Iit:*`; it runs offline and goes online only for a revocation check whose servers
   are plain host names resolving to public addresses only, review R3-V04, `Native/iit/README.md`; `EU_SIGN_INFO` is read through the packed `IitSignInfo`, whose layout

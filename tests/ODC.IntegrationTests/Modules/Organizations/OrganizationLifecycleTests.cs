@@ -248,6 +248,16 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         }
 
         await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/suspend", null));
+
+        // The outbox of a suspended organization is read once it is resumed: the operator is told so, not a failed
+        // connection of the application's role it locked.
+        using (var said = new StringWriter())
+        using (var refused = new StringWriter())
+        {
+            Assert.Equal(1, await ODC.Web.Hosting.OperatorCommands.RunAsync(app.Services, ["outbox", "dead", code], said, refused, TestContext.Current.CancellationToken));
+            Assert.StartsWith($"The organization {code} is suspended", refused.ToString(), StringComparison.OrdinalIgnoreCase);
+        }
+
         using (var unconfirmed = await admin.DeleteAsync($"/api/v1/organizations/{id}?confirmation=WRONG"))
         {
             Assert.Equal(HttpStatusCode.BadRequest, unconfirmed.StatusCode);

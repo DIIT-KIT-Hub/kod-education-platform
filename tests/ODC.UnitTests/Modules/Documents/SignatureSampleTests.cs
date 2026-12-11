@@ -121,6 +121,15 @@ public sealed partial class SignatureSampleTests : IDisposable
         Assert.Equal(SignatureCheck.Server, verified.Value!.Check);
         Assert.Equal(certificate!.SerialNumber, verified.Value.Certificate.SerialNumber, StringComparer.OrdinalIgnoreCase);
 
+        // A CAdES signature of level T and above carries a signature time-stamp of the national algorithms: its time,
+        // which the IIT library verified, is the signing time, never the signer's clock (review L12).
+        var stamped = StampTimes(signed);
+        if (name.EndsWith(".p7s", StringComparison.Ordinal) && !name.Contains("CAdES-BES", StringComparison.Ordinal))
+        {
+            Assert.True(stamped.Count > 0, $"{name}: no signature time-stamp of the national algorithms.");
+            Assert.Contains(verified.Value.SignedAt, stamped);
+        }
+
         // The same signature is refused for other bytes (an appended one also over a version that already holds it) and for an
         // account with another taxpayer number.
         Assert.False(verifier.Verify(sample.Changed().Evidence(signed, taxNumber)).IsSuccess, $"{name}: accepted for other bytes.");
@@ -226,6 +235,28 @@ public sealed partial class SignatureSampleTests : IDisposable
     /// <returns>The certificate, or <see langword="null"/>.</returns>
     private static X509Certificate2? SignerOf(byte[] file)
         => CertificatesIn(file, 0).FirstOrDefault(static c => DocumentSignatureVerifier.TaxNumberOf(c) is not null);
+
+    /// <summary>
+    /// The times the signature time-stamps of the national algorithms in a CMS file state (none for another file).
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <returns>The times.</returns>
+    private static List<DateTimeOffset> StampTimes(byte[] file)
+    {
+        if (Cms(file) is not { } cms)
+        {
+            return [];
+        }
+
+        return cms.SignerInfos.Cast<SignerInfo>()
+            .SelectMany(static signer => signer.UnsignedAttributes.Cast<CryptographicAttributeObject>())
+            .Where(static attribute => attribute.Oid.Value == "1.2.840.113549.1.9.16.2.14")
+            .SelectMany(static attribute => attribute.Values.Cast<AsnEncodedData>())
+            .Where(static value => TimeStampTokens.IsNational(value.RawData) == true)
+            .Select(static value => TimeStampTokens.TimeOf(value.RawData))
+            .OfType<DateTimeOffset>()
+            .ToList();
+    }
 
     /// <summary>
     /// The certificates a file carries, whatever its format.

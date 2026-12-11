@@ -622,7 +622,8 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
 
         var binding = signature.Bind(files);
         var stamp = signature.StampHere() is { } stamped ? new TimeStamp(stamped.At, stamped.Authority, stamped.Extra) : null;
-        return new Reading(null, new XmlRead(signature, binding is not null && binding.SignsTheFiles(signature.Budget) ? binding : null, file, stamp));
+        var nationalStamp = stamp is null && signature.NationalStampHere() is { } token ? new NationalStamp(token.Token, token.Covered) : null;
+        return new Reading(null, new XmlRead(signature, binding is not null && binding.SignsTheFiles(signature.Budget) ? binding : null, file, stamp) { NationalStamp = nationalStamp });
     }
 
     /// <summary>
@@ -664,6 +665,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         {
             Xml = new XmlSigned(signature, binding, read.File),
             Stamp = read.Stamp,
+            NationalStamp = read.NationalStamp,
         };
     }
 
@@ -703,13 +705,14 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         return new Found(certificate, single.Certificates, signingTime, new SignedBytes(reduced, data, signer.DigestAlgorithm.Value ?? string.Empty, digest, dataChecked))
         {
             Stamp = StampOf(signer),
+            NationalStamp = NationalStampOf(signer),
         };
     }
 
     /// <summary>
     /// Reads the signature time-stamp (RFC 3161 token in the unsigned attribute <c>signature-time-stamp</c>) when .NET
     /// can verify it: the token's own signature and that it covers this signer's signature value. A token of the
-    /// national algorithms cannot be verified here and is left out (the signing time then comes from the signature).
+    /// national algorithms cannot be verified here: <see cref="NationalStampOf"/> keeps it for the provider's library.
     /// </summary>
     /// <param name="signer">The signer.</param>
     /// <returns>The time-stamp, or <see langword="null"/>.</returns>
@@ -736,6 +739,34 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
                 catch (CryptographicException)
                 {
                     // An algorithm .NET does not know: the token stays unverified.
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The signature time-stamp of the national algorithms (an RFC 3161 token in the unsigned attribute
+    /// <c>signature-time-stamp</c> that .NET cannot verify) with the bytes it must stamp, this signer's signature value
+    /// (RFC 5126 §6.1.1): the provider's library verifies it (review L12).
+    /// </summary>
+    /// <param name="signer">The signer.</param>
+    /// <returns>The token and the bytes it stamps, or <see langword="null"/>.</returns>
+    private static NationalStamp? NationalStampOf(SignerInfo signer)
+    {
+        foreach (var attribute in signer.UnsignedAttributes)
+        {
+            if (attribute.Oid.Value != SignatureTimeStampOid)
+            {
+                continue;
+            }
+
+            foreach (var value in attribute.Values)
+            {
+                if (TimeStampTokens.IsNational(value.RawData) == true)
+                {
+                    return new NationalStamp(value.RawData, signer.GetSignature());
                 }
             }
         }
@@ -1265,12 +1296,19 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return Refused("certificate_other_person", Texts.T("Сертифікат ключа видано іншій особі: РНОКПП у сертифікаті не збігається з указаним у картці працівника."));
         }
 
-        // A verified time-stamp of a trusted authority is the best evidence of the time; then the time the signer's
-        // library put into the signature (bounded below); else the moment of receipt.
+        // A verified time-stamp of a trusted authority is the best evidence of the time — .NET verifies one of SHA-2,
+        // the provider's library one of the national algorithms (review L12: the time of a ДСТУ signature no longer
+        // comes from the signer's clock when it carries a stamp) —; then the time the signer's library put into the
+        // signature (bounded below); else the moment of receipt. A stamp that does not verify, or whose authority
+        // the trust list does not name, decides nothing.
         var signedAt = found.SigningTime ?? evidence.Now;
         if (found.Stamp is { } stamp && trust.Check(stamp.Authority, stamp.Extra, stamp.At) == CertificateTrustResult.Trusted)
         {
             signedAt = stamp.At;
+        }
+        else if (found.NationalStamp is { } nationalStamp && StampedByLibrary(nationalStamp, evidence.Priority) is { } stampedAt)
+        {
+            signedAt = stampedAt;
         }
 
         if (signedAt < evidence.NotBefore || signedAt > evidence.NotAfter)
@@ -1346,6 +1384,16 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     }
 
     /// <summary>
+    /// The time a signature time-stamp of the national algorithms certifies, when the provider's library verified it:
+    /// its signature, its message imprint over the signature value and an authority that chains to the trust list.
+    /// </summary>
+    /// <param name="stamp">The token and the bytes it stamps.</param>
+    /// <param name="priority">Whose turn comes first for the provider's library (the signature's).</param>
+    /// <returns>The time, or <see langword="null"/> when the library did not verify the token (or did not answer).</returns>
+    private DateTimeOffset? StampedByLibrary(NationalStamp stamp, NationalSignaturePriority priority)
+        => national.VerifyTimeStamp(stamp.Token, stamp.Covered, priority) == NationalSignatureResult.Verified ? TimeStampTokens.TimeOf(stamp.Token) : null;
+
+    /// <summary>
     /// Verifies an XML signature (XAdES) found: here for SHA-2 with an RSA or ECDSA key, then its certificate's chain to
     /// the trust list at the signing time; one of the national algorithms by the provider's library on the server. The
     /// verification here is a second turn of the XML checks within the same budget (a deadline of its own).
@@ -1404,6 +1452,11 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         public TimeStamp? Stamp { get; init; }
 
         /// <summary>
+        /// Gets the signature time-stamp of the national algorithms, for the provider's library to verify.
+        /// </summary>
+        public NationalStamp? NationalStamp { get; init; }
+
+        /// <summary>
         /// Gets the XML signature (XAdES) and what it signs, for a signature of that kind.
         /// </summary>
         public XmlSigned? Xml { get; init; }
@@ -1440,7 +1493,13 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// <param name="Binding">What its references stand for; <see langword="null"/> when it signs other files.</param>
     /// <param name="File">The XML file that holds it.</param>
     /// <param name="Stamp">Its signature time-stamp, when .NET verified one.</param>
-    private sealed record XmlRead(XadesSignature Signature, XadesSignature.Binding? Binding, byte[] File, TimeStamp? Stamp);
+    private sealed record XmlRead(XadesSignature Signature, XadesSignature.Binding? Binding, byte[] File, TimeStamp? Stamp)
+    {
+        /// <summary>
+        /// Gets its signature time-stamp of the national algorithms, for the provider's library to verify.
+        /// </summary>
+        public NationalStamp? NationalStamp { get; init; }
+    }
 
     /// <summary>
     /// A verified signature time-stamp.
@@ -1449,6 +1508,14 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// <param name="Authority">The time-stamping authority's certificate.</param>
     /// <param name="Extra">The certificates the token carries.</param>
     private sealed record TimeStamp(DateTimeOffset At, X509Certificate2 Authority, X509Certificate2Collection Extra);
+
+    /// <summary>
+    /// A signature time-stamp of the national algorithms, not verified yet.
+    /// </summary>
+    /// <param name="Token">The RFC 3161 token.</param>
+    /// <param name="Covered">The bytes it must stamp: the signature value (CAdES) or the canonical <c>ds:SignatureValue</c>
+    /// element (XAdES).</param>
+    private sealed record NationalStamp(byte[] Token, byte[] Covered);
 
     /// <summary>
     /// A CMS signature with the bytes it signs.
