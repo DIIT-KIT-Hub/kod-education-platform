@@ -619,7 +619,9 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         await using (var master = new MasterDbContext(database.MasterOptions))
         {
             var dead = await OutboxAdministration.ListDeadAsync(master, Token);
-            Assert.Equal([first.Id, second.Id], dead.Select(static m => m.Id).Order());
+
+            // Both died in the same millisecond: compare them as a set.
+            Assert.Equal(new[] { first.Id, second.Id }.Order(), dead.Select(static m => m.Id).Order());
             var listed = Assert.Single(dead, m => m.Id == first.Id);
             Assert.Equal(("people.left-organization", OutboxMessage.MaxAttempts, "The reaction broke."), (listed.Type, listed.Attempts, listed.Error));
 

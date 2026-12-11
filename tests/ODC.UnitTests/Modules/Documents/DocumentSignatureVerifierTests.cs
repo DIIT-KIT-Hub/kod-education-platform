@@ -275,10 +275,12 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         Assert.True(verified.IsSuccess, verified.Error?.Message);
         Assert.Equal(SignatureCheck.Server, verified.Value!.Check);
 
-        // A changed byte after the signature, a PDF of another document.
+        // A changed byte at the end (the closing %%EOF turned into %%XOF: a file a viewer reads no further than its
+        // last %%EOF, refused as unreadable since review R6-V01), a PDF of another document.
         var tampered = (byte[])signed.Clone();
+        Assert.Equal((byte)'O', tampered[^3]);
         tampered[^3] = (byte)'X';
-        Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Evidence(SignatureFormat.PAdES, tampered, document: pdf))));
+        Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.PAdES, tampered, document: pdf))));
         Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Evidence(SignatureFormat.PAdES, signed, document: Encoding.ASCII.GetBytes("%PDF-1.7\n%%EOF\n")))));
     }
 

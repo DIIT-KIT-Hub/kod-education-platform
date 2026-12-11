@@ -518,11 +518,13 @@ describe("objects laid over one another (R3-V01)", () => {
 
     it("builds each object of the file once for the whole reading", async () => {
         const pdf = new PdfBuilder().sign().validationData();
+        // One array: the builder writes its bytes anew at every read, and the objects are kept for one file only.
+        const bytes = pdf.bytes;
         const budget = new PdfBudget();
         const signedLength = pdf.text.lastIndexOf("%%EOF", pdf.text.lastIndexOf("%%EOF") - 1) + 6;
-        const page = (await PdfFile.read(pdf.bytes, signedLength, budget)).get(3);
-        expect((await PdfFile.read(pdf.bytes, pdf.bytes.length, budget)).get(3)).toBe(page);
-        expect((await PdfFile.read(pdf.bytes, pdf.bytes.length, new PdfBudget())).get(3)).not.toBe(page);
+        const page = (await PdfFile.read(bytes, signedLength, budget)).get(3);
+        expect((await PdfFile.read(bytes, bytes.length, budget)).get(3)).toBe(page);
+        expect((await PdfFile.read(bytes, bytes.length, new PdfBudget())).get(3)).not.toBe(page);
     });
 
     it("counts the bytes of the strings and names it builds", async () => {

@@ -133,6 +133,8 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         Assert.False(await provisioning.RemoveFailedCreationAsync(_world.B.Id));
         Assert.Equal(OrganizationState.Suspended, State(_world.B.Id));
 
+        // The cleanup cleared the change tracker of the context it shares with the world: read the organization again.
+        b = _world.Master.Organizations.Single(o => o.Id == _world.B.Id);
         b.BeginDeletion();
         _world.Master.SaveChanges();
         Assert.False(await provisioning.RemoveFailedCreationAsync(_world.B.Id));

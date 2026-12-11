@@ -233,7 +233,8 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
 
         var left = await RunUntilAsync(Smtp(server.Port), static rows => rows.Count == 3 && rows.All(static r => r.Attempts > 0), "every e-mail kept", Message("a@example.com"), Message("never@example.com"), Message("c@example.com"));
 
-        Assert.All(left, static r => Assert.Equal((1, "SmtpCommandException 530", (DateTimeOffset?)null), (r.Attempts, r.LastError, r.FailedAt)));
+        // MailKit reports a 530 at MAIL FROM as its own exception (the server wants a sign-in), not as a refused command.
+        Assert.All(left, static r => Assert.Equal((1, "SmtpServiceNotAuthenticatedException", (DateTimeOffset?)null), (r.Attempts, r.LastError, r.FailedAt)));
         Assert.Empty(server.Delivered);
     }
 

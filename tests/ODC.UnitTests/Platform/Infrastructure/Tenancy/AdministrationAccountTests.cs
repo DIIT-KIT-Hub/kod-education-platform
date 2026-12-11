@@ -26,6 +26,11 @@ public sealed class AdministrationAccountTests
     public async Task An_account_with_only_createdb_and_createrole_creates_migrates_and_drops_an_organization()
     {
         Required.SkipWhen(PostgresServer.Configured is null, "No PostgreSQL server: set ODC_TEST_DATABASE or the user secrets of ODC.Web.");
+
+        // This test opens connections of its own (another role, other databases) beside the slots of the parallel classes,
+        // whose pools keep idle connections for minutes: give those back first, so the server's max_connections (100)
+        // has room for this test's (53300 "too many clients" in a full run otherwise).
+        NpgsqlConnection.ClearAllPools();
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var setup = new Setup(PostgresServer.Configured!);
         await setup.OpenAsync(cancellationToken);
@@ -56,6 +61,11 @@ public sealed class AdministrationAccountTests
     public async Task A_second_administration_account_needs_the_grant_the_refusal_names()
     {
         Required.SkipWhen(PostgresServer.Configured is null, "No PostgreSQL server: set ODC_TEST_DATABASE or the user secrets of ODC.Web.");
+
+        // This test opens connections of its own (another role, other databases) beside the slots of the parallel classes,
+        // whose pools keep idle connections for minutes: give those back first, so the server's max_connections (100)
+        // has room for this test's (53300 "too many clients" in a full run otherwise).
+        NpgsqlConnection.ClearAllPools();
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var setup = new Setup(PostgresServer.Configured!);
         await setup.OpenAsync(cancellationToken);

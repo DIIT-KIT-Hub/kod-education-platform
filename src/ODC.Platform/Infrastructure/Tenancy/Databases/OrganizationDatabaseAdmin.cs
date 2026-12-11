@@ -49,6 +49,14 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     private const string ForbiddenAttributes = "rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls";
 
     /// <summary>
+    /// Ends the sessions of the databases <c>@databases</c> that the administration account may end: those of roles whose
+    /// privileges it has (the organization's, and its own), never its own session; the server's background workers
+    /// (no role) and other roles' sessions are left alone — a non-superuser's attempt would fail with 42501.
+    /// </summary>
+    private const string EndSessions =
+        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = ANY(@databases) AND pid <> pg_backend_pid() AND usesysid IS NOT NULL AND pg_has_role(usesysid, 'USAGE')";
+
+    /// <summary>
     /// The latest migration of an organization's database (the schema every organization must have to answer requests).
     /// </summary>
     /// <returns>The migration identifier.</returns>
@@ -255,7 +263,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         var scratch = organization.DatabaseName + RestoreSuffix;
         await using (var connection = await OpenAsync(null, cancellationToken))
         {
-            await ExecuteAsync(connection, $"DROP DATABASE IF EXISTS {Quote(scratch)} WITH (FORCE)", cancellationToken);
+            await DropDatabaseAsync(connection, scratch, cancellationToken);
             await CreateDatabaseAsync(connection, organization, scratch, cancellationToken);
         }
 
@@ -291,8 +299,8 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
             await ExecuteAsync(connection, $"ALTER DATABASE {Quote(previous)} RENAME TO {Quote(database)}", cancellationToken);
         }
 
-        await ExecuteAsync(connection, $"DROP DATABASE IF EXISTS {Quote(previous)} WITH (FORCE)", cancellationToken);
-        await ExecuteAsync(connection, "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN (@database, @restored)", cancellationToken, ("database", database), ("restored", restored));
+        await DropDatabaseAsync(connection, previous, cancellationToken);
+        await ExecuteAsync(connection, EndSessions, cancellationToken, ("databases", new[] { database, restored }));
 
         // The organization's database may be gone (the case a restore is for): the restored one just takes its name.
         if (!await ExecuteScalarAsync<bool>(connection, Exists, cancellationToken, ("name", database)))
@@ -312,7 +320,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
             throw;
         }
 
-        await ExecuteAsync(connection, $"DROP DATABASE {Quote(previous)} WITH (FORCE)", cancellationToken);
+        await DropDatabaseAsync(connection, previous, cancellationToken);
     }
 
     /// <summary>
@@ -331,7 +339,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         }
 
         await using var connection = await OpenAsync(null, cancellationToken);
-        await ExecuteAsync(connection, $"DROP DATABASE IF EXISTS {Quote(database)} WITH (FORCE)", cancellationToken);
+        await DropDatabaseAsync(connection, database, cancellationToken);
     }
 
     /// <summary>
@@ -348,7 +356,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         await using var connection = await OpenAsync(null, cancellationToken);
         foreach (var database in new[] { organization.DatabaseName, organization.DatabaseName + RestoreSuffix, organization.DatabaseName + PreviousSuffix })
         {
-            await ExecuteAsync(connection, $"DROP DATABASE IF EXISTS {Quote(database)} WITH (FORCE)", cancellationToken);
+            await DropDatabaseAsync(connection, database, cancellationToken);
         }
 
         if (databases.SeparateRoles || organization.OwnerPassword is not null)
@@ -401,6 +409,27 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// <param name="organization">The organization.</param>
     /// <returns>The result.</returns>
     private static bool Separate(Organization organization) => organization.OwnerPassword is not null && organization.AppPassword is not null;
+
+    /// <summary>
+    /// Drops a database if it exists, after ending the sessions the administration account may end there (the
+    /// organization's roles, whose member it is, and its own).
+    /// </summary>
+    /// <remarks>
+    /// Not <c>WITH (FORCE)</c>: a non-superuser's forced drop must signal every backend of the database and fails
+    /// (42501 "permission denied to terminate process") on one it may not signal — an autovacuum worker, which the
+    /// server runs as no role a non-superuser holds, cleaning a database just migrated or restored. A plain drop has the
+    /// server stop its autovacuum workers itself and wait up to five seconds for the ended sessions to go; a session of
+    /// another role (an operator's psql) still makes it fail, as it should.
+    /// </remarks>
+    /// <param name="connection">The administration account's connection.</param>
+    /// <param name="database">The database.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private static async Task DropDatabaseAsync(NpgsqlConnection connection, string database, CancellationToken cancellationToken)
+    {
+        await ExecuteAsync(connection, EndSessions, cancellationToken, ("databases", new[] { database }));
+        await ExecuteAsync(connection, $"DROP DATABASE IF EXISTS {Quote(database)}", cancellationToken);
+    }
 
     /// <summary>
     /// Runs a command.

@@ -177,12 +177,19 @@ internal sealed class ImportUsersHandler(
         var changing = plans.Where(p => p.TaxNumber is not null && !(existing.TryGetValue(p.Email, out var holder) && string.Equals(holder.TaxNumber, p.TaxNumber, StringComparison.Ordinal))).ToList();
         var numbers = changing.Select(static p => p.TaxNumber!).Distinct(StringComparer.Ordinal).ToList();
         var holders = await directory.FindVisibleTaxNumberHoldersAsync(numbers, scope, cancellationToken);
+
+        // One error per row: a row that repeats an earlier row's number is told that, not also that an account holds it.
+        var repeatedRows = new HashSet<int>();
         foreach (var repeated in plans.Where(static p => p.TaxNumber is not null).GroupBy(static p => p.TaxNumber!, StringComparer.Ordinal).Where(static g => g.Count() > 1))
         {
-            errors.AddRange(repeated.Skip(1).Select(static p => new ImportRowErrorDto(p.Row, p.Email, Texts.T("Цей РНОКПП уже вказано в іншому рядку файлу."))));
+            foreach (var plan in repeated.Skip(1))
+            {
+                repeatedRows.Add(plan.Row);
+                errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T("Цей РНОКПП уже вказано в іншому рядку файлу.")));
+            }
         }
 
-        foreach (var plan in changing.Where(p => holders.Any(h => h.TaxNumber == p.TaxNumber && !string.Equals(h.Email, p.Email, StringComparison.OrdinalIgnoreCase))))
+        foreach (var plan in changing.Where(p => !repeatedRows.Contains(p.Row) && holders.Any(h => h.TaxNumber == p.TaxNumber && !string.Equals(h.Email, p.Email, StringComparison.OrdinalIgnoreCase))))
         {
             errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T(UserDirectory.TaxNumberTakenMessage)));
         }
