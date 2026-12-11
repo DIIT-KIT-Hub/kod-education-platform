@@ -209,6 +209,36 @@ internal sealed partial class OutboxDispatcher(
             """).SingleAsync(cancellationToken);
 
     /// <summary>
+    /// Adds to a visit's page the due first messages of the batches it holds that the page left out (review R4-V01): the
+    /// page is cut by the moment the messages were written, so a batch whose first message was written after more than a
+    /// page of due messages — a later save of the same request, many messages of other batches before it — would have its
+    /// other messages put off to "now" visit after visit while the first one never came to the page, and the batch would
+    /// never move. Taken in here, the first message is delivered (or fails and plans a later attempt, which takes the
+    /// others off the page until then) before its batch waits for it, so every visit makes progress.
+    /// </summary>
+    /// <param name="database">The bookkeeping context.</param>
+    /// <param name="page">The due messages of the page, oldest first.</param>
+    /// <param name="now">The moment of the visit.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The first messages the page lacked, then the page.</returns>
+    private static async Task<List<OutboxMessage>> WithTheirFirstsAsync(DbContext database, List<OutboxMessage> page, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var batches = page.Where(static m => !m.GoesFirst).Select(static m => m.Batch).Distinct().ToList();
+        if (batches.Count == 0)
+        {
+            return page;
+        }
+
+        var taken = page.Select(static m => m.Id).ToList();
+        var firsts = await database.Set<OutboxMessage>()
+            .Where(m => m.GoesFirst && batches.Contains(m.Batch) && m.ProcessedAt == null && m.DeadAt == null && m.NextAttemptAt <= now && !taken.Contains(m.Id))
+            .OrderBy(static m => m.OccurredAt)
+            .ThenBy(static m => m.Id)
+            .ToListAsync(cancellationToken);
+        return firsts.Count == 0 ? page : [.. firsts, .. page];
+    }
+
+    /// <summary>
     /// Logs a round that failed.
     /// </summary>
     /// <param name="logger">The logger.</param>
@@ -263,6 +293,7 @@ internal sealed partial class OutboxDispatcher(
                 .ThenBy(static m => m.Id)
                 .Take(BatchSize)
                 .ToListAsync(cancellationToken);
+            due = await WithTheirFirstsAsync(database, due, now, cancellationToken);
             var processed = due.Count == 0 ? 0 : await services.GetRequiredService<OutboxDelivery>().ProcessAsync(database, here, [.. due.Select(static m => (m, (IIntegrationEvent?)null))], cancellationToken);
             var next = await database.Set<OutboxMessage>()
                 .Where(static m => m.ProcessedAt == null && m.DeadAt == null)

@@ -560,6 +560,99 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
     }
 
     [Fact]
+    public async Task An_admission_written_after_a_whole_page_of_its_batch_is_delivered_by_the_first_visit()
+    {
+        // Review R4-V01: the page of a visit is cut by the moment the messages were written; a batch whose admission was
+        // written after more than a page of its other messages had them put off again and again while the admission never
+        // came to the page. The visit takes the due admission in, delivers it first, then the page.
+        database.Reset();
+        var person = Guid.NewGuid();
+        var batch = Guid.NewGuid();
+        var at = _time.GetUtcNow() - OutboxMessage.Grace - TimeSpan.FromSeconds(1);
+        await using (var setup = new MasterDbContext(database.MasterOptions))
+        {
+            for (var index = 0; index < OutboxDispatcher.BatchSize; index++)
+            {
+                setup.Add(IntegrationEvents.ToMessage(new LeftOrganization(person), at, batch));
+            }
+
+            setup.Add(IntegrationEvents.ToMessage(new GuestsAdmitted(Guid.NewGuid(), [person]), at + TimeSpan.FromSeconds(1), batch));
+            await setup.SaveChangesAsync(Token);
+        }
+
+        var round = await RoundAsync(sweep: false);
+
+        Assert.Equal(OutboxDispatcher.BatchSize + 1, round.Processed);
+        Assert.Equal($"admitted {person}", Log.Entries[0]);
+        Assert.Equal(OutboxDispatcher.BatchSize, Log.Entries.Count(e => e == $"recorded {person}"));
+        Assert.All(await MessagesAsync(), static m => Assert.Equal((0, true), (m.Attempts, m.ProcessedAt is not null)));
+    }
+
+    [Fact]
+    public async Task The_operator_lists_brings_back_and_discards_dead_messages_and_each_change_is_audited()
+    {
+        // Review R4-Q06: the tool behind "outbox dead|retry|discard".
+        database.Reset();
+        var (revived, discarded, waiting) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var at = _time.GetUtcNow() - TimeSpan.FromDays(1);
+        OutboxMessage Dead(Guid person, string error)
+        {
+            var message = IntegrationEvents.ToMessage(new LeftOrganization(person), at);
+            for (var attempt = 0; attempt < OutboxMessage.MaxAttempts; attempt++)
+            {
+                message.Failed(at, error);
+            }
+
+            return message;
+        }
+
+        var first = Dead(revived, "The reaction broke.");
+        var second = Dead(discarded, "Still broken.");
+        var pending = IntegrationEvents.ToMessage(new LeftOrganization(waiting), _time.GetUtcNow() - OutboxMessage.Grace);
+        await using (var setup = new MasterDbContext(database.MasterOptions))
+        {
+            setup.AddRange(first, second, pending);
+            await setup.SaveChangesAsync(Token);
+        }
+
+        var tool = new OutboxAdministration(null!, null!, _time);
+        await using (var master = new MasterDbContext(database.MasterOptions))
+        {
+            var dead = await OutboxAdministration.ListDeadAsync(master, Token);
+            Assert.Equal([first.Id, second.Id], dead.Select(static m => m.Id).Order());
+            var listed = Assert.Single(dead, m => m.Id == first.Id);
+            Assert.Equal(("people.left-organization", OutboxMessage.MaxAttempts, "The reaction broke."), (listed.Type, listed.Attempts, listed.Error));
+
+            // Only a dead message is discarded: a waiting one and an unknown one are left alone.
+            Assert.Null(await tool.DiscardAsync(master, pending.Id, Token));
+            Assert.Null(await tool.DiscardAsync(master, Guid.NewGuid(), Token));
+            Assert.Equal(second.Id, (await tool.DiscardAsync(master, second.Id, Token))?.Id);
+            Assert.Empty(await tool.RetryAsync(master, pending.Id, Token));
+            Assert.Equal([first.Id], (await tool.RetryAsync(master, null, Token)).Select(static m => m.Id));
+        }
+
+        var messages = await MessagesAsync();
+        Assert.DoesNotContain(messages, m => m.Id == second.Id);
+        var back = Assert.Single(messages, m => m.Id == first.Id);
+        Assert.Equal((0, (DateTimeOffset?)null, _time.GetUtcNow()), (back.Attempts, back.DeadAt, back.NextAttemptAt));
+        await using (var check = new MasterDbContext(database.MasterOptions))
+        {
+            var entries = await check.AuditEntries.AsNoTracking().OrderBy(static e => e.Action).ToListAsync(Token);
+            Assert.Equal([AuditActions.OutboxDiscarded, AuditActions.OutboxRetried], entries.Select(static e => e.Action));
+            Assert.Equal([second.Id.ToString(), first.Id.ToString()], entries.Select(static e => e.EntityId));
+            Assert.All(entries, static e => Assert.Equal("outbox", e.UserName));
+            Assert.All(entries, e => Assert.DoesNotContain(revived.ToString(), e.Details, StringComparison.Ordinal));
+            Assert.Contains("Still broken.", entries[0].Details, StringComparison.Ordinal);
+        }
+
+        // The message brought back is delivered by the next round.
+        var round = await RoundAsync();
+        Assert.Equal(2, round.Processed);
+        Assert.Contains($"recorded {revived}", Log.Entries);
+        Assert.Equal(0, round.Dead);
+    }
+
+    [Fact]
     public void Every_integration_event_has_one_stable_name_and_survives_its_json()
     {
         var types = ServerAssemblies.Types()

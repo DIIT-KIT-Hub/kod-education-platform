@@ -223,8 +223,8 @@ public sealed class ChatTests : IClassFixture<PostgresDatabase>, IDisposable
     [Fact]
     public async Task A_departure_announced_late_leaves_alone_the_chats_joined_after_it()
     {
-        // Review R2-Q04: the outbox delivers the departure after the person was let into chats again (as a guest, or
-        // hired again); only what they joined before the moment they left goes.
+        // Review R2-Q04: the outbox delivers the departure after the person was let into chats again as a guest; only
+        // what they joined before the moment they left goes.
         var person = _world.AddPerson("late.departure@example.com", (_world.AHr, _world.Employee, true));
         var colleague = _world.As(_world.EmployeeA).Chats;
         var before = (await colleague.CreateGroupAsync("До звільнення", [person.Id, _world.EmployeeS.Id], CancellationToken.None)).Ok();
@@ -242,6 +242,11 @@ public sealed class ChatTests : IClassFixture<PostgresDatabase>, IDisposable
         var after = (await colleague.CreateGroupAsync("Після звільнення", [person.Id, _world.EmployeeS.Id], CancellationToken.None)).Ok();
         var directAfter = (await _world.As(_world.EmployeeS).Chats.OpenDirectAsync(person.Id, CancellationToken.None)).Ok();
 
+        // The person holds no position here when the departure arrives (else they came back: the next test).
+        var positions = _world.Db.StaffPositions.Where(p => p.UserId == person.Id).ToList();
+        _world.Db.StaffPositions.RemoveRange(positions);
+        await _world.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
         var reaction = _world.As(_world.Admin).Get<IEnumerable<IDomainEventHandler<LeftOrganization>>>().OfType<ChatOffboarding>().Single();
         await reaction.HandleAsync(new LeftOrganization(person.Id), TestContext.Current.CancellationToken);
 
@@ -250,11 +255,35 @@ public sealed class ChatTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.True(Assert.Single((await colleague.GetAsync(directBefore, CancellationToken.None)).Ok().Members, m => m.User.Id == person.Id).HasLeft);
         Assert.False(Assert.Single((await _world.As(_world.EmployeeS).Chats.GetAsync(directAfter, CancellationToken.None)).Ok().Members, m => m.User.Id == person.Id).HasLeft);
 
-        // A conversation a member opened again after the departure counts from then on: a second delivery keeps it.
+        // A conversation a member opened again after the departure counts from then on: a second delivery keeps it (the
+        // person, hired for a while to be found again, has no position here again when it arrives).
+        _world.Db.StaffPositions.AddRange(positions);
+        await _world.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
         Assert.True((await colleague.OpenDirectAsync(person.Id, CancellationToken.None)).IsSuccess);
+        _world.Db.StaffPositions.RemoveRange(positions);
+        await _world.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
         await reaction.HandleAsync(new LeftOrganization(person.Id), TestContext.Current.CancellationToken);
         Assert.False(Assert.Single((await colleague.GetAsync(directBefore, CancellationToken.None)).Ok().Members, m => m.User.Id == person.Id).HasLeft);
         Assert.Contains((await colleague.GetAsync(after, CancellationToken.None)).Ok().Members, m => m.User.Id == person.Id);
+    }
+
+    [Fact]
+    public async Task A_departure_delivered_after_the_person_came_back_takes_no_chat_away()
+    {
+        // Review R2-Q04: hired again before the outbox delivered the departure, the person keeps every chat, those from
+        // before the departure too (the recorded moment of leaving stays, so only the position tells the return).
+        var person = _world.AddPerson("came.back@example.com", (_world.AHr, _world.Employee, true));
+        var colleague = _world.As(_world.EmployeeA).Chats;
+        var group = (await colleague.CreateGroupAsync("Команда", [person.Id, _world.EmployeeS.Id], CancellationToken.None)).Ok();
+        var direct = (await colleague.OpenDirectAsync(person.Id, CancellationToken.None)).Ok();
+        _world.Db.Members.Single(m => m.Id == person.Id).Leave(DateTimeOffset.UtcNow);
+        await _world.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var reaction = _world.As(_world.Admin).Get<IEnumerable<IDomainEventHandler<LeftOrganization>>>().OfType<ChatOffboarding>().Single();
+        await reaction.HandleAsync(new LeftOrganization(person.Id), TestContext.Current.CancellationToken);
+
+        Assert.Contains((await colleague.GetAsync(group, CancellationToken.None)).Ok().Members, m => m.User.Id == person.Id);
+        Assert.False(Assert.Single((await colleague.GetAsync(direct, CancellationToken.None)).Ok().Members, m => m.User.Id == person.Id).HasLeft);
     }
 
     [Fact]

@@ -138,6 +138,25 @@ public sealed class OutboxMessage
     public void Postpone(DateTimeOffset until) => NextAttemptAt = until;
 
     /// <summary>
+    /// Brings a dead message back (the operator's <c>outbox retry</c>, review R4-Q06): no failed attempt counted, due at
+    /// once. Its last error stays until a delivery succeeds or fails again.
+    /// </summary>
+    /// <param name="now">The current moment.</param>
+    /// <returns><see langword="false"/> when the message is not dead (nothing changes).</returns>
+    public bool Revive(DateTimeOffset now)
+    {
+        if (DeadAt is null)
+        {
+            return false;
+        }
+
+        DeadAt = null;
+        Attempts = 0;
+        NextAttemptAt = now;
+        return true;
+    }
+
+    /// <summary>
     /// Records a failed delivery and plans the next one.
     /// </summary>
     /// <param name="now">The current moment.</param>

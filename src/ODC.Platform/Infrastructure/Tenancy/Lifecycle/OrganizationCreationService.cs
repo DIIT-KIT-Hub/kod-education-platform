@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Tenancy;
@@ -9,17 +10,45 @@ namespace ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 /// root unit run here, outside any request, so a client that goes away cancels nothing. It wakes on a signal of the
 /// request and every <see cref="Period"/>, so a creation a stopped server or another server left is finished too; a lock
 /// per organization keeps two servers from working on one. The same rounds finish the deletions a request began and did
-/// not finish (<see cref="FinishDeletionsAsync"/>), so a deletion cut off by its client waits for no restart.
+/// not finish (<see cref="FinishDeletionsAsync"/>), so a deletion cut off by its client waits for no restart; a deletion
+/// that keeps failing is tried again after growing pauses (<see cref="PauseAfter"/>), not at every round (review
+/// R4-V04).
 /// </summary>
 /// <param name="scopeFactory">Creates the scope of each creation.</param>
 /// <param name="queue">The signals of new registrations.</param>
+/// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
-public sealed partial class OrganizationCreationService(IServiceScopeFactory scopeFactory, OrganizationCreationQueue queue, ILogger<OrganizationCreationService> logger) : BackgroundService
+public sealed partial class OrganizationCreationService(IServiceScopeFactory scopeFactory, OrganizationCreationQueue queue, TimeProvider time, ILogger<OrganizationCreationService> logger) : BackgroundService
 {
     /// <summary>
     /// The longest pause between two rounds.
     /// </summary>
     public static readonly TimeSpan Period = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// The longest pause before a failing deletion is tried again.
+    /// </summary>
+    public static readonly TimeSpan LongestPause = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// The failed attempts of each deletion this server tried and when it may try it next (memory of this server: a
+    /// restart tries every deletion again at once, the start does too).
+    /// </summary>
+    private readonly ConcurrentDictionary<Guid, (int Failures, DateTimeOffset Next)> _failedDeletions = new();
+
+    /// <summary>
+    /// The pause after a number of failed attempts of a deletion: a round's period, doubled for every further failure, at
+    /// most <see cref="LongestPause"/>.
+    /// </summary>
+    /// <param name="failures">The failed attempts so far (at least 1).</param>
+    /// <returns>The pause before the next attempt.</returns>
+    public static TimeSpan PauseAfter(int failures)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(failures, 1);
+        var doublings = Math.Min(failures - 1, 16);
+        var pause = Period * Math.Pow(2, doublings);
+        return pause < LongestPause ? pause : LongestPause;
+    }
 
     /// <summary>
     /// Runs one round: finishes every organization still being created that no other server works on.
@@ -55,7 +84,8 @@ public sealed partial class OrganizationCreationService(IServiceScopeFactory sco
     /// <summary>
     /// Finishes the deletions no request finished (a client or a proxy that gave up cancelled it, the server stopped, a
     /// step failed; review R5-Q03): each under the lock of its organization, so the request still at work on one, or
-    /// another server, is left to it. A failure is logged and the next round tries again.
+    /// another server, is left to it. A failure is logged and tried again after a pause that grows with every failure
+    /// (<see cref="PauseAfter"/>, review R4-V04: every attempt reads and exports the whole trail).
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>How many organizations this round deleted.</returns>
@@ -73,9 +103,22 @@ public sealed partial class OrganizationCreationService(IServiceScopeFactory sco
                 .ToList();
         }
 
+        // What is no longer being deleted needs no pause.
+        foreach (var gone in _failedDeletions.Keys.Where(k => !deleting.Exists(d => d.Id == k)).ToList())
+        {
+            _failedDeletions.TryRemove(gone, out _);
+        }
+
         var deleted = 0;
         foreach (var (id, code) in deleting)
         {
+            var now = time.GetUtcNow();
+            if (_failedDeletions.TryGetValue(id, out var failed) && now < failed.Next)
+            {
+                // It failed a moment ago: every attempt exports the whole trail again, so it waits (review R4-V04).
+                continue;
+            }
+
             try
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
@@ -83,15 +126,28 @@ public sealed partial class OrganizationCreationService(IServiceScopeFactory sco
                 {
                     deleted++;
                 }
+
+                _failedDeletions.TryRemove(id, out _);
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
-                LogDeletionFailed(logger, code, exception);
+                var failures = failed.Failures + 1;
+                var pause = PauseAfter(failures);
+                _failedDeletions[id] = (failures, time.GetUtcNow() + pause);
+                LogDeletionFailed(logger, code, failures, pause, exception);
             }
         }
 
         return deleted;
     }
+
+    /// <summary>
+    /// The failed attempts of a deletion this server counts and when it tries it next.
+    /// </summary>
+    /// <param name="organization">The organization being deleted.</param>
+    /// <returns>The failures and the next attempt, or <see langword="null"/> when its last attempt did not fail.</returns>
+    internal (int Failures, DateTimeOffset Next)? DeletionPauseOf(Guid organization)
+        => _failedDeletions.TryGetValue(organization, out var failed) ? failed : null;
 
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -127,11 +183,13 @@ public sealed partial class OrganizationCreationService(IServiceScopeFactory sco
     private static partial void LogRoundFailed(ILogger logger, Exception exception);
 
     /// <summary>
-    /// Logs that the deletion of an organization failed (it stays being deleted; the next round tries again).
+    /// Logs that the deletion of an organization failed (it stays being deleted; a later round tries again).
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="code">The organization's code.</param>
+    /// <param name="failures">The failed attempts so far.</param>
+    /// <param name="pause">How long it waits for the next attempt.</param>
     /// <param name="exception">The failure.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "The deletion of the organization {Code} failed; the next round tries again")]
-    private static partial void LogDeletionFailed(ILogger logger, string code, Exception exception);
+    [LoggerMessage(Level = LogLevel.Error, Message = "The deletion of the organization {Code} failed (attempt {Failures}); it is tried again in {Pause}")]
+    private static partial void LogDeletionFailed(ILogger logger, string code, int failures, TimeSpan pause, Exception exception);
 }

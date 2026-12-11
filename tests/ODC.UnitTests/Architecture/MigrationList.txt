@@ -5,3 +5,5 @@
 # docs/DEPLOYMENT.md): ODC_UPDATE_MIGRATION_LIST=rewrite with the same command writes this file again from the assembly.
 Master|20261210140149_InitialCreate
 Organization|20261210140211_InitialCreate
+Master|20261211123809_AuditTrailOwnerOnlyArchive
+Organization|20261211123854_AuditTrailOwnerOnlyArchive

@@ -49,14 +49,22 @@ public sealed class AuditArchives(
     public const string Binding = "audit-archive.jsonl";
 
     /// <summary>
-    /// The trigger of every audit trail: no update and no truncation, and a deletion only of rows older than the moment
-    /// of an <see cref="AuditActions.AuditArchived"/> entry written by the same transaction.
+    /// The trigger of every audit trail: no update and no truncation, and a deletion only by the table's owner (a member
+    /// of the role that owns <c>audit_entries</c>: an organization's <c>_owner</c> role, the master's own account) of rows
+    /// older than the moment of an <see cref="AuditActions.AuditArchived"/> entry written by the same transaction. An
+    /// archiving entry is an ordinary row anyone who may add to the trail may write, so the entry alone proves nothing
+    /// (review R5-Q05): the account that serves an organization's requests may insert one but never deletes a row. The
+    /// migrations write the SQL out as it was when each was made (review R4-Q07); a change here needs a migration of both
+    /// databases with the new text (<c>MigrationSourceTests</c> compares the newest one with this constant).
     /// </summary>
     public const string AppendOnlySql =
         """
         CREATE OR REPLACE FUNCTION audit_entries_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
-            IF TG_OP = 'DELETE' AND EXISTS (
+            IF TG_OP = 'DELETE'
+               -- Only the owner's role deletes: an archiving entry any writer of the trail may insert is no proof.
+               AND pg_has_role(current_user, (SELECT relowner FROM pg_class WHERE oid = TG_RELID), 'MEMBER')
+               AND EXISTS (
                 SELECT 1 FROM audit_entries archived
                 WHERE archived.action = 'audit.archived'
                   AND archived.xmin = pg_current_xact_id()::xid
@@ -96,6 +104,18 @@ public sealed class AuditArchives(
     public string Folder => Path.Combine(Path.GetFullPath(Path.Combine(environment.ContentRootPath, options.Value.BackupRoot)), "audit");
 
     /// <summary>
+    /// The name of the archive of a deleted organization's trail: one per organization (review R4-V04), named by its code
+    /// for the operator and by its identifier, which never changes.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <returns>The file name.</returns>
+    public static string DeletedArchiveName(Organization organization)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        return string.Create(CultureInfo.InvariantCulture, $"{organization.Code.ToLowerInvariant()}-deleted-{organization.Id:N}.jsonl.odc");
+    }
+
+    /// <summary>
     /// Archives the entries of a trail older than a moment.
     /// </summary>
     /// <param name="organization">The organization, or <see langword="null"/> for the platform's trail.</param>
@@ -104,14 +124,41 @@ public sealed class AuditArchives(
     /// <returns>The archive (no file when nothing was that old).</returns>
     public async Task<AuditArchive> ArchiveAsync(Organization? organization, DateTimeOffset before, CancellationToken cancellationToken)
     {
+        // Under the lock the deletion of the organization takes too (review R5-V04): an archive is never written while the
+        // deletion gives the earlier ones to the platform, and one that waited finds the organization being deleted.
+        await using var archiving = await LockTrailAsync(organization?.Id, cancellationToken);
+        if (organization is not null && !await IsOpenAsync(organization.Id, cancellationToken))
+        {
+            throw new InvalidOperationException($"The organization {organization.Code} is being deleted or gone: its deletion keeps its whole trail.");
+        }
+
         var (connectionString, key) = await OpenAsync(organization, cancellationToken);
-        return await ArchiveAsync(connectionString, key, organization?.Code.ToLowerInvariant() ?? PlatformTrail, Folder, before, cancellationToken);
+        return await ArchiveAsync(connectionString, key, organization?.Code.ToLowerInvariant() ?? PlatformTrail, organization?.Id, Folder, before, cancellationToken);
+    }
+
+    /// <summary>
+    /// Takes the lock of a trail's archives (a PostgreSQL advisory lock of the master database on a connection of its own,
+    /// waiting while another holds it): the operator's <c>audit-archive</c> and the deletion of the organization hold it,
+    /// so an archive is never written under a deletion that exports the trail and gives the earlier archives to the
+    /// platform (review R5-V04).
+    /// </summary>
+    /// <param name="organization">The organization, or <see langword="null"/> for the platform's trail.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The lock: disposing it lets it go.</returns>
+    public async Task<IAsyncDisposable> LockTrailAsync(Guid? organization, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>().Database.GetConnectionString()
+            ?? throw new InvalidOperationException("The master database has no connection string.");
+        return (await MasterLocks.TakeAsync(master, MasterLocks.ArchivesOf(organization), wait: true, cancellationToken))!;
     }
 
     /// <summary>
     /// Keeps the whole audit trail of an organization that is being deleted, before its database is dropped: every entry
     /// into an archive encrypted with the platform's key (the organization's key goes with it), read back and compared.
-    /// Nothing is deleted from the trail: the database goes as a whole.
+    /// Nothing is deleted from the trail: the database goes as a whole. The archive has one name per organization
+    /// (<see cref="DeletedArchiveName"/>), so a deletion tried again reuses it when its content is the same or replaces it
+    /// (review R4-V04) instead of writing another one.
     /// </summary>
     /// <param name="organization">The organization (its database still exists).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -121,46 +168,20 @@ public sealed class AuditArchives(
         ArgumentNullException.ThrowIfNull(organization);
         var key = await keys.GetPlatformKeyAsync(cancellationToken);
         CreatePrivateFolder(Folder);
-        var file = Path.Combine(Folder, string.Create(CultureInfo.InvariantCulture, $"{organization.Code.ToLowerInvariant()}-deleted-{time.GetUtcNow():yyyyMMdd-HHmmss}-{organization.Id:N}.jsonl.odc"));
-        var temporary = file + ".tmp";
-        await using var connection = new NpgsqlConnection(databases.OwnerConnectionStringOf(organization));
-        await connection.OpenAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, cancellationToken);
-        try
-        {
-            var (count, hash) = await ExportAsync(connection, transaction, temporary, key, null, cancellationToken);
-            if (count == 0)
-            {
-                File.Delete(temporary);
-                return new AuditArchive(null, 0, null);
-            }
-
-            var (read, readHash) = await DigestAsync(temporary, key, cancellationToken);
-            if (read != count || !readHash.SequenceEqual(hash))
-            {
-                throw new InvalidOperationException("The audit archive does not read back as written; the organization's database is kept.");
-            }
-
-            File.Move(temporary, file);
-            return new AuditArchive(file, count, Convert.ToHexStringLower(hash));
-        }
-        finally
-        {
-            if (File.Exists(temporary))
-            {
-                File.Delete(temporary);
-            }
-        }
+        return await KeepTrailAsync(databases.OwnerConnectionStringOf(organization), key, Path.Combine(Folder, DeletedArchiveName(organization)), cancellationToken);
     }
 
     /// <summary>
     /// Gives the operator's archives of an organization's trail to the platform before the organization is deleted
-    /// (review R5-Q01): every <c>&lt;code&gt;-before-…</c> archive the organization's key opens is encrypted again with the
-    /// platform's key, read back and compared, and replaces the original under the same name (the archiving entries of
-    /// the trail, kept by <see cref="KeepTrailOfAsync"/>, name it). The organization's key goes with its registry row; the
-    /// platform's key keeps every archive readable (<c>audit-archive show platform FILE</c>). An archive the key does not
-    /// open — of an earlier organization of the same code, given to the platform already — stays as it is, so a deletion
-    /// that is finished again does the same.
+    /// (review R5-Q01): every <c>…-before-…</c> archive the organization's key opens — named by its identifier, or written
+    /// before archives were (review R5-V04: under any code the organization ever had, <see cref="ArchivesPossiblyOf"/>) —
+    /// is encrypted again with the platform's key, read back and compared, and replaces the original under the same name
+    /// (the archiving entries of the trail, kept by <see cref="KeepTrailOfAsync"/>, name it). The organization's key goes
+    /// with its registry row; the platform's key keeps every archive readable (<c>audit-archive show platform FILE</c>).
+    /// An archive the key does not open — another organization's, or one given to the platform already — stays as it is,
+    /// so a deletion that is finished again does the same. Only this server's folder is seen: with several servers the
+    /// backup root must be shared storage (<see cref="OrganizationOptions.BackupRootShared"/>). The caller holds the lock
+    /// of the trail's archives (<see cref="LockTrailAsync"/>).
     /// </summary>
     /// <param name="organization">The organization being deleted (its key is still in the registry).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -176,7 +197,7 @@ public sealed class AuditArchives(
         var own = keys.Of(organization);
         var platform = await keys.GetPlatformKeyAsync(cancellationToken);
         var adopted = 0;
-        foreach (var file in Directory.EnumerateFiles(Folder, $"{organization.Code.ToLowerInvariant()}-before-*.jsonl.odc").Order(StringComparer.Ordinal).ToList())
+        foreach (var file in ArchivesPossiblyOf(Folder, organization.Id))
         {
             if (await ReEncryptAsync(file, own, platform, cancellationToken))
             {
@@ -210,6 +231,101 @@ public sealed class AuditArchives(
         {
             yield return line;
         }
+    }
+
+    /// <summary>
+    /// Exports the whole trail of a database into an archive of a fixed name (review R4-V04): the export is written beside
+    /// it and read back; an archive already there with the same entries — an earlier attempt of the same deletion — is kept
+    /// as it is and reported as reused, any other is replaced.
+    /// </summary>
+    /// <param name="connectionString">The connection (the organization's owner).</param>
+    /// <param name="key">The key of the archive (the platform's).</param>
+    /// <param name="file">The archive.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The archive (no file when the trail was empty).</returns>
+    internal static async Task<AuditArchive> KeepTrailAsync(string connectionString, byte[] key, string file, CancellationToken cancellationToken)
+    {
+        var temporary = file + ".tmp";
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, cancellationToken);
+        try
+        {
+            if (File.Exists(temporary))
+            {
+                // Left by an attempt that stopped halfway.
+                File.Delete(temporary);
+            }
+
+            var (count, hash) = await ExportAsync(connection, transaction, temporary, key, null, cancellationToken);
+            if (count == 0)
+            {
+                File.Delete(temporary);
+                return new AuditArchive(null, 0, null);
+            }
+
+            var (read, readHash) = await DigestAsync(temporary, key, cancellationToken);
+            if (read != count || !readHash.SequenceEqual(hash))
+            {
+                throw new InvalidOperationException("The audit archive does not read back as written; the organization's database is kept.");
+            }
+
+            var digest = Convert.ToHexStringLower(hash);
+            if (File.Exists(file) && await OpensWithAsync(file, key, cancellationToken))
+            {
+                var (kept, keptHash) = await DigestAsync(file, key, cancellationToken);
+                if (kept == count && keptHash.SequenceEqual(hash))
+                {
+                    return new AuditArchive(file, count, digest, Reused: true);
+                }
+            }
+
+            File.Move(temporary, file, overwrite: true);
+            return new AuditArchive(file, count, digest);
+        }
+        finally
+        {
+            if (File.Exists(temporary))
+            {
+                File.Delete(temporary);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The operator's archives in a folder that may be an organization's (review R5-V04): every <c>…-before-…</c> archive
+    /// named by that organization's identifier, and every older one named by no identifier, whatever its code — the
+    /// organization's code changes when its root unit is renamed, so the name decides nothing; its key, which never
+    /// changes, tells its own archives from the others (<see cref="ReEncryptAsync"/>: the platform's archives and those of
+    /// other organizations are not opened by it). Archives named by another organization's identifier are left out.
+    /// </summary>
+    /// <param name="folder">The folder of the archives.</param>
+    /// <param name="organization">The organization.</param>
+    /// <returns>The archives to try, in name order.</returns>
+    internal static List<string> ArchivesPossiblyOf(string folder, Guid organization)
+    {
+        var id = organization.ToString("N", CultureInfo.InvariantCulture);
+        var files = Directory.EnumerateFiles(folder, "*-before-*.jsonl.odc")
+            .Where(file => OwnerOf(Path.GetFileName(file)) is not { } owner || string.Equals(owner, id, StringComparison.Ordinal));
+        return [.. files.Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>
+    /// The identifier of the organization an archive's name gives (the last part before <c>.jsonl.odc</c>: 32 hexadecimal
+    /// digits), if it gives one (archives written before review R5-V04 do not).
+    /// </summary>
+    /// <param name="name">The archive's file name.</param>
+    /// <returns>The identifier as 32 lower-case hexadecimal digits, or <see langword="null"/>.</returns>
+    internal static string? OwnerOf(string name)
+    {
+        const string Extension = ".jsonl.odc";
+        if (!name.EndsWith(Extension, StringComparison.Ordinal) || name.Length < Extension.Length + 33)
+        {
+            return null;
+        }
+
+        var candidate = name[(name.Length - Extension.Length - 32)..^Extension.Length];
+        return name[name.Length - Extension.Length - 33] == '-' && candidate.All(char.IsAsciiHexDigitLower) ? candidate : null;
     }
 
     /// <summary>
@@ -293,7 +409,22 @@ public sealed class AuditArchives(
     /// <param name="before">The moment.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The archive.</returns>
-    internal async Task<AuditArchive> ArchiveAsync(string connectionString, byte[] key, string trail, string folder, DateTimeOffset before, CancellationToken cancellationToken)
+    internal Task<AuditArchive> ArchiveAsync(string connectionString, byte[] key, string trail, string folder, DateTimeOffset before, CancellationToken cancellationToken)
+        => ArchiveAsync(connectionString, key, trail, null, folder, before, cancellationToken);
+
+    /// <summary>
+    /// Archives the entries of the trail of a database older than a moment, naming the organization in the file name.
+    /// </summary>
+    /// <param name="connectionString">The connection (the master's account, an organization's owner).</param>
+    /// <param name="key">The trail's key.</param>
+    /// <param name="trail">The trail's name in the file name.</param>
+    /// <param name="owner">The organization whose trail it is (its identifier ends the file name, review R5-V04), or
+    /// <see langword="null"/> for the platform's.</param>
+    /// <param name="folder">Where the archive goes.</param>
+    /// <param name="before">The moment.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The archive.</returns>
+    internal async Task<AuditArchive> ArchiveAsync(string connectionString, byte[] key, string trail, Guid? owner, string folder, DateTimeOffset before, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         if (before > new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero))
@@ -302,7 +433,9 @@ public sealed class AuditArchives(
         }
 
         CreatePrivateFolder(folder);
-        var file = Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{trail}-before-{before.UtcDateTime:yyyyMMdd}-{now:yyyyMMdd-HHmmss}.jsonl.odc"));
+        var file = Path.Combine(folder, owner is { } id
+            ? string.Create(CultureInfo.InvariantCulture, $"{trail}-before-{before.UtcDateTime:yyyyMMdd}-{now:yyyyMMdd-HHmmss}-{id:N}.jsonl.odc")
+            : string.Create(CultureInfo.InvariantCulture, $"{trail}-before-{before.UtcDateTime:yyyyMMdd}-{now:yyyyMMdd-HHmmss}.jsonl.odc"));
         var temporary = file + ".tmp";
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
@@ -495,6 +628,19 @@ public sealed class AuditArchives(
         }
 
         Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    }
+
+    /// <summary>
+    /// Whether an organization is still active or suspended (read from the master database: not being deleted, not gone).
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="true"/> when its trail may be archived.</returns>
+    private async Task<bool> IsOpenAsync(Guid organization, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<MasterDbContext>().Organizations.AsNoTracking()
+            .AnyAsync(o => o.Id == organization && (o.State == OrganizationState.Active || o.State == OrganizationState.Suspended), cancellationToken);
     }
 
     /// <summary>

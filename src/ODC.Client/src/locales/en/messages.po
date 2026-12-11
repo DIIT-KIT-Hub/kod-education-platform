@@ -4978,6 +4978,11 @@ msgstr "Confirm new password"
 msgid "Повторіть пароль"
 msgstr "Confirm password"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Повторна доставка події з черги"
+msgstr "Outbox event retried"
+
 #: src/features/admin/pages/AuditPage.tsx
 msgid "Подій не знайдено"
 msgstr "No events found"
@@ -4985,6 +4990,11 @@ msgstr "No events found"
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Подій ще немає."
 msgstr "No events yet."
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Подію вилучено з черги"
+msgstr "Outbox event discarded"
 
 #: src/features/admin/pages/AuditPage.tsx
 #: src/shared/i18n/display.ts
@@ -6757,6 +6767,10 @@ msgstr "Chats"
 #: src/features/chats/components/ChatList.tsx
 msgid "Чатів ще немає"
 msgstr "No chats yet"
+
+#: src/shared/i18n/display.ts
+msgid "Черга подій"
+msgstr "Event outbox"
 
 #: src/features/news/pages/ArticlePage.tsx
 #: src/features/news/pages/NewsManagePage.tsx

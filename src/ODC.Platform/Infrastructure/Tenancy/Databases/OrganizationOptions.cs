@@ -61,6 +61,22 @@ public sealed class OrganizationOptions
     public string BackupRoot { get; set; } = "App_Data/backups";
 
     /// <summary>
+    /// Gets or sets a value indicating whether <see cref="BackupRoot"/> is storage every server of the cabinet shares (a
+    /// network share, a mounted volume). With several servers (<see cref="Servers"/> above 1) it must be: the operator's
+    /// audit archives of an organization are written where the command ran, and the deletion of the organization encrypts
+    /// them again with the platform's key only where it runs — an archive on another server's own disk would stay
+    /// encrypted with a key that is gone (review R5-V04). The start warns while several servers do not say so.
+    /// </summary>
+    public bool BackupRootShared { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the backup folder may hold archives the other servers cannot see: several servers
+    /// whose <see cref="BackupRoot"/> is not marked as shared.
+    /// </summary>
+    /// <returns><see langword="true"/> when the start should warn.</returns>
+    public bool IsBackupRootUnshared() => Servers > 1 && !BackupRootShared;
+
+    /// <summary>
     /// Gets the connection limit of an organization's application role: the pools of every server and two more.
     /// </summary>
     /// <returns>The limit.</returns>

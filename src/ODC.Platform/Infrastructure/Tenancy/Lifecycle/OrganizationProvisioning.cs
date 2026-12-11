@@ -113,14 +113,16 @@ public sealed partial class OrganizationProvisioning(
             return registered.Error;
         }
 
+        // Under the creation's lock, like the background work (which may find the registered row meanwhile).
         var organization = registered.Value;
+        await using var connection = await TryLockAsync(MasterLocks.CreationOf(organization.Id), wait: true, cancellationToken);
         try
         {
             await CompleteCreationAsync(organization, cancellationToken);
         }
         catch
         {
-            await RemoveAsync(organization, CancellationToken.None);
+            await RemoveFailedCreationAsync(organization.Id);
             throw;
         }
 
@@ -137,7 +139,7 @@ public sealed partial class OrganizationProvisioning(
     /// <returns>Whether this call finished the creation.</returns>
     public async Task<bool> FinishCreationAsync(Guid id, CancellationToken cancellationToken)
     {
-        await using var connection = await TryLockAsync($"odc.organization-creation:{id:N}", wait: false, cancellationToken);
+        await using var connection = await TryLockAsync(MasterLocks.CreationOf(id), wait: false, cancellationToken);
         if (connection is null)
         {
             return false;
@@ -352,7 +354,7 @@ public sealed partial class OrganizationProvisioning(
     /// <returns>Whether this call finished the deletion.</returns>
     public async Task<bool> FinishDeletionAsync(Guid id, bool wait, CancellationToken cancellationToken)
     {
-        await using var connection = await TryLockAsync($"odc.organization-deletion:{id:N}", wait, cancellationToken);
+        await using var connection = await TryLockAsync(MasterLocks.DeletionOf(id), wait, cancellationToken);
         if (connection is null)
         {
             return false;
@@ -384,18 +386,28 @@ public sealed partial class OrganizationProvisioning(
         ArgumentNullException.ThrowIfNull(organization);
         if (organization.State == OrganizationState.Deleting)
         {
+            // Under the lock of the trail's archives, which the operator's audit-archive takes too (review R5-V04): no
+            // archive of this trail is written while its earlier ones go to the platform and the trail is exported.
+            await using var archiving = await archives.LockTrailAsync(organization.Id, cancellationToken);
+
             // The operator's archives of the trail go to the platform's key while the organization's still exists (review
-            // R5-Q01); an archive already given to the platform is left as it is, so a deletion finished again does the same.
+            // R5-Q01) — every one this organization's key opens, whatever code it was written under (review R5-V04); an
+            // archive already given to the platform is left as it is, so a deletion finished again does the same.
             var adopted = await archives.AdoptArchivesOfAsync(organization, cancellationToken);
             var given = adopted == 0 ? string.Empty : $"; архівів журналу, перешифрованих ключем платформи: {adopted}";
             if (await admin.DatabaseExistsAsync(organization, cancellationToken))
             {
+                // One archive per deletion (review R4-V04): a deletion finished again finds it with the same content and
+                // writes neither the file nor its entry again.
                 var kept = await archives.KeepTrailOfAsync(organization, cancellationToken);
-                var details = kept.File is { } file
-                    ? $"Журнал аудиту організації {organization.Code} ({kept.Count} записів, SHA-256 {kept.Sha256}) збережено перед видаленням бази: {Path.GetFileName(file)}{given}"
-                    : $"Журнал аудиту організації {organization.Code} порожній: зберігати нічого{given}";
-                audit.Add(AuditActions.OrganizationTrailExported, nameof(Organization), organization.Id.ToString(), details, AuditTrail.Platform);
-                await master.SaveChangesAsync(cancellationToken);
+                if (!kept.Reused || adopted > 0 || !await IsTrailExportRecordedAsync(organization.Id, kept.Sha256, cancellationToken))
+                {
+                    var details = kept.File is { } file
+                        ? $"Журнал аудиту організації {organization.Code} ({kept.Count} записів, SHA-256 {kept.Sha256}) збережено перед видаленням бази: {Path.GetFileName(file)}{given}"
+                        : $"Журнал аудиту організації {organization.Code} порожній: зберігати нічого{given}";
+                    audit.Add(AuditActions.OrganizationTrailExported, nameof(Organization), organization.Id.ToString(), details, AuditTrail.Platform);
+                    await master.SaveChangesAsync(cancellationToken);
+                }
             }
             else if (adopted > 0)
             {
@@ -500,6 +512,27 @@ public sealed partial class OrganizationProvisioning(
     }
 
     /// <summary>
+    /// Removes what a failed creation created (roles, database, files, the registry row) — only while the organization is
+    /// still being created (review R5-Q06): it is read again from the database, under the creation's lock its caller
+    /// holds, and one that became active (a save whose answer was lost after it activated it), suspended or is being
+    /// deleted is never touched.
+    /// </summary>
+    /// <param name="id">The organization.</param>
+    /// <returns><see langword="true"/> when it was still being created and is removed; <see langword="false"/> when it is
+    /// gone or in another state (left as it is).</returns>
+    internal async Task<bool> RemoveFailedCreationAsync(Guid id)
+    {
+        master.ChangeTracker.Clear();
+        if (await master.Organizations.FirstOrDefaultAsync(o => o.Id == id, CancellationToken.None) is not { State: OrganizationState.Creating } stored)
+        {
+            return false;
+        }
+
+        await RemoveAsync(stored, CancellationToken.None);
+        return true;
+    }
+
+    /// <summary>
     /// A random password of a role (256 bits, URL-safe).
     /// </summary>
     /// <returns>The password.</returns>
@@ -521,6 +554,14 @@ public sealed partial class OrganizationProvisioning(
     /// <param name="exception">The failure.</param>
     [LoggerMessage(Level = LogLevel.Error, Message = "The creation of the organization {Code} failed; what it created is removed")]
     private static partial void LogCreationFailed(ILogger logger, string code, Exception exception);
+
+    /// <summary>
+    /// Logs that a creation failed but the organization is no longer being created: it is left as it is.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="code">The organization's code.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The organization {Code} is no longer being created; what a failed step of its creation left is not removed")]
+    private static partial void LogNoLongerCreating(ILogger logger, string code);
 
     /// <summary>
     /// Logs that what a failed creation created could not be removed (the next round tries the creation again).
@@ -606,11 +647,12 @@ public sealed partial class OrganizationProvisioning(
         var (code, name, requestedBy) = (organization.Code, organization.Name, organization.RequestedBy);
         try
         {
-            master.ChangeTracker.Clear();
-            var stored = await master.Organizations.FirstOrDefaultAsync(o => o.Id == organization.Id, CancellationToken.None);
-            if (stored is not null)
+            if (!await RemoveFailedCreationAsync(organization.Id))
             {
-                await RemoveAsync(stored, CancellationToken.None);
+                // Not being created any more (activated by a save whose answer was lost, or gone): nothing of it is
+                // removed, and no failure is recorded for a creation that is no longer under way.
+                LogNoLongerCreating(logger, code);
+                return;
             }
         }
         catch (Exception removal)
@@ -626,45 +668,29 @@ public sealed partial class OrganizationProvisioning(
     }
 
     /// <summary>
+    /// Whether the platform's trail already names the export of an organization's trail with this content (an earlier
+    /// attempt of the same deletion wrote the archive and its entry).
+    /// </summary>
+    /// <param name="id">The organization.</param>
+    /// <param name="sha256">The SHA-256 of the archive's content.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="true"/> when the entry is there.</returns>
+    private async Task<bool> IsTrailExportRecordedAsync(Guid id, string? sha256, CancellationToken cancellationToken)
+    {
+        var entity = id.ToString();
+        var digest = sha256 ?? string.Empty;
+        return await master.AuditEntries.AsNoTracking()
+            .AnyAsync(e => e.Action == AuditActions.OrganizationTrailExported && e.EntityId == entity && e.Details != null && e.Details.Contains(digest), cancellationToken);
+    }
+
+    /// <summary>
     /// Takes a PostgreSQL advisory lock of the master database on a connection of its own (no pool): it is held until the
-    /// connection is disposed, also when the work fails or the process ends.
+    /// connection is disposed, also when the work fails or the process ends (<see cref="MasterLocks"/>).
     /// </summary>
     /// <param name="key">The name of the lock.</param>
     /// <param name="wait">Whether to wait while another one holds it (only the cancellation ends the wait).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The connection holding the lock, or <see langword="null"/> when another one holds it.</returns>
-    private async Task<NpgsqlConnection?> TryLockAsync(string key, bool wait, CancellationToken cancellationToken)
-    {
-        var builder = new NpgsqlConnectionStringBuilder(master.Database.GetConnectionString()) { Pooling = false };
-        var connection = new NpgsqlConnection(builder.ConnectionString);
-        try
-        {
-            await connection.OpenAsync(cancellationToken);
-
-            // pg_advisory_lock returns void (it returns once the lock is held), pg_try_advisory_lock whether it took it.
-            await using var command = new NpgsqlCommand(
-                wait ? "SELECT pg_advisory_lock(hashtextextended(@key, 0))" : "SELECT pg_try_advisory_lock(hashtextextended(@key, 0))",
-                connection);
-            command.CommandTimeout = wait ? 0 : command.CommandTimeout;
-            command.Parameters.AddWithValue("key", key);
-            if (wait)
-            {
-                await command.ExecuteNonQueryAsync(cancellationToken);
-                return connection;
-            }
-
-            if (await command.ExecuteScalarAsync(cancellationToken) is true)
-            {
-                return connection;
-            }
-        }
-        catch
-        {
-            await connection.DisposeAsync();
-            throw;
-        }
-
-        await connection.DisposeAsync();
-        return null;
-    }
+    private Task<NpgsqlConnection?> TryLockAsync(string key, bool wait, CancellationToken cancellationToken)
+        => MasterLocks.TakeAsync(master.Database.GetConnectionString() ?? throw new InvalidOperationException("The master database has no connection string."), key, wait, cancellationToken);
 }

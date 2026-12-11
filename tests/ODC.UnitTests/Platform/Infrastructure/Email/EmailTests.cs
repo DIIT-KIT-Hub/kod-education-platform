@@ -213,6 +213,31 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     }
 
     [Fact]
+    public async Task A_full_mailbox_keeps_its_message_for_a_later_attempt_while_the_others_go()
+    {
+        // Review R4-V03: a 5xx answer is no permanent refusal by itself (552 5.2.2: the mailbox is full for now).
+        await using var server = new FakeSmtpServer();
+
+        var left = await RunUntilAsync(Smtp(server.Port), static rows => rows is [{ Attempts: > 0 }], "the e-mail to the full mailbox left", Message("ok@example.com"), Message("full@example.com"));
+
+        Assert.Equal((1, "SmtpCommandException 552"), (Assert.Single(left).Attempts, left[0].LastError));
+        Assert.Equal(["ok@example.com"], server.Delivered);
+    }
+
+    [Fact]
+    public async Task A_refusal_of_the_cabinets_own_sender_or_sign_in_drops_no_message()
+    {
+        // Review R4-V03: the server refuses the cabinet itself (530 5.7.0 at MAIL FROM) — every message would be refused
+        // alike, so none is dropped, activation codes included: the whole batch waits for its next attempt.
+        await using var server = new FakeSmtpServer { RefuseSender = true };
+
+        var left = await RunUntilAsync(Smtp(server.Port), static rows => rows.Count == 3 && rows.All(static r => r.Attempts > 0), "every e-mail kept", Message("a@example.com"), Message("never@example.com"), Message("c@example.com"));
+
+        Assert.All(left, static r => Assert.Equal((1, "SmtpCommandException 530", (DateTimeOffset?)null), (r.Attempts, r.LastError, r.FailedAt)));
+        Assert.Empty(server.Delivered);
+    }
+
+    [Fact]
     public async Task A_mail_server_that_cannot_be_reached_keeps_every_message_for_a_later_attempt()
     {
         var left = await RunUntilAsync(Smtp(ClosedPort()), static rows => rows.Count == 2 && rows.All(static r => r.Attempts > 0), "both e-mails deferred", Message("a@example.com"), Message("b@example.com"));
@@ -473,8 +498,9 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
 
     /// <summary>
     /// A plain SMTP server on this machine that answers by the recipient: an address starting with <c>later</c> is
-    /// refused for now (450), one starting with <c>never</c> for good (550), the others are accepted. It accepts any
-    /// sign-in and remembers the commands and the recipients of the delivered messages.
+    /// refused for now (450), one starting with <c>never</c> for good (550), one starting with <c>full</c> by a full mailbox
+    /// (552 5.2.2, for now), the others are accepted; with <see cref="RefuseSender"/> it refuses the sender of every
+    /// message. It accepts any sign-in and remembers the commands and the recipients of the delivered messages.
     /// </summary>
     private sealed class FakeSmtpServer : IAsyncDisposable
     {
@@ -531,6 +557,12 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
         /// Gets or sets what runs when a recipient is named (before the answer; <c>hang@…</c> is never answered).
         /// </summary>
         public Action<string>? OnRecipient { get; set; }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether the server refuses the sender (530 5.7.0: authentication required),
+        /// as a server does whose account or sender address the cabinet's settings got wrong.
+        /// </summary>
+        public bool RefuseSender { get; set; }
 
         /// <inheritdoc />
         public async ValueTask DisposeAsync()
@@ -598,6 +630,9 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
                     case "AUTH":
                         await writer.WriteLineAsync("235 2.7.0 Accepted");
                         break;
+                    case "MAIL":
+                        await writer.WriteLineAsync(RefuseSender ? "530 5.7.0 Authentication required" : "250 2.1.0 OK");
+                        break;
                     case "RCPT":
                         recipient = line[(line.IndexOf('<', StringComparison.Ordinal) + 1)..line.IndexOf('>', StringComparison.Ordinal)];
                         OnRecipient?.Invoke(recipient);
@@ -611,6 +646,7 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
                         {
                             "later" => "450 4.2.1 Try again later",
                             "never" => "550 5.1.1 No such user",
+                            "full" => "552 5.2.2 Mailbox full",
                             _ => "250 2.1.5 OK",
                         });
                         break;
