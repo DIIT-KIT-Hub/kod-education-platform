@@ -116,12 +116,13 @@ function psqlCommand() {
 function dropTestDatabases(connection) {
     const settings = parseConnection(connection);
     const database = databaseOf(connection);
-    if (!database?.endsWith("_e2e")) {
-        throw new Error("--fresh drops only a database whose name ends with _e2e.");
+    if (!database?.endsWith("_e2e") || !/^[A-Za-z0-9_]+$/.test(database)) {
+        throw new Error("--fresh drops only a database whose name ends with _e2e (letters, digits and _ only).");
     }
 
     // DROP DATABASE cannot run in a function or a transaction: psql runs the statements it generates (\gexec).
-    const pattern = `${database.replace(/_/g, "\\_")}\\_org\\_%`;
+    // LIKE treats _ and % as wildcards and \ as its escape character: each of them stands for itself here.
+    const pattern = `${database.replace(/[\\_%]/g, "\\$&")}\\_org\\_%`;
     const sql = [
         "SELECT format('DROP DATABASE IF EXISTS %I WITH (FORCE)', datname) FROM pg_database",
         `WHERE datname = '${database}' OR datname LIKE '${pattern}' \\gexec`,

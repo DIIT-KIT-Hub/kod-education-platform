@@ -152,7 +152,7 @@ public sealed class ModuleArchitectureTests
         string[] forbidden = ["Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore.Http", "Microsoft.AspNetCore.Mvc", "Microsoft.AspNetCore.Routing", "ODC.Platform.Infrastructure", "ODC.Platform.Endpoints", "ODC.Platform.Messaging"];
         var violations =
             from assembly in ServerAssemblies.All
-            let otherModules = ServerAssemblies.Modules.Where(m => m != assembly).SelectMany(static m => m.GetTypes()).Where(static t => !t.IsNested).Select(static t => t.FullName!)
+            let otherModules = ServerAssemblies.Modules.Where(m => m != assembly).SelectMany(static m => OwnTypeNames(m))
             let rule = Types.InAssembly(assembly).ShouldNot().HaveDependencyOnAny([.. forbidden, .. otherModules])
             from type in rule.GetResult().FailingTypeNames ?? []
             where IsDomain(type.Split('+', '/')[0])
@@ -181,6 +181,22 @@ public sealed class ModuleArchitectureTests
     /// <param name="fullName">The type's full name (an outer type).</param>
     /// <returns>Whether it is a domain type.</returns>
     private static bool IsDomain(string fullName) => fullName.Split('.').SkipLast(1).Contains("Domain");
+
+    /// <summary>
+    /// The names of a module's own outer types: those in its namespace. Types the compiler or a tool puts into every
+    /// assembly under one name (embedded attributes, the tracker of the code coverage's static instrumentation, which
+    /// rewrites the assemblies on Linux) are left out, or every type would seem to depend on every other module.
+    /// </summary>
+    /// <param name="module">The module's assembly.</param>
+    /// <returns>The full names.</returns>
+    private static IEnumerable<string> OwnTypeNames(Assembly module)
+    {
+        var root = module.GetName().Name + ".";
+        return module.GetTypes()
+            .Where(static t => !t.IsNested)
+            .Select(static t => t.FullName!)
+            .Where(name => name.StartsWith(root, StringComparison.Ordinal));
+    }
 
     /// <summary>
     /// Decides whether a project of the server may reference another: the kernel nothing of the cabinet, the platform

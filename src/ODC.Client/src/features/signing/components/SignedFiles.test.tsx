@@ -1,8 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { Schemas } from "@/shared/api/schema";
 import { captureDownloads } from "@/test/downloads";
-import { makePage } from "@/test/factories";
+import { makePage, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { file, json, mockApi, problem } from "@/test/server";
 import { SignedFiles } from "./SignedFiles";
