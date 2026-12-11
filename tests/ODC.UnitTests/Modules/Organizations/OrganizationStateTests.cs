@@ -3,7 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.Internal;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using ODC.Modules.Organizations.Organizations.Commands.DeleteOrganization;
 using ODC.Modules.Organizations.Organizations.Commands.ResumeOrganization;
 using ODC.Modules.Organizations.Organizations.Commands.RotateOrganizationPasswords;
@@ -107,6 +109,73 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         var a = _world.Master.Organizations.AsNoTracking().Single(o => o.Id == _world.A.Id);
         Assert.Equal(("A-NEW", "Нова назва", (string?)"НН"), (a.Code, a.Name, a.ShortName));
         Assert.DoesNotContain(_world.Master.Organizations.AsNoTracking(), o => o.Code == "GHOST");
+    }
+
+    [Fact]
+    public async Task A_failed_creation_removes_an_organization_only_while_the_database_says_it_is_being_created()
+    {
+        // Review R5-Q06: the cleanup reads the organization again; one that became active (a save whose answer was lost),
+        // suspended or is being deleted is never removed, whatever the failed step still holds in memory.
+        var services = As(_world.Admin);
+        var provisioning = services.Get<OrganizationProvisioning>();
+        var master = services.Get<ODC.Platform.Infrastructure.Persistence.Contexts.MasterDbContext>();
+        var token = TestContext.Current.CancellationToken;
+
+        // What the failed step holds says "being created"; the database says active.
+        var held = await master.Organizations.SingleAsync(o => o.Id == _world.B.Id, token);
+        held.BeginCreation("owner", "app", "files");
+        Assert.False(await provisioning.RemoveFailedCreationAsync(_world.B.Id));
+        Assert.Equal(OrganizationState.Active, State(_world.B.Id));
+
+        var b = _world.Master.Organizations.Single(o => o.Id == _world.B.Id);
+        b.Suspend();
+        _world.Master.SaveChanges();
+        Assert.False(await provisioning.RemoveFailedCreationAsync(_world.B.Id));
+        Assert.Equal(OrganizationState.Suspended, State(_world.B.Id));
+
+        b.BeginDeletion();
+        _world.Master.SaveChanges();
+        Assert.False(await provisioning.RemoveFailedCreationAsync(_world.B.Id));
+        Assert.Equal(OrganizationState.Deleting, State(_world.B.Id));
+
+        Assert.False(await provisioning.RemoveFailedCreationAsync(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public async Task A_deletion_that_keeps_failing_is_tried_again_after_growing_pauses_not_at_every_round()
+    {
+        // Review R4-V04: every attempt exports the whole trail; here every attempt fails (no database server answers).
+        var b = _world.Master.Organizations.Single(o => o.Id == _world.B.Id);
+        b.Suspend();
+        b.BeginDeletion();
+        _world.Master.SaveChanges();
+        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var services = As(_world.Admin);
+        var background = new OrganizationCreationService(services.Get<IServiceScopeFactory>(), new OrganizationCreationQueue(), time, NullLogger<OrganizationCreationService>.Instance);
+        var token = TestContext.Current.CancellationToken;
+
+        Assert.Equal(0, await background.FinishDeletionsAsync(token));
+        Assert.Equal((1, time.GetUtcNow() + OrganizationCreationService.Period), background.DeletionPauseOf(b.Id));
+
+        // Within the pause nothing is tried: the count stays.
+        time.Advance(OrganizationCreationService.Period - TimeSpan.FromSeconds(1));
+        await background.FinishDeletionsAsync(token);
+        Assert.Equal(1, background.DeletionPauseOf(b.Id)?.Failures);
+
+        time.Advance(TimeSpan.FromSeconds(1));
+        await background.FinishDeletionsAsync(token);
+        Assert.Equal((2, time.GetUtcNow() + (OrganizationCreationService.Period * 2)), background.DeletionPauseOf(b.Id));
+        Assert.Equal(OrganizationState.Deleting, State(b.Id));
+    }
+
+    [Fact]
+    public void The_pause_of_a_failing_deletion_doubles_up_to_an_hour()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(30), OrganizationCreationService.PauseAfter(1));
+        Assert.Equal(TimeSpan.FromSeconds(60), OrganizationCreationService.PauseAfter(2));
+        Assert.Equal(TimeSpan.FromMinutes(16), OrganizationCreationService.PauseAfter(6));
+        Assert.Equal(TimeSpan.FromHours(1), OrganizationCreationService.PauseAfter(8));
+        Assert.Equal(OrganizationCreationService.LongestPause, OrganizationCreationService.PauseAfter(int.MaxValue));
     }
 
     /// <summary>

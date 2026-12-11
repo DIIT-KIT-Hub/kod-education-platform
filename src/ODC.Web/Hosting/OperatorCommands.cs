@@ -1,4 +1,5 @@
 using System.Globalization;
+using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
@@ -25,14 +26,24 @@ namespace ODC.Web.Hosting;
 /// <c>audit-archive show CODE|platform FILE</c> prints the entries of an archive (a path, or a name in its folder; the
 /// trail a deleted organization left and its earlier archives are the platform's, read with the platform's key also
 /// under its former code: reviews I8.4 and R5-Q01).</item>
+/// <item><c>outbox dead CODE|platform|--all</c>: the dead outbox messages of a database (event, moments, attempts, last
+/// error; never the payload); <c>outbox retry CODE|platform ID|--all</c> brings one or every dead message back (no attempt
+/// counted, due at once: a running dispatcher delivers it at its next sweep); <c>outbox discard CODE|platform ID --yes</c>
+/// removes one for good. Both changes are audited in the trail of that database (review R4-Q06,
+/// <see cref="OutboxAdministration"/>).</item>
 /// </list>
 /// </summary>
 internal static class OperatorCommands
 {
     /// <summary>
+    /// The usage of the commands.
+    /// </summary>
+    private const string Usage = "Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes";
+
+    /// <summary>
     /// The commands.
     /// </summary>
-    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "trust-list", "audit-archive" };
+    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "trust-list", "audit-archive", "outbox" };
 
     /// <summary>
     /// Splits the command (and its own arguments) from the host's settings (<c>--key=value</c>).
@@ -47,7 +58,7 @@ internal static class OperatorCommands
             return (null, args);
         }
 
-        var command = args.TakeWhile(static a => !a.StartsWith("--", StringComparison.Ordinal) || a == "--all").ToArray();
+        var command = args.TakeWhile(static a => !a.StartsWith("--", StringComparison.Ordinal) || a is "--all" or "--yes").ToArray();
         return (command, args[command.Length..]);
     }
 
@@ -245,11 +256,139 @@ internal static class OperatorCommands
 
                     return 0;
                 }
+
+            case "outbox" when command.Length == 3 && string.Equals(command[1], "dead", StringComparison.OrdinalIgnoreCase):
+            case "outbox" when command.Length == 4 && string.Equals(command[1], "retry", StringComparison.OrdinalIgnoreCase) && (command[3] == "--all" || Guid.TryParse(command[3], out _)):
+            case "outbox" when command.Length is 4 or 5 && string.Equals(command[1], "discard", StringComparison.OrdinalIgnoreCase) && Guid.TryParse(command[3], out _) && (command.Length == 4 || command[4] == "--yes"):
+                return await RunOutboxAsync(services, command, output, error, cancellationToken);
         }
 
-        await error.WriteLineAsync("Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE".AsMemory(), cancellationToken);
+        await error.WriteLineAsync(Usage.AsMemory(), cancellationToken);
         return 2;
     }
+
+    /// <summary>
+    /// Runs an <c>outbox</c> command (review R4-Q06): lists, brings back or discards the dead messages of the platform's
+    /// database or of organizations'.
+    /// </summary>
+    /// <param name="services">The services.</param>
+    /// <param name="command">The command: <c>outbox dead|retry|discard TRAIL [ID|--all] [--yes]</c>.</param>
+    /// <param name="output">Where the results go.</param>
+    /// <param name="error">Where the failures go.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The exit code.</returns>
+    private static async Task<int> RunOutboxAsync(IServiceProvider services, string[] command, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        var action = command[1].ToLowerInvariant();
+        if (command[2] == "--all" && action != "dead")
+        {
+            // Bringing back or discarding names one database: what is dead in one is no reason to touch another.
+            await error.WriteLineAsync(Usage.AsMemory(), cancellationToken);
+            return 2;
+        }
+
+        var outbox = services.GetRequiredService<OutboxAdministration>();
+        var platform = string.Equals(command[2], AuditArchives.PlatformTrail, StringComparison.OrdinalIgnoreCase);
+
+        List<Organization> organizations = [];
+        if (!platform)
+        {
+            if (await ChooseOrganizationsAsync(services, command[2], cancellationToken) is not { } chosen)
+            {
+                return await ReportUnknownAsync(error, command[2]);
+            }
+
+            organizations = command[2] == "--all" ? [.. chosen.Where(static o => o.State == OrganizationState.Active)] : chosen;
+        }
+
+        List<(string Trail, Organization? Organization)> trails = [];
+        if (platform || command[2] == "--all")
+        {
+            trails.Add((AuditArchives.PlatformTrail, null));
+        }
+
+        trails.AddRange(organizations.Select(static o => (o.Code, (Organization?)o)));
+        var failed = 0;
+        foreach (var (trail, organization) in trails)
+        {
+            try
+            {
+                switch (action)
+                {
+                    case "dead":
+                        var dead = await outbox.ListDeadAsync(organization, cancellationToken);
+                        if (dead.Count == 0)
+                        {
+                            await output.WriteLineAsync($"{trail}: no dead outbox messages".AsMemory(), cancellationToken);
+                        }
+
+                        foreach (var message in dead)
+                        {
+                            await output.WriteLineAsync(Describe(trail, message).AsMemory(), cancellationToken);
+                        }
+
+                        break;
+
+                    case "retry":
+                        var revived = await outbox.RetryAsync(organization, command[3] == "--all" ? null : Guid.Parse(command[3]), cancellationToken);
+                        if (revived.Count == 0)
+                        {
+                            await error.WriteLineAsync($"{trail}: no dead outbox message {(command[3] == "--all" ? "at all" : command[3])}".AsMemory(), cancellationToken);
+                            failed += command[3] == "--all" ? 0 : 1;
+                        }
+
+                        foreach (var message in revived)
+                        {
+                            await output.WriteLineAsync($"{trail}: {message.Id} {message.Type} is due again (a running server delivers it within a minute)".AsMemory(), cancellationToken);
+                        }
+
+                        break;
+
+                    default:
+                        var id = Guid.Parse(command[3]);
+                        if (command.Length == 4)
+                        {
+                            // Only a dead message is discarded, and only when the operator confirmed it.
+                            var known = (await outbox.ListDeadAsync(organization, cancellationToken)).FirstOrDefault(m => m.Id == id);
+                            var refusal = known is null
+                                ? $"{trail}: no dead outbox message {id}"
+                                : $"{Describe(trail, known)}\nIts reactions will never run. Run the command again with --yes to discard it.";
+                            await error.WriteLineAsync(refusal.AsMemory(), cancellationToken);
+                            failed++;
+                            break;
+                        }
+
+                        if (await outbox.DiscardAsync(organization, id, cancellationToken) is { } gone)
+                        {
+                            await output.WriteLineAsync($"{trail}: {gone.Id} {gone.Type} discarded".AsMemory(), cancellationToken);
+                        }
+                        else
+                        {
+                            await error.WriteLineAsync($"{trail}: no dead outbox message {id}".AsMemory(), cancellationToken);
+                            failed++;
+                        }
+
+                        break;
+                }
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                failed++;
+                await error.WriteLineAsync($"{trail}: FAILED: {exception.Message}".AsMemory(), cancellationToken);
+            }
+        }
+
+        return failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>
+    /// Describes a dead message on one line (never its payload).
+    /// </summary>
+    /// <param name="trail">The database's trail.</param>
+    /// <param name="message">The message.</param>
+    /// <returns>The line.</returns>
+    private static string Describe(string trail, DeadOutboxMessage message)
+        => string.Create(CultureInfo.InvariantCulture, $"{trail}: {message.Id} {message.Type} written {message.OccurredAt:u}, dead {message.DeadAt:u} after {message.Attempts} attempts: {message.Error}");
 
     /// <summary>
     /// Archives one trail and reports it.

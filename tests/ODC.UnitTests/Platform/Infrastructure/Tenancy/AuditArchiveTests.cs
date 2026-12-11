@@ -126,6 +126,44 @@ public sealed class AuditArchiveTests(PostgresDatabase database) : IClassFixture
     }
 
     [Fact]
+    public async Task A_writer_who_does_not_own_the_trail_deletes_nothing_even_with_an_archiving_entry_of_its_own()
+    {
+        // Review R5-Q05: an archiving entry is an ordinary row; a role that may write the trail (here even holding DELETE,
+        // which the organizations' application role never does) inserts one and is still refused: only the owner deletes.
+        var (connectionString, _) = Prepare();
+        await AddAsync(Entry(Cut.AddDays(-10), "users.created"));
+        var writer = $"odc_tests_writer_{Guid.NewGuid():N}";
+        await ExecuteAsync(connectionString, $"CREATE ROLE {writer} NOLOGIN; GRANT SELECT, INSERT, DELETE ON audit_entries TO {writer}; GRANT {writer} TO CURRENT_USER");
+        try
+        {
+            await using var connection = new NpgsqlConnection(connectionString);
+            await connection.OpenAsync(Token);
+            await using var transaction = await connection.BeginTransactionAsync(Token);
+            await using (var become = new NpgsqlCommand($"SET LOCAL ROLE {writer}", connection, transaction))
+            {
+                await become.ExecuteNonQueryAsync(Token);
+            }
+
+            await using (var forge = new NpgsqlCommand($"INSERT INTO audit_entries (id, occurred_at, action, entity_id) VALUES (gen_random_uuid(), now(), '{AuditActions.AuditArchived}', '{Cut:O}')", connection, transaction))
+            {
+                await forge.ExecuteNonQueryAsync(Token);
+            }
+
+            await using var delete = new NpgsqlCommand("DELETE FROM audit_entries WHERE action = 'users.created'", connection, transaction);
+            var refused = await Assert.ThrowsAsync<PostgresException>(() => delete.ExecuteNonQueryAsync(Token));
+            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, refused.SqlState);
+            Assert.Contains("append-only", refused.MessageText, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await ExecuteAsync(connectionString, $"REVOKE ALL ON audit_entries FROM {writer}; DROP ROLE {writer}");
+        }
+
+        await using var master = new MasterDbContext(database.MasterOptions);
+        Assert.Equal(["users.created"], await master.AuditEntries.Select(e => e.Action).ToListAsync(Token));
+    }
+
+    [Fact]
     public async Task Today_is_not_archived_and_a_trail_with_nothing_that_old_leaves_no_file_and_no_entry()
     {
         var (connectionString, archives) = Prepare();
@@ -223,6 +261,63 @@ public sealed class AuditArchiveTests(PostgresDatabase database) : IClassFixture
         var before = await File.ReadAllBytesAsync(archive.File!, Token);
         Assert.False(await AuditArchives.ReEncryptAsync(archive.File!, own, platform, Token));
         Assert.Equal(before, await File.ReadAllBytesAsync(archive.File!, Token));
+    }
+
+    [Fact]
+    public async Task The_trail_of_a_deleted_organization_is_kept_in_one_archive_however_often_the_deletion_is_tried()
+    {
+        // Review R4-V04: a deletion tried again finds its archive with the same entries and writes nothing new.
+        var (connectionString, _) = Prepare();
+        await AddAsync(Entry(Cut.AddDays(-2), "users.created"), Entry(Cut.AddDays(-1), "users.updated"));
+        using var folder = new TemporaryFolder();
+        var key = EncryptedFile.NewKey();
+        var file = Path.Combine(folder.Path, "org-deleted-0123456789abcdef0123456789abcdef.jsonl.odc");
+
+        var first = await AuditArchives.KeepTrailAsync(connectionString, key, file, Token);
+        var bytes = await File.ReadAllBytesAsync(file, Token);
+        var again = await AuditArchives.KeepTrailAsync(connectionString, key, file, Token);
+
+        Assert.False(first.Reused);
+        Assert.True(again.Reused);
+        Assert.Equal(first.Sha256, again.Sha256);
+        Assert.Equal(2, again.Count);
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(file, Token));
+        Assert.Equal([Path.GetFileName(file)], folder.Files());
+
+        // The trail grew meanwhile (the deletion's own entries): the archive is replaced, still one file.
+        await AddAsync(Entry(Cut.AddDays(1), "users.deleted"));
+        var grown = await AuditArchives.KeepTrailAsync(connectionString, key, file, Token);
+
+        Assert.False(grown.Reused);
+        Assert.Equal(3, grown.Count);
+        Assert.NotEqual(first.Sha256, grown.Sha256);
+        Assert.Equal([Path.GetFileName(file)], folder.Files());
+    }
+
+    [Fact]
+    public async Task An_organizations_archive_names_it_and_its_deletion_finds_its_archives_under_any_code_it_had()
+    {
+        // Review R5-V04: the code changes with the root unit's name; the identifier in the name and the key do not.
+        var (connectionString, archives) = Prepare();
+        await AddAsync(Entry(Cut.AddDays(-2), "users.created"));
+        using var folder = new TemporaryFolder();
+        var organization = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var archive = await archives.ArchiveAsync(connectionString, EncryptedFile.NewKey(), "old", organization, folder.Path, Cut, Token);
+
+        Assert.EndsWith($"-{organization:N}.jsonl.odc", archive.File!, StringComparison.Ordinal);
+        Assert.StartsWith("old-before-", Path.GetFileName(archive.File!), StringComparison.Ordinal);
+        Assert.Equal($"{organization:N}", AuditArchives.OwnerOf(Path.GetFileName(archive.File!)));
+
+        // An archive written before the names carried the identifier (under a former code), and one of another organization.
+        var legacy = Path.Combine(folder.Path, "former-before-20260101-20260102-030405.jsonl.odc");
+        var foreign = Path.Combine(folder.Path, $"new-before-20260101-20260102-030405-{other:N}.jsonl.odc");
+        await File.WriteAllBytesAsync(legacy, [1], Token);
+        await File.WriteAllBytesAsync(foreign, [1], Token);
+
+        Assert.Null(AuditArchives.OwnerOf(Path.GetFileName(legacy)));
+        Assert.Equal([legacy, archive.File!], AuditArchives.ArchivesPossiblyOf(folder.Path, organization));
+        Assert.Equal([legacy, foreign], AuditArchives.ArchivesPossiblyOf(folder.Path, other));
     }
 
     /// <summary>

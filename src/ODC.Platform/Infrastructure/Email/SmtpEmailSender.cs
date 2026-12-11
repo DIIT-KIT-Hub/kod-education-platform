@@ -14,7 +14,9 @@ namespace ODC.Platform.Infrastructure.Email;
 /// Sends the due e-mails of the master table <c>email_outbox</c> (written by <see cref="EmailOutbox"/>; woken by it, else every
 /// few seconds)
 /// over SMTP (MailKit), up to <see cref="BatchSize"/> through one connection. A sent message and one the
-/// server refuses for good (a 5xx answer, a malformed address) are deleted; a failed connection or a temporary refusal
+/// server refuses for good for that message or its recipient (<see cref="SmtpRefusals"/>: an unknown mailbox, a policy,
+/// a malformed address) are deleted; a failed connection, a temporary refusal or a refusal caused by the cabinet's own
+/// side (its sign-in, sender address, the protocol: review R4-V03 — then the rest of the batch too, nothing dropped)
 /// tries the message again later (<see cref="OutboxEmail.Failed"/>: a growing pause, at most
 /// <see cref="OutboxEmail.MaxAttempts"/> times). The rows are claimed for a lease in one statement (<c>FOR UPDATE SKIP
 /// LOCKED</c>), so two instances never send one message at once: a batch stops trying further messages
@@ -212,6 +214,25 @@ internal sealed partial class SmtpEmailSender(
     private static partial void LogRefused(ILogger logger, Exception exception);
 
     /// <summary>
+    /// Logs a message refused for good by its recipient's server or a policy (the address is never logged).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="status">The reply code.</param>
+    /// <param name="command">What was refused (the recipient, the message).</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The mail server refused an e-mail for good ({Status}, {Command}); it is dropped")]
+    private static partial void LogRefusedFor(ILogger logger, int status, MailKit.Net.Smtp.SmtpErrorCode command);
+
+    /// <summary>
+    /// Logs a refusal caused by the cabinet's own side (sign-in, sender address, protocol): no message is dropped.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="status">The reply code.</param>
+    /// <param name="command">What was refused.</param>
+    /// <param name="count">The messages kept for a later attempt.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "The mail server refuses the cabinet's e-mails ({Status}, {Command}): check Email:* (the account, the sender address, the security); {Count} e-mail(s) are kept and tried again later")]
+    private static partial void LogRefusedOurs(ILogger logger, int status, MailKit.Net.Smtp.SmtpErrorCode command, int count);
+
+    /// <summary>
     /// Logs a failed round of sending.
     /// </summary>
     /// <param name="logger">The logger.</param>
@@ -327,6 +348,7 @@ internal sealed partial class SmtpEmailSender(
         }
 
         var sent = 0;
+        var stopped = false;
         for (var index = 0; index < messages.Count; index++)
         {
             if (time.GetUtcNow() >= deadline)
@@ -343,14 +365,35 @@ internal sealed partial class SmtpEmailSender(
                 await client.SendAsync(new SendRequest(ToMime(row.Id, message, settings)), cancellationToken);
                 sent++;
             }
-            catch (SmtpCommandException exception) when ((int)exception.StatusCode < 500)
+            catch (SmtpCommandException exception)
             {
-                // A temporary refusal (4xx): later.
-                error = $"{exception.GetType().Name} {(int)exception.StatusCode}";
+                // Review R4-V03: only a refusal of this message or its recipient drops it; one of the cabinet's own side
+                // (its sign-in, sender, the protocol) would refuse every message, so the batch is kept for later.
+                var status = (int)exception.StatusCode;
+                switch (SmtpRefusals.Classify(exception))
+                {
+                    case SmtpRefusal.Permanent:
+                        LogRefusedFor(logger, status, exception.ErrorCode);
+                        break;
+
+                    case SmtpRefusal.Transient:
+                        error = $"{exception.GetType().Name} {status}";
+                        break;
+
+                    default:
+                        LogRefusedOurs(logger, status, exception.ErrorCode, messages.Count - index);
+                        foreach (var (rest, _) in messages.Skip(index))
+                        {
+                            await settle(rest, $"{exception.GetType().Name} {status}");
+                        }
+
+                        stopped = true;
+                        break;
+                }
             }
-            catch (Exception exception) when (exception is SmtpCommandException or ParseException or FormatException)
+            catch (Exception exception) when (exception is ParseException or FormatException)
             {
-                // A wrong address or a permanent refusal (5xx): this message is dropped, the connection is still good.
+                // An address that cannot be written: this message is dropped, the connection is still good.
                 LogRefused(logger, exception);
             }
             catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
@@ -362,6 +405,11 @@ internal sealed partial class SmtpEmailSender(
                     await settle(rest, exception.GetType().Name);
                 }
 
+                break;
+            }
+
+            if (stopped)
+            {
                 break;
             }
 

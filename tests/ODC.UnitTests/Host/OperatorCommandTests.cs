@@ -35,6 +35,11 @@ public sealed class OperatorCommandTests
         Assert.Equal(["--Organizations:BackupRoot=/var/backups", "--Logging:LogLevel:Default=Warning"], settings);
         Assert.Equal(["restore", "FUND", "/var/backups/fund-20261205"], restore!);
         Assert.Empty(none);
+
+        // The confirmation of a discard is the command's own (review R4-Q06), not a setting of the host.
+        var (discard, rest) = OperatorCommands.Parse(["outbox", "discard", "platform", "0193a1b2-0000-7000-8000-000000000001", "--yes", "--Logging:LogLevel:Default=Warning"]);
+        Assert.Equal(["outbox", "discard", "platform", "0193a1b2-0000-7000-8000-000000000001", "--yes"], discard!);
+        Assert.Equal(["--Logging:LogLevel:Default=Warning"], rest);
     }
 
     [Theory]
@@ -51,6 +56,16 @@ public sealed class OperatorCommandTests
     [InlineData("audit-archive", "ORG", "01.06.2026")]
     [InlineData("audit-archive", "show", "ORG")]
     [InlineData("vacuum", "ORG")]
+    [InlineData("outbox")]
+    [InlineData("outbox", "dead")]
+    [InlineData("outbox", "dead", "ORG", "extra")]
+    [InlineData("outbox", "retry", "ORG")]
+    [InlineData("outbox", "retry", "ORG", "not-an-identifier")]
+    [InlineData("outbox", "retry", "--all", "--all")]
+    [InlineData("outbox", "discard", "ORG", "--all", "--yes")]
+    [InlineData("outbox", "discard", "--all", "0193a1b2-0000-7000-8000-000000000001", "--yes")]
+    [InlineData("outbox", "discard", "ORG", "0193a1b2-0000-7000-8000-000000000001", "--force")]
+    [InlineData("outbox", "replay", "ORG", "--all")]
     public async Task Wrong_arguments_print_the_usage_and_exit_with_two(params string[] command)
     {
         await using var services = new ServiceCollection().BuildServiceProvider();

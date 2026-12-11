@@ -155,4 +155,17 @@ public static class AuditActions
     /// the encrypted archive, its number of entries and the SHA-256 of its content.
     /// </summary>
     public const string AuditArchived = "audit.archived";
+
+    /// <summary>
+    /// The operator brought a dead outbox message back (operator command <c>outbox retry</c>): its attempts start again
+    /// and it is due at once. The entity is the message; the details name its event, its failed attempts and when it
+    /// died, never its payload.
+    /// </summary>
+    public const string OutboxRetried = "outbox.retried";
+
+    /// <summary>
+    /// The operator discarded a dead outbox message (operator command <c>outbox discard … --yes</c>): its reactions will
+    /// never run. The entity is the message; the details name its event, its failed attempts and its last error.
+    /// </summary>
+    public const string OutboxDiscarded = "outbox.discarded";
 }

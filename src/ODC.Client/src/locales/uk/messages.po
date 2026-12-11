@@ -4978,6 +4978,11 @@ msgstr "Повторіть новий пароль"
 msgid "Повторіть пароль"
 msgstr "Повторіть пароль"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Повторна доставка події з черги"
+msgstr "Повторна доставка події з черги"
+
 #: src/features/admin/pages/AuditPage.tsx
 msgid "Подій не знайдено"
 msgstr "Подій не знайдено"
@@ -4985,6 +4990,11 @@ msgstr "Подій не знайдено"
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Подій ще немає."
 msgstr "Подій ще немає."
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Подію вилучено з черги"
+msgstr "Подію вилучено з черги"
 
 #: src/features/admin/pages/AuditPage.tsx
 #: src/shared/i18n/display.ts
@@ -6757,6 +6767,10 @@ msgstr "Чатів"
 #: src/features/chats/components/ChatList.tsx
 msgid "Чатів ще немає"
 msgstr "Чатів ще немає"
+
+#: src/shared/i18n/display.ts
+msgid "Черга подій"
+msgstr "Черга подій"
 
 #: src/features/news/pages/ArticlePage.tsx
 #: src/features/news/pages/NewsManagePage.tsx

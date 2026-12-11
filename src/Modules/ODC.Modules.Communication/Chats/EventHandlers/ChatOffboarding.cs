@@ -13,10 +13,13 @@ namespace ODC.Modules.Communication.Chats.EventHandlers;
 /// Lets a person who left the organization go from its group chats, as if they had left each one themselves (the
 /// members see the note; the last member leaving deletes the chat), and from its one-to-one chats: those stay for the
 /// other person as history, while the person who left reads and receives nothing of them, even as a guest let in later
-/// (<see cref="ChatMember.LeftAt"/>), until a member opens the conversation with them again. Only what the person
-/// joined before the departure (<see cref="Member.LeftAt"/>, written in the save that announced it) goes: a departure
-/// delivered late — the outbox trying again, a start announcing it — leaves alone the chats a member let them into
-/// afterwards, as a guest or after they were hired again (review R2-Q04). A second delivery finds nothing left to do.
+/// (<see cref="ChatMember.LeftAt"/>), until a member opens the conversation with them again. A departure delivered late
+/// — the outbox trying again, a start announcing it — must not undo what happened since (review R2-Q04): a person who
+/// holds a position here again by then has come back and loses no chat at all (their chats from before the departure
+/// are theirs again: <see cref="Member.LeftAt"/> is not cleared on a return, so the moment alone could not tell), and
+/// otherwise only the chats they joined up to the departure (<see cref="Member.LeftAt"/>, written in the save that
+/// announced it) go, so the chats a member let them into afterwards as a guest stay. A second delivery finds nothing
+/// left to do.
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="room">The shared chat rules.</param>
@@ -29,6 +32,12 @@ internal sealed class ChatOffboarding(OrganizationDbContext db, ChatService room
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
         var person = domainEvent.UserId;
+
+        // Back already (hired again before this delivery): the departure is over and nothing of it is done any more.
+        if (await db.StaffPositions.AsNoTracking().AnyAsync(p => p.UserId == person, cancellationToken))
+        {
+            return;
+        }
 
         // The moment of the departure; one announced before the moment was recorded (an earlier version) counts as now.
         var departure = await db.Members.AsNoTracking().Where(m => m.Id == person).Select(static m => m.LeftAt).FirstOrDefaultAsync(cancellationToken)

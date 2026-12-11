@@ -154,6 +154,7 @@ public sealed partial class DatabaseInitializer(
         db.Database.SetCommandTimeout(null);
         await ReportPowersAsync(cancellationToken);
         await ReportConnectionBudgetAsync(cancellationToken);
+        ReportBackupRoot();
 
         var roles = await SeedRolesAsync(cancellationToken);
         var types = await SeedUnitTypesAsync(cancellationToken);
@@ -199,6 +200,14 @@ public sealed partial class DatabaseInitializer(
     /// <param name="organizations">The organizations' databases counted.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "The connection pools may need {Needed} connections of the PostgreSQL server, which admits {Available} (max_connections less the reserved ones) for {Organizations} organizations: under load new connections would be refused. Lower Database:MaxPoolSize or Organizations:MaxPoolSize, or raise max_connections (docs/DEPLOYMENT.md)")]
     private static partial void LogConnectionBudget(ILogger logger, int needed, int available, int organizations);
+
+    /// <summary>
+    /// Logs that several servers do not say their backup folder is shared (review R5-V04).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="servers">The servers of the cabinet.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Servers} servers of the cabinet (Organizations:Servers) and Organizations:BackupRootShared is not set: the backups and the operator's audit archives must live on storage every server shares, or deleting an organization leaves the archives another server wrote encrypted with a key that is gone. Mount one shared Organizations:BackupRoot on every server and set Organizations:BackupRootShared=true (docs/DEPLOYMENT.md)")]
+    private static partial void LogBackupRootNotShared(ILogger logger, int servers);
 
     /// <summary>
     /// Logs that the first administrator was created and where it is activated (not the address: logs keep no e-mail
@@ -318,6 +327,18 @@ public sealed partial class DatabaseInitializer(
         if (needed > available)
         {
             LogConnectionBudget(logger, needed, available, organizations);
+        }
+    }
+
+    /// <summary>
+    /// Warns when several servers do not say that their backup folder is shared (review R5-V04): the deletion of an
+    /// organization gives the operator's archives of its trail to the platform only where it runs.
+    /// </summary>
+    private void ReportBackupRoot()
+    {
+        if (organizationOptions.Value.IsBackupRootUnshared())
+        {
+            LogBackupRootNotShared(logger, organizationOptions.Value.Servers);
         }
     }
 

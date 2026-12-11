@@ -1,6 +1,5 @@
 using System;
 using Microsoft.EntityFrameworkCore.Migrations;
-using ODC.Platform.Infrastructure.Tenancy.Databases;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
@@ -11,7 +10,7 @@ namespace ODC.Web.Migrations.Master;
 /// The master database: accounts and their sign-in state, the registry of organizations with memberships and
 /// participations, the shared catalogs, images, requests to the support, the e-mail queue, the outbox, the operator's
 /// approvals of the trust list and the platform's audit trail, append-only by a trigger
-/// (<see cref="AuditArchives.AppendOnlySql"/>).
+/// (<c>audit_entries_append_only</c>).
 /// </summary>
 public partial class _20261210140149_InitialCreate : Migration
 {
@@ -838,8 +837,31 @@ public partial class _20261210140149_InitialCreate : Migration
             column: "tax_number");
 
         // The audit trail is only added to: no update, no truncation, and a deletion only of the rows older than an
-        // archiving entry the same transaction wrote (the operator's audit-archive).
-        migrationBuilder.Sql(AuditArchives.AppendOnlySql);
+        // archiving entry the same transaction wrote (the operator's audit-archive). The SQL is written out as it was when
+        // this migration was made (review R4-Q07): a migration never reads the application's code, whose constant
+        // (AuditArchives.AppendOnlySql) later migrations change.
+        migrationBuilder.Sql(
+            """
+            CREATE OR REPLACE FUNCTION audit_entries_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                IF TG_OP = 'DELETE' AND EXISTS (
+                    SELECT 1 FROM audit_entries archived
+                    WHERE archived.action = 'audit.archived'
+                      AND archived.xmin = pg_current_xact_id()::xid
+                      -- CASE keeps the cast to the archiving entries whatever plan the server picks.
+                      AND OLD.occurred_at < CASE WHEN archived.action = 'audit.archived' THEN archived.entity_id::timestamptz END) THEN
+                    RETURN OLD;
+                END IF;
+                RAISE EXCEPTION 'audit_entries is append-only' USING ERRCODE = 'insufficient_privilege';
+            END
+            $$;
+            DROP TRIGGER IF EXISTS audit_entries_append_only ON audit_entries;
+            DROP TRIGGER IF EXISTS audit_entries_no_truncate ON audit_entries;
+            CREATE TRIGGER audit_entries_append_only BEFORE UPDATE OR DELETE ON audit_entries
+                FOR EACH ROW EXECUTE FUNCTION audit_entries_append_only();
+            CREATE TRIGGER audit_entries_no_truncate BEFORE TRUNCATE ON audit_entries
+                FOR EACH STATEMENT EXECUTE FUNCTION audit_entries_append_only();
+            """);
     }
 
     /// <inheritdoc />

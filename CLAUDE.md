@@ -93,7 +93,8 @@ another account than the process's, unless `ODC_ALLOW_OTHER_ACCOUNT=true`: `Host
 `docs/ORGANIZATION-DATABASES.md`):
 `dotnet run --project src/ODC.Web -c Lead -- migrate` | `backup CODE|--all` | `restore CODE FOLDER` |
 `rotate-passwords CODE|--all` | `trust-list [approve TAG]` | `audit-archive CODE|platform|--all YYYY-MM-DD` |
-`audit-archive show CODE|platform FILE` (`Hosting/OperatorCommands`).
+`audit-archive show CODE|platform FILE` | `outbox dead CODE|platform|--all` | `outbox retry CODE|platform ID|--all` |
+`outbox discard CODE|platform ID --yes` (`Hosting/OperatorCommands`).
 
 **CI** (`.github/workflows/ci.yml`, on pushes to `develop` and `KOD/full-refactoring`, pull requests and by hand; a newer
 run of the same ref cancels the older one): the server job builds in
@@ -181,7 +182,12 @@ tests/ODC.IntegrationTests  The real host over HTTP (WebApplicationFactory) on a
   writes carries the scope's `OutboxLedger.Batch` (`outbox_messages.batch`) and a first one `goes_first`; a delivery
   (the request's or the dispatcher's) runs the first messages first and puts the others of their batch off, with no
   attempt counted (`OutboxMessage.Postpone`), while one of the same database is neither processed nor dead, to the
-  moment it is tried again — a dead admission keeps nothing waiting. `inbox_messages` remembers which handler had which message, so a retry runs only
+  moment it is tried again — a dead admission keeps nothing waiting. A visit of the dispatcher takes a page of 100 due
+  messages and adds the due first messages of the page's batches even when they are not on it (review R4-V01: a batch
+  whose admission was written after a whole page of its other messages would otherwise be postponed for ever). A dead
+  message waits for the operator (`OutboxAdministration`, command `outbox`: `dead` lists them without the payload,
+  `retry` makes one or all due again with their attempts forgotten, `discard --yes` removes one; both audited as
+  `outbox.retried` / `outbox.discarded` in that database's trail, review R4-Q06). `inbox_messages` remembers which handler had which message, so a retry runs only
   the others. Their handlers get only what the event carries (no current user), are audited as the system naming the
   event (`PendingAudit.BeginReaction`) and must bear a second delivery: one that writes into another database keys
   what it writes by the message (`DeliveredMessage.Id`, scoped; notifications keep it as `OriginId`, unique with the
@@ -239,8 +245,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   filter leaves them out of every chat query: they read and receive nothing of them, even as a guest let in later); the
   other person keeps such a chat as history (`ChatMemberDto.HasLeft`, no new messages) until a member opens the
   conversation again, which admits the person like a new chat would (`ChatMember.Return`: they join it anew then).
-  Only what they joined up to the departure goes (`ChatMember.JoinedAt` ≤ `Member.LeftAt`): a departure delivered late
-  leaves alone the chats a member let them into since (review R2-Q04). Their documents stay. A profile copy without a
+  A departure delivered late (the outbox trying again, a start announcing it) undoes nothing that happened since
+  (review R2-Q04): a person who holds a position there again by then has come back and loses no chat at all
+  (`Member.LeftAt` is not cleared on a return), and otherwise only what they joined up to the departure goes
+  (`ChatMember.JoinedAt` ≤ `Member.LeftAt`), so the chats a member let them into since as a guest stay. Their documents stay. A profile copy without a
   position is no member for the pickers and the signers' check: such a person is found and admitted only as anyone of
   another organization. The departure is recorded (`Member.LeftAt`, written with the `LeftOrganization` event in one
   save of the organization's database) and the admissions of that organization end in the same save of the master's
@@ -328,8 +336,19 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   archives of its trail are encrypted again with the platform's key under the same names (`AdoptArchivesOfAsync`:
   read back first; `show` falls back to the platform's key, also under the former code). The request that deletes it
   works under a lock of that organization (`FinishDeletionAsync`); one cut off (a client or a proxy that gave up) or
-  failed is finished by `OrganizationCreationService.FinishDeletionsAsync` within 30 s, and the client asks again
-  while one is `Deleting`. The operator's archive deletes the archived rows in batches of 5 000 (`DeleteBatchSize`),
+  failed is finished by `OrganizationCreationService.FinishDeletionsAsync` within 30 s — one that keeps failing after
+  pauses that double from 30 s up to an hour, per organization in the server's memory (review R4-V04) —, and the client
+  asks again while one is `Deleting`. The export has one name per organization (`<code>-deleted-<id>.jsonl.odc`): a
+  deletion tried again reuses an archive of the same content (`AuditArchive.Reused`, no second
+  `organizations.trail-exported`) or replaces it. The operator's archives carry the organization's identifier in their
+  names (`<code>-before-<day>-<moment>-<id>.jsonl.odc`), so the deletion gives every one of them to the platform
+  whatever code the organization had (older names without one are tried with its key, which opens only its own; review
+  R5-V04); the operator's `audit-archive` and the deletion take the same advisory lock of the trail
+  (`MasterLocks.ArchivesOf`, `AuditArchives.LockTrailAsync`), and an archive waits for, then refuses, an organization
+  being deleted. `Organizations:BackupRoot` must be storage every server shares; the start warns when
+  `Organizations:Servers` is above 1 and `Organizations:BackupRootShared` is not set. A failed creation removes the
+  organization only while the database still says `Creating` (`RemoveFailedCreationAsync`, re-read under the
+  creation's lock, which `CreateNowAsync` takes too; review R5-Q06). The operator's archive deletes the archived rows in batches of 5 000 (`DeleteBatchSize`),
   each with the long command limit; a rotation of the
   passwords has two phases (`PendingOwnerPassword`/`PendingAppPassword` stored, the roles changed, then made current;
   the start settles an interrupted one by trying which passwords sign in: `SettlePasswordChangeAsync`).
@@ -343,8 +362,11 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   Development a start warns when the master's own account holds `SUPERUSER`, `CREATEDB`, `CREATEROLE` or `BYPASSRLS`
   (`DatabaseInitializer.ReportPowersAsync`); every audit trail (the master's and each organization's) is append-only
   by a trigger (`audit_entries_append_only`, `AuditArchives.AppendOnlySql`: no update or truncation, and a deletion
-  only of entries older than the moment of an `audit.archived` entry of the same transaction — the operator's
-  `audit-archive`, which first writes an encrypted, read-back export to `BackupRoot/audit`). Passwords (256 bits) live in the
+  only by a member of the table owner's role — an organization's `_owner`, in the master its own account; review
+  R5-Q05: an archiving entry is a row any writer of the trail may insert — of entries older than the moment of an
+  `audit.archived` entry of the same transaction — the operator's `audit-archive`, which first writes an encrypted,
+  read-back export to `BackupRoot/audit`). Migrations write their SQL out and never read the application's code
+  (review R4-Q07, `MigrationSourceTests`): a change of `AppendOnlySql` is a migration of both databases with its text. Passwords (256 bits) live in the
   registry encrypted with Data Protection, a purpose per organization (`OrganizationSecrets`);
   `OrganizationDatabases.ConnectionStringOf` builds the app role's connection once per organization and password (a
   pool of `Organizations:MaxPoolSize`, 10, per server; the app role's `CONNECTION LIMIT` is the pools of
@@ -674,10 +696,15 @@ e-mail is configured.
   that caused it; `SendAsync` saves it at once, before the request answers → the master table `email_outbox`
   (`OutboxEmail`, the message encrypted with Data Protection) → `SmtpEmailSender` background service, woken by
   `EmailQueue` after a save and else every 15 s (memory holds no message), MailKit: due rows claimed for a lease with
-  `FOR UPDATE SKIP LOCKED`, a failure tried again after a growing pause up to 10 times, a permanent refusal dropped,
-  so a restart or a mail server that is down loses nothing; the outcome of each message is saved as soon as the server
+  `FOR UPDATE SKIP LOCKED`, a failure tried again after a growing pause up to 10 times, so a restart or a mail server that is down loses nothing; the outcome of each message is saved as soon as the server
   answered it, a batch stops 5 minutes before its 15-minute lease runs out and what a stop or the lease left untried is
-  due again at once (`OutboxEmail.Release`, review R4-Q03). Duplicates that remain possible are made harmless (review
+  due again at once (`OutboxEmail.Release`, review R4-Q03). An SMTP refusal is classified by its reply and enhanced
+  status code (`SmtpRefusals`, RFC 5321/3463; review R4-V03): only a refusal of that one message — its recipient's
+  mailbox or address (550, 551, 553, 5.1.x, 5.2.x but a full mailbox), its content or the recipient's policy (5.6.x,
+  5.7.x, 5.3.4) — drops it (each message has one recipient); a full mailbox, the mail system or network (5.3.x, 5.4.x)
+  and every 4xx are tried again after the growing pause; a refusal of the cabinet's own side — authentication
+  (530/534/535/538, 5.7.8–5.7.12), the sender (5.1.7/5.1.8, MAIL FROM refused), the protocol (5.5.x, 500–504) — is
+  logged as an error and keeps every message of the batch for a later attempt. Duplicates that remain possible are made harmless (review
   R4-Q04): every attempt of a row carries the row's identifier as its `Message-ID` (a message the server took whose
   answer or save was lost goes again as the same e-mail), and the e-mails of a reaction to an integration event get
   identifiers derived from its outbox message (`EmailOutbox.KeyOf`: a second delivery queues nothing still waiting).
