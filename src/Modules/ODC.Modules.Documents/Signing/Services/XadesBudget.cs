@@ -4,27 +4,20 @@ namespace ODC.Modules.Documents.Signing.Services;
 
 /// <summary>
 /// What one check of an XML signature may still spend (<see cref="XadesLimits"/>): the characters of a file, the nodes
-/// it reads, the bytes it canonicalizes and the deadline of its current stage. Every loop of the reading calls
-/// <see cref="Step"/>, so the deadline holds whatever the input; a limit passed throws <see cref="XadesLimitException"/>.
+/// it reads, the bytes its transforms and digests process and the deadline of its current stage. Every loop of the
+/// reading calls <see cref="Step"/> and every transform, decoding or digest counts its bytes with
+/// <see cref="Processed"/>; both look at the clock each time (review R3-V02: a look every few hundred steps let a
+/// signature of a few hundred references to one huge object work far past its deadline), so the deadline holds whatever
+/// the shape of the input. A limit passed throws <see cref="XadesLimitException"/>.
 /// </summary>
 /// <param name="limits">The limits.</param>
 /// <param name="signedBytes">The bytes of the signed files (an enveloping signature may hold them).</param>
 internal sealed class XadesBudget(XadesLimits limits, long signedBytes)
 {
     /// <summary>
-    /// How many steps pass between two looks at the clock.
-    /// </summary>
-    private const int StepsPerClockCheck = 256;
-
-    /// <summary>
     /// The moment the current stage must end, in <see cref="Stopwatch"/> ticks (none before the first stage begins).
     /// </summary>
     private long _deadline = long.MaxValue;
-
-    /// <summary>
-    /// The steps taken.
-    /// </summary>
-    private long _steps;
 
     /// <summary>
     /// The nodes read.
@@ -32,9 +25,9 @@ internal sealed class XadesBudget(XadesLimits limits, long signedBytes)
     private long _nodes;
 
     /// <summary>
-    /// The bytes canonicalized.
+    /// The bytes the transforms and digests processed.
     /// </summary>
-    private long _canonical;
+    private long _processed;
 
     /// <summary>
     /// Gets the limits.
@@ -45,6 +38,11 @@ internal sealed class XadesBudget(XadesLimits limits, long signedBytes)
     /// Gets how many characters one XML file of the check may have.
     /// </summary>
     public long MaxCharacters => limits.MaxCharacters(signedBytes);
+
+    /// <summary>
+    /// Gets how many bytes the transforms and digests of the check may process.
+    /// </summary>
+    public long MaxProcessed => limits.MaxProcessed(signedBytes);
 
     /// <summary>
     /// Refuses more items of a kind than the limit allows.
@@ -65,17 +63,15 @@ internal sealed class XadesBudget(XadesLimits limits, long signedBytes)
     /// <see cref="XadesInspection"/>).
     /// </summary>
     public void Begin()
-    {
-        _deadline = Stopwatch.GetTimestamp() + (long)(limits.Deadline.TotalSeconds * Stopwatch.Frequency);
-        _steps = 0;
-    }
+        => _deadline = Stopwatch.GetTimestamp() + (long)(limits.Deadline.TotalSeconds * Stopwatch.Frequency);
 
     /// <summary>
-    /// Counts a step of work and refuses the check once the deadline of its stage has passed.
+    /// Counts a step of work and refuses the check once the deadline of its stage has passed (the clock is read every
+    /// time: it costs a few nanoseconds, far less than any step).
     /// </summary>
     public void Step()
     {
-        if (++_steps % StepsPerClockCheck == 0 && Stopwatch.GetTimestamp() > _deadline)
+        if (Stopwatch.GetTimestamp() > _deadline)
         {
             throw new XadesLimitException("The check took longer than its deadline.");
         }
@@ -95,20 +91,18 @@ internal sealed class XadesBudget(XadesLimits limits, long signedBytes)
     }
 
     /// <summary>
-    /// Counts canonicalized bytes and looks at the clock (a canonicalization is a long step).
+    /// Counts bytes a transform or a digest processes — before the work when its size is known (a base64 text, the data
+    /// hashed), as it goes otherwise (a canonical form, chunk by chunk) — and looks at the clock.
     /// </summary>
     /// <param name="bytes">The bytes.</param>
-    public void Canonicalized(long bytes)
+    public void Processed(long bytes)
     {
-        _canonical += bytes;
-        if (_canonical > limits.MaxCanonicalBytes)
+        _processed += Math.Max(0, bytes);
+        if (_processed > MaxProcessed)
         {
-            throw new XadesLimitException("Too many canonicalized bytes.");
+            throw new XadesLimitException("The transforms and digests processed too many bytes.");
         }
 
-        if (Stopwatch.GetTimestamp() > _deadline)
-        {
-            throw new XadesLimitException("The check took longer than its deadline.");
-        }
+        Step();
     }
 }

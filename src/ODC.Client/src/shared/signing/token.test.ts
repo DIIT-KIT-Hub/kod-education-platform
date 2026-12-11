@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { server } from "@/test/server";
@@ -565,13 +566,35 @@ describe("TokenSigningClient on the page", () => {
         await expect(new TokenSigningClient(() => Promise.resolve()).start()).rejects.toThrow("Не вдалося завантажити бібліотеку підпису.");
     });
 
+    /**
+     * Answers the trust list as the server does: each file tagged with the SHA-256 of its content.
+     * @param certificatesTag The tag of the CA certificates (their own digest unless a test gives another).
+     */
+    function serveTrustList(certificatesTag?: string): void {
+        const providers = new TextEncoder().encode(JSON.stringify([{ issuerCNs: ["ЦСК"] }]));
+        const certificates = new Uint8Array([7]);
+        /**
+         * The entity tag the server gives bytes.
+         * @param bytes The bytes.
+         * @returns The tag.
+         */
+        const tag = (bytes: Uint8Array) => `"${createHash("sha256").update(bytes).digest("hex")}"`;
+        server.use(
+            http.get(
+                "*/api/v1/eusign/providers",
+                () => new HttpResponse(providers, { headers: { ETag: tag(providers), "Content-Type": "application/json" } }),
+            ),
+            http.get(
+                "*/api/v1/eusign/certificates",
+                () => new HttpResponse(certificates, { headers: { ETag: certificatesTag ?? tag(certificates) } }),
+            ),
+        );
+    }
+
     it("reads the extension's marker, runs the pinned library and starts it with the server's trust list", async () => {
         vi.restoreAllMocks();
         const scripts = runScripts("load");
-        server.use(
-            http.get("*/api/v1/eusign/providers", () => HttpResponse.json([{ issuerCNs: ["ЦСК"] }])),
-            http.get("*/api/v1/eusign/certificates", () => new HttpResponse(new Uint8Array([7]))),
-        );
+        serveTrustList();
 
         await new TokenSigningClient(() => Promise.resolve()).start();
 
@@ -580,6 +603,17 @@ describe("TokenSigningClient on the page", () => {
         expect(callsOf("Initialize")).toEqual([
             [expect.objectContaining({ CAs: [{ issuerCNs: ["ЦСК"] }], CACertificates: new Uint8Array([7]) })],
         ]);
+    });
+
+    it("never starts the library with a trust list other than the one the server approved (review R6-V02)", async () => {
+        vi.restoreAllMocks();
+        runScripts("load");
+        serveTrustList(`"${"0".repeat(64)}"`);
+
+        await expect(new TokenSigningClient(() => Promise.resolve()).start()).rejects.toThrow(
+            "Файл списку довіри CACertificates.p7b не збігається з тим, що схвалив сервер.",
+        );
+        expect(callsOf("Initialize")).toEqual([]);
     });
 
     it("drops a reply of the extension that another window posted", () => {

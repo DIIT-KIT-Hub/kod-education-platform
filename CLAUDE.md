@@ -954,14 +954,18 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   files), audit `signing.trust-list-approved` (in the same save as the approvals), readiness degraded; removals need no
   approval; the download uses no system proxy and public addresses only); the
   national algorithms (ДСТУ 4145, ГОСТ 34.311, ДСТУ 7564) by the IIT native library on the server
-  (`IitSignatureVerifier`, `Signing:Iit:*`; `EU_SIGN_INFO` is read through the packed `IitSignInfo`, whose layout
+  (`IitSignatureVerifier`, `Signing:Iit:*`; it runs offline and goes online only for a revocation check whose servers
+  are plain host names resolving to public addresses only, review R3-V04, `Native/iit/README.md`; `EU_SIGN_INFO` is read through the packed `IitSignInfo`, whose layout
   `IitSignInfoLayoutTests` pins). **The IIT library is pinned by SHA-256** (`src/ODC.Web/Native/iit/manifest.json`, a text
   file git diffs, embedded as `IitManifest`; groups `browser`, `linux-x64`, `windows-x64`; the `*.ini` settings and `*.cap` caches the native library writes (the caches removed before every load)
   are left out; no settings file is shipped but an empty `ospus.ini`: the server names its own per process under
   `Signing:Iit:StorePath`; on Linux `LD_LIBRARY_PATH` names the modules' folder; `tools/SampleSigner` checks the same manifest): the server loads no native module that differs from it, `SigningLibraryIntegrity` makes readiness
   degraded for changed browser files, and the client builds the browser group's hashes in (`__EUSIGN_LIBRARY__`):
   the worker fetches every script, checks it and runs it only from a `blob:` URL of the checked bytes, under the
-  workers' own CSP (`/assets/workers/`: `script-src blob:`, `connect-src 'self'`). A new release: replace the files,
+  workers' own CSP (`/assets/workers/`: `script-src blob:`, `connect-src 'self'`); the worker and the token page hand
+  the library only a trust list whose SHA-256 is the entity tag the server sent with it (`shared/signing/trustList.ts`,
+  review R6-V02). Where the browser files come from is recorded in `Native/iit/provenance.json` and checked by
+  `node tools/IitProvenance/verify.mjs` (review R7-V06). A new release: replace the files,
   run `IitManifestTests` with `ODC_UPDATE_IIT_MANIFEST=1`, review the diff (`src/ODC.Web/Native/iit/README.md`).
   **XAdES** (`XadesSignature`: a standalone file — detached over the files beside it, or holding them in objects — and
   the signatures file of ASiC-S/E, where a XAdES signature of an appended container is the one no earlier version
@@ -971,8 +975,12 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   XML (the XAdES file, an ASiC container's signatures file and manifest, an enveloped signature's document) is read
   within limits (review R3-Q03, `XadesLimits`/`XadesBudget`, like the PDF's): no DTD, entities or resolver, at most
   32 Mi characters beyond the signed files as base64, two million nodes per check, depth 64, 256 references, objects
-  and certificates per signature, 256 MB canonicalized, 10 s per stage — beyond them 400 `signature_unreadable` ("too
-  complex") —; `XadesInspection` (singleton) runs at most half the processors' XML checks at once and answers 503
+  and certificates per signature, 256 MB plus eight times the signed files processed — every byte base64 decoded,
+  canonicalized, hashed or compared counts (`XadesBudget.Processed`), and the clock is read at every step (review
+  R3-V02) —, 10 s per stage — beyond them 400 `signature_unreadable` ("too complex") —; two references to one element
+  are refused, a reference of the signed properties' type to anything else fails at once, an object is decoded once;
+  the earlier signatures of an appended ASiC are compared by the SHA-256 of their markup as the file writes it
+  (`XadesDocument.SignatureMarkups`, decoded strictly; review R3-V03); `XadesInspection` (singleton) runs at most half the processors' XML checks at once and answers 503
   `signature_busy` after 10 s in the queue (the IIT library is asked between the stages, outside that gate); SHA-2 with
   ECDSA/RSA is verified by .NET (canonical `SignedInfo`, every digest, a signature time-stamp over the canonical
   `SignatureValue`), ДСТУ 4145 by the IIT library (`EUXAdESVerifyData`, `INationalSignatures.VerifyXml`), another

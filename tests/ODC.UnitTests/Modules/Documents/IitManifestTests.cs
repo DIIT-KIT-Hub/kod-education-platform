@@ -56,6 +56,31 @@ public sealed class IitManifestTests : IDisposable
     }
 
     [Fact]
+    public void Every_script_given_to_browsers_has_a_recorded_source()
+    {
+        // Review R7-V06: provenance.json names the source of every script of the browser group (tools/IitProvenance
+        // rebuilds them from there), and the wrapper it pins around the EndUser module is the shipped file's.
+        var web = Path.Combine(ServerAssemblies.RepositoryRoot(), "src", "ODC.Web");
+        using var provenance = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(web, "Native", "iit", "provenance.json")));
+        var sources = provenance.RootElement.GetProperty("sources").EnumerateArray().ToList();
+        var recorded = sources
+            .SelectMany(static s => s.TryGetProperty("sections", out var sections) ? sections.GetProperty("files").EnumerateArray().Select(static f => f.GetString()!) : [])
+            .Concat(sources.Where(static s => s.TryGetProperty("module", out _)).Select(static s => s.GetProperty("module").GetProperty("file").GetString()!))
+            .ToList();
+        var data = provenance.RootElement.GetProperty("data").GetProperty("files").EnumerateObject().Select(static p => p.Name);
+        var manifest = IitManifest.Parse(File.ReadAllBytes(Path.Combine(web, "Native", "iit", "manifest.json")));
+
+        Assert.Equal(manifest.FilesOf(IitManifest.Browser).Keys.Order(StringComparer.Ordinal), recorded.Concat(data).Order(StringComparer.Ordinal));
+        Assert.All(sources, static s => Assert.Matches("^https://[^/]+/.+$", s.GetProperty("url").GetString()!));
+        Assert.All(sources, static s => Assert.Matches("^[0-9a-f]{64}$", s.GetProperty("sha256").GetString()!));
+
+        var module = sources.Single(static s => s.TryGetProperty("module", out _)).GetProperty("module");
+        var shipped = File.ReadAllText(Path.Combine(web, "wwwroot", "lib", "eusign", module.GetProperty("file").GetString()!.Replace('/', Path.DirectorySeparatorChar)));
+        Assert.StartsWith(module.GetProperty("wrapper").GetProperty("before").GetString()!, shipped, StringComparison.Ordinal);
+        Assert.EndsWith(module.GetProperty("wrapper").GetProperty("after").GetString()!, shipped, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_assembly_carries_the_manifest_of_the_repository()
     {
         var file = IitManifest.Parse(File.ReadAllBytes(Path.Combine(ServerAssemblies.RepositoryRoot(), "src", "ODC.Web", "Native", "iit", "manifest.json")));

@@ -44,6 +44,48 @@ hash above, rewrite the manifest (`ODC_UPDATE_IIT_MANIFEST=1 dotnet test tests/O
 `tools/SampleSigner` embed it), review the diff of `manifest.json` (git shows it as text: `.gitattributes`) and sign a test document with a real key: its card must say «Перевірено
 сервером». A new browser library is the same: replace `wwwroot/lib/eusign`, rewrite the manifest, rebuild the client.
 
+## Provenance of the browser files
+
+IIT publishes no JavaScript distribution (its site has the installers of «ІІТ Користувач ЦСК» and the C# archive
+above; integrators get EUSignCP-JS on request from supp@iit.org.ua). The browser files the cabinet ships are taken
+unchanged from the public ID.GOV.UA sign widget v20260209, recorded on 2026-12-11 in `provenance.json` (review R7-V06):
+
+| Source | Size | SHA-256 | Gives |
+| --- | --- | --- | --- |
+| `https://id.gov.ua/sign-widget/v20260209/js/euscp.worker.ex.js` (Last-Modified 2026-08-31 09:41 GMT) | 16 735 569 | `03f983d9d5c6b20fde103c45b5a5d6be21fcda0aed6eaa3d091e9354183d1231` | `euscpt.js`, `euscpm.js`, `euscp.ex.js` (EUSignCP-JS): each part of the worker from the comment `//./src/ExtLibrary/euscp/<name>` to the next one, the line break after the comment dropped, CR LF as LF |
+| `https://id.gov.ua/sign-widget/v20260209/assets/index.php-D6piJpZW.js` (Last-Modified 2026-08-31 11:09 GMT) | 728 677 | `dd14136af0cdb9245d9b65493bed47818521eb666de0c18e84da60b6693d2401` | `web/euscp.enduser.js`: the bundled EndUser module (classVersion 1.3.108) inside the wrapper `provenance.json` pins (the comment and the UMD lines) |
+
+The trust list's fallback (`data/CAs.json`, `data/CACertificates.p7b`) is IIT's
+(`https://iit.com.ua/download/productfiles/…`; the same bytes on 2026-12-11); the server replaces it with the list it
+downloads and its operator approves. `node tools/IitProvenance/verify.mjs` downloads both sources (nothing is written;
+`--save DIR` keeps them in a new folder, `--from DIR` reads them from one), checks their size and SHA-256, rebuilds the
+four scripts and compares each with `manifest.json` and the shipped file; `--data` also compares the trust list's
+fallback with IIT's copy (information only). It exits 0 when every file matches, 1 on a difference, 2 when a source
+cannot be read. It checked out on 2026-12-11. A new release of the browser library: record its sources in
+`provenance.json` (or the copy IIT gives integrators, with its archive's name and SHA-256), rewrite the manifest and run
+the tool.
+
+Every file the browser runs is pinned (review R6-Q03/Q05): the worker loads exactly the three scripts of the group
+(`euscp.ex.js` is asm.js: no `.wasm` or `.mem` file beside it) and runs them from `blob:` addresses of the checked
+bytes; the page loads `web/euscp.enduser.js` with its SHA-256 as the `integrity`. Neither library is given an address
+to load anything from: both get the trust list as data, from `/api/v1/eusign/providers` and `/certificates`, and the
+browser checks each file against the SHA-256 the server sends as its entity tag before it hands it over
+(`shared/signing/trustList.ts`, review R6-V02). The `data/` files of the group are the server's fallback, checked by the
+server (`SigningLibraryIntegrity`), never fetched by a browser.
+
+## The server's library and the network
+
+The server's library runs **offline** (review R3-V04): `Start` turns off OCSP and every download, and a signature is
+verified with the certificates of its own store (the trust list's CA certificates) only. The library would connect by
+itself to whichever address it is given or finds in a certificate, outside the relay's checks, so it goes online only
+for a revocation check (`Signing:CheckRevocation`), one call under the gate, and only when every server that call may
+ask — the issuer's OCSP access point of the trust list and the OCSP addresses in the certificate's
+`authorityInfoAccess` — is a plain host name with a dot (`IitSignatureVerifier.AccessPoint`: letters, digits, dots and
+dashes, a path of plain characters, a port number apart; no scheme, credentials, port in the address, query or space;
+entries of `CAs.json` that are not are left out and logged) whose every address, resolved within
+`Signing:ProxyTimeoutSeconds`, is public (`PublicAddresses`). Otherwise the status counts as unknown (400
+`certificate_status_unknown`). Right after the call it is offline again; a failure to switch drops the library.
+
 ## The ДСТУ sample
 
 `DstuSampleTests` verifies a real ДСТУ 4145 signature the whole way the server does (the CMS, the certificate with its

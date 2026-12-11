@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using ODC.Modules.Documents.Documents.Domain;
@@ -324,18 +326,121 @@ public sealed class XadesSignatureTests : IDisposable
         AssertTooComplex(Verifier().Verify(Evidence(container, SignatureFormat.AsicS)));
 
         // More characters than the signed files and the overhead allow, more nodes than a check reads, a check that
-        // outlives its deadline.
+        // outlives its deadline, more bytes canonicalized, decoded and hashed than a check may process (review R3-V02).
         XadesLimits[] limits =
         [
             XadesLimits.Default with { MaxOverheadCharacters = 1024 },
             XadesLimits.Default with { MaxNodes = 500 },
             XadesLimits.Default with { Deadline = TimeSpan.Zero },
+            XadesLimits.Default with { MaxProcessedBytes = 1024, ProcessedPerSignedByte = 0 },
         ];
         foreach (var limit in limits)
         {
             using var inspection = new XadesInspection(limit);
             AssertTooComplex(new DocumentSignatureVerifier(_authority.Trust, new NoNationalLibrary(), _pdf, inspection).Verify(Evidence(XadesFixture.File(padded))));
         }
+    }
+
+    [Fact]
+    public void References_repeating_one_huge_object_are_refused_before_it_is_processed()
+    {
+        // Review R3-V02: two hundred references of the signed properties' type to one object of eight million characters
+        // with the base64 transform had the object decoded and hashed for every one of them, the clock read too seldom
+        // to stop it. A reference repeating another is refused at once.
+        var signature = XadesFixture.Signature(_signer, [("наказ.txt", Document)]);
+        var huge = $"<ds:Object Id=\"huge\">{new string('A', 8 * 1024 * 1024)}</ds:Object></ds:Signature>";
+        var typed = HugeReference("Type=\"http://uri.etsi.org/01903#SignedProperties\" ");
+        var repeated = signature
+            .Replace("</ds:SignedInfo>", string.Concat(Enumerable.Repeat(typed, 200)) + "</ds:SignedInfo>", StringComparison.Ordinal)
+            .Replace("</ds:Signature>", huge, StringComparison.Ordinal);
+
+        var watch = Stopwatch.StartNew();
+        AssertTooComplex(Verifier().Verify(Evidence(XadesFixture.File(repeated))));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"The check took {watch.Elapsed}.");
+
+        // One reference of the signed properties' type that points at anything else fails the signature before the object
+        // is decoded.
+        var once = signature
+            .Replace("</ds:SignedInfo>", typed + "</ds:SignedInfo>", StringComparison.Ordinal)
+            .Replace("</ds:Signature>", huge, StringComparison.Ordinal);
+        Assert.Equal("signature_invalid", Code(Verifier().Verify(Evidence(XadesFixture.File(once)))));
+
+        // An object a reference binds as a file is decoded within the bytes the check may process: past them the check
+        // stops (with the server's limits it is decoded once and is simply no file of the signature).
+        var bound = signature
+            .Replace("</ds:SignedInfo>", HugeReference(string.Empty) + "</ds:SignedInfo>", StringComparison.Ordinal)
+            .Replace("</ds:Signature>", huge, StringComparison.Ordinal);
+        Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Evidence(XadesFixture.File(bound)))));
+        using var small = new XadesInspection(XadesLimits.Default with { MaxProcessedBytes = 1024 * 1024 });
+        AssertTooComplex(new DocumentSignatureVerifier(_authority.Trust, new NoNationalLibrary(), _pdf, small).Verify(Evidence(XadesFixture.File(bound))));
+    }
+
+    [Fact]
+    public void An_earlier_xades_signature_of_an_appended_container_is_compared_as_the_file_writes_it()
+    {
+        // Review R3-V03: the earlier signatures are compared by their markup in the files (character for character, so
+        // byte for byte), not by a re-serialization of each that would read a changed one as the same.
+        using var first = _authority.Issue(TestAuthority.Person("Франко", "Іван Якович", "2345678909"), Now.AddYears(-1), Now.AddYears(1));
+        var earlier = XadesFixture.Signature(first, [("наказ.txt", Document)], new XadesOptions { Id = "S1" })
+            .Replace("</ds:SignedInfo>", "</ds:SignedInfo>\r\n", StringComparison.Ordinal)
+            .Replace("</ds:KeyInfo>", "</ds:KeyInfo>\n", StringComparison.Ordinal);
+        var mine = XadesFixture.Signature(_signer, [("наказ.txt", Document)], new XadesOptions { Id = "S2" });
+        (string, byte[])[] data = [("mimetype", Encoding.ASCII.GetBytes("application/vnd.etsi.asic-e+zip")), ("наказ.txt", Document)];
+        var previous = Asic([.. data, ("META-INF/signatures001.xml", XadesFixture.SignaturesFile(earlier))]);
+
+        // The same earlier signature on other lines of a file written otherwise around it (line breaks of every kind, a
+        // byte order mark): it is kept whole.
+        var relaid = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(
+            $"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n<asic:XAdESSignatures xmlns:asic=\"http://uri.etsi.org/02918/v1.2.1#\" xmlns:ds=\"{XadesFixture.Ds}\">\n\t{earlier}\r{mine}\n</asic:XAdESSignatures>\n")).ToArray();
+        var kept = Verifier().Verify(Evidence(Asic([.. data, ("META-INF/signatures001.xml", relaid)]), SignatureFormat.AsicE, previous));
+        Assert.True(kept.IsSuccess, kept.Error?.Message);
+        Assert.Equal("Шевченко Тарас Григорович", kept.Value!.Certificate.SubjectFullName);
+
+        // The earlier signature written again with what an XML parser reads as the same (an attribute in other quotes,
+        // white space inside a tag, a character reference): it is no longer the signature the previous version holds.
+        string[] rewritten =
+        [
+            earlier.Replace("Id=\"S1\"", "Id='S1'", StringComparison.Ordinal),
+            earlier.Replace("<ds:SignatureValue ", "<ds:SignatureValue  ", StringComparison.Ordinal),
+            earlier.Replace("<xades:SigningTime>2", "<xades:SigningTime>&#50;", StringComparison.Ordinal),
+        ];
+        foreach (var changed in rewritten)
+        {
+            Assert.NotEqual(earlier, changed);
+            var container = Asic([.. data, ("META-INF/signatures001.xml", XadesFixture.SignaturesFile(changed, mine))]);
+            Assert.Equal("signature_chain", Code(Verifier().Verify(Evidence(container, SignatureFormat.AsicE, previous))));
+        }
+
+        // A previous signatures file that is no text of UTF-8 (or UTF-16 with its byte order mark) is not read: nothing
+        // continues it.
+        var latin = Asic([.. data, ("META-INF/signatures001.xml", [.. XadesFixture.SignaturesFile(earlier), 0xFF])]);
+        Assert.Equal("signature_chain", Code(Verifier().Verify(Evidence(Asic([.. data, ("META-INF/signatures001.xml", XadesFixture.SignaturesFile(earlier, mine))]), SignatureFormat.AsicE, latin))));
+    }
+
+    [Fact]
+    public void The_markup_of_each_signature_is_read_as_the_file_writes_it()
+    {
+        // Review R3-V03: from the start tag's "<" to the end tag's ">", over line breaks of every kind, a ">" inside an
+        // attribute value, a nested signature and an empty one; in the order of XadesDocument.Signatures.
+        const string Outer = "<ds:Signature Id=\"a\" Note='x > y'>\r\n<ds:Object>\r<ds:Signature Id=\"in\"/>\n</ds:Object>\r\n</ds:Signature >";
+        const string Inner = "<ds:Signature Id=\"in\"/>";
+        const string Last = "<ds:Signature\n  Id=\"b\"\r\n>тест</ds:Signature\r\n>";
+        var text = $"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n<root xmlns:ds=\"{XadesFixture.Ds}\">\n\t{Outer}\r{Last}</root>";
+        string[] expected = [.. new[] { Outer, Inner, Last }.Select(static m => Convert.ToHexString(SHA256.HashData(Encoding.Unicode.GetBytes(m))))];
+
+        Assert.Equal(expected, XadesDocument.SignatureMarkups(Encoding.UTF8.GetBytes(text), Budget()));
+        Assert.Equal(expected, XadesDocument.SignatureMarkups([.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(text)], Budget()));
+        Assert.Equal(expected, XadesDocument.SignatureMarkups([.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes(text.Replace("UTF-8", "UTF-16", StringComparison.Ordinal))], Budget()));
+        var load = XadesDocument.Load(Encoding.UTF8.GetBytes(text), Budget());
+        Assert.Equal(3, load!.Signatures.Count);
+
+        // Bytes that are no UTF-8 (nor UTF-16 with its byte order mark) and no XML give nothing to compare.
+        Assert.Null(XadesDocument.SignatureMarkups([.. Encoding.UTF8.GetBytes(text[..^7]), 0xC3, 0x28, .. Encoding.UTF8.GetBytes("</root>")], Budget()));
+        Assert.Null(XadesDocument.SignatureMarkups(Encoding.Unicode.GetBytes(text), Budget()));
+        Assert.Null(XadesDocument.SignatureMarkups(Encoding.UTF8.GetBytes("<root><ds:Signature"), Budget()));
+
+        // The characters hashed count toward the bytes the check may process.
+        Assert.Throws<XadesLimitException>(() => XadesDocument.SignatureMarkups(Encoding.UTF8.GetBytes(text), Budget(XadesLimits.Default with { MaxProcessedBytes = 64, ProcessedPerSignedByte = 0 })));
     }
 
     [Fact]
@@ -373,6 +478,27 @@ public sealed class XadesSignatureTests : IDisposable
         Assert.Equal("signature_unreadable", Code(result));
         Assert.Contains("надто складний", result.Error!.Message, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// A budget of a check whose stage has begun.
+    /// </summary>
+    /// <param name="limits">The limits (the server's by default).</param>
+    /// <returns>The budget.</returns>
+    private static XadesBudget Budget(XadesLimits? limits = null)
+    {
+        var budget = new XadesBudget(limits ?? XadesLimits.Default, 0);
+        budget.Begin();
+        return budget;
+    }
+
+    /// <summary>
+    /// A reference to the object <c>#huge</c> through the base64 transform.
+    /// </summary>
+    /// <param name="type">The reference's type attribute with a space after it, or nothing.</param>
+    /// <returns>The reference.</returns>
+    private static string HugeReference(string type)
+        => $"<ds:Reference {type}URI=\"#huge\"><ds:Transforms><ds:Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#base64\"/></ds:Transforms>"
+            + $"<ds:DigestMethod Algorithm=\"{XadesFixture.Sha256}\"/><ds:DigestValue>AA==</ds:DigestValue></ds:Reference>";
 
     /// <summary>
     /// The error code of a refusal.

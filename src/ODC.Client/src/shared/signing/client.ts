@@ -1,6 +1,7 @@
 import { i18n, type MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { antiforgeryTokenNow } from "@/shared/api/client";
+import { trustListUrls } from "./trustList";
 
 /**
  * The type of a certificate's public key: the national DSTU 4145, RSA or ECDSA.
@@ -145,8 +146,8 @@ export interface VerifyResult {
 const config = {
     scripts: ["/lib/eusign/euscpt.js", "/lib/eusign/euscpm.js", "/lib/eusign/euscp.ex.js"],
     proxy: "/api/v1/eusign/proxy",
-    casUrl: "/api/v1/eusign/providers",
-    certificatesUrl: "/api/v1/eusign/certificates",
+    casUrl: trustListUrls.providers,
+    certificatesUrl: trustListUrls.certificates,
 };
 
 /**
@@ -175,6 +176,7 @@ const workerMessages: Record<string, MessageDescriptor> = {
     "У файлі не знайдено підписів.": msg`У файлі не знайдено підписів.`,
     "У цьому PDF немає підписів. Якщо файл завантажено з картки документа, візьміть підписаний PDF у розділі «Підписи», а не оригінал документа.": msg`У цьому PDF немає підписів. Якщо файл завантажено з картки документа, візьміть підписаний PDF у розділі «Підписи», а не оригінал документа.`,
     "Файл бібліотеки підпису {0} не збігається з перевіреною версією. Підписання неможливе: повідомте адміністратора кабінету.": msg`Файл бібліотеки підпису {0} не збігається з перевіреною версією. Підписання неможливе: повідомте адміністратора кабінету.`,
+    "Файл списку довіри {0} не збігається з тим, що схвалив сервер. Підписання неможливе: оновіть сторінку або повідомте адміністратора кабінету.": msg`Файл списку довіри {0} не збігається з тим, що схвалив сервер. Підписання неможливе: оновіть сторінку або повідомте адміністратора кабінету.`,
     "Це зовнішній підпис: додайте також файл, який було підписано.": msg`Це зовнішній підпис: додайте також файл, який було підписано.`,
 };
 

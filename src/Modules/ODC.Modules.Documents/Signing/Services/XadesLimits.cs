@@ -47,9 +47,18 @@ internal sealed record XadesLimits
     public int MaxCertificates { get; init; } = 256;
 
     /// <summary>
-    /// Gets how many bytes all the canonicalizations of one check may produce.
+    /// Gets how many bytes the transforms and digests of one check may produce or read beyond what its signed files take
+    /// (review R3-V02): every canonical form, every base64 text decoded (counted by its characters, white space
+    /// included), every byte hashed and every signature's markup compared. Real signatures produce a few megabytes.
     /// </summary>
-    public long MaxCanonicalBytes { get; init; } = 256L * 1024 * 1024;
+    public long MaxProcessedBytes { get; init; } = 256L * 1024 * 1024;
+
+    /// <summary>
+    /// Gets how many bytes the transforms and digests may process for each byte of the signed files: an enveloping
+    /// signature holds them as base64 text, decoded once and hashed; a detached one hashes them twice (the binding and the
+    /// verification); an enveloped one canonicalizes its document twice.
+    /// </summary>
+    public int ProcessedPerSignedByte { get; init; } = 8;
 
     /// <summary>
     /// Gets how long one stage of a check (reading the signature, verifying its digests and value) may work.
@@ -72,4 +81,12 @@ internal sealed record XadesLimits
     /// <param name="signedBytes">The bytes of the signed files.</param>
     /// <returns>The characters.</returns>
     public long MaxCharacters(long signedBytes) => MaxOverheadCharacters + (4 * ((Math.Max(0, signedBytes) + 2) / 3));
+
+    /// <summary>
+    /// How many bytes the transforms and digests of a check may process: the allowance of the check and a few times the
+    /// signed files.
+    /// </summary>
+    /// <param name="signedBytes">The bytes of the signed files.</param>
+    /// <returns>The bytes.</returns>
+    public long MaxProcessed(long signedBytes) => MaxProcessedBytes + (ProcessedPerSignedByte * Math.Max(0, signedBytes));
 }

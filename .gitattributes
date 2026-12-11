@@ -25,6 +25,7 @@ src/ODC.Web/Native/iit/windows-x64/** -text -diff
 # (src/ODC.Web/Native/iit/README.md, "The manifest").
 src/ODC.Web/Native/iit/manifest.json text eol=lf diff
 src/ODC.Web/Native/iit/README.md     text eol=lf diff
+src/ODC.Web/Native/iit/provenance.json text eol=lf diff
 
 # The signed sample of the national algorithms: the signature covers these exact bytes.
 tests/ODC.UnitTests/Modules/Documents/Fixtures/** -text -diff

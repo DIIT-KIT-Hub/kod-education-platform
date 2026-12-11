@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
@@ -260,6 +262,96 @@ public sealed class IitSignatureVerifierTests : IDisposable
 
         Assert.Equal([signer.Thumbprint], stripped.Certificates.Select(static c => c.Thumbprint));
         Assert.Null(IitSignatureVerifier.OnlySigner([1, 2, 3], signer));
+    }
+
+    [Theory]
+    [InlineData("ca.tax.gov.ua/services/ocsp/", "80", "80")]
+    [InlineData("ca.treasury.gov.ua", "43222", "43222")]
+    [InlineData("ca.gp.gov.ua/ocsp", "", "80")]
+    [InlineData("ca.gp.gov.ua/ocsp", null, "80")]
+    [InlineData("ca.gp.gov.ua/ocsp", "0080", "80")]
+    [InlineData("http://ca.tax.gov.ua/services/ocsp/", "80", null)]
+    [InlineData("user@ca.tax.gov.ua/ocsp", "80", null)]
+    [InlineData("ca.tax.gov.ua:8080/ocsp", "80", null)]
+    [InlineData("ca.tax.gov.ua/ocsp?next=10.0.0.1", "80", null)]
+    [InlineData("ca.tax.gov.ua/ocsp#x", "80", null)]
+    [InlineData("ca.tax.gov.ua\\10.0.0.1", "80", null)]
+    [InlineData("ca.tax.gov.ua/oc sp", "80", null)]
+    [InlineData(" ca.tax.gov.ua/ocsp", "80", null)]
+    [InlineData("10.0.0.1/ocsp", "80", null)]
+    [InlineData("localhost/ocsp", "80", null)]
+    [InlineData("ca.tax.gov.ua/ocsp", "0", null)]
+    [InlineData("ca.tax.gov.ua/ocsp", "65536", null)]
+    [InlineData("ca.tax.gov.ua/ocsp", "80;", null)]
+    [InlineData("ca.tax.gov.ua/ocsp", "-1", null)]
+    public void The_library_is_given_only_plain_access_points(string? address, string? port, string? given)
+    {
+        // Review R3-V04: a host name with a dot, a path of plain characters and a port number; nothing a URL parser
+        // could read another host or port from.
+        var point = IitSignatureVerifier.AccessPoint(address, port);
+
+        Assert.Equal(given, point?.Port);
+        if (given is not null)
+        {
+            Assert.Equal(address, point!.Value.Address);
+        }
+    }
+
+    [Fact]
+    public void Every_access_point_of_the_shipped_trust_list_is_plain()
+    {
+        using var providers = JsonDocument.Parse(File.ReadAllBytes(Bundled("CAs.json")));
+        var points = providers.RootElement.EnumerateArray()
+            .Where(static p => p.TryGetProperty("ocspAccessPointAddress", out var a) && !string.IsNullOrEmpty(a.GetString()))
+            .Select(static p => (Address: p.GetProperty("ocspAccessPointAddress").GetString(), Port: p.TryGetProperty("ocspAccessPointPort", out var port) ? port.GetString() : null))
+            .ToList();
+
+        Assert.NotEmpty(points);
+        Assert.All(points, point => Assert.NotNull(IitSignatureVerifier.AccessPoint(point.Address, point.Port)));
+    }
+
+    [Fact]
+    public void The_status_is_asked_of_the_access_point_of_the_issuer_and_the_servers_the_certificate_names()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var request = new CertificateRequest("CN=КНЕДП Тест", key, HashAlgorithmName.SHA256);
+        request.CertificateExtensions.Add(new X509AuthorityInformationAccessExtension(["http://ocsp.example.ua/services/ocsp/"], ["http://ca.example.ua/certificates/ca.cer"]));
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+        (string, string, string)[] points = [("КНЕДП Тест", "ca.example.ua/services/ocsp/", "80"), ("Інший КНЕДП", "other.example.ua/ocsp", "80")];
+
+        var hosts = IitSignatureVerifier.HostsAskedFor(certificate, points);
+
+        Assert.Equal(["ca.example.ua", "ocsp.example.ua"], hosts!.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void The_library_goes_online_only_when_every_server_resolves_to_public_addresses_only()
+    {
+        // Review R3-V04: the library connects by itself to whichever address it picks, so one internal address among the
+        // public ones, a name that does not resolve or answers nothing in time keeps it offline.
+        var public1 = IPAddress.Parse("193.0.0.1");
+        var public2 = IPAddress.Parse("2a00:1450::1");
+        Dictionary<string, IPAddress[]> names = new(StringComparer.Ordinal)
+        {
+            ["ca.example.ua"] = [public1, public2],
+            ["mixed.example.ua"] = [public1, IPAddress.Parse("10.0.0.5")],
+            ["loopback.example.ua"] = [IPAddress.Loopback],
+            ["mapped.example.ua"] = [IPAddress.Parse("::ffff:192.168.1.1")],
+            ["none.example.ua"] = [],
+        };
+        IReadOnlyList<IPAddress> Resolve(string host) => host switch
+        {
+            "missing.example.ua" => throw new SocketException((int)SocketError.HostNotFound),
+            "slow.example.ua" => throw new OperationCanceledException(),
+            _ => names[host],
+        };
+
+        Assert.True(IitSignatureVerifier.ResolvesToPublic(["ca.example.ua"], Resolve));
+        Assert.True(IitSignatureVerifier.ResolvesToPublic([], Resolve));
+        foreach (var host in new[] { "mixed.example.ua", "loopback.example.ua", "mapped.example.ua", "none.example.ua", "missing.example.ua", "slow.example.ua" })
+        {
+            Assert.False(IitSignatureVerifier.ResolvesToPublic(["ca.example.ua", host], Resolve), host);
+        }
     }
 
     /// <summary>

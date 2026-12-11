@@ -26,6 +26,7 @@ import { agreesWithLibrary, readPdfSignatures } from "./pdfSignatures";
 import { checkPrevious, isCumulative } from "./previousVersion";
 // Every script of the library runs only when its SHA-256 matches the one built into the bundle (review I10).
 import { importVerified } from "./libraryIntegrity";
+import { readTrustList } from "./trustList";
 
 /**
  * A method of the IIT library (untyped JavaScript of the vendor).
@@ -251,7 +252,7 @@ function loadLibrary(scripts) {
         // Called by the library (euscpm.js postRun) once the core is running.
         scope.EUSignCPModuleLoaded = () => resolve();
         importVerified(scripts, {
-            fetchBytes: (url) => fetchResource(url, "bytes"),
+            fetchBytes: fetchScript,
             importScripts: (...urls) => scope.importScripts(...urls),
         }).catch(reject);
     });
@@ -302,18 +303,17 @@ function normalizeError(error) {
 }
 
 /**
- * Fetches a same-origin resource.
+ * Fetches a script of the library from the same origin (the trust list goes through `readTrustList`, which checks it).
  * @param {string} url The URL.
- * @param {"json"|"bytes"} kind The expected content.
- * @returns {Promise<any>} The parsed JSON or a byte array.
+ * @returns {Promise<Uint8Array<ArrayBuffer>>} The bytes.
  */
-async function fetchResource(url, kind) {
+async function fetchScript(url) {
     const response = await fetch(url, { credentials: "same-origin" });
     if (!response.ok) {
         throw formatError(t("Не вдалося завантажити {0} ({1})."), url, response.status);
     }
 
-    return kind === "json" ? response.json() : new Uint8Array(await response.arrayBuffer());
+    return new Uint8Array(await response.arrayBuffer());
 }
 
 /**
@@ -865,9 +865,11 @@ const handlers = {
             euSign.Initialize();
             euSign.SetErrorMessageLanguage(params.language === "en" ? scope.EU_EN_LANG : scope.EU_UA_LANG);
 
-            providers = await fetchResource(params.casUrl, "json");
+            // Both files of the trust list are checked against the digests the server gave them (review R6-V02).
+            const trust = await readTrustList({ providers: params.casUrl, certificates: params.certificatesUrl });
+            providers = trust.providers;
             applyBaseSettings(params.proxy);
-            library().SaveCertificates(await fetchResource(params.certificatesUrl, "bytes"));
+            library().SaveCertificates(trust.certificates);
             verifyContext = library().CtxCreate();
         } catch (error) {
             // A half-initialized library would make the next "init" return early and every later call fail
