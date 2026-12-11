@@ -7,7 +7,7 @@ project you change. User and operator documentation is `README.md` and `docs/` (
 
 ## Prerequisites
 
-- .NET SDK 11.0.100+ (`global.json`, the newest patch is picked) with the runtime **11.0.1 or newer** (the security
+- .NET SDK 11.0.101+ (`global.json`, the newest patch is picked) with the runtime **11.0.1 or newer** (the security
   bulletin's fixes: a host outside Development refuses an older runtime, `Hosting/RuntimeVersion`, and CI fails on
   one), Node.js 24+, pnpm (`corepack enable`), PostgreSQL 14+ (CI uses 18) with an
   account that has `CREATEDB` and `CREATEROLE` for the tests.

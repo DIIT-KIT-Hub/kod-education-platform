@@ -5,7 +5,7 @@
 
 ## Запуск
 
-Потрібно: **.NET SDK 11.0.100+** (`global.json`), **PostgreSQL 16+** (як у продакшні: ролі баз організацій і `CREATEROLE` без суперкористувача поводяться за правилами 16+; CI працює на 18; розширення `citext` створюється міграцією), довірений dev-сертифікат (`dotnet dev-certs https --trust`), для клієнта — **Node.js 24+** і **pnpm** (`corepack enable` встановить версію з `package.json`).
+Потрібно: **.NET SDK 11.0.101+** (`global.json`, рантайм 11.0.1 або новіший), **PostgreSQL 16+** (як у продакшні: ролі баз організацій і `CREATEROLE` без суперкористувача поводяться за правилами 16+; CI працює на 18; розширення `citext` створюється міграцією), довірений dev-сертифікат (`dotnet dev-certs https --trust`), для клієнта — **Node.js 24+** і **pnpm** (`corepack enable` встановить версію з `package.json`).
 
 На Linux бібліотека ІІТ (перевірка підписів ДСТУ) шукає свої модулі в теці з `LD_LIBRARY_PATH`, як у CI і в продакшні (`docs/DEPLOYMENT.md`): для запуску й тестів задайте `LD_LIBRARY_PATH=$PWD/src/ODC.Web/bin/<конфігурація>/net11.0/iit` (для тестів — `tests/ODC.UnitTests/bin/<конфігурація>/net11.0/iit` чи `tests/ODC.IntegrationTests/…`). На Windows змінна не потрібна.
 

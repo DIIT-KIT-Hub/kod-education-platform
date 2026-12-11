@@ -98,8 +98,8 @@ another account than the process's, unless `ODC_ALLOW_OTHER_ACCOUNT=true`: `Host
 
 **CI** (`.github/workflows/ci.yml`, on pushes to `develop` and `KOD/full-refactoring`, pull requests and by hand; a newer
 run of the same pull request cancels the older one, a push or a run by hand is never cancelled — each gets a concurrency
-group of its own, review R7-Q06): every job that needs .NET installs the newest 11.0.1xx SDK beside the one `global.json`
-names (`11.0.100`, `rollForward: latestPatch` picks the newest) and `.github/dotnet/runtime-gate.mjs` fails the job on a
+group of its own, review R7-Q06): every job that needs .NET installs the SDK `global.json` names (`11.0.101`, whose
+runtime is 11.0.1; `rollForward: latestPatch`) and `.github/dotnet/runtime-gate.mjs` fails the job on a
 runtime older than 11.0.1 (the security bulletin; the host refuses one at its start: `Hosting/RuntimeVersion`, review
 R7-V03); the server job builds in
 Release (locked restores), checks that both models match their migrations (`dotnet ef migrations

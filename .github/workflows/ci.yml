@@ -51,12 +51,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      # global.json names the oldest SDK the repository builds with (rollForward latestPatch); the newest SDK of the
-      # 11.0.1xx band is installed beside it and picked, so the build, the tests and the server run on a runtime with
-      # the fixes of the security bulletin (11.0.1 or newer: review R7-V03; the next step checks it).
+      # global.json names the SDK 11.0.101, whose runtime 11.0.1 carries the fixes of the security bulletin (review
+      # R7-V03; rollForward latestPatch takes a newer patch); the next step checks the runtime the job got.
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
-          dotnet-version: 11.0.1xx
           global-json-file: global.json
       - name: .NET runtime with the security fixes (11.0.1 or newer)
         run: node .github/dotnet/runtime-gate.mjs 11.0.1
@@ -278,12 +276,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      # global.json names the oldest SDK the repository builds with (rollForward latestPatch); the newest SDK of the
-      # 11.0.1xx band is installed beside it and picked, so the build, the tests and the server run on a runtime with
-      # the fixes of the security bulletin (11.0.1 or newer: review R7-V03; the next step checks it).
+      # global.json names the SDK 11.0.101, whose runtime 11.0.1 carries the fixes of the security bulletin (review
+      # R7-V03; rollForward latestPatch takes a newer patch); the next step checks the runtime the job got.
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
-          dotnet-version: 11.0.1xx
           global-json-file: global.json
       - name: .NET runtime with the security fixes (11.0.1 or newer)
         working-directory: .
@@ -332,7 +328,6 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         if: matrix.language == 'csharp'
         with:
-          dotnet-version: 11.0.1xx
           global-json-file: global.json
       - uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
         with:
