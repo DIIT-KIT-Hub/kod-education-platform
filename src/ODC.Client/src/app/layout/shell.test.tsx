@@ -139,6 +139,42 @@ describe("AppShell", () => {
         await router.navigate("/news", { state: { view: "page=2" } });
         expect(field).toHaveFocus();
     });
+
+    it("slides the desktop sidebar to a rail and back, naming the entries of the rail beside them", async () => {
+        const root = document.documentElement;
+        root.setAttribute("data-sidebar", "expanded");
+        vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({ matches: true, media: query }) as MediaQueryList);
+        const animate = vi.fn();
+        Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, value: animate });
+        try {
+            const { user } = renderShell("/", [Permissions.newsView]);
+
+            await user.click(await screen.findByRole("button", { name: "Згорнути меню" }));
+            expect(root).toHaveAttribute("data-sidebar-moving", "collapse");
+            expect(animate).toHaveBeenCalledTimes(1);
+            // A second click while the panel moves is ignored.
+            await user.click(screen.getByRole("button", { name: "Згорнути меню" }));
+            expect(animate).toHaveBeenCalledTimes(1);
+            await waitFor(() => expect(root).toHaveAttribute("data-sidebar", "collapsed"));
+            await waitFor(() => expect(root).not.toHaveAttribute("data-sidebar-moving"));
+
+            const menu = screen.getByRole("complementary", { name: "Головне меню" });
+            const news = within(menu).getByRole("link", { name: /Новини/ });
+            const names = screen.getAllByText("Новини").length;
+            await user.hover(news);
+            // The name stands beside the icon in a tooltip of its own (hidden from screen readers: the link has it).
+            await waitFor(() => expect(screen.getAllByText("Новини")).toHaveLength(names + 1));
+
+            await user.click(screen.getByRole("button", { name: "Розгорнути меню" }));
+            expect(root).toHaveAttribute("data-sidebar", "expanded");
+            expect(root).toHaveAttribute("data-sidebar-moving", "expand");
+            await waitFor(() => expect(root).not.toHaveAttribute("data-sidebar-moving"));
+        } finally {
+            delete (HTMLElement.prototype as { animate?: unknown }).animate;
+            vi.restoreAllMocks();
+            root.removeAttribute("data-sidebar");
+        }
+    });
 });
 
 describe("UserMenu", () => {

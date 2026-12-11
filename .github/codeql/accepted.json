@@ -1,1 +1,12 @@
-[]
+[
+    {
+        "rule": "js/xss-through-dom",
+        "path": "src/ODC.Client/src/shared/ui/PhotoPicker.tsx",
+        "reason": "The preview's src is always URL.createObjectURL of the shrunk image Blob (a blob: URL of this page); the file name the query traces from the input never reaches it, and an <img> runs no script."
+    },
+    {
+        "rule": "js/xss-through-dom",
+        "path": "src/ODC.Client/src/features/news/components/ArticleBody.tsx",
+        "reason": "The viewer's <img src> takes a gallery tile's data-full only through ownImageAddress (a /media/ path of this origin, else the tile's own src); the article HTML is sanitized by the server's allow-list (images only from /media), and an <img> runs no script."
+    }
+]

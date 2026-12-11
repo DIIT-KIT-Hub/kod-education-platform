@@ -5,8 +5,59 @@
 //   node .github/coverage/coverage-gate.mjs [--lines N] [--branches N] [--include REGEX] [--exclude REGEX]
 //                                           [--label TEXT] <coverage.cobertura.xml>...
 //
-// --include / --exclude match the source file's path (forward slashes), e.g. --include "/Modules/[^/]+/Domain/".
+// --include / --exclude match the source file's path (forward slashes) with simple patterns, never a regular expression
+// built from the command line: alternatives separated by "|", each found anywhere in the path; "*" stands for any
+// characters but "/", "**" for any characters, and a final "$" anchors the alternative at the end, e.g.
+// --include "/Modules/**/Domain/", --exclude "/obj/|.g.cs$".
 import { appendFileSync, readFileSync } from "node:fs";
+
+/**
+ * Whether the parts of an alternative follow each other in a path from a position on.
+ * @param {string} path The path.
+ * @param {{ text: string, deep: boolean }[]} parts The literal parts of the alternative; `deep` tells whether the gap
+ *     before a part was "**" (any characters) rather than "*" (no "/").
+ * @param {number} index The part to place.
+ * @param {number} at Where the previous part ended.
+ * @param {boolean} end Whether the last part must end the path.
+ * @returns {boolean} True when the rest fits.
+ */
+function fits(path, parts, index, at, end) {
+    if (index === parts.length) {
+        return !end || at === path.length;
+    }
+
+    const { text, deep } = parts[index];
+    for (let position = path.indexOf(text, at); position !== -1; position = path.indexOf(text, position + 1)) {
+        // The first part may stand anywhere; a "*" between two parts covers no "/".
+        if (index > 0 && !deep && path.slice(at, position).includes("/")) {
+            break;
+        }
+
+        if (fits(path, parts, index + 1, position + text.length, end)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Builds the test of a --include / --exclude pattern.
+ * @param {string} pattern The pattern (see the comment at the top).
+ * @returns {(path: string) => boolean} Whether a path matches.
+ */
+function matcherOf(pattern) {
+    const alternatives = pattern
+        .split("|")
+        .filter((alternative) => alternative.length > 0)
+        .map((alternative) => {
+            const end = alternative.endsWith("$");
+            const pieces = (end ? alternative.slice(0, -1) : alternative).split("**");
+            const parts = pieces.flatMap((piece, i) => piece.split("*").map((text, j) => ({ text, deep: i > 0 && j === 0 })));
+            return { end, parts };
+        });
+    return (path) => alternatives.some(({ end, parts }) => fits(path, parts, 0, 0, end));
+}
 
 /**
  * Reads the options and the report files from the command line.
@@ -20,7 +71,7 @@ function parseArguments() {
         if (arg === "--lines" || arg === "--branches") {
             options[arg.slice(2)] = Number(args[++i]);
         } else if (arg === "--include" || arg === "--exclude") {
-            options[arg.slice(2)] = new RegExp(args[++i]);
+            options[arg.slice(2)] = matcherOf(args[++i] ?? "");
         } else if (arg === "--label") {
             options.label = args[++i];
         } else {
@@ -76,7 +127,7 @@ function mergeReports(files) {
 
 const options = parseArguments();
 const selected = [...mergeReports(options.files).values()].filter(
-    (line) => (!options.include || options.include.test(line.path)) && (!options.exclude || !options.exclude.test(line.path)),
+    (line) => (!options.include || options.include(line.path)) && (!options.exclude || !options.exclude(line.path)),
 );
 if (selected.length === 0) {
     console.error(`${options.label}: no lines matched`);

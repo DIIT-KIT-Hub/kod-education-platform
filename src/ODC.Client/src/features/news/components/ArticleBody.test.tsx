@@ -119,6 +119,19 @@ describe("ArticleBody", () => {
         expect(within(viewer()).getByText("3 / 4")).toBeInTheDocument();
     });
 
+    it("shows a tile itself when its full rendition is not an image of the cabinet's media", async () => {
+        const { user } = renderBody(
+            '<div data-type="gallery"><img src="/media/e/thumb" data-full="https://example.org/media/e" alt="Чуже">' +
+                '<img src="/media/f/thumb" data-full="javascript:alert(1)" alt="Скрипт"></div>',
+        );
+
+        await user.click(screen.getByAltText("Чуже"));
+        expect(shownImage()).toHaveProperty("src", "https://localhost/media/e/thumb");
+
+        await user.click(within(viewer()).getByRole("button", { name: "Наступне фото" }));
+        expect(shownImage()).toHaveProperty("src", "https://localhost/media/f/thumb");
+    });
+
     it("leaves an image inside a link to the link", async () => {
         const { user } = renderBody();
 

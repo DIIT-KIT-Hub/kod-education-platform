@@ -23,6 +23,25 @@ export interface ArticleBodyProps {
 }
 
 /**
+ * The address of a gallery tile's main rendition (its data-full attribute), only when it is an image of the cabinet's
+ * own media (`/media/…` of this site): the viewer never shows an address of another kind taken from the text.
+ * @param value The attribute's value.
+ * @returns The address, or null.
+ */
+function ownImageAddress(value: string | null): string | null {
+    if (!value) {
+        return null;
+    }
+
+    const url = URL.parse(value, window.location.href);
+    if (!url || url.origin !== window.location.origin || !url.pathname.startsWith("/media/")) {
+        return null;
+    }
+
+    return url.pathname + url.search;
+}
+
+/**
  * The text of an article. Clicking an image of the text or a gallery opens a full-screen viewer; arrows, swipes and the
  * buttons go through all images of the article.
  * @param props The props.
@@ -44,7 +63,9 @@ export function ArticleBody({ html }: ArticleBodyProps) {
         }
 
         const all = Array.from(body.current.querySelectorAll("img"));
-        setImages(all.map((item) => ({ src: item.getAttribute("data-full") || item.currentSrc || item.src, alt: item.alt })));
+        setImages(
+            all.map((item) => ({ src: ownImageAddress(item.getAttribute("data-full")) ?? (item.currentSrc || item.src), alt: item.alt })),
+        );
         setIndex(all.indexOf(image));
     }
 

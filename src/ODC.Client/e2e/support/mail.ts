@@ -10,13 +10,8 @@ import { mailFolder } from "./environment";
  */
 function decodedText(raw: string): string {
     const parts = [raw];
-    const encoded = /Content-Transfer-Encoding:\s*(base64|quoted-printable)[^\n]*\n(?:[^\n]*\S[^\n]*\n)*?\r?\n([\s\S]*?)(?=\r?\n--|$)/gi;
-    for (const [, encoding, body] of raw.matchAll(encoded)) {
-        if (!body) {
-            continue;
-        }
-
-        if (encoding?.toLowerCase() === "base64") {
+    for (const { encoding, body } of encodedBodies(raw)) {
+        if (encoding === "base64") {
             parts.push(Buffer.from(body.replace(/\s+/g, ""), "base64").toString("utf8"));
         } else {
             const bytes = body
@@ -27,6 +22,44 @@ function decodedText(raw: string): string {
     }
 
     return parts.join("\n");
+}
+
+/**
+ * Finds the base64 and quoted-printable bodies of a MIME message line by line (no backtracking pattern): after a
+ * `Content-Transfer-Encoding` header, the rest of the part's headers up to the empty line, then the body up to the next
+ * boundary line (`--…`) or the end.
+ * @param raw The message.
+ * @returns The bodies with their encodings.
+ */
+function encodedBodies(raw: string): { encoding: "base64" | "quoted-printable"; body: string }[] {
+    const lines = raw.split(/\r?\n/);
+    const found: { encoding: "base64" | "quoted-printable"; body: string }[] = [];
+    for (let i = 0; i < lines.length; i++) {
+        const header = /^Content-Transfer-Encoding:\s*(base64|quoted-printable)\b/i.exec(lines[i] ?? "");
+        if (!header?.[1]) {
+            continue;
+        }
+
+        const encoding = header[1].toLowerCase() === "base64" ? "base64" : "quoted-printable";
+        let start = i + 1;
+        while (start < lines.length && (lines[start] ?? "").trim() !== "") {
+            start++;
+        }
+
+        let end = start + 1;
+        while (end < lines.length && !(lines[end] ?? "").startsWith("--")) {
+            end++;
+        }
+
+        const body = lines.slice(start + 1, end).join("\n");
+        if (body.trim() !== "") {
+            found.push({ encoding, body });
+        }
+
+        i = end - 1;
+    }
+
+    return found;
 }
 
 /**

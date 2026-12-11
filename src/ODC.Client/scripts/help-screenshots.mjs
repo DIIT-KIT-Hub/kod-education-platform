@@ -44,6 +44,19 @@ function totp(offset = 0) {
     return ((hmac.readUInt32BE(at) & 0x7fffffff) % 1_000_000).toString().padStart(6, "0");
 }
 
+/** What a JSON literal may still hold that would end a script or a line of the code it is placed in. */
+const unsafeInCode = { "<": "\\u003C", ">": "\\u003E", "/": "\\u002F", "\u2028": "\\u2028", "\u2029": "\\u2029" };
+
+/**
+ * Writes a value as a JavaScript literal that is safe to place inside the code evaluated in the page (JSON with the
+ * characters escaped that could end a script element or a line).
+ * @param value The value.
+ * @returns The literal.
+ */
+function literal(value) {
+    return JSON.stringify(value).replace(/[<>/\u2028\u2029]/g, (c) => unsafeInCode[c]);
+}
+
 /**
  * Waits a while.
  * @param ms Milliseconds.
@@ -139,7 +152,7 @@ class Page {
      */
     async open(path, text) {
         await this.send("Page.navigate", { url: base + path });
-        await this.waitFor(`document.readyState === "complete" && document.body.innerText.includes(${JSON.stringify(text)})`);
+        await this.waitFor(`document.readyState === "complete" && document.body.innerText.includes(${literal(text)})`);
         await this.settle();
     }
 
@@ -162,7 +175,7 @@ class Page {
         let clip;
         if (selector) {
             const box = await this.evaluate(
-                `(() => { const r = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect(); return r && { x: r.x, y: r.y, width: r.width, height: r.height }; })()`,
+                `(() => { const r = document.querySelector(${literal(selector)})?.getBoundingClientRect(); return r && { x: r.x, y: r.y, width: r.width, height: r.height }; })()`,
             );
             if (!box) {
                 throw new Error(`No element ${selector}`);
@@ -192,12 +205,12 @@ class Page {
      * @returns A promise resolved when typed.
      */
     async fill(selector, value) {
-        await this.waitFor(`document.querySelector(${JSON.stringify(selector)})`);
+        await this.waitFor(`document.querySelector(${literal(selector)})`);
         await this.evaluate(`(() => {
-            const input = document.querySelector(${JSON.stringify(selector)});
+            const input = document.querySelector(${literal(selector)});
             const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value").set;
             input.focus();
-            setter.call(input, ${JSON.stringify(value)});
+            setter.call(input, ${literal(value)});
             input.dispatchEvent(new Event("input", { bubbles: true }));
         })()`);
     }
@@ -208,9 +221,9 @@ class Page {
      * @returns A promise resolved after the click.
      */
     async click(text) {
-        await this.waitFor(`[...document.querySelectorAll("button, a")].some((e) => e.innerText.includes(${JSON.stringify(text)}))`);
+        await this.waitFor(`[...document.querySelectorAll("button, a")].some((e) => e.innerText.includes(${literal(text)}))`);
         await this.evaluate(
-            `(() => { const all = [...document.querySelectorAll("button, a")]; (all.find((e) => e.innerText.trim() === ${JSON.stringify(text)}) ?? all.find((e) => e.innerText.includes(${JSON.stringify(text)}))).click(); })()`,
+            `(() => { const all = [...document.querySelectorAll("button, a")]; (all.find((e) => e.innerText.trim() === ${literal(text)}) ?? all.find((e) => e.innerText.includes(${literal(text)}))).click(); })()`,
         );
     }
 
@@ -227,15 +240,15 @@ class Page {
                 ? body.slice(5)
                 : body === undefined
                   ? "undefined"
-                  : `JSON.stringify(${JSON.stringify(body)})`;
+                  : `JSON.stringify(${literal(body)})`;
         return this.evaluate(`(async () => {
             const context = await (await fetch("/api/v1/auth/context")).json();
             const body = ${payload};
             const headers = { "X-CSRF-TOKEN": context.antiforgeryToken };
             if (typeof body === "string") headers["Content-Type"] = "application/json";
-            const response = await fetch(${JSON.stringify(path)}, { method: ${JSON.stringify(method)}, headers, body });
+            const response = await fetch(${literal(path)}, { method: ${literal(method)}, headers, body });
             const text = await response.text();
-            if (!response.ok) throw new Error(${JSON.stringify(method + " " + path)} + " → " + response.status + " " + text.slice(0, 300));
+            if (!response.ok) throw new Error(${literal(method + " " + path)} + " → " + response.status + " " + text.slice(0, 300));
             return text ? JSON.parse(text) : null;
         })()`);
     }
@@ -321,10 +334,10 @@ async function prepare(page) {
                 f.append("Title", "Наказ про затвердження графіка відпусток на 2027 рік");
                 f.append("Description", "Прошу погодити графік відпусток працівників на наступний рік.");
                 f.append("Kind", "Order");
-                f.append("OrganizationUnitId", ${JSON.stringify(units[0].id)});
+                f.append("OrganizationUnitId", ${literal(units[0].id)});
                 f.append("SigningMode", "Parallel");
-                f.append("SignerIds", ${JSON.stringify(me.id)});
-                ${colleague ? `f.append("SignerIds", ${JSON.stringify(colleague.id)});` : ""}
+                f.append("SignerIds", ${literal(me.id)});
+                ${colleague ? `f.append("SignerIds", ${literal(colleague.id)});` : ""}
                 f.append("Submit", "true");
                 f.append("File", new File(["${pdf}"], "nakaz-vidpustky-2027.pdf", { type: "application/pdf" }));
                 return f; })()`,
@@ -344,7 +357,7 @@ async function prepare(page) {
             await page.api(
                 "POST",
                 `/api/v1/chats/${chat.id}/messages`,
-                `form:(() => { const f = new FormData(); f.append("ClientId", crypto.randomUUID()); f.append("Body", ${JSON.stringify(body)}); return f; })()`,
+                `form:(() => { const f = new FormData(); f.append("ClientId", crypto.randomUUID()); f.append("Body", ${literal(body)}); return f; })()`,
             );
         }
     }

@@ -13,7 +13,7 @@ async function openFromList(page: Page, title: string): Promise<void> {
     await page.goto("/news");
     await page.getByPlaceholder("Пошук у новинах").fill(title);
     await page
-        .getByRole("link", { name: new RegExp(title.replace(/[()]/g, "\\$&")) })
+        .getByRole("link", { name: new RegExp(title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) })
         .first()
         .click();
     await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
