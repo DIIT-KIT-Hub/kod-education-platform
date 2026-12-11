@@ -745,6 +745,14 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                         ...(existing.lockedOutUntil
                                             ? [[t`Вхід заблоковано до`, formatDateTime(existing.lockedOutUntil)] as const]
                                             : []),
+                                        ...(existing.secondFactorFailures > 0
+                                            ? [
+                                                  [
+                                                      t`Неправильних кодів поспіль`,
+                                                      String(existing.secondFactorFailures),
+                                                  ] as const,
+                                              ]
+                                            : []),
                                         ...(existing.newDevicesLockedUntil
                                             ? [
                                                   [

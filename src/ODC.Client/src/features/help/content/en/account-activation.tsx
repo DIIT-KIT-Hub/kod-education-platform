@@ -71,7 +71,7 @@ export function Content() {
                 </li>
                 <li>
                     <Ui>Send the code again</Ui> becomes available 60 seconds after the previous email; at most 5 codes per hour can be sent
-                    to one address. A new code cancels all the previous ones.
+                    from one network, and at most 20 per hour to one address in all. A new code cancels all the previous ones.
                 </li>
                 <li>
                     Mistyped the address — click <Ui>Change e-mail</Ui> and start over.

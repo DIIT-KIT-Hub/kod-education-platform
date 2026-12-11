@@ -86,7 +86,7 @@ internal sealed class EnrollAuthenticatorHandler(
         var outcome = await flow.CheckAsync(user, () => userManager.VerifyTwoFactorTokenAsync(user, userManager.Options.Tokens.AuthenticatorTokenProvider, code), cancellationToken);
         if (outcome == SecondFactorOutcome.LockedOut)
         {
-            await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, "Підключення автентифікатора", cancellationToken);
+            await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, SignInFlow.LockDetails(user, "Підключення автентифікатора"), cancellationToken);
             return SignInFlow.LockedOut();
         }
 

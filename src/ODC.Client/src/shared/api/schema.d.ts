@@ -7977,6 +7977,11 @@ export interface components {
             activationPausedUntil: null | string;
             /** @description Whether the wrong activation codes reached the ceiling: the account is sent only long codes until a new invitation or a password reset. */
             longActivationCodes: boolean;
+            /**
+             * Format: int32
+             * @description The wrong second-factor codes (and wrong current passwords) in a row: past the threshold every lock lasts twice as long, until a completed sign-in, a right code or an administrator's unlock.
+             */
+            secondFactorFailures: number;
         };
         /** @description Creates or updates a user account. */
         UserFormDto: {

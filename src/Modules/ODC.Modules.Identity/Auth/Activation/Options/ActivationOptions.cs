@@ -64,25 +64,43 @@ public sealed class ActivationOptions
     public TimeSpan LongestAccountPause { get; set; } = TimeSpan.FromHours(24);
 
     /// <summary>
-    /// Gets or sets the pause between two codes for one address.
+    /// Gets or sets the pause between two codes for one address (whichever network asks: within it every browser gets a
+    /// request that follows the code already sent, so the owner always has the newest code in the mailbox).
     /// </summary>
     [Range(typeof(TimeSpan), "00:00:00", "1.00:00:00")]
     public TimeSpan ResendInterval { get; set; } = TimeSpan.FromSeconds(60);
 
     /// <summary>
-    /// Gets or sets how many codes one address can request per hour.
+    /// Gets or sets how many codes one client network (an IPv4 address or an IPv6 /64) can request for one address per
+    /// hour (review R1-N01: a stranger who uses up the codes of their own network never keeps the owner, elsewhere, from
+    /// getting one).
     /// </summary>
     [Range(1, 1000)]
     public int MaxCodesPerHour { get; set; } = 5;
 
     /// <summary>
-    /// Gets or sets how many browsers other than the one that asked for the code may start an activation of one address
-    /// per hour while a code waits to be entered (each gets a request of its own with attempts of its own that the
-    /// e-mailed code opens, reviews R1-N01 and R1-Q04): past it the answer is the same as for too many codes, for every
-    /// address alike.
+    /// Gets or sets how many codes one address can request per hour from every network together: the ceiling that keeps
+    /// the mailbox from being flooded. It must stay above <see cref="MaxCodesPerHour"/>, so one network never reaches it.
+    /// </summary>
+    [Range(2, 10_000)]
+    public int MaxCodesPerAddressPerHour { get; set; } = 20;
+
+    /// <summary>
+    /// Gets or sets how many browsers of one client network other than the one that asked for the code may start an
+    /// activation of one address per hour while a code waits to be entered (each gets a request of its own with attempts
+    /// of its own that the e-mailed code opens, reviews R1-N01 and R1-Q04): past it the answer is the same as for too many
+    /// codes, for every address alike.
     /// </summary>
     [Range(1, 10_000)]
     public int MaxOtherBrowsersPerHour { get; set; } = 20;
+
+    /// <summary>
+    /// Gets or sets how many such requests of other browsers one address gets per hour from every network together (it
+    /// bounds the rows an address can add). It must stay above <see cref="MaxOtherBrowsersPerHour"/>, so one network never
+    /// reaches it.
+    /// </summary>
+    [Range(2, 100_000)]
+    public int MaxOtherBrowsersPerAddressPerHour { get; set; } = 100;
 
     /// <summary>
     /// Gets or sets the shortest time a code request takes, so a request for an existing account (which writes and sends

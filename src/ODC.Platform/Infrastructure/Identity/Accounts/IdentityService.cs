@@ -56,6 +56,11 @@ internal sealed class IdentityService(UserManager<User> userManager, SignInGuard
         {
             await lockout.ReleaseAsync(user, reservation, CancellationToken.None);
         }
+        else
+        {
+            // A wrong current password that locks the account tells the owner (review R1-V03).
+            await lockout.NotifyAsync(user, reservation, CancellationToken.None);
+        }
 
         return ToResult(result);
     }
@@ -97,6 +102,8 @@ internal sealed class IdentityService(UserManager<User> userManager, SignInGuard
             return true;
         }
 
+        // A wrong code that locks the account tells the owner (review R1-V03).
+        await lockout.NotifyAsync(user, reservation, CancellationToken.None);
         return false;
     }
 

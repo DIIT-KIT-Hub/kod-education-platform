@@ -31,6 +31,7 @@ namespace ODC.Modules.People.Users.Queries.GetUser;
 /// before, if they do now (its known devices still sign in).</param>
 /// <param name="ActivationPausedUntil">Until when the account gets no activation codes after too many wrong ones, if it is paused now.</param>
 /// <param name="LongActivationCodes">Whether the wrong activation codes reached the ceiling: the account is sent only long codes until a new invitation or a password reset.</param>
+/// <param name="SecondFactorFailures">The wrong second-factor codes (and wrong current passwords) in a row: past the threshold every lock lasts twice as long, until a completed sign-in, a right code or an administrator's unlock.</param>
 public sealed record UserDetailsDto(
     Guid Id,
     string Email,
@@ -58,4 +59,5 @@ public sealed record UserDetailsDto(
     DateTimeOffset? LockedOutUntil,
     DateTimeOffset? NewDevicesLockedUntil,
     DateTimeOffset? ActivationPausedUntil,
-    bool LongActivationCodes);
+    bool LongActivationCodes,
+    int SecondFactorFailures);

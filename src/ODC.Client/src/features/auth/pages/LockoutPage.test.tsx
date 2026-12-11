@@ -8,7 +8,7 @@ describe("LockoutPage", () => {
         renderPage(<LockoutPage />, { path: "/account/lockout", user: null });
 
         expect(await screen.findByRole("heading", { name: "Забагато спроб" })).toBeInTheDocument();
-        expect(screen.getByText(/тимчасово заблоковано на 15 хвилин/)).toBeInTheDocument();
+        expect(screen.getByText(/тимчасово заблоковано через кілька невдалих спроб/)).toBeInTheDocument();
         expect(document.title).toBe("Вхід тимчасово заблоковано · КОД");
     });
 

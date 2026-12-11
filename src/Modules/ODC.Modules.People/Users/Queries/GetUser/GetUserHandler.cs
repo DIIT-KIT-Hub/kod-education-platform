@@ -110,7 +110,8 @@ internal sealed class GetUserHandler(
             LockedOutUntil: user.LockoutEnd > now ? user.LockoutEnd : null,
             NewDevicesLockedUntil: newDevicesLockedUntil,
             ActivationPausedUntil: user.AwaitsActivation && user.ActivationPausedUntil > now ? user.ActivationPausedUntil : null,
-            LongActivationCodes: user.AwaitsActivation && user.LongActivationCodes);
+            LongActivationCodes: user.AwaitsActivation && user.LongActivationCodes,
+            SecondFactorFailures: user.AccessFailedCount);
     }
 
     /// <summary>

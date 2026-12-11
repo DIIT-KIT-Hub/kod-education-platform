@@ -55,12 +55,19 @@ internal sealed class ScriptedIdentity(MasterDbContext db) : IIdentityService
     }
 
     /// <inheritdoc />
-    public Task<Result> RemovePasswordAsync(User user)
+    public async Task<Result> RemovePasswordAsync(User user)
     {
         ArgumentNullException.ThrowIfNull(user);
         Calls.Add($"RemovePassword {user.Email}");
-        user.PasswordHash = null;
-        return Task.FromResult(Outcome);
+        if (Outcome.IsSuccess)
+        {
+            // As Identity does: the password goes, the security stamp changes, and the account is saved.
+            user.PasswordHash = null;
+            user.SecurityStamp = Guid.NewGuid().ToString();
+            await db.SaveChangesAsync();
+        }
+
+        return Outcome;
     }
 
     /// <inheritdoc />

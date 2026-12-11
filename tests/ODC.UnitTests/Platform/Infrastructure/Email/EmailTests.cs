@@ -91,6 +91,29 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     }
 
     [Fact]
+    public async Task A_discarded_message_is_not_written_by_the_next_save()
+    {
+        // Review R4-Q03: a notice queued with a change that was then refused must not go out with a later save.
+        database.Reset();
+        await using var services = Services();
+        await using var scope = services.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var outbox = Outbox(scope, Pickup());
+
+        outbox.Enqueue(Message("a@example.com"));
+        outbox.Discard();
+        master.UnitTypes.Add(new UnitType("dept", "Відділ", isOrganization: false));
+        await master.SaveChangesAsync(Token);
+        Assert.Empty(await StoredAsync(services));
+
+        // What is queued after the discard goes with the next save as usual.
+        outbox.Enqueue(Message("b@example.com"));
+        master.UnitTypes.Add(new UnitType("unit", "Підрозділ", isOrganization: false));
+        await master.SaveChangesAsync(Token);
+        Assert.Equal("b@example.com", services.GetRequiredService<EmailQueue>().Open(Assert.Single(await StoredAsync(services)).Payload).To);
+    }
+
+    [Fact]
     public async Task An_enqueued_message_of_a_change_that_is_never_saved_is_never_sent()
     {
         database.Reset();

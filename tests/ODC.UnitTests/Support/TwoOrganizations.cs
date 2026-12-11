@@ -547,6 +547,11 @@ internal sealed class TwoOrganizations : IDisposable
     internal sealed class RecordedEmails : IEmailOutbox
     {
         /// <summary>
+        /// The e-mails <see cref="Enqueue"/> added since the last <see cref="Discard"/>.
+        /// </summary>
+        private readonly List<EmailMessage> _enqueued = [];
+
+        /// <summary>
         /// Gets the queued e-mails.
         /// </summary>
         public List<EmailMessage> Sent { get; } = [];
@@ -555,7 +560,22 @@ internal sealed class TwoOrganizations : IDisposable
         public bool IsEnabled => true;
 
         /// <inheritdoc />
-        public void Enqueue(EmailMessage message) => Sent.Add(message);
+        public void Enqueue(EmailMessage message)
+        {
+            Sent.Add(message);
+            _enqueued.Add(message);
+        }
+
+        /// <inheritdoc />
+        public void Discard()
+        {
+            foreach (var message in _enqueued)
+            {
+                Sent.Remove(message);
+            }
+
+            _enqueued.Clear();
+        }
 
         /// <inheritdoc />
         public Task SendAsync(IReadOnlyCollection<EmailMessage> messages, CancellationToken cancellationToken)

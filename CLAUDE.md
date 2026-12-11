@@ -549,7 +549,14 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   **reserved by one atomic `UPDATE` before its code is checked** (counted unless locked out; the fifth locks), a right
   answer takes it back, so parallel requests — of one pending sign-in or of many, a new one per right password — never
   check more than five codes together; the count is not reset when the lock begins (one try per lock while it stays at
-  the threshold), only by a completed sign-in, a right confirmation code or an administrator's unlock. The sign-in
+  the threshold), only by a completed sign-in, a right confirmation code or an administrator's unlock. Every lock past
+  the threshold lasts twice as long as the one before (15 min, 30, 60, … up to `Authentication:Lockout:LongestLockout`,
+  a day; `AccountLockoutOptions`, the length computed in the same `UPDATE`), and the attempt that locks tells the owner
+  (`AccountEmails.SecondFactorLockout`: the failures in a row and the end of the lock) through `IEmailOutbox.Enqueue`
+  in the save that claims the notice (`users.lockout_notice_sent_at`, claimed by one conditional `UPDATE`, so parallel
+  requests send one) — at most once per `NoticeInterval` (an hour); the audit entry of a lock names the failures in
+  a row and its end (`SignInFlow.LockDetails`), and the user card shows the count (`UserDetailsDto.SecondFactorFailures`;
+  review R1-V03: a guesser who knew the password got a try every quarter of an hour for ever, unnoticed). The sign-in
   handlers check the codes themselves (`SignInFlow.CheckAsync` / `CompleteAsync`), never Identity's
   `TwoFactor*SignInAsync`, whose in-memory count lost parallel failures on the concurrency stamp. `AccountLockout`
   reads the application's `TimeProvider`, like Identity's `UserManager` in .NET 11. An unknown or passwordless account computes a dummy hash and answers the same
@@ -562,7 +569,11 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - Enrolling an authenticator: the key is a draft in the pending 2FA cookie (`AppClaimTypes.AuthenticatorDraft`,
   encrypted) and is saved to the account only with the first right code, so a stolen password cannot replace the key.
 - Changing one's own e-mail (the sign-in name) needs the current authenticator code (`AuthenticatorCode`, error
-  `step_up_required`) and tells the previous address (`AccountEmails.EmailChanged`).
+  `step_up_required`) and tells the previous address (`AccountEmails.EmailChanged`), queued with `IEmailOutbox.Enqueue`
+  so the save that changes the address writes the notice (review R4-Q03; a refused change discards it:
+  `IEmailOutbox.Discard`). An administrator's change of a confirmed address of an active account tells the previous
+  address the same way (`UserDirectory.QueueEmailChangedNotice`), and so does the notice of a password reset
+  (`QueuePasswordResetNotice`, written with the removed password).
 
 Central Package Management (`Directory.Packages.props`). Keep every dependency on its newest version — NuGet
 packages, the dotnet tools (`dotnet-tools.json`), pnpm (`packageManager`) and the client packages — once the release
@@ -587,12 +598,24 @@ e-mail is configured.
   encrypted cookie `__Host-odc.activation` (time-limited protector, 30 min, `SameSite=Strict`) that carries a random
   nonce of its own: the right code records the SHA-256 of that nonce, and only that browser sees the password step and
   may set the password (another browser holding a ticket of the same request gets `activation_expired`). Codes of one
-  address are issued one at a time (`pg_advisory_xact_lock` inside a transaction). Only the newest code of an address is valid;
-  rows go away after the password is set and, at the latest, a day later (`ActivationCleanupService`).
-- No enumeration: a row is written for **every** valid address (no e-mail and no matching code when there is no active
-  account awaiting activation), so answers, limits and timing match (`MinimumRequestDuration` pads the request).
+  address are issued and checked one at a time (`pg_advisory_xact_lock` of the address inside a transaction). Only the
+  newest code of an address is valid; a code that was used or replaced is ended (`ActivationChallenge.CodeEndedAt`)
+  while its request lives on, so a later guess there is answered like any wrong code. Setting the password closes
+  every request of the address (`Close`) instead of deleting them, so its limits stand; rows go away a day later
+  (`ActivationCleanupService`).
+- **Every check is reserved before the code is compared** (review R1-V01): under the address's lock, in one
+  transaction, the request's attempt and — when a code could match — the account's failure are counted and saved; only
+  then, outside the transaction, is the code decrypted and compared, and a right code gives both back
+  (`ActivationChallenge.ReleaseFailure`, `User.ReleaseActivationFailure`, undoing a pause or the switch to long codes it
+  began) before the request is verified. Parallel guesses therefore compare no more codes than the request's and the
+  account's limits allow (`AccountActivationTests` counts the decryptions).
+- No enumeration (review R1-V02): a row is written for **every** valid address (no e-mail and no matching code when
+  there is no active account awaiting activation), so answers, limits and timing match (`MinimumRequestDuration` pads
+  the request). An unknown address, an account with a password, a blocked, a paused, a long-code account and one
+  activated meanwhile answer alike, start and code alike (a code is compared only for an active account awaiting
+  activation and not paused); the activation itself leaves the address's limits as they were.
 - Limits in `ActivationOptions` (`Authentication:Activation`, validated at the start by `ActivationSettings`): code 10
-  min, password step 15 min, 5 wrong codes, 60 s between codes, 5 codes per address per hour, 15 wrong codes per account
+  min, password step 15 min, 5 wrong codes, 60 s between codes, 15 wrong codes per account
   across requests pause it (`User.ActivationFailures`, `ActivationPausedUntil`: 15 min, twice as long each round, at
   most a day); at 60 in total the account is sent only **long codes** (`User.LongActivationCodes`, column
   `long_activation_codes`: 12 letters of Crockford's base 32, 60 bits, e-mailed as `XXXX-XXXX-XXXX`, case, spaces and
@@ -604,11 +627,20 @@ e-mail is configured.
   `LongActivationCodes`. Parallel wrong codes are all counted (`xmin` of the request, a new `ConcurrencyStamp` of the
   account per failure, retried). **Another browser** asking for the same address while a code is valid (within 60 s
   of it, or once the hour's codes are used up) gets a request of its own (`ActivationChallenge.ForOtherBrowser`, no
-  e-mail; at most 20 an hour, then `too_many_codes`), never a ticket to the request that asked (review R1-N01): it has
+  e-mail), never a ticket to the request that asked (review R1-N01): it has
   attempts of its own (a stranger never uses up the owner's) and is checked against the newest code of the address,
   so the owner whose browser asked second enters the e-mailed code there (review R1-Q04); the right code verifies that
-  request and ends the code for every other one (`EndCode`), wrong codes count toward the account. Plus the
-  `activation` rate limit policy (30 requests / 10 min per IP).
+  request and ends the code for every other one (`EndCode`), wrong codes count toward the account. **Budgets per
+  network, ceilings per address** (review R1-N01): every request records its source (`ActivationChallenge.Source`, the
+  SHA-256 of `ClientAddress.Key`: IPv4 or the IPv6 /64), and the codes of an hour are counted per source
+  (`MaxCodesPerHour`, 5) and per address (`MaxCodesPerAddressPerHour`, 20), the other browsers' requests the same
+  way (`MaxOtherBrowsersPerHour`, 20, and `MaxOtherBrowsersPerAddressPerHour`, 100); the start refuses an address
+  ceiling not above its per-network budget (`ActivationSettings`). A stranger who uses up their network's budget gets
+  `too_many_codes` there while the owner on another network still gets a code; only many networks together reach the
+  address's ceiling, and while a code stands a browser whose network spent its codes still gets a request of its own
+  that the code opens (within the other browsers' budgets), so a stranger's burst never keeps the owner from the code
+  already e-mailed. The answers and limits stay the same whether or not an account is
+  behind the address. Plus the `activation` rate limit policy (30 requests / 10 min per IP).
 - Error codes the client relies on: `activation_invalid`, `activation_expired`, `no_activation`, `too_many_codes` (429),
   `email_unavailable` (503). Audit: `auth.activation-code-sent`, `auth.activation-failed`, `auth.activation-locked`, `auth.account-activated`.
 - There is no self-service "forgot password": the admin resets it and the user goes through the activation again.
@@ -708,8 +740,9 @@ e-mail is configured.
   R4-Q04): every attempt of a row carries the row's identifier as its `Message-ID` (a message the server took whose
   answer or save was lost goes again as the same e-mail), and the e-mails of a reaction to an integration event get
   identifiers derived from its outbox message (`EmailOutbox.KeyOf`: a second delivery queues nothing still waiting).
-  What a request sends with `SendAsync` after its own save (an invitation, a reset notice) is lost if the process dies
-  in between — "Надіслати запрошення ще раз" repeats it; settings
+  What a request sends with `SendAsync` after its own save (an invitation) is lost if the process dies in between —
+  "Надіслати запрошення ще раз" repeats it; a notice of what a change did (the e-mail changed, a password reset, a
+  second-factor lock) is enqueued and written by the save of that change (review R4-Q03); settings
   `Email:*` in `EmailOptions`, password only in user secrets): requests never wait for SMTP; nothing is sent without
   `Email:Host` and `Email:FromAddress`. Bodies are built by `EmailLayout` (inline-styled tables in the cabinet's
   style, plain text twin) inside `EmailLayout.InLanguage(user.Language, …)` so `Texts.T` follows the recipient. New
