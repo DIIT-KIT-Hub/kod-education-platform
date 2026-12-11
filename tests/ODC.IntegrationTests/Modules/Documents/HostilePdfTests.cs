@@ -30,6 +30,7 @@ public sealed class HostilePdfTests(OdcApplication app)
     public async Task A_deeply_nested_pdf_sent_with_the_signing_tool_is_refused_and_the_server_keeps_running()
     {
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        await ConfirmAsync(engineer, "Коваленко", "Марія Андріївна", "3000055555");
         var basis = Deep();
 
         using (var response = await engineer.SendFormAsync(
@@ -52,6 +53,7 @@ public sealed class HostilePdfTests(OdcApplication app)
     public async Task Cross_reference_streams_of_millions_of_entries_are_refused_within_little_memory()
     {
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        await ConfirmAsync(engineer, "Коваленко", "Марія Андріївна", "3000055555");
         var basis = XrefStreams(Deep(levels: 1), sections: 12, rows: 2_000_000);
         var before = GC.GetTotalAllocatedBytes(precise: true);
 
@@ -76,6 +78,7 @@ public sealed class HostilePdfTests(OdcApplication app)
     {
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
         using var director = await app.Accounts.SignInAsync(Demo.Director);
+        await ConfirmAsync(director, "Шевченко", "Олександр Іванович", "1234567899");
         var basis = Deep();
         var unit = (await engineer.GetAsync<List<UnitOptionDto>>("/api/v1/documents/author-units"))[0];
         Guid id;
@@ -219,5 +222,21 @@ public sealed class HostilePdfTests(OdcApplication app)
         var second = pdf.IndexOf('>', first) + 1;
         var range = string.Create(CultureInfo.InvariantCulture, $"/ByteRange [0 {first:D10} {second:D10} {pdf.Length - second:D10}]");
         return Encoding.Latin1.GetBytes(pdf.Replace(Placeholder, range, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Binds the demo person's taxpayer number to their account (nobody signs before: review R2-V01) with a key of the
+    /// test CA, unless an earlier test did.
+    /// </summary>
+    /// <param name="person">The person's client.</param>
+    /// <param name="surname">The surname.</param>
+    /// <param name="givenNames">The given names.</param>
+    /// <param name="taxNumber">The person's number.</param>
+    /// <returns>A task.</returns>
+    private async Task ConfirmAsync(ApiClient person, string surname, string givenNames, string taxNumber)
+    {
+        var now = app.Clock.GetUtcNow();
+        using var key = app.Authority.Issue(TestAuthority.Person(surname, givenNames, taxNumber), now.AddDays(-1), now.AddYears(1));
+        await TaxNumbers.ConfirmAsync(person, key, now);
     }
 }

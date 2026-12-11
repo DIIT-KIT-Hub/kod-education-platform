@@ -150,6 +150,12 @@ public static class AuditActions
     public const string TrustListApproved = "signing.trust-list-approved";
 
     /// <summary>
+    /// The owner bound their taxpayer number (РНОКПП) to their account by signing the cabinet's challenge with their key
+    /// (the platform's trail; the details name the certificate's issuer and serial number, never the number).
+    /// </summary>
+    public const string TaxNumberConfirmed = "signing.tax-number-confirmed";
+
+    /// <summary>
     /// The operator archived the entries of a trail older than a moment (operator command <c>audit-archive</c>): the
     /// entity is the moment (ISO 8601) — the only rows the trail lets the same transaction delete —, the details name
     /// the encrypted archive, its number of entries and the SHA-256 of its content.

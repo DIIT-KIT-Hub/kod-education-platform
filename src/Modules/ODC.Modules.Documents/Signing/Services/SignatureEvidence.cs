@@ -31,6 +31,10 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <see langword="null"/>: a detached XAdES signature of several files names each by its name, and the verifier of the
 /// national algorithms needs to know which data each name stands for.
 /// </param>
+/// <param name="Enveloped">
+/// Whether a CAdES signature must hold the signed bytes inside (an enveloped signature, as the confirmation of a taxpayer
+/// number asks: <see cref="TaxNumberChallenges"/>): a detached one is refused as one of other bytes.
+/// </param>
 public sealed record SignatureEvidence(
     SignatureFormat Format,
     ReadOnlyMemory<byte> Document,
@@ -42,4 +46,5 @@ public sealed record SignatureEvidence(
     string TaxNumber,
     NationalSignaturePriority Priority = NationalSignaturePriority.High,
     IReadOnlyList<ReadOnlyMemory<byte>>? Files = null,
-    IReadOnlyList<string>? FileNames = null);
+    IReadOnlyList<string>? FileNames = null,
+    bool Enveloped = false);

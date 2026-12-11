@@ -48,6 +48,29 @@ public sealed class Memberships(MasterDbContext master, AccessCache cache, TimeP
             .ToListAsync(cancellationToken));
 
     /// <summary>
+    /// The organizations of several people in one read (from the database, not the cache): for decisions about many
+    /// accounts at once (an import).
+    /// </summary>
+    /// <param name="userIds">The people.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The people of each organization (only those with a membership).</returns>
+    public async Task<IReadOnlyDictionary<Guid, List<Guid>>> GetMembershipsOfAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        if (userIds.Count == 0)
+        {
+            return new Dictionary<Guid, List<Guid>>();
+        }
+
+        var ids = userIds.Distinct().ToList();
+        var rows = await master.Memberships.AsNoTracking()
+            .Where(m => ids.Contains(m.UserId))
+            .Select(static m => new { m.OrganizationId, m.UserId })
+            .ToListAsync(cancellationToken);
+        return rows.GroupBy(static r => r.OrganizationId).ToDictionary(static g => g.Key, static g => g.Select(static r => r.UserId).ToList());
+    }
+
+    /// <summary>
     /// Which of the given people are members of an organization (read from the database, not the cache).
     /// </summary>
     /// <param name="organizationId">The organization.</param>

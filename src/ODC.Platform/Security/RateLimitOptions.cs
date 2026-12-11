@@ -51,4 +51,11 @@ public sealed class RateLimitOptions
     /// </summary>
     [Range(1, 10_000)]
     public int UserImports { get; set; } = 20;
+
+    /// <summary>
+    /// Gets or sets the confirmations of a taxpayer number (a signature of the cabinet's challenge, verified on the
+    /// server) per person in an hour: the client confirms once before the first signature, so a few suffice.
+    /// </summary>
+    [Range(1, 10_000)]
+    public int TaxNumberConfirmations { get; set; } = 20;
 }

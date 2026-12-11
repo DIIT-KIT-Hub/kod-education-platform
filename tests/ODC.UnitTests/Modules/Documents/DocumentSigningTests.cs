@@ -317,35 +317,41 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         Assert.Null(World.Verifier.Last);
         Assert.Empty((await GetAsync(World.AuthorA, id)).Signatures);
 
-        // Once an administrator enters it, the same signer signs, and the check gets that number.
+        // Once an administrator enters it, the signer takes the turn but signs only after binding the number to the
+        // account with their key (review R2-V01: the confirmation, TaxNumberConfirmationTests); then the check gets it.
         signer.SetTaxNumber("1234567899");
         await World.World.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
         Assert.True((await World.As(World.SignerA).SendAsync(new BeginSigningTurnCommand(id))).IsSuccess);
+        var unconfirmed = await SignAsync(World.SignerA, id);
+        Assert.Equal(SignerTaxNumbers.UnconfirmedCode, unconfirmed.Error!.Code);
+        Assert.Null(World.Verifier.Last);
+
+        World.SetTaxNumber(World.SignerA, "1234567899", confirmed: true);
         (await SignAsync(World.SignerA, id)).Ok();
         Assert.Equal("1234567899", World.Verifier.Last!.TaxNumber);
     }
 
     [Fact]
-    public async Task The_first_verified_signature_binds_the_taxpayer_number_to_its_account()
+    public async Task Only_the_account_that_confirmed_its_number_signs_under_it()
     {
-        // Review R2-Q01: an administrator may enter a number another organization's account already has (they must not
-        // learn whose it is), so the number is bound for good by the first signature its owner's key makes; another
-        // account carrying it signs nothing after that.
+        // Review R2-Q01/R2-V01: an administrator may enter a number another organization's account already has (they
+        // must not learn whose it is); the owner bound it with their key, so the other account carrying it signs nothing,
+        // and its refusal says only that its own number is unconfirmed — never whose it is. A signature binds nothing.
         var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);
         var twin = World.World.Master.Users.Single(u => u.Id == World.SignerA2.Id);
         twin.SetTaxNumber(World.SignerA.TaxNumber);
         await World.World.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         (await SignAsync(World.SignerA, id)).Ok();
-        Assert.NotNull(World.World.Master.Users.AsNoTracking().Single(u => u.Id == World.SignerA.Id).TaxNumberConfirmedAt);
+        Assert.Equal(DocumentWorld.Start, World.World.Master.Users.AsNoTracking().Single(u => u.Id == World.SignerA.Id).TaxNumberConfirmedAt);
 
         var refused = await SignAsync(World.SignerA2, id);
         Assert.Equal(ErrorType.Conflict, refused.Failure());
-        Assert.Equal(SignerTaxNumbers.TakenCode, refused.Error!.Code);
+        Assert.Equal(SignerTaxNumbers.UnconfirmedCode, refused.Error!.Code);
         Assert.Null(World.World.Master.Users.AsNoTracking().Single(u => u.Id == World.SignerA2.Id).TaxNumberConfirmedAt);
         Assert.Single((await GetAsync(World.AuthorA, id)).Signatures);
 
-        // The owner signs on; a number changed on the card is unbound until its next signature.
+        // A number changed on the card is unbound until its owner confirms it again.
         var owner = World.World.Master.Users.Single(u => u.Id == World.SignerA.Id);
         owner.SetTaxNumber("1234567899");
         Assert.Null(owner.TaxNumberConfirmedAt);
@@ -355,9 +361,7 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
     public async Task The_signing_time_lies_within_the_turn_and_the_number_on_the_card_goes_to_the_check()
     {
         var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);
-        var signer = World.World.Master.Users.Single(u => u.Id == World.SignerA.Id);
-        signer.SetTaxNumber("1234567899");
-        await World.World.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        World.SetTaxNumber(World.SignerA, "1234567899", confirmed: true);
 
         // Days after the submission the time a signature names may still lie only within the signing turn.
         World.Clock.Now += TimeSpan.FromDays(3);

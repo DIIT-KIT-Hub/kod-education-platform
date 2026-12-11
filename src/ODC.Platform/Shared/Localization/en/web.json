@@ -116,5 +116,9 @@
   "Рядки однієї пошти мають різні РНОКПП.": "The rows of one e-mail address have different taxpayer IDs.",
   "Цей РНОКПП уже вказано в іншому рядку файлу.": "This taxpayer ID is already given in another row of the file.",
   "Невідомий алгоритм підпису.": "Unknown signature algorithm.",
-  "Сервер зараз не може перевірити цей підпис: бібліотека перевірки національних алгоритмів не працює або зайнята. Спробуйте пізніше або зверніться до адміністратора.": "The server cannot verify this signature now: the verification library of the national algorithms is not working or is busy. Try again later or contact the administrator."
+  "Сервер зараз не може перевірити цей підпис: бібліотека перевірки національних алгоритмів не працює або зайнята. Спробуйте пізніше або зверніться до адміністратора.": "The server cannot verify this signature now: the verification library of the national algorithms is not working or is busy. Try again later or contact the administrator.",
+  "У Вашому обліковому записі не вказано РНОКПП, тому підписати не можна: сервер приймає лише підпис ключем, у сертифікаті якого Ваш РНОКПП. Внесіть свій РНОКПП у профілі (розділ «Профіль»).": "Your account has no taxpayer ID, so you cannot sign: the server accepts only a signature made with a key whose certificate carries your taxpayer ID. Enter your taxpayer ID in your profile (the «Profile» section).",
+  "Підтвердьте РНОКПП підписом перед першим підписанням: кабінет пов'язує номер з обліковим записом лише після підпису Вашим ключем запиту на підтвердження.": "Confirm your taxpayer ID with a signature before you sign for the first time: the cabinet ties the number to your account only once you sign its confirmation request with your key.",
+  "Запит на підтвердження РНОКПП недійсний або застарів. Підтвердьте РНОКПП ще раз.": "The taxpayer ID confirmation request is invalid or has expired. Confirm your taxpayer ID again.",
+  "Ваш РНОКПП вносить адміністратор кабінету у Вашу картку працівника.": "Your taxpayer ID is entered on your employee card by the administrator of the cabinet."
 }

@@ -20,6 +20,14 @@ namespace ODC.Modules.Identity.Profile.Services;
 internal sealed class ProfileAccount(MasterDbContext db, ICurrentUser currentUser, IAccessScope accessScope, PositionDirectory directory, OrganizationContext context)
 {
     /// <summary>
+    /// Gets a value indicating whether the user may enter or change their own taxpayer number (РНОКПП) in the profile:
+    /// whoever may change every account as a whole in the user card, a platform administrator (<c>administration.all</c>:
+    /// the number is checked against every account). Everyone else asks an administrator, who enters it in the card;
+    /// the signing slices name the profile in their refusal only to those who may (<c>SignerTaxNumbers</c>).
+    /// </summary>
+    public bool CanEditTaxNumber => currentUser.Has(Permissions.Administration.AllOrganizations);
+
+    /// <summary>
     /// The route group of the profile endpoints.
     /// </summary>
     /// <param name="api">The API group.</param>

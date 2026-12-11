@@ -712,6 +712,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         // A file the employee signed with the signing tool and kept in the cabinet with its copy (a detached signature).
         var now = app.Clock.GetUtcNow();
         using var key = app.Authority.Issue(TestAuthority.Person("Руденко", "Віктор Андрійович", "3000144437"), now.AddDays(-1), now.AddYears(1));
+        await TaxNumbers.ConfirmAsync(employee, key, now);
         var secret = Encoding.UTF8.GetBytes(SecretDocument);
         using var signedUpload = await employee.SendFormAsync(
             HttpMethod.Post,

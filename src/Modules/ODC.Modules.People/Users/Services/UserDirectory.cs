@@ -305,6 +305,24 @@ internal sealed class UserDirectory(
     }
 
     /// <summary>
+    /// Validates the taxpayer number typed for an existing account only when it changes (review R2-V03): the number the
+    /// account already holds — even one another account holds too, entered before — never blocks an edit of its name,
+    /// phone or positions. A changed number goes through <see cref="ValidateTaxNumberAsync"/>.
+    /// </summary>
+    /// <param name="taxNumber">The number as typed (empty removes it).</param>
+    /// <param name="account">The account.</param>
+    /// <param name="scope">The administration scope of the change.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>An error or <see langword="null"/>.</returns>
+    public Task<Error?> ValidateTaxNumberChangeAsync(string? taxNumber, User account, AdministrationScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        return Same(account.TaxNumber, taxNumber)
+            ? Task.FromResult<Error?>(null)
+            : ValidateTaxNumberAsync(taxNumber, account.Id, scope, cancellationToken);
+    }
+
+    /// <summary>
     /// The accounts holding some taxpayer numbers whose number the administrator may see: every account for a
     /// cabinet-wide scope (a platform administrator resolves conflicts), else those they may change as a whole — every
     /// position here in the scope, no position in another organization —, as the user card shows the number
@@ -418,6 +436,38 @@ internal sealed class UserDirectory(
         var target = new HashSet<string>(await permissions.GetEffectivePermissionsAsync(id, cancellationToken), StringComparer.Ordinal);
         target.UnionWith(await accountPermissions.GetCompleteUnionAsync(id, cancellationToken));
         return target;
+    }
+
+    /// <summary>
+    /// The permissions of several accounts here and in every organization they work in (<see cref="GetPermissionsEverywhereAsync(Guid, CancellationToken)"/>)
+    /// in one pass: one read here for all of them and one per organization of theirs (review R2-Q06).
+    /// </summary>
+    /// <param name="ids">The accounts.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The permissions of each account.</returns>
+    public async Task<Dictionary<Guid, HashSet<string>>> GetPermissionsEverywhereAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var here = await permissions.GetEffectivePermissionsAsync(ids, cancellationToken);
+        var elsewhere = await accountPermissions.GetCompleteUnionsAsync(ids, cancellationToken);
+        var result = new Dictionary<Guid, HashSet<string>>();
+        foreach (var id in ids.Distinct())
+        {
+            var held = new HashSet<string>(StringComparer.Ordinal);
+            if (here.TryGetValue(id, out var local))
+            {
+                held.UnionWith(local);
+            }
+
+            if (elsewhere.TryGetValue(id, out var union))
+            {
+                held.UnionWith(union);
+            }
+
+            result[id] = held;
+        }
+
+        return result;
     }
 
     /// <summary>

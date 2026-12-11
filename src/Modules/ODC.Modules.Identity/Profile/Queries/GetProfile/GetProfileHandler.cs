@@ -48,6 +48,9 @@ internal sealed class GetProfileHandler(ProfileAccount account, IIdentityService
             user.LastSignInAt,
             user.Language,
             user.PhotoId,
-            await account.CanEditPersonalDataAsync(positions, cancellationToken));
+            await account.CanEditPersonalDataAsync(positions, cancellationToken),
+            user.TaxNumber,
+            user.TaxNumber is not null && user.TaxNumberConfirmedAt is not null,
+            account.CanEditTaxNumber);
     }
 }

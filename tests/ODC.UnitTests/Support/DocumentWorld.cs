@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -166,6 +167,9 @@ internal sealed class DocumentWorld : IDisposable
     /// <summary>Gets the registration numbers.</summary>
     public CountingNumbers Numbers { get; } = new();
 
+    /// <summary>Gets the Data Protection keys every user's services share (the challenges of a taxpayer number).</summary>
+    public IDataProtectionProvider DataProtection { get; } = new EphemeralDataProtectionProvider();
+
     /// <summary>Gets the image processor.</summary>
     public ScriptedImageProcessor Images { get; } = new();
 
@@ -222,7 +226,24 @@ internal sealed class DocumentWorld : IDisposable
     }
 
     /// <summary>
-    /// Adds a user with one main position.
+    /// Sets the taxpayer number of an account as an administrator would, and whether the owner bound it to the account
+    /// (a signature of the cabinet's challenge: <c>ConfirmTaxNumber</c>), and saves it.
+    /// </summary>
+    /// <param name="user">The account (tracked by the master context of the world).</param>
+    /// <param name="taxNumber">The number, or <see langword="null"/> for none.</param>
+    /// <param name="confirmed">Whether it is confirmed.</param>
+    public void SetTaxNumber(User user, string? taxNumber, bool confirmed)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        var account = World.Master.Users.Single(u => u.Id == user.Id);
+        account.SetTaxNumber(taxNumber);
+        World.Master.Entry(account).Property(static u => u.TaxNumberConfirmedAt).CurrentValue = confirmed && taxNumber is not null ? Clock.Now : null;
+        World.Master.SaveChanges();
+    }
+
+    /// <summary>
+    /// Adds a user with one main position and a taxpayer number of their own, confirmed (nobody signs under an
+    /// unconfirmed number: <c>SignerTaxNumbers.RequireConfirmedAsync</c>).
     /// </summary>
     /// <param name="email">The e-mail.</param>
     /// <param name="lastName">The last name.</param>
@@ -236,6 +257,7 @@ internal sealed class DocumentWorld : IDisposable
         var user = new User(email, lastName, firstName, null) { NormalizedEmail = email.ToUpperInvariant() };
         user.SetTaxNumber(TestTaxNumbers.Next());
         World.Master.Users.Add(user);
+        World.Master.Entry(user).Property(static u => u.TaxNumberConfirmedAt).CurrentValue = Start;
         var member = new Member(MemberProfile.Of(user));
         member.SetPositions([(unit.Id, role.Id, (string?)null, true)]);
         Db.Members.Add(member);
@@ -282,6 +304,7 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton<IMarkdownRenderer, PlainMarkdown>();
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
         services.AddSingleton<ISignatureVerifier>(Verifier);
+        services.AddSingleton(DataProtection);
         services.AddSingleton(Options.Create(Signing));
         services.AddSingleton<IDocumentNumberGenerator>(Numbers);
 
@@ -428,6 +451,12 @@ internal sealed class DocumentWorld : IDisposable
         public Action<SignatureEvidence>? During { get; set; }
 
         /// <summary>
+        /// Gets or sets a real verifier that answers the next verifications instead of the script (a signature of a test
+        /// certification authority: the confirmation of a taxpayer number), or <see langword="null"/>.
+        /// </summary>
+        public ISignatureVerifier? Inner { get; set; }
+
+        /// <summary>
         /// Builds the content of a signature file.
         /// </summary>
         /// <param name="serials">The signers' certificate serial numbers.</param>
@@ -450,6 +479,11 @@ internal sealed class DocumentWorld : IDisposable
             if (Refusal is { } refusal)
             {
                 return refusal;
+            }
+
+            if (Inner is { } inner)
+            {
+                return inner.Verify(evidence);
             }
 
             if (Serials(evidence.Signed) is not { Length: > 0 } serials)

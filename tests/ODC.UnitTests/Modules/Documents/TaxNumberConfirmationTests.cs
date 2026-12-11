@@ -1,0 +1,353 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.Pkcs;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Commands.SigningTurn;
+using ODC.Modules.Documents.Signing.Commands.ConfirmTaxNumber;
+using ODC.Modules.Documents.Signing.Commands.IssueTaxNumberChallenge;
+using ODC.Modules.Documents.Signing.Services;
+using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Signatures;
+using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Results;
+
+namespace ODC.UnitTests.Modules.Documents;
+
+/// <summary>
+/// The binding of a taxpayer number to an account (review R2-V01): only a signature of the cabinet's own challenge — the
+/// account, the number, a one-time code, signed as an enveloped CAdES with a key whose certificate carries the number —
+/// confirms it; a document signature or a file of the signing tool never does, and neither signs under an unconfirmed
+/// number. The signatures are real ones of a test certification authority, checked by the server's verifier.
+/// </summary>
+/// <param name="database">The PostgreSQL test database of the class.</param>
+public sealed class TaxNumberConfirmationTests(PostgresDatabase database) : DocumentTestBase(database), IClassFixture<PostgresDatabase>
+{
+    [Fact]
+    public async Task A_signature_of_the_challenge_binds_the_number_to_the_account_and_is_audited()
+    {
+        using var keys = new TestKeys(World);
+        var number = Unconfirm(World.SignerA);
+
+        var issued = (await World.As(World.SignerA).SendAsync(new IssueTaxNumberChallengeCommand())).Ok();
+        Assert.False(issued.Confirmed);
+        Assert.Equal(DocumentWorld.Start + TaxNumberChallenges.Lifetime, issued.ExpiresAt);
+        var data = Convert.FromBase64String(issued.Data!);
+        var text = Encoding.UTF8.GetString(data);
+        Assert.Contains(number, text, StringComparison.Ordinal);
+        Assert.Contains(World.SignerA.Id.ToString(), text, StringComparison.Ordinal);
+        Assert.DoesNotContain(World.SignerA.Email!, text, StringComparison.Ordinal);
+
+        using var key = keys.Issue(number);
+        var confirmed = await World.As(World.SignerA).SendAsync(new ConfirmTaxNumberCommand(issued.Challenge!, Sign(data, key, World.Clock.Now.AddMinutes(-1))));
+
+        Assert.True(confirmed.IsSuccess, confirmed.Error?.Message);
+        Assert.True(World.Verifier.Last!.Enveloped);
+        Assert.Equal(number, World.Verifier.Last.TaxNumber);
+        Assert.Equal(World.Clock.Now, ConfirmedAt(World.SignerA));
+        var entry = Assert.Single(World.Audit.Entries, static e => e.Action == AuditActions.TaxNumberConfirmed);
+        Assert.Equal(World.SignerA.Id.ToString(), entry.EntityId);
+        Assert.DoesNotContain(number, entry.Details ?? string.Empty, StringComparison.Ordinal);
+
+        // Bound: no further challenge, and the person signs documents.
+        var again = (await World.As(World.SignerA).SendAsync(new IssueTaxNumberChallengeCommand())).Ok();
+        Assert.True(again.Confirmed);
+        Assert.Null(again.Challenge);
+        Assert.Null(again.Data);
+        keys.Detach();
+        var id = await CreateAsync(submit: true, signers: [World.SignerA]);
+        (await SignAsync(World.SignerA, id)).Ok();
+    }
+
+    [Fact]
+    public async Task A_challenge_holds_only_for_its_account_its_number_and_ten_minutes()
+    {
+        using var keys = new TestKeys(World);
+        var number = Unconfirm(World.SignerA);
+        using var key = keys.Issue(number);
+        var issued = (await World.As(World.SignerA).SendAsync(new IssueTaxNumberChallengeCommand())).Ok();
+        var signature = Sign(Convert.FromBase64String(issued.Data!), key, World.Clock.Now.AddMinutes(-1));
+
+        // A changed token, another account's, garbage.
+        var token = issued.Challenge!;
+        var tampered = token[..^3] + (token[^3] == 'A' ? 'B' : 'A') + token[^2..];
+        Assert.Equal(ConfirmTaxNumberHandler.ChallengeInvalidCode, (await World.As(World.SignerA).SendAsync(new ConfirmTaxNumberCommand(tampered, signature))).Error?.Code);
+        Assert.Equal(ConfirmTaxNumberHandler.ChallengeInvalidCode, (await World.As(World.SignerA2).SendAsync(new ConfirmTaxNumberCommand(token, signature))).Error?.Code);
+        Assert.Equal(ConfirmTaxNumberHandler.ChallengeInvalidCode, (await World.As(World.SignerA).SendAsync(new ConfirmTaxNumberCommand("not a token", signature))).Error?.Code);
+
+        // Expired after ten minutes.
+        World.Clock.Now += TaxNumberChallenges.Lifetime;
+        Assert.Equal(ConfirmTaxNumberHandler.ChallengeInvalidCode, (await World.As(World.SignerA).SendAsync(new ConfirmTaxNumberCommand(token, signature))).Error?.Code);
+        World.Clock.Now -= TaxNumberChallenges.Lifetime;
+
+        // The number changed on the card since it was issued.
+        World.SetTaxNumber(World.SignerA, "1234567899", confirmed: false);
+        var stale = await World.As(World.SignerA).SendAsync(new ConfirmTaxNumberCommand(token, signature));
+        Assert.Equal(ErrorType.Validation, stale.Failure());
+        Assert.Equal(ConfirmTaxNumberHandler.ChallengeInvalidCode, stale.Error?.Code);
+
+        Assert.Null(World.Verifier.Last);
+        Assert.Null(ConfirmedAt(World.SignerA));
+        Assert.DoesNotContain(World.Audit.Entries, static e => e.Action == AuditActions.TaxNumberConfirmed);
+    }
+
+    [Fact]
+    public void The_token_is_protected_and_read_on_the_applications_clock()
+    {
+        var clock = new DocumentWorld.ManualClock(DocumentWorld.Start);
+        var challenges = new TaxNumberChallenges(World.DataProtection, clock);
+        var account = Guid.NewGuid();
+
+        var (token, challenge) = challenges.Issue(account, "1234567899");
+        var read = challenges.Read(token);
+
+        Assert.NotNull(read);
+        Assert.Equal((account, "1234567899", DocumentWorld.Start), (read.UserId, read.TaxNumber, read.IssuedAt));
+        Assert.Equal(challenge.Nonce, read.Nonce);
+        Assert.Equal(32, read.Nonce.Length);
+        Assert.Equal(TaxNumberChallenges.DataOf(challenge), TaxNumberChallenges.DataOf(read));
+        Assert.NotEqual(challenge.Nonce, challenges.Issue(account, "1234567899").Challenge.Nonce);
+
+        // Another purpose's keys open nothing; a moment past the lifetime or far ahead neither.
+        Assert.Null(new TaxNumberChallenges(new OtherPurpose(World.DataProtection), clock).Read(token));
+        clock.Now = DocumentWorld.Start + TaxNumberChallenges.Lifetime - TimeSpan.FromSeconds(1);
+        Assert.NotNull(challenges.Read(token));
+        clock.Now = DocumentWorld.Start + TaxNumberChallenges.Lifetime;
+        Assert.Null(challenges.Read(token));
+        clock.Now = DocumentWorld.Start - TimeSpan.FromMinutes(5);
+        Assert.Null(challenges.Read(token));
+    }
+
+    [Fact]
+    public async Task A_signature_of_other_bytes_a_detached_one_or_another_persons_key_confirms_nothing()
+    {
+        using var keys = new TestKeys(World);
+        var number = Unconfirm(World.SignerA);
+        using var key = keys.Issue(number);
+        using var other = keys.Issue("3000011113");
+        var issued = (await World.As(World.SignerA).SendAsync(new IssueTaxNumberChallengeCommand())).Ok();
+        var data = Convert.FromBase64String(issued.Data!);
+        var at = World.Clock.Now.AddMinutes(-1);
+
+        Assert.Equal("signature_document_mismatch", (await ConfirmAsync(issued, Sign(Encoding.UTF8.GetBytes("Інший текст"), key, at))).Error?.Code);
+        Assert.Equal("signature_document_mismatch", (await ConfirmAsync(issued, Sign(data, key, at, detached: true))).Error?.Code);
+        Assert.Equal("certificate_other_person", (await ConfirmAsync(issued, Sign(data, other, at))).Error?.Code);
+        Assert.Equal("signature_unreadable", (await ConfirmAsync(issued, "не base64")).Error?.Code);
+
+        Assert.Null(ConfirmedAt(World.SignerA));
+        Assert.DoesNotContain(World.Audit.Entries, static e => e.Action == AuditActions.TaxNumberConfirmed);
+    }
+
+    [Fact]
+    public async Task A_number_another_account_confirmed_is_refused_only_once_the_key_proved_it()
+    {
+        // An administrator typed the number of a person who confirmed it into another account (a stooge): its
+        // signatures are refused as unconfirmed — telling nothing of the other account — and the number is refused as
+        // taken only after a signature of the challenge with the key carrying it.
+        using var keys = new TestKeys(World);
+        var number = World.SignerA.TaxNumber!;
+        World.SetTaxNumber(World.SignerA2, number, confirmed: false);
+        var id = await CreateAsync(submit: true, signers: [World.SignerA2]);
+
+        var signed = await SignAsync(World.SignerA2, id);
+        Assert.Equal(SignerTaxNumbers.UnconfirmedCode, signed.Error?.Code);
+        Assert.Equal(ErrorType.Conflict, signed.Failure());
+
+        var issued = (await World.As(World.SignerA2).SendAsync(new IssueTaxNumberChallengeCommand())).Ok();
+        Assert.False(issued.Confirmed);
+        using var key = keys.Issue(number);
+        var taken = await World.As(World.SignerA2).SendAsync(new ConfirmTaxNumberCommand(issued.Challenge!, Sign(Convert.FromBase64String(issued.Data!), key, World.Clock.Now.AddMinutes(-1))));
+
+        Assert.Equal(SignerTaxNumbers.TakenCode, taken.Error?.Code);
+        Assert.Equal(ErrorType.Conflict, taken.Failure());
+        Assert.Null(ConfirmedAt(World.SignerA2));
+        Assert.Equal(DocumentWorld.Start, ConfirmedAt(World.SignerA));
+    }
+
+    [Fact]
+    public async Task A_document_signature_never_binds_a_number()
+    {
+        // Review R2-V01: a signature the owner made of any bytes (a document signed elsewhere) proves nothing about the
+        // account it is sent from; the turn may be taken (the window confirms after reading the key), the signature not.
+        Unconfirm(World.SignerA);
+        var id = await CreateAsync(submit: true, signers: [World.SignerA]);
+
+        Assert.True((await World.As(World.SignerA).SendAsync(new BeginSigningTurnCommand(id))).IsSuccess);
+        var signed = await SignAsync(World.SignerA, id);
+
+        Assert.Equal(SignerTaxNumbers.UnconfirmedCode, signed.Error?.Code);
+        Assert.Null(World.Verifier.Last);
+        Assert.Null(ConfirmedAt(World.SignerA));
+        Assert.Empty((await GetAsync(World.AuthorA, id)).Signatures);
+    }
+
+    [Fact]
+    public async Task Without_a_number_no_challenge_is_issued_and_the_message_names_who_enters_it()
+    {
+        World.SetTaxNumber(World.SignerA, null, confirmed: false);
+
+        var employee = await World.As(World.SignerA).SendAsync(new IssueTaxNumberChallengeCommand());
+        Assert.Equal(SignerTaxNumbers.RequiredCode, employee.Error?.Code);
+        Assert.Equal(ErrorType.Forbidden, employee.Failure());
+        Assert.Contains("Попросіть адміністратора", employee.Error!.Message, StringComparison.Ordinal);
+
+        // A platform administrator enters their own number in the profile.
+        var administrator = await World.As(World.SignerA, permissions: new HashSet<string>([Permissions.Administration.AllOrganizations, Permissions.Documents.Sign])).SendAsync(new IssueTaxNumberChallengeCommand());
+        Assert.Equal(SignerTaxNumbers.RequiredCode, administrator.Error?.Code);
+        Assert.Contains("у профілі", administrator.Error!.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Confirmations_are_limited_per_person()
+    {
+        var options = new ODC.Platform.Security.RateLimitOptions();
+        Assert.Equal(20, options.TaxNumberConfirmations);
+        var person = new Microsoft.AspNetCore.Http.DefaultHttpContext
+        {
+            User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([new System.Security.Claims.Claim("sub", World.SignerA.Id.ToString())], "Jwt")),
+        };
+        Assert.Equal($"tax-number-confirmations:{World.SignerA.Id}", ConfirmTaxNumberEndpoint.Partition(person, options.TaxNumberConfirmations).PartitionKey);
+        Assert.StartsWith("tax-number-confirmations:", ConfirmTaxNumberEndpoint.Partition(new Microsoft.AspNetCore.Http.DefaultHttpContext(), 20).PartitionKey, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Makes a CAdES signature of bytes with a signing time.
+    /// </summary>
+    /// <param name="data">The signed bytes.</param>
+    /// <param name="certificate">The certificate with its key.</param>
+    /// <param name="at">The signing time.</param>
+    /// <param name="detached">Whether the bytes stay outside the signature.</param>
+    /// <returns>The base64 of the signature file.</returns>
+    private static string Sign(byte[] data, X509Certificate2 certificate, DateTimeOffset at, bool detached = false)
+    {
+        var cms = new SignedCms(new ContentInfo(data), detached);
+        var signer = new CmsSigner(certificate) { DigestAlgorithm = new Oid("2.16.840.1.101.3.4.2.1"), IncludeOption = X509IncludeOption.EndCertOnly };
+        signer.SignedAttributes.Add(new Pkcs9SigningTime(at.UtcDateTime));
+        cms.ComputeSignature(signer);
+        return Convert.ToBase64String(cms.Encode());
+    }
+
+    /// <summary>
+    /// Takes the confirmation of the number of an account back (the number stays): the state of a number an
+    /// administrator entered.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <returns>The number.</returns>
+    private string Unconfirm(User user)
+    {
+        var number = user.TaxNumber!;
+        World.SetTaxNumber(user, number, confirmed: false);
+        return number;
+    }
+
+    /// <summary>
+    /// When the account's number was confirmed, as the database holds it.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <returns>The moment, or <see langword="null"/>.</returns>
+    private DateTimeOffset? ConfirmedAt(User user)
+        => World.World.Master.Users.AsNoTracking().Where(u => u.Id == user.Id).Select(static u => u.TaxNumberConfirmedAt).Single();
+
+    /// <summary>
+    /// Sends a confirmation of SignerA.
+    /// </summary>
+    /// <param name="issued">The challenge.</param>
+    /// <param name="signature">The base64 of the signature.</param>
+    /// <returns>The result.</returns>
+    private Task<Result> ConfirmAsync(TaxNumberChallengeDto issued, string signature)
+        => World.As(World.SignerA).SendAsync(new ConfirmTaxNumberCommand(issued.Challenge!, signature));
+
+    /// <summary>
+    /// A test certification authority whose signatures the server's real verifier checks in place of the script.
+    /// </summary>
+    private sealed class TestKeys : IDisposable
+    {
+        /// <summary>
+        /// The world whose verifier answers with the real one.
+        /// </summary>
+        private readonly DocumentWorld _world;
+
+        /// <summary>
+        /// The authority.
+        /// </summary>
+        private readonly TestAuthority _authority = new();
+
+        /// <summary>
+        /// The PDF checks of the verifier.
+        /// </summary>
+        private readonly PdfInspection _pdf = new(PdfLimits.Default);
+
+        /// <summary>
+        /// The XML checks of the verifier.
+        /// </summary>
+        private readonly XadesInspection _xml = new(XadesLimits.Default);
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="TestKeys"/> class.
+        /// </summary>
+        /// <param name="world">The world.</param>
+        public TestKeys(DocumentWorld world)
+        {
+            _world = world;
+            world.Verifier.Inner = new DocumentSignatureVerifier(_authority.Trust, new NoNationalLibrary(), _pdf, _xml);
+        }
+
+        /// <summary>
+        /// Issues a qualified signing certificate carrying a taxpayer number, in force at the world's moment.
+        /// </summary>
+        /// <param name="taxNumber">The number.</param>
+        /// <returns>The certificate with its key.</returns>
+        public X509Certificate2 Issue(string taxNumber)
+            => _authority.Issue(TestAuthority.Person("Бондар", "Богдан", taxNumber), DocumentWorld.Start.AddYears(-1), DocumentWorld.Start.AddYears(1));
+
+        /// <summary>
+        /// Gives the verification back to the script (the scripted signatures of documents).
+        /// </summary>
+        public void Detach() => _world.Verifier.Inner = null;
+
+        /// <inheritdoc />
+        public void Dispose()
+        {
+            Detach();
+            _authority.Dispose();
+            _pdf.Dispose();
+            _xml.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// A server without the IIT library.
+    /// </summary>
+    private sealed class NoNationalLibrary : INationalSignatures
+    {
+        /// <inheritdoc />
+        public NationalSignatureResult Verify(byte[] signature, byte[] document, X509Certificate2 signer, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
+
+        /// <inheritdoc />
+        public NationalSignatureResult VerifyTimeStamp(byte[] token, byte[] data, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
+
+        /// <inheritdoc />
+        public NationalSignatureResult VerifyAsic(byte[] container, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
+
+        /// <inheritdoc />
+        public X509Certificate2? XmlSigner(byte[] xml, int index, NationalSignaturePriority priority) => null;
+
+        /// <inheritdoc />
+        public NationalSignatureResult VerifyXml(byte[] xml, int index, IReadOnlyList<(string Uri, byte[] Data)> references, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority) => NationalSignatureResult.Unavailable;
+
+        /// <inheritdoc />
+        public NationalSignatureState Describe() => throw new NotSupportedException();
+    }
+
+    /// <summary>
+    /// The same keys under another purpose (a token of another kind).
+    /// </summary>
+    /// <param name="inner">The provider.</param>
+    private sealed class OtherPurpose(IDataProtectionProvider inner) : IDataProtectionProvider
+    {
+        /// <inheritdoc />
+        public IDataProtector CreateProtector(string purpose) => inner.CreateProtector("ODC.Other");
+    }
+}

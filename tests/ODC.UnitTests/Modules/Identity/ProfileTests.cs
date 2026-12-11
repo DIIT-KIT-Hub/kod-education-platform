@@ -2,6 +2,7 @@ using ODC.Modules.Identity.Profile.Commands.RegenerateRecoveryCodes;
 using ODC.Modules.Identity.Profile.Commands.SetProfilePhoto;
 using ODC.Modules.Identity.Profile.Commands.SignOutEverywhere;
 using ODC.Modules.Identity.Profile.Commands.UpdateProfile;
+using ODC.Modules.Identity.Profile.Commands.UpdateProfileTaxNumber;
 using ODC.Modules.Identity.Profile.Queries.GetProfile;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -187,6 +188,76 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
 
         Assert.Equal(ErrorType.Validation, result.Failure());
         Assert.Null(Reload(_world.EmployeeA).PhotoId);
+    }
+
+    [Fact]
+    public async Task The_profile_shows_the_taxpayer_number_whether_it_is_confirmed_and_who_may_enter_it()
+    {
+        var employee = (await As(_world.EmployeeA).SendAsync(new GetProfileQuery())).Ok();
+        Assert.Equal(_world.EmployeeA.TaxNumber, employee.TaxNumber);
+        Assert.False(employee.TaxNumberConfirmed);
+        Assert.False(employee.CanEditTaxNumber);
+
+        var stored = Reload(_world.Admin);
+        _world.Master.Entry(stored).Property(static u => u.TaxNumberConfirmedAt).CurrentValue = DateTimeOffset.UtcNow;
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var administrator = (await As(_world.Admin).SendAsync(new GetProfileQuery())).Ok();
+        Assert.True(administrator.TaxNumberConfirmed);
+        Assert.True(administrator.CanEditTaxNumber);
+    }
+
+    [Fact]
+    public async Task A_platform_administrator_enters_their_own_number_and_must_confirm_it_again()
+    {
+        var stored = Reload(_world.Admin);
+        _world.Master.Entry(stored).Property(static u => u.TaxNumberConfirmedAt).CurrentValue = DateTimeOffset.UtcNow;
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var result = await As(_world.Admin).SendAsync(new UpdateProfileTaxNumberCommand(" 1234567899 "));
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        var admin = Reload(_world.Admin);
+        Assert.Equal("1234567899", admin.TaxNumber);
+        Assert.Null(admin.TaxNumberConfirmedAt);
+        var entry = Assert.Single(_audit.Entries, static e => e.Action == AuditActions.UserUpdated);
+        Assert.DoesNotContain("1234567899", entry.Details ?? string.Empty, StringComparison.Ordinal);
+        var profile = (await As(_world.Admin).SendAsync(new GetProfileQuery())).Ok();
+        Assert.Equal("1234567899", profile.TaxNumber);
+        Assert.False(profile.TaxNumberConfirmed);
+
+        // The same number again changes nothing; an empty one removes it.
+        Assert.True((await As(_world.Admin).SendAsync(new UpdateProfileTaxNumberCommand("1234567899"))).IsSuccess);
+        Assert.True((await As(_world.Admin).SendAsync(new UpdateProfileTaxNumberCommand(" "))).IsSuccess);
+        Assert.Null(Reload(_world.Admin).TaxNumber);
+    }
+
+    [Fact]
+    public async Task Nobody_else_enters_their_own_number()
+    {
+        var before = Reload(_world.HrA).TaxNumber;
+
+        var result = await As(_world.HrA).SendAsync(new UpdateProfileTaxNumberCommand("1234567899"));
+
+        Assert.Equal(ErrorType.Forbidden, result.Failure());
+        Assert.Equal(before, Reload(_world.HrA).TaxNumber);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    public async Task A_number_without_its_check_digit_or_held_by_another_account_is_refused()
+    {
+        var before = Reload(_world.Admin).TaxNumber;
+
+        var invalid = await As(_world.Admin).SendAsync(new UpdateProfileTaxNumberCommand("1234567890"));
+        var letters = await As(_world.Admin).SendAsync(new UpdateProfileTaxNumberCommand("12345abcde"));
+        var taken = await As(_world.Admin).SendAsync(new UpdateProfileTaxNumberCommand(_world.EmployeeB.TaxNumber));
+
+        Assert.Equal(ErrorType.Validation, invalid.Failure());
+        Assert.Equal(ErrorType.Validation, letters.Failure());
+        Assert.Equal(ErrorType.Conflict, taken.Failure());
+        Assert.Equal("tax_number_taken", taken.Error?.Code);
+        Assert.Equal(before, Reload(_world.Admin).TaxNumber);
+        Assert.Empty(_audit.Entries);
     }
 
     /// <summary>
