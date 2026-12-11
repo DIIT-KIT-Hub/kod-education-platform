@@ -40,16 +40,20 @@ function smallPdf(text: string): Buffer {
  * @param option The option text, or null for the first option.
  */
 async function choose(page: Page, label: string | RegExp, option: string | null): Promise<void> {
+    const field = page.getByLabel(label).first();
     const choice = (option === null ? page.getByRole("option") : page.getByRole("option", { name: option, exact: true })).first();
-    // The page may still be settling after an upload; open the list again until it shows.
+    // The page may still be settling after an upload, and a render may close the list between seeing the option and
+    // clicking it (a slow machine): open, click and check again, each step with a short limit, until the choice holds.
     await expect(async () => {
         if (!(await choice.isVisible())) {
-            await page.getByLabel(label).first().click();
+            await field.click({ timeout: 1500 });
         }
 
-        await expect(choice).toBeVisible({ timeout: 1500 });
-    }).toPass();
-    await choice.click();
+        await choice.click({ timeout: 1500 });
+        if (option !== null) {
+            await expect(field).toContainText(option, { timeout: 1500 });
+        }
+    }).toPass({ timeout: 30_000 });
 }
 
 /**
