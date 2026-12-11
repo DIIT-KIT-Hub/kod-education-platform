@@ -578,15 +578,23 @@ describe("TokenSigningClient on the page", () => {
          * @param bytes The bytes.
          * @returns The tag.
          */
+        // As the server answers (TrustListEndpoints): without it happy-dom would serve the previous test's copy.
+        const revalidate = "private, no-cache";
         const tag = (bytes: Uint8Array) => `"${createHash("sha256").update(bytes).digest("hex")}"`;
         server.use(
             http.get(
                 "*/api/v1/eusign/providers",
-                () => new HttpResponse(providers, { headers: { ETag: tag(providers), "Content-Type": "application/json" } }),
+                () =>
+                    new HttpResponse(providers, {
+                        headers: { ETag: tag(providers), "Content-Type": "application/json", "Cache-Control": revalidate },
+                    }),
             ),
             http.get(
                 "*/api/v1/eusign/certificates",
-                () => new HttpResponse(certificates, { headers: { ETag: certificatesTag ?? tag(certificates) } }),
+                () =>
+                    new HttpResponse(certificates, {
+                        headers: { ETag: certificatesTag ?? tag(certificates), "Cache-Control": revalidate },
+                    }),
             ),
         );
     }

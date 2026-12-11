@@ -53,14 +53,16 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         // the other, reading again, finds the turn taken.
         var id = await CreateAsync(submit: true, mode: SigningMode.Parallel);
         var gate = new SaveGate(2);
-        await using var first = World.OpenContext(new MeetBeforeSaving(gate));
-        await using var second = World.OpenContext(new MeetBeforeSaving(gate));
+        var meetFirst = new MeetBeforeSaving(gate);
+        var meetSecond = new MeetBeforeSaving(gate);
+        await using var first = World.OpenContext(meetFirst);
+        await using var second = World.OpenContext(meetSecond);
         var signerA = World.As(World.SignerA, first);
         var signerA2 = World.As(World.SignerA2, second);
 
         var results = await Task.WhenAll(
-            Task.Run(() => signerA.SendAsync(new BeginSigningTurnCommand(id))),
-            Task.Run(() => signerA2.SendAsync(new BeginSigningTurnCommand(id))));
+            Task.Run(() => meetFirst.AttendAsync(() => signerA.SendAsync(new BeginSigningTurnCommand(id)))),
+            Task.Run(() => meetSecond.AttendAsync(() => signerA2.SendAsync(new BeginSigningTurnCommand(id)))));
 
         Assert.Single(results, static r => r.IsSuccess);
         var refused = Assert.Single(results, static r => !r.IsSuccess);
@@ -551,22 +553,38 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         private readonly TaskCompletionSource _all = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         /// <summary>
-        /// The parties that arrived.
+        /// The parties that arrived or left without a save.
         /// </summary>
-        private int _arrived;
+        private int _done;
 
         /// <summary>
         /// Arrives and waits for the others.
         /// </summary>
-        /// <returns>A task that completes when every party arrived.</returns>
+        /// <returns>A task that completes when every party arrived or left.</returns>
         public Task ArriveAsync()
         {
-            if (Interlocked.Increment(ref _arrived) == parties)
+            Count();
+
+            // Generous: on a loaded machine (a full run beside other work) a party may take long to reach its save, and a
+            // party that ends without one releases the gate at once (Leave), so this limit only catches a real hang.
+            return _all.Task.WaitAsync(TimeSpan.FromMinutes(2), TestContext.Current.CancellationToken);
+        }
+
+        /// <summary>
+        /// Leaves without a save (the party's request ended before it saved): the others need not wait for it, and the
+        /// test then sees that request's own answer instead of a timeout of the gate.
+        /// </summary>
+        public void Leave() => Count();
+
+        /// <summary>
+        /// Counts a party and opens the gate after the last one.
+        /// </summary>
+        private void Count()
+        {
+            if (Interlocked.Increment(ref _done) == parties)
             {
                 _all.TrySetResult();
             }
-
-            return _all.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         }
     }
 
@@ -591,6 +609,28 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Runs a party's request; if it ends before its first save, the party leaves the gate.
+        /// </summary>
+        /// <typeparam name="T">The request's result.</typeparam>
+        /// <param name="request">The request.</param>
+        /// <returns>Its result.</returns>
+        public async Task<T> AttendAsync<T>(Func<Task<T>> request)
+        {
+            try
+            {
+                return await request();
+            }
+            finally
+            {
+                if (!_met)
+                {
+                    _met = true;
+                    gate.Leave();
+                }
+            }
         }
     }
 }
