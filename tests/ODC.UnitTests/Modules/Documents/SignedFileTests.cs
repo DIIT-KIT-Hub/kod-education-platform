@@ -282,6 +282,79 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
     }
 
     [Fact]
+    public async Task Many_saves_under_way_at_once_never_keep_more_than_the_quota()
+    {
+        // Review R7-Q02: eight whole saves (through the pipeline, each on a context and connection of its own) are under
+        // way together — every one that got its space is held inside its verification while the next ones come — so
+        // each quota decision is taken while the others are in flight. Three of 300 KB fit into a megabyte: exactly
+        // three keep their files, the others are refused before anything is read, and what is kept stays within it.
+        World.Signing.SignedFiles.PersonQuotaMegabytes = 1;
+        World.Signing.SignedFiles.ConcurrentChecks = 8;
+        World.Signing.SignedFiles.CheckWaitSeconds = 30;
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var file = new string('x', 300 * 1024);
+        using var resume = new SemaphoreSlim(0);
+        var arrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        World.Verifier.During = _ =>
+        {
+            Volatile.Read(ref arrived).TrySetResult();
+            resume.Wait(TimeSpan.FromSeconds(60), cancellationToken);
+        };
+        _ = World.As(World.ToolUser);
+        var contexts = new List<OrganizationDbContext>();
+        var held = new List<Task<Result<Guid>>>();
+        var refused = 0;
+        try
+        {
+            for (var i = 0; i < 8; i++)
+            {
+                var db = World.OpenContext();
+                contexts.Add(db);
+                var name = $"file-{i}.txt";
+                Volatile.Write(ref arrived, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+                var save = Task.Run(() => SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, World.ToolUser, db, (name, file)), cancellationToken);
+                var first = await Task.WhenAny(Volatile.Read(ref arrived).Task, save).WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
+                if (first == save)
+                {
+                    Assert.Equal("signed_files_quota", (await save).Error?.Code);
+                    refused++;
+                }
+                else
+                {
+                    held.Add(save);
+                }
+            }
+
+            Assert.Equal(3, held.Count);
+            Assert.Equal(5, refused);
+
+            // The held saves finish one after another (the fakes of the world are not shared between threads).
+            while (held.Count > 0)
+            {
+                resume.Release();
+                var done = await Task.WhenAny(held).WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
+                held.Remove(done);
+                Assert.True((await done).IsSuccess);
+            }
+        }
+        finally
+        {
+            World.Verifier.During = null;
+            resume.Release(8);
+            foreach (var db in contexts)
+            {
+                await db.DisposeAsync();
+            }
+        }
+
+        var list = (await World.As(World.ToolUser).SendAsync(new ListSignedFilesQuery())).Ok();
+        Assert.Equal(3, list.Files.Items.Count);
+        Assert.True(list.UsedBytes <= World.Signing.SignedFiles.PersonQuota(), $"{list.UsedBytes} bytes kept against a quota of {World.Signing.SignedFiles.PersonQuota()}.");
+        Assert.Empty(await World.Db.SignedFileReservations.AsNoTracking().ToListAsync(cancellationToken));
+        Assert.Equal("signed_files_quota", (await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, ("late.txt", file))).Error?.Code);
+    }
+
+    [Fact]
     public async Task Reservations_made_at_the_same_moment_never_hold_more_than_the_quota_of_a_person()
     {
         World.Signing.SignedFiles.PersonQuotaMegabytes = 1;

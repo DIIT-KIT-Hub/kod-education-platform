@@ -15,6 +15,7 @@ using Npgsql;
 using ODC.Modules.Documents.Signing.Endpoints;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Email;
+using ODC.Web.Hosting;
 using ODC.Web.Realtime;
 
 namespace ODC.IntegrationTests.Hosting;
@@ -158,6 +159,10 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
     /// <returns>The started host.</returns>
     public static async Task<OdcApplication> InProductionAsync()
     {
+        // A start in Production refuses a runtime without the security fixes this release relies on (RuntimeVersion,
+        // review R7-V03): such a machine cannot start one at all (the build server must have the runtime: it fails there).
+        var refusal = RuntimeVersion.Judge(Environment.Version, RuntimeVersion.AspNetCoreVersion(), null, development: false).Refusal;
+        Required.SkipWhen(refusal is not null, $"{refusal} A host in Production does not start on this machine.");
         var production = new OdcApplication(Environments.Production);
         production.RequireServer();
         await production.InitializeAsync();

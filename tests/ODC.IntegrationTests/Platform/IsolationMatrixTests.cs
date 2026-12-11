@@ -28,17 +28,21 @@ using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.RejectDocument;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Signing.Queries.ListSignedFiles;
+using ODC.Modules.Identity.Auth.Queries.GetAuthContext;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.People.Roles.Dtos;
 using ODC.Modules.People.Structure.Units.Dtos;
 using ODC.Modules.People.Users.Commands.SetUserStatus;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Endpoints;
+using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Reactions;
+using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Paging;
+using ODC.SharedKernel.Security;
 
 namespace ODC.IntegrationTests.Platform;
 
@@ -48,8 +52,11 @@ namespace ODC.IntegrationTests.Platform;
 /// unit, a person, a notification, a news article of the fund only with a comment and an image, a request to the support
 /// of a fund employee, the fund itself — at their own addresses and at the fund's (<c>/o/FUND/…</c>, where they would be
 /// guests). The matrix is built from the application's endpoints: every route with a parameter is tried with every method
-/// it answers, a new route without a value for its parameters (or a body, when it takes one) fails the test, and the
-/// only answers allowed are 404 and the 403 of a permission policy that refused before any data was read. Nothing leaks
+/// it answers, a new route without a value for its parameters (or a body, when it takes one) fails the test, and so
+/// does an exemption that names no route any more. Each request must get exactly the answer its person is due there
+/// (review R7-Q02): the 403 of the endpoint's permission policy (code <c>permission_required</c>, before any data is
+/// read) when the person lacks a permission it names in the organization the request lands in — read from that
+/// address's own context —, and 404 otherwise, so the check of the object itself is what refuses. Nothing leaks
 /// and nothing changes; a typing signal into the fund's chat reaches nobody. Identifiers in bodies are tried where they
 /// exist (the first organization's own chats and comments the director has no part in, the fund's objects at the fund's
 /// address for a guest), a guest of the fund reaches only what admitted them, and a former member let in again through a
@@ -95,8 +102,13 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     public async Task People_of_one_organization_neither_read_nor_change_the_work_of_another()
     {
         var fund = await FundWorkAsync();
-        var attempts = Attempts(app.Services.GetRequiredService<EndpointDataSource>().Endpoints, fund, out var gaps);
+        var endpoints = app.Services.GetRequiredService<EndpointDataSource>().Endpoints;
+        var attempts = Attempts(endpoints, fund, out var gaps);
         Assert.True(gaps.Count == 0, "The matrix has no value for these routes (add them to Value or Body, or to NotOrganizationData with the reason):" + Environment.NewLine + string.Join(Environment.NewLine, gaps));
+
+        // An exemption names a route that still exists (a renamed route must not keep a stale pass).
+        var routes = endpoints.OfType<RouteEndpoint>().Select(static e => Parameter().Replace("/" + e.RoutePattern.RawText!.TrimStart('/'), "{$1}")).ToHashSet(StringComparer.Ordinal);
+        Assert.All(NotOrganizationData.Keys, route => Assert.True(routes.Contains(route), $"{route} is exempted from the matrix but is no route any more."));
 
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
         using var hr = await app.Accounts.SignInAsync(Demo.Hr);
@@ -107,13 +119,21 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         {
             foreach (var prefix in new[] { string.Empty, "/o/FUND" })
             {
+                var held = await PermissionsAtAsync(client, prefix);
+                if (prefix.Length > 0)
+                {
+                    // At the fund's address a person of the first organization is at most a guest there.
+                    Assert.True(held.IsSubsetOf(OrganizationPermissions.Participant.Union(OrganizationPermissions.PlatformWide)), $"{who} holds more than a guest at the fund's address: {string.Join(", ", held)}");
+                }
+
                 foreach (var attempt in attempts)
                 {
                     using var response = await client.SendAsync(attempt.Method, prefix + attempt.Path, attempt.Body?.Invoke());
                     var text = await response.Content.ReadAsStringAsync(Token);
-                    if (!Isolated(response.StatusCode, text) || Leaks(text, fund))
+                    var expected = Mismatch(attempt, held, response.StatusCode, text);
+                    if (expected is not null || Leaks(text, fund))
                     {
-                        failures.Add($"{who} {attempt.Method} {prefix}{attempt.Path} → {(int)response.StatusCode} {CodeOf(text)}");
+                        failures.Add($"{who} {attempt.Method} {prefix}{attempt.Path} → {(int)response.StatusCode} {CodeOf(text)} (expected {expected ?? "no leak"})");
                     }
                 }
             }
@@ -137,7 +157,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             }
         }
 
-        Assert.True(failures.Count == 0, "Answered otherwise than 404 (or a permission policy's 403), or leaked:" + Environment.NewLine + string.Join(Environment.NewLine, failures));
+        Assert.True(failures.Count == 0, "Answered otherwise than the person is due (404, or the 403 of a permission policy they fail), or leaked:" + Environment.NewLine + string.Join(Environment.NewLine, failures));
 
         // Everything is as it was for the fund.
         using var head = await app.Accounts.SignInAsync(Demo.FundHead);
@@ -327,6 +347,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             .Where(static a => a.Path.StartsWith("/api/v1/documents/", StringComparison.Ordinal))
             .ToList();
         Assert.NotEmpty(attempts);
+        var held = await PermissionsAtAsync(person, "/o/ORG");
+        Assert.True(held.IsSubsetOf(OrganizationPermissions.Participant.Union(OrganizationPermissions.PlatformWide)), $"A former member let in again holds more than a guest: {string.Join(", ", held)}");
         foreach (var document in new[] { written, toSign })
         {
             foreach (var attempt in attempts)
@@ -334,9 +356,10 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
                 var path = "/o/ORG" + attempt.Path.Replace(fund.DocumentId.ToString(), document.ToString(), StringComparison.Ordinal);
                 using var response = await person.SendAsync(attempt.Method, path, attempt.Body?.Invoke());
                 var text = await response.Content.ReadAsStringAsync(Token);
-                if (!Isolated(response.StatusCode, text) || text.Contains(SecretOfTheFirst, StringComparison.Ordinal) || text.Contains("колишнього працівника", StringComparison.Ordinal))
+                var expected = Mismatch(attempt, held, response.StatusCode, text);
+                if (expected is not null || text.Contains(SecretOfTheFirst, StringComparison.Ordinal) || text.Contains("колишнього працівника", StringComparison.Ordinal))
                 {
-                    failures.Add($"former member {attempt.Method} {path} → {(int)response.StatusCode} {CodeOf(text)}");
+                    failures.Add($"former member {attempt.Method} {path} → {(int)response.StatusCode} {CodeOf(text)} (expected {expected ?? "no leak"})");
                 }
             }
         }
@@ -365,14 +388,18 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         await clerk.RefreshContextAsync();
         Assert.Contains("Акт для гостя", await TextAsync(clerk, $"/o/FUND/api/v1/documents/{admitted}"), StringComparison.Ordinal);
 
+        var held = await PermissionsAtAsync(clerk, "/o/FUND");
+        Assert.Contains(Permissions.Documents.View, held);
+        Assert.True(held.IsSubsetOf(OrganizationPermissions.Participant.Union(OrganizationPermissions.PlatformWide)), $"A guest holds more than a guest: {string.Join(", ", held)}");
         var failures = new List<string>();
         foreach (var attempt in attempts)
         {
             using var response = await clerk.SendAsync(attempt.Method, "/o/FUND" + attempt.Path, attempt.Body?.Invoke());
             var text = await response.Content.ReadAsStringAsync(Token);
-            if (!Isolated(response.StatusCode, text) || Leaks(text, fund))
+            var expected = Mismatch(attempt, held, response.StatusCode, text);
+            if (expected is not null || Leaks(text, fund))
             {
-                failures.Add($"guest {attempt.Method} /o/FUND{attempt.Path} → {(int)response.StatusCode} {CodeOf(text)}");
+                failures.Add($"guest {attempt.Method} /o/FUND{attempt.Path} → {(int)response.StatusCode} {CodeOf(text)} (expected {expected ?? "no leak"})");
             }
         }
 
@@ -380,6 +407,74 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Assert.DoesNotContain(fund.DocumentId.ToString(), await TextAsync(clerk, "/o/FUND/api/v1/documents?PageSize=100"), StringComparison.Ordinal);
         Assert.DoesNotContain(fund.ChatId.ToString(), await TextAsync(clerk, "/o/FUND/api/v1/chats"), StringComparison.Ordinal);
         Assert.DoesNotContain(fund.EmployeeId.ToString(), await TextAsync(clerk, "/o/FUND/api/v1/users?PageSize=100"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_guest_of_the_fund_finds_in_its_people_picker_only_the_people_of_their_chats_or_one_person_by_the_whole_address()
+    {
+        // Review R7-N02 (and R7-Q02): over HTTP at the fund's address, a guest let in by a document — a fresh account, so
+        // no other test has put them into a chat there — finds nobody of the fund by a part of a name or an address;
+        // once the fund's head opens a chat with them, they find the head by a part and still nobody else; anyone else
+        // only by the whole address, as that one person. Someone the fund never let in may not use the picker there.
+        using var admin = await app.Accounts.AdminAsync();
+        using var head = await app.Accounts.SignInAsync(Demo.FundHead);
+        using var hr = await app.Accounts.SignInAsync(Demo.FundHr);
+        using var employee = await app.Accounts.SignInAsync(Demo.FundEmployee);
+        var headId = head.Context!.User!.Id;
+        var hrId = hr.Context!.User!.Id;
+        var employeeId = employee.Context!.User!.Id;
+
+        var email = $"guest.{Guid.NewGuid():N}"[..18] + "@odc.local";
+        var guestId = await UserAdministration.CreateUserAsync(admin, email, "ORG", SystemRoles.Employee, "ORG");
+        await app.Mailbox.WaitForAsync(email);
+        using var guest = await app.Accounts.ActivateAsync(email, "Guest-Of-The-Fund-42");
+        var outsiderEmail = $"outer.{Guid.NewGuid():N}"[..18] + "@odc.local";
+        await UserAdministration.CreateUserAsync(admin, outsiderEmail, "ORG", SystemRoles.Employee, "ORG");
+        await app.Mailbox.WaitForAsync(outsiderEmail);
+        using var outsider = await app.Accounts.ActivateAsync(outsiderEmail, "Outside-Of-The-Fund-42");
+
+        // Never let in: the picker of the fund is refused by its policy before anything is searched.
+        using (var refused = await outsider.GetAsync($"/o/FUND/api/v1/chats/people?term={Uri.EscapeDataString(Demo.FundHr)}"))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            Assert.Equal("permission_required", CodeOf(await refused.Content.ReadAsStringAsync(Token)));
+        }
+
+        // Let in as a signer of a document of the fund's head.
+        var document = await DocumentRegistry.SubmitAsync(head, "Акт для гостя фонду", "Акт для гостя фонду", guestId);
+        await Eventually.UntilAsync(
+            async () =>
+            {
+                using var response = await guest.GetAsync($"/o/FUND/api/v1/documents/{document}");
+                return response.IsSuccessStatusCode;
+            },
+            TimeSpan.FromSeconds(30),
+            "the guest is let into the fund through the document");
+        await guest.RefreshContextAsync();
+        Assert.Contains(Permissions.Chats.Use, await PermissionsAtAsync(guest, "/o/FUND"));
+
+        async Task<List<Guid>> FindAsync(string term)
+            => [.. (await guest.GetAsync<List<UserLookupItemDto>>($"/o/FUND/api/v1/chats/people?term={Uri.EscapeDataString(term)}")).Select(static p => p.Id)];
+
+        // No chat yet: a part of the fund's addresses or of the domain finds nobody.
+        foreach (var part in new[] { "fund", "odc", "hr.fund", "projects" })
+        {
+            Assert.Empty(await FindAsync(part));
+        }
+
+        // The whole address finds that one person, whatever else the term would match.
+        Assert.Equal([hrId], await FindAsync(Demo.FundHr));
+        Assert.Equal([employeeId], await FindAsync(Demo.FundEmployee));
+
+        // The head opens a chat with the guest: the head is found by a part now, nobody else is.
+        await head.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(guestId));
+        var byPart = await FindAsync("fund");
+        Assert.Equal([headId], byPart);
+        Assert.Empty(await FindAsync("hr.fund"));
+        Assert.Equal([hrId], await FindAsync(Demo.FundHr));
+
+        // The first organization's own picker is untouched by the fund: a member of it finds their colleagues as usual.
+        Assert.Contains(await guest.GetAsync<List<UserLookupItemDto>>("/o/ORG/api/v1/chats/people?term=engineer"), static p => p.Email == Demo.Engineer);
     }
 
     [Fact]
@@ -454,14 +549,46 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     }
 
     /// <summary>
-    /// Whether an answer isolates: 404, or a permission policy's 403 (code <c>permission_required</c>: the policy refused
-    /// before any data was read; a handler's refusal, <c>forbidden</c>, would tell that the object exists).
+    /// The answer a person is due for a request of the matrix: the 403 of the endpoint's permission policy (code
+    /// <c>permission_required</c>: refused before any data was read) when they lack a permission it names — every
+    /// <see cref="RequirePermissionAttribute"/> of the endpoint (its own and its group's) needs one of its permissions —,
+    /// else 404: the object is not there for them. A handler's refusal (<c>forbidden</c>) would tell that the object
+    /// exists, and any other answer did something with it.
     /// </summary>
-    /// <param name="status">The status.</param>
-    /// <param name="text">The body.</param>
-    /// <returns>Whether it isolates.</returns>
-    private static bool Isolated(HttpStatusCode status, string text)
-        => status == HttpStatusCode.NotFound || (status == HttpStatusCode.Forbidden && CodeOf(text) == "permission_required");
+    /// <param name="attempt">The request.</param>
+    /// <param name="held">The permissions the person holds in the organization the request lands in.</param>
+    /// <returns>The status and, for a 403, the code.</returns>
+    private static (HttpStatusCode Status, string? Code) Expected(Attempt attempt, IReadOnlySet<string> held)
+        => attempt.Permissions.Any(any => !any.Any(held.Contains))
+            ? (HttpStatusCode.Forbidden, "permission_required")
+            : (HttpStatusCode.NotFound, null);
+
+    /// <summary>
+    /// What a request should have answered when it answered otherwise (<see cref="Expected"/>).
+    /// </summary>
+    /// <param name="attempt">The request.</param>
+    /// <param name="held">The permissions the person holds in the organization the request lands in.</param>
+    /// <param name="status">The status of the answer.</param>
+    /// <param name="text">The body of the answer.</param>
+    /// <returns>The expected answer, or <see langword="null"/> when it came.</returns>
+    private static string? Mismatch(Attempt attempt, IReadOnlySet<string> held, HttpStatusCode status, string text)
+    {
+        var (expected, code) = Expected(attempt, held);
+        return status == expected && (code is null || CodeOf(text) == code) ? null : $"{(int)expected}{(code is null ? string.Empty : " " + code)}";
+    }
+
+    /// <summary>
+    /// The permissions a person holds at an address: the context of that organization (its own address, or the
+    /// person's default organization for none).
+    /// </summary>
+    /// <param name="client">The person's browser.</param>
+    /// <param name="prefix">The organization's address prefix (<c>/o/CODE</c>) or nothing.</param>
+    /// <returns>The permissions.</returns>
+    private static async Task<HashSet<string>> PermissionsAtAsync(ApiClient client, string prefix)
+    {
+        var context = await client.GetAsync<AuthContextResponseDto>(prefix + "/api/v1/auth/context");
+        return new HashSet<string>(context.User!.Permissions, StringComparer.Ordinal);
+    }
 
     /// <summary>
     /// Whether a body shows something of the fund's work.
@@ -508,6 +635,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
                 path = path.Replace($"{{{parameter.Name}}}", Uri.EscapeDataString(value), StringComparison.Ordinal);
             }
 
+            // The permission policies of the endpoint (its own and its group's): each needs one of its permissions.
+            var permissions = endpoint.Metadata.GetOrderedMetadata<RequirePermissionAttribute>().Select(static a => a.Permissions).ToList();
             foreach (var method in endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? [])
             {
                 var accepts = endpoint.Metadata.GetMetadata<IAcceptsMetadata>();
@@ -521,7 +650,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
                     }
                 }
 
-                attempts.Add(new Attempt(new HttpMethod(method), path, body));
+                attempts.Add(new Attempt(new HttpMethod(method), path, body, permissions));
             }
         }
 
@@ -749,7 +878,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="Method">The method.</param>
     /// <param name="Path">The address (relative to an organization's address).</param>
     /// <param name="Body">The body, or null.</param>
-    private sealed record Attempt(HttpMethod Method, string Path, Func<HttpContent>? Body);
+    /// <param name="Permissions">The permission policies of the endpoint: each needs one of its permissions.</param>
+    private sealed record Attempt(HttpMethod Method, string Path, Func<HttpContent>? Body, IReadOnlyList<IReadOnlyList<string>> Permissions);
 
     /// <summary>
     /// The fund's work the matrix aims at.
