@@ -7,6 +7,8 @@
 //   node tools/SigningSamples/archive.mjs pack                 Fixtures/signed/* and Fixtures/dstu-sample.* → the archive
 //   node tools/SigningSamples/archive.mjs unpack [--github-env FILE] [--require]
 //                                                              the archive → the same files, nothing else written
+//   node tools/SigningSamples/archive.mjs check                opens the archive and compares it with the samples of
+//                                                              this machine, writing nothing (after a pack)
 //
 // The key comes only from the environment variable SIGNING_SAMPLES_KEY (never an argument: it would stay in the shell's
 // history and in the process list) and is never printed, but by `key`. The archive is
@@ -144,20 +146,10 @@ function pack() {
 }
 
 /**
- * Decrypts the archive into the fixtures folder.
- * @param {string[]} args The options: --github-env FILE, --require.
+ * Opens the archive: decrypts it and checks every entry's name, before anything is written.
+ * @returns {{ name: string, data: string }[]} The entries (data in base64).
  */
-function unpack(args) {
-    const githubEnv = args.includes("--github-env") ? args[args.indexOf("--github-env") + 1] : null;
-    if (!existsSync(archive)) {
-        if (args.includes("--require")) {
-            fail(`${archive} does not exist: pack the samples first (docs/signing-samples.md).`);
-        }
-
-        console.log(`${archive} does not exist: nothing to unpack.`);
-        return;
-    }
-
+function open() {
     const sealed = readFileSync(archive);
     if (sealed.length < magic.length + 12 + 16 || !sealed.subarray(0, magic.length).equals(magic)) {
         fail(`${archive} is not an archive of this format.`);
@@ -180,6 +172,26 @@ function unpack(args) {
         fail(`${archive} holds an entry the tests would not read.`);
     }
 
+    return files;
+}
+
+/**
+ * Decrypts the archive into the fixtures folder.
+ * @param {string[]} args The options: --github-env FILE, --require.
+ */
+function unpack(args) {
+    const githubEnv = args.includes("--github-env") ? args[args.indexOf("--github-env") + 1] : null;
+    if (!existsSync(archive)) {
+        if (args.includes("--require")) {
+            fail(`${archive} does not exist: pack the samples first (docs/signing-samples.md).`);
+        }
+
+        console.log(`${archive} does not exist: nothing to unpack.`);
+        return;
+    }
+
+    const files = open();
+
     // Everything was checked: only now is anything written.
     for (const file of files) {
         const path = join(fixtures, ...file.name.split("/"));
@@ -191,6 +203,27 @@ function unpack(args) {
     console.log(`${files.length} samples unpacked into ${fixtures} (${kinds.join(", ")}).`);
     if (githubEnv) {
         appendFileSync(githubEnv, `ODC_SIGNING_SAMPLES=${kinds.join(",")}\n`);
+    }
+}
+
+/**
+ * Opens the archive and compares it with the samples of this machine, writing nothing; names no file (a sample's name
+ * says only its format), only the counts, and fails when anything differs.
+ */
+function check() {
+    if (!existsSync(archive)) {
+        fail(`${archive} does not exist: pack the samples first (docs/signing-samples.md).`);
+    }
+
+    const packed = new Map(open().map((f) => [f.name, Buffer.from(f.data, "base64")]));
+    const local = new Map(collect().map((f) => [f.name, f.data]));
+    const same = [...packed].filter(([name, data]) => local.get(name)?.equals(data)).length;
+    const changed = [...packed].filter(([name, data]) => local.has(name) && !local.get(name).equals(data)).length;
+    const onlyPacked = [...packed.keys()].filter((name) => !local.has(name)).length;
+    const onlyLocal = [...local.keys()].filter((name) => !packed.has(name)).length;
+    console.log(`${packed.size} files in the archive (${kindsOf([...packed.keys()]).join(", ")}): ${same} the same as here, ${changed} different, ${onlyPacked} only in the archive, ${onlyLocal} only here.`);
+    if (same !== packed.size || onlyLocal > 0) {
+        fail("The archive does not hold the samples of this machine: pack them again.");
     }
 }
 
@@ -214,6 +247,9 @@ switch (command) {
     case "unpack":
         unpack(rest);
         break;
+    case "check":
+        check();
+        break;
     default:
-        fail("Usage: node tools/SigningSamples/archive.mjs key | pack | unpack [--github-env FILE] [--require]");
+        fail("Usage: node tools/SigningSamples/archive.mjs key | pack | unpack [--github-env FILE] [--require] | check");
 }

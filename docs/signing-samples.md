@@ -133,6 +133,7 @@ dotnet test tests/ODC.UnitTests -c Lead --no-build -- --filter-class ODC.UnitTes
 node tools/SigningSamples/archive.mjs key      # новий ключ (32 байти, base64) — значення секрету
 $env:SIGNING_SAMPLES_KEY = "<ключ>"
 node tools/SigningSamples/archive.mjs pack     # signed/* і dstu-sample.* → signing-samples.enc
+node tools/SigningSamples/archive.mjs check    # відкриває архів і звіряє з місцевими зразками, нічого не пише
 node tools/SigningSamples/archive.mjs unpack   # навпаки: перевіряє весь архів і лише тоді пише файли
 ```
 
@@ -142,7 +143,7 @@ node tools/SigningSamples/archive.mjs unpack   # навпаки: перевір�
   (`Required.SkipWithoutSigningSamples`). Без секрету (форки, pull request-и з форків) крок пише помітку
   «Signing samples skipped», а тести пропускаються.
 - **Що робить власник ключа** (один раз і після кожного нового набору зразків): зробити зразки (розділ 3) і зразок ДСТУ,
-  `key` (лише першого разу), `pack`, закомітити `signing-samples.enc`, **а потім** задати секрет репозиторію
+  `key` (лише першого разу), `pack`, `check`, закомітити `signing-samples.enc`, **а потім** задати секрет репозиторію
   `SIGNING_SAMPLES_KEY` (Settings → Secrets and variables → Actions). Секрет без архіву зупинить CI (`--require`).
   Ключ зберігайте поза репозиторієм; новий ключ — новий `pack` і новий секрет.
 - **Приватність**: кожна версія архіву лишається в історії git назавжди, зашифрована ключем, що її зробив. Ключ, який
