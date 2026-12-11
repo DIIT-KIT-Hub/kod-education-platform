@@ -16,7 +16,8 @@ export default defineConfig({
     fullyParallel: false,
     workers: 1,
     retries: 0,
-    reporter: process.env.CI ? [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]] : "list",
+    // On CI the github reporter also annotates every failure (readable without signing in, unlike the job's log).
+    reporter: process.env.CI ? [["list"], ["github"], ["html", { open: "never", outputFolder: "playwright-report" }]] : "list",
     use: {
         baseURL: process.env.E2E_BASE_URL ?? "https://localhost:7181",
         ignoreHTTPSErrors: true,
