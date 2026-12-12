@@ -26,7 +26,8 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// the same way with the platform's key (<see cref="KeepTrailOfAsync"/>, review I8.4): the platform keeps it after the
 /// organization's key is gone, and the operator reads it with <c>audit-archive show platform FILE</c>. The operator's
 /// earlier archives of that organization are encrypted again with the platform's key at the same time
-/// (<see cref="AdoptArchivesOfAsync"/>, review R5-Q01), so they stay readable too. The deletion of the archived rows
+/// (<see cref="AdoptArchivesOfAsync"/>, review R5-Q01), so they stay readable too; one its key does not read whole is
+/// moved aside unchanged instead of failing every attempt of the deletion (reviews R4-V05, R5-V05). The deletion of the archived rows
 /// goes in batches of <see cref="DeleteBatchSize"/>, each statement with the long limit (review R4-Q02).
 /// </summary>
 /// <param name="databases">Where the organizations' databases are.</param>
@@ -179,14 +180,20 @@ public sealed class AuditArchives(
     /// (the archiving entries of the trail, kept by <see cref="KeepTrailOfAsync"/>, name it). The organization's key goes
     /// with its registry row; the platform's key keeps every archive readable (<c>audit-archive show platform FILE</c>).
     /// An archive the key does not open — another organization's, or one given to the platform already — stays as it is,
-    /// so a deletion that is finished again does the same. Only this server's folder is seen: with several servers the
+    /// so a deletion that is finished again does the same. An archive of this organization's that its key does not read
+    /// whole — truncated or damaged on the disk: the key opens its first chunk but not the rest, or the name carries the
+    /// organization's identifier and neither its key nor the platform's opens it — could never be given to the platform,
+    /// and failing on it failed every attempt of the deletion for ever (reviews R4-V05, R5-V05): it is reported to
+    /// <paramref name="damaged"/> (which audits it) and then moved aside unchanged as <c>….damaged</c>, still encrypted
+    /// with the organization's key, which goes with the deletion. Only this server's folder is seen: with several servers the
     /// backup root must be shared storage (<see cref="OrganizationOptions.BackupRootShared"/>). The caller holds the lock
     /// of the trail's archives (<see cref="LockTrailAsync"/>).
     /// </summary>
     /// <param name="organization">The organization being deleted (its key is still in the registry).</param>
+    /// <param name="damaged">Records a damaged archive before it is moved aside.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>How many archives were encrypted again.</returns>
-    public async Task<int> AdoptArchivesOfAsync(Organization organization, CancellationToken cancellationToken)
+    public async Task<int> AdoptArchivesOfAsync(Organization organization, Func<DamagedArchive, Task> damaged, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
         if (!Directory.Exists(Folder))
@@ -194,18 +201,7 @@ public sealed class AuditArchives(
             return 0;
         }
 
-        var own = keys.Of(organization);
-        var platform = await keys.GetPlatformKeyAsync(cancellationToken);
-        var adopted = 0;
-        foreach (var file in ArchivesPossiblyOf(Folder, organization.Id))
-        {
-            if (await ReEncryptAsync(file, own, platform, cancellationToken))
-            {
-                adopted++;
-            }
-        }
-
-        return adopted;
+        return await AdoptArchivesAsync(Folder, organization.Id, keys.Of(organization), await keys.GetPlatformKeyAsync(cancellationToken), damaged, cancellationToken);
     }
 
     /// <summary>
@@ -293,6 +289,44 @@ public sealed class AuditArchives(
     }
 
     /// <summary>
+    /// Gives the archives of an organization in a folder to another key (<see cref="AdoptArchivesOfAsync"/>): every one
+    /// its key opens is encrypted again; a damaged one is reported and moved aside unchanged.
+    /// </summary>
+    /// <param name="folder">The folder of the archives.</param>
+    /// <param name="organization">The organization.</param>
+    /// <param name="own">Its key.</param>
+    /// <param name="platform">The platform's key.</param>
+    /// <param name="damaged">Records a damaged archive before it is moved aside.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>How many archives were encrypted again.</returns>
+    internal static async Task<int> AdoptArchivesAsync(string folder, Guid organization, byte[] own, byte[] platform, Func<DamagedArchive, Task> damaged, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(damaged);
+        var id = organization.ToString("N", CultureInfo.InvariantCulture);
+        var adopted = 0;
+        foreach (var file in ArchivesPossiblyOf(folder, organization))
+        {
+            switch (await ReEncryptAsync(file, own, platform, cancellationToken))
+            {
+                case ArchiveAdoption.Adopted:
+                    adopted++;
+                    break;
+
+                case ArchiveAdoption.Damaged:
+                    await SetAsideAsync(file, "its key opens it but does not read it to the end (truncated or damaged)", damaged);
+                    break;
+
+                // Named as this organization's, yet neither its key nor the platform's opens even its beginning.
+                case ArchiveAdoption.NotOpened when OwnerOf(Path.GetFileName(file)) == id && !await OpensWithAsync(file, platform, cancellationToken):
+                    await SetAsideAsync(file, "neither the organization's key nor the platform's opens it (damaged at its beginning)", damaged);
+                    break;
+            }
+        }
+
+        return adopted;
+    }
+
+    /// <summary>
     /// The operator's archives in a folder that may be an organization's (review R5-V04): every <c>…-before-…</c> archive
     /// named by that organization's identifier, and every older one named by no identifier, whatever its code — the
     /// organization's code changes when its root unit is renamed, so the name decides nothing; its key, which never
@@ -353,16 +387,28 @@ public sealed class AuditArchives(
     /// <param name="from">The key it should open with.</param>
     /// <param name="to">The new key.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns><see langword="true"/> when it was encrypted again; <see langword="false"/> when <paramref name="from"/>
-    /// does not open it (it is left as it is).</returns>
-    internal static async Task<bool> ReEncryptAsync(string file, byte[] from, byte[] to, CancellationToken cancellationToken)
+    /// <returns>Whether it was encrypted again, or is left as it is because <paramref name="from"/> does not open it or
+    /// does not read it to the end (damaged: the copy is never written).</returns>
+    internal static async Task<ArchiveAdoption> ReEncryptAsync(string file, byte[] from, byte[] to, CancellationToken cancellationToken)
     {
         if (!await OpensWithAsync(file, from, cancellationToken))
         {
-            return false;
+            return ArchiveAdoption.NotOpened;
         }
 
-        var (count, hash) = await DigestAsync(file, from, cancellationToken);
+        long count;
+        byte[] hash;
+        try
+        {
+            (count, hash) = await DigestAsync(file, from, cancellationToken);
+        }
+        catch (Exception exception) when (exception is CryptographicException or EndOfStreamException or InvalidDataException)
+        {
+            // A chunk after the first fails its authentication, or the file ends before its last chunk (reviews R4-V05,
+            // R5-V05).
+            return ArchiveAdoption.Damaged;
+        }
+
         var temporary = file + ".tmp";
         try
         {
@@ -388,7 +434,7 @@ public sealed class AuditArchives(
             }
 
             File.Move(temporary, file, overwrite: true);
-            return true;
+            return ArchiveAdoption.Adopted;
         }
         finally
         {
@@ -612,6 +658,27 @@ public sealed class AuditArchives(
         {
             return false;
         }
+    }
+
+    /// <summary>
+    /// Reports a damaged archive, then moves it aside unchanged under a name no archive has (<c>….damaged</c>), so no
+    /// later deletion or listing takes it for an archive again. Reported first: should the move fail, the deletion fails
+    /// and its next attempt reports it again, so no damaged archive is set aside unrecorded.
+    /// </summary>
+    /// <param name="file">The archive.</param>
+    /// <param name="error">Why it could not be read.</param>
+    /// <param name="damaged">Records it.</param>
+    /// <returns>A task.</returns>
+    private static async Task SetAsideAsync(string file, string error, Func<DamagedArchive, Task> damaged)
+    {
+        var target = file + ".damaged";
+        for (var copy = 2; File.Exists(target); copy++)
+        {
+            target = FormattableString.Invariant($"{file}.{copy}.damaged");
+        }
+
+        await damaged(new DamagedArchive(Path.GetFileName(file), Path.GetFileName(target), error));
+        File.Move(file, target);
     }
 
     /// <summary>

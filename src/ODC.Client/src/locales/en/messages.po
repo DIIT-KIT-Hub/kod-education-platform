@@ -2898,6 +2898,11 @@ msgctxt "document-kind"
 msgid "Лист"
 msgstr "Letter"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Лист вилучено з черги"
+msgstr "E-mail discarded from the queue"
+
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Лист не прийшов? Перевірте «Спам» і адресу або зверніться до адміністратора."
 msgstr "No e-mail? Check the spam folder and the address, or contact your administrator."
@@ -5193,6 +5198,11 @@ msgctxt "audit"
 msgid "Повторна доставка події з черги"
 msgstr "Outbox event retried"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Повторне надсилання листа з черги"
+msgstr "E-mail retried from the queue"
+
 #: src/features/admin/pages/AuditPage.tsx
 msgid "Подій не знайдено"
 msgstr "No events found"
@@ -5439,6 +5449,11 @@ msgstr "Start writing the post…"
 #: src/features/chats/components/ChatList.tsx
 msgid "Почніть розмову з колегою або створіть груповий чат."
 msgstr "Start a conversation with a colleague or create a group chat."
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Пошкоджений архів журналу відкладено при видаленні"
+msgstr "Damaged audit archive set aside on deletion"
 
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Пошта"
@@ -7086,6 +7101,10 @@ msgstr "Chats"
 #: src/features/chats/components/ChatList.tsx
 msgid "Чатів ще немає"
 msgstr "No chats yet"
+
+#: src/shared/i18n/display.ts
+msgid "Черга листів"
+msgstr "E-mail queue"
 
 #: src/shared/i18n/display.ts
 msgid "Черга подій"

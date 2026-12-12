@@ -188,6 +188,7 @@ export const auditCategories: readonly { readonly prefix: string; readonly name:
     { prefix: "organizations.", name: msg`Організації` },
     { prefix: "audit.", name: msg`Журнал аудиту` },
     { prefix: "outbox.", name: msg`Черга подій` },
+    { prefix: "email.", name: msg`Черга листів` },
     { prefix: "data.", name: msg`Інші зміни даних` },
 ];
 
@@ -244,6 +245,7 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "organizations.passwords-rotated": msg({ message: "Нові паролі бази організації", context: "audit" }),
     "organizations.creation-failed": msg({ message: "Невдале створення організації", context: "audit" }),
     "organizations.trail-exported": msg({ message: "Журнал аудиту збережено перед видаленням бази", context: "audit" }),
+    "organizations.archive-damaged": msg({ message: "Пошкоджений архів журналу відкладено при видаленні", context: "audit" }),
     "structure.changed": msg({ message: "Зміна структури", context: "audit" }),
     "structure.type-changed": msg({ message: "Зміна типу підрозділу", context: "audit" }),
     "structure.type-deleted": msg({ message: "Видалення типу підрозділу", context: "audit" }),
@@ -266,5 +268,7 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "audit.archived": msg({ message: "Архівування журналу аудиту", context: "audit" }),
     "outbox.retried": msg({ message: "Повторна доставка події з черги", context: "audit" }),
     "outbox.discarded": msg({ message: "Подію вилучено з черги", context: "audit" }),
+    "email.retried": msg({ message: "Повторне надсилання листа з черги", context: "audit" }),
+    "email.discarded": msg({ message: "Лист вилучено з черги", context: "audit" }),
     "data.changed": msg({ message: "Зміна даних", context: "audit" }),
 };

@@ -4,8 +4,10 @@ namespace ODC.Platform.Infrastructure.Email;
 
 /// <summary>
 /// An e-mail waiting to be sent (master table <c>email_outbox</c>): the message encrypted with Data Protection (it may
-/// hold an activation code), the attempts and the next one. A sent or refused message is deleted at once; one that
-/// failed every attempt stays a week for the operator, then goes.
+/// hold an activation code), the attempts and the next one. A sent message is deleted at once. One that failed every
+/// attempt, one the mail server refused for good and one that cannot be read or written is dead (<see cref="FailedAt"/>):
+/// kept <see cref="KeptDead"/> for the operator, who lists it, brings it back (<see cref="Revive"/>) or discards it
+/// (operator command <c>email</c>, review R4-W02), then it goes.
 /// </summary>
 public sealed class OutboxEmail : Entity
 {
@@ -13,6 +15,16 @@ public sealed class OutboxEmail : Entity
     /// How many times a message is tried.
     /// </summary>
     public const int MaxAttempts = 10;
+
+    /// <summary>
+    /// The longest error kept.
+    /// </summary>
+    public const int MaxErrorLength = 200;
+
+    /// <summary>
+    /// How long a dead message is kept for the operator (like a dead outbox message).
+    /// </summary>
+    public static readonly TimeSpan KeptDead = TimeSpan.FromDays(30);
 
     /// <summary>
     /// The pauses after the failed attempts (the last one repeats).
@@ -71,7 +83,7 @@ public sealed class OutboxEmail : Entity
     public DateTimeOffset NextAttemptAt { get; private set; }
 
     /// <summary>
-    /// Gets when it failed for good (every attempt), or null.
+    /// Gets when it died (every attempt failed, or it was refused for good, or it cannot be read or written), or null.
     /// </summary>
     public DateTimeOffset? FailedAt { get; private set; }
 
@@ -81,11 +93,57 @@ public sealed class OutboxEmail : Entity
     public string? LastError { get; private set; }
 
     /// <summary>
+    /// Gets the pause after the first failed attempt.
+    /// </summary>
+    internal static TimeSpan FirstPause => Pauses[0];
+
+    /// <summary>
     /// Gives a claimed message back untried (the sender stopped, or its lease is about to run out): due again at once,
     /// no attempt counted.
     /// </summary>
     /// <param name="now">The time.</param>
     public void Release(DateTimeOffset now) => NextAttemptAt = now;
+
+    /// <summary>
+    /// Puts an untried message off to a moment without counting an attempt (review R4-W01): the session failed for a
+    /// reason of the cabinet's side or of the connection, not of this message, so it waits with the message that met it.
+    /// </summary>
+    /// <param name="until">When it is tried next.</param>
+    public void Postpone(DateTimeOffset until) => NextAttemptAt = until;
+
+    /// <summary>
+    /// Records a refusal for good (an unknown mailbox, a policy against this message, an address that cannot be written,
+    /// a payload that cannot be read): an attempt counted and the message dead at once, kept for the operator instead of
+    /// deleted (review R4-W02), so <c>email retry</c> can bring it back once the cause is fixed.
+    /// </summary>
+    /// <param name="now">The time.</param>
+    /// <param name="error">The kind of the refusal (no addresses or texts).</param>
+    public void Refused(DateTimeOffset now, string error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        Attempts++;
+        LastError = Shorten(error);
+        FailedAt = now;
+    }
+
+    /// <summary>
+    /// Brings a dead message back (the operator's <c>email retry</c>, review R4-W02): no failed attempt counted, due at
+    /// once. Its last error stays until it is sent or fails again.
+    /// </summary>
+    /// <param name="now">The time.</param>
+    /// <returns><see langword="false"/> when the message is not dead (nothing changes).</returns>
+    public bool Revive(DateTimeOffset now)
+    {
+        if (FailedAt is null)
+        {
+            return false;
+        }
+
+        FailedAt = null;
+        Attempts = 0;
+        NextAttemptAt = now;
+        return true;
+    }
 
     /// <summary>
     /// Records a failed attempt: the next one after a growing pause, or none after <see cref="MaxAttempts"/>.
@@ -94,8 +152,9 @@ public sealed class OutboxEmail : Entity
     /// <param name="error">The kind of the failure.</param>
     public void Failed(DateTimeOffset now, string error)
     {
+        ArgumentNullException.ThrowIfNull(error);
         Attempts++;
-        LastError = error.Length > 200 ? error[..200] : error;
+        LastError = Shorten(error);
         if (Attempts >= MaxAttempts)
         {
             FailedAt = now;
@@ -104,4 +163,11 @@ public sealed class OutboxEmail : Entity
 
         NextAttemptAt = now + Pauses[Math.Min(Attempts, Pauses.Length) - 1];
     }
+
+    /// <summary>
+    /// Cuts an error to the column.
+    /// </summary>
+    /// <param name="error">The error.</param>
+    /// <returns>At most <see cref="MaxErrorLength"/> characters of it.</returns>
+    private static string Shorten(string error) => error.Length > MaxErrorLength ? error[..MaxErrorLength] : error;
 }

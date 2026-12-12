@@ -318,6 +318,10 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
             await writer.CompleteAsync(TestContext.Current.CancellationToken);
         }
 
+        // And one of its archives damaged on the disk (reviews R4-V05, R5-V05): it no longer stops the deletion.
+        var damaged = Path.Combine(archives.Folder, $"{code.ToLowerInvariant()}-before-20260101-20261208-030000-{id:N}.jsonl.odc");
+        await File.WriteAllBytesAsync(damaged, [1, 2, 3], TestContext.Current.CancellationToken);
+
         // A deletion whose request was cut off after it began (review R5-Q03): the background work finishes it.
         await app.InScopeAsync(async services =>
         {
@@ -346,7 +350,15 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         var exported = await app.InScopeAsync(services => services.GetRequiredService<MasterDbContext>().AuditEntries.AsNoTracking()
             .SingleAsync(e => e.Action == AuditActions.OrganizationTrailExported && e.EntityId == id.ToString(), TestContext.Current.CancellationToken));
         Assert.Contains("перешифрованих ключем платформи: 1", exported.Details, StringComparison.Ordinal);
+
+        // The damaged archive is kept unchanged beside them, and the platform's trail says so.
+        Assert.Equal(new byte[] { 1, 2, 3 }, await File.ReadAllBytesAsync(damaged + ".damaged", TestContext.Current.CancellationToken));
+        Assert.False(File.Exists(damaged));
+        var setAside = await app.InScopeAsync(services => services.GetRequiredService<MasterDbContext>().AuditEntries.AsNoTracking()
+            .SingleAsync(e => e.Action == AuditActions.OrganizationArchiveDamaged && e.EntityId == id.ToString(), TestContext.Current.CancellationToken));
+        Assert.Contains(Path.GetFileName(damaged) + ".damaged", setAside.Details, StringComparison.Ordinal);
         File.Delete(path);
+        File.Delete(damaged + ".damaged");
     }
 
     [Fact]

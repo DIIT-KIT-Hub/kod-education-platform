@@ -1,4 +1,5 @@
 using System.Globalization;
+using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
@@ -31,6 +32,10 @@ namespace ODC.Web.Hosting;
 /// counted, due at once: a running dispatcher delivers it at its next sweep); <c>outbox discard CODE|platform ID --yes</c>
 /// removes one for good. Both changes are audited in the trail of that database (review R4-Q06,
 /// <see cref="OutboxAdministration"/>).</item>
+/// <item><c>email dead</c>: the dead e-mails of the queue (moments, attempts, last error, the recipient's domain; never
+/// the address or the content); <c>email retry ID|--all</c> brings one or every dead e-mail back (no attempt counted, due
+/// at once: a running server sends it at its next round); <c>email discard ID --yes</c> removes one for good. Both
+/// changes are audited in the platform's trail (review R4-W02, <see cref="EmailAdministration"/>).</item>
 /// </list>
 /// </summary>
 internal static partial class OperatorCommands
@@ -38,12 +43,12 @@ internal static partial class OperatorCommands
     /// <summary>
     /// The usage of the commands.
     /// </summary>
-    private const string Usage = "Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes";
+    private const string Usage = "Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email discard ID --yes";
 
     /// <summary>
     /// The commands.
     /// </summary>
-    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "trust-list", "audit-archive", "outbox" };
+    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "trust-list", "audit-archive", "outbox", "email" };
 
     /// <summary>
     /// Splits the command (and its own arguments) from the host's settings (<c>--key=value</c>).
@@ -294,6 +299,11 @@ internal static partial class OperatorCommands
             case "outbox" when command.Length == 4 && string.Equals(command[1], "retry", StringComparison.OrdinalIgnoreCase) && (command[3] == "--all" || Guid.TryParse(command[3], out _)):
             case "outbox" when command.Length is 4 or 5 && string.Equals(command[1], "discard", StringComparison.OrdinalIgnoreCase) && Guid.TryParse(command[3], out _) && (command.Length == 4 || command[4] == "--yes"):
                 return await RunOutboxAsync(services, command, output, error, cancellationToken);
+
+            case "email" when command.Length == 2 && string.Equals(command[1], "dead", StringComparison.OrdinalIgnoreCase):
+            case "email" when command.Length == 3 && string.Equals(command[1], "retry", StringComparison.OrdinalIgnoreCase) && (command[2] == "--all" || Guid.TryParse(command[2], out _)):
+            case "email" when command.Length is 3 or 4 && string.Equals(command[1], "discard", StringComparison.OrdinalIgnoreCase) && Guid.TryParse(command[2], out _) && (command.Length == 3 || command[3] == "--yes"):
+                return await RunEmailAsync(services.GetRequiredService<EmailAdministration>(), command, output, error, cancellationToken);
         }
 
         await error.WriteLineAsync(Usage.AsMemory(), cancellationToken);
@@ -422,6 +432,81 @@ internal static partial class OperatorCommands
 
         return failed == 0 ? 0 : 1;
     }
+
+    /// <summary>
+    /// Runs an <c>email</c> command (review R4-W02): lists, brings back or discards the dead e-mails of the queue.
+    /// </summary>
+    /// <param name="email">The tool of the e-mail queue.</param>
+    /// <param name="command">The command: <c>email dead|retry|discard [ID|--all] [--yes]</c>.</param>
+    /// <param name="output">Where the results go.</param>
+    /// <param name="error">Where the failures go.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The exit code: 0 done, 1 no such dead e-mail (or a discard not confirmed).</returns>
+    private static async Task<int> RunEmailAsync(EmailAdministration email, string[] command, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        switch (command[1].ToLowerInvariant())
+        {
+            case "dead":
+                var dead = await email.ListDeadAsync(cancellationToken);
+                if (dead.Count == 0)
+                {
+                    await output.WriteLineAsync("No dead e-mails.".AsMemory(), cancellationToken);
+                }
+
+                foreach (var message in dead)
+                {
+                    await output.WriteLineAsync(Describe(message).AsMemory(), cancellationToken);
+                }
+
+                return 0;
+
+            case "retry":
+                var all = command[2] == "--all";
+                var revived = await email.RetryAsync(all ? null : Guid.Parse(command[2]), cancellationToken);
+                if (revived.Count == 0)
+                {
+                    await error.WriteLineAsync($"No dead e-mail {(all ? "at all" : command[2])}".AsMemory(), cancellationToken);
+                    return all ? 0 : 1;
+                }
+
+                foreach (var message in revived)
+                {
+                    await output.WriteLineAsync($"{message.Id} to {message.RecipientDomain ?? "(unreadable)"} is due again (a running server sends it within a quarter of a minute)".AsMemory(), cancellationToken);
+                }
+
+                return 0;
+
+            default:
+                var id = Guid.Parse(command[2]);
+                if (command.Length == 3)
+                {
+                    // Only a dead e-mail is discarded, and only when the operator confirmed it.
+                    var known = (await email.ListDeadAsync(cancellationToken)).FirstOrDefault(m => m.Id == id);
+                    var refusal = known is null
+                        ? $"No dead e-mail {id}"
+                        : $"{Describe(known)}\nIt will never be sent. Run the command again with --yes to discard it.";
+                    await error.WriteLineAsync(refusal.AsMemory(), cancellationToken);
+                    return 1;
+                }
+
+                if (await email.DiscardAsync(id, cancellationToken) is not { } gone)
+                {
+                    await error.WriteLineAsync($"No dead e-mail {id}".AsMemory(), cancellationToken);
+                    return 1;
+                }
+
+                await output.WriteLineAsync($"{gone.Id} to {gone.RecipientDomain ?? "(unreadable)"} discarded".AsMemory(), cancellationToken);
+                return 0;
+        }
+    }
+
+    /// <summary>
+    /// Describes a dead e-mail on one line (the recipient's domain only, never the address or the content).
+    /// </summary>
+    /// <param name="message">The e-mail.</param>
+    /// <returns>The line.</returns>
+    private static string Describe(DeadEmail message)
+        => string.Create(CultureInfo.InvariantCulture, $"{message.Id} to {message.RecipientDomain ?? "(unreadable)"} queued {message.CreatedAt:u}, dead {message.DeadAt:u} after {message.Attempts} attempts: {message.Error}");
 
     /// <summary>
     /// Describes a dead message on one line (never its payload).

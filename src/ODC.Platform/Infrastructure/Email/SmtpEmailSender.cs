@@ -13,12 +13,22 @@ namespace ODC.Platform.Infrastructure.Email;
 /// <summary>
 /// Sends the due e-mails of the master table <c>email_outbox</c> (written by <see cref="EmailOutbox"/>; woken by it, else every
 /// few seconds)
-/// over SMTP (MailKit), up to <see cref="BatchSize"/> through one connection. A sent message and one the
-/// server refuses for good for that message or its recipient (<see cref="SmtpRefusals"/>: an unknown mailbox, a policy,
-/// a malformed address) are deleted; a failed connection, a temporary refusal or a refusal caused by the cabinet's own
-/// side (its sign-in, sender address, the protocol: review R4-V03 — then the rest of the batch too, nothing dropped)
-/// tries the message again later (<see cref="OutboxEmail.Failed"/>: a growing pause, at most
-/// <see cref="OutboxEmail.MaxAttempts"/> times). The rows are claimed for a lease in one statement (<c>FOR UPDATE SKIP
+/// over SMTP (MailKit), up to <see cref="BatchSize"/> through one connection. A sent message is deleted. One the server
+/// refuses for good for that message or its recipient (<see cref="SmtpRefusals"/>: an unknown mailbox, a policy, a
+/// malformed address) is dead (<see cref="OutboxEmail.Refused"/>), kept <see cref="OutboxEmail.KeptDead"/> for the
+/// operator's <c>email retry</c> (review R4-W02) — but the class of a refusal is decided per session, not per message
+/// (review R4-V03): the same refusal (<see cref="SmtpRefusals.SameRefusal"/>) for <see cref="SameRefusalSpread"/> or more
+/// different recipients of a session — different domains for a refusal about a mailbox — is the server refusing the
+/// cabinet (a relay that refuses outside recipients, a policy against its sender), logged as an error, and each such
+/// message is tried again later like a temporary refusal instead of being dropped; the session goes on, so a server that
+/// refuses only some recipients for the cabinet's reason still takes the others. A temporary refusal tries the message
+/// again later (<see cref="OutboxEmail.Failed"/>: a growing pause, at most <see cref="OutboxEmail.MaxAttempts"/>
+/// attempts, then dead). A failure of the session itself — the connection or the sign-in failing, the connection
+/// breaking, a refusal of the cabinet's own side (its sign-in, sender address, the protocol) — counts an attempt only for
+/// the message it met (the first of the batch when the connection failed: a message that causes it cannot hold the queue
+/// for ever) and puts every untried message of the batch off to that message's next attempt without counting one, and no
+/// session is opened before then (review R4-W01: formerly every message of the batch lost an attempt, so an outage or a
+/// wrong password of a day killed the whole queue). The rows are claimed for a lease in one statement (<c>FOR UPDATE SKIP
 /// LOCKED</c>), so two instances never send one message at once: a batch stops trying further messages
 /// <see cref="LeaseMargin"/> before its lease runs out, the outcome of every message is saved as soon as the server
 /// answered it, and what a stop or the lease left untried is due again at once (review R4-Q03). The one window left —
@@ -47,9 +57,10 @@ internal sealed partial class SmtpEmailSender(
     public const int BatchSize = 50;
 
     /// <summary>
-    /// How long a message that failed every attempt is kept.
+    /// The fewest different recipients (for a refusal about a mailbox: domains) one refusal of a session must reach to be
+    /// the server refusing the cabinet, not the recipients (review R4-V03).
     /// </summary>
-    private static readonly TimeSpan FailedKept = TimeSpan.FromDays(7);
+    internal const int SameRefusalSpread = 2;
 
     /// <summary>
     /// How long claimed messages belong to the instance sending them.
@@ -67,9 +78,15 @@ internal sealed partial class SmtpEmailSender(
     private static readonly TimeSpan Poll = TimeSpan.FromSeconds(15);
 
     /// <summary>
-    /// When the failed messages were last cleared.
+    /// When the dead messages were last cleared.
     /// </summary>
     private DateTimeOffset _cleared;
+
+    /// <summary>
+    /// Until when no session is opened: a failure of the session (the connection, the sign-in, a refusal of the cabinet's
+    /// side) put the batch off to the next attempt of the message it met (review R4-W01).
+    /// </summary>
+    private DateTimeOffset _pausedUntil;
 
     /// <summary>
     /// Builds the MIME message.
@@ -97,15 +114,21 @@ internal sealed partial class SmtpEmailSender(
     /// <summary>
     /// Sends one batch of due messages (claimed for a lease). The outcome of each message is saved as soon as the mail
     /// server answered it, so a stop in the middle of a batch sends nothing again that was sent; what the batch did not
-    /// try (a stop, a lease about to run out) is given back at once without counting an attempt (review R4-Q03).
+    /// try (a stop, a lease about to run out) is given back at once without counting an attempt (review R4-Q03). Nothing
+    /// is tried while a failure of the session pauses the queue (review R4-W01).
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>How many messages were due.</returns>
     internal async Task<int> SendDueAsync(CancellationToken cancellationToken)
     {
+        var now = time.GetUtcNow();
+        if (now < _pausedUntil)
+        {
+            return 0;
+        }
+
         await using var scope = scopes.CreateAsyncScope();
         var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
-        var now = time.GetUtcNow();
 
         // One statement claims the due rows for a lease (no transaction held while the mail server answers): another
         // instance skips them, and a crash in the middle makes them due again only after the lease. RETURNING keeps no
@@ -120,18 +143,22 @@ internal sealed partial class SmtpEmailSender(
         }
 
         var open = due.ToHashSet();
-        async Task SettleAsync(OutboxEmail row, string? error)
+        async Task SettleAsync(IReadOnlyList<OutboxEmail> rows, Action<OutboxEmail, DateTimeOffset>? change)
         {
-            if (error is null)
+            var at = time.GetUtcNow();
+            foreach (var row in rows)
             {
-                master.OutboxEmails.Remove(row);
-            }
-            else
-            {
-                row.Failed(time.GetUtcNow(), error);
-            }
+                if (change is null)
+                {
+                    master.OutboxEmails.Remove(row);
+                }
+                else
+                {
+                    change(row, at);
+                }
 
-            open.Remove(row);
+                open.Remove(row);
+            }
 
             // Kept even when the stop comes now: a sent message is never sent again.
             await master.SaveChangesAsync(CancellationToken.None);
@@ -160,6 +187,26 @@ internal sealed partial class SmtpEmailSender(
         }
 
         return due.Count;
+    }
+
+    /// <summary>
+    /// Deletes the messages dead for longer than <see cref="OutboxEmail.KeptDead"/> (at most once an hour).
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    internal async Task ClearDeadAsync(CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        if (now - _cleared < TimeSpan.FromHours(1))
+        {
+            return;
+        }
+
+        _cleared = now;
+        await using var scope = scopes.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var before = now - OutboxEmail.KeptDead;
+        await master.OutboxEmails.Where(e => e.FailedAt != null && e.FailedAt < before).ExecuteDeleteAsync(cancellationToken);
     }
 
     /// <inheritdoc />
@@ -206,31 +253,42 @@ internal sealed partial class SmtpEmailSender(
     private static partial void LogLeaseRunsOut(ILogger logger, int count);
 
     /// <summary>
-    /// Logs a message refused for good.
+    /// Logs a message that can never be sent (it cannot be read or written).
     /// </summary>
     /// <param name="logger">The logger.</param>
-    /// <param name="exception">The refusal.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The mail server refused an e-mail for good")]
+    /// <param name="exception">The failure.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "An e-mail can never be sent; it is kept as dead for the operator (email dead)")]
     private static partial void LogRefused(ILogger logger, Exception exception);
 
     /// <summary>
     /// Logs a message refused for good by its recipient's server or a policy (the address is never logged).
     /// </summary>
     /// <param name="logger">The logger.</param>
-    /// <param name="status">The reply code.</param>
+    /// <param name="refusal">The refusal (the reply and enhanced status codes).</param>
     /// <param name="command">What was refused (the recipient, the message).</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The mail server refused an e-mail for good ({Status}, {Command}); it is dropped")]
-    private static partial void LogRefusedFor(ILogger logger, int status, MailKit.Net.Smtp.SmtpErrorCode command);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The mail server refused an e-mail for good ({Refusal}, {Command}); it is kept as dead for the operator (email dead)")]
+    private static partial void LogRefusedFor(ILogger logger, string refusal, SmtpErrorCode command);
+
+    /// <summary>
+    /// Logs one refusal a session gave several recipients alike (review R4-V03): the server refuses the cabinet, not them.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="refusal">The refusal (the reply and enhanced status codes).</param>
+    /// <param name="command">What was refused.</param>
+    /// <param name="spread">The different recipients (or domains) refused alike.</param>
+    /// <param name="count">The messages kept for a later attempt.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "The mail server refused {Spread} different recipients alike ({Refusal}, {Command}): it refuses the cabinet (a relay that refuses outside recipients, a policy against the sender), not them — check Email:* and the mail server; {Count} e-mail(s) are kept and tried again later")]
+    private static partial void LogRefusedAlike(ILogger logger, string refusal, SmtpErrorCode command, int spread, int count);
 
     /// <summary>
     /// Logs a refusal caused by the cabinet's own side (sign-in, sender address, protocol): no message is dropped.
     /// </summary>
     /// <param name="logger">The logger.</param>
-    /// <param name="status">The reply code.</param>
+    /// <param name="refusal">The refusal (the reply and enhanced status codes).</param>
     /// <param name="command">What was refused.</param>
-    /// <param name="count">The messages kept for a later attempt.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "The mail server refuses the cabinet's e-mails ({Status}, {Command}): check Email:* (the account, the sender address, the security); {Count} e-mail(s) are kept and tried again later")]
-    private static partial void LogRefusedOurs(ILogger logger, int status, MailKit.Net.Smtp.SmtpErrorCode command, int count);
+    /// <param name="count">The untried messages put off with the one refused.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "The mail server refuses the cabinet's e-mails ({Refusal}, {Command}): check Email:* (the account, the sender address, the security); the refused e-mail counts an attempt, {Count} untried e-mail(s) wait with it without counting one")]
+    private static partial void LogRefusedOurs(ILogger logger, string refusal, SmtpErrorCode command, int count);
 
     /// <summary>
     /// Logs a failed round of sending.
@@ -239,6 +297,13 @@ internal sealed partial class SmtpEmailSender(
     /// <param name="exception">The failure.</param>
     [LoggerMessage(Level = LogLevel.Error, Message = "A round of sending e-mails failed")]
     private static partial void LogRoundFailed(ILogger logger, Exception exception);
+
+    /// <summary>
+    /// The domain of an address.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>What follows its last <c>@</c>.</returns>
+    private static string DomainOf(string address) => address[(address.LastIndexOf('@') + 1)..];
 
     /// <summary>
     /// Sends the due messages whenever new ones arrive or the poll interval passes.
@@ -269,7 +334,7 @@ internal sealed partial class SmtpEmailSender(
                 {
                 }
 
-                await ClearFailedAsync(stoppingToken);
+                await ClearDeadAsync(stoppingToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
             {
@@ -280,15 +345,15 @@ internal sealed partial class SmtpEmailSender(
 
     /// <summary>
     /// Delivers messages: through the pickup folder or one SMTP connection, settling each as soon as its outcome is
-    /// known.
+    /// known (a refusal for good once the session showed whether it was the recipient's).
     /// </summary>
     /// <param name="rows">The messages.</param>
     /// <param name="deadline">When the batch stops trying further messages (the lease is about to run out).</param>
-    /// <param name="settle">Records the outcome of a message: <see langword="null"/> when it is done (sent, or refused
-    /// for good), else the kind of failure of a message tried again later.</param>
+    /// <param name="settle">Records the outcome of messages: <see langword="null"/> when they are sent (deleted), else the
+    /// change of their state (a failed attempt, a refusal for good, a postponement).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    private async Task DeliverAsync(List<OutboxEmail> rows, DateTimeOffset deadline, Func<OutboxEmail, string?, Task> settle, CancellationToken cancellationToken)
+    private async Task DeliverAsync(List<OutboxEmail> rows, DateTimeOffset deadline, Func<IReadOnlyList<OutboxEmail>, Action<OutboxEmail, DateTimeOffset>?, Task> settle, CancellationToken cancellationToken)
     {
         var settings = options.Value;
         var messages = new List<(OutboxEmail Row, EmailMessage Message)>();
@@ -300,10 +365,15 @@ internal sealed partial class SmtpEmailSender(
             }
             catch (Exception exception) when (exception is CryptographicException or InvalidDataException or System.Text.Json.JsonException)
             {
-                // Unreadable (the keys were replaced): it can never be sent.
+                // Unreadable (the keys were replaced): it can never be sent; the operator sees it among the dead.
                 LogRefused(logger, exception);
-                await settle(row, null);
+                await settle([row], (r, now) => r.Refused(now, $"Unreadable: {exception.GetType().Name}"));
             }
+        }
+
+        if (messages.Count == 0)
+        {
+            return;
         }
 
         if (settings.UsesPickupDirectory)
@@ -314,11 +384,22 @@ internal sealed partial class SmtpEmailSender(
             {
                 var path = Path.Combine(folder, FormattableString.Invariant($"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.eml"));
                 await ToMime(row.Id, message, settings).WriteToAsync(path, cancellationToken);
-                await settle(row, null);
+                await settle([row], null);
             }
 
             LogSent(logger, messages.Count);
             return;
+        }
+
+        // A failure of the session itself is no message's fault (review R4-W01): the message it met counts an attempt —
+        // so one that causes it cannot hold the queue for ever, and the pause grows with its attempts —, every untried
+        // message of the batch waits for that attempt without counting one, and no session is opened before it.
+        async Task HoldAsync(OutboxEmail met, IEnumerable<OutboxEmail> untried, string error)
+        {
+            await settle([met], (r, now) => r.Failed(now, error));
+            var until = met.FailedAt is null ? met.NextAttemptAt : time.GetUtcNow() + OutboxEmail.FirstPause;
+            await settle([.. untried], (r, _) => r.Postpone(until));
+            _pausedUntil = until;
         }
 
         using var client = new SmtpClient();
@@ -339,16 +420,12 @@ internal sealed partial class SmtpEmailSender(
         catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
         {
             LogDeferred(logger, messages.Count, exception);
-            foreach (var (row, _) in messages)
-            {
-                await settle(row, exception.GetType().Name);
-            }
-
+            await HoldAsync(messages[0].Row, messages.Skip(1).Select(static m => m.Row), exception.GetType().Name);
             return;
         }
 
         var sent = 0;
-        var stopped = false;
+        List<Refusal> refused = [];
         for (var index = 0; index < messages.Count; index++)
         {
             if (time.GetUtcNow() >= deadline)
@@ -359,63 +436,59 @@ internal sealed partial class SmtpEmailSender(
             }
 
             var (row, message) = messages[index];
-            string? error = null;
+            var untried = messages.Skip(index + 1).Select(static m => m.Row);
+            var stopped = false;
             try
             {
                 await client.SendAsync(new SendRequest(ToMime(row.Id, message, settings)), cancellationToken);
                 sent++;
+                await settle([row], null);
             }
             catch (SmtpCommandException exception)
             {
-                // Review R4-V03: only a refusal of this message or its recipient drops it; one of the cabinet's own side
-                // (its sign-in, sender, the protocol) would refuse every message, so the batch is kept for later.
-                var status = (int)exception.StatusCode;
+                // Review R4-V03: only a refusal of this message or its recipient drops it — and only once the session
+                // showed that it refused nobody else alike; one of the cabinet's own side (its sign-in, sender, the
+                // protocol) would refuse every message, so the batch waits for a later attempt.
+                var error = SmtpRefusals.Describe(exception);
                 switch (SmtpRefusals.Classify(exception))
                 {
                     case SmtpRefusal.Permanent:
-                        LogRefusedFor(logger, status, exception.ErrorCode);
+                        var (key, mailbox) = SmtpRefusals.SameRefusal(exception);
+                        refused.Add(new Refusal(row, key, mailbox ? DomainOf(message.To) : message.To, error, exception.ErrorCode));
                         break;
 
                     case SmtpRefusal.Transient:
-                        error = $"{exception.GetType().Name} {status}";
+                        await settle([row], (r, now) => r.Failed(now, error));
                         break;
 
                     default:
-                        LogRefusedOurs(logger, status, exception.ErrorCode, messages.Count - index);
-                        foreach (var (rest, _) in messages.Skip(index))
-                        {
-                            await settle(rest, $"{exception.GetType().Name} {status}");
-                        }
-
+                        LogRefusedOurs(logger, error, exception.ErrorCode, messages.Count - index - 1);
+                        await HoldAsync(row, untried, error);
                         stopped = true;
                         break;
                 }
             }
             catch (Exception exception) when (exception is ParseException or FormatException)
             {
-                // An address that cannot be written: this message is dropped, the connection is still good.
+                // An address that cannot be written: this message can never go, the connection is still good.
                 LogRefused(logger, exception);
+                await settle([row], (r, now) => r.Refused(now, exception.GetType().Name));
             }
             catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
             {
-                // The connection broke: this and the rest later.
+                // The connection broke: this message counts an attempt, the rest waits for it.
                 LogDeferred(logger, messages.Count - index, exception);
-                foreach (var (rest, _) in messages.Skip(index))
-                {
-                    await settle(rest, exception.GetType().Name);
-                }
-
-                break;
+                await HoldAsync(row, untried, exception.GetType().Name);
+                stopped = true;
             }
 
             if (stopped)
             {
                 break;
             }
-
-            await settle(row, error);
         }
 
+        await JudgeAsync(refused, settle);
         if (client.IsConnected)
         {
             await client.DisconnectAsync(quit: true, cancellationToken);
@@ -425,22 +498,44 @@ internal sealed partial class SmtpEmailSender(
     }
 
     /// <summary>
-    /// Deletes the messages that failed every attempt a week ago (once an hour).
+    /// Settles the refusals for good of a session (review R4-V03): one refusal that reached
+    /// <see cref="SameRefusalSpread"/> or more different recipients (domains, for a refusal about a mailbox) is the server
+    /// refusing the cabinet — logged as an error, and each of its messages tried again later like a temporary refusal (an
+    /// attempt counted: it was tried; after <see cref="OutboxEmail.MaxAttempts"/> it is dead for the operator) —; any other
+    /// is its recipient's, and its message is dead at once.
     /// </summary>
-    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <param name="refused">The refusals for good of the session.</param>
+    /// <param name="settle">Records the outcome of messages.</param>
     /// <returns>A task.</returns>
-    private async Task ClearFailedAsync(CancellationToken cancellationToken)
+    private async Task JudgeAsync(List<Refusal> refused, Func<IReadOnlyList<OutboxEmail>, Action<OutboxEmail, DateTimeOffset>?, Task> settle)
     {
-        var now = time.GetUtcNow();
-        if (now - _cleared < TimeSpan.FromHours(1))
+        foreach (var alike in refused.GroupBy(static r => r.Key))
         {
-            return;
-        }
+            var first = alike.First();
+            var spread = alike.Select(static r => r.Recipient).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+            if (spread >= SameRefusalSpread)
+            {
+                LogRefusedAlike(logger, first.Error, first.Command, spread, alike.Count());
+                await settle([.. alike.Select(static r => r.Row)], (r, now) => r.Failed(now, first.Error));
+                continue;
+            }
 
-        _cleared = now;
-        await using var scope = scopes.CreateAsyncScope();
-        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
-        var before = now - FailedKept;
-        await master.OutboxEmails.Where(e => e.FailedAt != null && e.FailedAt < before).ExecuteDeleteAsync(cancellationToken);
+            foreach (var refusal in alike)
+            {
+                LogRefusedFor(logger, refusal.Error, refusal.Command);
+            }
+
+            await settle([.. alike.Select(static r => r.Row)], (r, now) => r.Refused(now, first.Error));
+        }
     }
+
+    /// <summary>
+    /// A refusal for good of a session, settled when the session showed whether it was the recipient's.
+    /// </summary>
+    /// <param name="Row">The message.</param>
+    /// <param name="Key">What makes two refusals the same (<see cref="SmtpRefusals.SameRefusal"/>).</param>
+    /// <param name="Recipient">Who was refused: the address, or its domain for a refusal about a mailbox.</param>
+    /// <param name="Error">The description kept with the message.</param>
+    /// <param name="Command">What was refused.</param>
+    private sealed record Refusal(OutboxEmail Row, string Key, string Recipient, string Error, SmtpErrorCode Command);
 }

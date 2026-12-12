@@ -8,7 +8,9 @@ namespace ODC.Platform.Infrastructure.Email;
 /// enhanced status code (RFC 3463, the <c>class.subject.detail</c> at the start of the reply's text): only a refusal of
 /// this one message or its recipient drops the message; a temporary one tries it again later; one caused by the
 /// cabinet's own side — its sign-in, its sender address, the protocol, the mail system or the network — would refuse
-/// every message alike, so it drops none and tries the batch again after a pause.
+/// every message alike, so it drops none and tries the batch again after a pause. A refusal of one message is judged
+/// once more against the others of its session by <see cref="SmtpEmailSender"/> (review R4-V03): the same refusal for
+/// several recipients (<see cref="SameRefusal"/>) is the cabinet's side too.
 /// </summary>
 internal static partial class SmtpRefusals
 {
@@ -89,6 +91,45 @@ internal static partial class SmtpRefusals
         }
 
         return ByReplyCode(error, code);
+    }
+
+    /// <summary>
+    /// The enhanced status code of a reply (RFC 3463), if its text begins with one.
+    /// </summary>
+    /// <param name="text">The reply's text.</param>
+    /// <returns>The code (<c>5.1.1</c>), or <see langword="null"/>.</returns>
+    public static string? EnhancedStatusOf(string? text)
+        => EnhancedStatus().Match(text ?? string.Empty) is { Success: true } match
+            ? FormattableString.Invariant($"{match.Groups["class"].Value}.{match.Groups["subject"].Value}.{match.Groups["detail"].Value}")
+            : null;
+
+    /// <summary>
+    /// What makes two refusals of a session the same one (review R4-V03): the command refused, the reply code and the
+    /// enhanced status code — never the text, which often names the recipient.
+    /// </summary>
+    /// <param name="exception">The refusal.</param>
+    /// <returns>Its key, and whether it is about a mailbox (5.1.x addressing, 5.2.x mailbox status): such refusals of
+    /// one domain are told apart only by the domain, since a list of mistyped addresses of one organization is refused
+    /// alike for each of them.</returns>
+    public static (string Key, bool Mailbox) SameRefusal(SmtpCommandException exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        var enhanced = EnhancedStatusOf(exception.ResponseText ?? exception.Message);
+        var key = FormattableString.Invariant($"{exception.ErrorCode} {(int)exception.StatusCode} {enhanced}");
+        return (key, enhanced is not null && (enhanced.StartsWith("5.1.", StringComparison.Ordinal) || enhanced.StartsWith("5.2.", StringComparison.Ordinal)));
+    }
+
+    /// <summary>
+    /// Describes a refusal for the queue (no address, no text): the exception, the reply code and the enhanced status
+    /// code.
+    /// </summary>
+    /// <param name="exception">The refusal.</param>
+    /// <returns>The description (<c>SmtpCommandException 550 5.1.1</c>).</returns>
+    public static string Describe(SmtpCommandException exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        var enhanced = EnhancedStatusOf(exception.ResponseText ?? exception.Message);
+        return FormattableString.Invariant($"{nameof(SmtpCommandException)} {(int)exception.StatusCode}{(enhanced is null ? string.Empty : " " + enhanced)}");
     }
 
     /// <summary>

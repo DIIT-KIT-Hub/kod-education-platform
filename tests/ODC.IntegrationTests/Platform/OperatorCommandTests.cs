@@ -5,7 +5,7 @@ namespace ODC.IntegrationTests.Platform;
 /// <summary>
 /// The operator's commands on the running cabinet's services, with their exit codes and what they print: migrating
 /// again, a backup of one organization, the refusals (an unknown code, a restore into an active organization) and a
-/// cancelled command (a failing one: OrganizationLifecycleTests).
+/// cancelled command (a failing one: OrganizationLifecycleTests), the e-mail queue's dead messages.
 /// </summary>
 /// <param name="app">The application.</param>
 [Collection(IntegrationCollection.Name)]
@@ -48,6 +48,28 @@ public sealed class OperatorCommandTests(OdcApplication app)
         Assert.Equal(1, code);
         Assert.StartsWith("Cancelled: ", error.ToString(), StringComparison.Ordinal);
         Assert.Empty(output.ToString());
+    }
+
+    [Fact]
+    public async Task The_dead_e_mails_are_listed_and_one_that_is_not_dead_is_neither_brought_back_nor_discarded()
+    {
+        // Review R4-W02: the counterpart of "outbox" for the e-mail queue, with the same exit codes.
+        var unknown = Guid.NewGuid().ToString();
+
+        var dead = await RunAsync("email", "dead");
+        var all = await RunAsync("email", "retry", "--all");
+        var retry = await RunAsync("email", "retry", unknown);
+        var unconfirmed = await RunAsync("email", "discard", unknown);
+        var discard = await RunAsync("email", "discard", unknown, "--yes");
+
+        Assert.Equal(0, dead.Code);
+        Assert.Empty(dead.Error);
+        Assert.DoesNotContain("@", dead.Output, StringComparison.Ordinal);
+        Assert.Equal(0, all.Code);
+        Assert.Equal((1, $"No dead e-mail {unknown}"), (retry.Code, retry.Error.Trim()));
+        Assert.Equal((1, $"No dead e-mail {unknown}"), (unconfirmed.Code, unconfirmed.Error.Trim()));
+        Assert.Equal((1, $"No dead e-mail {unknown}"), (discard.Code, discard.Error.Trim()));
+        Assert.Empty(retry.Output + unconfirmed.Output + discard.Output);
     }
 
     [Fact]

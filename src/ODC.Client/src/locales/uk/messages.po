@@ -2898,6 +2898,11 @@ msgctxt "document-kind"
 msgid "Лист"
 msgstr "Лист"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Лист вилучено з черги"
+msgstr "Лист вилучено з черги"
+
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Лист не прийшов? Перевірте «Спам» і адресу або зверніться до адміністратора."
 msgstr "Лист не прийшов? Перевірте «Спам» і адресу або зверніться до адміністратора."
@@ -5193,6 +5198,11 @@ msgctxt "audit"
 msgid "Повторна доставка події з черги"
 msgstr "Повторна доставка події з черги"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Повторне надсилання листа з черги"
+msgstr "Повторне надсилання листа з черги"
+
 #: src/features/admin/pages/AuditPage.tsx
 msgid "Подій не знайдено"
 msgstr "Подій не знайдено"
@@ -5439,6 +5449,11 @@ msgstr "Почніть писати новину…"
 #: src/features/chats/components/ChatList.tsx
 msgid "Почніть розмову з колегою або створіть груповий чат."
 msgstr "Почніть розмову з колегою або створіть груповий чат."
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Пошкоджений архів журналу відкладено при видаленні"
+msgstr "Пошкоджений архів журналу відкладено при видаленні"
 
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Пошта"
@@ -7086,6 +7101,10 @@ msgstr "Чатів"
 #: src/features/chats/components/ChatList.tsx
 msgid "Чатів ще немає"
 msgstr "Чатів ще немає"
+
+#: src/shared/i18n/display.ts
+msgid "Черга листів"
+msgstr "Черга листів"
 
 #: src/shared/i18n/display.ts
 msgid "Черга подій"

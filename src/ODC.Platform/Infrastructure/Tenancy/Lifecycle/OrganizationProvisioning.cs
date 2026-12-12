@@ -392,8 +392,18 @@ public sealed partial class OrganizationProvisioning(
 
             // The operator's archives of the trail go to the platform's key while the organization's still exists (review
             // R5-Q01) — every one this organization's key opens, whatever code it was written under (review R5-V04); an
-            // archive already given to the platform is left as it is, so a deletion finished again does the same.
-            var adopted = await archives.AdoptArchivesOfAsync(organization, cancellationToken);
+            // archive already given to the platform is left as it is, so a deletion finished again does the same. One its key
+            // does not read whole is audited and moved aside unchanged: it no longer stops the deletion (reviews R4-V05,
+            // R5-V05).
+            var adopted = await archives.AdoptArchivesOfAsync(
+                organization,
+                async damaged =>
+                {
+                    LogArchiveDamaged(logger, organization.Code, damaged.Name, damaged.SetAsideAs);
+                    audit.Add(AuditActions.OrganizationArchiveDamaged, nameof(Organization), organization.Id.ToString(), $"Архів журналу аудиту організації {organization.Code} {damaged.Name} не читається її ключем ({damaged.Error}): його відкладено без змін як {damaged.SetAsideAs}. Ключ організації зникає з її видаленням, тож кабінет цього архіву вже не прочитає", AuditTrail.Platform);
+                    await master.SaveChangesAsync(cancellationToken);
+                },
+                cancellationToken);
             var given = adopted == 0 ? string.Empty : $"; архівів журналу, перешифрованих ключем платформи: {adopted}";
             if (await admin.DatabaseExistsAsync(organization, cancellationToken))
             {
@@ -562,6 +572,17 @@ public sealed partial class OrganizationProvisioning(
     /// <param name="code">The organization's code.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "The organization {Code} is no longer being created; what a failed step of its creation left is not removed")]
     private static partial void LogNoLongerCreating(ILogger logger, string code);
+
+    /// <summary>
+    /// Logs an earlier archive of the trail of an organization being deleted that its key does not read whole, moved aside
+    /// (reviews R4-V05, R5-V05).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="code">The organization's code.</param>
+    /// <param name="name">The archive's file name.</param>
+    /// <param name="setAsideAs">The name it is kept under.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "An audit archive {Name} of the organization {Code} being deleted cannot be read with its key (damaged); it is kept unchanged as {SetAsideAs} and the deletion goes on — the organization's key goes with it, so the cabinet cannot read that file any more")]
+    private static partial void LogArchiveDamaged(ILogger logger, string code, string name, string setAsideAs);
 
     /// <summary>
     /// Logs that what a failed creation created could not be removed (the next round tries the creation again).
