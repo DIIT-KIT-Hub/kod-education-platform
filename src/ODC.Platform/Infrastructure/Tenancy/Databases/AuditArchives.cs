@@ -371,7 +371,9 @@ public sealed class AuditArchives(
     /// <returns>The entries.</returns>
     internal static async IAsyncEnumerable<string> ReadAsync(string file, byte[] key, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        await using var content = EncryptedFile.Read(File.OpenRead(file), key, Binding);
+        // Opened apart, so the file is closed even when the decryptor fails on its header (a damaged archive is moved aside next).
+        await using var opened = File.OpenRead(file);
+        await using var content = EncryptedFile.Read(opened, key, Binding);
         using var reader = new StreamReader(content, Encoding.UTF8);
         while (await reader.ReadLineAsync(cancellationToken) is { } line)
         {
@@ -415,7 +417,8 @@ public sealed class AuditArchives(
             await using (var target = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
             {
                 using var writer = EncryptedFile.Write(target, to, Binding);
-                await using var content = EncryptedFile.Read(File.OpenRead(file), from, Binding);
+                await using var opened = File.OpenRead(file);
+                await using var content = EncryptedFile.Read(opened, from, Binding);
                 var buffer = new byte[EncryptedFile.ChunkSize];
                 int read;
                 while ((read = await content.ReadAsync(buffer, cancellationToken)) > 0)
@@ -650,7 +653,9 @@ public sealed class AuditArchives(
     {
         try
         {
-            await using var content = EncryptedFile.Read(File.OpenRead(file), key, Binding);
+            // Opened apart, so the file is closed even when the decryptor fails on its header (a damaged archive is moved aside next).
+            await using var opened = File.OpenRead(file);
+            await using var content = EncryptedFile.Read(opened, key, Binding);
             await content.ReadExactlyAsync(new byte[1], cancellationToken);
             return true;
         }
