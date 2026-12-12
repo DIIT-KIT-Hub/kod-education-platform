@@ -21,7 +21,9 @@ Rules of this project:
   (Communication: deleting an organization removes its news index and images), `ICertificateTrust` (Documents: the
   trust list). The host answers `ILiveMessages` (`Shared/Realtime`: a change pushed to the open pages over its SignalR
   hub; the chats and the notifications send through it).
-- **The start** (`Infrastructure/Persistence/Seeding/DatabaseInitializer`): migrates the master and every organization
+- **The start** (`Infrastructure/Persistence/Seeding/DatabaseInitializer`): migrates the master as its owner, then
+  prepares the master's application role (`PrepareMasterRoleAsync`; the operator's commands run it too) before anything
+  else opens `MasterDbContext`, which connects as that role (`MasterDatabase`), and migrates every organization
   (the migrator: roles, privileges, an interrupted creation or deletion, the members' copies), creates the platform's
   own data (roles, unit types, the first organization and administrator, with `Seed:DemoData` the demo people) and runs
   every `IModuleSeed` in the modules' order (`SeedDemoAsync`, then `StartAsync`), each step on its own: a failure is

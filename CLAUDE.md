@@ -76,9 +76,10 @@ A master database (`ConnectionStrings:Database`, e.g. `odc`) and one database pe
 (`<master>_org_<code>`, e.g. `odc_org_org`, `odc_org_fund`; see "Databases" below). The migrations of both contexts live in
 the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-10, and the
 migrations added since); the start migrates
-the master and every organization's database. A database created
+the master (as its owner; the requests run as its application role `<master>_app`, created by the start) and every
+organization's database. A database created
 before 2026-12-10 cannot be migrated: drop the master and every `<master>_org*` database and the roles
-`<master>_org_*_owner` / `_app`, and let the start create them again (ask the user first — it is their data). Never run
+`<master>_app` and `<master>_org_*_owner` / `_app`, and let the start create them again (ask the user first — it is their data). Never run
 `dotnet ef database update`: the design-time connection is the master's.
 
 The migrations are pinned: `tests/ODC.UnitTests/Architecture/MigrationList.txt` names them in order
@@ -380,25 +381,48 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   audit trail only `SELECT`/`INSERT`, revoked after every migration); `CONNECT` is revoked from `PUBLIC`. Roles get
   only `LOGIN`/`NOLOGIN`, `CONNECTION LIMIT` and `PASSWORD` (`RoleStatement`: what a non-superuser may set); an
   existing role with `SUPERUSER`, `CREATEDB`, `CREATEROLE`, `REPLICATION` or `BYPASSRLS` is refused. The
-  administration account is made a member of both roles (to create, drop and end their connections). Outside
-  Development a start warns when the master's own account holds `SUPERUSER`, `CREATEDB`, `CREATEROLE` or `BYPASSRLS`
+  administration account is made a member of both roles (to create, drop and end their connections). **The master
+  has two accounts too** (`MasterDatabase`, review R5-Q05): its owner (`ConnectionStrings:Database`) owns the tables
+  and runs the master's migration (an owner context of its own: `MasterDatabase.OwnerContext`), the start's lock and
+  grants, the operator's archive of the platform's trail (`AuditArchives`), the log and the base of the
+  organizations' connection strings (`OrganizationDatabases`); the application role `<master>_app` serves every
+  request and background service (`MasterDbContext`): its password is derived from the owner's
+  (`MasterDatabase.ApplicationPasswordOf`: HMAC-SHA256 keyed with the owner's password over `"ODC master application
+  role\n" + database`, base64url — nothing stored, every server derives it), the start creates and repairs it with the
+  administration account right after the master's migration and before anything opens the application's connection
+  (`DatabaseInitializer.PrepareMasterRoleAsync` → `OrganizationDatabaseAdmin.EnsureMasterRoleAsync`: `LOGIN`,
+  `CONNECTION LIMIT` = `Database:MaxPoolSize` × `Organizations:Servers` + 2, the SCRAM verifier only when it does not
+  sign in; refused: the forbidden attributes, a name over 63 bytes, an owner of that name) and sets its privileges as
+  the owner (`GrantMasterAsync`: `CONNECT`, `USAGE` on `public` — accepted without a grant when `PUBLIC` already
+  gives them —, DML on every table and sequence and the default privileges, then `UPDATE`/`DELETE`/`TRUNCATE` of
+  `audit_entries` and writing `__EFMigrationsHistory` revoked, in one transaction; refused: a role that is or belongs
+  to the owner or the trail's owner, or keeps those privileges through `PUBLIC` or `pg_write_all_data`); the log
+  table in the master gets nothing for it (`PrepareLogTableAsync`). The operator's commands repair the role first
+  (they run without the start). `Database:SeparateRole=false` or an owner's connection string without a password (or a
+  database name) keeps the requests on the owner (`MasterDatabase.SharedReason`, a warning outside Development).
+  Rotating the owner's password means restarting every server: each sets the new derived password at its start. The
+  account serving the requests holding a power stops the start; outside Development a start warns when the master's
+  owner holds `SUPERUSER`, `CREATEDB`, `CREATEROLE`, `REPLICATION` or `BYPASSRLS`
   (`DatabaseInitializer.ReportPowersAsync`); every audit trail (the master's and each organization's) is append-only
   by a trigger (`audit_entries_append_only`, `AuditArchives.AppendOnlySql`: no update or truncation, and a deletion
-  only by a member of the table owner's role — an organization's `_owner`, in the master its own account; review
-  R5-Q05: an archiving entry is a row any writer of the trail may insert — of entries older than the moment of an
-  `audit.archived` entry of the same transaction — the operator's `audit-archive`, which first writes an encrypted,
-  read-back export to `BackupRoot/audit`). Migrations write their SQL out and never read the application's code
+  only by a member of the table owner's role — an organization's `_owner`, in the master its owner's account, never
+  the application roles; review R5-Q05: an archiving entry is a row any writer of the trail may insert — of entries
+  older than the moment of an `audit.archived` entry of the same transaction — the operator's `audit-archive`, which
+  first writes an encrypted, read-back export to `BackupRoot/audit`). The size of an organization's database on its
+  card is read there as its owner (`DatabaseSizes`: the master's application role may connect to the master alone). Migrations write their SQL out and never read the application's code
   (review R4-Q07, `MigrationSourceTests`): a change of `AppendOnlySql` is a migration of both databases with its text. Passwords (256 bits) live in the
   registry encrypted with Data Protection, a purpose per organization (`OrganizationSecrets`);
   `OrganizationDatabases.ConnectionStringOf` builds the app role's connection once per organization and password (a
   pool of `Organizations:MaxPoolSize`, 10, per server; the app role's `CONNECTION LIMIT` is the pools of
   `Organizations:Servers` servers and two more, applied at every start),
-  `OwnerConnectionStringOf` the owner's. The master's pool is `Database:MaxPoolSize` (30 per server, applied to
-  `ConnectionStrings:Database` whatever it says: Npgsql's default of 100 let a burst take every connection; review
-  R5-Q02), a log of its own `Database:LogsMaxPoolSize` (2; in the master it shares the master's pool:
-  `DatabaseOptions.Pooled`); every start warns when `DatabaseOptions.ConnectionsOfAllServers` exceeds what
-  `max_connections` admits (`DatabaseInitializer.ReportConnectionBudgetAsync`).
-  `Organizations:SeparateRoles=false` uses the master's credentials for every database. A suspension locks the app role
+  `OwnerConnectionStringOf` the owner's. The master's pool is `Database:MaxPoolSize` (30 per server, applied to its
+  application connection — and to the owner's text the organizations' strings derive from — whatever the connection
+  string says: Npgsql's default of 100 let a burst take every connection; review R5-Q02), the log always a pool of its
+  own `Database:LogsMaxPoolSize` (2; `ConnectionStrings:Logs`, else the master's owner); every start warns when
+  `DatabaseOptions.ConnectionsOfAllServers` exceeds what `max_connections` admits
+  (`DatabaseInitializer.ReportConnectionBudgetAsync`; the log's pool counts whenever the log is on the master's server:
+  `DatabaseOptions.LogsOnTheMasterServer`).
+  `Organizations:SeparateRoles=false` uses the master owner's credentials for every database. A suspension locks the app role
   (`NOLOGIN`).
 - **Files** (`LocalFileStorage`, scoped): `{PrivateRoot}/orgs/{organization}/…` with the organization's key and
   `{PrivateRoot}/platform/…` (`tickets`, images) with the platform's key (`PlatformSecret`), every file in the
@@ -1133,7 +1157,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 
 Serilog (`Logging/LoggingExtensions.cs`, `LoggingOptions`): console, daily rolling file `App_Data/logs/odc-YYYYMMDD.log`
 (31 files), PostgreSQL table `logs` (Warning and above, `Logs:DatabaseMinimumLevel`; in `ConnectionStrings:Logs` when set,
-else the master; auto-created, 90-day retention). No e-mail addresses in logs. One line per request (`UseRequestLogging`): pages and
+else the master as its owner, with a pool of its own; auto-created, 90-day retention). No e-mail addresses in logs. One line per request (`UseRequestLogging`): pages and
 API at Information, static files, images and the SignalR connection at Debug, >3 s Warning, failures Error. Levels in
 `Serilog:MinimumLevel`. Use `[LoggerMessage]` partial methods for new log statements.
 Every command and query also goes through `LoggingDecorator` (category `ODC.Platform.Messaging`): a scope with

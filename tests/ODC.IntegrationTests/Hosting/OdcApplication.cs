@@ -14,6 +14,7 @@ using Microsoft.Extensions.Hosting;
 using Npgsql;
 using ODC.Modules.Documents.Signing.Endpoints;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Shared.Email;
 using ODC.Web.Hosting;
 using ODC.Web.Realtime;
@@ -313,12 +314,13 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
             }
 
             // Roles belong to the server, not to a database: every organization's database has an owner and an application
-            // role named after it (<database>_owner, <database>_app).
+            // role named after it (<database>_owner, <database>_app), and the master an application role (<master>_app).
             var roles = new List<string>();
             await using (var list = connection.CreateCommand())
             {
-                list.CommandText = "SELECT rolname FROM pg_roles WHERE starts_with(rolname, @prefix)";
+                list.CommandText = "SELECT rolname FROM pg_roles WHERE starts_with(rolname, @prefix) OR rolname = @app";
                 list.Parameters.AddWithValue("prefix", name + "_org_");
+                list.Parameters.AddWithValue("app", MasterDatabase.ApplicationRoleOf(name!));
                 await using var reader = await list.ExecuteReaderAsync(CancellationToken.None);
                 while (await reader.ReadAsync(CancellationToken.None))
                 {

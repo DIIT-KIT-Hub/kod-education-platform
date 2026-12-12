@@ -1,0 +1,217 @@
+using System.Globalization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Npgsql;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
+
+namespace ODC.UnitTests.Platform.Infrastructure.Tenancy;
+
+/// <summary>
+/// The master database's application role on a real server (review R5-Q05): a master migrated by an owner that holds only
+/// <c>CREATEDB</c> and <c>CREATEROLE</c> (as in production), its role created and repaired the way every start does it,
+/// and what the role may do there — the data, but neither a change of the platform's audit trail (not even with a forged
+/// archiving entry) nor DDL nor the migrations' history. An existing role with powers or one that belongs to the owner is
+/// refused.
+/// </summary>
+public sealed class MasterRoleTests
+{
+    /// <summary>
+    /// The owner account's password (it exists for the length of the test).
+    /// </summary>
+    private const string OwnerPassword = "Master-Owner-Test-1";
+
+    [Fact]
+    public async Task The_master_is_served_by_a_role_that_cannot_change_the_platforms_trail()
+    {
+        Required.SkipWhen(PostgresServer.Configured is null, "No PostgreSQL server: set ODC_TEST_DATABASE or the user secrets of ODC.Web.");
+
+        // Connections of its own beside the parallel classes' pools (AdministrationAccountTests): give those back first.
+        NpgsqlConnection.ClearAllPools();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var suffix = Guid.NewGuid().ToString("N")[..10];
+        var account = $"odc_t_mowner_{suffix}";
+        var database = $"odc_t_m_{suffix}";
+        var app = MasterDatabase.ApplicationRoleOf(database);
+        var secrets = new OrganizationSecrets(new EphemeralDataProtectionProvider());
+        await using var setup = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(PostgresServer.Configured!) { Database = "postgres", Pooling = false, Timeout = 60 }.ConnectionString);
+        await setup.OpenAsync(cancellationToken);
+        await ExecuteAsync(setup, $"CREATE ROLE \"{account}\" LOGIN NOSUPERUSER CREATEDB CREATEROLE PASSWORD '{OwnerPassword}'", cancellationToken);
+
+        try
+        {
+            var master = Master(account, OwnerPassword, database);
+            var admin = new OrganizationDatabaseAdmin(new OrganizationDatabases(master.OwnerConnectionString, secrets, Options.Create(new OrganizationOptions())), secrets);
+            await using (var owner = master.OwnerContext(TimeSpan.FromMinutes(10)))
+            {
+                await owner.Database.MigrateAsync(cancellationToken);
+            }
+
+            await using var asOwner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.OwnerConnectionString) { Pooling = false }.ConnectionString);
+            await asOwner.OpenAsync(cancellationToken);
+
+            // A role of that name with a power is refused, not changed.
+            await ExecuteAsync(asOwner, $"CREATE ROLE \"{app}\" LOGIN CREATEDB", cancellationToken);
+            var powerful = await Assert.ThrowsAsync<InvalidOperationException>(() => admin.EnsureMasterRoleAsync(master, 12, cancellationToken));
+            Assert.Contains("CREATEDB", powerful.Message, StringComparison.Ordinal);
+            await ExecuteAsync(asOwner, $"DROP ROLE \"{app}\"", cancellationToken);
+
+            // Created with the limit, no power, and it signs in with the derived password; a second run changes nothing.
+            await PrepareAsync(admin, master, cancellationToken);
+            Assert.Equal(12, await ScalarAsync<int>(setup, "SELECT rolconnlimit FROM pg_roles WHERE rolname = @a", cancellationToken, app));
+            Assert.False(await ScalarAsync<bool>(setup, "SELECT rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls OR NOT rolcanlogin FROM pg_roles WHERE rolname = @a", cancellationToken, app));
+            Assert.True(await CanConnectAsync(master.ApplicationConnectionString, cancellationToken));
+            await PrepareAsync(admin, master, cancellationToken);
+            Assert.True(await CanConnectAsync(master.ApplicationConnectionString, cancellationToken));
+
+            // A password that no longer signs in is set again.
+            await ExecuteAsync(asOwner, $"ALTER ROLE \"{app}\" PASSWORD 'something-else-1'", cancellationToken);
+            Assert.False(await CanConnectAsync(master.ApplicationConnectionString, cancellationToken));
+            await PrepareAsync(admin, master, cancellationToken);
+            Assert.True(await CanConnectAsync(master.ApplicationConnectionString, cancellationToken));
+
+            // A new owner's password derives a new application password, which the next start sets.
+            await ExecuteAsync(setup, $"ALTER ROLE \"{account}\" PASSWORD '{OwnerPassword}-2'", cancellationToken);
+            var rotated = Master(account, OwnerPassword + "-2", database);
+            var rotatedAdmin = new OrganizationDatabaseAdmin(new OrganizationDatabases(rotated.OwnerConnectionString, secrets, Options.Create(new OrganizationOptions())), secrets);
+            Assert.NotEqual(master.ApplicationPassword, rotated.ApplicationPassword);
+            await PrepareAsync(rotatedAdmin, rotated, cancellationToken);
+            Assert.True(await CanConnectAsync(rotated.ApplicationConnectionString, cancellationToken));
+            Assert.False(await CanConnectAsync(master.ApplicationConnectionString, cancellationToken));
+
+            await using var asApp = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(rotated.ApplicationConnectionString) { Pooling = false }.ConnectionString);
+            await asApp.OpenAsync(cancellationToken);
+            Assert.Equal(app, await ScalarAsync<string>(asApp, "SELECT current_user::text", cancellationToken));
+
+            // The trail: read and added to, never changed, truncated or deleted from.
+            await ExecuteAsync(asApp, "INSERT INTO audit_entries (id, occurred_at, action, details) VALUES (gen_random_uuid(), now() - interval '1 year', 'users.created', 'Давній запис')", cancellationToken);
+            Assert.Equal(1L, await ScalarAsync<long>(asApp, "SELECT count(*) FROM audit_entries WHERE details = 'Давній запис'", cancellationToken));
+            foreach (var statement in (string[])["UPDATE audit_entries SET details = 'x'", "DELETE FROM audit_entries", "TRUNCATE audit_entries"])
+            {
+                await AssertRefusedAsync(asApp, statement, cancellationToken);
+            }
+
+            // An archiving entry of its own transaction proves nothing: the deletion is refused and nothing goes.
+            await using (var transaction = await asApp.BeginTransactionAsync(cancellationToken))
+            {
+                await ExecuteAsync(asApp, "INSERT INTO audit_entries (id, occurred_at, action, entity_id, details) VALUES (gen_random_uuid(), now(), 'audit.archived', now()::text, 'Підроблене архівування')", cancellationToken);
+                await AssertRefusedAsync(asApp, "DELETE FROM audit_entries WHERE details = 'Давній запис'", cancellationToken);
+                await transaction.RollbackAsync(cancellationToken);
+            }
+
+            Assert.Equal(1L, await ScalarAsync<long>(asApp, "SELECT count(*) FROM audit_entries WHERE details = 'Давній запис'", cancellationToken));
+
+            // No DDL, no writing of the migrations' history; the data of the other tables (and their sequences) as usual.
+            await AssertRefusedAsync(asApp, "CREATE TABLE intruder (x int)", cancellationToken);
+            await AssertRefusedAsync(asApp, "INSERT INTO \"__EFMigrationsHistory\" (migration_id, product_version) VALUES ('29991231000000_Forged', '99.0.0')", cancellationToken);
+            Assert.True(await ScalarAsync<long>(asApp, "SELECT count(*) FROM \"__EFMigrationsHistory\"", cancellationToken) > 0);
+            var key = await ScalarAsync<int>(asApp, "INSERT INTO data_protection_keys (friendly_name, xml) VALUES ('test', '<key/>') RETURNING id", cancellationToken);
+            await ExecuteAsync(asApp, $"UPDATE data_protection_keys SET friendly_name = 'changed' WHERE id = {key}", cancellationToken);
+            await ExecuteAsync(asApp, $"DELETE FROM data_protection_keys WHERE id = {key}", cancellationToken);
+
+            // A role that belongs to the owner's role could delete past the trigger: refused.
+            await ExecuteAsync(setup, $"GRANT \"{account}\" TO \"{app}\"", cancellationToken);
+            var member = await Assert.ThrowsAsync<InvalidOperationException>(() => rotatedAdmin.GrantMasterAsync(rotated, cancellationToken));
+            Assert.Contains("member of the owner's role", member.Message, StringComparison.Ordinal);
+            await ExecuteAsync(setup, $"REVOKE \"{account}\" FROM \"{app}\"", cancellationToken);
+            await rotatedAdmin.GrantMasterAsync(rotated, cancellationToken);
+        }
+        finally
+        {
+            NpgsqlConnection.ClearAllPools();
+            await ExecuteAsync(setup, $"DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)", CancellationToken.None);
+            await ExecuteAsync(setup, $"DROP ROLE IF EXISTS \"{app}\"", CancellationToken.None);
+            await ExecuteAsync(setup, $"DROP ROLE IF EXISTS \"{account}\"", CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// The master's accounts with an owner of the test server.
+    /// </summary>
+    /// <param name="account">The owner's account.</param>
+    /// <param name="password">Its password.</param>
+    /// <param name="database">The master database.</param>
+    /// <returns>The accounts.</returns>
+    private static MasterDatabase Master(string account, string password, string database)
+        => new(new NpgsqlConnectionStringBuilder(PostgresServer.Configured!) { Database = database, Username = account, Password = password, Timeout = 60 }.ConnectionString, new DatabaseOptions { MaxPoolSize = 5 });
+
+    /// <summary>
+    /// What every start does after the master's migration: the role, then its privileges.
+    /// </summary>
+    /// <param name="admin">The administration of the databases.</param>
+    /// <param name="master">The master's accounts.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private static async Task PrepareAsync(OrganizationDatabaseAdmin admin, MasterDatabase master, CancellationToken cancellationToken)
+    {
+        await admin.EnsureMasterRoleAsync(master, 12, cancellationToken);
+        await admin.GrantMasterAsync(master, cancellationToken);
+    }
+
+    /// <summary>
+    /// Whether a connection string signs in (a refused password answers no).
+    /// </summary>
+    /// <param name="connectionString">The connection string.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The result.</returns>
+    private static async Task<bool> CanConnectAsync(string connectionString, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString);
+            await connection.OpenAsync(cancellationToken);
+            return true;
+        }
+        catch (PostgresException exception) when (exception.SqlState is PostgresErrorCodes.InvalidPassword or PostgresErrorCodes.InvalidAuthorizationSpecification)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Asserts that a statement is refused for want of a privilege.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="sql">The statement.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private static async Task AssertRefusedAsync(NpgsqlConnection connection, string sql, CancellationToken cancellationToken)
+    {
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(connection, sql, cancellationToken));
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, refused.SqlState);
+    }
+
+    /// <summary>
+    /// Runs a statement.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="sql">The statement.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private static async Task ExecuteAsync(NpgsqlConnection connection, string sql, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads one value.
+    /// </summary>
+    /// <typeparam name="T">The value's type.</typeparam>
+    /// <param name="connection">The connection.</param>
+    /// <param name="sql">The query.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <param name="parameter">The value of <c>@a</c>, if any.</param>
+    /// <returns>The value.</returns>
+    private static async Task<T> ScalarAsync<T>(NpgsqlConnection connection, string sql, CancellationToken cancellationToken, string? parameter = null)
+    {
+        await using var command = new NpgsqlCommand(sql, connection);
+        if (parameter is not null)
+        {
+            command.Parameters.AddWithValue("a", parameter);
+        }
+
+        return (T)Convert.ChangeType((await command.ExecuteScalarAsync(cancellationToken))!, typeof(T), CultureInfo.InvariantCulture);
+    }
+}

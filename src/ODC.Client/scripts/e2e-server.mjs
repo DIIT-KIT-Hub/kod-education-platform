@@ -4,8 +4,9 @@
 // of its own (`E2E_PASSWORD`, else one generated once into `e2e/.state/password.txt`) and https://localhost:7181
 // (`E2E_PORT`). The connection string is never printed. Build the client first (`pnpm build`): the server serves `dist`.
 //
-// `--fresh` drops the tests' databases (the master `…_e2e` and its organizations' databases and roles, through psql:
-// `PSQL`, else PATH, else the newest PostgreSQL under Program Files) and `e2e/.state` first; nothing else is touched.
+// `--fresh` drops the tests' databases (the master `…_e2e` with its application role `…_e2e_app` and its organizations'
+// databases and roles, through psql: `PSQL`, else PATH, else the newest PostgreSQL under Program Files) and `e2e/.state`
+// first; nothing else is touched.
 //
 // Environment: E2E_PORT (7181), E2E_CONFIGURATION (Lead: the developer's own instance often locks bin/Debug),
 // E2E_PASSWORD, ConnectionStrings__Database (CI), PSQL.
@@ -126,7 +127,8 @@ function dropTestDatabases(connection) {
     const sql = [
         "SELECT format('DROP DATABASE IF EXISTS %I WITH (FORCE)', datname) FROM pg_database",
         `WHERE datname = '${database}' OR datname LIKE '${pattern}' \\gexec`,
-        `SELECT format('DROP ROLE IF EXISTS %I', rolname) FROM pg_roles WHERE rolname LIKE '${pattern}' \\gexec`,
+        // The master's application role (`<master>_app`) goes with it.
+        `SELECT format('DROP ROLE IF EXISTS %I', rolname) FROM pg_roles WHERE rolname LIKE '${pattern}' OR rolname = '${database}_app' \\gexec`,
         "",
     ].join("\n");
     execFileSync(psqlCommand(), ["-X", "-q", "-v", "ON_ERROR_STOP=1", "-d", "postgres"], {

@@ -191,6 +191,7 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
             "Host=organizations.invalid;Database=odc;Username=odc;Password=none",
             provider.GetRequiredService<OrganizationSecrets>(),
             Options.Create(new OrganizationOptions())));
+        services.AddSingleton(new MasterDatabase("Host=organizations.invalid;Database=odc;Username=odc;Password=none", new DatabaseOptions()));
         services.AddSingleton<OrganizationDatabaseAdmin>();
         services.AddSingleton<FileKeys>();
         services.AddSingleton(Options.Create(new StorageOptions()));
