@@ -33,7 +33,7 @@ namespace ODC.Web.Hosting;
 /// <see cref="OutboxAdministration"/>).</item>
 /// </list>
 /// </summary>
-internal static class OperatorCommands
+internal static partial class OperatorCommands
 {
     /// <summary>
     /// The usage of the commands.
@@ -84,13 +84,46 @@ internal static class OperatorCommands
     /// <param name="error">Where the failures go (the console's error stream).</param>
     /// <param name="cancellationToken">The cancellation token (the application stopping).</param>
     /// <returns>The exit code: 0 done, 1 failed (an unknown code, an organization that is not suspended, a failure of one
-    /// of them), 2 wrong arguments.</returns>
+    /// of them, a command that failed or was cancelled), 2 wrong arguments.</returns>
     public static async Task<int> RunAsync(IServiceProvider root, string[] command, TextWriter output, TextWriter error, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(error);
+
+        // A command that fails (a restore whose backup is damaged, a migration a database refuses, an approval the master
+        // database refuses) or is cancelled with Ctrl+C ends with exit code 1 and one line on the error stream, as the
+        // commands that report a failure themselves do: an unhandled exception would end the process with a code of the
+        // runtime's and a stack trace (the log keeps the exception).
+        try
+        {
+            return await RunCommandAsync(root, command, output, error, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            await error.WriteLineAsync("Cancelled: what the command began was undone.".AsMemory(), CancellationToken.None);
+            return 1;
+        }
+        catch (Exception exception)
+        {
+            LogCommandFailed(root.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(OperatorCommands)), exception, command[0]);
+            await error.WriteLineAsync($"FAILED: {exception.Message} (the log has the details)".AsMemory(), CancellationToken.None);
+            return 1;
+        }
+    }
+
+    /// <summary>
+    /// Runs a command; its failures are exceptions <see cref="RunAsync"/> turns into the exit code.
+    /// </summary>
+    /// <param name="root">The services of the application (built, not started).</param>
+    /// <param name="command">The command and its arguments.</param>
+    /// <param name="output">Where the results go (the console).</param>
+    /// <param name="error">Where the failures go (the console's error stream).</param>
+    /// <param name="cancellationToken">The cancellation token (the application stopping).</param>
+    /// <returns>The exit code.</returns>
+    private static async Task<int> RunCommandAsync(IServiceProvider root, string[] command, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
         await using var scope = root.CreateAsyncScope();
         var services = scope.ServiceProvider;
         switch (command.Length > 0 ? command[0].ToLowerInvariant() : string.Empty)
@@ -484,4 +517,13 @@ internal static class OperatorCommands
         await error.WriteLineAsync($"No organization with the code {code} (one that is active or suspended).");
         return 1;
     }
+
+    /// <summary>
+    /// Logs a command that failed with an exception.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The exception.</param>
+    /// <param name="command">The command's name (its arguments may name files).</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "The operator command {Command} failed")]
+    private static partial void LogCommandFailed(ILogger logger, Exception exception, string command);
 }

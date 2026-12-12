@@ -4,7 +4,8 @@ namespace ODC.IntegrationTests.Platform;
 
 /// <summary>
 /// The operator's commands on the running cabinet's services, with their exit codes and what they print: migrating
-/// again, a backup of one organization, and the refusals (an unknown code, a restore into an active organization).
+/// again, a backup of one organization, the refusals (an unknown code, a restore into an active organization) and a
+/// cancelled command (a failing one: OrganizationLifecycleTests).
 /// </summary>
 /// <param name="app">The application.</param>
 [Collection(IntegrationCollection.Name)]
@@ -32,6 +33,21 @@ public sealed class OperatorCommandTests(OdcApplication app)
         Assert.Equal(1, restore.Code);
         Assert.StartsWith("FUND: suspend the organization first", restore.Error, StringComparison.Ordinal);
         Assert.Empty(backup.Output + rotation.Output + restore.Output);
+    }
+
+    [Fact]
+    public async Task A_cancelled_command_ends_with_one_and_says_so()
+    {
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var code = await OperatorCommands.RunAsync(app.Services, ["migrate"], output, error, cancelled.Token);
+
+        Assert.Equal(1, code);
+        Assert.StartsWith("Cancelled: ", error.ToString(), StringComparison.Ordinal);
+        Assert.Empty(output.ToString());
     }
 
     [Fact]

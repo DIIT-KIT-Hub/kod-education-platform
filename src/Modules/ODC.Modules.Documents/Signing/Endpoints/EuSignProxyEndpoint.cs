@@ -162,7 +162,7 @@ internal static partial class EuSignProxyEndpoint
             || !(list.ContainsHost(uri.IdnHost) || settings.AllowedHosts.Contains(uri.IdnHost, StringComparer.OrdinalIgnoreCase))
             || uri.HostNameType != UriHostNameType.Dns
             || !uri.IdnHost.Contains('.', StringComparison.Ordinal)
-            || !settings.AllowedPorts.Contains(uri.Port))
+            || !settings.IsAllowedPort(uri.Port))
         {
             LogRejected(logger, uri?.Host ?? "invalid");
             return TypedResults.BadRequest();

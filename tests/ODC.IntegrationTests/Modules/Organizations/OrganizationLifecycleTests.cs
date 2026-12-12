@@ -258,6 +258,17 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
             Assert.StartsWith($"The organization {code} is suspended", refused.ToString(), StringComparison.OrdinalIgnoreCase);
         }
 
+        // A command that fails on its way (here a restore from a folder that does not exist) ends with exit code 1 and
+        // one line, not with an unhandled exception; the organization stays as it was.
+        using (var said = new StringWriter())
+        using (var failed = new StringWriter())
+        {
+            var missing = Path.Combine(Path.GetTempPath(), $"odc-no-backup-{Guid.NewGuid():N}");
+            Assert.Equal(1, await ODC.Web.Hosting.OperatorCommands.RunAsync(app.Services, ["restore", code, missing], said, failed, TestContext.Current.CancellationToken));
+            Assert.StartsWith("FAILED: ", failed.ToString(), StringComparison.Ordinal);
+            Assert.Empty(said.ToString());
+        }
+
         using (var unconfirmed = await admin.DeleteAsync($"/api/v1/organizations/{id}?confirmation=WRONG"))
         {
             Assert.Equal(HttpStatusCode.BadRequest, unconfirmed.StatusCode);

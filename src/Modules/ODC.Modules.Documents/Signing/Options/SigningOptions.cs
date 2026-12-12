@@ -14,6 +14,12 @@ public sealed class SigningOptions
     public const string SectionName = "Signing";
 
     /// <summary>
+    /// The ports of the providers' servers the proxy contacts when <see cref="AllowedPorts"/> names none: HTTP, HTTPS,
+    /// 8080 and the IIT servers' CMP ports 43221 and 43222.
+    /// </summary>
+    public static readonly IReadOnlyList<int> DefaultPorts = [80, 443, 8080, 43221, 43222];
+
+    /// <summary>
     /// Gets or sets the timeout of requests to CA servers.
     /// </summary>
     public int ProxyTimeoutSeconds { get; set; } = 20;
@@ -25,7 +31,9 @@ public sealed class SigningOptions
     public List<string> AllowedHosts { get; set; } = [];
 
     /// <summary>
-    /// Gets or sets the ports the proxy may contact (the ports of the downloaded trust list are not trusted).
+    /// Gets or sets the only ports the proxy may contact (the ports of the downloaded trust list are not trusted); none:
+    /// <see cref="DefaultPorts"/>. The list is the operator's whole: <c>appsettings.json</c> names none, so a list in an
+    /// override file is not merged by index with one there.
     /// </summary>
     public List<int> AllowedPorts { get; set; } = [];
 
@@ -56,4 +64,12 @@ public sealed class SigningOptions
     /// </summary>
     [ValidateObjectMembers]
     public SignedFilesOptions SignedFiles { get; set; } = new();
+
+    /// <summary>
+    /// Tells whether the proxy may contact a port: one of <see cref="AllowedPorts"/>, or of <see cref="DefaultPorts"/>
+    /// when the settings name none (an empty list once refused every server, so signing failed without a word).
+    /// </summary>
+    /// <param name="port">The port.</param>
+    /// <returns>Whether the port is allowed.</returns>
+    public bool IsAllowedPort(int port) => (AllowedPorts.Count == 0 ? DefaultPorts : AllowedPorts).Contains(port);
 }

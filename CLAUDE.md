@@ -416,7 +416,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   chunk, every zip entry, safe names), restored into `<database>_rst` and migrated, the files into a sibling folder; only
   then do both replace the old ones (`ReplaceDatabaseAsync`: renamed aside, then dropped; a database that is gone is
   simply replaced; one a cut-off replacement left aside gets its name back first). The first Ctrl+C cancels an
-  operator command (its steps undo what they began), a second ends the process. Resuming refuses an organization whose database is gone (400 `organization_database_missing`),
+  operator command (its steps undo what they began; it exits 1, like a command that fails: one line on the error stream,
+  the exception in the log), a second ends the process. Resuming refuses an organization whose database is gone (400 `organization_database_missing`),
   repairs the roles and privileges, migrates, clears `OrganizationSchema.Failed` (`Prepared`: it serves again without a
   restart), reloads the Npgsql types (the extension types get new identifiers — other servers restart) and reconciles
   the memberships.
