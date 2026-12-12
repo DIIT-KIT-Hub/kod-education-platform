@@ -39,8 +39,14 @@ are not part of any file here). Each of them closes a gap a review found (round 
 
 1. **Branch protection** (Settings → Branches → Add rule, or Settings → Rules → Rulesets targeting the branches) of
    `develop` **and** `KOD/full-refactoring`:
-   - *Require a pull request before merging*, 1 approval, *Dismiss stale pull request approvals when new commits are
-     pushed*, *Require review from Code Owners*, *Require approval of the most recent reviewable push*;
+   - *Require a pull request before merging*. **With two or more people who can review**: 1 approval, *Dismiss stale
+     pull request approvals when new commits are pushed*, *Require review from Code Owners*, *Require approval of the
+     most recent reviewable push*. **While one person writes and owns the code** (review R7-W05: GitHub never lets an
+     author approve their own pull request, so with those four rules and no bypass nothing could ever be merged):
+     *Required approvals* 0 and the three review rules off — the pull request, the required checks below and the
+     rules against force pushes and deletions still hold, and the reviews of the code are the external rounds
+     recorded in `docs/reviews/`. Turn the four rules on as soon as a second reviewer joins (and name them in
+     `.github/CODEOWNERS`);
    - *Require status checks to pass before merging* and *Require branches to be up to date before merging*, with these
      required checks (the jobs' names, as GitHub shows them):
      - `Released migrations (a transition the base allows) and the gates' self-tests`

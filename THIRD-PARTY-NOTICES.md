@@ -27,10 +27,10 @@ What is known, and nothing more:
   with their SHA-256 and `tools/IitProvenance/verify.mjs` rebuilds the scripts from them (review R7-V06). `src/ODC.Web/Native/iit/manifest.json` pins the SHA-256 of every file the cabinet ships; the server refuses
   native modules that differ and reports a browser library that differs (`docs/SIGNING.md`).
 - **Terms.** The EUSignCP-CS archive carries no license file — only the vendor's documentation (`.doc`) — and the
-  browser library's files carry no license header. The project uses the
-  library with the vendor's permission (the owner's arrangement with IIT); its written terms are **not** in this
-  repository. Until they are, nobody should assume a right to redistribute, modify or sublicense the library beyond
-  deploying the cabinet as the owner agreed with IIT.
+  browser library's files carry no license header. The owner reports an arrangement with IIT about this use, but no
+  written permission or license is in this repository, so that permission is **not confirmed** here (review L45,
+  sixth round: the notice must not claim what it cannot show). Until its text is recorded below, nobody should assume a right to
+  redistribute, modify or sublicense the library, or to deploy it beyond the owner's own cabinet.
 - **Missing (for the owner):** the vendor's license or written permission (who may deploy and redistribute the
   library, in which products, and any notice IIT requires to be shown). Put its text or a reference to it here.
 

@@ -107,6 +107,32 @@ public sealed partial class MigrationSourceTests
         }
     }
 
+    [Fact]
+    public void A_migration_is_its_two_files_and_nothing_else_declares_its_namespace()
+    {
+        // A third part of a migration's partial class, or a helper its code calls, would change a released migration
+        // without changing the two files the CI gate pins (review R5-W01): the migrations folder holds only the
+        // migrations' files and the snapshots, and no other source declares their namespaces.
+        var root = RepositoryRoot();
+        var folder = Path.Combine(root, "src", "ODC.Web", "Migrations");
+        var stray = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+            .Select(Path.GetFileName)
+            .Where(static name => !MigrationFilePattern().IsMatch(name!))
+            .ToList();
+        var elsewhere = Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            .Where(static f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Where(static f => MigrationNamespacePattern().IsMatch(CodeOf(File.ReadAllText(f))))
+            .Select(f => Path.GetRelativePath(root, f))
+            .ToList();
+
+        Assert.True(stray.Count == 0, "The migrations folder holds files that are no migration's: " + string.Join(", ", stray));
+        Assert.True(elsewhere.Count == 0, "Sources outside the migrations folder declare a migrations namespace: " + string.Join(", ", elsewhere));
+        Assert.Matches(MigrationFilePattern(), "20261210140149_InitialCreate.Designer.cs");
+        Assert.DoesNotMatch(MigrationFilePattern(), "20261210140149_InitialCreate.Extra.cs");
+        Assert.Matches(MigrationNamespacePattern(), "namespace ODC.Web.Migrations.Master;");
+    }
+
     /// <summary>
     /// The migrations' own sources (not the generated designer files and snapshots).
     /// </summary>
@@ -222,6 +248,20 @@ public sealed partial class MigrationSourceTests
     /// <returns>The pattern.</returns>
     [GeneratedRegex(@"(?<![\w.])[A-Z]\w*")]
     private static partial Regex IdentifierPattern();
+
+    /// <summary>
+    /// A file a migrations folder may hold: a migration's code or designer file, or a context's model snapshot.
+    /// </summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex(@"^(?:\d{14}_\w+?(?:\.Designer)?|\w+ModelSnapshot)\.cs$")]
+    private static partial Regex MigrationFilePattern();
+
+    /// <summary>
+    /// A declaration of the migrations' namespace (or one under it).
+    /// </summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex(@"^\s*namespace\s+ODC\.Web\.Migrations\b", RegexOptions.Multiline)]
+    private static partial Regex MigrationNamespacePattern();
 
     /// <summary>
     /// A run of white space.

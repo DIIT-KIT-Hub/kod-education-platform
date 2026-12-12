@@ -18,6 +18,10 @@ test.describe("smoke", () => {
 
         const live = await page.request.get("/health/live");
         expect(live.ok()).toBe(true);
+        // Ready, not only alive (review R7-Q06): the IIT library loaded, the trust list approved, every organization
+        // migrated and no dead outbox message — a server that would answer "Degraded" fails the run.
+        const ready = await page.request.get("/health/ready");
+        expect(`${ready.status()} ${await ready.text()}`).toBe("200 Healthy");
         const api = await page.request.get("/api/v1/documents");
         expect(api.status()).toBe(401);
     });

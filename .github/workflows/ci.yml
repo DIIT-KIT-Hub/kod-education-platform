@@ -119,8 +119,11 @@ jobs:
           set -euo pipefail
           if [ "$ODC_TRUSTED_RUN" = "true" ]; then
             if [ -z "${SIGNING_SAMPLES_KEY:-}" ]; then
+              # The job still fails, but at its end (step "Signing samples verified"): every other test runs first, so
+              # a missing key never hides the rest of the server's tests (review R7-W02).
               echo "::error title=Signing samples key missing::A run of a protected branch must verify the real signing samples, but SIGNING_SAMPLES_KEY is not a secret of the environment signing-samples (docs/signing-samples.md, section 8)."
-              exit 1
+              echo "ODC_SAMPLES_MISSING=true" >> "$GITHUB_ENV"
+              exit 0
             fi
             node tools/SigningSamples/archive.mjs unpack --require --github-env "$GITHUB_ENV"
           else
@@ -167,6 +170,12 @@ jobs:
           set -euo pipefail
           dotnet list OrganizationalDocumentsCabinet.slnx package --vulnerable --include-transitive | tee vulnerable.txt
           ! grep -q "has the following vulnerable packages" vulnerable.txt
+      # A run of a protected branch without the samples' key ran every other test, and fails here (review R7-Q01, R7-W02).
+      - name: Signing samples verified (runs of the protected branches)
+        if: always() && env.ODC_SAMPLES_MISSING == 'true'
+        run: |
+          echo "::error title=Signing samples not verified::The real signing samples were not unpacked (no SIGNING_SAMPLES_KEY in the environment signing-samples), so their tests skipped: a protected branch is never green without them."
+          exit 1
 
   # MigrationListTests cannot tell a deliberate squash from a local ODC_UPDATE_MIGRATION_LIST=rewrite (review R5-N02) and
   # never sees the content of a migration: this gate judges the transition from the base to the change (review R5-V01)

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { brokenContexts, changedMigrations, entriesOf, judge, listHash, migrationFiles, recordedTransitions } from "./migration-list-gate.mjs";
+import { brokenContexts, changedMigrations, entriesOf, judge, listHash, migrationFiles, recordedTransitions, strayFiles } from "./migration-list-gate.mjs";
 
 /** The gate's script. */
 const gate = join(dirname(fileURLToPath(import.meta.url)), "migration-list-gate.mjs");
@@ -97,6 +97,33 @@ describe("the rules", () => {
         assert.equal(verdict.ok, false);
         assert.match(verdict.message, /20260101000001_InitialCreate\.cs was changed/u);
     });
+
+    it("finds every file of the migrations folder that is no migration's and refuses it whatever the record says", () => {
+        const listing = (files) => Object.entries(files).map(([path, blob]) => `100644 blob ${blob}\t${path}`).join("\n");
+        assert.deepEqual(strayFiles(listing(releasedFiles)), []);
+        const extra = {
+            ...releasedFiles,
+            "src/ODC.Web/Migrations/Master/20260101000000_InitialCreate.Extra.cs": "x",
+            "src/ODC.Web/Migrations/Master/Helpers.cs": "y",
+            "src/ODC.Web/Migrations/Organization/trigger.sql": "z",
+            "src/ODC.Web/Other/Helpers.cs": "w",
+        };
+        const stray = strayFiles(listing(extra));
+        assert.deepEqual(stray, [
+            "src/ODC.Web/Migrations/Master/20260101000000_InitialCreate.Extra.cs",
+            "src/ODC.Web/Migrations/Master/Helpers.cs",
+            "src/ODC.Web/Migrations/Organization/trigger.sql",
+        ]);
+
+        // The partial class's third file is not one of the migration's two files, so the file comparison alone would
+        // not see it (review R5-W01): the gate refuses it, even under a recorded transition.
+        const files = filesOf(releasedFiles);
+        assert.deepEqual(changedMigrations(["20260101000000_InitialCreate"], files, filesOf(extra)), []);
+        const from = listHash(entriesOf(released));
+        const verdict = judge({ baseList: released, headList: released, record: `\`${from}\` → \`${"c".repeat(64)}\``, baseFiles: files, headFiles: filesOf(extra), headStray: stray });
+        assert.equal(verdict.ok, false);
+        assert.match(verdict.message, /20260101000000_InitialCreate\.Extra\.cs/u);
+    });
 });
 
 describe("the command", () => {
@@ -155,6 +182,10 @@ describe("the command", () => {
             assert.equal(run("0123456789abcdef0123456789abcdef01234567", appended).status, 1);
             assert.equal(run(before, tree({ "README.md": "x" })).status, 1);
             assert.equal(run(tree({ "README.md": "x" }), before).status, 0);
+
+            const extra = run(before, tree({ ...base, "src/ODC.Web/Migrations/Master/20260101000000_InitialCreate.Extra.cs": "partial class A {}\n" }));
+            assert.equal(extra.status, 1, extra.output);
+            assert.match(extra.output, /belong to no migration/u);
         });
     });
 

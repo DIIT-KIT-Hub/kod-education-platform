@@ -10,6 +10,10 @@
 // 2. Every migration both lists name keeps its files byte for byte (src/ODC.Web/Migrations/**/<id>.cs and
 //    <id>.Designer.cs, compared by their git blobs; the model snapshot is left out): a released migration that is
 //    edited would leave the databases it already ran in different from the ones it runs in next.
+//    The folder holds nothing else (review R5-W01): a migration is exactly those two files, and any other file there —
+//    a third part of a migration's partial class (`<id>.Extra.cs`), a helper its code would call, a resource — would
+//    change a released migration unseen, so the head may have none (the model snapshots aside), whatever the record
+//    says. MigrationSourceTests keeps the migrations' namespaces out of every other folder.
 // 3. Only a deliberate squash may break either rule, and only when docs/migration-squashes.md of the head records that
 //    very transition: the SHA-256 of the base's list and of the head's list written as `<base hash>` → `<head hash>`
 //    (the hash of a list's entries, one per line, each ended by "\n", comments left out; the gate prints both). A
@@ -127,6 +131,30 @@ export function migrationFiles(listing) {
 }
 
 /**
+ * The files of the migrations folder that belong to no migration (review R5-W01): every file but the model snapshots
+ * and the `<id>.cs` / `<id>.Designer.cs` of a migration.
+ * @param {string} listing The output of git ls-tree (lines "<mode> <type> <id>\t<path>").
+ * @returns {string[]} Their paths.
+ */
+export function strayFiles(listing) {
+    const stray = [];
+    for (const line of listing.split(/\r?\n/u)) {
+        const tab = line.indexOf("\t");
+        if (tab < 0) {
+            continue;
+        }
+
+        const path = line.slice(tab + 1);
+        const name = path.slice(path.lastIndexOf("/") + 1);
+        if (path.startsWith(migrationsFolder) && !/^\d{14}_\w+?(?:\.Designer)?\.cs$/u.test(name) && !/^\w+ModelSnapshot\.cs$/u.test(name)) {
+            stray.push(path);
+        }
+    }
+
+    return stray;
+}
+
+/**
  * The migrations both lists name whose files differ between the base and the head (content, path, a file added or
  * removed).
  * @param {string[]} ids The identifiers both lists name.
@@ -165,13 +193,24 @@ export function changedMigrations(ids, before, after) {
  * @param {string} input.record The head's record of the squashes (empty when it has none).
  * @param {Map<string, Map<string, string>>} input.baseFiles The migration files of the base.
  * @param {Map<string, Map<string, string>>} input.headFiles The migration files of the head.
+ * @param {string[]} [input.headStray] The files of the head's migrations folder that belong to no migration.
  * @returns {{ ok: boolean, level: "notice" | "error", message: string, from: string, to: string }} The verdict.
  */
-export function judge({ baseList, headList, record, baseFiles, headFiles }) {
+export function judge({ baseList, headList, record, baseFiles, headFiles, headStray = [] }) {
     const was = entriesOf(baseList);
     const is = entriesOf(headList);
     const from = listHash(was);
     const to = listHash(is);
+    if (headStray.length > 0) {
+        return {
+            ok: false,
+            level: "error",
+            message: `The migrations folder holds files that belong to no migration: ${headStray.join(", ")}. A migration is exactly <id>.cs and <id>.Designer.cs (and each context its model snapshot); any other file could change a released migration unseen, so no record allows it.`,
+            from,
+            to,
+        };
+    }
+
     const broken = brokenContexts(was, is);
     const common = was.filter((e) => is.includes(e)).map(idOf);
     const changed = changedMigrations(common, baseFiles, headFiles);
@@ -286,6 +325,7 @@ function main(args) {
         record: fileAt(head, recordPath) ?? "",
         baseFiles: migrationFiles(git(["ls-tree", "-r", base, "--", migrationsFolder])),
         headFiles: migrationFiles(git(["ls-tree", "-r", head, "--", migrationsFolder])),
+        headStray: strayFiles(git(["ls-tree", "-r", head, "--", migrationsFolder])),
     });
     if (verdict.ok && verdict.level === "notice" && !verdict.message.startsWith("A deliberate")) {
         console.log(verdict.message);
