@@ -77,18 +77,19 @@ internal sealed class SignerTaxNumbers(MasterDbContext master, ICurrentUser curr
     }
 
     /// <summary>
-    /// Reads the taxpayer number of the account and whether this account confirmed it.
+    /// Reads the taxpayer number of the account, whether this account confirmed it and the account's e-mail (the
+    /// statement of a confirmation names the account by it).
     /// </summary>
     /// <param name="userId">The account.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The number and whether it is confirmed, or <see cref="RequiredCode"/> without one.</returns>
-    public async Task<Result<(string TaxNumber, bool Confirmed)>> ReadAsync(Guid userId, CancellationToken cancellationToken)
+    /// <returns>The number, whether it is confirmed and the e-mail, or <see cref="RequiredCode"/> without a number.</returns>
+    public async Task<Result<(string TaxNumber, bool Confirmed, string Email)>> ReadAsync(Guid userId, CancellationToken cancellationToken)
     {
         var account = await master.Users.AsNoTracking()
             .Where(u => u.Id == userId)
-            .Select(static u => new { u.TaxNumber, u.TaxNumberConfirmedAt })
+            .Select(static u => new { u.TaxNumber, u.TaxNumberConfirmedAt, u.Email })
             .FirstOrDefaultAsync(cancellationToken);
-        return account?.TaxNumber is { Length: > 0 } taxNumber ? (taxNumber, account.TaxNumberConfirmedAt is not null) : Required();
+        return account?.TaxNumber is { Length: > 0 } taxNumber ? (taxNumber, account.TaxNumberConfirmedAt is not null, account.Email ?? string.Empty) : Required();
     }
 
     /// <summary>

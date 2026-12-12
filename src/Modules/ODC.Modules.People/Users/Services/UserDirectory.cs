@@ -342,48 +342,67 @@ internal sealed class UserDirectory(
             .Where(u => u.TaxNumber != null && wanted.Contains(u.TaxNumber))
             .Select(static u => new { u.Id, u.Email, u.TaxNumber })
             .ToListAsync(cancellationToken);
+        var visible = await GetAccountsWithVisibleTaxNumberAsync([.. holders.Select(static h => h.Id)], scope, cancellationToken);
+        return [.. holders.Where(h => visible.Contains(h.Id)).Select(static h => (h.Id, h.Email!, h.TaxNumber!))];
+    }
+
+    /// <summary>
+    /// The accounts among the given ones whose taxpayer number the administrator may see, as the user card shows it
+    /// (<c>GetUser</c>): every account for a cabinet-wide scope, else those they may change as a whole — every position
+    /// here in the scope, no position in another organization, no permission here the administrator lacks (their own
+    /// account included). Only the numbers of these accounts may decide an answer about a number (reviews R2-Q01,
+    /// R2-V02, R2-W01): whatever any other account holds tells nothing. The same reads run whichever accounts are given.
+    /// </summary>
+    /// <param name="ids">The accounts.</param>
+    /// <param name="scope">The administration scope.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The accounts whose number the administrator may see.</returns>
+    public async Task<IReadOnlySet<Guid>> GetAccountsWithVisibleTaxNumberAsync(IReadOnlyCollection<Guid> ids, AdministrationScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        ArgumentNullException.ThrowIfNull(scope);
+        var wanted = ids.Distinct().ToList();
         if (scope.IsCabinetWide)
         {
-            return [.. holders.Select(static h => (h.Id, h.Email!, h.TaxNumber!))];
+            return wanted.ToHashSet();
         }
 
-        var ids = holders.Select(static h => h.Id).ToList();
-        var units = await GetPositionUnitsAsync(ids, cancellationToken);
+        var units = await GetPositionUnitsAsync(wanted, cancellationToken);
         var here = context.Require().Id;
         var elsewhere = await db.Memberships.AsNoTracking()
-            .Where(m => ids.Contains(m.UserId) && m.OrganizationId != here)
+            .Where(m => wanted.Contains(m.UserId) && m.OrganizationId != here)
             .Select(static m => m.UserId)
             .Distinct()
             .ToListAsync(cancellationToken);
-        var whole = holders.Where(h => units.TryGetValue(h.Id, out var placed) && scope.Covers(placed) && !elsewhere.Contains(h.Id)).ToList();
+        var whole = wanted.Where(id => units.TryGetValue(id, out var placed) && scope.Covers(placed) && !elsewhere.Contains(id)).ToList();
 
         // The hierarchy rule of the card: the number of an account holding more than the administrator stays unseen.
-        var held = await GetPermissionsHereAsync([.. whole.Select(static h => h.Id)], cancellationToken);
-        return
-        [
-            .. whole
-                .Where(h => h.Id == currentUser.Id || !held.TryGetValue(h.Id, out var permissions) || permissions.All(currentUser.Has))
-                .Select(static h => (h.Id, h.Email!, h.TaxNumber!)),
-        ];
+        var held = await GetPermissionsHereAsync(whole, cancellationToken);
+        return whole
+            .Where(id => id == currentUser.Id || !held.TryGetValue(id, out var permissions) || permissions.All(currentUser.Has))
+            .ToHashSet();
     }
 
     /// <summary>
     /// Determines whether the command keeps everything of the account except its positions: e-mail, personal data and,
     /// for owners of <c>roles.manage</c>, the individual permissions. A missing taxpayer number keeps the stored one: the
-    /// account's page does not show it to whoever may change only the positions (review R2-T04).
+    /// account's page does not show it to whoever may change only the positions (review R2-T04). A number given for an
+    /// account whose number the editor may not see is a change whatever it is (review R2-V02): compared with the stored
+    /// one, the answer told whether a guess was right — the positions saved for the right number, a refusal for any other.
     /// </summary>
     /// <param name="user">The stored account.</param>
     /// <param name="member">The account's member with the individual permissions.</param>
     /// <param name="email">The normalized requested e-mail.</param>
     /// <param name="command">The command.</param>
+    /// <param name="taxNumberVisible">Whether the editor may see the account's taxpayer number (their own account).</param>
     /// <returns><see langword="true"/> when only the positions may change.</returns>
-    public bool IsAccountUnchanged(User user, Member member, string email, UserFormDto command)
+    public bool IsAccountUnchanged(User user, Member member, string email, UserFormDto command, bool taxNumberVisible)
         => string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase)
             && Same(user.LastName, command.LastName)
             && Same(user.FirstName, command.FirstName)
             && Same(user.MiddleName, command.MiddleName)
             && Same(user.PhoneNumber, command.PhoneNumber)
-            && (command.TaxNumber is null || Same(user.TaxNumber, command.TaxNumber))
+            && (command.TaxNumber is null || (taxNumberVisible && Same(user.TaxNumber, command.TaxNumber)))
             && (!currentUser.Has(Permissions.Roles.Manage)
                 || (Overrides(member, PermissionClaimTypes.Permission).SetEquals(command.GrantedPermissions)
                     && Overrides(member, PermissionClaimTypes.DeniedPermission).SetEquals(command.DeniedPermissions)));
@@ -656,15 +675,16 @@ internal sealed class UserDirectory(
     }
 
     /// <summary>
-    /// Queues the notice to the owner that the password is being reset (when e-mail is configured and the account is
-    /// active): call it before the save that removes the password, which writes the notice with it (review R4-Q03), and
-    /// <see cref="DiscardNotices"/> when that save is refused.
+    /// Queues the notice to the owner that the password is being reset (when e-mail is configured): call it before the
+    /// save that removes the password, which writes the notice with it (review R4-Q03), and <see cref="DiscardNotices"/>
+    /// when that save is refused. A blocked account is told too (review R1-W03): blocking it first must not make the
+    /// reset silent, the owner learns of it before anyone unblocks the account.
     /// </summary>
     /// <param name="user">The user.</param>
     public void QueuePasswordResetNotice(User user)
     {
         ArgumentNullException.ThrowIfNull(user);
-        if (outbox.IsEnabled && user.IsActive)
+        if (outbox.IsEnabled)
         {
             outbox.Enqueue(AccountEmails.PasswordReset(user, emailOptions.Value.SiteUrl));
         }
@@ -673,7 +693,9 @@ internal sealed class UserDirectory(
     /// <summary>
     /// Queues the notice to the former address that an administrator changed the e-mail of the account (review R4-Q03):
     /// call it before the save of the change, which writes the notice with it. Only an address the owner proved (the
-    /// activation confirms it) is told, so a mistyped address of an account never activated learns nothing of it.
+    /// activation confirms it) is told, so a mistyped address of an account never activated learns nothing of it. A
+    /// blocked account is told too (review R1-W03): an administrator who blocked the account, changed its address,
+    /// unblocked it and reset its password sent the activation to the new address while the owner heard of nothing.
     /// </summary>
     /// <param name="user">The user (already with the new address).</param>
     /// <param name="previousEmail">The former address.</param>
@@ -681,7 +703,7 @@ internal sealed class UserDirectory(
     public void QueueEmailChangedNotice(User user, string? previousEmail, bool previousConfirmed)
     {
         ArgumentNullException.ThrowIfNull(user);
-        if (outbox.IsEnabled && user.IsActive && previousConfirmed && !string.IsNullOrEmpty(previousEmail)
+        if (outbox.IsEnabled && previousConfirmed && !string.IsNullOrEmpty(previousEmail)
             && !string.Equals(previousEmail, user.Email, StringComparison.OrdinalIgnoreCase))
         {
             outbox.Enqueue(AccountEmails.EmailChanged(user, previousEmail, emailOptions.Value.SiteUrl, byAdministrator: true));

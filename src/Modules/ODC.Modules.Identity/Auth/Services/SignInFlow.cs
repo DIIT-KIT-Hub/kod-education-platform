@@ -198,20 +198,46 @@ internal sealed class SignInFlow(
 
     /// <summary>
     /// Completes a held pending sign-in whose second factor was right: the pending sign-in ends first (its token is
-    /// redeemed, and a request that lost the race to another one fails here, before a session is issued), then the
-    /// session is issued with the multi-factor method and the sign-in recorded.
+    /// redeemed, <see cref="EndPendingAsync"/>), then the session is issued with the multi-factor method and the sign-in
+    /// recorded. A request that lost the race to another one (its hold's lease ran out while the other completed the same
+    /// sign-in) or whose token expired since the hold issues no session and is told there is no pending sign-in (401
+    /// <c>no_pending_sign_in</c>; review R1-Q05: it answered 500).
     /// </summary>
     /// <param name="user">The pending user.</param>
     /// <param name="rememberMe">Whether the session outlives the browser.</param>
     /// <param name="method">How the user signed in (audit details).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A task.</returns>
-    public async Task CompleteAsync(User user, bool rememberMe, string method, CancellationToken cancellationToken)
+    /// <returns>The result.</returns>
+    public async Task<Result> CompleteAsync(User user, bool rememberMe, string method, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(user);
-        await signInManager.Context.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
+        if (!await EndPendingAsync())
+        {
+            return NoPendingSignIn();
+        }
+
         await signInManager.SignInWithClaimsAsync(user, rememberMe, [new Claim(AppClaimTypes.AuthenticationMethod, "mfa")]);
         await RecordSignInAsync(user, method, cancellationToken);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Ends the pending sign-in of a request that holds it, redeeming its token (<see cref="TwoFactorRedemptions"/>):
+    /// call it before anything the completed sign-in changes.
+    /// </summary>
+    /// <returns><see langword="false"/> when this request did not redeem the token (another request completed the same
+    /// sign-in first, or the token expired): nothing of the sign-in may happen then.</returns>
+    public async Task<bool> EndPendingAsync()
+    {
+        try
+        {
+            await signInManager.Context.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
+            return true;
+        }
+        catch (PendingSignInTakenException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

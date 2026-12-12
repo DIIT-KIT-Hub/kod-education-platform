@@ -24,13 +24,15 @@ namespace ODC.Modules.People.Users.Commands.UpdateUser;
 /// <param name="accessScope">The administration scopes.</param>
 /// <param name="directory">The user administration rules.</param>
 /// <param name="audit">The audit logger.</param>
+/// <param name="activationRequests">The activation requests (closed when the address changes).</param>
 internal sealed class UpdateUserHandler(
     MasterDbContext db,
     ICurrentUser currentUser,
     IIdentityService identity,
     IAccessScope accessScope,
     UserDirectory directory,
-    IAuditLogger audit) : IRequestHandler<UpdateUserCommand, Result>
+    IAuditLogger audit,
+    IActivationRequests activationRequests) : IRequestHandler<UpdateUserCommand, Result>
 {
     /// <inheritdoc />
     public async Task<Result> HandleAsync(UpdateUserCommand request, CancellationToken cancellationToken)
@@ -72,7 +74,9 @@ internal sealed class UpdateUserHandler(
         }
 
         var wholeAccount = foreign.Count == 0 && await directory.CanChangeWholeAccountAsync(id, scope, cancellationToken);
-        if (!wholeAccount && !directory.IsAccountUnchanged(entity, member, email, command))
+
+        // The card shows the number of an account the editor may not change as a whole only to its owner (review R2-V02).
+        if (!wholeAccount && !directory.IsAccountUnchanged(entity, member, email, command, taxNumberVisible: id == currentUser.Id))
         {
             return Error.Forbidden(Texts.T(UserDirectory.SharedAccountMessage));
         }
@@ -109,6 +113,9 @@ internal sealed class UpdateUserHandler(
                 entity.Email = email;
                 entity.UserName = email;
                 directory.QueueEmailChangedNotice(entity, previous, entity.EmailConfirmed);
+
+                // A code e-mailed to the former address opens nothing once it is no longer the account's (review R1-W01).
+                await activationRequests.CloseForChangedEmailAsync(entity, previous, cancellationToken);
                 entity.UpdatePersonalData(command.LastName, command.FirstName, command.MiddleName, command.PhoneNumber);
                 entity.SetTaxNumber(command.TaxNumber);
                 if (currentUser.Has(Permissions.Roles.Manage))

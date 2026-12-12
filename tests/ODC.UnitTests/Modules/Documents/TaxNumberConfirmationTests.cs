@@ -4,12 +4,14 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Documents.Commands.SigningTurn;
 using ODC.Modules.Documents.Signing.Commands.ConfirmTaxNumber;
 using ODC.Modules.Documents.Signing.Commands.IssueTaxNumberChallenge;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Signatures;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
@@ -25,6 +27,11 @@ namespace ODC.UnitTests.Modules.Documents;
 /// <param name="database">The PostgreSQL test database of the class.</param>
 public sealed class TaxNumberConfirmationTests(PostgresDatabase database) : DocumentTestBase(database), IClassFixture<PostgresDatabase>
 {
+    /// <summary>
+    /// The settings of a cabinet at a public address (its trailing slash is not part of the statement).
+    /// </summary>
+    private static readonly IOptions<EmailOptions> Site = Options.Create(new EmailOptions { SiteUrl = "https://cabinet.example.com/" });
+
     [Fact]
     public async Task A_signature_of_the_challenge_binds_the_number_to_the_account_and_is_audited()
     {
@@ -38,7 +45,12 @@ public sealed class TaxNumberConfirmationTests(PostgresDatabase database) : Docu
         var text = Encoding.UTF8.GetString(data);
         Assert.Contains(number, text, StringComparison.Ordinal);
         Assert.Contains(World.SignerA.Id.ToString(), text, StringComparison.Ordinal);
-        Assert.DoesNotContain(World.SignerA.Email!, text, StringComparison.Ordinal);
+
+        // Reviews R2-W02, R3-W06, R6-W01: the statement names the cabinet by its name and public address and the account
+        // by its e-mail too, so the owner who reads it before signing knows what and where they confirm.
+        Assert.Contains(TaxNumberChallenges.CabinetName, text, StringComparison.Ordinal);
+        Assert.Contains("https://odc.test", text, StringComparison.Ordinal);
+        Assert.Contains(World.SignerA.Email!, text, StringComparison.Ordinal);
 
         using var key = keys.Issue(number);
         var confirmed = await World.As(World.SignerA).SendAsync(new ConfirmTaxNumberCommand(issued.Challenge!, Sign(data, key, World.Clock.Now.AddMinutes(-1))));
@@ -97,27 +109,77 @@ public sealed class TaxNumberConfirmationTests(PostgresDatabase database) : Docu
     public void The_token_is_protected_and_read_on_the_applications_clock()
     {
         var clock = new DocumentWorld.ManualClock(DocumentWorld.Start);
-        var challenges = new TaxNumberChallenges(World.DataProtection, clock);
+        var challenges = new TaxNumberChallenges(World.DataProtection, Site, clock);
         var account = Guid.NewGuid();
 
-        var (token, challenge) = challenges.Issue(account, "1234567899");
+        var (token, challenge) = challenges.Issue(account, "1234567899", "owner@example.com");
         var read = challenges.Read(token);
 
         Assert.NotNull(read);
-        Assert.Equal((account, "1234567899", DocumentWorld.Start), (read.UserId, read.TaxNumber, read.IssuedAt));
+        Assert.Equal((account, "1234567899", "owner@example.com", DocumentWorld.Start), (read.UserId, read.TaxNumber, read.Email, read.IssuedAt));
         Assert.Equal(challenge.Nonce, read.Nonce);
         Assert.Equal(32, read.Nonce.Length);
-        Assert.Equal(TaxNumberChallenges.DataOf(challenge), TaxNumberChallenges.DataOf(read));
-        Assert.NotEqual(challenge.Nonce, challenges.Issue(account, "1234567899").Challenge.Nonce);
+        Assert.Equal(challenges.DataOf(challenge), challenges.DataOf(read));
+        Assert.NotEqual(challenge.Nonce, challenges.Issue(account, "1234567899", "owner@example.com").Challenge.Nonce);
+
+        // The longest address still makes a token that is read back.
+        var longest = new string('a', 64) + "@" + new string('b', User.EmailMaxLength - 70) + ".test";
+        Assert.Equal(longest, challenges.Read(challenges.Issue(account, "1234567899", longest).Token)?.Email);
 
         // Another purpose's keys open nothing; a moment past the lifetime or far ahead neither.
-        Assert.Null(new TaxNumberChallenges(new OtherPurpose(World.DataProtection), clock).Read(token));
+        Assert.Null(new TaxNumberChallenges(new OtherPurpose(World.DataProtection), Site, clock).Read(token));
         clock.Now = DocumentWorld.Start + TaxNumberChallenges.Lifetime - TimeSpan.FromSeconds(1);
         Assert.NotNull(challenges.Read(token));
         clock.Now = DocumentWorld.Start + TaxNumberChallenges.Lifetime;
         Assert.Null(challenges.Read(token));
         clock.Now = DocumentWorld.Start - TimeSpan.FromMinutes(5);
         Assert.Null(challenges.Read(token));
+    }
+
+    [Fact]
+    public void The_statement_names_the_cabinet_the_number_and_the_account_line_by_line()
+    {
+        // Reviews R2-W02, R3-W06, R6-W01: the bytes the key signs are exactly the text the browser shows, in UTF-8 with
+        // line feeds, naming the cabinet (its name and public address), the number, the account (its e-mail and
+        // identifier), the one-time code and the moment.
+        var challenges = new TaxNumberChallenges(World.DataProtection, Site, new DocumentWorld.ManualClock(DocumentWorld.Start));
+        var account = Guid.Parse("0196a3b0-0000-7000-8000-000000000001");
+        var challenge = new TaxNumberChallenge(account, "1234567899", "owner@example.com", [.. Enumerable.Range(0, 32).Select(static i => (byte)i)], new DateTimeOffset(2026, 12, 1, 8, 30, 15, TimeSpan.Zero));
+
+        var data = challenges.DataOf(challenge);
+
+        Assert.Equal(
+            "Заява про підтвердження РНОКПП\n"
+            + "\n"
+            + "Кабінет: Кабінет організаційних документів (ODC), https://cabinet.example.com\n"
+            + "Я підтверджую, що реєстраційний номер облікової картки платника податків (РНОКПП) 1234567899 належить мені, і прив'язую його до свого облікового запису в цьому кабінеті.\n"
+            + "Обліковий запис: owner@example.com (ідентифікатор 0196a3b0-0000-7000-8000-000000000001)\n"
+            + "Одноразовий код: 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\n"
+            + "Час (UTC): 2026-12-01T08:30:15Z\n"
+            + "Цим підписом я підтверджую лише РНОКПП і не підписую жодного документа.\n",
+            Encoding.UTF8.GetString(data));
+        Assert.DoesNotContain((byte)'\r', data);
+        Assert.Equal(data, new UTF8Encoding(false, true).GetBytes(new UTF8Encoding(false, true).GetString(data)));
+    }
+
+    [Fact]
+    public async Task A_statement_naming_a_former_address_confirms_nothing()
+    {
+        // Review R2-W02: the statement names the account by its e-mail; once the address changed it names another one.
+        using var keys = new TestKeys(World);
+        var number = Unconfirm(World.SignerA);
+        using var key = keys.Issue(number);
+        var issued = (await World.As(World.SignerA).SendAsync(new IssueTaxNumberChallengeCommand())).Ok();
+        var data = Convert.FromBase64String(issued.Data!);
+        var stored = World.World.Master.Users.Single(u => u.Id == World.SignerA.Id);
+        stored.Email = "moved.signer@example.com";
+        stored.NormalizedEmail = stored.Email.ToUpperInvariant();
+        World.World.Master.SaveChanges();
+
+        var confirmed = await ConfirmAsync(issued, Sign(data, key, World.Clock.Now.AddMinutes(-1)));
+
+        Assert.Equal(ConfirmTaxNumberHandler.ChallengeInvalidCode, confirmed.Error?.Code);
+        Assert.Null(ConfirmedAt(World.SignerA));
     }
 
     [Fact]

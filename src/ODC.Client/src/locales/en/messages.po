@@ -710,6 +710,14 @@ msgstr "You"
 msgid "Ви адміністратор усіх організацій, тож вносите свій РНОКПП самі."
 msgstr "You administer every organization, so you enter your own taxpayer number yourself."
 
+#: src/shared/signing/SigningWizard.tsx
+msgid "Ви не підписали заяву про РНОКПП, тому документ не підписано."
+msgstr "You did not sign the taxpayer number statement, so the document was not signed."
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Ви не підписали заяву про РНОКПП."
+msgstr "You did not sign the taxpayer number statement."
+
 #: src/app/layout/OrganizationSwitcher.tsx
 msgid "Ви тут працюєте"
 msgstr "You work here"
@@ -2081,6 +2089,10 @@ msgstr "Waiting for your turn"
 msgctxt "document-kind"
 msgid "Заява"
 msgstr "Application"
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Заяву про РНОКПП не вдалося показати саме такою, якою її буде підписано, тому її не підписано."
+msgstr "The taxpayer number statement could not be shown exactly as it would be signed, so it was not signed."
 
 #: src/features/admin/pages/RoleEditorPage.tsx
 #: src/features/admin/pages/UnitEditorPage.tsx
@@ -4659,6 +4671,10 @@ msgstr "View"
 msgid "Переглянуто"
 msgstr "Seen"
 
+#: src/shared/signing/TaxNumberStatement.tsx
+msgid "Перед першим підписом у кабінеті Ваш ключ один раз підписує цю заяву: так кабінет переконується, що РНОКПП у Вашому обліковому записі належить Вам. Підписано буде саме цей текст."
+msgstr "Before your first signature in the cabinet, your key signs this statement once: this is how the cabinet makes sure that the taxpayer number (RNOKPP) in your account is yours. Exactly this text will be signed."
+
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Перейти в організацію"
 msgstr "Go to the organization"
@@ -4930,6 +4946,14 @@ msgstr "No signers yet"
 #: src/shared/signing/SigningWizard.tsx
 msgid "Підписати"
 msgstr "Sign"
+
+#: src/shared/signing/TaxNumberStatement.tsx
+msgid "Підписати заяву"
+msgstr "Sign the statement"
+
+#: src/shared/signing/TaxNumberStatement.tsx
+msgid "Підписати заяву про РНОКПП?"
+msgstr "Sign the taxpayer number statement?"
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Підписати інші файли"
@@ -6073,6 +6097,7 @@ msgstr "Cancelled."
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/news/components/Discussion.tsx
 #: src/features/news/components/RichTextEditor.tsx
+#: src/shared/signing/TaxNumberStatement.tsx
 #: src/shared/ui/ConfirmHost.tsx
 msgid "Скасувати"
 msgstr "Cancel"
@@ -6469,6 +6494,10 @@ msgstr "The help has no such page"
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Текст"
 msgstr "Text"
+
+#: src/shared/signing/TaxNumberStatement.tsx
+msgid "Текст заяви"
+msgstr "Text of the statement"
 
 #: src/features/news/components/Discussion.tsx
 msgid "Текст коментаря"
@@ -7195,6 +7224,10 @@ msgstr "At least 12 characters: uppercase and lowercase Latin letters and digits
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Я в маршруті"
 msgstr "I'm in the route"
+
+#: src/shared/signing/TaxNumberStatement.tsx
+msgid "Я прочитав(-ла) заяву і підписую саме її"
+msgstr "I have read the statement and I am signing exactly it"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"

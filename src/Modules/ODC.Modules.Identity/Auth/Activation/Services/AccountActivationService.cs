@@ -259,7 +259,7 @@ public sealed partial class AccountActivationService(
         }
 
         var user = await userManager.FindByIdAsync(userId.ToString());
-        if (user is not { IsActive: true, AwaitsActivation: true })
+        if (user is not { IsActive: true, AwaitsActivation: true } || !HoldsAddress(user, challenge.EmailHash))
         {
             return Expired();
         }
@@ -517,7 +517,7 @@ public sealed partial class AccountActivationService(
             // Entered before by this browser (the page was reloaded): the password step is still open; by another one:
             // never.
             var verified = challenge.UserId is { } verifiedId ? await userManager.FindByIdAsync(verifiedId.ToString()) : null;
-            return CodeCheck.Final(challenge.IsVerifiedBy(BrowserOf(flow)) && verified is { IsActive: true, AwaitsActivation: true } ? Activated(verified) : Expired());
+            return CodeCheck.Final(challenge.IsVerifiedBy(BrowserOf(flow)) && verified is { IsActive: true, AwaitsActivation: true } && HoldsAddress(verified, challenge.EmailHash) ? Activated(verified) : Expired());
         }
 
         // The code this request is checked against: its own, while no newer one replaced it; for a request of another
@@ -529,7 +529,7 @@ public sealed partial class AccountActivationService(
         }
 
         var user = sent.UserId is { } userId ? await userManager.FindByIdAsync(userId.ToString()) : null;
-        var compares = user is { IsActive: true, AwaitsActivation: true } && !user.IsActivationPaused(now) && sent.CanMatch(now);
+        var compares = user is { IsActive: true, AwaitsActivation: true } && !user.IsActivationPaused(now) && sent.CanMatch(now) && HoldsAddress(user, sent.EmailHash);
         var longOnly = user?.LongActivationCodes ?? false;
         challenge.RecordFailure();
         var outcome = ActivationFailureOutcome.Counted;
@@ -586,7 +586,7 @@ public sealed partial class AccountActivationService(
         var challenge = await db.ActivationChallenges.FirstOrDefaultAsync(c => c.Id == check.ChallengeId, cancellationToken);
         var sent = check.SentId == check.ChallengeId ? challenge : await db.ActivationChallenges.FirstOrDefaultAsync(c => c.Id == check.SentId, cancellationToken);
         var user = await userManager.FindByIdAsync(check.User!.Id.ToString());
-        if (challenge is not { VerifiedAt: null } || sent is null || !sent.CanMatch(now) || user is not { IsActive: true, AwaitsActivation: true })
+        if (challenge is not { VerifiedAt: null } || sent is null || !sent.CanMatch(now) || user is not { IsActive: true, AwaitsActivation: true } || !HoldsAddress(user, sent.EmailHash))
         {
             return Expired();
         }
@@ -604,6 +604,17 @@ public sealed partial class AccountActivationService(
         await db.SaveChangesAsync(cancellationToken);
         return Activated(user);
     }
+
+    /// <summary>
+    /// Determines whether the address a request was made for is still the account's (review R1-W01): a change of the
+    /// e-mail closes the requests of the former address (<c>ActivationRequests</c>), and every step checks the binding
+    /// again, so a code e-mailed to an address the account no longer has opens nothing even when it raced the change.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <param name="emailHash">The stored form of the request's address.</param>
+    /// <returns><see langword="true"/> when the account still has that address.</returns>
+    private bool HoldsAddress(User user, string emailHash)
+        => (user.NormalizedEmail ?? userManager.NormalizeEmail(user.Email)) is { } stored && string.Equals(HashEmail(stored), emailHash, StringComparison.Ordinal);
 
     /// <summary>
     /// Forgets the requests and accounts this context tracks, so the next read sees the rows as the database holds them

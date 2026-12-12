@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using ODC.Platform.Endpoints;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Errors;
@@ -17,7 +18,8 @@ namespace ODC.Web.Hosting;
 /// Other requests fall through to the HTML error page. Text PostgreSQL cannot store (U+0000 that got past
 /// <see cref="NulCharacters"/>) answers 400 <c>invalid_characters</c> instead of 500, a change another request made first
 /// (an optimistic concurrency token) 409 <c>concurrency</c> and a row another request wrote first (a unique key) 409
-/// <c>duplicate</c>. Every answer carries a <c>code</c>.
+/// <c>duplicate</c>, a pending sign-in another request completed first 401 <c>no_pending_sign_in</c> (review R1-Q05; the sign-in
+/// slices answer it themselves, this covers every other path that ends a pending sign-in). Every answer carries a <c>code</c>.
 /// </summary>
 /// <param name="problemDetails">The problem details service.</param>
 /// <param name="logger">The logger.</param>
@@ -42,6 +44,7 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
             DomainException domain => (StatusCodes.Status400BadRequest, domain.Message, "validation"),
             BadHttpRequestException bad => (bad.StatusCode, Texts.T("Некоректний запит."), "bad_request"),
             UnauthorizedAccessException => (StatusCodes.Status403Forbidden, Texts.T("Недостатньо прав для виконання дії."), "forbidden"),
+            PendingSignInTakenException => (StatusCodes.Status401Unauthorized, Texts.T("Час на підтвердження входу минув. Увійдіть знову."), "no_pending_sign_in"),
             NoOrganizationException => (StatusCodes.Status409Conflict, Texts.T("Оберіть організацію: Ви не працюєте в жодній."), "no_organization"),
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, Error.Concurrency().Message, Error.Concurrency().Code),
             DbUpdateException update when DomainErrors.IsDuplicate(update) => (StatusCodes.Status409Conflict, Error.Duplicate().Message, Error.Duplicate().Code),

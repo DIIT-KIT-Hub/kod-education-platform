@@ -21,6 +21,7 @@ using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Queries.GetUser;
 using ODC.Modules.People.Users.Queries.ListUsers;
+using ODC.Modules.People.Users.Services;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
@@ -271,6 +272,65 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
         var changed = await platform.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = _world.HrA.TaxNumber }));
         Assert.Equal("tax_number_taken", changed.Error?.Code);
         Assert.Equal(twin, _world.Master.Users.AsNoTracking().Single(u => u.Id == _world.EmployeeA.Id).TaxNumber);
+    }
+
+    [Fact]
+    public async Task Saving_the_positions_of_a_shared_account_tells_nothing_of_its_hidden_number()
+    {
+        // Review R2-V02: the card of an account shared with another organization hides its number, but the positions
+        // were saved with the number guessed right and refused with any other, so PUT /users/{id} told whose number it is.
+        var users = _world.As(_world.HrA);
+        var positions = new[] { new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, false), new PositionInputDto(_world.BProj.Id, _world.Employee.Id, null, true) };
+        var right = _world.Shared.TaxNumber!;
+        var wrong = TestTaxNumbers.Next();
+
+        var guessedRight = await users.SendAsync(new UpdateUserCommand(_world.Shared.Id, Command(_world.Shared, positions) with { TaxNumber = right }));
+        var guessedWrong = await users.SendAsync(new UpdateUserCommand(_world.Shared.Id, Command(_world.Shared, positions) with { TaxNumber = wrong }));
+
+        Assert.Equal(ErrorType.Forbidden, guessedRight.Failure());
+        Assert.Equal(Describe(guessedWrong.Error), Describe(guessedRight.Error));
+
+        // Without a number (the card sends none it does not show) the positions are saved as before.
+        Assert.True((await users.SendAsync(new UpdateUserCommand(_world.Shared.Id, Command(_world.Shared, positions)))).IsSuccess);
+        Assert.Equal(right, _world.Master.Users.AsNoTracking().Single(u => u.Id == _world.Shared.Id).TaxNumber);
+
+        static string Describe(Error? error) => $"{error?.Type} {error?.Code} {error?.Message}";
+    }
+
+    [Fact]
+    public async Task A_trial_import_answers_alike_whether_or_not_a_hidden_account_holds_the_number()
+    {
+        // Review R2-W01: a row repeating the number its account holds skipped the check, also for an account whose number
+        // the importer may not see — so the report differed by whether a guess of that account's number was right.
+        var users = _world.As(_world.HrA);
+        var position = new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true);
+        var guess = TestTaxNumbers.Next();
+        Assert.True((await users.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = guess }))).IsSuccess);
+        _world.SheetRows = [Row(2, _world.Shared.Email!, "A-HR") with { TaxNumber = guess }, Row(3, _world.EmployeeB.Email!, "A-HR") with { TaxNumber = guess }];
+
+        var reports = new List<UserImportReportDto>();
+        foreach (var held in new[] { guess, TestTaxNumbers.Next() })
+        {
+            foreach (var hidden in new[] { _world.Shared, _world.EmployeeB })
+            {
+                var stored = _world.Master.Users.Single(u => u.Id == hidden.Id);
+                stored.SetTaxNumber(held);
+            }
+
+            _world.Master.SaveChanges();
+            foreach (var dryRun in new[] { true, false })
+            {
+                reports.Add((await users.SendAsync(new ImportUsersCommand(File(), dryRun))).Ok());
+            }
+        }
+
+        // Byte for byte: the hidden accounts' numbers decide nothing, in the trial run and the import alike.
+        var json = reports.Select(static r => System.Text.Json.JsonSerializer.Serialize(r)).ToList();
+        Assert.Equal(json[0], json[2]);
+        Assert.Equal(json[1], json[3]);
+        Assert.False(reports[1].Applied);
+        Assert.Equal([2, 2, 3, 3], reports[0].Errors.Select(static e => e.Row));
+        Assert.Contains(reports[0].Errors, static e => e.Row == 2 && e.Message == UserDirectory.TaxNumberTakenMessage);
     }
 
     [Fact]

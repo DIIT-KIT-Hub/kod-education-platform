@@ -39,8 +39,10 @@ export function Content() {
                 </li>
                 <li>
                     If you sign for the first time (or your taxpayer ID was changed), the same key first confirms your taxpayer ID: the
-                    window signs a short statement of the cabinet, and the server checks that the certificate carries exactly your number.
-                    You need not do anything separately.
+                    window shows a short statement of the cabinet (the cabinet's name and address, your taxpayer ID, the account's e-mail
+                    and identifier, the time). Read it, tick <Ui>I have read the statement and I am signing exactly it</Ui> and click{" "}
+                    <Ui>Sign the statement</Ui>; the server checks that the certificate carries exactly your number. If you click{" "}
+                    <Ui>Cancel</Ui>, nothing is signed.
                 </li>
                 <li>
                     “Document signed” appears — “The signature has been saved.”, and below it the details of your signature and the

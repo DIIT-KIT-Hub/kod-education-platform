@@ -1,3 +1,6 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Identity.Auth.Activation.Domain;
+using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Modules.Identity.Profile.Commands.RegenerateRecoveryCodes;
 using ODC.Modules.Identity.Profile.Commands.SetProfilePhoto;
 using ODC.Modules.Identity.Profile.Commands.SignOutEverywhere;
@@ -115,6 +118,22 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.True(result.IsSuccess);
         Assert.Contains(outbox.Saves, static save => save.Changed.Contains(nameof(User.Email)) && save.Notices == 1);
         Assert.Equal(previous, Assert.Single(outbox.Stored()).To);
+    }
+
+    [Fact]
+    public async Task Changing_ones_own_address_closes_the_activation_requests_of_the_former_one()
+    {
+        // Review R1-W01: a code e-mailed to the former address must open nothing once the owner moved the account away.
+        using var outbox = new RealEmailOutbox(_world.Master);
+        var now = DateTimeOffset.UtcNow;
+        var request = new ActivationChallenge(AccountActivationService.HashEmail(_world.Admin.Email!.ToUpperInvariant()), _world.Admin.Id, [1], now, now.AddMinutes(10));
+        _world.Master.Set<ActivationChallenge>().Add(request);
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var result = await As(_world.Admin, outbox).SendAsync(new UpdateProfileCommand(new ProfileUpdateRequestDto(null, null, null, "moved.away@example.com", null, _identity.ValidCode)));
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        Assert.NotNull((await _world.Master.Set<ActivationChallenge>().AsNoTracking().SingleAsync(r => r.Id == request.Id, TestContext.Current.CancellationToken)).CodeEndedAt);
     }
 
     [Fact]

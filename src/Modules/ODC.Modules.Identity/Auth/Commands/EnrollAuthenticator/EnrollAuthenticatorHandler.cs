@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Modules.Identity.Auth.Services;
@@ -21,13 +20,11 @@ namespace ODC.Modules.Identity.Auth.Commands.EnrollAuthenticator;
 /// <param name="userManager">The user manager.</param>
 /// <param name="flow">The shared sign-in steps.</param>
 /// <param name="audit">The audit logger.</param>
-/// <param name="httpContextAccessor">The current request (ends the password step cookie).</param>
 internal sealed class EnrollAuthenticatorHandler(
     SignInManager<User> signInManager,
     UserManager<User> userManager,
     SignInFlow flow,
-    IAuditLogger audit,
-    IHttpContextAccessor httpContextAccessor) : IRequestHandler<EnrollAuthenticatorCommand, Result<RecoveryCodesResponseDto>>
+    IAuditLogger audit) : IRequestHandler<EnrollAuthenticatorCommand, Result<RecoveryCodesResponseDto>>
 {
     /// <inheritdoc />
     public async Task<Result<RecoveryCodesResponseDto>> HandleAsync(EnrollAuthenticatorCommand request, CancellationToken cancellationToken)
@@ -95,9 +92,14 @@ internal sealed class EnrollAuthenticatorHandler(
             return Error.Validation(Texts.T("Код неправильний. Перевірте час на телефоні та спробуйте наступний код."));
         }
 
-        // The pending sign-in ends first: its token is redeemed, and a request that lost the race to another one
-        // fails here, before the authenticator is enabled or a session issued.
-        await httpContextAccessor.HttpContext!.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
+        // The pending sign-in ends first: its token is redeemed, and a request that lost the race to another one (or
+        // whose token expired since the hold) is told there is no pending sign-in before the authenticator is enabled or
+        // a session issued (review R1-Q05: it answered 500).
+        if (!await flow.EndPendingAsync())
+        {
+            return SignInFlow.NoPendingSignIn();
+        }
+
         await userManager.SetTwoFactorEnabledAsync(user, true);
         var codes = await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10) ?? [];
         await signInManager.SignInWithClaimsAsync(user, request.RememberMe, [new Claim(AppClaimTypes.AuthenticationMethod, "mfa")]);

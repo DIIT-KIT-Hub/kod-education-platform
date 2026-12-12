@@ -569,7 +569,11 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   **reserved by one atomic `UPDATE` before its code is checked** (counted unless locked out; the fifth locks), a right
   answer takes it back, so parallel requests — of one pending sign-in or of many, a new one per right password — never
   check more than five codes together; the count is not reset when the lock begins (one try per lock while it stays at
-  the threshold), only by a completed sign-in, a right confirmation code or an administrator's unlock. Every lock past
+  the threshold), only by a completed sign-in, a right confirmation code, an administrator's unlock or password reset
+  (`RemovePasswordAsync` lifts the lock and forgets the address's guard of new devices like `UnlockAsync`, in the
+  save that removes the password; review R1-W02). A password tried while the second factor is locked is counted
+  (by the known device's guard, or the source's and the address's) and never taken back, the right one too: it is not compared then (a decision,
+  review R1-Q05). Every lock past
   the threshold lasts twice as long as the one before (15 min, 30, 60, … up to `Authentication:Lockout:LongestLockout`,
   a day; `AccountLockoutOptions`, the length computed in the same `UPDATE`), and the attempt that locks tells the owner
   (`AccountEmails.SecondFactorLockout`: the failures in a row and the end of the lock) through `IEmailOutbox.Enqueue`
@@ -585,15 +589,21 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   checking a second factor holds the `2fa+jwt` token's `jti` for 30 s (one atomic upsert; a parallel one answers 409
   `sign_in_busy`), a wrong code gives the hold back, and the sign-in it completes redeems the token as
   `TwoFactorJwtHandler` ends the pending sign-in; a redeemed token is never accepted again (401 `no_pending_sign_in`),
-  and a completion whose redemption another request won fails closed.
+  and a completion whose redemption another request won fails closed: `TwoFactorJwtHandler` throws
+  `PendingSignInTakenException` while ending the pending sign-in, `SignInFlow.EndPendingAsync` turns it into 401
+  `no_pending_sign_in` before anything is issued (enrolment and both completions), and `ApiExceptionHandler` answers a
+  stray one the same way, never 500 (review R1-Q05). The hold only orders requests while its lease lasts (a crash or a
+  request slower than 30 s loses it); the redemption is what decides.
 - Enrolling an authenticator: the key is a draft in the pending 2FA cookie (`AppClaimTypes.AuthenticatorDraft`,
   encrypted) and is saved to the account only with the first right code, so a stolen password cannot replace the key.
 - Changing one's own e-mail (the sign-in name) needs the current authenticator code (`AuthenticatorCode`, error
   `step_up_required`) and tells the previous address (`AccountEmails.EmailChanged`), queued with `IEmailOutbox.Enqueue`
   so the save that changes the address writes the notice (review R4-Q03; a refused change discards it:
-  `IEmailOutbox.Discard`). An administrator's change of a confirmed address of an active account tells the previous
-  address the same way (`UserDirectory.QueueEmailChangedNotice`), and so does the notice of a password reset
-  (`QueuePasswordResetNotice`, written with the removed password).
+  `IEmailOutbox.Discard`). An administrator's change of a confirmed address tells the previous address the same way
+  (`UserDirectory.QueueEmailChangedNotice`), and so does the notice of a password reset (`QueuePasswordResetNotice`,
+  written with the removed password) — a blocked account's too (review R1-W03: blocking, changing the address,
+  unblocking and resetting the password left the owner unaware). Either change of the address closes the activation
+  requests of the former one in the same save (`IActivationRequests.CloseForChangedEmailAsync`; below).
 
 Central Package Management (`Directory.Packages.props`). Keep every dependency on its newest version — NuGet
 packages, the dotnet tools (`dotnet-tools.json`), pnpm (`packageManager`) and the client packages — once the release
@@ -622,7 +632,12 @@ e-mail is configured.
   newest code of an address is valid; a code that was used or replaced is ended (`ActivationChallenge.CodeEndedAt`)
   while its request lives on, so a later guess there is answered like any wrong code. Setting the password closes
   every request of the address (`Close`) instead of deleting them, so its limits stand; rows go away a day later
-  (`ActivationCleanupService`).
+  (`ActivationCleanupService`). A change of the account's address (one's own profile, an administrator's card) closes
+  the requests of the former address and of the account the same way, in the save of the change
+  (`IActivationRequests`, `ActivationRequests` in the Identity module; review R1-W01), and every step — a code
+  compared, a verified request, the password set — also checks that the account still holds the request's address
+  (`AccountActivationService.HoldsAddress`), so a code e-mailed to the former address, even one racing the change,
+  opens nothing (`activation_expired` / a wrong code).
 - **Every check is reserved before the code is compared** (review R1-V01): under the address's lock, in one
   transaction, the request's attempt and — when a code could match — the account's failure are counted and saved; only
   then, outside the transaction, is the code decrypted and compared, and a right code gives both back
@@ -922,22 +937,29 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `CanEditTaxNumber`). One number belongs to one account, **bound only by a signature of the cabinet's challenge**
   (review R2-V01; R2-Q01 bound it by any first verified signature, but a signature of arbitrary bytes — a document the
   owner signed elsewhere — proves nothing about the account it is sent from): `POST /api/v1/signing/tax-number/challenge`
-  (`TaxNumberChallenges`: a Data Protection token of the account, the number, a 256-bit nonce and the issue time, ten
-  minutes on the application's clock; `Data` is the Ukrainian statement naming the number, the account's identifier,
-  the nonce and the time) → the owner signs exactly those bytes as an **enveloped** CAdES with their key →
+  (`TaxNumberChallenges`: a Data Protection token, purpose `…TaxNumberChallenge.v2`, of the account, its e-mail, the
+  number, a 256-bit nonce and the issue time, ten minutes on the application's clock; `Data` is the Ukrainian
+  statement, UTF-8 with `\n` lines, naming the cabinet — `TaxNumberChallenges.CabinetName` and `Email:SiteUrl` —, the
+  number, the account's e-mail and identifier, the nonce and the time in UTC, and saying it signs no document; reviews
+  R2-W02, R3-W06, R6-W01) → the wizard shows the statement whole (`TaxNumberStatement`; only text that encodes back
+  to the very bytes: `statementText`) and the owner, after ticking that they read it and pressing «Підписати заяву»,
+  signs exactly those bytes as an **enveloped** CAdES with their key (declining signs nothing) →
   `POST /api/v1/signing/tax-number/confirmation` (rate limit `tax-number-confirmations`, `RateLimits:TaxNumberConfirmations`,
   20 an hour per person): the server's verifier checks it like a document signature (`SignatureEvidence.Enveloped`:
   the content must be the challenge, a detached one is refused), and `SignerTaxNumbers.ConfirmAsync` records
   `User.TaxNumberConfirmedAt` atomically with the audit entry `signing.tax-number-confirmed` (no number in it; the
   unique partial index `ix_users_confirmed_tax_number` over confirmed numbers; 409 `tax_number_taken` when another
   account confirmed it — told only after the key proved the number; 400 `tax_number_challenge_invalid` for a token
-  that is changed, expired, of another account or of a number changed since). A document signature and a file of the
+  that is changed, expired, of another account or of a number or an e-mail changed since). A document signature and a file of the
   signing tool **require** a confirmed number (`SignerTaxNumbers.RequireConfirmedAsync`, before the signature is read:
   409 `tax_number_unconfirmed`, the same answer whatever other accounts hold, so a stooge account learns nothing);
   the turn needs only a number; a number changed on the card is unconfirmed again. An administrator is refused a number
   (409 `tax_number_taken`: `UserDirectory.ValidateTaxNumberAsync`, the import per file and against the accounts) only
   when it changes (review R2-V03: `ValidateTaxNumberChangeAsync`; a row or card repeating the stored number is not
-  checked) and an account they may see and manage holds it (`FindVisibleTaxNumberHoldersAsync`: the same reads
+  checked — unless the administrator may not see that account's number (`GetAccountsWithVisibleTaxNumberAsync`):
+  then it counts as a change, so saving a shared account's positions with a guessed number is refused alike and an
+  import row answers alike whether the guess is right; reviews R2-V02, R2-W01) and an account they may see and manage
+  holds it (`FindVisibleTaxNumberHoldersAsync`: the same reads
   whoever holds it; a platform administrator every account; an organization's administrator only the people of their
   organizations who work nowhere else and hold no more than they do), so neither the card nor a trial import tells whose
   number it is in another organization (review R2-V02), and nobody occupies another person's number: the owner's

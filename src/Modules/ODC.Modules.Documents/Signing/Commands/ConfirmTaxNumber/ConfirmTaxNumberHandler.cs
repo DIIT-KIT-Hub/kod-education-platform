@@ -9,7 +9,7 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Documents.Signing.Commands.ConfirmTaxNumber;
 
 /// <summary>
-/// Checks the challenge (in force, issued to this account for the number it holds now), verifies the signature of its
+/// Checks the challenge (in force, issued to this account for the number and the e-mail it holds now), verifies the signature of its
 /// data with the machinery of the document signatures (<see cref="ISignatureVerifier"/>: one signer, a qualified signing
 /// certificate of the trust list in force, carrying the account's number; the national algorithms by the IIT library)
 /// as an enveloped CAdES signature holding exactly those bytes, then binds the number to the account
@@ -58,9 +58,10 @@ internal sealed class ConfirmTaxNumberHandler(
             return account.Error;
         }
 
-        // An administrator changed the number since the challenge was issued: it confirms nothing now.
-        var (taxNumber, confirmed) = account.Value;
-        if (!string.Equals(taxNumber, challenge.TaxNumber, StringComparison.Ordinal))
+        // An administrator changed the number since the challenge was issued: it confirms nothing now. Nor does a
+        // statement naming an address the account no longer has (review R2-W02: the statement names the account by it).
+        var (taxNumber, confirmed, email) = account.Value;
+        if (!string.Equals(taxNumber, challenge.TaxNumber, StringComparison.Ordinal) || !string.Equals(email, challenge.Email, StringComparison.OrdinalIgnoreCase))
         {
             return Invalid();
         }
@@ -78,7 +79,7 @@ internal sealed class ConfirmTaxNumberHandler(
         var now = timeProvider.GetUtcNow();
         var verified = verifier.Verify(new SignatureEvidence(
             SignatureFormat.CAdES,
-            TaxNumberChallenges.DataOf(challenge),
+            challenges.DataOf(challenge),
             signature,
             null,
             challenge.IssuedAt - AllowedClockSkew,

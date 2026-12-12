@@ -106,7 +106,11 @@ internal sealed class SignInHandler(
         {
             // Wrong second-factor codes locked the account (Identity reports it before checking the password): answering
             // differently would reveal the account and let a locked-out attacker keep testing passwords. Hash anyway so
-            // the timing matches; the attempt stays counted.
+            // the timing matches; the attempt stays counted. A decision, not an oversight (review R1-Q05): the password is
+            // never compared while the second factor is locked, so even the owner's right password is counted here like a
+            // wrong one and not taken back — taking it back would need the comparison that must not happen. The owner
+            // loses at most a few of the allowance of their device or source; an administrator's unlock or password
+            // reset forgets the lock of the address too.
             _ = userManager.PasswordHasher.HashPassword(user, password);
             await AuditFailureAsync(user, normalized, AuditActions.LockedOut, LockedDetails, cancellationToken);
             return Error.Validation(SignInFlow.GenericError);

@@ -36,7 +36,9 @@ internal sealed class IssueTaxNumberChallengeHandler(ICurrentUser currentUser, S
             return new TaxNumberChallengeDto(true, null, null, null);
         }
 
-        var (token, challenge) = challenges.Issue(me, account.Value.TaxNumber);
-        return new TaxNumberChallengeDto(false, token, Convert.ToBase64String(TaxNumberChallenges.DataOf(challenge)), challenge.IssuedAt + TaxNumberChallenges.Lifetime);
+        // The statement names the cabinet, the number and the account by its e-mail (review R2-W02); the browser shows it
+        // whole and signs exactly these bytes only after the owner agreed to it.
+        var (token, challenge) = challenges.Issue(me, account.Value.TaxNumber, account.Value.Email);
+        return new TaxNumberChallengeDto(false, token, Convert.ToBase64String(challenges.DataOf(challenge)), challenge.IssuedAt + TaxNumberChallenges.Lifetime);
     }
 }
