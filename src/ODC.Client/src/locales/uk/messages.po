@@ -710,6 +710,14 @@ msgstr "Ви"
 msgid "Ви адміністратор усіх організацій, тож вносите свій РНОКПП самі."
 msgstr "Ви адміністратор усіх організацій, тож вносите свій РНОКПП самі."
 
+#: src/shared/signing/SigningWizard.tsx
+msgid "Ви не підписали заяву про РНОКПП, тому документ не підписано."
+msgstr "Ви не підписали заяву про РНОКПП, тому документ не підписано."
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Ви не підписали заяву про РНОКПП."
+msgstr "Ви не підписали заяву про РНОКПП."
+
 #: src/app/layout/OrganizationSwitcher.tsx
 msgid "Ви тут працюєте"
 msgstr "Ви тут працюєте"
@@ -2081,6 +2089,10 @@ msgstr "Зачекайте своєї черги"
 msgctxt "document-kind"
 msgid "Заява"
 msgstr "Заява"
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Заяву про РНОКПП не вдалося показати саме такою, якою її буде підписано, тому її не підписано."
+msgstr "Заяву про РНОКПП не вдалося показати саме такою, якою її буде підписано, тому її не підписано."
 
 #: src/features/admin/pages/RoleEditorPage.tsx
 #: src/features/admin/pages/UnitEditorPage.tsx
@@ -4664,6 +4676,10 @@ msgstr "Переглянути"
 msgid "Переглянуто"
 msgstr "Переглянуто"
 
+#: src/shared/signing/TaxNumberStatement.tsx
+msgid "Перед першим підписом у кабінеті Ваш ключ один раз підписує цю заяву: так кабінет переконується, що РНОКПП у Вашому обліковому записі належить Вам. Підписано буде саме цей текст."
+msgstr "Перед першим підписом у кабінеті Ваш ключ один раз підписує цю заяву: так кабінет переконується, що РНОКПП у Вашому обліковому записі належить Вам. Підписано буде саме цей текст."
+
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Перейти в організацію"
 msgstr "Перейти в організацію"
@@ -4935,6 +4951,14 @@ msgstr "Підписантів ще немає"
 #: src/shared/signing/SigningWizard.tsx
 msgid "Підписати"
 msgstr "Підписати"
+
+#: src/shared/signing/TaxNumberStatement.tsx
+msgid "Підписати заяву"
+msgstr "Підписати заяву"
+
+#: src/shared/signing/TaxNumberStatement.tsx
+msgid "Підписати заяву про РНОКПП?"
+msgstr "Підписати заяву про РНОКПП?"
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Підписати інші файли"
@@ -6088,6 +6112,7 @@ msgstr "Скасовано."
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/news/components/Discussion.tsx
 #: src/features/news/components/RichTextEditor.tsx
+#: src/shared/signing/TaxNumberStatement.tsx
 #: src/shared/ui/ConfirmHost.tsx
 msgid "Скасувати"
 msgstr "Скасувати"
@@ -6484,6 +6509,10 @@ msgstr "Такої сторінки в довідці немає"
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Текст"
 msgstr "Текст"
+
+#: src/shared/signing/TaxNumberStatement.tsx
+msgid "Текст заяви"
+msgstr "Текст заяви"
 
 #: src/features/news/components/Discussion.tsx
 msgid "Текст коментаря"
@@ -7214,6 +7243,10 @@ msgstr "Щонайменше 12 символів: великі й малі ла�
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Я в маршруті"
 msgstr "Я в маршруті"
+
+#: src/shared/signing/TaxNumberStatement.tsx
+msgid "Я прочитав(-ла) заяву і підписую саме її"
+msgstr "Я прочитав(-ла) заяву і підписую саме її"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"

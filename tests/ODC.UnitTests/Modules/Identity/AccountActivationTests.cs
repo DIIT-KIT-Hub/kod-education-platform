@@ -14,6 +14,7 @@ using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Email;
+using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Results;
 
 namespace ODC.UnitTests.Modules.Identity;
@@ -70,6 +71,7 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
         services.Configure<EmailOptions>(static options => options.SiteUrl = "https://odc.test");
         services.Configure<ActivationOptions>(static options => options.MinimumRequestDuration = TimeSpan.Zero);
         services.AddScoped<AccountActivationService>();
+        services.AddScoped<IActivationRequests, ActivationRequests>();
         _services = services.BuildServiceProvider();
     }
 
@@ -129,6 +131,54 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
         // No code can open the password step of an address without an eligible account.
         var flow = activation.ReadTicket(unknown.Ticket)!;
         Assert.Equal(AccountActivationService.InvalidCode, (await activation.VerifyAsync(flow, "123456", TestContext.Current.CancellationToken)).Error?.Code);
+    }
+
+    [Fact]
+    public async Task A_code_sent_to_the_former_address_opens_nothing_after_the_address_changed()
+    {
+        // Review R1-W01: a change of the e-mail left the requests of the former address open, so whoever read that
+        // mailbox still chose the password of the account that had moved away from it.
+        var user = await CreateUserAsync("former@example.com");
+        var started = (await InScopeAsync(a => a.StartAsync("former@example.com", null, null, TestContext.Current.CancellationToken))).Ok();
+        var other = (await InScopeAsync(a => a.StartAsync("former@example.com", null, null, TestContext.Current.CancellationToken))).Ok();
+        var code = CodeIn(Assert.Single(_emails.Sent));
+        await MoveAsync(user.Id, "current@example.com", close: true);
+
+        var flow = await InScopeAsync(a => Task.FromResult(a.ReadTicket(started.Ticket)!));
+        var otherFlow = await InScopeAsync(a => Task.FromResult(a.ReadTicket(other.Ticket)!));
+        Assert.False((await InScopeAsync(a => a.VerifyAsync(flow, code, TestContext.Current.CancellationToken))).IsSuccess);
+        Assert.False((await InScopeAsync(a => a.VerifyAsync(otherFlow, code, TestContext.Current.CancellationToken))).IsSuccess);
+        Assert.NotEqual(ActivationStage.Password, (await InScopeAsync(a => a.GetStatusAsync(flow, TestContext.Current.CancellationToken))).Stage);
+        Assert.Equal(AccountActivationService.ExpiredCode, (await InScopeAsync(a => a.CompleteAsync(flow, Password, TestContext.Current.CancellationToken))).Error?.Code);
+
+        // Closed, not deleted: the former address keeps its limits.
+        await using var scope = _services.CreateAsyncScope();
+        var requests = await scope.ServiceProvider.GetRequiredService<MasterDbContext>().ActivationChallenges.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(2, requests.Count);
+        Assert.All(requests, static r => Assert.NotNull(r.CodeEndedAt));
+        Assert.True((await LoadAsync(user.Id)).AwaitsActivation);
+    }
+
+    [Fact]
+    public async Task A_code_that_raced_a_change_of_the_address_opens_nothing_either()
+    {
+        // Review R1-W01: every step checks that the request's address is still the account's, so a change whose closing
+        // of the requests a check raced (the address moved between the check and its answer) opens nothing either.
+        var user = await CreateUserAsync("racing@example.com");
+        var started = (await InScopeAsync(a => a.StartAsync("racing@example.com", null, null, TestContext.Current.CancellationToken))).Ok();
+        var flow = await InScopeAsync(a => Task.FromResult(a.ReadTicket(started.Ticket)!));
+        var code = CodeIn(Assert.Single(_emails.Sent));
+        await MoveAsync(user.Id, "moved@example.com", close: false);
+        Assert.False((await InScopeAsync(a => a.VerifyAsync(flow, code, TestContext.Current.CancellationToken))).IsSuccess);
+
+        // A password step opened before the move sets no password after it.
+        var back = await CreateUserAsync("second@example.com");
+        var second = (await InScopeAsync(a => a.StartAsync("second@example.com", null, null, TestContext.Current.CancellationToken))).Ok();
+        var secondFlow = await InScopeAsync(a => Task.FromResult(a.ReadTicket(second.Ticket)!));
+        Assert.True((await InScopeAsync(a => a.VerifyAsync(secondFlow, CodeIn(_emails.Sent[^1]), TestContext.Current.CancellationToken))).IsSuccess);
+        await MoveAsync(back.Id, "elsewhere@example.com", close: false);
+        Assert.Equal(AccountActivationService.ExpiredCode, (await InScopeAsync(a => a.CompleteAsync(secondFlow, Password, TestContext.Current.CancellationToken))).Error?.Code);
+        Assert.True((await LoadAsync(back.Id)).AwaitsActivation);
     }
 
     [Fact]
@@ -930,6 +980,40 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
         Assert.True(result.Succeeded);
         Assert.True(user.AwaitsActivation);
         return user;
+    }
+
+    /// <summary>
+    /// Moves an account to another address in a scope of its own, as the profile and the user card do.
+    /// </summary>
+    /// <param name="id">The account.</param>
+    /// <param name="email">The new address.</param>
+    /// <param name="close">Whether the activation requests are closed with the change (else a check raced it).</param>
+    /// <returns>A task.</returns>
+    private async Task MoveAsync(Guid id, string email, bool close)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var user = (await users.FindByIdAsync(id.ToString()))!;
+        var previous = user.Email;
+        user.Email = email;
+        user.UserName = email;
+        if (close)
+        {
+            await scope.ServiceProvider.GetRequiredService<IActivationRequests>().CloseForChangedEmailAsync(user, previous, TestContext.Current.CancellationToken);
+        }
+
+        Assert.True((await users.UpdateAsync(user)).Succeeded);
+    }
+
+    /// <summary>
+    /// Reads an account in a scope of its own.
+    /// </summary>
+    /// <param name="id">The account.</param>
+    /// <returns>The account as the database holds it.</returns>
+    private async Task<User> LoadAsync(Guid id)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        return (await scope.ServiceProvider.GetRequiredService<UserManager<User>>().FindByIdAsync(id.ToString()))!;
     }
 
     /// <summary>

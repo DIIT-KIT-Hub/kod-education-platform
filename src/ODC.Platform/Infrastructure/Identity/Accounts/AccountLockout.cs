@@ -21,7 +21,9 @@ namespace ODC.Platform.Infrastructure.Identity.Accounts;
 /// <para>
 /// The failures are not reset when the account locks out: while they stay at the threshold every further failure locks
 /// it again, so after a lockout a guesser gets one try per lockout, never a fresh allowance. A completed sign-in, a right
-/// confirmation code and an administrator's unlock reset them. <c>AccessFailedCount</c> is therefore the count of
+/// confirmation code (<c>IdentityService.VerifyAuthenticatorCodeAsync</c>), an administrator's unlock and an
+/// administrator's password reset (review R1-W02) reset them; a right password does not, nor does a right code of a sign-in
+/// until the sign-in completes (it only takes its own reservation back). <c>AccessFailedCount</c> is therefore the count of
 /// wrong answers in a row, and every lock past the threshold lasts twice as long as the one before (review R1-V03:
 /// 15 minutes, 30, an hour, …), up to <see cref="AccountLockoutOptions.LongestLockout"/>, so a guesser who knows the
 /// password gets a handful of tries a day instead of one every quarter of an hour.

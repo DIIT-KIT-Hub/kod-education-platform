@@ -62,10 +62,12 @@ export function Content() {
                 </li>
                 <li>
                     Before your first signature of a document (or the first copy of signed files you keep in the cabinet) the number must be{" "}
-                    <strong>confirmed by a signature</strong>. You need not do anything separately: after you click <Ui>Sign</Ui>, the
-                    signing window first signs a short statement of the cabinet with your taxpayer ID and a one-time code using the chosen
-                    key and sends it to the server. The server verifies that signature just like a document's and binds the number to your
-                    account only if the key's certificate carries exactly that number. Only then is the document itself signed.
+                    <strong>confirmed by a signature</strong>. After you click <Ui>Sign</Ui>, the signing window first shows a short
+                    statement of the cabinet: the cabinet's name and address, your taxpayer ID, the account's e-mail and identifier, a
+                    one-time code and the time. The chosen key signs exactly this text, and only after you tick{" "}
+                    <Ui>I have read the statement and I am signing exactly it</Ui> and click <Ui>Sign the statement</Ui>; the window then
+                    sends the signed statement to the server. The server verifies that signature just like a document's and binds the number
+                    to your account only if the key's certificate carries exactly that number. Only then is the document itself signed.
                 </li>
                 <li>
                     This happens once: the profile then shows <Ui>Confirmed by a signature</Ui>. If the taxpayer ID on the card is changed,

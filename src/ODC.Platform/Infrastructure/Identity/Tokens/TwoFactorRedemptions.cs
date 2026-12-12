@@ -8,10 +8,14 @@ namespace ODC.Platform.Infrastructure.Identity.Tokens;
 /// Makes every <c>2fa+jwt</c> token single-use (review I1), for every server at once (the master database,
 /// <see cref="TwoFactorRedemption"/>). A request that checks a second factor first holds the token for
 /// <see cref="Lease"/> (<see cref="HoldAsync"/>: one atomic upsert, so of parallel requests of one pending sign-in only one
-/// checks a code at a time); the sign-in it completes redeems the token as the pending sign-in ends
+/// holds it while the lease lasts); the sign-in it completes redeems the token as the pending sign-in ends
 /// (<see cref="RedeemAsync"/>, called by <see cref="Authentication.TwoFactorJwtHandler"/> before the session is issued),
 /// and a redeemed token is never accepted again; a wrong code gives the hold back (<see cref="ReleaseAsync"/>). Each
-/// operation uses a context of its own.
+/// operation uses a context of its own. The hold only orders the requests: a request slower than the lease may be
+/// overtaken by another that holds the token after it, so the redemption alone decides which of them completes the
+/// sign-in — the other one issues no session and is told there is no pending sign-in
+/// (<see cref="PendingSignInTakenException"/>, review R1-Q05) — and the count of wrong codes is the account's,
+/// reserved atomically whoever holds the token (<c>AccountLockout</c>).
 /// </summary>
 /// <param name="scopeFactory">Creates scopes for the database context.</param>
 /// <param name="jwt">The token options (the clock skew a token is still accepted within).</param>
@@ -19,7 +23,9 @@ namespace ODC.Platform.Infrastructure.Identity.Tokens;
 public sealed class TwoFactorRedemptions(IServiceScopeFactory scopeFactory, IOptions<JwtOptions> jwt, TimeProvider timeProvider)
 {
     /// <summary>
-    /// How long a hold lasts when the request holding it never gives it back (a crash): the user tries again after it.
+    /// How long a hold lasts. A request that never gives it back (a crash) keeps the user waiting this long at most; one
+    /// still at work after it (a slow database) holds the token no more, and another request may hold it meanwhile
+    /// (review R1-Q05: the comment said only a crash outlived the lease).
     /// </summary>
     public static readonly TimeSpan Lease = TimeSpan.FromSeconds(30);
 
@@ -30,7 +36,7 @@ public sealed class TwoFactorRedemptions(IServiceScopeFactory scopeFactory, IOpt
 
     /// <summary>
     /// Marks the request as the one that completes its pending sign-in: ending the pending sign-in must then redeem the
-    /// token, or the request fails before a session is issued.
+    /// token, or the request fails with <see cref="PendingSignInTakenException"/> before a session is issued.
     /// </summary>
     /// <param name="context">The request.</param>
     public static void Require(HttpContext context)

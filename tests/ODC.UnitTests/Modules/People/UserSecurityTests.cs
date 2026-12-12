@@ -1,4 +1,7 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ODC.Modules.Identity.Auth.Activation.Domain;
+using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Modules.People.Users.Commands.ResetUserAuthenticator;
 using ODC.Modules.People.Users.Commands.ResetUserPassword;
 using ODC.Modules.People.Users.Commands.RevokeUserSessions;
@@ -357,6 +360,62 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
 
         Assert.True(result.IsSuccess);
         Assert.Empty(outbox.Stored());
+    }
+
+    [Fact]
+    public async Task A_blocked_account_is_told_of_a_new_address_and_of_a_password_reset()
+    {
+        // Review R1-W03: the notices went only to active accounts, so an administrator who blocked an account, changed its
+        // address, unblocked it and reset its password sent the activation to the new address while the owner heard of
+        // nothing.
+        var person = _world.AddPerson("blocked.owner@example.com", (_world.AHr, _world.Employee, true));
+        person.EmailConfirmed = true;
+        person.SetActive(false);
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        using var outbox = new RealEmailOutbox(_world.Master);
+        var admin = As(_world.Admin, outbox);
+
+        var moved = await admin.SendAsync(new UpdateUserCommand(person.Id, new UserFormDto("taken.over@example.com", person.LastName, person.FirstName, person.MiddleName, person.PhoneNumber, [new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true)], [], [], person.TaxNumber)));
+        var reset = await admin.SendAsync(new ResetUserPasswordCommand(person.Id));
+
+        Assert.True(moved.IsSuccess, moved.Error?.Message);
+        Assert.True(reset.IsSuccess, reset.Error?.Message);
+        Assert.Contains(outbox.Saves, static save => save.Changed.Contains(nameof(User.Email)) && save.Notices == 1);
+        Assert.Equal(["blocked.owner@example.com", "taken.over@example.com"], outbox.Stored().Select(static m => m.To).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_administrator_who_changes_the_address_closes_its_activation_requests()
+    {
+        // Review R1-W01: a code e-mailed to the former address still opened the account after an administrator moved it to
+        // another address. Every request of the former address and of the account is closed in the save of the change.
+        var person = _world.AddPerson("former.address@example.com", (_world.AHr, _world.Employee, true));
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        var formerHash = AccountActivationService.HashEmail("FORMER.ADDRESS@EXAMPLE.COM");
+        var other = new ActivationChallenge(AccountActivationService.HashEmail("SOMEONE.ELSE@EXAMPLE.COM"), null, [1], now, now.AddMinutes(10));
+        _world.Master.Set<ActivationChallenge>().AddRange(
+            new ActivationChallenge(formerHash, person.Id, [1], now, now.AddMinutes(10)),
+            new ActivationChallenge(formerHash, null, [1], now, now.AddMinutes(10), forOtherBrowser: true),
+            other);
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        using var outbox = new RealEmailOutbox(_world.Master);
+
+        var result = await As(_world.Admin, outbox).SendAsync(new UpdateUserCommand(person.Id, new UserFormDto("current.address@example.com", person.LastName, person.FirstName, person.MiddleName, person.PhoneNumber, [new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true)], [], [], person.TaxNumber)));
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        var requests = await _world.Master.Set<ActivationChallenge>().AsNoTracking().ToListAsync(TestContext.Current.CancellationToken);
+        Assert.All(requests.Where(r => r.EmailHash == formerHash), static r => Assert.NotNull(r.CodeEndedAt));
+        Assert.Null(requests.Single(r => r.Id == other.Id).CodeEndedAt);
+        Assert.Equal(3, requests.Count);
+
+        // A change of nothing but the case closes nothing.
+        var again = new ActivationChallenge(AccountActivationService.HashEmail("CURRENT.ADDRESS@EXAMPLE.COM"), person.Id, [1], now, now.AddMinutes(10));
+        _world.Master.Set<ActivationChallenge>().Add(again);
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var recased = await As(_world.Admin, outbox).SendAsync(new UpdateUserCommand(person.Id, new UserFormDto("Current.Address@example.com", person.LastName, person.FirstName, person.MiddleName, person.PhoneNumber, [new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true)], [], [], person.TaxNumber)));
+        Assert.True(recased.IsSuccess, recased.Error?.Message);
+        Assert.Null((await _world.Master.Set<ActivationChallenge>().AsNoTracking().SingleAsync(r => r.Id == again.Id, TestContext.Current.CancellationToken)).CodeEndedAt);
     }
 
     [Fact]

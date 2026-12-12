@@ -10,6 +10,7 @@ using ODC.Modules.Identity.Auth.Services;
 using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
+using ODC.Platform.Shared.Identity;
 
 namespace ODC.Modules.Identity;
 
@@ -38,6 +39,7 @@ public sealed class IdentityModule : IModule
         services.AddOptions<ActivationOptions>().BindConfiguration(ActivationOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<IValidateOptions<ActivationOptions>, ActivationSettings>();
         services.AddScoped<AccountActivationService>();
+        services.AddScoped<IActivationRequests, ActivationRequests>();
         services.AddHostedService<ActivationCleanupService>();
 
         // Activation codes: per address the database limits them; per client this stops sweeps over many addresses.

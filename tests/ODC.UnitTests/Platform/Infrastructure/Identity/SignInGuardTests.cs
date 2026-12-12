@@ -1,7 +1,15 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
+using ODC.Platform.Infrastructure.Identity.Authentication;
 using ODC.Platform.Infrastructure.Identity.Guards;
+using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 
@@ -30,6 +38,11 @@ public sealed class SignInGuardTests : IClassFixture<PostgresDatabase>, IAsyncDi
     private readonly ServiceProvider _services;
 
     /// <summary>
+    /// The test databases of the class.
+    /// </summary>
+    private readonly PostgresDatabase _database;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="SignInGuardTests"/> class on emptied PostgreSQL test databases.
     /// </summary>
     /// <param name="database">The test databases of the class.</param>
@@ -37,6 +50,7 @@ public sealed class SignInGuardTests : IClassFixture<PostgresDatabase>, IAsyncDi
     {
         ArgumentNullException.ThrowIfNull(database);
         database.Reset();
+        _database = database;
         var services = new ServiceCollection();
         services.AddDbContext<MasterDbContext>(options => database.UseMaster(options));
         services.AddSingleton<TimeProvider>(_clock);
@@ -188,5 +202,70 @@ public sealed class SignInGuardTests : IClassFixture<PostgresDatabase>, IAsyncDi
         Assert.Equal(0, await Redemptions.CleanAsync(TestContext.Current.CancellationToken));
         _clock.Advance(TimeSpan.FromSeconds(30));
         Assert.Equal(2, await Redemptions.CleanAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task A_request_that_lost_the_completion_of_its_sign_in_is_told_so_and_issues_nothing()
+    {
+        // Review R1-Q05: a request whose hold had lapsed while another request completed the same sign-in failed with a
+        // plain exception (500). Ending the pending sign-in now throws the typed exception the sign-in answers with 401
+        // no_pending_sign_in (SignInFlow.EndPendingAsync, ApiExceptionHandler), before any session exists.
+        using var folder = new TemporaryFolder();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDbContext<MasterDbContext>(options => _database.UseMaster(options));
+        services.AddSingleton<TimeProvider>(_clock);
+        services.Configure<JwtOptions>(static options => options.ClockSkew = TimeSpan.FromSeconds(30));
+        services.Configure<IdentityOptions>(static options =>
+        {
+            options.ClaimsIdentity.UserIdClaimType = AppClaimTypes.Subject;
+            options.ClaimsIdentity.UserNameClaimType = AppClaimTypes.Name;
+        });
+        services.AddSingleton<IHostEnvironment>(folder.Environment);
+        services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
+        services.AddSingleton<JwtSigningKey>();
+        services.AddSingleton<JwtTokenService>();
+        services.AddSingleton<TwoFactorRedemptions>();
+        services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, TwoFactorJwtHandler>(IdentityConstants.TwoFactorUserIdScheme, null);
+        await using var provider = services.BuildServiceProvider();
+        var tokens = provider.GetRequiredService<JwtTokenService>();
+        var redemptions = provider.GetRequiredService<TwoFactorRedemptions>();
+
+        // Another request completed the sign-in first: the one that held it before is refused, not failed.
+        var (won, wonId) = await PendingAsync();
+        Assert.True(await redemptions.RedeemAsync(wonId.Id, wonId.ExpiresAt, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<PendingSignInTakenException>(() => EndAsync(won, required: true));
+
+        // The token expired since the hold: refused alike.
+        var (expired, _) = await PendingAsync();
+        _clock.Advance(TimeSpan.FromHours(1));
+        await Assert.ThrowsAsync<PendingSignInTakenException>(() => EndAsync(expired, required: true));
+
+        // The request that redeems the token completes; a sign-out that completes nothing (a plain sign-out of a pending
+        // sign-in someone else completed) is no failure.
+        var (fresh, freshId) = await PendingAsync();
+        await EndAsync(fresh, required: true);
+        Assert.True(await redemptions.IsRedeemedAsync(freshId.Id, TestContext.Current.CancellationToken));
+        await EndAsync(fresh, required: false);
+
+        async Task<(string Token, PendingSignInToken Id)> PendingAsync()
+        {
+            var (token, _) = tokens.IssueTwoFactor([new Claim(ClaimTypes.Name, Guid.CreateVersion7().ToString())], _clock.GetUtcNow());
+            var validated = await tokens.ValidateTwoFactorTokenAsync(token);
+            return (token, JwtTokenService.ReadPendingToken(validated.ClaimsIdentity)!);
+        }
+
+        async Task EndAsync(string token, bool required)
+        {
+            await using var scope = provider.CreateAsyncScope();
+            var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+            context.Request.Headers.Cookie = $"{JwtDefaults.TwoFactorCookie}={token}";
+            if (required)
+            {
+                TwoFactorRedemptions.Require(context);
+            }
+
+            await context.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
+        }
     }
 }

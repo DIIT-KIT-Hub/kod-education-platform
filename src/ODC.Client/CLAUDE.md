@@ -224,8 +224,13 @@ there is none, `GET login/pending` (password already set → the authenticator s
   to the library, and refuses a file without one or with other bytes (review R6-V02). The signing session answers 403 `tax_number_required` for an account without a
   taxpayer number; the wizard shows it in its first step and reads no key. Before a signature the server keeps (a
   document's, a copy of files) the wizard binds the number (`taxNumberConfirmation.ts`, review R2-V01):
-  `POST /api/v1/signing/tax-number/challenge`; unless `confirmed`, the read key signs its `data` as an enveloped CAdES-BES
-  (`odc-tax-number-confirmation.txt`) and `POST …/confirmation` sends it; a refusal stops a document's signing with the
+  `POST /api/v1/signing/tax-number/challenge`; unless `confirmed`, the wizard shows the statement whole in
+  `TaxNumberStatement` (a dialog: the text in a `pre`, «Я прочитав(-ла) заяву і підписую саме її», «Підписати заяву»
+  disabled until ticked; reviews R2-W02, R3-W06, R6-W01) — `statementText` decodes `data` as strict UTF-8 and refuses
+  text that does not encode back to the very bytes (`TaxNumberStatementUnreadable`) —, and only after the person agreed
+  the read key signs those bytes as an enveloped CAdES-BES (`odc-tax-number-confirmation.txt`) and `POST …/confirmation`
+  sends it; declining (`TaxNumberStatementDeclined`) signs nothing: a document is not signed (a warning toast), files
+  are signed without a copy and the result says why; a refusal stops a document's signing with the
   server's message (a copy of files is then refused by the server, the signed file stays to download). A platform
   administrator enters their own number in the profile (`ProfilePage` «РНОКПП», `PUT /api/v1/profile/tax-number`,
   `canEditTaxNumber`); the check digit is `shared/lib/taxNumber.ts` (the user card uses it too).

@@ -290,6 +290,39 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
     }
 
     [Fact]
+    public async Task A_password_reset_lifts_the_lock_of_the_second_factor_like_an_unlock()
+    {
+        // Review R1-W02: a guesser of the old password who locked the second factor kept the owner out after the
+        // administrator's reset and the activation — the lock and its count of wrong codes in a row survived the reset.
+        var (user, secret) = await EnrolledAsync();
+        for (var i = 0; i < 6; i++)
+        {
+            await Identity.VerifyAuthenticatorCodeAsync(user, "000000");
+        }
+
+        Assert.True(await Users.IsLockedOutAsync(user));
+        var guards = _services.GetRequiredService<SignInGuardStore>();
+        var address = SignInGuardStore.AddressKey(user.NormalizedEmail);
+        await guards.ReserveAsync(address, new SignInGuardLimits(1, TimeSpan.FromHours(1), TimeSpan.FromMinutes(15)), TestContext.Current.CancellationToken);
+        Assert.NotNull(await guards.LockedUntilAsync(address, TestContext.Current.CancellationToken));
+
+        Assert.True((await Identity.RemovePasswordAsync(user)).IsSuccess);
+
+        // In the save that removed the password: the database holds no lock and no count.
+        var stored = await StoredAsync(user.Id);
+        Assert.True(stored.AwaitsActivation);
+        Assert.Null(stored.LockoutEnd);
+        Assert.Equal(0, stored.AccessFailedCount);
+        Assert.Null(await guards.LockedUntilAsync(address, TestContext.Current.CancellationToken));
+
+        // A wrong code after the reset starts a new count of one, not a lock twice as long.
+        Assert.False(await Identity.VerifyAuthenticatorCodeAsync(user, "000000"));
+        Assert.False(await Users.IsLockedOutAsync(user));
+        Assert.Equal(1, await Users.GetAccessFailedCountAsync(user));
+        Assert.True(await Identity.VerifyAuthenticatorCodeAsync(user, Code(secret, 0)));
+    }
+
+    [Fact]
     public async Task Ending_all_sessions_changes_the_security_stamp()
     {
         var user = await CreateAsync("p@example.com", Password);

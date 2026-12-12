@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Schemas } from "@/test/factories";
@@ -117,6 +117,42 @@ async function readKey(user: ReturnType<typeof renderPage>["user"]): Promise<voi
 }
 
 /**
+ * Finds the window that shows the statement binding the taxpayer number.
+ * @returns The dialog.
+ */
+async function statementDialog(): Promise<HTMLElement> {
+    const heading = await screen.findByRole("heading", { name: "Підписати заяву про РНОКПП?" });
+    const dialog = heading.closest("dialog");
+    if (!dialog) {
+        throw new Error("The statement is not in a dialog.");
+    }
+
+    return dialog;
+}
+
+/**
+ * Agrees to sign the statement binding the taxpayer number: ticks that it was read and signs it.
+ * @param user The user.
+ * @returns The text the window showed.
+ */
+async function signStatement(user: ReturnType<typeof renderPage>["user"]): Promise<string | null> {
+    const dialog = within(await statementDialog());
+    const shown = dialog.getByLabelText("Текст заяви").textContent;
+    await user.click(dialog.getByRole("checkbox", { name: "Я прочитав(-ла) заяву і підписую саме її" }));
+    await user.click(dialog.getByRole("button", { name: "Підписати заяву" }));
+    return shown;
+}
+
+/**
+ * Encodes a text as the server sends the statement: its UTF-8 bytes in base64.
+ * @param text The text.
+ * @returns The base64.
+ */
+function statementData(text: string): string {
+    return btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+}
+
+/**
  * The limits of keeping signed files, as the server answers them by default.
  * @param overrides The fields to change.
  * @returns The limits.
@@ -191,11 +227,12 @@ describe("SigningWizard", () => {
 
         it("binds the РНОКПП with the read key before the first signature, then signs (review R2-V01)", async () => {
             const statement =
-                "Кабінет організаційних документів (ODC): підтверджую, що РНОКПП 1234567899 належить моєму обліковому запису.";
+                "Заява про підтвердження РНОКПП\n\nКабінет: Кабінет організаційних документів (ODC), https://odc.example\n" +
+                "Я підтверджую, що РНОКПП 1234567899 належить мені.\nОбліковий запис: owner@example.com\n";
             const challenges = mockApi("post", "/api/v1/signing/tax-number/challenge", {
                 confirmed: false,
                 challenge: "token-1",
-                data: btoa(String.fromCharCode(...new TextEncoder().encode(statement))),
+                data: statementData(statement),
                 expiresAt: "2026-12-01T10:10:00Z",
             });
             let commandsAtConfirmation: string[] = [];
@@ -214,6 +251,13 @@ describe("SigningWizard", () => {
             // Nothing is asked before the person signs.
             expect(challenges).toHaveLength(0);
             await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            // Review R2-W02: the statement is shown whole, exactly as it is signed, and nothing is signed until the person
+            // ticked that they read it and pressed «Підписати заяву».
+            const dialog = within(await statementDialog());
+            expect(dialog.getByRole("button", { name: "Підписати заяву" })).toBeDisabled();
+            expect(signing.calls.filter((call) => call.command === "sign")).toHaveLength(0);
+            expect(await signStatement(user)).toBe(statement);
 
             expect(await screen.findByText("Документ підписано")).toBeInTheDocument();
             // The statement first, as an enveloped CAdES signature, then the document.
@@ -263,6 +307,7 @@ describe("SigningWizard", () => {
             await user.click(screen.getByRole("button", { name: "Далі" }));
             await readKey(user);
             await user.click(screen.getByRole("button", { name: "Підписати" }));
+            await signStatement(user);
 
             expect(
                 await screen.findByText("Ваш РНОКПП уже підтверджено підписом в іншому обліковому записі кабінету."),
@@ -270,6 +315,61 @@ describe("SigningWizard", () => {
             expect(signing.calls.filter((call) => call.command === "sign")).toHaveLength(1);
             expect(uploads).toHaveLength(0);
             expect(screen.queryByText("Документ підписано")).not.toBeInTheDocument();
+        });
+
+        it("signs nothing when the person declines the statement (review R2-W02)", async () => {
+            mockApi("post", "/api/v1/signing/tax-number/challenge", {
+                confirmed: false,
+                challenge: "token-1",
+                data: statementData("Заява про підтвердження РНОКПП\n"),
+                expiresAt: "2026-12-01T10:10:00Z",
+            });
+            const confirmations = mockApi("post", "/api/v1/signing/tax-number/confirmation", 204);
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
+            const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
+            const { user } = renderPage(<Host target={await documentTarget()} />);
+
+            expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+            await user.click(within(await statementDialog()).getByRole("button", { name: "Скасувати" }));
+
+            expect(await screen.findByText("Ви не підписали заяву про РНОКПП, тому документ не підписано.")).toBeInTheDocument();
+            expect(signing.calls.filter((call) => call.command === "sign")).toHaveLength(0);
+            expect(confirmations).toHaveLength(0);
+            expect(uploads).toHaveLength(0);
+            expect(screen.queryByRole("heading", { name: "Підписати заяву про РНОКПП?" })).not.toBeInTheDocument();
+            expect(screen.queryByText("Документ підписано")).not.toBeInTheDocument();
+        });
+
+        it("refuses a statement it cannot show exactly as it would be signed", async () => {
+            mockApi("post", "/api/v1/signing/tax-number/challenge", {
+                confirmed: false,
+                challenge: "token-1",
+                // Not UTF-8: no text shows these bytes.
+                data: btoa("\xff\xfe statement"),
+                expiresAt: "2026-12-01T10:10:00Z",
+            });
+            const confirmations = mockApi("post", "/api/v1/signing/tax-number/confirmation", 204);
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
+            const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
+            const { user } = renderPage(<Host target={await documentTarget()} />);
+
+            expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(
+                await screen.findByText("Заяву про РНОКПП не вдалося показати саме такою, якою її буде підписано, тому її не підписано."),
+            ).toBeInTheDocument();
+            expect(screen.queryByRole("heading", { name: "Підписати заяву про РНОКПП?" })).not.toBeInTheDocument();
+            expect(signing.calls.filter((call) => call.command === "sign")).toHaveLength(0);
+            expect(confirmations).toHaveLength(0);
+            expect(uploads).toHaveLength(0);
         });
 
         it("shows every signer of the signed version as Дія does, and the protocol", async () => {
@@ -753,6 +853,36 @@ describe("SigningWizard", () => {
             expect(signing.calls.filter((call) => call.command === "sign")).toHaveLength(1);
             expect(kept).toHaveLength(0);
             expect(screen.getByRole("button", { name: "Завантажити підписаний файл" })).toBeInTheDocument();
+        });
+
+        it("signs the files but keeps no copy when the person declines the statement (review R2-W02)", async () => {
+            mockApi("get", "/api/v1/signing/files/limits", json(limits()));
+            mockApi("post", "/api/v1/signing/tax-number/challenge", {
+                confirmed: false,
+                challenge: "token-1",
+                data: statementData("Заява про підтвердження РНОКПП\n"),
+                expiresAt: "2026-12-01T10:10:00Z",
+            });
+            const confirmations = mockApi("post", "/api/v1/signing/tax-number/confirmation", 204);
+            const kept = mockApi("post", "/api/v1/signing/files", json({}));
+            const { user } = renderPage(<Host target={{ kind: "files" }} />);
+
+            pick("Перетягніть файли або натисніть, щоб обрати", new File(["текст"], "note.txt"));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await user.click(screen.getByRole("checkbox", { name: /Зберегти копію в кабінеті/ }));
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+            await user.click(within(await statementDialog()).getByRole("button", { name: "Скасувати" }));
+
+            // Only the files were signed: the statement never reached the key and no copy was sent.
+            expect(await screen.findByText("Файл не збережено в кабінеті")).toBeInTheDocument();
+            expect(screen.getByText(/Ви не підписали заяву про РНОКПП\./)).toBeInTheDocument();
+            expect(signing.calls.filter((call) => call.command === "sign")).toEqual([
+                expect.objectContaining({ files: [{ name: "note.txt", text: "текст" }] }),
+            ]);
+            expect(confirmations).toHaveLength(0);
+            expect(kept).toHaveLength(0);
         });
 
         it("offers every format, type, level and algorithm, recommends ASiC-E and signs with the chosen ones", async () => {

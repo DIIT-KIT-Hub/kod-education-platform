@@ -24,13 +24,15 @@ namespace ODC.Modules.Identity.Profile.Commands.UpdateProfile;
 /// <param name="audit">The audit logger.</param>
 /// <param name="outbox">Queues the notice to the former address with the change.</param>
 /// <param name="emailOptions">The e-mail settings (the address of the cabinet).</param>
+/// <param name="activationRequests">The activation requests (closed when the address changes).</param>
 internal sealed class UpdateProfileHandler(
     MasterDbContext db,
     ProfileAccount account,
     IIdentityService identity,
     IAuditLogger audit,
     IEmailOutbox outbox,
-    IOptions<EmailOptions> emailOptions) : IRequestHandler<UpdateProfileCommand, Result>
+    IOptions<EmailOptions> emailOptions,
+    IActivationRequests activationRequests) : IRequestHandler<UpdateProfileCommand, Result>
 {
     /// <summary>
     /// The error code of an e-mail change without the current authenticator code.
@@ -104,6 +106,8 @@ internal sealed class UpdateProfileHandler(
                 outbox.Enqueue(AccountEmails.EmailChanged(user, previous, emailOptions.Value.SiteUrl));
             }
 
+            // A code e-mailed to the former address opens nothing once it is no longer the account's (review R1-W01).
+            await activationRequests.CloseForChangedEmailAsync(user, previous, cancellationToken);
             return await identity.UpdateAsync(user);
         });
 

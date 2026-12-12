@@ -278,6 +278,7 @@ internal sealed class TwoOrganizations : IDisposable
         services.AddSingleton<IEmailOutbox>(Emails);
         services.AddSingleton<IIdentityService>(new FakeIdentity(Master));
         services.AddSingleton<SignInGuardStore>();
+        services.AddSingleton<Microsoft.AspNetCore.Identity.ILookupNormalizer, Microsoft.AspNetCore.Identity.UpperInvariantLookupNormalizer>();
         services.AddSingleton<IUserSpreadsheet>(new FakeSpreadsheet(this));
         services.AddSingleton<IAuditLogger, FakeAudit>();
         services.AddSingleton<IMarkdownRenderer, FakeMarkdown>();

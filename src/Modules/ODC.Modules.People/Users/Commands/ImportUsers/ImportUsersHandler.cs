@@ -173,8 +173,12 @@ internal sealed class ImportUsersHandler(
         // A taxpayer number names one person: never two rows of the file, never another account the importer may see.
         // The accounts of other organizations are not revealed (review R2-Q01): a trial import must not tell which
         // numbers the platform knows; the owner who confirms a number with their key keeps it (User.ConfirmedTaxNumberIndex).
-        // A row that repeats the number its account holds changes nothing and is not checked (review R2-V03).
-        var changing = plans.Where(p => p.TaxNumber is not null && !(existing.TryGetValue(p.Email, out var holder) && string.Equals(holder.TaxNumber, p.TaxNumber, StringComparison.Ordinal))).ToList();
+        // A row that repeats the number its account holds changes nothing and is not checked (review R2-V03) — but only
+        // when the importer may see that number (review R2-W01): for an account of another organization the shortcut made
+        // the report depend on its stored number, so a trial import told whether a guess was right. Such a row is checked
+        // like a change, and only the numbers of accounts the importer may see decide its answer.
+        var numberVisible = await directory.GetAccountsWithVisibleTaxNumberAsync([.. existing.Values.Select(static u => u.Id)], scope, cancellationToken);
+        var changing = plans.Where(p => p.TaxNumber is not null && !(existing.TryGetValue(p.Email, out var holder) && numberVisible.Contains(holder.Id) && string.Equals(holder.TaxNumber, p.TaxNumber, StringComparison.Ordinal))).ToList();
         var numbers = changing.Select(static p => p.TaxNumber!).Distinct(StringComparer.Ordinal).ToList();
         var holders = await directory.FindVisibleTaxNumberHoldersAsync(numbers, scope, cancellationToken);
 

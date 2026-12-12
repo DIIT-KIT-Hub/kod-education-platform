@@ -30,14 +30,31 @@ internal sealed class IdentityService(UserManager<User> userManager, SignInGuard
 
         // A new invitation: the wrong activation codes of earlier ones no longer count.
         user.ResetActivationFailures();
+
+        // The administrator vouches for the owner (review R1-W02): a lock of the second factor a guesser of the old
+        // password left behind would keep the owner out after the activation, so it goes with the password, in the same
+        // save, like an administrator's unlock. Whoever guessed the old password knows no password of the account now.
+        user.LockoutEnd = null;
+        user.AccessFailedCount = 0;
+        IdentityResult result;
         if (user.AwaitsActivation)
         {
             // Already waiting: only end the sign-ins.
-            return ToResult(await userManager.UpdateSecurityStampAsync(user));
+            result = await userManager.UpdateSecurityStampAsync(user);
+        }
+        else
+        {
+            // RemovePasswordAsync also changes the security stamp, so every refresh token family of the user stops working.
+            result = await userManager.RemovePasswordAsync(user);
         }
 
-        // RemovePasswordAsync also changes the security stamp, so every refresh token family of the user stops working.
-        return ToResult(await userManager.RemovePasswordAsync(user));
+        if (result.Succeeded)
+        {
+            // The lock of new devices after guessing from everywhere, as an unlock forgets it.
+            await guards.ForgetAsync(SignInGuardStore.AddressKey(user.NormalizedEmail ?? userManager.NormalizeEmail(user.Email)), CancellationToken.None);
+        }
+
+        return ToResult(result);
     }
 
     /// <inheritdoc />

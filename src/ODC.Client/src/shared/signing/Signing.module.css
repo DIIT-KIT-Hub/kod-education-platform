@@ -302,3 +302,18 @@
 .reportProtocol:disabled {
     cursor: progress;
 }
+
+/* The statement binding the taxpayer number, shown whole before the key signs exactly these lines (review R2-W02). */
+.statement {
+    max-height: 22rem;
+    margin: 0;
+    padding: var(--ds-space-4) var(--ds-space-5);
+    overflow: auto;
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+    font: inherit;
+    font-size: var(--ds-fs-sm);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

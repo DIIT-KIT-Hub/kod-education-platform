@@ -25,7 +25,10 @@ public interface IIdentityService
 
     /// <summary>
     /// Removes the password and ends every sign-in: the account waits for activation again (the owner proves the e-mail
-    /// and chooses a new password; an enrolled authenticator stays and is asked for).
+    /// and chooses a new password; an enrolled authenticator stays and is asked for). The administrator vouches for the
+    /// owner, so the locks a guesser of the old password left behind are lifted as <see cref="UnlockAsync"/> lifts them
+    /// (review R1-W02): the second-factor lockout with its count of wrong answers in a row, in the save that removes the
+    /// password, and the lock of new devices of the address.
     /// </summary>
     /// <param name="user">The user.</param>
     /// <returns>The result.</returns>

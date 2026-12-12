@@ -55,7 +55,8 @@ import { isCumulative } from "./previousVersion";
 import { TokenSigningClient } from "./token";
 import { AlgorithmField, SignatureChoice } from "./SignatureChoice";
 import { SignatureReport } from "./SignatureReport";
-import { confirmTaxNumber } from "./taxNumberConfirmation";
+import { confirmTaxNumber, TaxNumberStatementDeclined, TaxNumberStatementUnreadable } from "./taxNumberConfirmation";
+import { TaxNumberStatement } from "./TaxNumberStatement";
 import type { ProtocolFile, ProtocolInput } from "./signatureRows";
 import styles from "./Signing.module.css";
 import { saveSignedFile, signedFileKeys, signedFileLimitsQuery } from "./signedFiles";
@@ -283,6 +284,8 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     // A copy in the cabinet only when the user asks for it: the limits are read then, and nothing is uploaded that the
     // server would refuse for its format or size.
     const [keepCopy, setKeepCopy] = useState(false);
+    // The statement binding the taxpayer number while it waits for the person's answer (review R2-W02).
+    const [statement, setStatement] = useState<{ readonly text: string; readonly answer: (agreed: boolean) => void } | null>(null);
     const limits = useQuery({ ...signedFileLimitsQuery(), enabled: !documentMode && keepCopy });
     const totalSize = files.reduce((sum, file) => sum + file.size, 0);
     const keepBlocked = copyRefusal();
@@ -494,6 +497,42 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     );
 
     /**
+     * Shows the statement binding the taxpayer number whole and waits for the person's answer (reviews R2-W02, R3-W06,
+     * R6-W01): the key signs it only after they agreed.
+     * @param text The statement, exactly as it will be signed.
+     * @returns Whether the person agreed to sign it.
+     */
+    function approveStatement(text: string): Promise<boolean> {
+        return new Promise((resolve) => {
+            setStatement({
+                text,
+                answer: (agreed) => {
+                    setStatement(null);
+                    resolve(agreed);
+                },
+            });
+        });
+    }
+
+    /**
+     * Tells why the statement binding the taxpayer number was not signed, when that is why signing stopped.
+     * @param failure The failure.
+     * @param declined The text for a statement the person declined.
+     * @returns The text, or null for any other failure.
+     */
+    function statementProblem(failure: unknown, declined: string): string | null {
+        if (failure instanceof TaxNumberStatementDeclined) {
+            return declined;
+        }
+
+        if (failure instanceof TaxNumberStatementUnreadable) {
+            return t`Заяву про РНОКПП не вдалося показати саме такою, якою її буде підписано, тому її не підписано.`;
+        }
+
+        return null;
+    }
+
+    /**
      * Signs with the key read on the last step and, for a document, uploads the signature.
      */
     async function sign(): Promise<void> {
@@ -550,19 +589,24 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             // to the account by a signature of the server's challenge (review R2-V01): the same key signs it first, once.
             // A document waits for it; a copy of files does not hold the signature back: the files are signed, no copy
             // is sent, and the result says why (the number is taken, the key is another person's, …), never a vaguer
-            // refusal of the copy.
+            // refusal of the copy. The statement is shown whole first and signed only when the person agrees to it
+            // (review R2-W02); declining signs nothing.
             if (target.kind === "document" || keep) {
-                const confirming = confirmTaxNumber((challenge) =>
-                    keyKind === "token"
-                        ? token.sign("CAdES", "Enveloped", "BES", algorithm, challenge, null)
-                        : client.init().then(() => client.sign("CAdES", "Enveloped", "BES", algorithm, challenge, null)),
+                const confirming = confirmTaxNumber(
+                    (challenge) =>
+                        keyKind === "token"
+                            ? token.sign("CAdES", "Enveloped", "BES", algorithm, challenge, null)
+                            : client.init().then(() => client.sign("CAdES", "Enveloped", "BES", algorithm, challenge, null)),
+                    approveStatement,
                 );
                 if (target.kind === "document") {
                     await confirming;
                 } else {
                     unconfirmed = await confirming.then(
                         () => null,
-                        (failure: unknown) => describeError(failure, t`Не вдалося підтвердити РНОКПП підписом.`),
+                        (failure: unknown) =>
+                            statementProblem(failure, t`Ви не підписали заяву про РНОКПП.`) ??
+                            describeError(failure, t`Не вдалося підтвердити РНОКПП підписом.`),
                     );
                 }
             }
@@ -586,6 +630,12 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 });
             }
         } catch (failure) {
+            const refused = statementProblem(failure, t`Ви не підписали заяву про РНОКПП, тому документ не підписано.`);
+            if (refused !== null) {
+                toast(refused, { tone: failure instanceof TaxNumberStatementDeclined ? "warning" : "error" });
+                return;
+            }
+
             toast(describeError(failure, failure instanceof Error && failure.message ? failure.message : t`Не вдалося зберегти підпис.`), {
                 tone: "error",
             });
@@ -859,6 +909,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                     },
                 ]}
             />
+            {statement && <TaxNumberStatement key={statement.text} text={statement.text} onAnswer={statement.answer} />}
         </div>
     );
 }

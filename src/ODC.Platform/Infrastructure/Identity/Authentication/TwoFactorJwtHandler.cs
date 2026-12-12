@@ -87,10 +87,11 @@ public sealed class TwoFactorJwtHandler(
         // Identity ends the pending sign-in right before it issues the session of the completed one: the token is
         // redeemed first, and a failure to record it fails the request before the session exists. A request that held
         // the token to complete the sign-in must be the one that redeems it (a hold whose lease ran out while another
-        // request completed the same sign-in): otherwise no second session is issued.
-        if (await RedeemCurrentAsync() is false && TwoFactorRedemptions.IsRequired(Context))
+        // request completed the same sign-in, or a token that expired since it was held): otherwise no second session is
+        // issued. The sign-in answers that there is no pending sign-in (review R1-Q05: the plain exception answered 500).
+        if (await RedeemCurrentAsync() is not true && TwoFactorRedemptions.IsRequired(Context))
         {
-            throw new InvalidOperationException("The pending sign-in was completed by another request.");
+            throw new PendingSignInTakenException();
         }
 
         DeleteCookie();
