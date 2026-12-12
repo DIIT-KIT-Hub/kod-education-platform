@@ -282,13 +282,13 @@ internal static class PdfIncrement
         foreach (var revision in change.Update.Revisions)
         {
             var trailer = revision.Section!.Trailer;
-            if (!PdfValue.Same(trailer["Root"], was["Root"]) || !PdfValue.Same(trailer["Encrypt"], was["Encrypt"]))
+            if (!PdfValue.Same(trailer["Root"], was["Root"], change.Budget) || !PdfValue.Same(trailer["Encrypt"], was["Encrypt"], change.Budget))
             {
                 return false;
             }
 
-            if (trailer["Info"] is { } info && !PdfValue.Same(info, was["Info"])
-                && !(info.IsReference && change.IsNew(info.ObjectNumber) && IsAllowedInfo(change.Before.Resolve(was["Info"]), change.Update.Newest(info.ObjectNumber)!)))
+            if (trailer["Info"] is { } info && !PdfValue.Same(info, was["Info"], change.Budget)
+                && !(info.IsReference && change.IsNew(info.ObjectNumber) && IsAllowedInfo(change.Before.Resolve(was["Info"]), change.Update.Newest(info.ObjectNumber)!, change.Budget)))
             {
                 return false;
             }
@@ -320,7 +320,7 @@ internal static class PdfIncrement
 
         if (number == change.InfoNumber)
         {
-            return IsAllowedInfo(was.Value, defined);
+            return IsAllowedInfo(was.Value, defined, change.Budget);
         }
 
         if (validationData || was.IsStream != defined.IsStream)
@@ -337,7 +337,7 @@ internal static class PdfIncrement
 
         if (number == change.FieldsNumber)
         {
-            return change.Before.ReferenceCount(number) == 1 && GrowsBy(was.Value, defined.Value, change.IsNewSignatureField);
+            return change.Before.ReferenceCount(number) == 1 && GrowsBy(was.Value, defined.Value, change.IsNewSignatureField, change.Budget);
         }
 
         if (number == change.MetadataNumber)
@@ -345,7 +345,7 @@ internal static class PdfIncrement
             // The stream's dictionary keeps every entry but how its data is written (review R3-V05: no /Metadata of the
             // metadata, no other subtype), and the XMP only its dates, tool, producer and instance.
             return was.IsStream && was.Type == "Metadata" && defined.Type == "Metadata" && change.Before.ReferenceCount(number) == 1
-                && SameExcept(defined.Value, was.Value, ["Length", "Filter", "DecodeParms"])
+                && SameExcept(defined.Value, was.Value, ["Length", "Filter", "DecodeParms"], change.Budget)
                 && PdfMetadata.ChangesOnlyDates(change.Before.Decode(was), change.Before.Decode(defined), change.Budget);
         }
 
@@ -361,7 +361,7 @@ internal static class PdfIncrement
 
         if (was.Value.IsArray && change.IsAnnotationList(number))
         {
-            return change.Before.ReferenceCount(number) == 1 && GrowsBy(was.Value, defined.Value, change.IsNewSignatureWidget);
+            return change.Before.ReferenceCount(number) == 1 && GrowsBy(was.Value, defined.Value, change.IsNewSignatureWidget, change.Budget);
         }
 
         return IsSigning(change, was.Value, defined.Value);
@@ -397,7 +397,7 @@ internal static class PdfIncrement
         if (type == "Pages")
         {
             // Some signers write the catalog again with an exact copy of the root of the page tree.
-            return !validationData && !defined.IsStream && PdfValue.Same(value, change.PageRoot);
+            return !validationData && !defined.IsStream && PdfValue.Same(value, change.PageRoot, change.Budget);
         }
 
         if (!defined.IsStream && value.NameAt("Subtype") is { } subtype && DrawingAnnotations.Contains(subtype))
@@ -426,7 +426,7 @@ internal static class PdfIncrement
         var now = defined.Value;
         var was = change.Catalog;
         string[] changing = validationData ? ["DSS"] : ["DSS", "AcroForm", "Pages"];
-        if (defined.IsStream || !now.IsDictionary || !SameExcept(now, was, changing))
+        if (defined.IsStream || !now.IsDictionary || !SameExcept(now, was, changing, change.Budget))
         {
             return false;
         }
@@ -436,14 +436,14 @@ internal static class PdfIncrement
             return true;
         }
 
-        if (!PdfValue.Same(now["Pages"], was["Pages"])
-            && !(now["Pages"] is { IsReference: true } copy && change.IsNew(copy.ObjectNumber) && PdfValue.Same(change.Resolve(copy), change.PageRoot)))
+        if (!PdfValue.Same(now["Pages"], was["Pages"], change.Budget)
+            && !(now["Pages"] is { IsReference: true } copy && change.IsNew(copy.ObjectNumber) && PdfValue.Same(change.Resolve(copy), change.PageRoot, change.Budget)))
         {
             return false;
         }
 
         var form = now["AcroForm"];
-        if (PdfValue.Same(form, was["AcroForm"]))
+        if (PdfValue.Same(form, was["AcroForm"], change.Budget))
         {
             return true;
         }
@@ -463,13 +463,13 @@ internal static class PdfIncrement
     private static bool IsAllowedForm(Change change, PdfValue? was, PdfValue? now)
     {
         var before = was is { IsDictionary: true } ? was : PdfValue.DictionaryOf([]);
-        if (now is not { IsDictionary: true } || !SameExcept(now, before, ["Fields", "SigFlags"])
+        if (now is not { IsDictionary: true } || !SameExcept(now, before, ["Fields", "SigFlags"], change.Budget)
             || (now["SigFlags"] is { } flags && !flags.TryInteger(out _)))
         {
             return false;
         }
 
-        return GrowsBy(change.Before.Resolve(before["Fields"]), change.Resolve(now["Fields"]), change.IsNewSignatureField);
+        return GrowsBy(change.Before.Resolve(before["Fields"]), change.Resolve(now["Fields"]), change.IsNewSignatureField, change.Budget);
     }
 
     /// <summary>
@@ -480,23 +480,24 @@ internal static class PdfIncrement
     /// <param name="now">The new page.</param>
     /// <returns>Whether it is allowed.</returns>
     private static bool IsAllowedPage(Change change, PdfValue was, PdfValue now)
-        => now.IsDictionary && SameExcept(now, was, ["Annots"])
-            && GrowsBy(change.Before.Resolve(was["Annots"]), change.Resolve(now["Annots"]), change.IsNewSignatureWidget);
+        => now.IsDictionary && SameExcept(now, was, ["Annots"], change.Budget)
+            && GrowsBy(change.Before.Resolve(was["Annots"]), change.Resolve(now["Annots"]), change.IsNewSignatureWidget, change.Budget);
 
     /// <summary>
     /// Checks the document information written again: only its producer, creator and dates change, as strings.
     /// </summary>
     /// <param name="was">The signed version's information, or null.</param>
     /// <param name="defined">The new information.</param>
+    /// <param name="budget">The budget of the check.</param>
     /// <returns>Whether it is allowed.</returns>
-    private static bool IsAllowedInfo(PdfValue? was, PdfObject defined)
+    private static bool IsAllowedInfo(PdfValue? was, PdfObject defined, PdfBudget budget)
     {
         var now = defined.Value;
         var before = was is { IsDictionary: true } ? was : PdfValue.DictionaryOf([]);
         return !defined.IsStream && now.IsDictionary
-            && now.Entries.Keys.Union(before.Entries.Keys).All(key => ChangingInfoKeys.Contains(key)
+            && Keys(now, before, budget).All(key => ChangingInfoKeys.Contains(key)
                 ? now[key] is null or { Kind: PdfValueKind.String }
-                : PdfValue.Same(now[key], before[key]));
+                : PdfValue.Same(now[key], before[key], budget));
     }
 
     /// <summary>
@@ -509,7 +510,7 @@ internal static class PdfIncrement
     /// <returns>Whether it is allowed.</returns>
     private static bool IsSigning(Change change, PdfValue was, PdfValue now)
         => was.IsDictionary && was.NameAt("FT") == "Sig" && was["V"] is null
-            && now.IsDictionary && SameExcept(now, was, ["V"])
+            && now.IsDictionary && SameExcept(now, was, ["V"], change.Budget)
             && now["V"] is { IsReference: true } signature && change.IsNew(signature.ObjectNumber) && IsSignatureDictionary(change.Resolve(signature));
 
     /// <summary>
@@ -519,10 +520,11 @@ internal static class PdfIncrement
     /// <param name="was">The signed version's list, or null when there was none.</param>
     /// <param name="now">The new list, or null when there is none.</param>
     /// <param name="accepts">Accepts an added object by its number.</param>
+    /// <param name="budget">The budget of the check.</param>
     /// <returns>Whether it does.</returns>
-    private static bool GrowsBy(PdfValue? was, PdfValue? now, Func<PdfValue, bool> accepts)
+    private static bool GrowsBy(PdfValue? was, PdfValue? now, Func<PdfValue, bool> accepts, PdfBudget budget)
     {
-        if (References(was) is not { } before || References(now) is not { } after || !before.IsSubsetOf(after))
+        if (References(was, budget) is not { } before || References(now, budget) is not { } after || !before.IsSubsetOf(after))
         {
             return false;
         }
@@ -542,20 +544,33 @@ internal static class PdfIncrement
     /// Reads the references of a list.
     /// </summary>
     /// <param name="list">The list: an array of references, null or absent (empty).</param>
+    /// <param name="budget">The budget of the check: every item counts (review R3-W02).</param>
     /// <returns>The references, or <see langword="null"/> when it is no such list.</returns>
-    private static HashSet<(int Number, int Generation)>? References(PdfValue? list)
+    private static HashSet<(int Number, int Generation)>? References(PdfValue? list, PdfBudget budget)
     {
         if (list is null or { Kind: PdfValueKind.Null })
         {
             return [];
         }
 
-        if (!list.IsArray || list.Items.Any(static item => !item.IsReference))
+        if (!list.IsArray)
         {
             return null;
         }
 
-        return [.. list.Items.Select(static item => (item.ObjectNumber, item.Generation))];
+        var references = new HashSet<(int Number, int Generation)>(list.Items.Count);
+        foreach (var item in list.Items)
+        {
+            budget.Step();
+            if (!item.IsReference)
+            {
+                return null;
+            }
+
+            references.Add((item.ObjectNumber, item.Generation));
+        }
+
+        return references;
     }
 
     /// <summary>
@@ -564,9 +579,27 @@ internal static class PdfIncrement
     /// <param name="now">One dictionary.</param>
     /// <param name="was">The other.</param>
     /// <param name="except">The keys left out.</param>
+    /// <param name="budget">The budget of the check.</param>
     /// <returns>Whether every other entry is the same (or absent in both).</returns>
-    private static bool SameExcept(PdfValue now, PdfValue was, string[] except)
-        => now.Entries.Keys.Union(was.Entries.Keys).All(key => except.Contains(key, StringComparer.Ordinal) || PdfValue.Same(now[key], was[key]));
+    private static bool SameExcept(PdfValue now, PdfValue was, string[] except, PdfBudget budget)
+        => Keys(now, was, budget).All(key => except.Contains(key, StringComparer.Ordinal) || PdfValue.Same(now[key], was[key], budget));
+
+    /// <summary>
+    /// The keys of two dictionaries, each once, every key counted against the budget of the check (review R3-W02: the
+    /// rules compare the dictionaries of every revision, so a large one compared again and again spends the deadline).
+    /// </summary>
+    /// <param name="now">One dictionary.</param>
+    /// <param name="was">The other.</param>
+    /// <param name="budget">The budget of the check.</param>
+    /// <returns>The keys.</returns>
+    private static IEnumerable<string> Keys(PdfValue now, PdfValue was, PdfBudget budget)
+    {
+        foreach (var key in now.Entries.Keys.Union(was.Entries.Keys))
+        {
+            budget.Step();
+            yield return key;
+        }
+    }
 
     /// <summary>
     /// Tells whether a value is a signature dictionary (a signature or a document time-stamp).
@@ -796,7 +829,7 @@ internal static class PdfIncrement
                 }
             }
             else if (value.NameAt("FT") != "Sig"
-                || (value["Kids"] is { } kids && (References(kids) is not { } widgets || widgets.Any(kid => !IsNew(kid.Number)))))
+                || (value["Kids"] is { } kids && (References(kids, budget) is not { } widgets || widgets.Any(kid => !IsNew(kid.Number)))))
             {
                 return false;
             }

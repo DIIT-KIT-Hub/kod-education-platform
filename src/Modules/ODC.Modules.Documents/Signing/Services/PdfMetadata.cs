@@ -18,6 +18,12 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// title nested inside a date, as an element or as an attribute of an <c>rdf:Description</c>, was left out of the
 /// comparison with the date, and viewers that look for <c>dc:title</c> anywhere showed it).
 /// </para>
+/// <para>
+/// A property is one only where XMP writes properties (review R3-V05, the nested case): an element right inside an
+/// <c>rdf:Description</c> of <c>rdf:RDF</c>, or an attribute of such an <c>rdf:Description</c>. The same name anywhere
+/// else — inside the value of a property that may not change, say a date inside <c>dc:title</c> — is compared like any
+/// element or attribute, so the whole value of an unchanging property stays as it was.
+/// </para>
 /// </summary>
 internal static class PdfMetadata
 {
@@ -91,7 +97,8 @@ internal static class PdfMetadata
     /// <summary>
     /// Reads the metadata as tokens: each element with its attributes (sorted, namespace declarations left out), each
     /// text that is not only white space, each end of an element; the properties a signer may change are left out
-    /// whole, as elements and as attributes, once <see cref="SkipValue"/> found nothing but a value in them.
+    /// whole, as elements and as attributes where they stand as properties (<see cref="IsPropertyOf"/>), once
+    /// <see cref="SkipValue"/> found nothing but a value in them.
     /// </summary>
     /// <param name="xml">The decoded metadata.</param>
     /// <param name="budget">The budget of the check.</param>
@@ -115,6 +122,9 @@ internal static class PdfMetadata
             using var reader = XmlReader.Create(stream, settings);
             var attributes = new List<string>();
 
+            // The elements open around the reader, outermost first.
+            var open = new List<(string Namespace, string Name)>();
+
             // Skip leaves the reader on the node after the property: that node is read next without moving on.
             var skipped = false;
             while (skipped || reader.Read())
@@ -123,7 +133,7 @@ internal static class PdfMetadata
                 budget.Step();
                 switch (reader.NodeType)
                 {
-                    case XmlNodeType.Element when Changing.Contains((reader.NamespaceURI, reader.LocalName)):
+                    case XmlNodeType.Element when IsPropertyOf(open) && Changing.Contains((reader.NamespaceURI, reader.LocalName)):
                         if (!SkipValue(reader, budget))
                         {
                             return null;
@@ -137,14 +147,21 @@ internal static class PdfMetadata
                             return null;
                         }
 
-                        tokens.Add(ElementToken(reader, attributes, budget));
+                        // Changing attributes are properties only on an rdf:Description of rdf:RDF.
+                        var described = reader.NamespaceURI == Rdf && reader.LocalName == "Description" && open is [.., (Rdf, "RDF")];
+                        tokens.Add(ElementToken(reader, attributes, described, budget));
                         if (reader.IsEmptyElement)
                         {
                             tokens.Add(">");
                         }
+                        else
+                        {
+                            open.Add((reader.NamespaceURI, reader.LocalName));
+                        }
 
                         break;
                     case XmlNodeType.EndElement:
+                        open.RemoveAt(open.Count - 1);
                         tokens.Add(">");
                         break;
                     case XmlNodeType.Text or XmlNodeType.CDATA:
@@ -166,6 +183,14 @@ internal static class PdfMetadata
 
         return tokens;
     }
+
+    /// <summary>
+    /// Tells whether an element opened inside these elements is a property of the metadata: right inside an
+    /// <c>rdf:Description</c> of <c>rdf:RDF</c> (review R3-V05).
+    /// </summary>
+    /// <param name="open">The elements open around it, outermost first.</param>
+    /// <returns>Whether it is.</returns>
+    private static bool IsPropertyOf(List<(string Namespace, string Name)> open) => open is [.., (Rdf, "RDF"), (Rdf, "Description")];
 
     /// <summary>
     /// Moves past a property a signer may write again, checking that it holds nothing but a value (review R3-V05):
@@ -240,14 +265,15 @@ internal static class PdfMetadata
     }
 
     /// <summary>
-    /// The token of the element the reader stands on: its name and its attributes but namespace declarations and the
-    /// changing properties, sorted.
+    /// The token of the element the reader stands on: its name and its attributes but namespace declarations and, on an
+    /// <c>rdf:Description</c> of <c>rdf:RDF</c>, the changing properties, sorted.
     /// </summary>
     /// <param name="reader">The reader, on an element.</param>
     /// <param name="attributes">A list to reuse.</param>
+    /// <param name="described">Whether the element's attributes are properties (an <c>rdf:Description</c> of <c>rdf:RDF</c>).</param>
     /// <param name="budget">The budget of the check.</param>
     /// <returns>The token.</returns>
-    private static string ElementToken(XmlReader reader, List<string> attributes, PdfBudget budget)
+    private static string ElementToken(XmlReader reader, List<string> attributes, bool described, PdfBudget budget)
     {
         attributes.Clear();
         var name = $"<{{{reader.NamespaceURI}}}{reader.LocalName}";
@@ -256,7 +282,7 @@ internal static class PdfMetadata
             do
             {
                 budget.Bytes(reader.Value.Length);
-                if (reader.NamespaceURI != "http://www.w3.org/2000/xmlns/" && !Changing.Contains((reader.NamespaceURI, reader.LocalName)))
+                if (reader.NamespaceURI != Xmlns && !(described && Changing.Contains((reader.NamespaceURI, reader.LocalName))))
                 {
                     attributes.Add($"{{{reader.NamespaceURI}}}{reader.LocalName}={reader.Value}");
                 }

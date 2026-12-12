@@ -14,7 +14,7 @@ import {
     type StreamEntry,
 } from "@/test/pdf";
 import { agreesWithLibrary, pdfSignedToTheEnd, readPdfSignatures } from "./pdfSignatures";
-import { PdfBudget, PdfFile, type PdfLimits, PdfStructureError, pdfLimits } from "./pdfStructure";
+import { PdfBudget, PdfFile, type PdfLimits, PdfStructureError, type PdfValue, pdfLimits, pdfTailLength, same } from "./pdfStructure";
 
 /** A page whose content was changed after signing. */
 const changedPage = "4 0 obj\n<< /Length 14 >>\nstream\nBT (900) Tj ET\nendstream\nendobj\n";
@@ -573,8 +573,163 @@ describe("the startxref a viewer takes (R6-V01)", () => {
         const between = `${pdf.text.slice(0, last)}startxref % 9\n${pdf.text.slice(last + "startxref\n".length)}`;
         expect(await verdict(bytes(between)), "a comment between the keyword and its offset").toBe("unreadable");
         expect(await verdict(bytes(`${pdf.text}% the startxref is 9\n`)), "a comment naming it").toBe("unreadable");
-        expect(await verdict(bytes(`${pdf.text}% a comment\n`)), "another comment").toBe("signed");
+        // Any other comment after the last %%EOF is refused too: the file ends as every viewer reads it (review R3-W03).
+        expect(await verdict(bytes(`${pdf.text}% a comment\n`)), "another comment").toBe("unreadable");
         expect(await verdict(bytes(pdf.text.slice(0, -"%%EOF\n".length))), "the last %%EOF before the last startxref").toBe("unreadable");
+    });
+});
+
+describe("lengths given by reference (R3-W01)", () => {
+    /** The page's content. */
+    const content = "BT (order) Tj ET";
+
+    /**
+     * A document whose page content (object 4) takes its length from other objects.
+     * @param objects Object 4 and the objects its length names.
+     * @returns The builder.
+     */
+    const withLengths = (objects: string) => {
+        const pdf = new PdfBuilder("");
+        pdf.size = 13;
+        return pdf.revise(
+            "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n" +
+                "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n" +
+                objects,
+        );
+    };
+
+    /** A content stream whose length is object 11. */
+    const byEleven = `4 0 obj\n<< /Length 11 0 R >>\nstream\n${content}\nendstream\nendobj\n`;
+
+    /** Lengths no viewer can read: a self-reference, a stream, a cycle of two, a cycle further on. */
+    const broken: Record<string, string> = {
+        "a length naming its own stream": `4 0 obj\n<< /Length 4 0 R >>\nstream\n${content}\nendstream\nendobj\n`,
+        "a length that is a stream": `${byEleven}11 0 obj\n<< /Length 2 >>\nstream\n16\nendstream\nendobj\n`,
+        "two streams naming each other's lengths": `${byEleven}11 0 obj\n<< /Length 4 0 R >>\nstream\n16\nendstream\nendobj\n`,
+        "a cycle after a first length": `${byEleven}11 0 obj\n<< /Length 12 0 R >>\nstream\n16\nendstream\nendobj\n12 0 obj\n<< /Length 11 0 R >>\nstream\n16\nendstream\nendobj\n`,
+    };
+
+    it("refuses a length that names a stream, in the signed version, its signature's update and the update after it", async () => {
+        for (const [name, objects] of Object.entries(broken)) {
+            // The signed version's page content compared with its new definition in the validation data.
+            expect(await verdict(withLengths(objects).sign().validationData(changedPage)), name).toBe("unreadable");
+            // The update after the signature: its lengths must be written directly.
+            expect(await verdict(new PdfBuilder().sign().validationData(objects)), `${name}, in the update`).toBe("unreadable");
+            // The signature's own update read as the version the validation data follow.
+            const signed = new PdfBuilder();
+            signed.size = 13;
+            expect(await verdict(signed.sign({ extra: objects }).validationData(changedPage)), `${name}, in the signature's update`).toBe(
+                "unreadable",
+            );
+        }
+    });
+
+    it("reads a length that is an integer object", async () => {
+        const integer = `${byEleven}11 0 obj\n16\nendobj\n`;
+        expect(await verdict(withLengths(integer).sign().validationData())).toBe("signed");
+        expect(await verdict(withLengths(integer).sign().validationData(changedPage))).toBe("changed");
+        const signed = new PdfBuilder();
+        signed.size = 13;
+        expect(await verdict(signed.sign({ extra: integer }).validationData(changedPage))).toBe("changed");
+    });
+});
+
+describe("the work of the rules and the revisions (R3-W02)", () => {
+    it("counts every comparison against the deadline", () => {
+        const entries = (): PdfValue => ({
+            kind: "dictionary",
+            entries: new Map(Array.from({ length: 100_000 }, (_, i) => [String(i), { kind: "number", value: i, integer: true }])),
+        });
+        expect(same(entries(), entries(), new PdfBudget())).toBe(true);
+        expect(() => same(entries(), entries(), new PdfBudget({ ...pdfLimits, deadline: -1 }))).toThrow(PdfStructureError);
+    });
+
+    it("reads at most forty revisions after the signed version", async () => {
+        const revised = (count: number) => {
+            const pdf = new PdfBuilder().sign();
+            for (let i = 0; i < count; i++) {
+                pdf.validationData();
+            }
+
+            return pdf;
+        };
+        expect(await verdict(revised(39))).toBe("signed");
+        expect(await verdict(revised(41))).toBe("unreadable");
+        expect(await verdict(revised(4), { ...pdfLimits, maxRevisions: 3 })).toBe("unreadable");
+    });
+});
+
+describe("the beginning and the end of the file (R3-W03)", () => {
+    it("takes nothing but white space after the last %%EOF, and the last startxref within the last kilobyte", async () => {
+        // After the validation data of a signature.
+        const pdf = new PdfBuilder().sign().validationData();
+        expect(await verdict(bytes(`${pdf.text}\n \r\n`))).toBe("signed");
+        expect(await verdict(bytes(`${pdf.text}% a comment\n`)), "a comment").toBe("unreadable");
+        expect(await verdict(bytes(`${pdf.text}%%EOF\n`)), "a second %%EOF").toBe("unreadable");
+        expect(await verdict(bytes(`${pdf.text}${" ".repeat(pdfTailLength)}`)), "a startxref far from the end").toBe("unreadable");
+
+        // In the update of a signature that covers the file to its end (the newest of two, R6-N01's way of writing one).
+        const sealedWith = (tail: string) => {
+            const signed = new PdfBuilder().sign();
+            const n = signed.size++;
+            signed.update(forgedSignature(n));
+            return bytes(sealed(signed.text + tail));
+        };
+        expect(await verdict(sealedWith("\r\n"))).toBe("signed");
+        expect(await verdict(sealedWith("% a comment\n")), "a comment the signature covers").toBe("unreadable");
+        expect(await verdict(sealedWith(" ".repeat(pdfTailLength))), "a startxref the signature covers far from the end").toBe(
+            "unreadable",
+        );
+    });
+
+    it("needs the header at the first byte", async () => {
+        const text = new PdfBuilder().sign().text;
+        expect(await verdict(bytes(`\n%PDF-1.7${text.slice("%PDF-1.7\n".length)}`))).toBe("unreadable");
+        expect(await verdict(bytes(`%XDF${text.slice(4)}`))).toBe("unreadable");
+    });
+
+    it("refuses a first object that calls the whole file linearized, and ignores one an update left behind", async () => {
+        const length = "/L 0000000000";
+        const linearized = () => {
+            const pdf = new PdfBuilder("");
+            pdf.size = 100;
+            return pdf.revise(
+                `99 0 obj\n<< /Linearized 1 ${length} /O 3 /E 0 /N 1 /T 0 /H [0 0] >>\nendobj\n` +
+                    "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n" +
+                    "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>\nendobj\n" +
+                    "4 0 obj\n<< /Length 16 >>\nstream\nBT (order) Tj ET\nendstream\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n",
+            );
+        };
+        const document = linearized().text.length;
+        const at = (pdf: PdfBuilder, value: number) => bytes(pdf.text.replace(length, `/L ${pad(value)}`));
+
+        const signed = linearized().sign();
+        expect(await verdict(at(signed, document)), "a linearization of the document before its signature").toBe("signed");
+        expect(await verdict(at(signed, signed.text.length)), "the whole file, signed to its end").toBe("unreadable");
+        const data = linearized().sign().validationData();
+        expect(await verdict(at(data, data.text.length)), "the whole file, with validation data").toBe("unreadable");
+    });
+});
+
+describe("what a reading keeps (R3-W04)", () => {
+    it("counts values, strings, entries and references against one bound", async () => {
+        const signed = new PdfBuilder().sign();
+        expect(await verdict(signed, { ...pdfLimits, maxMemoryBytes: 2_000 })).toBe("unreadable");
+        const data = new PdfBuilder().sign().validationData();
+        expect(await verdict(data)).toBe("signed");
+        expect(await verdict(data, { ...pdfLimits, maxReferences: 3 }), "references").toBe("unreadable");
+
+        const padded = new PdfBuilder(undefined, ` /Pad (${"x".repeat(40_000)})`).sign();
+        expect(await verdict(padded)).toBe("signed");
+        expect(await verdict(padded, { ...pdfLimits, maxMemoryBytes: 40_000 })).toBe("unreadable");
+    });
+
+    it("refuses an object stream that claims more objects than its header holds", async () => {
+        const pdf = compressedDocument();
+        expect(await verdict(pdf.sign())).toBe("signed");
+        const claimed = compressedDocument();
+        claimed.text = claimed.text.replace("/Type /ObjStm /N 3", "/Type/ObjStm /N 30");
+        expect(await verdict(claimed.sign())).toBe("unreadable");
     });
 });
 
@@ -640,6 +795,21 @@ describe("the metadata of a document time-stamp's update (R3-V05)", () => {
             "a title as an attribute of an event",
         ).toBe("changed");
         expect(await stamped(metadata(xmp("2026-12-06").replace("Pay 100", "Pay 900"))), "another title").toBe("changed");
+
+        // A date or a tool is a property that may change only where properties stand: written inside the title, as an
+        // element or an attribute, it is part of the title (review R3-V05, the nested case).
+        const inTitle = (replacement: string) => metadata(xmp("2026-12-06").replace("Pay 100", replacement));
+        expect(await stamped(inTitle("Pay 100<xmp:ModifyDate>Pay 900</xmp:ModifyDate>")), "a date element inside the title").toBe(
+            "changed",
+        );
+        expect(
+            await stamped(
+                metadata(
+                    xmp("2026-12-06").replace('<rdf:li xml:lang="x-default">', '<rdf:li xml:lang="x-default" xmp:CreatorTool="Pay 900">'),
+                ),
+            ),
+            "a tool as an attribute inside the title",
+        ).toBe("changed");
         expect(await stamped(metadata(xmp("2026-12-06"), "/Type /Metadata /Subtype /Other")), "another subtype").toBe("changed");
     });
 });

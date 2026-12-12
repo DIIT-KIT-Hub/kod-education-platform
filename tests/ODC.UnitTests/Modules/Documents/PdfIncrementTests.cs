@@ -425,8 +425,17 @@ public sealed class PdfIncrementTests
         // 8 MB file took 1.4 GB). An entry that points inside another object is refused now, after one page at most.
         var basis = OverlappingPages(100, 4 * 1024 * 1024);
         var (pdf, range) = PdfFixture.Sign(PdfFixture.Append(basis, Trailer, [(10, "[1 2 3 4]"), .. Signature]));
+
+        // The same check of a small file first, on a budget of its own: what the first check of a process allocates
+        // once (types, static data, pooled buffers) is no part of the measure, so the test passes whichever test runs
+        // before it, alone too (review R7-W03).
+        var small = OverlappingPages(3, 1_000);
+        var (warm, warmRange) = PdfFixture.Sign(PdfFixture.Append(small, Trailer, [(10, "[1 2 3 4]"), .. Signature]));
+        Assert.Equal(PdfCheck.Malformed, PdfIncrement.CheckUpdate(warm, small.Length, warm.Length, warmRange, new PdfBudget(PdfLimits.Default)));
+
+        var budget = new PdfBudget(PdfLimits.Default);
         var before = GC.GetAllocatedBytesForCurrentThread();
-        Assert.Equal(PdfCheck.Malformed, PdfIncrement.CheckUpdate(pdf, basis.Length, pdf.Length, range, new PdfBudget(PdfLimits.Default)));
+        Assert.Equal(PdfCheck.Malformed, PdfIncrement.CheckUpdate(pdf, basis.Length, pdf.Length, range, budget));
         Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 64L * 1024 * 1024);
 
         // The reference scan meets the overlap too, without building anything.
@@ -498,7 +507,11 @@ public sealed class PdfIncrementTests
         var commented = Encoding.Latin1.GetBytes(string.Concat(signed.AsSpan(0, last), "startxref % 9\n", signed.AsSpan(last + "startxref\n".Length)));
         Assert.Equal((PdfCheck.Malformed, PdfPart.ValidationData), Verdict(Inspect(commented, range)));
         Assert.Equal((PdfCheck.Malformed, PdfPart.ValidationData), Verdict(Inspect(Encoding.Latin1.GetBytes(signed + "% the startxref is 9\n"), range)));
-        Assert.Equal((PdfCheck.Accepted, PdfPart.ValidationData), Verdict(Inspect(Encoding.Latin1.GetBytes(signed + "% a comment\n"), range)));
+
+        // Any comment after the last %%EOF is refused too now: the file ends with startxref, its offset and %%EOF
+        // (review R3-W03).
+        Assert.Equal((PdfCheck.Malformed, PdfPart.ValidationData), Verdict(Inspect(Encoding.Latin1.GetBytes(signed + "% a comment\n"), range)));
+        Assert.Equal((PdfCheck.Accepted, PdfPart.ValidationData), Verdict(Inspect(Encoding.Latin1.GetBytes(signed + "\r\n"), range)));
 
         // A file whose last %%EOF comes before its last startxref: a reader that looks back from %%EOF takes another.
         Assert.Equal((PdfCheck.Malformed, PdfPart.ValidationData), Verdict(Inspect(Encoding.Latin1.GetBytes(signed[..^"%%EOF\n".Length]), range)));
@@ -508,10 +521,138 @@ public sealed class PdfIncrementTests
     public void A_startxref_hidden_in_a_comment_of_the_signature_update_is_refused()
     {
         var update = Signed();
-        Assert.Equal(PdfCheck.Accepted, Read(update + "% a comment\n", Basis.Length));
+        Assert.Equal(PdfCheck.Accepted, Read(update, Basis.Length));
+        Assert.Equal(PdfCheck.Malformed, Read(update + "% a comment\n", Basis.Length));
         Assert.Equal(PdfCheck.Malformed, Read(update + "% startxref 9\n", Basis.Length));
         var eof = update.LastIndexOf("%%EOF\n", StringComparison.Ordinal);
         Assert.Equal(PdfCheck.Malformed, Read(string.Concat(update.AsSpan(0, eof), "%%EOF startxref 9\n", update.AsSpan(eof + "%%EOF\n".Length)), Basis.Length));
+    }
+
+    [Fact]
+    public void A_stream_length_that_names_a_stream_is_refused_without_a_crash()
+    {
+        // A /Length naming its own stream, a length that is a stream, two streams naming each other's lengths, a chain of
+        // three: resolving a length read the stream it named, whose length it resolved again, until the stack overflowed
+        // and the process ended for every organization (review R3-W01: a PDF of 667 bytes). Each object is read when an
+        // update defines it again.
+        const string Content = "BT /F1 12 Tf (Pay 100) Tj ET";
+        (int Number, string Body)[] pay900 = [(4, "<< /Length 29 >> stream\nBT /F1 12 Tf (Pay 900) Tj ET\nendstream")];
+        (int Number, string Body)[][] lengths =
+        [
+            [(4, $"<< /Length 4 0 R >> stream\n{Content}\nendstream")],
+            [(4, $"<< /Length 11 0 R >> stream\n{Content}\nendstream"), (11, "<< /Length 2 >> stream\n29\nendstream")],
+            [(4, $"<< /Length 11 0 R >> stream\n{Content}\nendstream"), (11, "<< /Length 4 0 R >> stream\n29\nendstream")],
+            [(4, $"<< /Length 11 0 R >> stream\n{Content}\nendstream"), (11, "<< /Length 12 0 R >> stream\n29\nendstream"), (12, "<< /Length 11 0 R >> stream\n29\nendstream")],
+        ];
+        foreach (var objects in lengths)
+        {
+            // In the signed version; in the signature's update (which must write its lengths directly); in the update of
+            // a signature that validation data follow, read as the version they update.
+            Assert.Equal(PdfCheck.Malformed, Check([.. pay900, .. Signature], basis: BasisOf(objects)));
+            Assert.Equal(PdfCheck.Malformed, Check([.. objects, .. Signature]));
+            Assert.Equal(PdfCheck.Malformed, AfterSigning(objects, pay900));
+        }
+
+        // A length that is an integer object is read, in the signed version and in the signature's update.
+        (int Number, string Body)[] integer = [(4, $"<< /Length 11 0 R >> stream\n{Content}\nendstream"), (11, "29")];
+        Assert.Equal(PdfCheck.Changed, Check([.. pay900, .. Signature], basis: BasisOf(integer)));
+        Assert.Equal(PdfCheck.Changed, AfterSigning(integer, pay900));
+    }
+
+    [Fact]
+    public void The_rules_count_their_comparisons_and_the_revisions_are_bounded()
+    {
+        // Validation data writing a catalog of 5 000 entries again in each of 30 revisions: the rules compared every
+        // entry of every revision outside the deadline, and the revisions had no limit (review R3-W02: 10 000 revisions
+        // of a dictionary of 10 000 keys held a core for tens of minutes). Every comparison counts now.
+        const int Keys = 5_000, Revisions = 30;
+        var extra = string.Concat(Enumerable.Range(0, Keys).Select(static k => string.Create(CultureInfo.InvariantCulture, $" /K{k} {k}")));
+        var catalog = $"<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R] >>{extra} >>";
+        var basis = BasisOf([(1, catalog)]);
+        var text = basis;
+        for (var i = 0; i < Revisions; i++)
+        {
+            text = PdfFixture.Append(text, Trailer, [(1, catalog)]);
+        }
+
+        var pdf = Encoding.Latin1.GetBytes(text);
+        var reading = new PdfBudget(PdfLimits.Default);
+        PdfUpdate.Read(pdf, basis.Length, pdf.Length, PdfFile.Read(pdf, basis.Length, reading), reading);
+        var check = new PdfBudget(PdfLimits.Default);
+        Assert.Equal(PdfCheck.Accepted, PdfIncrement.CheckValidationData(pdf, basis.Length, pdf.Length, check));
+        Assert.InRange(check.Units - reading.Units, (long)Revisions * Keys * 64, long.MaxValue);
+
+        // A comparison alone spends the deadline.
+        var entries = Enumerable.Range(0, 100_000).ToDictionary(static k => k.ToString(CultureInfo.InvariantCulture), static k => PdfValue.NumberOf(k, isInteger: true), StringComparer.Ordinal);
+        var late = new PdfBudget(PdfLimits.Default with { Deadline = TimeSpan.Zero });
+        var exception = Assert.Throws<PdfStructureException>(() => PdfValue.Same(PdfValue.DictionaryOf(entries), PdfValue.DictionaryOf(new(entries, StringComparer.Ordinal)), late));
+        Assert.True(exception.TooComplex);
+
+        // The update may have forty revisions, not one more; a smaller limit holds too.
+        string Revised(int count)
+        {
+            var revised = Basis;
+            for (var i = 0; i < count; i++)
+            {
+                revised = PdfFixture.Append(revised, Trailer, [(30 + i, "<< /Length 4 >> stream\nCERT\nendstream")]);
+            }
+
+            return revised;
+        }
+
+        Assert.Equal(PdfCheck.Accepted, PdfIncrement.CheckValidationData(Encoding.Latin1.GetBytes(Revised(40)), Basis.Length));
+        Assert.Equal(PdfCheck.TooComplex, PdfIncrement.CheckValidationData(Encoding.Latin1.GetBytes(Revised(41)), Basis.Length));
+        var four = Encoding.Latin1.GetBytes(Revised(4));
+        Assert.Equal(PdfCheck.TooComplex, PdfIncrement.CheckValidationData(four, Basis.Length, four.Length, new PdfBudget(PdfLimits.Default with { MaxRevisions = 3 })));
+    }
+
+    [Fact]
+    public void A_file_must_begin_and_end_as_every_viewer_reads_it()
+    {
+        var signed = Signed();
+        Assert.Equal(PdfCheck.Accepted, Read(signed + "\n \r\n", Basis.Length));
+
+        // After the last startxref only its offset, %%EOF and white space, the keyword within the last kilobyte: PDFium
+        // looks for it only near the end and rebuilds the cross-reference from the objects when it finds none there
+        // (review R3-W03).
+        Assert.Equal(PdfCheck.Malformed, Read(signed + "% a comment\n", Basis.Length));
+        Assert.Equal(PdfCheck.Malformed, Read(signed + "%%EOF\n", Basis.Length));
+        Assert.Equal(PdfCheck.Malformed, Read(signed + new string(' ', PdfUpdate.TailLength), Basis.Length));
+
+        // The header at the first byte: a viewer that finds it further on counts every offset from there.
+        Assert.Equal(PdfCheck.Malformed, Read("\n%PDF-1.7" + signed["%PDF-1.7\n".Length..], Basis.Length));
+        Assert.Equal(PdfCheck.Malformed, Read("%XDF-1.7" + signed["%PDF-1.7".Length..], Basis.Length));
+
+        // A first object saying the file is linearized to its whole length: pdf.js reads the cross-reference after it
+        // instead of the last one. A linearization the update left behind (its /L shorter than the file, as after any
+        // update) is ignored by every viewer, and such a document is signed as usual.
+        const string Placeholder = "/L 0000000000";
+        var linearized = BasisOf([], first: (99, $"<< /Linearized 1 {Placeholder} /O 3 /E 0 /N 1 /T 0 /H [0 0] >>"));
+        var whole = Encoding.Latin1.GetString(PdfFixture.Sign(PdfFixture.Append(linearized, Trailer, Signer)).Pdf);
+        string Length(int length) => string.Create(CultureInfo.InvariantCulture, $"/L {length:D10}");
+        Assert.Equal(PdfCheck.Accepted, Read(whole.Replace(Placeholder, Length(linearized.Length), StringComparison.Ordinal), linearized.Length));
+        Assert.Equal(PdfCheck.Malformed, Read(whole.Replace(Placeholder, Length(whole.Length), StringComparison.Ordinal), linearized.Length));
+    }
+
+    [Fact]
+    public void What_a_check_keeps_is_bounded_together()
+    {
+        // Each limit bounded one kind, together they reached hundreds of megabytes, and the reference scan counted
+        // without a limit of its own (review R3-W04). Values, strings, entries and references count against one bound.
+        var numbers = "[" + string.Join(' ', Enumerable.Range(0, 5_000)) + "]";
+        (int, string)[] padded = [(11, "<< /Type /Font /Pad (" + new string('x', 40_000) + ") >>"), .. Signature];
+        Assert.Equal(PdfCheck.Accepted, Check([(11, numbers), .. Signature]));
+        Assert.Equal(PdfCheck.Accepted, Check(padded));
+        Assert.Equal(PdfCheck.TooComplex, Check([(11, numbers), .. Signature], limits: PdfLimits.Default with { MaxMemoryBytes = 500_000 }));
+        Assert.Equal(PdfCheck.TooComplex, Check(padded, limits: PdfLimits.Default with { MaxMemoryBytes = 40_000 }));
+        Assert.Equal(PdfCheck.TooComplex, Check(Signature, limits: PdfLimits.Default with { MaxReferences = 5 }));
+
+        // An object stream whose /N claims more objects than its header can hold is refused before its pairs are kept
+        // (each pair takes at least four bytes of the header).
+        var page = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> /Annots [6 0 R 8 0 R] >>";
+        var compressed = Compressed(page);
+        Assert.Equal(PdfCheck.Accepted, Read(compressed, Basis.Length));
+        Assert.Equal(PdfCheck.Malformed, Read(compressed.Replace("/Type /ObjStm /N 1 ", "/Type /ObjStm /N 9 ", StringComparison.Ordinal), Basis.Length));
     }
 
     [Fact]
@@ -551,6 +692,15 @@ public sealed class PdfIncrementTests
         Assert.Equal(PdfCheck.Changed, Check([(25, Metadata("Pay 100", "2026-12-06", dateAsElement: false, history: string.Format(CultureInfo.InvariantCulture, History, "<rdf:li rdf:parseType=\"Resource\">" + title + "</rdf:li>"))), .. Signature], basis: basis));
         Assert.Equal(PdfCheck.Changed, Check([(25, Metadata("Pay 100", "2026-12-06", dateAsElement: true, inDate: "<rdf:Description rdf:about=\"\"/>")), .. Signature], basis: basis));
 
+        // A property that may change is one only where properties stand (review R3-V05, the nested case): a date or a
+        // tool written inside the title, as an element or as an attribute, is part of the title and compared with it.
+        Assert.Equal(PdfCheck.Changed, Check([(25, Metadata("Pay 100<xmp:ModifyDate>Pay 900</xmp:ModifyDate>", "2026-12-06", dateAsElement: false)), .. Signature], basis: basis));
+        Assert.Equal(PdfCheck.Changed, Check([(25, Metadata("Pay 100", "2026-12-06", dateAsElement: false, titleAttributes: " xmp:CreatorTool=\"Pay 900\"")), .. Signature], basis: basis));
+        Assert.Equal(PdfCheck.Changed, Check([(25, Metadata("Pay 100", "2026-12-06", dateAsElement: false, liAttributes: " xmp:ModifyDate=\"Pay 900\"")), .. Signature], basis: basis));
+
+        // A changing attribute of the description of rdf:RDF is still the property itself.
+        Assert.Equal(PdfCheck.Accepted, Check([(25, Metadata("Pay 100", "2026-12-07", dateAsElement: false)), .. Signature], basis: basis));
+
         // The stream's dictionary keeps its entries: no other subtype, no metadata of the metadata.
         Assert.Equal(PdfCheck.Changed, Check([(25, Metadata("Pay 100", "2026-12-06", dateAsElement: false, dictionary: "/Type /Metadata /Subtype /Other")), .. Signature], basis: basis));
         Assert.Equal(PdfCheck.Changed, Check([(25, Metadata("Pay 100", "2026-12-06", dateAsElement: false, dictionary: "/Type /Metadata /Subtype /XML /Metadata 4 0 R")), .. Signature], basis: basis));
@@ -580,6 +730,48 @@ public sealed class PdfIncrementTests
 
         gate.Release();
         Assert.Equal((PdfCheck.Accepted, PdfPart.Signature), Verdict(inspection.Check(pdf, Basis.Length, range)));
+    }
+
+    /// <summary>
+    /// The signed version with objects replaced or added, and another object first in the file.
+    /// </summary>
+    /// <param name="objects">The objects that replace those of the same number or are added after them.</param>
+    /// <param name="first">An object written before all others (the first object of the file), or null.</param>
+    /// <returns>The file as text.</returns>
+    private static string BasisOf((int Number, string Body)[] objects, (int Number, string Body)? first = null)
+    {
+        (int Number, string Body)[] standard =
+        [
+            (1, "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R] >> >>"),
+            (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
+            (3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> /Annots [6 0 R] >>"),
+            (4, "<< /Length 29 >> stream\nBT /F1 12 Tf (Pay 100) Tj ET\nendstream"),
+            (5, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"),
+            (6, "<< /FT /Tx /T (Amount) /V (100) /Type /Annot /Subtype /Widget /Rect [10 10 90 30] /P 3 0 R >>"),
+            (7, "<< /Producer (Word) /ModDate (D:20261201) >>"),
+        ];
+        (int Number, string Body)[] head = first is { } object1 ? [object1] : [];
+        return PdfFixture.Write(
+            Trailer,
+            [
+                .. head,
+                .. standard.Select(o => objects.Any(x => x.Number == o.Number) ? objects.First(x => x.Number == o.Number) : o),
+                .. objects.Where(x => standard.All(o => o.Number != x.Number)),
+            ]);
+    }
+
+    /// <summary>
+    /// Signs the signed version with objects of its own in the signature's update, appends an update after the signed
+    /// bytes and checks it as validation data: the signature's update is read as the version the update follows.
+    /// </summary>
+    /// <param name="signed">The objects the signature's update adds besides the signer's.</param>
+    /// <param name="then">The objects of the update after the signed bytes.</param>
+    /// <returns>The verdict.</returns>
+    private static PdfCheck AfterSigning((int Number, string Body)[] signed, (int Number, string Body)[] then)
+    {
+        var (bytes, _) = PdfFixture.Sign(PdfFixture.Append(Basis, Trailer, [.. signed, .. Signer]));
+        var pdf = Encoding.Latin1.GetBytes(PdfFixture.Append(Encoding.Latin1.GetString(bytes), Trailer, then));
+        return PdfIncrement.CheckValidationData(pdf, bytes.Length);
     }
 
     /// <summary>
@@ -635,15 +827,17 @@ public sealed class PdfIncrementTests
     /// <param name="inDate">What the modification date element holds after the date.</param>
     /// <param name="history">The history of the document (<c>xmpMM:History</c>), after the metadata date.</param>
     /// <param name="dictionary">The stream's dictionary besides its length.</param>
+    /// <param name="titleAttributes">Attributes of the title's element.</param>
+    /// <param name="liAttributes">Attributes of the title's item besides its language.</param>
     /// <returns>The stream object's body.</returns>
-    private static string Metadata(string title, string date, bool dateAsElement, string inDate = "", string history = "", string dictionary = "/Type /Metadata /Subtype /XML")
+    private static string Metadata(string title, string date, bool dateAsElement, string inDate = "", string history = "", string dictionary = "/Type /Metadata /Subtype /XML", string titleAttributes = "", string liAttributes = "")
     {
         var modified = dateAsElement ? string.Empty : $" xmp:ModifyDate=\"{date}\"";
         var element = dateAsElement ? $"<xmp:ModifyDate>{date}{inDate}</xmp:ModifyDate>" : string.Empty;
         var xml = "<?xpacket begin=\"\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?><x:xmpmeta xmlns:x=\"adobe:ns:meta/\">"
             + "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">"
             + $"<rdf:Description rdf:about=\"\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"{modified}>"
-            + $"<dc:title><rdf:Alt><rdf:li xml:lang=\"x-default\">{title}</rdf:li></rdf:Alt></dc:title>{element}"
+            + $"<dc:title{titleAttributes}><rdf:Alt><rdf:li xml:lang=\"x-default\"{liAttributes}>{title}</rdf:li></rdf:Alt></dc:title>{element}"
             + $"<xmp:MetadataDate>{date}</xmp:MetadataDate>{history}</rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end=\"w\"?>";
         return PdfFixture.Stream(dictionary, Encoding.UTF8.GetBytes(xml));
     }

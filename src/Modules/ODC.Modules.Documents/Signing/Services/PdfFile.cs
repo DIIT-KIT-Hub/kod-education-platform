@@ -9,9 +9,23 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// another: an entry that points inside an object another entry names (into one of its literal strings, say) is
 /// refused, so nested objects cannot make the reading build the same bytes again and again (review R3-V01), and what a
 /// reading builds is kept for the whole check (<see cref="PdfBudget.Objects"/>).
+/// <para>
+/// A stream whose <c>/Length</c> is a reference takes its length from an integer object, never from a stream (ISO
+/// 32000-2 §7.3.8.2: the length object is an integer), so resolving a length never resolves another one in the file,
+/// and the numbers being resolved are tracked and their chain bounded (review R3-W01: a <c>/Length</c> that named its
+/// own stream, or a cycle of streams naming each other's lengths, recursed until the stack overflowed and the process
+/// ended). The file's offsets count from its first byte, where its header <c>%PDF-</c> must stand (review R3-W03: a
+/// viewer that finds the header further on counts every offset from there and reads other objects).
+/// </para>
 /// </summary>
 internal sealed class PdfFile
 {
+    /// <summary>
+    /// How many <c>/Length</c> objects one length may go through: a stream's length object inside an object stream, and
+    /// that object stream's own length object in the file (review R3-W01).
+    /// </summary>
+    private const int MaxLengthChain = 2;
+
     /// <summary>
     /// The whole file.
     /// </summary>
@@ -41,6 +55,11 @@ internal sealed class PdfFile
     /// The trailers of the sections, newest first.
     /// </summary>
     private readonly List<PdfValue> _trailers = [];
+
+    /// <summary>
+    /// The numbers of the <c>/Length</c> objects being resolved (review R3-W01).
+    /// </summary>
+    private readonly HashSet<int> _resolvingLengths = [];
 
     /// <summary>
     /// How often the objects in use refer to each number, once read.
@@ -96,6 +115,11 @@ internal sealed class PdfFile
     {
         ArgumentNullException.ThrowIfNull(pdf);
         ArgumentNullException.ThrowIfNull(budget);
+        if (!pdf.AsSpan(0, length).StartsWith("%PDF-"u8))
+        {
+            throw PdfStructureException.Malformed("The file does not begin with its header %PDF-.");
+        }
+
         var keyword = pdf.AsSpan(0, length).LastIndexOf("startxref"u8);
         budget.Bytes(length - Math.Max(keyword, 0));
         if (keyword < 0)
@@ -196,7 +220,7 @@ internal sealed class PdfFile
         }
 
         var found = entry.Type == 1
-            ? ReadInFile(number, entry, build: true, references: null)
+            ? ReadInFile(number, entry, build: true, references: null, IndirectLength)
             : ObjectStream(entry.Value).Read(entry.Extra, build: true);
         if (found.Number != number)
         {
@@ -269,6 +293,14 @@ internal sealed class PdfFile
         => value is not null && value.TryInteger(out var length) ? length : throw PdfStructureException.Malformed("A stream's /Length is no integer.");
 
     /// <summary>
+    /// The length resolver of a <c>/Length</c> object itself: it must be an integer, so a stream there is refused
+    /// before its own length is ever asked for (review R3-W01).
+    /// </summary>
+    /// <param name="value">The <c>/Length</c> value of the stream found where a length was expected.</param>
+    /// <returns>Never.</returns>
+    private static long NoLengthOfALength(PdfValue? value) => throw PdfStructureException.Malformed("A stream's /Length names a stream.");
+
+    /// <summary>
     /// Keeps the trailer of a section that has one of its own: a table's, or a cross-reference stream's that names the
     /// root (a hybrid file's stream only adds entries), or the first section's in any case.
     /// </summary>
@@ -289,10 +321,17 @@ internal sealed class PdfFile
     /// <param name="entry">The entry.</param>
     private void Merge(int number, PdfXrefEntry entry)
     {
-        if (_entries.TryAdd(number, entry) && _entries.Count > _budget.Limits.MaxObjects)
+        if (!_entries.TryAdd(number, entry))
+        {
+            return;
+        }
+
+        if (_entries.Count > _budget.Limits.MaxObjects)
         {
             throw PdfStructureException.Limit("The file has too many objects.");
         }
+
+        _budget.EntriesKept(1);
     }
 
     /// <summary>
@@ -312,15 +351,28 @@ internal sealed class PdfFile
             Collect(trailer, trailers);
         }
 
+        // Every reference counts for the check (review R3-W04), a number counted for the first time for its memory too;
+        // the distinct numbers of a reading are at most those a file may have.
         var counts = new Dictionary<int, int>();
-        void Count(int number) => counts[number] = counts.GetValueOrDefault(number) + 1;
+        void Count(int number)
+        {
+            var first = !counts.TryGetValue(number, out var count);
+            _budget.Reference(first);
+            if (first && counts.Count >= _budget.Limits.MaxObjects)
+            {
+                throw PdfStructureException.Limit("The file refers to too many numbers.");
+            }
+
+            counts[number] = count + 1;
+        }
+
         var compressed = new Dictionary<int, List<(int Index, int Number)>>();
         foreach (var (number, entry) in _entries)
         {
             _budget.Step();
             if (entry.Type == 1)
             {
-                ReadInFile(number, entry, build: false, Count);
+                ReadInFile(number, entry, build: false, Count, IndirectLength);
             }
             else if (entry.Type == 2)
             {
@@ -330,6 +382,7 @@ internal sealed class PdfFile
                 }
 
                 slots.Add((entry.Extra, number));
+                _budget.EntriesKept(1);
             }
         }
 
@@ -393,8 +446,9 @@ internal sealed class PdfFile
     /// <param name="entry">Its entry.</param>
     /// <param name="build">Whether to build the value.</param>
     /// <param name="references">Called with the numbers it refers to.</param>
+    /// <param name="length">Resolves a stream's <c>/Length</c>.</param>
     /// <returns>The object.</returns>
-    private PdfObject ReadInFile(int number, PdfXrefEntry entry, bool build, Action<int>? references)
+    private PdfObject ReadInFile(int number, PdfXrefEntry entry, bool build, Action<int>? references, Func<PdfValue?, long> length)
     {
         if (entry.Value >= Length)
         {
@@ -402,7 +456,7 @@ internal sealed class PdfFile
         }
 
         var found = (build ? _budget.Objects.Find(_pdf, entry.Value, Length) : null)
-            ?? PdfObject.Read(At(entry.Value), build, references, IndirectLength);
+            ?? PdfObject.Read(At(entry.Value), build, references, length);
         if (found.Number != number || found.Generation != entry.Generation)
         {
             throw PdfStructureException.Malformed("Another object stands where the cross-reference points.");
@@ -431,6 +485,7 @@ internal sealed class PdfFile
             _offsets = [.. _entries.Values.Where(static e => e.Type == 1).Select(static e => e.Value)];
             Array.Sort(_offsets);
             _budget.Bytes(_offsets.Length);
+            _budget.OffsetsKept(_offsets.Length);
         }
 
         // The first offset after the object's own.
@@ -504,45 +559,59 @@ internal sealed class PdfFile
     }
 
     /// <summary>
-    /// A stream length written directly or as an integer object in the file (object streams; nothing is decoded to
+    /// A stream length written directly or as an integer object in the file (object streams: nothing is decoded to
     /// learn it, so no chain of streams can form).
     /// </summary>
     /// <param name="value">The <c>/Length</c> value.</param>
     /// <returns>The length.</returns>
     private long DirectOrInFileLength(PdfValue? value)
-    {
-        if (value is not { IsReference: true })
-        {
-            return DirectLength(value);
-        }
-
-        if (Entry(value.ObjectNumber) is not { Type: 1 } entry)
-        {
-            throw PdfStructureException.Malformed("An object stream's /Length is not in the file.");
-        }
-
-        return DirectLength(ReadInFile(value.ObjectNumber, entry, build: true, references: null).Value);
-    }
+        => value is { IsReference: true } reference ? LengthObject(reference.ObjectNumber, inObjectStream: false) : DirectLength(value);
 
     /// <summary>
     /// A stream length written directly or as an integer object anywhere (in the file or in an object stream whose own
-    /// length is written in the file).
+    /// length is written directly or as an integer object in the file).
     /// </summary>
     /// <param name="value">The <c>/Length</c> value.</param>
     /// <returns>The length.</returns>
     private long IndirectLength(PdfValue? value)
+        => value is { IsReference: true } reference ? LengthObject(reference.ObjectNumber, inObjectStream: true) : DirectLength(value);
+
+    /// <summary>
+    /// Reads the integer object a <c>/Length</c> names (review R3-W01). It is read with a resolver that refuses a
+    /// stream, so it never asks for another length in the file; an object stream holding it is opened with
+    /// <see cref="DirectOrInFileLength"/>, which ends here again with a number in the file. The numbers under way are
+    /// tracked: one named again while it is being resolved, or a chain longer than <see cref="MaxLengthChain"/>, is
+    /// refused as unreadable, so no input can make the resolution loop or nest.
+    /// </summary>
+    /// <param name="number">The number of the length object.</param>
+    /// <param name="inObjectStream">Whether the object may stand in an object stream.</param>
+    /// <returns>The length.</returns>
+    private long LengthObject(int number, bool inObjectStream)
     {
-        if (value is not { IsReference: true })
+        if (_resolvingLengths.Count >= MaxLengthChain || !_resolvingLengths.Add(number))
         {
-            return DirectLength(value);
+            throw PdfStructureException.Malformed("A stream's /Length refers back to a length being read.");
         }
 
-        if (Entry(value.ObjectNumber) is not { Type: 2 } entry)
+        try
         {
-            return DirectOrInFileLength(value);
-        }
+            var found = Entry(number) switch
+            {
+                { Type: 1 } entry => ReadInFile(number, entry, build: true, references: null, NoLengthOfALength),
+                { Type: 2 } entry when inObjectStream => ObjectStream(entry.Value).Read(entry.Extra, build: true),
+                _ => throw PdfStructureException.Malformed("A stream's /Length names no object the file holds where it may stand."),
+            };
+            if (found.Number != number)
+            {
+                throw PdfStructureException.Malformed("Another object stands where the cross-reference points.");
+            }
 
-        var found = ObjectStream(entry.Value).Read(entry.Extra, build: true);
-        return found.Number == value.ObjectNumber ? DirectLength(found.Value) : throw PdfStructureException.Malformed("Another object stands where the cross-reference points.");
+            // An object an earlier reading kept may be a stream: a length is an integer, never a stream.
+            return found.IsStream ? throw PdfStructureException.Malformed("A stream's /Length names a stream.") : DirectLength(found.Value);
+        }
+        finally
+        {
+            _resolvingLengths.Remove(number);
+        }
     }
 }

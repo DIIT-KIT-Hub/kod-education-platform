@@ -895,8 +895,15 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   is bounded (R3-T02, R3-Q01, R3-Q02: `PdfParser` without recursion, `PdfLimits`: depth 64, 100 000 items per array or
   dictionary, a million values, 64 MB of strings and names per check (by their tokens' length: R3-V01), 16 MB inflated per stream and 64 MB per check, 1024 sections, 500 000 object numbers
   per file in all its sections together — each section merged as it is read, an entry of 12 bytes per distinct
-  number, never a section kept —, 4 million cross-reference entries read per check, 16 document time-stamps, 10 s
-  counted in work units that include the bytes every scan passes over (comments, strings, inflated data); Flate and
+  number, never a section kept —, 4 million cross-reference entries read per check, 4 million references counted
+  (`MaxReferences`), 16 document time-stamps, 40 revisions after the signed version (`MaxRevisions`, review R3-W02), 10 s
+  counted in work units that include the bytes every scan passes over (comments, strings, inflated data) and every
+  comparison of the rules (`PdfValue.Same`, `SameExcept`, `GrowsBy`, the information's keys: R3-W02); and over all
+  of these 128 MB kept per check (`MaxMemoryBytes`, review R3-W04: `PdfBudget` counts each value, string byte,
+  inflated byte, cross-reference entry, offset and counted reference at an estimate of what it keeps, so a check holds
+  at most that much and the server `PdfInspection`'s concurrency × 128 MB); a stream's `/Length` given by
+  reference must name an integer object, never a stream, and the numbers being resolved are tracked (review R3-W01: a
+  length naming its own stream or a cycle recursed until the stack overflowed and the process ended); Flate and
   PNG predictors only; no object lies inside another — an entry pointing into another object's string is refused
   and every object built is kept for the check, `PdfBudget.Objects` (R3-V01); the XMP metadata may be written again only with new dates, tool, producer, instance
   identifiers and history, compared element by element and attribute by attribute at any depth (a changing property
@@ -904,7 +911,14 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `/Filter`, `/DecodeParms`: `PdfMetadata`, R3-Q04, R3-V05; what follows a signed version is read as the revisions a
   viewer reaches from the last `startxref` of the file, wherever it stands — a comment holding `startxref` after the
   signed version, a comment between `startxref` and its offset, a last `%%EOF` before the last `startxref` are
-  refused: `PdfUpdate`, R6-V01): a PDF over a limit answers 400 `signature_unreadable` ("too complex"), one whose cross-reference does not
+  refused: `PdfUpdate`, R6-V01; the file begins with `%PDF-` at its first byte and ends as every viewer reads it —
+  the last `startxref` within the last 1024 bytes (`PdfUpdate.TailLength`: PDFium looks no further and rebuilds the
+  cross-reference otherwise), followed only by its offset, `%%EOF` and white space —, and a first object whose
+  `/Linearized` dictionary's `/L` is the file's whole length is refused (pdf.js would read the cross-reference
+  after it instead of the last one; a stale linearization, `/L` shorter than the file as after any update, is
+  ignored by every viewer and signed as usual): review R3-W03; a changing XMP property is one only where properties
+  stand — an element whose parents are `rdf:RDF` > `rdf:Description`, or an attribute of that description —, so a
+  date or a tool nested in the title is compared with it: R3-V05): a PDF over a limit answers 400 `signature_unreadable` ("too complex"), one whose cross-reference does not
   match its objects 400 `signature_unreadable` too; `PdfInspection` (singleton) runs at most half the processors' checks
   at once and answers 503 `signature_busy` after 10 s in the queue — the signing tool keeps nothing then), takes the certificate and the time from the signature (a verified RFC 3161
   signature time-stamp of a trusted authority first — SHA-2 by .NET, one of the national algorithms in a CAdES or

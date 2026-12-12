@@ -29,6 +29,35 @@ internal sealed class PdfObjectCache
     private byte[]? _file;
 
     /// <summary>
+    /// The file whose first object <see cref="_first"/> is.
+    /// </summary>
+    private byte[]? _firstOf;
+
+    /// <summary>
+    /// The value of the first object of <see cref="_firstOf"/>, or the null object when the file begins with none.
+    /// </summary>
+    private PdfValue _first = PdfValue.Null;
+
+    /// <summary>
+    /// Gets the value of the file's first object (whether viewers take the file as linearized: review R3-W03), read once
+    /// per check however many parts of the check read the file to its end.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <param name="read">Reads it.</param>
+    /// <returns>The value, or the null object when the file begins with no object.</returns>
+    public PdfValue FirstObject(byte[] file, Func<PdfValue> read)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        if (!ReferenceEquals(file, _firstOf))
+        {
+            _first = read();
+            _firstOf = file;
+        }
+
+        return _first;
+    }
+
+    /// <summary>
     /// Finds an object built from the file at an offset by an earlier reading, if it is the object a reading up to
     /// <paramref name="length"/> would build there.
     /// </summary>

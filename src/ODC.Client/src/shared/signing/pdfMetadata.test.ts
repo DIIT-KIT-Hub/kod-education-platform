@@ -66,6 +66,31 @@ describe("changesOnlyDates", () => {
         expect(compare(xmp("Pay 100"), xmp("Pay 100", "<dc:description>900</dc:description>")), "another property").toBe(false);
     });
 
+    it("lets a property change only where properties stand (R3-V05)", () => {
+        // A date or a tool written inside an unchanging property is part of it: its element and its attributes are
+        // compared like the rest of the title.
+        const title = (inside: string, attributes = "") =>
+            `<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF ${namespaces}>` +
+            `<rdf:Description rdf:about=""><dc:title${attributes}><rdf:Alt><rdf:li xml:lang="x-default">Pay 100${inside}</rdf:li></rdf:Alt></dc:title></rdf:Description>` +
+            `</rdf:RDF></x:xmpmeta><?xpacket end="w"?>`;
+        expect(compare(title(""), title(""))).toBe(true);
+        expect(
+            compare(title("<xmp:ModifyDate>1</xmp:ModifyDate>"), title("<xmp:ModifyDate>9</xmp:ModifyDate>")),
+            "a date element in the title",
+        ).toBe(false);
+        expect(
+            compare(title("", ' xmp:CreatorTool="Word"'), title("", ' xmp:CreatorTool="Pay 900"')),
+            "a tool attribute of the title",
+        ).toBe(false);
+        expect(
+            compare(title('<rdf:Description xmp:ModifyDate="1"/>'), title('<rdf:Description xmp:ModifyDate="9"/>')),
+            "a date attribute of a description inside the title",
+        ).toBe(false);
+
+        // At the property position they still change freely.
+        expect(compare(xmp("Pay 100", "", ' xmp:ModifyDate="1"'), xmp("Pay 100", "", ' xmp:ModifyDate="9"'))).toBe(true);
+    });
+
     it("keeps metadata that is no readable XML byte for byte", () => {
         expect(compare("Pay 100", "Pay 100")).toBe(true);
         expect(compare("Pay 100", "Pay 900")).toBe(false);
