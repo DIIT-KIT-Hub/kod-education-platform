@@ -44,7 +44,6 @@ namespace ODC.Platform.Infrastructure.Persistence.Seeding;
 /// <param name="emailOptions">The e-mail settings (the address of the activation page).</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="seeds">What the modules do at the start.</param>
-/// <param name="environment">The environment (outside Development a powerful database account is reported).</param>
 /// <param name="logger">The logger.</param>
 public sealed partial class DatabaseInitializer(
     MasterDbContext db,
@@ -64,7 +63,6 @@ public sealed partial class DatabaseInitializer(
     IOptions<EmailOptions> emailOptions,
     TimeProvider timeProvider,
     IEnumerable<IModuleSeed> seeds,
-    IHostEnvironment environment,
     ILogger<DatabaseInitializer> logger)
 {
     /// <summary>
@@ -322,8 +320,9 @@ public sealed partial class DatabaseInitializer(
 
     /// <summary>
     /// Confirms that the account serving the requests holds no power (the application role: it stops the start, review
-    /// R5-Q05) and, outside Development, warns when the master's owner holds powers only the administration of the
-    /// organizations' databases needs (review M16) or when the requests run as the owner.
+    /// R5-Q05) and warns when the master's owner holds powers only the administration of the organizations' databases
+    /// needs (review M16) or when the requests run as the owner. In every environment alike: a developer's cabinet runs
+    /// with the accounts of production (docs/DEVELOPMENT.md), so a deviation shows there first.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task that completes when checked.</returns>
@@ -333,11 +332,6 @@ public sealed partial class DatabaseInitializer(
         if (master.SeparateRole && await db.Database.SqlQueryRaw<bool>(Powers).SingleAsync(cancellationToken))
         {
             throw new InvalidOperationException($"The master database's application role {master.ApplicationRole} holds SUPERUSER, CREATEDB, CREATEROLE, REPLICATION or BYPASSRLS: a superuser has to remove them.");
-        }
-
-        if (environment.IsDevelopment())
-        {
-            return;
         }
 
         if (master.SharedReason is { } reason)

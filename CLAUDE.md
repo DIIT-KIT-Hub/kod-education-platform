@@ -67,18 +67,21 @@ pnpm api:types              # regenerate src/shared/api/schema.d.ts from a runni
 Publishing ODC.Web runs `pnpm install --frozen-lockfile && pnpm build` and copies `dist` (without source maps) into
 `ClientApp` next to the app (`Spa:Root`); `-p:SkipClientBuild=true` skips the client build.
 
-Secrets live in user-secrets of `src/ODC.Web` (`ConnectionStrings:Database`, `Seed:DemoPassword`, `Email:*`). Never print
-or commit them. There is no admin password anywhere: the first administrator (`Seed:AdminEmail`) is created without a
+Secrets live in user-secrets of `src/ODC.Web` (`ConnectionStrings:Database`, `ConnectionStrings:Administration`,
+`Seed:DemoPassword`, `Email:*`). Never print or commit them. The local accounts are those of production
+(`docs/DEVELOPMENT.md`): the master's owner `odc` without powers, `odc_admin` with `CREATEDB` and `CREATEROLE`, the
+requests as `odc_app`; `postgres` is not used by the app, and the tests (unit, integration, e2e) take the
+administration account, like CI's. There is no admin password anywhere: the first administrator (`Seed:AdminEmail`) is created without a
 password and activates the account by e-mail like everyone else. For your own runs set `Email:PickupDirectory` so
 codes land in `.eml` files instead of real mailboxes (the user's secrets contain a real SMTP server).
 
 A master database (`ConnectionStrings:Database`, e.g. `odc`) and one database per organization on the same server
 (`<master>_org_<code>`, e.g. `odc_org_org`, `odc_org_fund`; see "Databases" below). The migrations of both contexts live in
-the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-10, and the
+the host (`src/ODC.Web/Migrations`, an `InitialCreate` each, of 2026-12-13, and the
 migrations added since); the start migrates
 the master (as its owner; the requests run as its application role `<master>_app`, created by the start) and every
 organization's database. A database created
-before 2026-12-10 cannot be migrated: drop the master and every `<master>_org*` database and the roles
+before 2026-12-13 cannot be migrated: drop the master and every `<master>_org*` database and the roles
 `<master>_app` and `<master>_org_*_owner` / `_app`, and let the start create them again (ask the user first — it is their data). Never run
 `dotnet ef database update`: the design-time connection is the master's.
 
@@ -399,9 +402,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   to the owner or the trail's owner, or keeps those privileges through `PUBLIC` or `pg_write_all_data`); the log
   table in the master gets nothing for it (`PrepareLogTableAsync`). The operator's commands repair the role first
   (they run without the start). `Database:SeparateRole=false` or an owner's connection string without a password (or a
-  database name) keeps the requests on the owner (`MasterDatabase.SharedReason`, a warning outside Development).
+  database name) keeps the requests on the owner (`MasterDatabase.SharedReason`, a warning in every environment).
   Rotating the owner's password means restarting every server: each sets the new derived password at its start. The
-  account serving the requests holding a power stops the start; outside Development a start warns when the master's
+  account serving the requests holding a power stops the start; every start (in every environment: a developer's
+  cabinet runs with the accounts of production, `docs/DEVELOPMENT.md`) warns when the master's
   owner holds `SUPERUSER`, `CREATEDB`, `CREATEROLE`, `REPLICATION` or `BYPASSRLS`
   (`DatabaseInitializer.ReportPowersAsync`); every audit trail (the master's and each organization's) is append-only
   by a trigger (`audit_entries_append_only`, `AuditArchives.AppendOnlySql`: no update or truncation, and a deletion

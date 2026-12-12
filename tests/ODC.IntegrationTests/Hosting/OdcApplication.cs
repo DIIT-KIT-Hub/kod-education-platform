@@ -25,7 +25,8 @@ namespace ODC.IntegrationTests.Hosting;
 /// The whole cabinet in memory (the real <c>Program</c>: migrations, seeding, middleware, endpoints, background services)
 /// on a throwaway PostgreSQL database, with its own JWT signing key, e-mails written to a folder, a movable clock and no
 /// calls to the internet. The server comes from <c>ODC_TEST_DATABASE</c> (a connection string; CI) or from the developer's
-/// user secrets of ODC.Web (<c>ConnectionStrings:Database</c>); only the database name is replaced, so the developer's data
+/// user secrets of ODC.Web (<c>ConnectionStrings:Administration</c>, else <c>ConnectionStrings:Database</c>); only the
+/// database name is replaced, so the developer's data
 /// is never touched. Without either the tests skip. The servers of the certification authorities the signing relay talks
 /// to are a fake (<see cref="CaServers"/>). The collection's host runs in Development; a test may start another one in
 /// Production (<see cref="InProductionAsync"/>) with its own databases and the settings a production start requires.
@@ -87,8 +88,12 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
     private OdcApplication(string environment)
     {
         _environment = environment;
+
+        // The account of ConnectionStrings:Administration when set: it has CREATEDB and CREATEROLE, like CI's account,
+        // while a master's owner set up as in production has neither (docs/DEPLOYMENT.md).
+        var secrets = new ConfigurationBuilder().AddUserSecrets(WebSecretsId).Build();
         var configured = Environment.GetEnvironmentVariable("ODC_TEST_DATABASE")
-            ?? new ConfigurationBuilder().AddUserSecrets(WebSecretsId).Build().GetConnectionString("Database");
+            ?? (secrets.GetConnectionString("Administration") is { Length: > 0 } administration ? administration : secrets.GetConnectionString("Database"));
         if (!string.IsNullOrWhiteSpace(configured))
         {
             _connectionString = new NpgsqlConnectionStringBuilder(configured)

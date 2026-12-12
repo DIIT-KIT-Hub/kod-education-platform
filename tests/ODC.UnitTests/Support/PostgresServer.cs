@@ -19,8 +19,8 @@ namespace ODC.UnitTests.Support;
 /// only when the models changed (the hash of their creation scripts is the comment of the master database, written once
 /// both are complete). A run holds a session advisory lock per slot it uses, so two runs on one server never share a
 /// slot. The server comes from <c>ODC_TEST_DATABASE</c> (a connection string; CI) or from the developer's user secrets
-/// of ODC.Web (<c>ConnectionStrings:Database</c>); only the database names are replaced, so the developer's data is
-/// never touched.
+/// of ODC.Web (<see cref="FromUserSecrets"/>); only the database names are replaced, so the developer's data is never
+/// touched.
 /// </summary>
 public sealed class PostgresServer : IAsyncDisposable
 {
@@ -54,7 +54,28 @@ public sealed class PostgresServer : IAsyncDisposable
     /// </summary>
     public static string? Configured { get; } = Environment.GetEnvironmentVariable("ODC_TEST_DATABASE") is { Length: > 0 } variable
         ? variable
-        : new ConfigurationBuilder().AddUserSecrets(WebSecretsId).Build().GetConnectionString("Database") is { Length: > 0 } secret ? secret : null;
+        : FromUserSecrets(new ConfigurationBuilder().AddUserSecrets(WebSecretsId).Build());
+
+    /// <summary>
+    /// The server of the developer's user secrets of ODC.Web: the account of <c>ConnectionStrings:Administration</c>
+    /// when set — it has <c>CREATEDB</c> and <c>CREATEROLE</c>, like CI's account, while a master's owner set up as in
+    /// production has neither (docs/DEPLOYMENT.md) —, else that of <c>ConnectionStrings:Database</c>.
+    /// </summary>
+    /// <param name="secrets">The user secrets.</param>
+    /// <returns>The connection string, or null when neither is set.</returns>
+    public static string? FromUserSecrets(IConfiguration secrets)
+    {
+        ArgumentNullException.ThrowIfNull(secrets);
+        foreach (var name in (string[])["Administration", "Database"])
+        {
+            if (secrets.GetConnectionString(name) is { Length: > 0 } connectionString)
+            {
+                return connectionString;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// Lends a slot: a free one of this run, else the first slot no run holds (built when missing or outdated).

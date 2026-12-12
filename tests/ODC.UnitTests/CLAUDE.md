@@ -51,7 +51,9 @@ their kind; in the test projects a namespace follows the folders and a folder ho
   of the master database. A run holds a session advisory lock per slot, so two runs on one server never share one. To
   remove them, drop the `odc_tests_*` databases.
 - The server comes from `ODC_TEST_DATABASE` (a connection string, for CI) or the user secrets of ODC.Web
-  (`ConnectionStrings:Database`); only the database names are replaced, so the developer's data is never touched.
+  (`ConnectionStrings:Administration`, the account with `CREATEDB` and `CREATEROLE` like CI's, else
+  `ConnectionStrings:Database`: `PostgresServer.FromUserSecrets`); only the database names are replaced, so the
+  developer's data is never touched.
   Without either the tests are skipped. `synchronous_commit=off` keeps them fast (~2 s per test). Each slot's pool
   holds at most 25 connections and waits up to 60 s for one: classes run one per processor and a test races up to 80
   requests, and the whole run must stay under the server's `max_connections` (100 by default; on Windows the server

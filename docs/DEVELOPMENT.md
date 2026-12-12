@@ -9,17 +9,34 @@
 
 На Linux бібліотека ІІТ (перевірка підписів ДСТУ) шукає свої модулі в теці з `LD_LIBRARY_PATH`, як у CI і в продакшні (`docs/DEPLOYMENT.md`): для запуску й тестів задайте `LD_LIBRARY_PATH=$PWD/src/ODC.Web/bin/<конфігурація>/net11.0/iit` (для тестів — `tests/ODC.UnitTests/bin/<конфігурація>/net11.0/iit` чи `tests/ODC.IntegrationTests/…`). На Windows змінна не потрібна.
 
-1. Налаштуйте секрети (вони не потрапляють у репозиторій):
+1. Створіть облікові записи PostgreSQL **так само, як на проді** ([DEPLOYMENT.md](DEPLOYMENT.md)): локальний кабінет
+   працює з тими самими ролями й правами, тож перевірене тут — це те, що працюватиме там. Суперкористувачем
+   (`psql -U postgres`), паролі — довгі випадкові:
+
+   ```sql
+   CREATE ROLE odc LOGIN PASSWORD '…';                          -- власник майстер-бази, без жодних повноважень
+   CREATE ROLE odc_admin LOGIN CREATEDB CREATEROLE PASSWORD '…'; -- адміністрування: бази й ролі організацій, роль odc_app
+   CREATE DATABASE odc OWNER odc;
+   ```
+
+   Роль запитів `odc_app` (її пароль виводиться з пароля власника) і бази організацій `odc_org_*` з ролями
+   `_owner`/`_app` створює сам запуск. Обліковий запис `postgres` застосунок не використовує; тести (модульні,
+   інтеграційні, e2e) беруть `ConnectionStrings:Administration`, як CI — свій обліковий запис із `CREATEDB` і
+   `CREATEROLE`, і створюють лише власні бази (`odc_tests_*`, `odc_it_*`, `odc_e2e*`). Запуск у будь-якому
+   середовищі попереджає в лозі, якщо власник має повноваження або запити йдуть від власника.
+
+2. Налаштуйте секрети (вони не потрапляють у репозиторій):
 
    ```bash
    cd src/ODC.Web
-   dotnet user-secrets set "ConnectionStrings:Database" "Host=localhost;Port=5432;Database=odc;Username=postgres;Password=..."
+   dotnet user-secrets set "ConnectionStrings:Database" "Host=localhost;Port=5432;Database=odc;Username=odc;Password=..."
+   dotnet user-secrets set "ConnectionStrings:Administration" "Host=localhost;Port=5432;Database=postgres;Username=odc_admin;Password=..."
    dotnet user-secrets set "Seed:AdminEmail" "<справжня пошта першого адміністратора>"
    dotnet user-secrets set "Email:Host" "smtp.example.com"   # та Email:UserName, Email:Password, Email:FromAddress
    dotnet user-secrets set "Seed:DemoPassword" "<пароль демо-акаунтів, лише для розробки>"
    ```
 
-2. Запустіть застосунок. Міграції та сидінг виконуються автоматично:
+3. Запустіть застосунок. Міграції та сидінг виконуються автоматично:
 
    ```bash
    dotnet run --project src/ODC.Web --launch-profile https
@@ -31,11 +48,11 @@
 
    Відкрийте <https://localhost:7180> і натисніть **«Активувати обліковий запис»**: вкажіть `Seed:AdminEmail` (типово `admin@odc.local`), введіть код із листа, задайте пароль, прив'яжіть автентифікатор і додайте фото. Без SMTP у розробці задайте `Email:PickupDirectory` (наприклад, `App_Data/mail`) — листи з кодами записуватимуться туди файлами `.eml`.
 
-3. У Development (`Seed:DemoData=true`) створюється демонстраційна структура: організація з дирекцією, канцелярією, відділом кадрів, фінансовим та ІТ-департаментами (з відділами й сектором), юридичним відділом, відділом комунікацій і Львівською філією, а також друга організація — благодійний фонд із правлінням і відділом проєктів. Ще створюються 14 демо-акаунтів у різних ролях (`director@odc.local`, `deputy@odc.local`, `head.it@odc.local`, `head.dev@odc.local`, `engineer@odc.local`, `clerk@odc.local`, `hr@odc.local`, `press@odc.local`, `lviv@odc.local`, `external@odc.local`, `fund@odc.local`, `hr.fund@odc.local`, `projects.fund@odc.local` тощо) і новини — загальна, двох організацій. Фахівці з персоналу `hr@odc.local` (перша організація) і `hr.fund@odc.local` (фонд) бачать і змінюють лише облікові записи своєї організації.
+4. У Development (`Seed:DemoData=true`) створюється демонстраційна структура: організація з дирекцією, канцелярією, відділом кадрів, фінансовим та ІТ-департаментами (з відділами й сектором), юридичним відділом, відділом комунікацій і Львівською філією, а також друга організація — благодійний фонд із правлінням і відділом проєктів. Ще створюються 14 демо-акаунтів у різних ролях (`director@odc.local`, `deputy@odc.local`, `head.it@odc.local`, `head.dev@odc.local`, `engineer@odc.local`, `clerk@odc.local`, `hr@odc.local`, `press@odc.local`, `lviv@odc.local`, `external@odc.local`, `fund@odc.local`, `hr.fund@odc.local`, `projects.fund@odc.local` тощо) і новини — загальна, двох організацій. Фахівці з персоналу `hr@odc.local` (перша організація) і `hr.fund@odc.local` (фонд) бачать і змінюють лише облікові записи своєї організації.
 
 Інші команди клієнта: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm format`, `pnpm i18n:extract` (оновити каталоги перекладів), `pnpm api:types` (перегенерувати типи API із запущеного сервера).
 
-Міграції (інструмент встановлено локально в репозиторії; окремий набір для майстер-бази і для баз організацій, базу оновлює сам застосунок — `dotnet ef database update` не потрібен). Історію зведено в одну `InitialCreate` для кожного набору (10 грудня 2026; нові міграції додаються після неї): базу, створену раніше, не мігрувати — видаліть майстер-базу, бази `<майстер>_org_*` і їхні ролі, і запуск створить нові (або перенесіть за `docs/DEPLOYMENT.md`, «Бази, створені до зведення»). Нову міграцію допишіть у `tests/ODC.UnitTests/Architecture/MigrationList.txt` (`ODC_UPDATE_MIGRATION_LIST=1`, `MigrationListTests`); випущену не видаляйте й не перейменовуйте — CI перевіряє, що список базової гілки лишається початком нового, а навмисне зведення пропускає лише із записом у [migration-squashes.md](migration-squashes.md).
+Міграції (інструмент встановлено локально в репозиторії; окремий набір для майстер-бази і для баз організацій, базу оновлює сам застосунок — `dotnet ef database update` не потрібен). Історію зведено в одну `InitialCreate` для кожного набору (13 грудня 2026; нові міграції додаються після неї): базу, створену раніше, не мігрувати — видаліть майстер-базу, бази `<майстер>_org_*` і їхні ролі, і запуск створить нові (або перенесіть за `docs/DEPLOYMENT.md`, «Бази, створені до зведення»). Нову міграцію допишіть у `tests/ODC.UnitTests/Architecture/MigrationList.txt` (`ODC_UPDATE_MIGRATION_LIST=1`, `MigrationListTests`); випущену не видаляйте й не перейменовуйте — CI перевіряє, що список базової гілки лишається початком нового, а навмисне зведення пропускає лише із записом у [migration-squashes.md](migration-squashes.md).
 
 ```bash
 dotnet tool restore

@@ -9,10 +9,11 @@ namespace ODC.Web.Migrations.Master;
 /// <summary>
 /// The master database: accounts and their sign-in state, the registry of organizations with memberships and
 /// participations, the shared catalogs, images, requests to the support, the e-mail queue, the outbox, the operator's
-/// approvals of the trust list and the platform's audit trail, append-only by a trigger
-/// (<c>audit_entries_append_only</c>).
+/// approvals of the trust list and the platform's audit trail, append-only by a trigger (<c>audit_entries_append_only</c>):
+/// a deletion only by a member of the table owner's role and only of the rows an archiving entry of the same transaction
+/// covers. The application role (<c>&lt;master&gt;_app</c>) gets its privileges at every start, not here.
 /// </summary>
-public partial class _20261210140149_InitialCreate : Migration
+public partial class _20261212224334_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -266,6 +267,7 @@ public partial class _20261210140149_InitialCreate : Migration
                 activation_failures = table.Column<int>(type: "integer", nullable: false),
                 activation_paused_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 long_activation_codes = table.Column<bool>(type: "boolean", nullable: false),
+                lockout_notice_sent_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 tax_number = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: true),
                 tax_number_confirmed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
@@ -342,6 +344,7 @@ public partial class _20261210140149_InitialCreate : Migration
             {
                 id = table.Column<Guid>(type: "uuid", nullable: false),
                 email_hash = table.Column<string>(type: "character(64)", fixedLength: true, maxLength: 64, nullable: false),
+                source = table.Column<string>(type: "character(64)", fixedLength: true, maxLength: 64, nullable: true),
                 user_id = table.Column<Guid>(type: "uuid", nullable: true),
                 protected_code = table.Column<byte[]>(type: "bytea", maxLength: 512, nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
@@ -349,6 +352,7 @@ public partial class _20261210140149_InitialCreate : Migration
                 for_other_browser = table.Column<bool>(type: "boolean", nullable: false),
                 failed_attempts = table.Column<int>(type: "integer", nullable: false),
                 verified_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                code_ended_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 verified_browser = table.Column<string>(type: "character(64)", fixedLength: true, maxLength: 64, nullable: true),
                 xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false)
             },
@@ -836,15 +840,18 @@ public partial class _20261210140149_InitialCreate : Migration
             table: "users",
             column: "tax_number");
 
-        // The audit trail is only added to: no update, no truncation, and a deletion only of the rows older than an
-        // archiving entry the same transaction wrote (the operator's audit-archive). The SQL is written out as it was when
-        // this migration was made (review R4-Q07): a migration never reads the application's code, whose constant
-        // (AuditArchives.AppendOnlySql) later migrations change.
+        // The audit trail is only added to: no update, no truncation, and a deletion only by a member of the table owner's
+        // role of the rows older than an archiving entry the same transaction wrote (the operator's audit-archive). The SQL
+        // is written out as it is when this migration is made (review R4-Q07): a migration never reads the application's
+        // code, whose constant (AuditArchives.AppendOnlySql) a later migration may change.
         migrationBuilder.Sql(
             """
             CREATE OR REPLACE FUNCTION audit_entries_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN
-                IF TG_OP = 'DELETE' AND EXISTS (
+                IF TG_OP = 'DELETE'
+                   -- Only the owner's role deletes: an archiving entry any writer of the trail may insert is no proof.
+                   AND pg_has_role(current_user, (SELECT relowner FROM pg_class WHERE oid = TG_RELID), 'MEMBER')
+                   AND EXISTS (
                     SELECT 1 FROM audit_entries archived
                     WHERE archived.action = 'audit.archived'
                       AND archived.xmin = pg_current_xact_id()::xid

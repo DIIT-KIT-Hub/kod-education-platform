@@ -12,8 +12,8 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 namespace ODC.Web.Migrations.Master;
 
 [DbContext(typeof(MasterDbContext))]
-[Migration("20261211123809_AuditTrailOwnerOnlyArchive")]
-partial class _20261211123809_AuditTrailOwnerOnlyArchive
+[Migration("20261212224334_InitialCreate")]
+partial class _20261212224334_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -400,6 +400,10 @@ partial class _20261211123809_AuditTrailOwnerOnlyArchive
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<DateTimeOffset?>("CodeEndedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("code_ended_at");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
@@ -428,6 +432,12 @@ partial class _20261211123809_AuditTrailOwnerOnlyArchive
                     .HasMaxLength(512)
                     .HasColumnType("bytea")
                     .HasColumnName("protected_code");
+
+                b.Property<string>("Source")
+                    .HasMaxLength(64)
+                    .HasColumnType("character(64)")
+                    .HasColumnName("source")
+                    .IsFixedLength();
 
                 b.Property<Guid?>("UserId")
                     .HasColumnType("uuid")
@@ -1264,6 +1274,10 @@ partial class _20261211123809_AuditTrailOwnerOnlyArchive
                 b.Property<DateTimeOffset?>("LockoutEnd")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("lockout_end");
+
+                b.Property<DateTimeOffset?>("LockoutNoticeSentAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("lockout_notice_sent_at");
 
                 b.Property<bool>("LongActivationCodes")
                     .HasColumnType("boolean")

@@ -1,5 +1,6 @@
 // Starts ODC.Web for the end-to-end tests (`pnpm e2e:server`), isolated from the developer's own instance: a database of
-// its own (the user-secrets connection with `_e2e` after the database name, or `ConnectionStrings__Database` when set),
+// its own (the master's database of the user secrets with `_e2e` after its name, reached as the secrets' administration
+// account when they have one, else as the master's; or `ConnectionStrings__Database` when set),
 // its own JWT signing key, files, logs and e-mail pickup folder under `e2e/.state`, the demo data with a demo password
 // of its own (`E2E_PASSWORD`, else one generated once into `e2e/.state/password.txt`) and https://localhost:7181
 // (`E2E_PORT`). The connection string is never printed. Build the client first (`pnpm build`): the server serves `dist`.
@@ -15,7 +16,7 @@ import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { databaseOf, parseConnection, withDatabaseSuffix } from "./connection-string.mjs";
+import { databaseOf, parseConnection, testConnection } from "./connection-string.mjs";
 
 const client = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repository = resolve(client, "../..");
@@ -25,7 +26,8 @@ const port = process.env.E2E_PORT ?? "7181";
 const configuration = process.env.E2E_CONFIGURATION ?? "Lead";
 
 /**
- * Reads the master database connection of the developer's user secrets and points it at the database of the tests.
+ * Reads the connection of the developer's user secrets (the administration account when set) and points it at the
+ * master database of the tests.
  * A connection given in `ConnectionStrings__Database` must name a database of the tests (`…_e2e`): the server seeds
  * demo accounts with a known password there, which must never land in a real cabinet.
  * @returns The connection string of the tests' database.
@@ -41,17 +43,19 @@ function testDatabase() {
 
     const output = execFileSync("dotnet", ["user-secrets", "list", "--json", "--project", web], { encoding: "utf8" });
     const json = output.slice(output.indexOf("{"), output.lastIndexOf("}") + 1);
-    const connection = JSON.parse(json)["ConnectionStrings:Database"];
-    if (!connection) {
+    const secrets = JSON.parse(json);
+    if (!secrets["ConnectionStrings:Database"]) {
         throw new Error("No ConnectionStrings:Database in the user secrets of ODC.Web; set ConnectionStrings__Database.");
     }
 
-    const renamed = withDatabaseSuffix(connection, "_e2e");
-    if (!renamed) {
+    // The administration account when the secrets have one (a master's owner set up as in production may create
+    // neither the databases nor the roles of the tests).
+    const connection = testConnection(secrets, "_e2e");
+    if (!connection) {
         throw new Error("The connection string of the user secrets names no database.");
     }
 
-    return renamed;
+    return connection;
 }
 
 /**

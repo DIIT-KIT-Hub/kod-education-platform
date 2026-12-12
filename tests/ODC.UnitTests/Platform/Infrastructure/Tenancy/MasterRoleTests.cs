@@ -41,7 +41,10 @@ public sealed class MasterRoleTests
         var database = $"odc_t_m_{suffix}";
         var app = MasterDatabase.ApplicationRoleOf(database);
         var secrets = new OrganizationSecrets(new EphemeralDataProtectionProvider());
-        await using var setup = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(PostgresServer.Configured!) { Database = "postgres", Pooling = false, Timeout = 60 }.ConnectionString);
+
+        // Commands get five minutes: on a run that builds the test databases first, the server creates them one after
+        // another while this test creates and drops a database of its own (the default 30 s cut it off, the cleanup too).
+        await using var setup = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(PostgresServer.Configured!) { Database = "postgres", Pooling = false, Timeout = 60, CommandTimeout = 300 }.ConnectionString);
         await setup.OpenAsync(cancellationToken);
 
         // The owner and the administration account apart, as in production with ConnectionStrings:Administration: the
@@ -49,7 +52,7 @@ public sealed class MasterRoleTests
         // that created the role could never have it as a member of its own role (a membership cycle is refused).
         await ExecuteAsync(setup, $"CREATE ROLE \"{account}\" LOGIN NOSUPERUSER CREATEDB CREATEROLE PASSWORD '{OwnerPassword}'", cancellationToken);
         await ExecuteAsync(setup, $"CREATE ROLE \"{administrator}\" LOGIN NOSUPERUSER CREATEDB CREATEROLE PASSWORD '{AdministratorPassword}'", cancellationToken);
-        var administration = new NpgsqlConnectionStringBuilder(PostgresServer.Configured!) { Database = "postgres", Username = administrator, Password = AdministratorPassword, Pooling = false, Timeout = 60 }.ConnectionString;
+        var administration = new NpgsqlConnectionStringBuilder(PostgresServer.Configured!) { Database = "postgres", Username = administrator, Password = AdministratorPassword, Pooling = false, Timeout = 60, CommandTimeout = 300 }.ConnectionString;
         await using var asAdministrator = new NpgsqlConnection(administration);
         await asAdministrator.OpenAsync(cancellationToken);
         var master = Master(account, OwnerPassword, database);
@@ -134,7 +137,7 @@ public sealed class MasterRoleTests
         {
             // Each by the account that made it (the configured one need not be a superuser: CI's has CREATEROLE only).
             NpgsqlConnection.ClearAllPools();
-            await using (var asOwner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(ownerConnectionString) { Database = "postgres", Pooling = false }.ConnectionString))
+            await using (var asOwner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(ownerConnectionString) { Database = "postgres", Pooling = false, CommandTimeout = 300 }.ConnectionString))
             {
                 await asOwner.OpenAsync(CancellationToken.None);
                 await ExecuteAsync(asOwner, $"DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)", CancellationToken.None);
@@ -155,7 +158,7 @@ public sealed class MasterRoleTests
     /// <param name="database">The master database.</param>
     /// <returns>The accounts.</returns>
     private static MasterDatabase Master(string account, string password, string database)
-        => new(new NpgsqlConnectionStringBuilder(PostgresServer.Configured!) { Database = database, Username = account, Password = password, Timeout = 60 }.ConnectionString, new DatabaseOptions { MaxPoolSize = 5 });
+        => new(new NpgsqlConnectionStringBuilder(PostgresServer.Configured!) { Database = database, Username = account, Password = password, Timeout = 60, CommandTimeout = 300 }.ConnectionString, new DatabaseOptions { MaxPoolSize = 5 });
 
     /// <summary>
     /// What every start does after the master's migration: the role, then its privileges.

@@ -7,10 +7,11 @@ namespace ODC.Web.Migrations.Organization;
 
 /// <summary>
 /// An organization's database: its structure and members, documents with their signatures, news, chats, notifications,
-/// the outbox and its audit trail, append-only by a trigger also for the database's owner
-/// (<c>audit_entries_append_only</c>), except for the rows an archiving entry of the same transaction covers.
+/// the outbox and its audit trail, append-only by a trigger (<c>audit_entries_append_only</c>): a deletion only by a
+/// member of the table owner's role (<c>&lt;database&gt;_owner</c>) and only of the rows an archiving entry of the same
+/// transaction covers.
 /// </summary>
-public partial class _20261210140211_InitialCreate : Migration
+public partial class _20261212224338_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -1100,15 +1101,18 @@ public partial class _20261210140211_InitialCreate : Migration
             columns: new[] { "user_id", "organization_unit_id", "role_id" },
             unique: true);
 
-        // The audit trail is only added to: no update, no truncation, and a deletion only of the rows older than an
-        // archiving entry the same transaction wrote (the operator's audit-archive). The SQL is written out as it was when
-        // this migration was made (review R4-Q07): a migration never reads the application's code, whose constant
-        // (AuditArchives.AppendOnlySql) later migrations change.
+        // The audit trail is only added to: no update, no truncation, and a deletion only by a member of the table owner's
+        // role of the rows older than an archiving entry the same transaction wrote (the operator's audit-archive). The SQL
+        // is written out as it is when this migration is made (review R4-Q07): a migration never reads the application's
+        // code, whose constant (AuditArchives.AppendOnlySql) a later migration may change.
         migrationBuilder.Sql(
             """
             CREATE OR REPLACE FUNCTION audit_entries_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN
-                IF TG_OP = 'DELETE' AND EXISTS (
+                IF TG_OP = 'DELETE'
+                   -- Only the owner's role deletes: an archiving entry any writer of the trail may insert is no proof.
+                   AND pg_has_role(current_user, (SELECT relowner FROM pg_class WHERE oid = TG_RELID), 'MEMBER')
+                   AND EXISTS (
                     SELECT 1 FROM audit_entries archived
                     WHERE archived.action = 'audit.archived'
                       AND archived.xmin = pg_current_xact_id()::xid

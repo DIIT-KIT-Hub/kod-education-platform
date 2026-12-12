@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { databaseOf, parseConnection, withDatabaseSuffix } from "./connection-string.mjs";
+import { databaseOf, parseConnection, testConnection, withDatabaseSuffix } from "./connection-string.mjs";
 
 describe("connection strings of the scripts", () => {
     it("reads the database of the string CI passes (the key has an s in it)", () => {
@@ -26,5 +26,24 @@ describe("connection strings of the scripts", () => {
         expect(withDatabaseSuffix("Host=h;Database=odc;Password=odc", "_e2e")).toBe("Host=h;Database=odc_e2e;Password=odc");
         expect(withDatabaseSuffix("Host=h; db = odc ;Password=x", "_e2e")).toBe("Host=h; db =odc_e2e;Password=x");
         expect(withDatabaseSuffix("Host=h;Password=x", "_e2e")).toBeUndefined();
+    });
+
+    it("takes the administration account to the master's database of the tests when the secrets have one", () => {
+        const secrets = {
+            "ConnectionStrings:Database": "Host=h;Port=5432;Database=odc;Username=odc;Password=owner",
+            "ConnectionStrings:Administration": "Host=h;Port=5432;Database=postgres;Username=odc_admin;Password=a=b",
+        };
+        const connection = testConnection(secrets, "_e2e");
+        expect(databaseOf(connection)).toBe("odc_e2e");
+        expect(parseConnection(connection).username).toBe("odc_admin");
+        expect(parseConnection(connection).password).toBe("a=b");
+    });
+
+    it("keeps the master's account without an administration account and needs a database", () => {
+        const connection = testConnection({ "ConnectionStrings:Database": "Host=h;DB=odc;Username=me" }, "_e2e");
+        expect(databaseOf(connection)).toBe("odc_e2e");
+        expect(parseConnection(connection).username).toBe("me");
+        expect(testConnection({ "ConnectionStrings:Database": "Host=h;Username=me" }, "_e2e")).toBeUndefined();
+        expect(testConnection({}, "_e2e")).toBeUndefined();
     });
 });
