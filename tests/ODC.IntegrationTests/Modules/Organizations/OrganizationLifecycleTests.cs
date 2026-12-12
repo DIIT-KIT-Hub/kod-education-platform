@@ -81,9 +81,17 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         await using var rewrite = new NpgsqlCommand("UPDATE audit_entries SET details = 'x'", own);
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => rewrite.ExecuteNonQueryAsync(TestContext.Current.CancellationToken))).SqlState);
 
-        // The platform's trail is append-only for the master's account too (a trigger: that account owns the table).
+        // The host serves the master as its application role (<master>_app, review R5-Q05), not as the owner of the tables.
         await using var scope = app.Services.CreateAsyncScope();
         var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var masterAccounts = app.Services.GetRequiredService<MasterDatabase>();
+        Assert.True(masterAccounts.SeparateRole);
+        Assert.Equal(
+            MasterDatabase.ApplicationRoleOf(master.Database.GetDbConnection().Database),
+            await master.Database.SqlQueryRaw<string>("SELECT current_user::text AS \"Value\"").SingleAsync(TestContext.Current.CancellationToken));
+        Assert.False(await ScalarAsync<bool>(own, "SELECT has_database_privilege(@a, current_database(), 'CONNECT')", masterAccounts.ApplicationRole));
+
+        // The platform's trail is append-only for it: the privileges are revoked, and the trigger refuses even the owner.
         master.AuditEntries.Add(new AuditEntry(DateTimeOffset.UtcNow, AuditActions.SignIn, null, "Тест", null, null, "Незмінний запис", null));
         await master.SaveChangesAsync(TestContext.Current.CancellationToken);
         foreach (var statement in (string[])["UPDATE audit_entries SET details = 'x'", "DELETE FROM audit_entries", "TRUNCATE audit_entries"])

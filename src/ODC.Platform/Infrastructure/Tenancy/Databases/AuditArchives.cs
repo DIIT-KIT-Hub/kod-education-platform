@@ -21,8 +21,8 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// the SHA-256 of its content is written and the exported rows are deleted. The trigger <c>audit_entries_append_only</c>
 /// (<see cref="AppendOnlySql"/>, in the master and every organization's database) lets a deletion through only for rows
 /// older than the moment of an archiving entry of the same transaction: the trail stays append-only for everyone else,
-/// and every removal leaves its own entry behind. An organization's trail is archived as its database's owner (the
-/// application role may only read and add). Before a deleted organization's database is dropped, its whole trail is kept
+/// and every removal leaves its own entry behind. A trail is archived as its database's owner (an organization's
+/// <c>_owner</c>, the master's own account; the application roles may only read and add: review R5-Q05). Before a deleted organization's database is dropped, its whole trail is kept
 /// the same way with the platform's key (<see cref="KeepTrailOfAsync"/>, review I8.4): the platform keeps it after the
 /// organization's key is gone, and the operator reads it with <c>audit-archive show platform FILE</c>. The operator's
 /// earlier archives of that organization are encrypted again with the platform's key at the same time
@@ -31,6 +31,8 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// goes in batches of <see cref="DeleteBatchSize"/>, each statement with the long limit (review R4-Q02).
 /// </summary>
 /// <param name="databases">Where the organizations' databases are.</param>
+/// <param name="master">The master database's accounts: the platform's trail is archived as its owner (the application
+/// role may only read and add, review R5-Q05).</param>
 /// <param name="keys">The keys of the files.</param>
 /// <param name="scopes">Creates the scope of the master database.</param>
 /// <param name="options">The settings (the backup folder).</param>
@@ -38,6 +40,7 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// <param name="time">The clock.</param>
 public sealed class AuditArchives(
     OrganizationDatabases databases,
+    MasterDatabase master,
     FileKeys keys,
     IServiceScopeFactory scopes,
     IOptions<OrganizationOptions> options,
@@ -148,10 +151,7 @@ public sealed class AuditArchives(
     /// <returns>The lock: disposing it lets it go.</returns>
     public async Task<IAsyncDisposable> LockTrailAsync(Guid? organization, CancellationToken cancellationToken)
     {
-        await using var scope = scopes.CreateAsyncScope();
-        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>().Database.GetConnectionString()
-            ?? throw new InvalidOperationException("The master database has no connection string.");
-        return (await MasterLocks.TakeAsync(master, MasterLocks.ArchivesOf(organization), wait: true, cancellationToken))!;
+        return (await MasterLocks.TakeAsync(master.OwnerConnectionString, MasterLocks.ArchivesOf(organization), wait: true, cancellationToken))!;
     }
 
     /// <summary>
@@ -736,9 +736,7 @@ public sealed class AuditArchives(
             return (databases.OwnerConnectionStringOf(organization), keys.Of(organization));
         }
 
-        await using var scope = scopes.CreateAsyncScope();
-        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>().Database.GetConnectionString()
-            ?? throw new InvalidOperationException("The master database has no connection string.");
-        return (master, await keys.GetPlatformKeyAsync(cancellationToken));
+        // As the owner of the master: only a member of the role owning audit_entries deletes archived entries (the trigger).
+        return (master.OwnerConnectionString, await keys.GetPlatformKeyAsync(cancellationToken));
     }
 }

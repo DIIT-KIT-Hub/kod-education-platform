@@ -77,8 +77,9 @@ internal static partial class LoggingExtensions
     {
         /// <summary>
         /// Creates the log table, when the sink has not yet, with an index on the time (review L30): the sink deletes the
-        /// rows past their retention by time and would read the whole table otherwise. A failure is logged and the start
-        /// goes on.
+        /// rows past their retention by time and would read the whole table otherwise. In the master database the
+        /// application role gets nothing of it (the owner's default privileges would give it the rows; review R5-Q05): the
+        /// log is written and pruned as the owner. A failure is logged and the start goes on.
         /// </summary>
         /// <returns>A task that completes when done.</returns>
         public async Task PrepareLogTableAsync()
@@ -89,6 +90,13 @@ internal static partial class LoggingExtensions
                 return;
             }
 
+            var master = app.Services.GetRequiredService<MasterDatabase>();
+            var logs = app.Configuration.GetConnectionString("Logs");
+            var inMaster = string.IsNullOrWhiteSpace(logs)
+                || (DatabaseOptions.LogsOnTheMasterServer(master.OwnerConnectionString, logs) && new NpgsqlConnectionStringBuilder(logs).Database == master.DatabaseName);
+            var revoke = master.SeparateRole && inMaster
+                ? $"REVOKE ALL ON TABLE \"{table}\" FROM \"{master.ApplicationRole.Replace("\"", "\"\"", StringComparison.Ordinal)}\";"
+                : string.Empty;
             try
             {
                 await using var connection = new NpgsqlConnection(connectionString);
@@ -97,6 +105,7 @@ internal static partial class LoggingExtensions
                     $"""
                     CREATE TABLE IF NOT EXISTS "{table}" (timestamp timestamptz, level varchar(50), message text, message_template text, exception text, properties jsonb);
                     CREATE INDEX IF NOT EXISTS "ix_{table}_timestamp" ON "{table}" (timestamp);
+                    {revoke}
                     """,
                     connection);
                 await command.ExecuteNonQueryAsync(app.Lifetime.ApplicationStopping);
@@ -138,9 +147,11 @@ internal static partial class LoggingExtensions
     private static partial void LogIndexFailed(Microsoft.Extensions.Logging.ILogger logger, string table, Exception exception);
 
     /// <summary>
-    /// The database of the log: <c>ConnectionStrings:Logs</c> with a small pool of its own
-    /// (<c>Database:LogsMaxPoolSize</c>), else the master's with the master's pool — the same text, so the log shares the
-    /// master's pool instead of Npgsql's default of 100 more connections (review R5-Q02).
+    /// The database of the log, always with a small pool of its own (<c>Database:LogsMaxPoolSize</c>, instead of Npgsql's
+    /// default of 100 connections; review R5-Q02): <c>ConnectionStrings:Logs</c>, else the master's owner account
+    /// (<c>ConnectionStrings:Database</c>), which creates the log table and deletes its old rows — the master's
+    /// application role has no DDL there (review R5-Q05), and the start counts this pool whenever the log is on the
+    /// master's server (<c>DatabaseOptions.ConnectionsOfOneServer</c>).
     /// </summary>
     /// <param name="configuration">The configuration.</param>
     /// <returns>The connection string, or null.</returns>
@@ -152,7 +163,7 @@ internal static partial class LoggingExtensions
             return DatabaseOptions.Pooled(logs, pools.LogsMaxPoolSize);
         }
 
-        return configuration.GetConnectionString("Database") is { Length: > 0 } master ? DatabaseOptions.Pooled(master, pools.MaxPoolSize) : null;
+        return configuration.GetConnectionString("Database") is { Length: > 0 } master ? DatabaseOptions.Pooled(master, pools.LogsMaxPoolSize) : null;
     }
 
     /// <summary>

@@ -27,7 +27,9 @@ namespace ODC.Platform.Infrastructure.Persistence.Seeding;
 /// (the charity fund), the structures and staff; the modules seed theirs (<see cref="IModuleSeed"/>). Brings the organizations' copies of the members' accounts
 /// (<see cref="Member"/>) up to date on every start.
 /// </summary>
-/// <param name="db">The master database.</param>
+/// <param name="db">The master database (the application's connection).</param>
+/// <param name="master">The master database's accounts (its owner migrates it).</param>
+/// <param name="admin">Creates the master's application role and sets its privileges.</param>
 /// <param name="scopeFactory">Creates the scopes of the organizations prepared in parallel.</param>
 /// <param name="provisioning">Creates organizations.</param>
 /// <param name="registry">The registry of organizations.</param>
@@ -46,6 +48,8 @@ namespace ODC.Platform.Infrastructure.Persistence.Seeding;
 /// <param name="logger">The logger.</param>
 public sealed partial class DatabaseInitializer(
     MasterDbContext db,
+    MasterDatabase master,
+    OrganizationDatabaseAdmin admin,
     IServiceScopeFactory scopeFactory,
     OrganizationProvisioning provisioning,
     OrganizationRegistry registry,
@@ -148,10 +152,15 @@ public sealed partial class DatabaseInitializer(
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
 
-        db.Database.SetCommandTimeout(TimeSpan.FromSeconds(organizationOptions.Value.MigrationTimeoutSeconds));
-        await KnownMigrations.EnsureAsync(db.Database, db.Database.GetDbConnection().Database, cancellationToken);
-        await db.Database.MigrateAsync(cancellationToken);
-        db.Database.SetCommandTimeout(null);
+        // The master is migrated by its owner, then its application role gets its password and privileges, and only then
+        // does anything open the application's connection (review R5-Q05).
+        await using (var owner = master.OwnerContext(TimeSpan.FromSeconds(organizationOptions.Value.MigrationTimeoutSeconds)))
+        {
+            await KnownMigrations.EnsureAsync(owner.Database, owner.Database.GetDbConnection().Database, cancellationToken);
+            await owner.Database.MigrateAsync(cancellationToken);
+        }
+
+        await PrepareMasterRoleAsync(cancellationToken);
         await ReportPowersAsync(cancellationToken);
         await ReportConnectionBudgetAsync(cancellationToken);
         ReportBackupRoot();
@@ -185,11 +194,34 @@ public sealed partial class DatabaseInitializer(
     }
 
     /// <summary>
-    /// Logs that the application's own database account holds powers it does not need to serve requests.
+    /// Creates or repairs the master database's application role and sets its privileges as the owner (review R5-Q05):
+    /// every start after the master's migration, and the operator's commands before they use the master (they run without
+    /// the start: a rotated owner's password or a master the service never started on still lets them connect). Nothing
+    /// happens when the master has no role of its own (<see cref="MasterDatabase.SharedReason"/>).
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task PrepareMasterRoleAsync(CancellationToken cancellationToken)
+    {
+        await admin.EnsureMasterRoleAsync(master, databaseOptions.Value.ApplicationConnectionLimit(organizationOptions.Value.Servers), cancellationToken);
+        await admin.GrantMasterAsync(master, cancellationToken);
+    }
+
+    /// <summary>
+    /// Logs that the owner's account of the master database holds powers it does not need.
     /// </summary>
     /// <param name="logger">The logger.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The application's database account (ConnectionStrings:Database) holds SUPERUSER, CREATEDB, CREATEROLE or BYPASSRLS: a stolen password or an injected query could create, drop or take over databases and roles and rewrite the platform's audit trail. Give CREATEDB and CREATEROLE to the account of ConnectionStrings:Administration and take every one of them from the application's account (docs/DEPLOYMENT.md)")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The master database's owner account (ConnectionStrings:Database) holds SUPERUSER, CREATEDB, CREATEROLE, REPLICATION or BYPASSRLS: a stolen password could create, drop or take over databases and roles and rewrite the platform's audit trail. Give CREATEDB and CREATEROLE to the account of ConnectionStrings:Administration and take every one of them from the owner's account (docs/DEPLOYMENT.md)")]
     private static partial void LogPowerfulAccount(ILogger logger);
+
+    /// <summary>
+    /// Logs that the requests run as the master's owner (no application role of its own): the platform's audit trail is
+    /// then only as safe as the owner's account.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="reason">Why.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The master database has no application role of its own ({Reason}): the requests run as its owner, which may delete the platform's audit trail past its trigger. Give ConnectionStrings:Database a password and leave Database:SeparateRole on (docs/DEPLOYMENT.md)")]
+    private static partial void LogSharedRole(ILogger logger, string reason);
 
     /// <summary>
     /// Logs that the pools of every server may need more connections than the PostgreSQL server admits.
@@ -289,22 +321,32 @@ public sealed partial class DatabaseInitializer(
     private static partial void LogDemoCreated(ILogger logger, int count);
 
     /// <summary>
-    /// Outside Development, warns when the master's account holds powers only the administration of the organizations'
-    /// databases needs (review M16): it serves every request, so it should hold no more than its own database.
+    /// Confirms that the account serving the requests holds no power (the application role: it stops the start, review
+    /// R5-Q05) and, outside Development, warns when the master's owner holds powers only the administration of the
+    /// organizations' databases needs (review M16) or when the requests run as the owner.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task that completes when checked.</returns>
     private async Task ReportPowersAsync(CancellationToken cancellationToken)
     {
+        const string Powers = "SELECT rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls AS \"Value\" FROM pg_roles WHERE rolname = current_user";
+        if (master.SeparateRole && await db.Database.SqlQueryRaw<bool>(Powers).SingleAsync(cancellationToken))
+        {
+            throw new InvalidOperationException($"The master database's application role {master.ApplicationRole} holds SUPERUSER, CREATEDB, CREATEROLE, REPLICATION or BYPASSRLS: a superuser has to remove them.");
+        }
+
         if (environment.IsDevelopment())
         {
             return;
         }
 
-        var powerful = await db.Database
-            .SqlQueryRaw<bool>("SELECT rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls AS \"Value\" FROM pg_roles WHERE rolname = current_user")
-            .SingleAsync(cancellationToken);
-        if (powerful)
+        if (master.SharedReason is { } reason)
+        {
+            LogSharedRole(logger, reason);
+        }
+
+        await using var owner = master.OwnerContext(TimeSpan.FromSeconds(30));
+        if (await owner.Database.SqlQueryRaw<bool>(Powers).SingleAsync(cancellationToken))
         {
             LogPowerfulAccount(logger);
         }
@@ -323,7 +365,8 @@ public sealed partial class DatabaseInitializer(
             .SqlQueryRaw<int>("SELECT current_setting('max_connections')::int - current_setting('superuser_reserved_connections')::int - coalesce(nullif(current_setting('reserved_connections', true), '')::int, 0) AS \"Value\"")
             .SingleAsync(cancellationToken);
         var organizations = await db.Organizations.CountAsync(static o => o.State != OrganizationState.Deleting, cancellationToken);
-        var needed = databaseOptions.Value.ConnectionsOfAllServers(organizations, organizationOptions.Value, configuration.GetConnectionString("Logs") is { Length: > 0 });
+        var logsHere = DatabaseOptions.LogsOnTheMasterServer(master.OwnerConnectionString, configuration.GetConnectionString("Logs"));
+        var needed = databaseOptions.Value.ConnectionsOfAllServers(organizations, organizationOptions.Value, logsHere);
         if (needed > available)
         {
             LogConnectionBudget(logger, needed, available, organizations);
@@ -487,7 +530,7 @@ public sealed partial class DatabaseInitializer(
     /// <returns>The open connection (unpooled: closing it releases the lock).</returns>
     private async Task<NpgsqlConnection> OpenLockConnectionAsync(CancellationToken cancellationToken)
     {
-        var builder = new NpgsqlConnectionStringBuilder(db.Database.GetConnectionString()) { Pooling = false };
+        var builder = new NpgsqlConnectionStringBuilder(master.OwnerConnectionString) { Pooling = false };
         var connection = new NpgsqlConnection(builder.ConnectionString);
         try
         {

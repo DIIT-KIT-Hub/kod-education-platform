@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -13,7 +14,9 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// administration account (<see cref="OrganizationDatabases.AdministrationConnectionString"/>: it needs <c>CREATEDB</c>
 /// and <c>CREATEROLE</c>, never <c>SUPERUSER</c>). The repair at every start can run again without harm, but it never
 /// creates a missing database of an organization again (that would hide lost data behind an empty database), and a new
-/// organization never takes over a database or roles that exist already.
+/// organization never takes over a database or roles that exist already. The master database's application role
+/// (<see cref="MasterDatabase"/>, review R5-Q05) is created and repaired here the same way
+/// (<see cref="EnsureMasterRoleAsync"/>, <see cref="GrantMasterAsync"/>).
 /// </summary>
 /// <remarks>
 /// The owner role (<c>&lt;database&gt;_owner</c>) owns the database and runs the migrations; the application role
@@ -42,6 +45,11 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// The most connections of the owner role (migrations and backups).
     /// </summary>
     private const int OwnerConnectionLimit = 4;
+
+    /// <summary>
+    /// The longest name of a role (PostgreSQL cuts a longer identifier to 63 bytes).
+    /// </summary>
+    private const int MaxRoleNameBytes = 63;
 
     /// <summary>
     /// The privileges an organization's role must not hold (columns of <c>pg_roles</c>).
@@ -367,6 +375,133 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     }
 
     /// <summary>
+    /// Creates or repairs the master database's application role (<see cref="MasterDatabase.ApplicationRole"/>) with the
+    /// administration account, before anything opens the application's connection: <c>LOGIN</c>, the connection limit
+    /// and, only when the derived password no longer signs in (a new role, a new owner's password), its SCRAM verifier.
+    /// Refused (the start stops): a name PostgreSQL would cut, an owner's account of that very name, and an existing
+    /// role with <c>SUPERUSER</c>, <c>CREATEDB</c>, <c>CREATEROLE</c>, <c>REPLICATION</c> or <c>BYPASSRLS</c>. Nothing
+    /// happens when the master has no role of its own.
+    /// </summary>
+    /// <param name="master">The master database's accounts.</param>
+    /// <param name="connectionLimit">The role's connection limit (<see cref="DatabaseOptions.ApplicationConnectionLimit"/>).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task EnsureMasterRoleAsync(MasterDatabase master, int connectionLimit, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(master);
+        if (!master.SeparateRole)
+        {
+            return;
+        }
+
+        var role = master.ApplicationRole;
+        if (Encoding.UTF8.GetByteCount(role) > MaxRoleNameBytes)
+        {
+            throw new InvalidOperationException(
+                $"The master database {master.DatabaseName} has too long a name for its application role {role} (PostgreSQL names have at most {MaxRoleNameBytes} bytes): give the master database a name of at most {MaxRoleNameBytes - 4} bytes, or set Database:SeparateRole=false.");
+        }
+
+        if (string.Equals(master.OwnerName, role, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"The account of ConnectionStrings:Database is {role}, the name of the master database's application role: the owner of the master database must be another account (docs/DEPLOYMENT.md).");
+        }
+
+        await using var connection = await OpenAsync(null, cancellationToken);
+        await EnsureRoleAsync(connection, role, master.ApplicationPassword!, true, connectionLimit, master.DatabaseName, cancellationToken);
+    }
+
+    /// <summary>
+    /// Sets the privileges of the master database's application role, as the owner inside the master (after its
+    /// migration, at every start and before an operator's command): it connects, uses the schema, reads and writes the
+    /// data of every table and sequence (also of those the owner creates later: default privileges), only reads and adds
+    /// entries of the platform's audit trail and only reads the migrations' history; no <c>CREATE</c> on the schema.
+    /// Refused (the start stops): an application role that is the owner or a member of the owner's role or of the role
+    /// owning <c>audit_entries</c> (the trigger <c>audit_entries_append_only</c> would let it delete), one that still may
+    /// update, delete or truncate the trail or write the history after the revocation (a grant to <c>PUBLIC</c>, a
+    /// membership of <c>pg_write_all_data</c>), and one that may not connect or use the schema when the owner may not grant
+    /// it (the owner does not own the database or the schema; <c>PUBLIC</c>'s rights are left as they are). The grants
+    /// and revocations of the tables are one transaction, so another server's requests never see the trail writable.
+    /// </summary>
+    /// <param name="master">The master database's accounts.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task GrantMasterAsync(MasterDatabase master, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(master);
+        if (!master.SeparateRole)
+        {
+            return;
+        }
+
+        var role = master.ApplicationRole;
+        var app = Quote(role);
+        var appParameter = ("app", (object)role);
+        await using var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.OwnerConnectionString)
+        {
+            Pooling = false,
+            CommandTimeout = (int)databases.MigrationTimeout.TotalSeconds,
+        }.ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        const string Owning = "SELECT current_user = @app::name OR pg_has_role(@app::name, current_user, 'MEMBER') OR coalesce((SELECT pg_has_role(@app::name, relowner, 'MEMBER') FROM pg_class WHERE oid = to_regclass('audit_entries')), false)";
+        if (await ExecuteScalarAsync<bool>(connection, Owning, cancellationToken, appParameter))
+        {
+            throw new InvalidOperationException(
+                $"The master database's application role {role} is its owner's account or a member of the owner's role (or of the role that owns audit_entries): it could delete the platform's audit trail. Revoke that membership (REVOKE <owner> FROM \"{role}\") or name another owner in ConnectionStrings:Database, then start again.");
+        }
+
+        await GrantOrCheckAsync(
+            connection,
+            $"GRANT CONNECT ON DATABASE {Quote(master.DatabaseName)} TO {app}",
+            "SELECT has_database_privilege(@app::name, current_database(), 'CONNECT')",
+            $"The owner of ConnectionStrings:Database may not let {role} connect to the database {master.DatabaseName} (it does not own it): let the database's owner run GRANT CONNECT ON DATABASE \"{master.DatabaseName}\" TO \"{role}\", then start again.",
+            role,
+            cancellationToken);
+        await GrantOrCheckAsync(
+            connection,
+            $"GRANT USAGE ON SCHEMA public TO {app}",
+            "SELECT has_schema_privilege(@app::name, 'public', 'USAGE')",
+            $"The owner of ConnectionStrings:Database may not let {role} use the schema public of {master.DatabaseName} (it does not own it): let the schema's owner run GRANT USAGE ON SCHEMA public TO \"{role}\", then start again.",
+            role,
+            cancellationToken);
+
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await ExecuteAsync(
+            connection,
+            $"""
+            GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {app};
+            GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO {app};
+            ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {app};
+            ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO {app};
+            """,
+            cancellationToken);
+
+        // The trail and the history exist once the master is migrated (an operator's command may come first).
+        if (await ExecuteScalarAsync<bool>(connection, "SELECT to_regclass('audit_entries') IS NOT NULL", cancellationToken))
+        {
+            await ExecuteAsync(connection, $"REVOKE UPDATE, DELETE, TRUNCATE ON TABLE audit_entries FROM {app}", cancellationToken);
+            if (await ExecuteScalarAsync<bool>(connection, "SELECT has_table_privilege(@app::name, 'audit_entries', 'UPDATE') OR has_table_privilege(@app::name, 'audit_entries', 'DELETE') OR has_table_privilege(@app::name, 'audit_entries', 'TRUNCATE')", cancellationToken, appParameter))
+            {
+                throw new InvalidOperationException(
+                    $"The master database's application role {role} may still update, delete or truncate audit_entries after the revocation (a grant to PUBLIC or to a role it belongs to, such as pg_write_all_data): revoke it, then start again.");
+            }
+        }
+
+        if (await ExecuteScalarAsync<bool>(connection, "SELECT to_regclass('\"__EFMigrationsHistory\"') IS NOT NULL", cancellationToken))
+        {
+            await ExecuteAsync(connection, $"REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE \"__EFMigrationsHistory\" FROM {app}", cancellationToken);
+            if (await ExecuteScalarAsync<bool>(connection, "SELECT has_table_privilege(@app::name, '\"__EFMigrationsHistory\"', 'INSERT') OR has_table_privilege(@app::name, '\"__EFMigrationsHistory\"', 'UPDATE') OR has_table_privilege(@app::name, '\"__EFMigrationsHistory\"', 'DELETE') OR has_table_privilege(@app::name, '\"__EFMigrationsHistory\"', 'TRUNCATE')", cancellationToken, appParameter))
+            {
+                throw new InvalidOperationException(
+                    $"The master database's application role {role} may still write the migrations' history after the revocation (a grant to PUBLIC or to a role it belongs to, such as pg_write_all_data): revoke it, then start again.");
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// A context of a database of the organization opened as its owner, with the migration command timeout.
     /// </summary>
     /// <param name="organization">The organization.</param>
@@ -468,6 +603,34 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         }
 
         return (T)(await command.ExecuteScalarAsync(cancellationToken))!;
+    }
+
+    /// <summary>
+    /// Grants a privilege when the connection's account may; a refusal (it does not own the object) or a grant that gives
+    /// nothing (a warning only) is accepted when the role holds the privilege anyway (through <c>PUBLIC</c>).
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="grant">The grant.</param>
+    /// <param name="check">The query whether the role holds the privilege (parameter <c>@app</c>).</param>
+    /// <param name="refusal">The message when it does not.</param>
+    /// <param name="role">The role.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private static async Task GrantOrCheckAsync(NpgsqlConnection connection, string grant, string check, string refusal, string role, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await ExecuteAsync(connection, grant, cancellationToken);
+        }
+        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.InsufficientPrivilege)
+        {
+            // Checked below.
+        }
+
+        if (!await ExecuteScalarAsync<bool>(connection, check, cancellationToken, ("app", role)))
+        {
+            throw new InvalidOperationException(refusal);
+        }
     }
 
     /// <summary>
@@ -633,7 +796,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         var exists = await ExecuteScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @role)", cancellationToken, ("role", role));
         if (exists && await ExecuteScalarAsync<bool>(connection, $"SELECT {ForbiddenAttributes} FROM pg_roles WHERE rolname = @role", cancellationToken, ("role", role)))
         {
-            throw new InvalidOperationException($"The role {role} holds SUPERUSER, CREATEDB, CREATEROLE, REPLICATION or BYPASSRLS. An organization's role must not: a superuser has to remove them.");
+            throw new InvalidOperationException($"The role {role} holds SUPERUSER, CREATEDB, CREATEROLE, REPLICATION or BYPASSRLS. A role of the cabinet's databases (an organization's, the master's application role) must not: a superuser has to remove them.");
         }
 
         var renew = !exists || !await CanSignInAsync(role, password, database, cancellationToken);

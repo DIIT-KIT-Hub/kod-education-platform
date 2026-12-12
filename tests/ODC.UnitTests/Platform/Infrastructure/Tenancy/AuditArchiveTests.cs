@@ -439,7 +439,7 @@ public sealed class AuditArchiveTests(PostgresDatabase database) : IClassFixture
         using var master = new MasterDbContext(database.MasterOptions);
         master.Database.ExecuteSqlRaw(AuditArchives.AppendOnlySql);
         var connectionString = master.Database.GetConnectionString()!;
-        return (connectionString, new AuditArchives(null!, null!, null!, null!, null!, new FakeTimeProvider(Now)));
+        return (connectionString, new AuditArchives(null!, null!, null!, null!, null!, null!, new FakeTimeProvider(Now)));
     }
 
     /// <summary>

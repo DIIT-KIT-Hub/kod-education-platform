@@ -5,6 +5,7 @@ using ODC.Modules.Organizations.Contracts.Services;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
@@ -24,6 +25,7 @@ namespace ODC.Modules.Organizations.Organizations.Queries.GetOrganization;
 /// <param name="schema">The schema the databases must have.</param>
 /// <param name="scopes">Runs work inside an organization.</param>
 /// <param name="usage">How much the files of an organization take.</param>
+/// <param name="sizes">How much the database of an organization takes.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class GetOrganizationHandler(
@@ -31,6 +33,7 @@ internal sealed partial class GetOrganizationHandler(
     OrganizationSchema schema,
     OrganizationScopes scopes,
     StorageUsage usage,
+    DatabaseSizes sizes,
     TimeProvider timeProvider,
     ILogger<GetOrganizationHandler> logger) : IRequestHandler<GetOrganizationQuery, Result<OrganizationDetailsDto>>
 {
@@ -61,7 +64,7 @@ internal sealed partial class GetOrganizationHandler(
         var current = schema.IsCurrent(organization);
         var stored = new OrganizationStorageDto(
             organization.DatabaseName,
-            await GetDatabaseSizeAsync(organization.DatabaseName, cancellationToken),
+            await GetDatabaseSizeAsync(organization, cancellationToken),
             organization.SchemaVersion,
             current,
             organization.MigratedAt,
@@ -235,23 +238,21 @@ internal sealed partial class GetOrganizationHandler(
     }
 
     /// <summary>
-    /// The size of a database.
+    /// The size of an organization's database (read in it: the master's application role may not connect there, review
+    /// R5-Q05).
     /// </summary>
-    /// <param name="name">The database.</param>
+    /// <param name="organization">The organization.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Its size in bytes, or <see langword="null"/> when it cannot be read.</returns>
-    private async Task<long?> GetDatabaseSizeAsync(string name, CancellationToken cancellationToken)
+    private async Task<long?> GetDatabaseSizeAsync(Organization organization, CancellationToken cancellationToken)
     {
         try
         {
-            var sizes = await db.Database
-                .SqlQuery<long>($"SELECT pg_database_size(datname) AS \"Value\" FROM pg_database WHERE datname = {name}")
-                .ToListAsync(cancellationToken);
-            return sizes.Count == 0 ? null : sizes[0];
+            return await sizes.OfAsync(organization, cancellationToken);
         }
         catch (DbException exception)
         {
-            LogUnreadable(logger, name, exception);
+            LogUnreadable(logger, organization.DatabaseName, exception);
             return null;
         }
     }

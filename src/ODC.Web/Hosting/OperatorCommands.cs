@@ -131,7 +131,17 @@ internal static partial class OperatorCommands
     {
         await using var scope = root.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        switch (command.Length > 0 ? command[0].ToLowerInvariant() : string.Empty)
+        var name = command.Length > 0 ? command[0].ToLowerInvariant() : string.Empty;
+
+        // A command runs without the start: the master's application role, its password (derived from the owner's, which
+        // may have been rotated since the last start) and its privileges are repaired first, so the command connects
+        // (review R5-Q05). "migrate" runs the start's steps, which do it after the master's migration.
+        if (name is not ("migrate" or "") && services.GetService<DatabaseInitializer>() is { } initializer)
+        {
+            await initializer.PrepareMasterRoleAsync(cancellationToken);
+        }
+
+        switch (name)
         {
             case "migrate" when command.Length == 1:
                 await services.GetRequiredService<DatabaseInitializer>().InitializeAsync(cancellationToken);

@@ -168,7 +168,7 @@ public sealed class SettingsValidationTests
         var parsed = new Npgsql.NpgsqlConnectionStringBuilder(master);
         Assert.Equal((40, 40), (parsed.MaxPoolSize, parsed.MinPoolSize));
 
-        // The log in the master database shares the master's pool: the same text is the same pool.
+        // The same text and limit always give the same connection string, so its users share one pool.
         Assert.Equal(master, DatabaseOptions.Pooled("Host=db;Database=odc;Maximum Pool Size=100;Minimum Pool Size=50", pools.MaxPoolSize));
         Assert.Equal(30, DatabaseOptions.Read(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Database:MaxPoolSize"] = "0" }).Build()).MaxPoolSize);
     }
@@ -179,12 +179,12 @@ public sealed class SettingsValidationTests
         var organizations = new OrganizationOptions { MaxPoolSize = 10, Servers = 2, MigrationParallelism = 4 };
         var pools = new DatabaseOptions { MaxPoolSize = 30, LogsMaxPoolSize = 2 };
 
-        // One server: the master's pool, the log's own pool and one pool per organization.
-        Assert.Equal(30 + 2 + (5 * 10), pools.ConnectionsOfOneServer(5, organizations, separateLogs: true));
-        Assert.Equal(30 + (5 * 10), pools.ConnectionsOfOneServer(5, organizations, separateLogs: false));
+        // One server: the master's pool, the log's own pool (on this server) and one pool per organization.
+        Assert.Equal(30 + 2 + (5 * 10), pools.ConnectionsOfOneServer(5, organizations, logsOnThisServer: true));
+        Assert.Equal(30 + (5 * 10), pools.ConnectionsOfOneServer(5, organizations, logsOnThisServer: false));
 
         // Every server, and the start's own: the owners' migrations and the administration account.
-        Assert.Equal((2 * 82) + 4 + 1, pools.ConnectionsOfAllServers(5, organizations, separateLogs: true));
+        Assert.Equal((2 * 82) + 4 + 1, pools.ConnectionsOfAllServers(5, organizations, logsOnThisServer: true));
     }
 
     [Fact]

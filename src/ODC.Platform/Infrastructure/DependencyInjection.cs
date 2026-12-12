@@ -55,17 +55,19 @@ public static class DependencyInjection
             ArgumentNullException.ThrowIfNull(configuration);
             ArgumentNullException.ThrowIfNull(environment);
 
-            // The master's pool is limited by Database:MaxPoolSize (Npgsql's default of 100 lets a burst of requests take
-            // every connection of the server; review R5-Q02); the organizations' strings derived from it set their own.
-            var connectionString = DatabaseOptions.Pooled(
-                configuration.GetConnectionString("Database") ?? throw new InvalidOperationException("Connection string 'ConnectionStrings:Database' is not configured."),
-                DatabaseOptions.Read(configuration).MaxPoolSize);
+            // The master's two accounts (review R5-Q05): its owner (ConnectionStrings:Database) migrates it and is the base of
+            // the organizations' connection strings, its application role serves the requests. Both pools are limited by
+            // Database:MaxPoolSize (Npgsql's default of 100 lets a burst of requests take every connection of the server;
+            // review R5-Q02); the organizations' strings derived from the owner's set their own.
+            var master = MasterDatabase.Of(configuration);
+            var connectionString = master.OwnerConnectionString;
 
             services.AddSingleton(TimeProvider.System);
             services.AddMemoryCache();
             services.Configure<DatabaseOptions>(configuration.GetSection(DatabaseOptions.SectionName));
             services.Configure<OrganizationOptions>(configuration.GetSection(OrganizationOptions.SectionName));
             services.AddSingleton<OrganizationSecrets>();
+            services.AddSingleton(master);
 
             // The account that creates databases and roles (CREATEDB, CREATEROLE) may be other than the master's, so the
             // application's own account needs neither.
@@ -111,7 +113,7 @@ public static class DependencyInjection
                 return new MemberSync(copies.CopyAsync, copies.Later);
             });
             services.AddDbContext<MasterDbContext>((provider, options) => options
-                .UseNpgsql(connectionString, npgsql => npgsql
+                .UseNpgsql(EF.IsDesignTime ? connectionString : master.ApplicationConnectionString, npgsql => npgsql
                     .MigrationsAssembly(ModelRules.MigrationsAssembly)
                     .EnableRetryOnFailure(maxRetryCount: 3))
                 .UseSnakeCaseNamingConvention()
@@ -156,6 +158,7 @@ public static class DependencyInjection
             services.AddScoped<DatabaseInitializer>();
             services.AddScoped<IFileStorage, LocalFileStorage>();
             services.AddSingleton<StorageUsage>();
+            services.AddSingleton<DatabaseSizes>();
             services.AddSingleton<IMarkdownRenderer, MarkdigRenderer>();
             services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
             services.AddSingleton<VipsImageProcessor>();
