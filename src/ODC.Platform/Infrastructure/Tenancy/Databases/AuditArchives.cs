@@ -428,6 +428,10 @@ public sealed class AuditArchives(
 
                 await writer.CompleteAsync(cancellationToken);
                 await target.FlushAsync(cancellationToken);
+
+                // On the disk before the rows it holds are deleted or the original is replaced (sixth review round, like the backups):
+                // a crash after the database's commit must not lose entries that only the operating system's cache held.
+                target.Flush(flushToDisk: true);
             }
 
             var (copied, copyHash) = await DigestAsync(temporary, to, cancellationToken);
@@ -619,6 +623,10 @@ public sealed class AuditArchives(
 
         await writer.CompleteAsync(cancellationToken);
         await target.FlushAsync(cancellationToken);
+
+        // On the disk before the rows it holds are deleted or the original is replaced (sixth review round, like the backups):
+        // a crash after the database's commit must not lose entries that only the operating system's cache held.
+        target.Flush(flushToDisk: true);
         return (count, hash.GetHashAndReset());
     }
 

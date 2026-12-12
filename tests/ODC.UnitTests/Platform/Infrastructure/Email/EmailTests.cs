@@ -260,7 +260,7 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
         await using var server = new FakeSmtpServer { SenderRefusal = "530 5.7.0 Authentication required" };
 
         // The three are queued in one save (the same moment): which one the batch met first is not this test's matter.
-        var left = await RunUntilAsync(Smtp(server.Port), static rows => rows.Count == 3 && rows.Any(static r => r.Attempts > 0), "every e-mail kept", Message("a@example.com"), Message("never@example.com"), Message("c@example.com"));
+        var left = await RunUntilAsync(Smtp(server.Port), static rows => rows.Count == 3 && rows.Any(static r => r.Attempts > 0) && NoneLeased(rows), "every e-mail kept", Message("a@example.com"), Message("never@example.com"), Message("c@example.com"));
 
         // MailKit reports a 530 at MAIL FROM as its own exception (the server wants a sign-in), not as a refused command.
         var met = Assert.Single(left, static r => r.Attempts > 0);
@@ -273,7 +273,7 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     public async Task A_mail_server_that_cannot_be_reached_keeps_every_message_for_a_later_attempt()
     {
         // Review R4-W01: a connection that fails is no message's fault — the first counts an attempt, the rest waits.
-        var left = await RunUntilAsync(Smtp(ClosedPort()), static rows => rows.Count == 2 && rows.Any(static r => r.Attempts > 0), "both e-mails deferred", Message("a@example.com"), Message("b@example.com"));
+        var left = await RunUntilAsync(Smtp(ClosedPort()), static rows => rows.Count == 2 && rows.Any(static r => r.Attempts > 0) && NoneLeased(rows), "both e-mails deferred", Message("a@example.com"), Message("b@example.com"));
 
         var met = Assert.Single(left, static r => r.Attempts > 0);
         var untried = Assert.Single(left, static r => r.Attempts == 0);
@@ -676,6 +676,15 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     /// <param name="services">The services.</param>
     /// <returns>True when woken.</returns>
     private static Task<bool> Woken(ServiceProvider services) => services.GetRequiredService<EmailQueue>().WaitAsync(TimeSpan.Zero, Token);
+
+    /// <summary>
+    /// Whether no row is still held by the sender's lease of its batch (15 minutes): the message the session met saves
+    /// its attempt as soon as the server answered, and the untried ones are put off a moment later, so a test that reads
+    /// in between would see the lease (a race of the test, not of the sender).
+    /// </summary>
+    /// <param name="rows">The stored messages.</param>
+    /// <returns>Whether every row is due within ten minutes of its creation.</returns>
+    private static bool NoneLeased(List<OutboxEmail> rows) => rows.All(static r => r.NextAttemptAt < r.CreatedAt.AddMinutes(10));
 
     /// <summary>
     /// A sender on the services with the given settings and clock.
