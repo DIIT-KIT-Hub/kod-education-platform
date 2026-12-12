@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.IO.Compression;
-using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using ODC.Modules.Documents.Documents.Domain;
@@ -376,25 +375,57 @@ public sealed class XadesSignatureTests : IDisposable
     }
 
     [Fact]
-    public void An_earlier_xades_signature_of_an_appended_container_is_compared_as_the_file_writes_it()
+    public void An_appended_signatures_file_is_the_previous_one_whole_with_the_new_signature_inserted()
     {
-        // Review R3-V03: the earlier signatures are compared by their markup in the files (character for character, so
-        // byte for byte), not by a re-serialization of each that would read a changed one as the same.
+        // Review R3-V03: the earlier signatures were compared by their own markup only, so what surrounds them — the root
+        // element, its attributes and namespace declarations (which an earlier signature inherits when canonicalized),
+        // their order, the text between them — could change. The previous file must stay whole, the new signature
+        // inserted among the root's children with only white space around it.
         using var first = _authority.Issue(TestAuthority.Person("Франко", "Іван Якович", "2345678909"), Now.AddYears(-1), Now.AddYears(1));
         var earlier = XadesFixture.Signature(first, [("наказ.txt", Document)], new XadesOptions { Id = "S1" })
             .Replace("</ds:SignedInfo>", "</ds:SignedInfo>\r\n", StringComparison.Ordinal)
             .Replace("</ds:KeyInfo>", "</ds:KeyInfo>\n", StringComparison.Ordinal);
+        var other = XadesFixture.Signature(first, [("наказ.txt", Document)], new XadesOptions { Id = "S0" });
         var mine = XadesFixture.Signature(_signer, [("наказ.txt", Document)], new XadesOptions { Id = "S2" });
         (string, byte[])[] data = [("mimetype", Encoding.ASCII.GetBytes("application/vnd.etsi.asic-e+zip")), ("наказ.txt", Document)];
-        var previous = Asic([.. data, ("META-INF/signatures001.xml", XadesFixture.SignaturesFile(earlier))]);
+        const string Open = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<asic:XAdESSignatures xmlns:asic=\"http://uri.etsi.org/02918/v1.2.1#\" xmlns:ds=\"" + XadesFixture.Ds + "\">";
+        const string Close = "</asic:XAdESSignatures>\n";
+        byte[] File(string inside, string open = Open) => Encoding.UTF8.GetBytes(open + inside + Close);
+        var previous = Asic([.. data, ("META-INF/signatures001.xml", File($"\n\t{other}\n\t{earlier}\n"))]);
+        Result<VerifiedSignature> Appended(byte[] signatures) => Verifier().Verify(Evidence(Asic([.. data, ("META-INF/signatures001.xml", signatures)]), SignatureFormat.AsicE, previous));
 
-        // The same earlier signature on other lines of a file written otherwise around it (line breaks of every kind, a
-        // byte order mark): it is kept whole.
-        var relaid = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(
-            $"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n<asic:XAdESSignatures xmlns:asic=\"http://uri.etsi.org/02918/v1.2.1#\" xmlns:ds=\"{XadesFixture.Ds}\">\n\t{earlier}\r{mine}\n</asic:XAdESSignatures>\n")).ToArray();
-        var kept = Verifier().Verify(Evidence(Asic([.. data, ("META-INF/signatures001.xml", relaid)]), SignatureFormat.AsicE, previous));
-        Assert.True(kept.IsSuccess, kept.Error?.Message);
-        Assert.Equal("Шевченко Тарас Григорович", kept.Value!.Certificate.SubjectFullName);
+        // Inserted after the earlier ones, before them or between them, with white space around it or none.
+        foreach (var inside in new[] { $"\n\t{other}\n\t{earlier}\n\t{mine}\n", $"\n\t{other}\n\t{earlier}{mine}\n", $"{mine}\r\n\n\t{other}\n\t{earlier}\n", $"\n\t{other}\n\t{mine}\n\t{earlier}\n" })
+        {
+            var kept = Appended(File(inside));
+            Assert.True(kept.IsSuccess, kept.Error?.Message);
+            Assert.Equal("Шевченко Тарас Григорович", kept.Value!.Certificate.SubjectFullName);
+        }
+
+        // The same earlier signatures in a file written otherwise around them: other line breaks, a byte order mark, the
+        // root with another attribute or another namespace declaration (an earlier signature canonicalized with the
+        // namespaces in scope would change), the earlier signatures reordered, text or a comment between them, the new
+        // signature inside an earlier one or taking an identifier the earlier one's references point at.
+        var otherRoot = Open.Replace("<asic:XAdESSignatures ", "<asic:XAdESSignatures Id=\"root\" ", StringComparison.Ordinal);
+        var otherNamespaces = Open.Replace("\">", "\" xmlns:xades=\"http://uri.etsi.org/01903/v1.3.2#\">", StringComparison.Ordinal);
+        var inner = earlier.Replace("</ds:Object>", mine + "</ds:Object>", StringComparison.Ordinal);
+        var collision = XadesFixture.Signature(_signer, [("наказ.txt", Document)], new XadesOptions { Id = "S1" });
+        byte[][] changed =
+        [
+            File($"\r\n\t{other}\r\n\t{earlier}\r\n\t{mine}\r\n"),
+            [.. Encoding.UTF8.GetPreamble(), .. File($"\n\t{other}\n\t{earlier}\n\t{mine}\n")],
+            File($"\n\t{other}\n\t{earlier}\n\t{mine}\n", otherRoot),
+            File($"\n\t{other}\n\t{earlier}\n\t{mine}\n", otherNamespaces),
+            File($"\n\t{earlier}\n\t{other}\n\t{mine}\n"),
+            File($"\n\t{other}\n\t{earlier}\nтекст{mine}\n"),
+            File($"\n\t{other}\n\t{earlier}<!-- -->{mine}\n"),
+            File($"\n\t{other}\n\t{inner}\n"),
+            File($"\n\t{other}\n\t{earlier}\n\t{collision}\n"),
+        ];
+        foreach (var signatures in changed)
+        {
+            Assert.Equal("signature_chain", Code(Appended(signatures)));
+        }
 
         // The earlier signature written again with what an XML parser reads as the same (an attribute in other quotes,
         // white space inside a tag, a character reference): it is no longer the signature the previous version holds.
@@ -404,43 +435,106 @@ public sealed class XadesSignatureTests : IDisposable
             earlier.Replace("<ds:SignatureValue ", "<ds:SignatureValue  ", StringComparison.Ordinal),
             earlier.Replace("<xades:SigningTime>2", "<xades:SigningTime>&#50;", StringComparison.Ordinal),
         ];
-        foreach (var changed in rewritten)
+        foreach (var rewrite in rewritten)
         {
-            Assert.NotEqual(earlier, changed);
-            var container = Asic([.. data, ("META-INF/signatures001.xml", XadesFixture.SignaturesFile(changed, mine))]);
-            Assert.Equal("signature_chain", Code(Verifier().Verify(Evidence(container, SignatureFormat.AsicE, previous))));
+            Assert.NotEqual(earlier, rewrite);
+            Assert.Equal("signature_chain", Code(Appended(File($"\n\t{other}\n\t{rewrite}\n\t{mine}\n"))));
         }
 
-        // A previous signatures file that is no text of UTF-8 (or UTF-16 with its byte order mark) is not read: nothing
-        // continues it.
-        var latin = Asic([.. data, ("META-INF/signatures001.xml", [.. XadesFixture.SignaturesFile(earlier), 0xFF])]);
-        Assert.Equal("signature_chain", Code(Verifier().Verify(Evidence(Asic([.. data, ("META-INF/signatures001.xml", XadesFixture.SignaturesFile(earlier, mine))]), SignatureFormat.AsicE, latin))));
+        // Two new signatures inserted together are two new signers; a previous signatures file that is no text of UTF-8
+        // (or UTF-16 with its byte order mark) is not read: nothing continues it.
+        var twice = XadesFixture.Signature(_signer, [("наказ.txt", Document)], new XadesOptions { Id = "S3", SigningTime = Now.AddMinutes(-3) });
+        Assert.Equal("signature_signers", Code(Appended(File($"\n\t{other}\n\t{earlier}\n\t{mine}\n\t{twice}\n"))));
+        var latin = Asic([.. data, ("META-INF/signatures001.xml", [.. File($"\n\t{other}\n\t{earlier}\n"), 0xFF])]);
+        Assert.Equal("signature_chain", Code(Verifier().Verify(Evidence(Asic([.. data, ("META-INF/signatures001.xml", File($"\n\t{other}\n\t{earlier}\n\t{mine}\n"))]), SignatureFormat.AsicE, latin))));
     }
 
     [Fact]
-    public void The_markup_of_each_signature_is_read_as_the_file_writes_it()
+    public void The_signatures_inserted_into_a_file_are_found_as_the_file_writes_them()
     {
         // Review R3-V03: from the start tag's "<" to the end tag's ">", over line breaks of every kind, a ">" inside an
-        // attribute value, a nested signature and an empty one; in the order of XadesDocument.Signatures.
+        // attribute value, a nested signature and an empty one; indexes in the order of XadesDocument.Signatures.
         const string Outer = "<ds:Signature Id=\"a\" Note='x > y'>\r\n<ds:Object>\r<ds:Signature Id=\"in\"/>\n</ds:Object>\r\n</ds:Signature >";
-        const string Inner = "<ds:Signature Id=\"in\"/>";
         const string Last = "<ds:Signature\n  Id=\"b\"\r\n>тест</ds:Signature\r\n>";
-        var text = $"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n<root xmlns:ds=\"{XadesFixture.Ds}\">\n\t{Outer}\r{Last}</root>";
-        string[] expected = [.. new[] { Outer, Inner, Last }.Select(static m => Convert.ToHexString(SHA256.HashData(Encoding.Unicode.GetBytes(m))))];
+        static string Text(string inside) => $"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n<root xmlns:ds=\"{XadesFixture.Ds}\">{inside}</root>";
+        var was = Encoding.UTF8.GetBytes(Text($"\n\t{Last}"));
+        var now = Encoding.UTF8.GetBytes(Text($"\n\t{Outer}\r{Last}"));
+        int[] outerAndInner = [0, 1];
+        int[] last = [2];
 
-        Assert.Equal(expected, XadesDocument.SignatureMarkups(Encoding.UTF8.GetBytes(text), Budget()));
-        Assert.Equal(expected, XadesDocument.SignatureMarkups([.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(text)], Budget()));
-        Assert.Equal(expected, XadesDocument.SignatureMarkups([.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes(text.Replace("UTF-8", "UTF-16", StringComparison.Ordinal))], Budget()));
-        var load = XadesDocument.Load(Encoding.UTF8.GetBytes(text), Budget());
-        Assert.Equal(3, load!.Signatures.Count);
+        Assert.Equal(outerAndInner, XadesDocument.Inserted(was, now, Budget()));
+        Assert.Equal(last, XadesDocument.Inserted(Encoding.UTF8.GetBytes(Text($"\n\t{Outer}")), now, Budget()));
+        Assert.Equal(3, XadesDocument.Load(now, Budget())!.Signatures.Count);
 
-        // Bytes that are no UTF-8 (nor UTF-16 with its byte order mark) and no XML give nothing to compare.
-        Assert.Null(XadesDocument.SignatureMarkups([.. Encoding.UTF8.GetBytes(text[..^7]), 0xC3, 0x28, .. Encoding.UTF8.GetBytes("</root>")], Budget()));
-        Assert.Null(XadesDocument.SignatureMarkups(Encoding.Unicode.GetBytes(text), Budget()));
-        Assert.Null(XadesDocument.SignatureMarkups(Encoding.UTF8.GetBytes("<root><ds:Signature"), Budget()));
+        // The same byte order mark (UTF-8, or UTF-16 of either order) on both, or none: the same encoding.
+        Assert.Equal(outerAndInner, XadesDocument.Inserted([.. Encoding.UTF8.GetPreamble(), .. was], [.. Encoding.UTF8.GetPreamble(), .. now], Budget()));
+        static byte[] Utf16(string text) => [.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes(text.Replace("UTF-8", "UTF-16", StringComparison.Ordinal))];
+        Assert.Equal(outerAndInner, XadesDocument.Inserted(Utf16(Text($"\n\t{Last}")), Utf16(Text($"\n\t{Outer}\r{Last}")), Budget()));
+        Assert.Null(XadesDocument.Inserted(was, [.. Encoding.UTF8.GetPreamble(), .. now], Budget()));
 
-        // The characters hashed count toward the bytes the check may process.
-        Assert.Throws<XadesLimitException>(() => XadesDocument.SignatureMarkups(Encoding.UTF8.GetBytes(text), Budget(XadesLimits.Default with { MaxProcessedBytes = 64, ProcessedPerSignedByte = 0 })));
+        // A copy of a signature already there is one signature inserted, wherever it is taken to be.
+        Assert.Single(XadesDocument.Inserted(was, Encoding.UTF8.GetBytes(Text($"\n\t{Last}{Last}")), Budget())!);
+
+        // Nothing inserted, something else changed or inserted too, a signature that is no child of the root, bytes that
+        // are no UTF-8 and no XML.
+        Assert.Null(XadesDocument.Inserted(was, was, Budget()));
+        Assert.Null(XadesDocument.Inserted(was, Encoding.UTF8.GetBytes(Text($"\n\t{Outer}\r{Last}<x/>")), Budget()));
+        Assert.Null(XadesDocument.Inserted(was, Encoding.UTF8.GetBytes(Text($"\n\t<x>{Outer}</x>{Last}")), Budget()));
+        Assert.Null(XadesDocument.Inserted(was, Encoding.UTF8.GetBytes(Text($"\n\t{Last.Replace("тест", "тест" + Outer, StringComparison.Ordinal)}")), Budget()));
+        Assert.Null(XadesDocument.Inserted(was, [.. now[..^7], 0xC3, 0x28, .. Encoding.UTF8.GetBytes("</root>")], Budget()));
+        Assert.Null(XadesDocument.Inserted(was, Encoding.UTF8.GetBytes(Text($"\n\t{Outer}\r{Last}")[..^7]), Budget()));
+
+        // The characters compared count toward the bytes the check may process.
+        Assert.Throws<XadesLimitException>(() => XadesDocument.Inserted(was, now, Budget(XadesLimits.Default with { MaxProcessedBytes = 64, ProcessedPerSignedByte = 0 })));
+    }
+
+    [Fact]
+    public void A_national_signature_passes_the_servers_structural_checks_before_the_library_is_asked()
+    {
+        // Review R3-W05: the server's own verification refused a reference of the signed properties' type to anything but
+        // the signature's signed properties, but a signature of the national algorithms went to the IIT library with the
+        // whole file, and the library canonicalized and hashed whatever such a reference named, without a budget. Every
+        // check of the server's verification runs for it too, within the budget, before the library gets a byte.
+        const string Dstu = "http://www.w3.org/2001/04/xmldsig-more#dstu4145-dstu7564-256";
+        var signature = XadesFixture.Signature(_signer, [("наказ.txt", Document)], new XadesOptions { Method = Dstu });
+        var library = new RecordingNationalLibrary();
+        DocumentSignatureVerifier WithLibrary(XadesInspection? inspection = null) => new(_authority.Trust, library, _pdf, inspection ?? _xml);
+
+        // A signature the server would process itself reaches the library (which names no signer here).
+        Assert.Equal("signature_unverifiable", Code(WithLibrary().Verify(Evidence(XadesFixture.File(signature)))));
+        Assert.Equal("XmlSigner", Assert.Single(library.Calls));
+
+        // A reference of the signed properties' type to a huge object, properties no reference covers, a transform the
+        // server does not understand, a reference to another signature's signed properties: refused, the library never
+        // asked.
+        library.Calls.Clear();
+        var huge = $"<ds:Object Id=\"huge\">{new string('A', 8 * 1024 * 1024)}</ds:Object></ds:Signature>";
+        var typed = signature
+            .Replace("</ds:SignedInfo>", HugeReference("Type=\"http://uri.etsi.org/01903#SignedProperties\" ") + "</ds:SignedInfo>", StringComparison.Ordinal)
+            .Replace("</ds:Signature>", huge, StringComparison.Ordinal);
+        var uncovered = XadesFixture.Signature(_signer, [("наказ.txt", Document)], new XadesOptions { Method = Dstu, CoverProperties = false });
+        var xpath = signature.Replace(
+            $"<ds:Transform Algorithm=\"{XadesFixture.ExclusiveC14N}\"/></ds:Transforms>",
+            "<ds:Transform Algorithm=\"http://www.w3.org/TR/1999/REC-xpath-19991116\"><ds:XPath>count(//*) &gt; 0</ds:XPath></ds:Transform></ds:Transforms>",
+            StringComparison.Ordinal);
+        Assert.NotEqual(signature, xpath);
+        var otherProperties = signature
+            .Replace("URI=\"#SP-S1\"", "URI=\"#SP-S9\"", StringComparison.Ordinal)
+            .Replace("</ds:Signature>", $"<ds:Object><xades:SignedProperties xmlns:xades=\"{XadesFixture.XadesNamespace}\" Id=\"SP-S9\"/></ds:Object></ds:Signature>", StringComparison.Ordinal);
+        foreach (var refused in new[] { typed, uncovered, xpath, otherProperties })
+        {
+            Assert.Equal("signature_invalid", Code(WithLibrary().Verify(Evidence(XadesFixture.File(refused)))));
+        }
+
+        Assert.Empty(library.Calls);
+
+        // What the server reads of it counts against the budget before the library is asked: past it, too complex.
+        var bound = signature
+            .Replace("</ds:SignedInfo>", HugeReference(string.Empty) + "</ds:SignedInfo>", StringComparison.Ordinal)
+            .Replace("</ds:Signature>", huge, StringComparison.Ordinal);
+        using var small = new XadesInspection(XadesLimits.Default with { MaxProcessedBytes = 1024 * 1024 });
+        AssertTooComplex(WithLibrary(small).Verify(Evidence(XadesFixture.File(bound))));
+        Assert.Empty(library.Calls);
     }
 
     [Fact]
@@ -566,6 +660,53 @@ public sealed class XadesSignatureTests : IDisposable
     /// </summary>
     /// <returns>The verifier.</returns>
     private DocumentSignatureVerifier Verifier() => new(_authority.Trust, new NoNationalLibrary(), _pdf, _xml);
+
+    /// <summary>
+    /// A library of the national algorithms that records what it is asked and verifies nothing.
+    /// </summary>
+    private sealed class RecordingNationalLibrary : INationalSignatures
+    {
+        /// <summary>
+        /// Gets the names of the methods called, in order.
+        /// </summary>
+        public List<string> Calls { get; } = [];
+
+        /// <inheritdoc />
+        public NationalSignatureResult Verify(byte[] signature, byte[] document, X509Certificate2 signer, NationalSignaturePriority priority)
+            => Record(nameof(Verify));
+
+        /// <inheritdoc />
+        public NationalSignatureResult VerifyTimeStamp(byte[] token, byte[] data, NationalSignaturePriority priority) => Record(nameof(VerifyTimeStamp));
+
+        /// <inheritdoc />
+        public NationalSignatureResult VerifyAsic(byte[] container, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority)
+            => Record(nameof(VerifyAsic));
+
+        /// <inheritdoc />
+        public X509Certificate2? XmlSigner(byte[] xml, int index, NationalSignaturePriority priority)
+        {
+            Record(nameof(XmlSigner));
+            return null;
+        }
+
+        /// <inheritdoc />
+        public NationalSignatureResult VerifyXml(byte[] xml, int index, IReadOnlyList<(string Uri, byte[] Data)> references, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority)
+            => Record(nameof(VerifyXml));
+
+        /// <inheritdoc />
+        public NationalSignatureState Describe() => throw new NotSupportedException();
+
+        /// <summary>
+        /// Records a call.
+        /// </summary>
+        /// <param name="method">The method.</param>
+        /// <returns>The library's answer: unavailable.</returns>
+        private NationalSignatureResult Record(string method)
+        {
+            Calls.Add(method);
+            return NationalSignatureResult.Unavailable;
+        }
+    }
 
     /// <summary>
     /// A server without the IIT library.

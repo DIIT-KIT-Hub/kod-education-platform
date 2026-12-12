@@ -11,10 +11,13 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// One XML signature (XAdES, ETSI EN 319 132-1, on XML-DSig) of a file: a standalone XAdES file (detached or holding
 /// its data) or a signatures file of an ASiC container. It reads what the signature claims — its references, the
 /// signer's certificate among those it carries, the signing time and certificate of its signed properties, the signature
-/// time-stamp — ties the references to the signed files (<see cref="Bind"/>) and, for SHA-2 with an RSA or ECDSA key,
-/// verifies it here in full (<see cref="VerifyHere"/>): every reference's digest, the signed properties among them, the
-/// signing certificate's digest and the value over the canonical <c>SignedInfo</c>. A signature of the national
-/// algorithms is verified by the provider's library (<see cref="ODC.Platform.Shared.Signatures.INationalSignatures.VerifyXml"/>).
+/// time-stamp — ties the references to the signed files (<see cref="Bind"/>), resolves what every reference covers
+/// (<see cref="Cover"/>) and, for SHA-2 with an RSA or ECDSA key, verifies it here in full (<see cref="VerifyHere"/>):
+/// every reference's digest, the signed properties among them, the signing certificate's digest and the value over the
+/// canonical <c>SignedInfo</c>. A signature of the national algorithms is verified by the provider's library
+/// (<see cref="ODC.Platform.Shared.Signatures.INationalSignatures.VerifyXml"/>), but only once <see cref="Cover"/> passed
+/// for it too (review R3-W05): the library gets no signature the server would not have processed itself within the
+/// budget.
 /// A reference is resolved only inside the file, by an identifier no other element has (signature wrapping), and never
 /// by an outside address: an outside URI is one of the signed files. Everything is read within the check's
 /// <see cref="XadesBudget"/> (review R3-Q03): the file was loaded by <see cref="XadesDocument"/>, a signature has at
@@ -22,8 +25,8 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <see cref="XadesLimits.MaxCertificates"/> certificates, and every loop counts against it. So does every byte its
 /// transforms and digests process (review R3-V02): each canonical form, each base64 text decoded and each byte hashed.
 /// No element is referenced twice (a reference repeating another is refused as too complex), an object's text is
-/// decoded once for the whole check, and a reference of the signed properties' type that points elsewhere fails the
-/// signature before anything of it is processed.
+/// decoded once for the whole check, and a reference of the signed properties' type (or to signed properties) that
+/// points at anything but the signature's own signed properties fails the signature before anything of it is processed.
 /// </summary>
 internal sealed class XadesSignature
 {
@@ -414,9 +417,71 @@ internal sealed class XadesSignature
     }
 
     /// <summary>
-    /// Verifies the signature here (SHA-2 with RSA or ECDSA): the digest of every reference (an outside one over its
-    /// file, the others over their element after the transforms), that one of them covers the signed properties, that
-    /// those name the signer's certificate by its digest, and the value over the canonical <c>SignedInfo</c>.
+    /// Resolves what the signature covers, within the check's budget, as a verifier must before it computes a digest:
+    /// the octets of every reference (an outside one and the enveloped one are the files of the binding, the others
+    /// their element after the transforms the server understands), with a reference of the signed properties' type — or
+    /// to any signed properties — standing for the signature's own signed properties and nothing else, one reference
+    /// covering them, and the canonical <c>SignedInfo</c>. Every signature passes it before its value is verified: here
+    /// (<see cref="VerifyHere"/>), and before a signature of the national algorithms goes to the provider's library
+    /// (review R3-W05: the library canonicalizes and hashes whatever a reference names, and it has no budget; a
+    /// reference of the signed properties' type to a huge element of the file reached it unmeasured). What the library
+    /// then processes is what this pass already processed, within the budget.
+    /// </summary>
+    /// <param name="binding">What the outside references stand for.</param>
+    /// <returns>What the references and <c>SignedInfo</c> cover; or <see langword="null"/> when a reference names
+    /// nothing, the wrong element or a transform the server does not understand, or the signed properties are not
+    /// covered.</returns>
+    /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
+    public Coverage? Cover(Binding binding)
+    {
+        ArgumentNullException.ThrowIfNull(binding);
+        if (_signedProperties is null)
+        {
+            return null;
+        }
+
+        var octets = new List<byte[]>(References.Count);
+        var propertiesCovered = false;
+        foreach (var reference in References)
+        {
+            Budget.Step();
+            byte[]? covered;
+            if (binding.Data.TryGetValue(reference, out var file))
+            {
+                covered = file;
+            }
+            else if (reference.Uri is { } uri && uri.StartsWith('#') && _document.Target(uri) is { } target)
+            {
+                // A reference of the signed properties' type stands for them and nothing else: one pointing elsewhere fails
+                // the signature before its element is processed (review R3-V02, R3-W05).
+                if (IsSignedProperties(reference, target) && target != _signedProperties)
+                {
+                    return null;
+                }
+
+                covered = Octets(target, reference.Transforms);
+                propertiesCovered |= target == _signedProperties;
+            }
+            else
+            {
+                return null;
+            }
+
+            if (covered is null)
+            {
+                return null;
+            }
+
+            octets.Add(covered);
+        }
+
+        return propertiesCovered && Canonical(_signedInfo, _canonicalization, _document) is { } signedInfo ? new Coverage(octets, signedInfo) : null;
+    }
+
+    /// <summary>
+    /// Verifies the signature here (SHA-2 with RSA or ECDSA): what it covers (<see cref="Cover"/>), the digest of every
+    /// reference over its octets, that the signed properties name the signer's certificate by its digest, and the value
+    /// over the canonical <c>SignedInfo</c>.
     /// </summary>
     /// <param name="binding">What the outside references stand for.</param>
     /// <returns>Whether the signature is valid.</returns>
@@ -424,56 +489,30 @@ internal sealed class XadesSignature
     public bool VerifyHere(Binding binding)
     {
         ArgumentNullException.ThrowIfNull(binding);
-        if (!Methods.TryGetValue(Method, out var method) || Signer is not { } signer || _signedProperties is null)
+        if (!Methods.TryGetValue(Method, out var method) || Signer is not { } signer
+            || References.Any(static r => !Digests.ContainsKey(r.DigestMethod))
+            || Cover(binding) is not { } coverage)
         {
             return false;
         }
 
-        var propertiesCovered = false;
-        foreach (var reference in References)
+        for (var i = 0; i < References.Count; i++)
         {
             Budget.Step();
-            if (!Digests.TryGetValue(reference.DigestMethod, out var hash))
-            {
-                return false;
-            }
-
-            byte[]? octets;
-            if (binding.Data.TryGetValue(reference, out var file))
-            {
-                octets = file;
-            }
-            else if (reference.Uri is { } uri && uri.StartsWith('#') && _document.Target(uri) is { } target)
-            {
-                // A reference of the signed properties' type stands for them and nothing else: one pointing elsewhere fails
-                // the signature before its element is processed (review R3-V02).
-                if (string.Equals(reference.Type, SignedPropertiesType, StringComparison.Ordinal) && target != _signedProperties)
-                {
-                    return false;
-                }
-
-                octets = Octets(target, reference.Transforms);
-                propertiesCovered |= target == _signedProperties;
-            }
-            else
-            {
-                return false;
-            }
-
-            if (octets is null || !CryptographicOperations.FixedTimeEquals(Hash(hash, octets, Budget), reference.Digest))
+            if (!CryptographicOperations.FixedTimeEquals(Hash(Digests[References[i].DigestMethod], coverage.Octets[i], Budget), References[i].Digest))
             {
                 return false;
             }
         }
 
-        if (!propertiesCovered
-            || _certificateDigest is not { } named
+        if (_certificateDigest is not { } named
             || !Digests.TryGetValue(named.Method, out var certificateHash)
-            || !CryptographicOperations.FixedTimeEquals(Hash(certificateHash, signer.RawData, Budget), named.Value)
-            || Canonical(_signedInfo, _canonicalization, _document) is not { } signed)
+            || !CryptographicOperations.FixedTimeEquals(Hash(certificateHash, signer.RawData, Budget), named.Value))
         {
             return false;
         }
+
+        var signed = coverage.SignedInfo;
 
         try
         {
@@ -856,6 +895,13 @@ internal sealed class XadesSignature
     /// <param name="DigestMethod">Its digest algorithm.</param>
     /// <param name="Digest">Its digest.</param>
     internal sealed record Reference(string? Uri, string Type, IReadOnlyList<XmlElement> Transforms, string DigestMethod, byte[] Digest);
+
+    /// <summary>
+    /// What a signature covers (<see cref="Cover"/>).
+    /// </summary>
+    /// <param name="Octets">The octets of each reference, in the order of <see cref="References"/>.</param>
+    /// <param name="SignedInfo">The canonical <c>SignedInfo</c>, which the value signs.</param>
+    internal sealed record Coverage(IReadOnlyList<byte[]> Octets, byte[] SignedInfo);
 
     /// <summary>
     /// What the signature's references to outside files stand for.
