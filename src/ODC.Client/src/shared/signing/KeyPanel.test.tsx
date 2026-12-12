@@ -1,8 +1,10 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { formatDate } from "@/shared/i18n/format";
+import { captureDownloads } from "@/test/downloads";
 import { renderPage } from "@/test/render";
 import { FakeSigningClient, makeKeyOwner, resetSigning, signing, signingCommands } from "@/test/signing";
-import type { KeyOwner } from "./client";
+import { keyUsage, type KeyCertificate, type KeyOwner } from "./client";
 import { KeyPanel, OwnerCard } from "./KeyPanel";
 
 /**
@@ -198,5 +200,66 @@ describe("OwnerCard", () => {
         expect(screen.queryByText("Шевченко Тарас Григорович")).not.toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Інший ключ" }));
         expect(onForget).toHaveBeenCalledOnce();
+    });
+
+    it("lists every certificate of the key, the signing ones first, and downloads each as EU-<serial>.cer", async () => {
+        const saved = captureDownloads();
+        const blobs: Blob[] = [];
+        vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+            blobs.push(blob as Blob);
+            return `blob:certificate-${blobs.length}`;
+        });
+        const certificates: KeyCertificate[] = [
+            {
+                usage: keyUsage.keyAgreement,
+                keyType: "DSTU4145",
+                serial: "5E98:4D52",
+                issuer: "Тестовий надавач",
+                validFrom: "2026-01-10T00:00:00Z",
+                validTo: "2028-01-10T00:00:00Z",
+                data: new Uint8Array([0x30, 0x82, 0x01]),
+            },
+            {
+                usage: keyUsage.digitalSignature | keyUsage.nonRepudiation,
+                keyType: "DSTU4145",
+                serial: "5E984D53",
+                issuer: "Тестовий надавач",
+                validFrom: "2026-01-10T00:00:00Z",
+                validTo: "2028-01-10T00:00:00Z",
+                data: new Uint8Array([0x30, 0x82, 0x02]),
+            },
+            {
+                usage: 0x04,
+                keyType: null,
+                serial: "",
+                issuer: "Тестовий надавач",
+                validFrom: null,
+                validTo: "2028-01-10T00:00:00Z",
+                data: new Uint8Array([0x30]),
+            },
+        ];
+        const { user } = renderPage(<OwnerCard owner={{ ...makeKeyOwner(), certificates }} />, { user: null });
+
+        expect(screen.getByText("Сертифікати")).toBeInTheDocument();
+        // Each certificate names its own number and term: the owner's single number and term are left out.
+        expect(screen.queryByText("Сертифікат №")).not.toBeInTheDocument();
+        expect(screen.queryByText("Дійсний до")).not.toBeInTheDocument();
+
+        const term = `чинний з ${formatDate("2026-01-10T00:00:00Z")} до ${formatDate("2028-01-10T00:00:00Z")}`;
+        const buttons = within(screen.getByRole("list")).getAllByRole("button");
+        expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
+            "Завантажити сертифікат EU-5E984D53.cer: ЕЦП (ДСТУ 4145), Неспростовність (ДСТУ 4145)",
+            "Завантажити сертифікат EU-5E984D52.cer: Протоколи розподілу ключів (ДСТУ 4145)",
+            "Завантажити сертифікат EU-certificate.cer: Сертифікат",
+        ]);
+        expect(buttons[0]).toHaveTextContent(`EU-5E984D53.cer · ${term}`);
+        expect(buttons[1]).toHaveTextContent(`EU-5E984D52.cer · ${term}`);
+        // Without the start of its term only the file is named.
+        expect(buttons[2]).toHaveTextContent(/^СертифікатEU-certificate\.cer$/);
+
+        await user.click(buttons[1] as HTMLElement);
+        expect(saved).toEqual([{ name: "EU-5E984D52.cer", href: "blob:certificate-1" }]);
+        expect(blobs[0]?.type).toBe("application/pkix-cert");
+        expect(new Uint8Array(await (blobs[0] as Blob).arrayBuffer())).toEqual(new Uint8Array([0x30, 0x82, 0x01]));
     });
 });
