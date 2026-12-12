@@ -8,8 +8,9 @@ namespace ODC.IntegrationTests.Modules.Documents;
 /// The relay of the signing library (<c>/api/v1/eusign/proxy</c>) against fake servers of a certification authority
 /// (<see cref="CaServers"/>): it passes the library's Base64 messages to a named provider host and back, and refuses what
 /// another site or a forged address could make of it (no antiforgery token, another media type, address literals,
-/// internal or unlisted names, other ports and schemes) before anything leaves the server; a server that fails or cannot
-/// be reached answers 502 / 504.
+/// internal or unlisted names, other ports and schemes) before anything leaves the server; a server that fails, cannot
+/// be reached, stalls or breaks off its answer, or answers too much, answers 502 / 504 within the exchange's deadline
+/// (the host's <c>Signing:ProxyTimeoutSeconds</c> is 5).
 /// </summary>
 /// <param name="app">The application.</param>
 [Collection(IntegrationCollection.Name)]
@@ -187,7 +188,40 @@ public sealed class SigningProxyTests(OdcApplication app)
     }
 
     [Fact]
-    public async Task An_answer_over_the_limit_is_a_gateway_error_and_one_without_a_length_never_arrives_cut_short()
+    public async Task A_provider_that_stalls_or_breaks_off_its_answer_is_a_gateway_error_within_the_deadline()
+    {
+        // Review R6-Q04: the headers came at once and the body was read with no deadline of its own, so a provider that
+        // trickled it held the request and a connection for as long as it liked; and a failure after the first block had
+        // been written still tried to answer 504. One deadline covers the whole exchange, and the answer is read whole
+        // before a byte goes to the browser.
+        using var client = await app.Accounts.SignInAsync(Demo.Engineer);
+        try
+        {
+            app.CaServers.Answer = static _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new FailingStream(100_000, stall: true)) };
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            using (var stalled = await client.SendAsync(HttpMethod.Post, Address($"http://{CaServers.Host}/relay-stalled/tsp", "application/timestamp-query"), Body("x"u8.ToArray())))
+            {
+                Assert.Equal(HttpStatusCode.GatewayTimeout, stalled.StatusCode);
+                Assert.NotEqual(Base64, stalled.Content.Headers.ContentType?.MediaType);
+            }
+
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), $"The relay waited {watch.Elapsed}.");
+
+            // More than one block of the answer came before the provider broke off: still a clean gateway error, nothing of
+            // the answer sent.
+            app.CaServers.Answer = static _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new FailingStream(200_000, stall: false)) };
+            using var broken = await client.SendAsync(HttpMethod.Post, Address($"http://{CaServers.Host}/relay-broken-off/tsp", "application/timestamp-query"), Body("x"u8.ToArray()));
+            Assert.Equal(HttpStatusCode.GatewayTimeout, broken.StatusCode);
+            Assert.NotEqual(Base64, broken.Content.Headers.ContentType?.MediaType);
+        }
+        finally
+        {
+            app.CaServers.Answer = CaServers.Answers.Ok;
+        }
+    }
+
+    [Fact]
+    public async Task An_answer_over_the_limit_is_a_gateway_error_with_or_without_a_length()
     {
         using var client = await app.Accounts.SignInAsync(Demo.Engineer);
         try
@@ -199,14 +233,13 @@ public sealed class SigningProxyTests(OdcApplication app)
                 Assert.Equal(HttpStatusCode.BadGateway, declared.StatusCode);
             }
 
-            // Without a length (chunked) the answer starts and then outgrows the limit: the connection ends, so the browser
-            // never takes a shorter message for the whole one.
+            // Without a length (chunked) the answer outgrows the limit while it is read: nothing was sent yet (review R6-Q04),
+            // so it is a gateway error too, never a shorter message.
             app.CaServers.Answer = static _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new EndlessStream(21_000_000)) };
-            await Assert.ThrowsAnyAsync<Exception>(async () =>
+            using (var chunked = await client.SendAsync(HttpMethod.Post, Address($"http://{CaServers.Host}/relay-endless/tsp", "application/timestamp-query"), Body("x"u8.ToArray())))
             {
-                using var chunked = await client.SendAsync(HttpMethod.Post, Address($"http://{CaServers.Host}/relay-endless/tsp", "application/timestamp-query"), Body("x"u8.ToArray()));
-                await chunked.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-            });
+                Assert.Equal(HttpStatusCode.BadGateway, chunked.StatusCode);
+            }
         }
         finally
         {
@@ -375,6 +408,80 @@ public sealed class SigningProxyTests(OdcApplication app)
             _read += count;
             return count;
         }
+
+        /// <inheritdoc />
+        public override void Flush()
+        {
+        }
+
+        /// <inheritdoc />
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    /// <summary>
+    /// An answer's body that gives some bytes and then stalls until the reader gives up, or breaks off like a connection
+    /// that was reset.
+    /// </summary>
+    /// <param name="before">How many bytes it gives first.</param>
+    /// <param name="stall">Whether it then stalls (else it fails).</param>
+    private sealed class FailingStream(int before, bool stall) : Stream
+    {
+        /// <summary>
+        /// How many bytes were read.
+        /// </summary>
+        private int _read;
+
+        /// <inheritdoc />
+        public override bool CanRead => true;
+
+        /// <inheritdoc />
+        public override bool CanSeek => false;
+
+        /// <inheritdoc />
+        public override bool CanWrite => false;
+
+        /// <inheritdoc />
+        public override long Length => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        /// <inheritdoc />
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (_read < before)
+            {
+                var count = Math.Min(buffer.Length, before - _read);
+                buffer.Span[..count].Fill(7);
+                _read += count;
+                return count;
+            }
+
+            if (!stall)
+            {
+                throw new IOException("The provider broke off its answer.");
+            }
+
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+
+        /// <inheritdoc />
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            => ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
 
         /// <inheritdoc />
         public override void Flush()

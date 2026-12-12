@@ -20,7 +20,9 @@ public sealed class SigningOptions
     public static readonly IReadOnlyList<int> DefaultPorts = [80, 443, 8080, 43221, 43222];
 
     /// <summary>
-    /// Gets or sets the timeout of requests to CA servers.
+    /// Gets or sets the timeout of requests to CA servers: for the relay the deadline of a whole exchange — the
+    /// connection, the headers and the body — between 5 and 60 seconds (<c>EuSignProxyEndpoint.Timeout</c>), for the
+    /// server's IIT library its connections, between 1 and 120.
     /// </summary>
     public int ProxyTimeoutSeconds { get; set; } = 20;
 
