@@ -22,6 +22,11 @@ public sealed class MasterRoleTests
     /// </summary>
     private const string OwnerPassword = "Master-Owner-Test-1";
 
+    /// <summary>
+    /// The administration account's password (it exists for the length of the test).
+    /// </summary>
+    private const string AdministratorPassword = "Master-Administration-Test-1";
+
     [Fact]
     public async Task The_master_is_served_by_a_role_that_cannot_change_the_platforms_trail()
     {
@@ -32,30 +37,37 @@ public sealed class MasterRoleTests
         var cancellationToken = TestContext.Current.CancellationToken;
         var suffix = Guid.NewGuid().ToString("N")[..10];
         var account = $"odc_t_mowner_{suffix}";
+        var administrator = $"odc_t_madmin_{suffix}";
         var database = $"odc_t_m_{suffix}";
         var app = MasterDatabase.ApplicationRoleOf(database);
         var secrets = new OrganizationSecrets(new EphemeralDataProtectionProvider());
         await using var setup = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(PostgresServer.Configured!) { Database = "postgres", Pooling = false, Timeout = 60 }.ConnectionString);
         await setup.OpenAsync(cancellationToken);
+
+        // The owner and the administration account apart, as in production with ConnectionStrings:Administration: the
+        // account that creates a role is a member of it (PostgreSQL 16+ grants the creator the admin option), so an owner
+        // that created the role could never have it as a member of its own role (a membership cycle is refused).
         await ExecuteAsync(setup, $"CREATE ROLE \"{account}\" LOGIN NOSUPERUSER CREATEDB CREATEROLE PASSWORD '{OwnerPassword}'", cancellationToken);
+        await ExecuteAsync(setup, $"CREATE ROLE \"{administrator}\" LOGIN NOSUPERUSER CREATEDB CREATEROLE PASSWORD '{AdministratorPassword}'", cancellationToken);
+        var administration = new NpgsqlConnectionStringBuilder(PostgresServer.Configured!) { Database = "postgres", Username = administrator, Password = AdministratorPassword, Pooling = false, Timeout = 60 }.ConnectionString;
+        await using var asAdministrator = new NpgsqlConnection(administration);
+        await asAdministrator.OpenAsync(cancellationToken);
+        var master = Master(account, OwnerPassword, database);
+        var ownerConnectionString = master.OwnerConnectionString;
 
         try
         {
-            var master = Master(account, OwnerPassword, database);
-            var admin = new OrganizationDatabaseAdmin(new OrganizationDatabases(master.OwnerConnectionString, secrets, Options.Create(new OrganizationOptions())), secrets);
+            var admin = new OrganizationDatabaseAdmin(new OrganizationDatabases(master.OwnerConnectionString, secrets, Options.Create(new OrganizationOptions()), administration), secrets);
             await using (var owner = master.OwnerContext(TimeSpan.FromMinutes(10)))
             {
                 await owner.Database.MigrateAsync(cancellationToken);
             }
 
-            await using var asOwner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.OwnerConnectionString) { Pooling = false }.ConnectionString);
-            await asOwner.OpenAsync(cancellationToken);
-
             // A role of that name with a power is refused, not changed.
-            await ExecuteAsync(asOwner, $"CREATE ROLE \"{app}\" LOGIN CREATEDB", cancellationToken);
+            await ExecuteAsync(asAdministrator, $"CREATE ROLE \"{app}\" LOGIN CREATEDB", cancellationToken);
             var powerful = await Assert.ThrowsAsync<InvalidOperationException>(() => admin.EnsureMasterRoleAsync(master, 12, cancellationToken));
             Assert.Contains("CREATEDB", powerful.Message, StringComparison.Ordinal);
-            await ExecuteAsync(asOwner, $"DROP ROLE \"{app}\"", cancellationToken);
+            await ExecuteAsync(asAdministrator, $"DROP ROLE \"{app}\"", cancellationToken);
 
             // Created with the limit, no power, and it signs in with the derived password; a second run changes nothing.
             await PrepareAsync(admin, master, cancellationToken);
@@ -66,7 +78,7 @@ public sealed class MasterRoleTests
             Assert.True(await CanConnectAsync(master.ApplicationConnectionString, cancellationToken));
 
             // A password that no longer signs in is set again.
-            await ExecuteAsync(asOwner, $"ALTER ROLE \"{app}\" PASSWORD 'something-else-1'", cancellationToken);
+            await ExecuteAsync(asAdministrator, $"ALTER ROLE \"{app}\" PASSWORD 'something-else-1'", cancellationToken);
             Assert.False(await CanConnectAsync(master.ApplicationConnectionString, cancellationToken));
             await PrepareAsync(admin, master, cancellationToken);
             Assert.True(await CanConnectAsync(master.ApplicationConnectionString, cancellationToken));
@@ -74,7 +86,8 @@ public sealed class MasterRoleTests
             // A new owner's password derives a new application password, which the next start sets.
             await ExecuteAsync(setup, $"ALTER ROLE \"{account}\" PASSWORD '{OwnerPassword}-2'", cancellationToken);
             var rotated = Master(account, OwnerPassword + "-2", database);
-            var rotatedAdmin = new OrganizationDatabaseAdmin(new OrganizationDatabases(rotated.OwnerConnectionString, secrets, Options.Create(new OrganizationOptions())), secrets);
+            ownerConnectionString = rotated.OwnerConnectionString;
+            var rotatedAdmin = new OrganizationDatabaseAdmin(new OrganizationDatabases(rotated.OwnerConnectionString, secrets, Options.Create(new OrganizationOptions()), administration), secrets);
             Assert.NotEqual(master.ApplicationPassword, rotated.ApplicationPassword);
             await PrepareAsync(rotatedAdmin, rotated, cancellationToken);
             Assert.True(await CanConnectAsync(rotated.ApplicationConnectionString, cancellationToken));
@@ -119,9 +132,17 @@ public sealed class MasterRoleTests
         }
         finally
         {
+            // Each by the account that made it (the configured one need not be a superuser: CI's has CREATEROLE only).
             NpgsqlConnection.ClearAllPools();
-            await ExecuteAsync(setup, $"DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)", CancellationToken.None);
-            await ExecuteAsync(setup, $"DROP ROLE IF EXISTS \"{app}\"", CancellationToken.None);
+            await using (var asOwner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(ownerConnectionString) { Database = "postgres", Pooling = false }.ConnectionString))
+            {
+                await asOwner.OpenAsync(CancellationToken.None);
+                await ExecuteAsync(asOwner, $"DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)", CancellationToken.None);
+            }
+
+            await ExecuteAsync(asAdministrator, $"DROP ROLE IF EXISTS \"{app}\"", CancellationToken.None);
+            await asAdministrator.CloseAsync();
+            await ExecuteAsync(setup, $"DROP ROLE IF EXISTS \"{administrator}\"", CancellationToken.None);
             await ExecuteAsync(setup, $"DROP ROLE IF EXISTS \"{account}\"", CancellationToken.None);
         }
     }
