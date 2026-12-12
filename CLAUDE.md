@@ -895,7 +895,11 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 - **The relay** (`EuSignProxyEndpoint`) asks for the antiforgery token (the worker adds `X-CSRF-TOKEN` to the library's
   requests, `sendTokenToRelay`), contacts only hosts of the trust list or `Signing:AllowedHosts` (DNS names with a dot)
   on the configured ports, and connects only to public addresses (`PublicAddresses.ConnectAsync`: loopback, private and
-  link-local addresses are refused after the name is resolved); only hosts are logged.
+  link-local addresses are refused after the name is resolved); only hosts are logged. One deadline covers the whole
+  exchange with a provider — the connection, the headers and the body (`EuSignProxyEndpoint.Timeout`:
+  `Signing:ProxyTimeoutSeconds`, 5–60 s, the HTTP client's timeout too) — and the answer (at most 20 MB) is read whole
+  before a byte goes to the browser, so a provider that stalls or breaks off is a clean 504 and one that answers too
+  much a 502, never a status after the answer began or a message cut short (review R6-Q04).
 - **The server verifies every document signature** (`ISignatureVerifier` → `DocumentSignatureVerifier`, review C1):
   it reads the format's container (CMS, PAdES `/ByteRange`, ASiC through `SafeZip`: at most 100 entries / 50 MB, XAdES
   with DTDs prohibited), requires exactly one new signer over the registered bytes (an appended file keeps every earlier
@@ -1035,9 +1039,16 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   and certificates per signature, 256 MB plus eight times the signed files processed — every byte base64 decoded,
   canonicalized, hashed or compared counts (`XadesBudget.Processed`), and the clock is read at every step (review
   R3-V02) —, 10 s per stage — beyond them 400 `signature_unreadable` ("too complex") —; two references to one element
-  are refused, a reference of the signed properties' type to anything else fails at once, an object is decoded once;
-  the earlier signatures of an appended ASiC are compared by the SHA-256 of their markup as the file writes it
-  (`XadesDocument.SignatureMarkups`, decoded strictly; review R3-V03); `XadesInspection` (singleton) runs at most half the processors' XML checks at once and answers 503
+  are refused, a reference of the signed properties' type (or to any signed properties) to anything but the signature's
+  own signed properties fails at once, an object is decoded once; every signature — a national one too, before the IIT
+  library gets a byte of it (review R3-W05) — passes `XadesSignature.Cover` within the budget: each reference
+  resolved to its octets by the transforms the server understands, the own signed properties covered, the canonical
+  `SignedInfo` (else 400 `signature_invalid`); a signatures file of the previous version of an appended ASiC stays
+  whole — as it was (the IIT library appends a signatures file of its own) or with the new signature inserted among
+  its root's children, only white space around it, the rest byte for byte (`XadesDocument.Inserted`, decoded strictly
+  in the same encoding; the root, its namespaces, the order and the text between the signatures unchanged), and the
+  inserted signature takes no identifier of the file's (`OwnsIdentifiers`; review R3-V03; else `signature_chain`);
+  `XadesInspection` (singleton) runs at most half the processors' XML checks at once and answers 503
   `signature_busy` after 10 s in the queue (the IIT library is asked between the stages, outside that gate); SHA-2 with
   ECDSA/RSA is verified by .NET (canonical `SignedInfo`, every digest, a signature time-stamp over the canonical
   `SignatureValue`), ДСТУ 4145 by the IIT library (`EUXAdESVerifyData`, `INationalSignatures.VerifyXml`), another

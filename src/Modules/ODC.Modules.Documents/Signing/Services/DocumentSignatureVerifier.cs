@@ -315,7 +315,7 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// Finds the new signature of an ASiC container: the container holds the document unchanged as its only data file,
     /// an appended one keeps every earlier signature and manifest; the new CAdES signature signs the document (ASiC-S) or
     /// its manifest, whose digest of the document is checked when it is SHA-2 (ASiC-E); a new XAdES signature (one
-    /// that no earlier version holds; every earlier one stays whole) signs the data files themselves. A container of several files (<see cref="SignatureEvidence.Files"/>, ASiC-E only) holds
+    /// inserted into a signatures file the previous version holds whole, or in a file of its own; <see cref="XadesDocument.Inserted"/>) signs the data files themselves. A container of several files (<see cref="SignatureEvidence.Files"/>, ASiC-E only) holds
     /// exactly those files, and the manifest names each of them with its digest. Its XML is read within the check's
     /// budget (<see cref="XadesInspection"/>).
     /// </summary>
@@ -385,10 +385,12 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             }
         }
 
-        // A XAdES signatures file may grow by the new signature: every earlier one stays in it whole (its value and its
-        // unsigned properties: a time-stamp, validation data), compared as the files write them, character for character
-        // (review R3-V03: XadesDocument.SignatureMarkups, within the budget). A file the previous version holds as it is
-        // adds nothing and is not read again; the previous file is only scanned, never built.
+        // A XAdES signatures file of the previous version stays whole (review R3-V03): as it was (the IIT library appends
+        // a signatures file of its own), or with the new signature inserted among its root's children and nothing else
+        // changed — not an earlier signature (its value, its unsigned properties: a time-stamp, validation data), not the
+        // root, its attributes and namespace declarations, the order or the text between the signatures, which the earlier
+        // ones' canonical forms depend on (XadesDocument.Inserted, within the budget) —, and the inserted signature takes
+        // no identifier of the file's. A file the previous version holds as it is adds nothing and is not read again.
         var xmlAdded = new List<(byte[] Bytes, XadesDocument Document, XmlElement Signature, int Index)>();
         foreach (var (name, bytes) in entries.Where(static e => IsXmlSignatures(e.Key)))
         {
@@ -404,43 +406,22 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             }
 
             var signatures = signaturesFile.Signatures;
-            var earlier = new Dictionary<string, int>(StringComparer.Ordinal);
-            List<string>? markups = null;
+            IReadOnlyList<int> inserted = [.. Enumerable.Range(0, signatures.Count)];
             if (was is not null)
             {
-                if (XadesDocument.SignatureMarkups(was, budget) is not { } kept)
+                if (XadesDocument.Inserted(was, bytes, budget) is not { } grown
+                    || grown.Any(i => i >= signatures.Count || !signaturesFile.OwnsIdentifiers(signatures[i])))
                 {
                     return NotThePrevious();
                 }
 
-                foreach (var markup in kept)
-                {
-                    earlier[markup] = earlier.GetValueOrDefault(markup) + 1;
-                }
-
-                markups = XadesDocument.SignatureMarkups(bytes, budget);
-                if (markups is null || markups.Count != signatures.Count)
-                {
-                    return Unreadable();
-                }
+                inserted = grown;
             }
 
-            for (var i = 0; i < signatures.Count; i++)
+            foreach (var i in inserted)
             {
                 budget.Step();
-                if (markups is not null && earlier.TryGetValue(markups[i], out var left) && left > 0)
-                {
-                    earlier[markups[i]] = left - 1;
-                }
-                else
-                {
-                    xmlAdded.Add((bytes, signaturesFile, signatures[i], i));
-                }
-            }
-
-            if (earlier.Values.Any(static left => left > 0))
-            {
-                return NotThePrevious();
+                xmlAdded.Add((bytes, signaturesFile, signatures[i], i));
             }
         }
 
@@ -604,7 +585,11 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     /// Reads one XML signature (XAdES) over the signed files, within the check's budget: the signature itself, whether
     /// every reference stands for one of the files and every file is signed (<see cref="XadesSignature.Bind"/>) and a
     /// signature time-stamp .NET verifies. Its signer is named afterwards, outside the budget's turn
-    /// (<see cref="FromXades"/>): a signature of the national algorithms asks the provider's library.
+    /// (<see cref="FromXades"/>): a signature of the national algorithms asks the provider's library — and before that,
+    /// here, it passes every structural check the server's own verification makes (<see cref="XadesSignature.Cover"/>:
+    /// each reference resolved within the budget, a reference of the signed properties' type to the signature's own
+    /// signed properties only, transforms the server understands), so the library never processes what the budget did
+    /// not measure (review R3-W05).
     /// </summary>
     /// <param name="file">The XML file that holds the signature.</param>
     /// <param name="document">The file read.</param>
@@ -620,10 +605,15 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
             return Unreadable();
         }
 
-        var binding = signature.Bind(files);
+        var binding = signature.Bind(files) is { } bound && bound.SignsTheFiles(signature.Budget) ? bound : null;
+        if (binding is not null && signature.IsNational && signature.Cover(binding) is null)
+        {
+            return Refused("signature_invalid", Texts.T("Підпис недійсний: він не відповідає документу або ключу сертифіката."));
+        }
+
         var stamp = signature.StampHere() is { } stamped ? new TimeStamp(stamped.At, stamped.Authority, stamped.Extra) : null;
         var nationalStamp = stamp is null && signature.NationalStampHere() is { } token ? new NationalStamp(token.Token, token.Covered) : null;
-        return new Reading(null, new XmlRead(signature, binding is not null && binding.SignsTheFiles(signature.Budget) ? binding : null, file, stamp) { NationalStamp = nationalStamp });
+        return new Reading(null, new XmlRead(signature, binding, file, stamp) { NationalStamp = nationalStamp });
     }
 
     /// <summary>
@@ -638,11 +628,17 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     private static Result<Found> FromXades(XmlRead read, INationalSignatures national, NationalSignaturePriority priority)
     {
         // A signature of the national algorithms names its certificate by a digest .NET cannot compute: the library
-        // reads which certificate signed (it verifies the value with that very certificate later).
+        // reads which certificate signed (it verifies the value with that very certificate later). It is asked only about
+        // a signature of the files whose references the server resolved within the budget (review R3-W05: ReadXades).
         var signature = read.Signature;
         var signer = signature.Signer;
         if (signature.IsNational)
         {
+            if (read.Binding is null)
+            {
+                return OtherDocument();
+            }
+
             if (national.XmlSigner(read.File, signature.Index, priority) is not { } named)
             {
                 return Unverified();

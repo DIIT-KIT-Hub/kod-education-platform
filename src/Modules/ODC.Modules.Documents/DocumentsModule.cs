@@ -88,10 +88,7 @@ public sealed class DocumentsModule : IModule
         services.AddOptions<SigningOptions>().BindConfiguration(SigningOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<IValidateOptions<SigningOptions>, SigningSettings>();
         services.AddHttpClient(EuSignProxyEndpoint.HttpClientName, static (sp, client) =>
-            {
-                var seconds = sp.GetRequiredService<IOptions<SigningOptions>>().Value.ProxyTimeoutSeconds;
-                client.Timeout = TimeSpan.FromSeconds(Math.Clamp(seconds, 5, 60));
-            })
+                client.Timeout = EuSignProxyEndpoint.Timeout(sp.GetRequiredService<IOptions<SigningOptions>>().Value))
             .ConfigurePrimaryHttpMessageHandler(static () => new SocketsHttpHandler
             {
                 AllowAutoRedirect = false,

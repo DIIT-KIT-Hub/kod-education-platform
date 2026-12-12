@@ -422,6 +422,7 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
         ["Signing:AdditionalTrustAnchors:0"] = Path.Combine(_folder, "test-ca.pem"),
         ["Signing:CheckRevocation"] = "false",
         ["Signing:AllowedHosts:100"] = CaServers.Host,
+        ["Signing:ProxyTimeoutSeconds"] = "5",
         ["Logs:FilePath"] = Path.Combine(_folder, "logs", "odc-.log"),
         ["Spa:Root"] = Path.Combine(_folder, "spa"),
         ["Serilog:MinimumLevel:Default"] = "Warning",
