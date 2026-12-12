@@ -18,9 +18,30 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// too). A revision hidden in a stream's data and named by a <c>startxref</c> in a comment reaches no viewer then: such
 /// a file is refused.
 /// </para>
+/// <para>
+/// Viewers do not all look for that keyword the same way (review R3-W03): PDFium searches only the last kilobytes of
+/// the file and rebuilds the cross-reference from the objects when it finds none there, and pdf.js takes the
+/// cross-reference after the first object of a file whose linearization dictionary is current. So a file read to its
+/// end must end the way every viewer finds its last revision: its last <c>startxref</c> within the last
+/// <see cref="TailLength"/> bytes, followed by nothing but its offset, <c>%%EOF</c> and white space; and the first
+/// object of the file may not be a linearization dictionary whose <c>/L</c> is the file's length. A document saved for
+/// fast web view can still be signed: every update after it leaves its <c>/L</c> shorter than the file, so every viewer
+/// knows the linearization is stale and reads the file from its end, as the check does.
+/// </para>
+/// <para>
+/// The update may have at most <see cref="PdfLimits.MaxRevisions"/> revisions (review R3-W02), and the entries it keeps
+/// count against the memory of the check (review R3-W04).
+/// </para>
 /// </summary>
 internal sealed class PdfUpdate
 {
+    /// <summary>
+    /// How many bytes at the end of a file the last <c>startxref</c> must stand in (review R3-W03: PDFium searches the
+    /// last 4096, every other viewer at least that many; the keyword, an offset of at most ten digits and
+    /// <c>%%EOF</c> take a few dozen).
+    /// </summary>
+    public const int TailLength = 1024;
+
     /// <summary>
     /// The newest definition of every number the update defines.
     /// </summary>
@@ -96,6 +117,11 @@ internal sealed class PdfUpdate
                 if (revision.Section is null || (offset < end && pdf[offset] == '%') || parser.ReadInteger() != revision.Section.Offset)
                 {
                     throw PdfStructureException.Malformed("startxref does not name the revision's cross-reference.");
+                }
+
+                if (update.Revisions.Count >= budget.Limits.MaxRevisions)
+                {
+                    throw PdfStructureException.Limit("The update has too many revisions.");
                 }
 
                 lastStartxref = at;
@@ -176,7 +202,7 @@ internal sealed class PdfUpdate
     /// <summary>
     /// Checks that a viewer takes the <c>startxref</c> that closes the last revision (review R6-V01): the last
     /// occurrence of the keyword in the bytes read, wherever it stands (a comment, a string, a stream's data), is that
-    /// one; and in a file read to its end the last <c>%%EOF</c> of the file, if any, comes after it.
+    /// one; and a file read to its end ends as every viewer finds it (<see cref="CheckFileEnd"/>).
     /// </summary>
     /// <param name="pdf">The whole file.</param>
     /// <param name="from">Where the update starts.</param>
@@ -193,17 +219,80 @@ internal sealed class PdfUpdate
             throw PdfStructureException.Malformed("A viewer would take another startxref than the one of the last revision.");
         }
 
-        if (end != pdf.Length)
+        if (end == pdf.Length)
         {
-            return;
+            CheckFileEnd(pdf, lastStartxref, budget);
+            CheckLinearization(pdf, budget);
+        }
+    }
+
+    /// <summary>
+    /// Checks the end of a file read to its end (review R3-W03): its last <c>startxref</c> stands within the last
+    /// <see cref="TailLength"/> bytes, and after it come only white space, its offset, white space, <c>%%EOF</c> and white
+    /// space — so the last <c>%%EOF</c> follows it and no viewer, however far back it looks, finds another revision.
+    /// </summary>
+    /// <param name="pdf">The whole file.</param>
+    /// <param name="lastStartxref">Where the keyword that closes the last revision stands.</param>
+    /// <param name="budget">The budget of the check.</param>
+    private static void CheckFileEnd(byte[] pdf, int lastStartxref, PdfBudget budget)
+    {
+        if (pdf.Length - lastStartxref > TailLength)
+        {
+            throw PdfStructureException.Malformed("The last startxref is too far from the end of the file.");
         }
 
-        var eof = pdf.AsSpan(0, end).LastIndexOf("%%EOF"u8);
-        budget.Bytes(end - Math.Max(eof, 0));
-        if (eof >= 0 && eof < lastStartxref)
+        budget.Bytes(pdf.Length - lastStartxref);
+        var at = lastStartxref + "startxref".Length;
+        at = SkipWhite(pdf, at);
+        var digits = at;
+        while (at < pdf.Length && char.IsAsciiDigit((char)pdf[at]))
         {
-            throw PdfStructureException.Malformed("The last %%EOF comes before the last revision's startxref.");
+            at++;
         }
+
+        at = SkipWhite(pdf, at);
+        if (at == digits || !pdf.AsSpan(at).StartsWith("%%EOF"u8) || SkipWhite(pdf, at + "%%EOF".Length) != pdf.Length)
+        {
+            throw PdfStructureException.Malformed("The file does not end with startxref, its offset and %%EOF.");
+        }
+    }
+
+    /// <summary>
+    /// Refuses a file whose first object is a linearization dictionary (ISO 32000-2 Annex F) whose <c>/L</c> is the
+    /// file's length (review R3-W03): a viewer that trusts it reads the cross-reference after that object instead of the
+    /// one the last <c>startxref</c> names. An update always makes a true <c>/L</c> shorter than the file, so only a
+    /// dictionary written to match the whole file with its updates is refused.
+    /// </summary>
+    /// <param name="pdf">The whole file.</param>
+    /// <param name="budget">The budget of the check.</param>
+    private static void CheckLinearization(byte[] pdf, PdfBudget budget)
+    {
+        var first = budget.Objects.FirstObject(pdf, () =>
+        {
+            var parser = new PdfParser(pdf, 0, pdf.Length, budget);
+            parser.SkipBlank();
+            return parser.TryReadObjectHeader(out _, out _) ? parser.ReadValue(build: true) : PdfValue.Null;
+        });
+        if (first.IsDictionary && first["Linearized"] is not null && first["L"] is { } length && length.TryInteger(out var l) && l == pdf.Length)
+        {
+            throw PdfStructureException.Malformed("The file's linearization dictionary names its whole length: a viewer would read another cross-reference.");
+        }
+    }
+
+    /// <summary>
+    /// Moves past white space.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <param name="at">Where to start.</param>
+    /// <returns>The first byte that is no white space, or the file's length.</returns>
+    private static int SkipWhite(byte[] pdf, int at)
+    {
+        while (at < pdf.Length && PdfParser.IsWhite(pdf[at]))
+        {
+            at++;
+        }
+
+        return at;
     }
 
     /// <summary>
@@ -226,6 +315,7 @@ internal sealed class PdfUpdate
     private void Close(Revision revision, PdfFile before, Dictionary<int, PdfXrefEntry> state, PdfBudget budget)
     {
         var section = revision.Section!;
+        budget.EntriesKept(revision.Entries.Count);
         var previous = Revisions.Count == 0 ? before.StartXref : Revisions[^1].Section!.Offset;
         if (section.Previous != previous)
         {
@@ -265,7 +355,11 @@ internal sealed class PdfUpdate
 
         foreach (var (number, entry) in revision.Entries)
         {
-            if (entry.InUse)
+            if (entry.InUse && state.TryAdd(number, entry))
+            {
+                budget.EntriesKept(1);
+            }
+            else if (entry.InUse)
             {
                 state[number] = entry;
             }

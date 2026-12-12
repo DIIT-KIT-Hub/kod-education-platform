@@ -8,6 +8,11 @@
  * language, `rdf:parseType` and those fields. A title nested inside a date, as an element or as an attribute of an
  * `rdf:Description`, was left out of the comparison before.
  *
+ * A property is one only where XMP writes properties (review R3-V05, the nested case): an element right inside an
+ * `rdf:Description` of `rdf:RDF`, or an attribute of such an `rdf:Description`. The same name anywhere else — a date
+ * inside the value of `dc:title`, say — is compared like any element or attribute, so the whole value of a property
+ * that may not change stays as it was.
+ *
  * The worker has no DOM, so the XML is read by a small reader of its own, without recursion and within the reading's
  * budget: no DTD or entities but the predefined ones and character references (anything else is no readable XML, and
  * metadata that is no readable XML must stay byte for byte).
@@ -63,10 +68,14 @@ interface Attribute {
     readonly value: string;
 }
 
-/** An open element: its qualified name and the namespaces it declares. */
+/** An open element: its qualified name, its expanded name and the namespaces it declares. */
 interface Open {
     /** The qualified name as written. */
     readonly name: string;
+    /** Its namespace ("" for none). */
+    readonly namespace: string;
+    /** Its local name. */
+    readonly local: string;
     /** The prefixes it binds ("" for the default namespace). */
     readonly namespaces: Map<string, string>;
 }
@@ -216,7 +225,7 @@ function tokens(bytes: Uint8Array, budget: PdfBudget): string[] | null {
             if (!partOfValue || !holdsOnlyValueAttributes(attributes)) {
                 return null;
             }
-        } else if (changing.has(`${namespace}|${local}`)) {
+        } else if (isProperty(open) && changing.has(`${namespace}|${local}`)) {
             if (!holdsOnlyValueAttributes(attributes)) {
                 return null;
             }
@@ -225,8 +234,10 @@ function tokens(bytes: Uint8Array, budget: PdfBudget): string[] | null {
                 skipping = open.length;
             }
         } else {
+            // Changing attributes are properties only on an rdf:Description of rdf:RDF.
+            const described = namespace === rdf && local === "Description" && isElement(open.at(-1), rdf, "RDF");
             const kept = attributes
-                .filter((a) => a.namespace !== xmlns && !changing.has(`${a.namespace}|${a.local}`))
+                .filter((a) => a.namespace !== xmlns && !(described && changing.has(`${a.namespace}|${a.local}`)))
                 .map((a) => `${a.namespace}|${a.local}=${a.value}`)
                 .sort();
             found.push(`<${namespace}|${local} ${kept.join(" ")}`);
@@ -236,11 +247,32 @@ function tokens(bytes: Uint8Array, budget: PdfBudget): string[] | null {
         }
 
         if (!empty) {
-            open.push({ name, namespaces: element.namespaces });
+            open.push({ name, namespace, local, namespaces: element.namespaces });
         }
     }
 
     return open.length === 0 && rooted ? found : null;
+}
+
+/**
+ * Tells whether an element opened inside these elements is a property of the metadata: right inside an
+ * `rdf:Description` of `rdf:RDF` (review R3-V05, the server's `PdfMetadata.IsPropertyOf`).
+ * @param open The elements open around it, outermost first.
+ * @returns Whether it is.
+ */
+function isProperty(open: readonly Open[]): boolean {
+    return isElement(open.at(-1), rdf, "Description") && isElement(open.at(-2), rdf, "RDF");
+}
+
+/**
+ * Tells whether an open element has an expanded name.
+ * @param element The element, or undefined.
+ * @param namespace The namespace.
+ * @param local The local name.
+ * @returns Whether it has.
+ */
+function isElement(element: Open | undefined, namespace: string, local: string): boolean {
+    return element?.namespace === namespace && element.local === local;
 }
 
 /**

@@ -134,13 +134,18 @@ internal sealed class PdfValue
     /// <summary>
     /// Compares two values as a viewer sees them: the same kind and the same content (numbers by value, strings by their
     /// decoded bytes, names decoded, arrays item by item, dictionaries entry by entry). Two absent values are the same.
-    /// The depth is bounded by the parser's limit.
+    /// The depth is bounded by the parser's limit; every value compared and every byte of a string or name counts
+    /// against the budget of the check (review R3-W02: the rules of an update compared the same large values once per
+    /// revision, outside the deadline).
     /// </summary>
     /// <param name="a">One value.</param>
     /// <param name="b">The other value.</param>
+    /// <param name="budget">The budget of the check.</param>
     /// <returns>Whether they are the same.</returns>
-    public static bool Same(PdfValue? a, PdfValue? b)
+    public static bool Same(PdfValue? a, PdfValue? b, PdfBudget budget)
     {
+        ArgumentNullException.ThrowIfNull(budget);
+        budget.Step();
         if (ReferenceEquals(a, b))
         {
             return true;
@@ -151,17 +156,53 @@ internal sealed class PdfValue
             return false;
         }
 
-        return a.Kind switch
+        switch (a.Kind)
         {
-            PdfValueKind.Null => true,
-            PdfValueKind.Boolean => a.Boolean == b.Boolean,
-            PdfValueKind.Number => a.Number == b.Number,
-            PdfValueKind.String => a.Bytes.AsSpan().SequenceEqual(b.Bytes),
-            PdfValueKind.Name => string.Equals(a.Name, b.Name, StringComparison.Ordinal),
-            PdfValueKind.Reference => a.ObjectNumber == b.ObjectNumber && a.Generation == b.Generation,
-            PdfValueKind.Array => a.Items.Count == b.Items.Count && a.Items.Select((item, i) => Same(item, b.Items[i])).All(static same => same),
-            _ => a.Entries.Count == b.Entries.Count && a.Entries.All(entry => Same(entry.Value, b.Entries.GetValueOrDefault(entry.Key))),
-        };
+            case PdfValueKind.Null:
+                return true;
+            case PdfValueKind.Boolean:
+                return a.Boolean == b.Boolean;
+            case PdfValueKind.Number:
+                return a.Number == b.Number;
+            case PdfValueKind.String:
+                budget.Bytes(a.Bytes.Length);
+                return a.Bytes.AsSpan().SequenceEqual(b.Bytes);
+            case PdfValueKind.Name:
+                budget.Bytes(a.Name.Length);
+                return string.Equals(a.Name, b.Name, StringComparison.Ordinal);
+            case PdfValueKind.Reference:
+                return a.ObjectNumber == b.ObjectNumber && a.Generation == b.Generation;
+            case PdfValueKind.Array:
+                if (a.Items.Count != b.Items.Count)
+                {
+                    return false;
+                }
+
+                for (var i = 0; i < a.Items.Count; i++)
+                {
+                    if (!Same(a.Items[i], b.Items[i], budget))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            default:
+                if (a.Entries.Count != b.Entries.Count)
+                {
+                    return false;
+                }
+
+                foreach (var (key, value) in a.Entries)
+                {
+                    if (!Same(value, b.Entries.GetValueOrDefault(key), budget))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+        }
     }
 
     /// <summary>

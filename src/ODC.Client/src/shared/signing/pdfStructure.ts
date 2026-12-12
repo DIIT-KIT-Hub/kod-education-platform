@@ -73,6 +73,19 @@ export interface PdfLimits {
     readonly maxXrefEntries: number;
     /** How many cross-reference sections a file may have. */
     readonly maxSections: number;
+    /**
+     * How many revisions the update that follows a signed version may have (review R3-W02): one signature, and at most a
+     * revision of validation data and a document time-stamp for each of the sixteen time-stamps, with a margin.
+     */
+    readonly maxRevisions: number;
+    /** How many references the scans of one reading may count (review R3-W04). */
+    readonly maxReferences: number;
+    /**
+     * How many bytes one reading may keep of what it reads (review R3-W04): the estimated size of the values it builds,
+     * the bytes of its strings, names and inflated data, the cross-reference entries, offsets and reference counts. The
+     * other limits bound each kind; this one bounds them together.
+     */
+    readonly maxMemoryBytes: number;
     /** How many bytes one stream may inflate to. */
     readonly maxStreamBytes: number;
     /** How many bytes all the streams of one reading may inflate to. */
@@ -94,6 +107,9 @@ export const pdfLimits: PdfLimits = {
     maxObjects: 500_000,
     maxXrefEntries: 4_000_000,
     maxSections: 1_024,
+    maxRevisions: 40,
+    maxReferences: 4_000_000,
+    maxMemoryBytes: 128 * 1024 * 1024,
     maxStreamBytes: 16 * 1024 * 1024,
     maxDecodedBytes: 64 * 1024 * 1024,
     maxStringBytes: 64 * 1024 * 1024,
@@ -103,8 +119,19 @@ export const pdfLimits: PdfLimits = {
 /** How many steps pass between two looks at the clock. */
 const stepsPerClockCheck = 1024;
 
+/** The bytes a value built in memory is counted for (the server's `PdfBudget`). */
+const valueBytes = 112;
+
+/** The bytes a cross-reference entry kept by number is counted for. */
+const entryBytes = 32;
+
+/** The bytes a number counted by a reference scan is counted for. */
+const countBytes = 24;
+
 /**
- * What one reading may still spend: its deadline, the values it builds and the bytes it inflates. Every loop of the
+ * What one reading may still spend: its deadline, the values it builds, the bytes it inflates, the references it counts
+ * and, over all of these, the memory it keeps (review R3-W04: every kind is counted against {@link
+ * PdfLimits.maxMemoryBytes} too, so the limits together stay bounded). Every loop of the
  * reading calls {@link PdfBudget.step}, so the deadline holds whatever the input. It also keeps the streams decoded so
  * far (by where their data lies) and the objects built from the file (by their offset), so reading the same file again
  * up to another length inflates and builds nothing twice (review R3-V01).
@@ -137,6 +164,21 @@ export class PdfBudget {
     /** The bytes of the strings and names built. */
     private stringBytes = 0;
 
+    /** The references counted. */
+    private referenceCount = 0;
+
+    /** The bytes gone over since the clock was last read. */
+    private bytesSinceClock = 0;
+
+    /** The bytes kept, as estimated. */
+    private memoryBytes = 0;
+
+    /** The file whose first object {@link PdfBudget.first} is. */
+    private firstOf: Uint8Array | null = null;
+
+    /** The value of the first object of {@link PdfBudget.firstOf}. */
+    private first: PdfValue = { kind: "null" };
+
     /**
      * Starts a budget.
      * @param limits The limits.
@@ -156,6 +198,20 @@ export class PdfBudget {
         }
     }
 
+    /**
+     * Counts bytes gone over (compared, scanned) and reads the clock every 64 KiB of them.
+     * @param count How many.
+     */
+    bytes(count: number): void {
+        this.bytesSinceClock += count;
+        if (this.bytesSinceClock >= 64 * 1024) {
+            this.bytesSinceClock = 0;
+            if (this.now() > this.deadline) {
+                throw limit("The reading took longer than its deadline.");
+            }
+        }
+    }
+
     /** Counts a cross-reference entry read (a step of work too). */
     xrefEntry(): void {
         if (++this.xrefEntries > this.limits.maxXrefEntries) {
@@ -170,6 +226,8 @@ export class PdfBudget {
         if (++this.values > this.limits.maxValues) {
             throw limit("Too many values.");
         }
+
+        this.memory(valueBytes);
     }
 
     /**
@@ -181,6 +239,8 @@ export class PdfBudget {
         if (this.decodedBytes > this.limits.maxDecodedBytes) {
             throw limit("Too many inflated bytes.");
         }
+
+        this.memory(bytes);
     }
 
     /**
@@ -191,6 +251,66 @@ export class PdfBudget {
         this.stringBytes += bytes;
         if (this.stringBytes > this.limits.maxStringBytes) {
             throw limit("Too many bytes of strings.");
+        }
+
+        this.memory(bytes);
+    }
+
+    /**
+     * Counts cross-reference entries a reading keeps by number against the memory of the reading.
+     * @param count How many.
+     */
+    entriesKept(count: number): void {
+        this.memory(count * entryBytes);
+    }
+
+    /**
+     * Counts offsets a reading keeps (four bytes each) against the memory of the reading.
+     * @param count How many.
+     */
+    offsetsKept(count: number): void {
+        this.memory(count * 4);
+    }
+
+    /**
+     * Counts a reference a scan meets (review R3-W04): every one against {@link PdfLimits.maxReferences}, a number
+     * counted for the first time against the memory of the reading.
+     * @param first Whether the scan counts this number for the first time.
+     */
+    reference(first: boolean): void {
+        if (++this.referenceCount > this.limits.maxReferences) {
+            throw limit("Too many references.");
+        }
+
+        if (first) {
+            this.memory(countBytes);
+        }
+    }
+
+    /**
+     * The value of the file's first object (whether viewers take the file as linearized: review R3-W03), read once per
+     * reading.
+     * @param file The file.
+     * @param read Reads it.
+     * @returns The value, or the null object when the file begins with no object.
+     */
+    firstObject(file: Uint8Array, read: () => PdfValue): PdfValue {
+        if (file !== this.firstOf) {
+            this.first = read();
+            this.firstOf = file;
+        }
+
+        return this.first;
+    }
+
+    /**
+     * Counts bytes the reading keeps against {@link PdfLimits.maxMemoryBytes}.
+     * @param bytes The bytes.
+     */
+    private memory(bytes: number): void {
+        this.memoryBytes += bytes;
+        if (this.memoryBytes > this.limits.maxMemoryBytes) {
+            throw limit("The reading keeps too much in memory.");
         }
     }
 
@@ -281,12 +401,16 @@ export function integerOf(value: PdfValue | undefined): number | null {
 
 /**
  * Compares two values as a viewer sees them (the server's `PdfValue.Same`): the same kind and content, strings by
- * their decoded bytes, numbers by value. Two absent values are the same. The depth is bounded by the parser's limit.
+ * their decoded bytes, numbers by value. Two absent values are the same. The depth is bounded by the parser's limit;
+ * every value compared counts as a step of the reading (review R3-W02: the rules compared the same large values once
+ * per revision, outside the deadline).
  * @param a One value.
  * @param b The other.
+ * @param budget The budget of the reading.
  * @returns Whether they are the same.
  */
-export function same(a: PdfValue | undefined, b: PdfValue | undefined): boolean {
+export function same(a: PdfValue | undefined, b: PdfValue | undefined, budget: PdfBudget): boolean {
+    budget.step();
     if (a === b) {
         return true;
     }
@@ -305,16 +429,17 @@ export function same(a: PdfValue | undefined, b: PdfValue | undefined): boolean 
         case "name":
             return a.name === (b as typeof a).name;
         case "string":
+            budget.bytes(a.bytes.length);
             return sameBytes(a.bytes, (b as typeof a).bytes);
         case "reference":
             return a.number === (b as typeof a).number && a.generation === (b as typeof a).generation;
         case "array": {
             const items = (b as typeof a).items;
-            return a.items.length === items.length && a.items.every((item, i) => same(item, items[i]));
+            return a.items.length === items.length && a.items.every((item, i) => same(item, items[i], budget));
         }
         case "dictionary": {
             const entries = (b as typeof a).entries;
-            return a.entries.size === entries.size && [...a.entries].every(([key, value]) => same(value, entries.get(key)));
+            return a.entries.size === entries.size && [...a.entries].every(([key, value]) => same(value, entries.get(key), budget));
         }
     }
 }
@@ -1391,6 +1516,13 @@ class PdfObjectStream {
             throw malformed("An object stream is shorter than its /First.");
         }
 
+        // Each pair of the header takes at least four bytes ("0 0 "), so /N cannot claim more pairs than its header holds
+        // (review R3-W04, the server's `PdfObjectStream.Open`).
+        if (count * 4 > first + 1) {
+            throw malformed("An object stream's /N is larger than its header.");
+        }
+
+        budget.offsetsKept(count * 2);
         const parser = new PdfParser(data, 0, first, budget);
         const pairs: (readonly [number, number])[] = [];
         for (let i = 0; i < count; i++) {
@@ -1762,7 +1894,11 @@ export function collectReferences(value: PdfValue, references: Set<number>): voi
 /**
  * A PDF up to a length (the signed version a signature follows) as a viewer reads it: through its cross-reference
  * sections, from the last `startxref` along /Prev, the newest entry of a number winning (the server's `PdfFile`).
- * Object streams are decoded when the file is read; objects are read when asked for.
+ * Object streams are decoded when the file is read; objects are read when asked for. A stream's /Length given by
+ * reference names an integer object, never a stream, and the numbers being resolved are tracked and their chain bounded
+ * (review R3-W01: a length that named its own stream, or a cycle of them, recursed until the stack overflowed). The
+ * file's header `%PDF-` must stand at its first byte (review R3-W03: a viewer that finds it further on counts every
+ * offset from there).
  */
 export class PdfFile {
     /** The offset the last `startxref` names. */
@@ -1789,6 +1925,9 @@ export class PdfFile {
     /** The offsets the entries of objects in the file name, in ascending order, once an object is read. */
     private offsets: Int32Array | null = null;
 
+    /** The numbers of the /Length objects being resolved (review R3-W01). */
+    private readonly resolvingLengths = new Set<number>();
+
     /**
      * Creates the file.
      * @param pdf The whole file.
@@ -1814,6 +1953,10 @@ export class PdfFile {
      * @returns The file.
      */
     static async read(pdf: Uint8Array, length: number, budget: PdfBudget): Promise<PdfFile> {
+        if (indexOf(pdf, "%PDF-", 0, Math.min(length, 5)) !== 0) {
+            throw malformed("The file does not begin with its header %PDF-.");
+        }
+
         const keyword = lastIndexOf(pdf, "startxref", length);
         if (keyword < 0) {
             throw malformed("No startxref.");
@@ -1864,6 +2007,7 @@ export class PdfFile {
         for (const [number, entry] of section.entries) {
             if (!this.entries.has(number)) {
                 this.entries.set(number, entry);
+                this.budget.entriesKept(1);
             }
         }
 
@@ -1932,7 +2076,10 @@ export class PdfFile {
             return undefined;
         }
 
-        const found = entry.type === 1 ? this.readInFile(number, entry, true) : this.objectStream(entry.value).read(entry.extra, true);
+        const found =
+            entry.type === 1
+                ? this.readInFile(number, entry, true, undefined, (value) => this.indirectLength(value))
+                : this.objectStream(entry.value).read(entry.extra, true);
         if (found.number !== number) {
             throw malformed("An object stream holds another object where the cross-reference points.");
         }
@@ -1987,13 +2134,23 @@ export class PdfFile {
 
         const trailers = new Set<number>();
         this.trailers.forEach((trailer) => collectReferences(trailer, trailers));
+        // Every reference counts for the reading (review R3-W04), a number counted for the first time for its memory too;
+        // the distinct numbers are at most those a file may have.
         const counts = new Map<number, number>();
-        const count = (number: number) => counts.set(number, (counts.get(number) ?? 0) + 1);
+        const count = (number: number) => {
+            const known = counts.get(number);
+            this.budget.reference(known === undefined);
+            if (known === undefined && counts.size >= this.budget.limits.maxObjects) {
+                throw limit("The file refers to too many numbers.");
+            }
+
+            counts.set(number, (known ?? 0) + 1);
+        };
         for (const [number, entry] of this.entries) {
             this.budget.step();
             const found =
                 entry.type === 1
-                    ? this.readInFile(number, entry, false, count)
+                    ? this.readInFile(number, entry, false, count, (value) => this.indirectLength(value))
                     : entry.type === 2
                       ? this.objectStream(entry.value).read(entry.extra, false, count)
                       : null;
@@ -2045,16 +2202,23 @@ export class PdfFile {
      * @param entry Its entry.
      * @param build Whether to build the value.
      * @param references Called with the numbers it refers to.
+     * @param length Resolves a stream's /Length.
      * @returns The object.
      */
-    private readInFile(number: number, entry: PdfXrefEntry, build: boolean, references?: (number: number) => void): PdfObject {
+    private readInFile(
+        number: number,
+        entry: PdfXrefEntry,
+        build: boolean,
+        references: ((number: number) => void) | undefined,
+        length: (value: PdfValue | undefined) => number,
+    ): PdfObject {
         if (entry.value >= this.length) {
             throw malformed("A cross-reference entry points outside the file.");
         }
 
         const found =
             (build ? this.budget.findObject(this.pdf, entry.value, this.length) : undefined) ??
-            readObject(this.at(entry.value), build, references, (value) => this.indirectLength(value));
+            readObject(this.at(entry.value), build, references, length);
         if (found.number !== number || found.generation !== entry.extra) {
             throw malformed("Another object stands where the cross-reference points.");
         }
@@ -2077,6 +2241,7 @@ export class PdfFile {
     private checkAlone(offset: number, end: number): void {
         if (this.offsets === null) {
             this.offsets = Int32Array.from([...this.entries.values()].filter((e) => e.type === 1).map((e) => e.value)).sort();
+            this.budget.offsetsKept(this.offsets.length);
         }
 
         // The first offset after the object's own.
@@ -2154,40 +2319,72 @@ export class PdfFile {
      * @returns The length.
      */
     private inFileLength(value: PdfValue | undefined): number {
-        if (value?.kind !== "reference") {
-            return directLength(value);
-        }
-
-        const entry = this.entry(value.number);
-        if (entry?.type !== 1) {
-            throw malformed("An object stream's /Length is not in the file.");
-        }
-
-        return directLength(this.readInFile(value.number, entry, true).value);
+        return value?.kind === "reference" ? this.lengthObject(value.number, false) : directLength(value);
     }
 
     /**
-     * A stream length written directly or as an integer object anywhere.
+     * A stream length written directly or as an integer object anywhere (in the file, or in an object stream).
      * @param value The /Length value.
      * @returns The length.
      */
     private indirectLength(value: PdfValue | undefined): number {
-        if (value?.kind !== "reference") {
-            return directLength(value);
-        }
-
-        const entry = this.entry(value.number);
-        if (entry?.type !== 2) {
-            return this.inFileLength(value);
-        }
-
-        const found = this.objectStream(entry.value).read(entry.extra, true);
-        if (found.number !== value.number) {
-            throw malformed("Another object stands where the cross-reference points.");
-        }
-
-        return directLength(found.value);
+        return value?.kind === "reference" ? this.lengthObject(value.number, true) : directLength(value);
     }
+
+    /**
+     * Reads the integer object a /Length names (review R3-W01, the server's `PdfFile.LengthObject`): it is read with a
+     * resolver that refuses a stream, so it never asks for another length in the file. A number named again while it is
+     * resolved, or a chain longer than {@link maxLengthChain}, is refused as unreadable.
+     * @param number The number of the length object.
+     * @param inObjectStream Whether the object may stand in an object stream.
+     * @returns The length.
+     */
+    private lengthObject(number: number, inObjectStream: boolean): number {
+        if (this.resolvingLengths.size >= maxLengthChain || this.resolvingLengths.has(number)) {
+            throw malformed("A stream's /Length refers back to a length being read.");
+        }
+
+        this.resolvingLengths.add(number);
+        try {
+            const entry = this.entry(number);
+            let found: PdfObject;
+            if (entry?.type === 1) {
+                found = this.readInFile(number, entry, true, undefined, noLengthOfALength);
+            } else if (entry?.type === 2 && inObjectStream) {
+                found = this.objectStream(entry.value).read(entry.extra, true);
+            } else {
+                throw malformed("A stream's /Length names no object the file holds where it may stand.");
+            }
+
+            if (found.number !== number) {
+                throw malformed("Another object stands where the cross-reference points.");
+            }
+
+            // An object an earlier reading kept may be a stream: a length is an integer, never a stream.
+            if (found.isStream) {
+                throw malformed("A stream's /Length names a stream.");
+            }
+
+            return directLength(found.value);
+        } finally {
+            this.resolvingLengths.delete(number);
+        }
+    }
+}
+
+/**
+ * How many /Length objects one length may go through: a stream's length object inside an object stream, and that
+ * object stream's own length object in the file (review R3-W01).
+ */
+const maxLengthChain = 2;
+
+/**
+ * The length resolver of a /Length object itself: it must be an integer, so a stream there is refused before its own
+ * length is ever asked for (review R3-W01).
+ * @returns Never.
+ */
+function noLengthOfALength(): number {
+    throw malformed("A stream's /Length names a stream.");
 }
 
 /**
@@ -2205,25 +2402,99 @@ export interface PdfRevision {
 }
 
 /**
+ * How many bytes at the end of a file the last `startxref` must stand in (review R3-W03, the server's
+ * `PdfUpdate.TailLength`).
+ */
+export const pdfTailLength = 1024;
+
+/**
  * Checks that a viewer takes the `startxref` that closes the last revision (review R6-V01): the last occurrence of the
- * keyword in the bytes read, wherever it stands (a comment, a string, a stream's data), is that one; and in a file read
- * to its end the last `%%EOF` of the file, if any, comes after it.
+ * keyword in the bytes read, wherever it stands (a comment, a string, a stream's data), is that one; and a file read to
+ * its end ends as every viewer finds it (review R3-W03): the keyword within the last {@link pdfTailLength} bytes,
+ * followed only by its offset, `%%EOF` and white space, and no first object that is a linearization dictionary whose
+ * /L is the file's length (a viewer would read the cross-reference after it).
  * @param pdf The whole file.
  * @param from Where the update starts.
  * @param end Where the part read ends.
  * @param lastStartxref Where the keyword that closes the last revision stands.
+ * @param budget The budget of the reading.
  */
-function checkViewersStartxref(pdf: Uint8Array, from: number, end: number, lastStartxref: number): void {
+function checkViewersStartxref(pdf: Uint8Array, from: number, end: number, lastStartxref: number, budget: PdfBudget): void {
     const keyword = lastIndexOf(pdf, "startxref", end);
     if (keyword !== lastStartxref || keyword < from) {
         throw malformed("A viewer would take another startxref than the one of the last revision.");
     }
 
     if (end === pdf.length) {
-        const eof = lastIndexOf(pdf, "%%EOF", end);
-        if (eof >= 0 && eof < lastStartxref) {
-            throw malformed("The last %%EOF comes before the last revision's startxref.");
+        checkFileEnd(pdf, lastStartxref);
+        checkLinearization(pdf, budget);
+    }
+}
+
+/**
+ * Checks that a whole file ends as every viewer finds its last revision (review R3-W03): its last `startxref` within the
+ * last {@link pdfTailLength} bytes, followed only by its offset, `%%EOF` and white space, and no current linearization
+ * dictionary. {@link PdfUpdate.read} checks it for an update read to the end of the file; a file whose newest signature
+ * covers it to its last byte is checked with this.
+ * @param pdf The whole file.
+ * @param budget The budget of the reading.
+ */
+export function checkFileEndsAsViewersRead(pdf: Uint8Array, budget: PdfBudget): void {
+    const from = Math.max(0, pdf.length - pdfTailLength);
+    const keyword = lastIndexOf(pdf.subarray(from), "startxref", pdf.length - from);
+    if (keyword < 0) {
+        throw malformed("The last startxref is too far from the end of the file.");
+    }
+
+    checkFileEnd(pdf, from + keyword);
+    checkLinearization(pdf, budget);
+}
+
+/**
+ * Checks the end of a file read to its end (review R3-W03, the server's `PdfUpdate.CheckFileEnd`).
+ * @param pdf The whole file.
+ * @param lastStartxref Where the keyword that closes the last revision stands.
+ */
+function checkFileEnd(pdf: Uint8Array, lastStartxref: number): void {
+    if (pdf.length - lastStartxref > pdfTailLength) {
+        throw malformed("The last startxref is too far from the end of the file.");
+    }
+
+    const skipWhite = (from: number) => {
+        let at = from;
+        while (at < pdf.length && isWhite(pdf[at] ?? -1)) {
+            at++;
         }
+
+        return at;
+    };
+    let at = skipWhite(lastStartxref + "startxref".length);
+    const digits = at;
+    while (at < pdf.length && (pdf[at] ?? 0) >= 0x30 && (pdf[at] ?? 0) <= 0x39) {
+        at++;
+    }
+
+    at = skipWhite(at);
+    if (at === digits || indexOf(pdf, "%%EOF", at, at + 5) !== at || skipWhite(at + 5) !== pdf.length) {
+        throw malformed("The file does not end with startxref, its offset and %%EOF.");
+    }
+}
+
+/**
+ * Refuses a file whose first object is a linearization dictionary whose /L is the file's length (review R3-W03, the
+ * server's `PdfUpdate.CheckLinearization`): an update always leaves a true /L shorter than the file, so a document saved
+ * for fast web view can still be signed.
+ * @param pdf The whole file.
+ * @param budget The budget of the reading.
+ */
+function checkLinearization(pdf: Uint8Array, budget: PdfBudget): void {
+    const first = budget.firstObject(pdf, () => {
+        const parser = new PdfParser(pdf, 0, pdf.length, budget);
+        parser.skipBlank();
+        return parser.tryReadObjectHeader() === null ? nullValue : parser.readValue(true);
+    });
+    if (first.kind === "dictionary" && entryOf(first, "Linearized") !== undefined && integerOf(entryOf(first, "L")) === pdf.length) {
+        throw malformed("The file's linearization dictionary names its whole length: a viewer would read another cross-reference.");
     }
 }
 
@@ -2268,7 +2539,11 @@ function updateStreamLength(value: PdfValue | undefined): number {
  * update may hold `startxref`, only white space may stand between the keyword and its offset, the last `startxref` of
  * the bytes read must be the one that closes the last revision, and the last `%%EOF` of a file read to its end must
  * come after it. A revision hidden in a stream's data and named by a `startxref` in a comment reaches no viewer then:
- * such a file is refused.
+ * such a file is refused. A file read to its end must also end as every viewer finds it, and its first object may not
+ * be a current linearization dictionary (review R3-W03, {@link checkViewersStartxref}).
+ *
+ * The update may have at most {@link PdfLimits.maxRevisions} revisions (review R3-W02), and the entries it keeps count
+ * against the memory of the reading (review R3-W04).
  */
 export class PdfUpdate {
     /** The revisions, oldest first. */
@@ -2329,9 +2604,13 @@ export class PdfUpdate {
                     throw malformed("startxref does not name the revision's cross-reference.");
                 }
 
+                if (update.revisions.length >= budget.limits.maxRevisions) {
+                    throw limit("The update has too many revisions.");
+                }
+
                 lastStartxref = at;
                 revision.end = parser.position;
-                update.close(revision, before, state);
+                update.close(revision, before, state, budget);
                 revision = { start: parser.position, end: -1, objects: [], section: null };
                 continue;
             }
@@ -2357,7 +2636,7 @@ export class PdfUpdate {
             throw malformed("The update ends without a cross-reference and startxref.");
         }
 
-        checkViewersStartxref(pdf, from, end, lastStartxref);
+        checkViewersStartxref(pdf, from, end, lastStartxref, budget);
         return update;
     }
 
@@ -2397,12 +2676,15 @@ export class PdfUpdate {
      * @param revision The revision.
      * @param before The signed version.
      * @param state The entries the update's earlier revisions made current.
+     * @param budget The budget of the reading.
      */
-    private close(revision: PdfRevision, before: PdfFile, state: Map<number, PdfXrefEntry>): void {
+    private close(revision: PdfRevision, before: PdfFile, state: Map<number, PdfXrefEntry>, budget: PdfBudget): void {
         const section = revision.section;
         if (section === null) {
             throw malformed("A revision without a cross-reference.");
         }
+
+        budget.entriesKept(section.entries.size);
 
         const previous = this.revisions.at(-1)?.section?.offset ?? before.startXref;
         if (previousOf(section) !== previous) {
@@ -2438,6 +2720,10 @@ export class PdfUpdate {
 
         for (const [number, entry] of section.entries) {
             if (entry.type !== 0) {
+                if (!state.has(number)) {
+                    budget.entriesKept(1);
+                }
+
                 state.set(number, entry);
             }
         }

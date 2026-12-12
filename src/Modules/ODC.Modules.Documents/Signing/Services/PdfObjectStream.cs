@@ -83,6 +83,14 @@ internal sealed class PdfObjectStream
             throw PdfStructureException.Malformed("An object stream is shorter than its /First.");
         }
 
+        // Each pair of the header takes at least four bytes ("0 0 "), so /N cannot claim more pairs than its header holds,
+        // and the pairs kept count against the memory of the check (review R3-W04).
+        if (count * 4 > first + 1)
+        {
+            throw PdfStructureException.Malformed("An object stream's /N is larger than its header.");
+        }
+
+        budget.OffsetsKept(count * 2);
         var parser = new PdfParser(data, 0, (int)first, budget);
         var pairs = new (int Number, int Offset)[(int)count];
         for (var i = 0; i < count; i++)

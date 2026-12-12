@@ -19,6 +19,7 @@ import {
     PdfUpdate,
     type PdfRevision,
     type PdfValue,
+    checkFileEndsAsViewersRead,
     decode,
     entryOf,
     integerOf,
@@ -333,6 +334,12 @@ async function signedToTheEnd(pdf: Uint8Array, found: readonly FoundSignature[],
 
     // A signature lies inside the bytes it covers, so none stands after those of the newest one.
     let at = Math.max(...signers.map((s) => (s.range ? s.range.second + s.range.rest : 0)));
+    if (at === pdf.length) {
+        // No update follows to check the end of the file: the server checks it with the signature's own update
+        // (review R3-W03).
+        checkFileEndsAsViewersRead(pdf, budget);
+    }
+
     while (at < pdf.length) {
         // The validation data before the next time-stamp (all of it when there is none) is judged on this very reading.
         const before = await PdfFile.read(pdf, at, budget);
@@ -445,12 +452,15 @@ function trailersKeep(change: Change): boolean {
     const was = change.before.trailer;
     return change.update.revisions.every((revision: PdfRevision) => {
         const trailer = revision.section?.trailer;
-        if (!same(entryOf(trailer, "Root"), entryOf(was, "Root")) || !same(entryOf(trailer, "Encrypt"), entryOf(was, "Encrypt"))) {
+        if (
+            !same(entryOf(trailer, "Root"), entryOf(was, "Root"), change.budget) ||
+            !same(entryOf(trailer, "Encrypt"), entryOf(was, "Encrypt"), change.budget)
+        ) {
             return false;
         }
 
         const info = entryOf(trailer, "Info");
-        if (info === undefined || same(info, entryOf(was, "Info"))) {
+        if (info === undefined || same(info, entryOf(was, "Info"), change.budget)) {
             return true;
         }
 
@@ -459,7 +469,7 @@ function trailersKeep(change: Change): boolean {
             info.kind === "reference" &&
             change.isNew(info.number) &&
             written !== undefined &&
-            isAllowedInfo(change.before.resolve(entryOf(was, "Info")), written)
+            isAllowedInfo(change.before.resolve(entryOf(was, "Info")), written, change.budget)
         );
     });
 }
@@ -483,7 +493,7 @@ function isAllowedRedefinition(change: Change, defined: PdfObject, validationDat
     }
 
     if (number === change.infoNumber) {
-        return isAllowedInfo(was.value, defined);
+        return isAllowedInfo(was.value, defined, change.budget);
     }
 
     if (validationData || was.isStream !== defined.isStream) {
@@ -497,7 +507,10 @@ function isAllowedRedefinition(change: Change, defined: PdfObject, validationDat
     }
 
     if (number === change.fieldsNumber) {
-        return change.before.referenceCount(number) === 1 && growsBy(was.value, defined.value, (r) => change.isNewSignatureField(r));
+        return (
+            change.before.referenceCount(number) === 1 &&
+            growsBy(was.value, defined.value, (r) => change.isNewSignatureField(r), change.budget)
+        );
     }
 
     if (number === change.metadataNumber) {
@@ -508,7 +521,7 @@ function isAllowedRedefinition(change: Change, defined: PdfObject, validationDat
             typeOf(was) === "Metadata" &&
             typeOf(defined) === "Metadata" &&
             change.before.referenceCount(number) === 1 &&
-            sameExcept(defined.value, was.value, ["Length", "Filter", "DecodeParms"]) &&
+            sameExcept(defined.value, was.value, ["Length", "Filter", "DecodeParms"], change.budget) &&
             change.metadataChangesOnlyDates()
         );
     }
@@ -522,7 +535,10 @@ function isAllowedRedefinition(change: Change, defined: PdfObject, validationDat
     }
 
     if (was.value.kind === "array" && change.isAnnotationList(number)) {
-        return change.before.referenceCount(number) === 1 && growsBy(was.value, defined.value, (r) => change.isNewSignatureWidget(r));
+        return (
+            change.before.referenceCount(number) === 1 &&
+            growsBy(was.value, defined.value, (r) => change.isNewSignatureWidget(r), change.budget)
+        );
     }
 
     return isSigning(change, was.value, defined.value);
@@ -553,7 +569,7 @@ function isAllowedNewObject(change: Change, defined: PdfObject, validationData: 
 
     if (type === "Pages") {
         // Some signers write the catalog again with an exact copy of the root of the page tree.
-        return !validationData && !defined.isStream && same(value, change.pageRoot);
+        return !validationData && !defined.isStream && same(value, change.pageRoot, change.budget);
     }
 
     const subtype = nameAt(value, "Subtype");
@@ -579,7 +595,11 @@ function isAllowedNewObject(change: Change, defined: PdfObject, validationData: 
 function isAllowedCatalog(change: Change, defined: PdfObject, validationData: boolean): boolean {
     const now = defined.value;
     const was = change.catalog;
-    if (defined.isStream || now.kind !== "dictionary" || !sameExcept(now, was, validationData ? ["DSS"] : ["DSS", "AcroForm", "Pages"])) {
+    if (
+        defined.isStream ||
+        now.kind !== "dictionary" ||
+        !sameExcept(now, was, validationData ? ["DSS"] : ["DSS", "AcroForm", "Pages"], change.budget)
+    ) {
         return false;
     }
 
@@ -589,14 +609,14 @@ function isAllowedCatalog(change: Change, defined: PdfObject, validationData: bo
 
     const pages = entryOf(now, "Pages");
     if (
-        !same(pages, entryOf(was, "Pages")) &&
-        !(pages?.kind === "reference" && change.isNew(pages.number) && same(change.resolve(pages), change.pageRoot))
+        !same(pages, entryOf(was, "Pages"), change.budget) &&
+        !(pages?.kind === "reference" && change.isNew(pages.number) && same(change.resolve(pages), change.pageRoot, change.budget))
     ) {
         return false;
     }
 
     const form = entryOf(now, "AcroForm");
-    if (same(form, entryOf(was, "AcroForm"))) {
+    if (same(form, entryOf(was, "AcroForm"), change.budget)) {
         return true;
     }
 
@@ -620,14 +640,17 @@ function isAllowedForm(change: Change, was: PdfValue | undefined, now: PdfValue 
     const flags = entryOf(now, "SigFlags");
     if (
         now?.kind !== "dictionary" ||
-        !sameExcept(now, before, ["Fields", "SigFlags"]) ||
+        !sameExcept(now, before, ["Fields", "SigFlags"], change.budget) ||
         (flags !== undefined && integerOf(flags) === null)
     ) {
         return false;
     }
 
-    return growsBy(change.before.resolve(entryOf(before, "Fields")), change.resolve(entryOf(now, "Fields")), (r) =>
-        change.isNewSignatureField(r),
+    return growsBy(
+        change.before.resolve(entryOf(before, "Fields")),
+        change.resolve(entryOf(now, "Fields")),
+        (r) => change.isNewSignatureField(r),
+        change.budget,
     );
 }
 
@@ -641,9 +664,12 @@ function isAllowedForm(change: Change, was: PdfValue | undefined, now: PdfValue 
 function isAllowedPage(change: Change, was: PdfValue, now: PdfValue): boolean {
     return (
         now.kind === "dictionary" &&
-        sameExcept(now, was, ["Annots"]) &&
-        growsBy(change.before.resolve(entryOf(was, "Annots")), change.resolve(entryOf(now, "Annots")), (r) =>
-            change.isNewSignatureWidget(r),
+        sameExcept(now, was, ["Annots"], change.budget) &&
+        growsBy(
+            change.before.resolve(entryOf(was, "Annots")),
+            change.resolve(entryOf(now, "Annots")),
+            (r) => change.isNewSignatureWidget(r),
+            change.budget,
         )
     );
 }
@@ -652,9 +678,10 @@ function isAllowedPage(change: Change, was: PdfValue, now: PdfValue): boolean {
  * Checks the document information written again: only its producer, creator and dates change, as strings.
  * @param was The signed version's information, or undefined.
  * @param defined The new information.
+ * @param budget The budget of the reading.
  * @returns Whether it is allowed.
  */
-function isAllowedInfo(was: PdfValue | undefined, defined: PdfObject): boolean {
+function isAllowedInfo(was: PdfValue | undefined, defined: PdfObject, budget: PdfBudget): boolean {
     const now = defined.value;
     const before = was?.kind === "dictionary" ? was.entries : new Map<string, PdfValue>();
     if (defined.isStream || now.kind !== "dictionary") {
@@ -662,8 +689,9 @@ function isAllowedInfo(was: PdfValue | undefined, defined: PdfObject): boolean {
     }
 
     return [...new Set([...now.entries.keys(), ...before.keys()])].every((key) => {
+        budget.step();
         const value = now.entries.get(key);
-        return changingInfoKeys.has(key) ? value === undefined || value.kind === "string" : same(value, before.get(key));
+        return changingInfoKeys.has(key) ? value === undefined || value.kind === "string" : same(value, before.get(key), budget);
     });
 }
 
@@ -682,7 +710,7 @@ function isSigning(change: Change, was: PdfValue, now: PdfValue): boolean {
         nameAt(was, "FT") === "Sig" &&
         entryOf(was, "V") === undefined &&
         now.kind === "dictionary" &&
-        sameExcept(now, was, ["V"]) &&
+        sameExcept(now, was, ["V"], change.budget) &&
         signature?.kind === "reference" &&
         change.isNew(signature.number) &&
         isSignatureDictionary(change.resolve(signature))
@@ -700,9 +728,10 @@ interface Reference {
 /**
  * Reads the references of a list.
  * @param list The list: an array of references, null or absent (empty).
+ * @param budget The budget of the reading: every item counts (review R3-W02).
  * @returns The references by `number generation`, or null when it is no such list.
  */
-function referencesOf(list: PdfValue | undefined): Map<string, Reference> | null {
+function referencesOf(list: PdfValue | undefined, budget: PdfBudget): Map<string, Reference> | null {
     if (list === undefined || list.kind === "null") {
         return new Map();
     }
@@ -713,6 +742,7 @@ function referencesOf(list: PdfValue | undefined): Map<string, Reference> | null
 
     const references = new Map<string, Reference>();
     for (const item of list.items) {
+        budget.step();
         if (item.kind !== "reference") {
             return null;
         }
@@ -729,11 +759,17 @@ function referencesOf(list: PdfValue | undefined): Map<string, Reference> | null
  * @param was The signed version's list, or undefined.
  * @param now The new list, or undefined.
  * @param accepts Accepts an added object by its reference.
+ * @param budget The budget of the reading.
  * @returns Whether it does.
  */
-function growsBy(was: PdfValue | undefined, now: PdfValue | undefined, accepts: (reference: Reference) => boolean): boolean {
-    const before = referencesOf(was);
-    const after = referencesOf(now);
+function growsBy(
+    was: PdfValue | undefined,
+    now: PdfValue | undefined,
+    accepts: (reference: Reference) => boolean,
+    budget: PdfBudget,
+): boolean {
+    const before = referencesOf(was, budget);
+    const after = referencesOf(now, budget);
     if (before === null || after === null || [...before.keys()].some((key) => !after.has(key))) {
         return false;
     }
@@ -746,14 +782,19 @@ function growsBy(was: PdfValue | undefined, now: PdfValue | undefined, accepts: 
  * @param now One dictionary.
  * @param was The other.
  * @param except The keys left out.
+ * @param budget The budget of the reading: every key counts (review R3-W02: the rules compare the dictionaries of every
+ * revision, so a large one compared again and again spends the deadline).
  * @returns Whether every other entry is the same (or absent in both).
  */
-function sameExcept(now: PdfValue, was: PdfValue, except: readonly string[]): boolean {
+function sameExcept(now: PdfValue, was: PdfValue, except: readonly string[], budget: PdfBudget): boolean {
     const keys = new Set([
         ...(now.kind === "dictionary" ? now.entries.keys() : []),
         ...(was.kind === "dictionary" ? was.entries.keys() : []),
     ]);
-    return [...keys].every((key) => except.includes(key) || same(entryOf(now, key), entryOf(was, key)));
+    return [...keys].every((key) => {
+        budget.step();
+        return except.includes(key) || same(entryOf(now, key), entryOf(was, key), budget);
+    });
 }
 
 /**
@@ -884,7 +925,7 @@ class Change {
     constructor(
         readonly before: PdfFile,
         readonly update: PdfUpdate,
-        private readonly budget: PdfBudget,
+        readonly budget: PdfBudget,
     ) {}
 
     /** The number of the catalog. */
@@ -1058,7 +1099,7 @@ class Change {
             }
         } else {
             const kids = entryOf(value, "Kids");
-            const widgets = kids === undefined ? null : referencesOf(kids);
+            const widgets = kids === undefined ? null : referencesOf(kids, this.budget);
             if (
                 nameAt(value, "FT") !== "Sig" ||
                 (kids !== undefined && (widgets === null || [...widgets.values()].some((kid) => !this.isNew(kid.number))))

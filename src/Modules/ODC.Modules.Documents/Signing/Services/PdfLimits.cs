@@ -4,6 +4,14 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// The limits of reading a PDF on the server (review R3-T02): a PDF arrives from anyone with <c>signing.use</c> or a
 /// signing turn, so nothing in it may take the server's stack, memory or time. Real documents and signatures stay far
 /// below every limit; one beyond it is refused as too complex (400), never read further.
+/// <para>
+/// Every limit holds for the whole check (all its readings of the file together), never for one reading or one section,
+/// and what a check keeps in memory is counted once more against <see cref="MaxMemoryBytes"/> (review R3-W04: the limits
+/// of one kind added up to hundreds of megabytes): the values it builds (an estimate of their objects), the bytes of
+/// its strings and names, the bytes it inflates, the cross-reference entries its readings keep, the offsets it sorts and
+/// the numbers its reference scans count. Beside the file itself, one check therefore holds at most
+/// <see cref="MaxMemoryBytes"/> (128 MB) of what it reads, and the server at most <see cref="Concurrency"/> times that.
+/// </para>
 /// </summary>
 internal sealed record PdfLimits
 {
@@ -53,6 +61,27 @@ internal sealed record PdfLimits
     /// Gets how many cross-reference sections (revisions) a file may have.
     /// </summary>
     public int MaxSections { get; init; } = 1_024;
+
+    /// <summary>
+    /// Gets how many revisions the update that follows a signed version may have (review R3-W02: each revision is
+    /// compared with the signed version, and their number was not bounded). A signer writes one revision; after it come
+    /// at most one revision of validation data before each of <see cref="MaxDocumentTimeStamps"/> document time-stamps,
+    /// the time-stamp's own and the validation data after the last one: 2 × 16 + 2, with a margin.
+    /// </summary>
+    public int MaxRevisions { get; init; } = 40;
+
+    /// <summary>
+    /// Gets how many references the scans of one check may count, in all its readings together (review R3-W04: the
+    /// count had no limit of its own). The distinct numbers a reading counts are at most <see cref="MaxObjects"/>.
+    /// </summary>
+    public long MaxReferences { get; init; } = 4_000_000;
+
+    /// <summary>
+    /// Gets how many bytes one check may keep of what it reads (review R3-W04): the estimated size of the values it
+    /// builds, the bytes of its strings, names and inflated data, the cross-reference entries, offsets and reference
+    /// counts of its readings. The other limits bound each kind; this one bounds them together.
+    /// </summary>
+    public long MaxMemoryBytes { get; init; } = 128L * 1024 * 1024;
 
     /// <summary>
     /// Gets how many bytes one object or cross-reference stream may inflate to.
