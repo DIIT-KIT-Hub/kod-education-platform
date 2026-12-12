@@ -10,6 +10,21 @@ import { MessageList } from "./MessageList";
 
 vi.mock("@/shared/realtime/live", () => import("@/shared/realtime/fakeLive"));
 
+/** The virtualizer of the list last rendered, to compare where it places the rows with where the page draws them. */
+const latest = vi.hoisted(() => ({ virtualizer: null as { getVirtualItems: () => readonly { index: number; start: number }[] } | null }));
+
+vi.mock("@tanstack/react-virtual", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("@tanstack/react-virtual")>();
+    return {
+        ...actual,
+        useVirtualizer: (...args: Parameters<typeof actual.useVirtualizer>) => {
+            const virtualizer = actual.useVirtualizer(...args);
+            latest.virtualizer = virtualizer;
+            return virtualizer;
+        },
+    };
+});
+
 /** The height of every row and of the window the list scrolls in (happy-dom lays nothing out). */
 const rowHeight = 50;
 /** The height of the scrolling window. */
@@ -26,6 +41,52 @@ let scrolled = new WeakMap<Element, number>();
  */
 function isLog(element: Element): boolean {
     return element.getAttribute("role") === "log";
+}
+
+/**
+ * The height a child of the list takes in the stand-in layout: a row is as tall as the others, the empty space the list
+ * leaves for rows it does not draw is as tall as its style says.
+ * @param element The child.
+ * @returns The height in pixels.
+ */
+function heightOf(element: Element): number {
+    return element instanceof HTMLElement && element.style.height ? parseFloat(element.style.height) : rowHeight;
+}
+
+/**
+ * Lets observed elements report their size once, as a browser's ResizeObserver does when it starts observing: the
+ * virtualizer measures rows that come into view during a scroll only through it. Only the tests that compare where
+ * rows are drawn with where the virtualizer placed them need it; it makes every scroll measure again, which slows
+ * the scrolling tests down beyond their time under the full parallel run.
+ */
+function measureOnObserve(): void {
+    vi.stubGlobal(
+        "ResizeObserver",
+        class {
+            /**
+             * Creates the observer.
+             * @param callback What is told the sizes.
+             */
+            constructor(private readonly callback: ResizeObserverCallback) {}
+
+            /**
+             * Reports the size of an element.
+             * @param target The element.
+             */
+            observe(target: Element): void {
+                const blockSize = isLog(target) ? windowHeight : target.tagName === "LI" ? heightOf(target) : 0;
+                queueMicrotask(() =>
+                    this.callback([{ target, borderBoxSize: [{ blockSize, inlineSize: 600 }] } as unknown as ResizeObserverEntry], this),
+                );
+            }
+
+            /** Stops observing an element. */
+            unobserve(): void {}
+
+            /** Stops observing every element. */
+            disconnect(): void {}
+        },
+    );
 }
 
 beforeEach(() => {
@@ -49,7 +110,8 @@ beforeEach(() => {
                 return 0;
             }
 
-            return parseFloat(list.style.paddingTop || "0") + parseFloat(list.style.paddingBottom || "0") + list.children.length * (rowHeight + gap);
+            const rows = [...list.children].reduce((total, child) => total + heightOf(child) + gap, 0);
+            return parseFloat(list.style.paddingTop || "0") + parseFloat(list.style.paddingBottom || "0") + rows;
         },
     });
     Object.defineProperty(HTMLElement.prototype, "scrollTop", {
@@ -174,6 +236,46 @@ function shownNumbers(): number[] {
         .queryAllByText(/^Повідомлення \d+$/)
         .map((element) => Number(/\d+/.exec(element.textContent)?.[0]))
         .sort((a, b) => a - b);
+}
+
+/**
+ * Where the stand-in layout draws each row of the list: the rows and the empty spaces flow one after another below the
+ * list's top padding, a gap between every two.
+ * @param log The scrolling log.
+ * @returns The top of every row, by its index in the virtual list.
+ */
+function drawnAt(log: HTMLElement): Map<number, number> {
+    const list = log.querySelector("ol") as HTMLElement;
+    const offsets = new Map<number, number>();
+    let top = parseFloat(list.style.paddingTop || "0");
+    for (const child of list.children) {
+        const index = child.getAttribute("data-index");
+        if (index !== null) {
+            offsets.set(Number(index), top);
+        }
+
+        top += heightOf(child) + gap;
+    }
+
+    return offsets;
+}
+
+/**
+ * Where the virtualizer places the rows it asks the page to draw.
+ * @returns The top of every row, by its index.
+ */
+function placedAt(): Map<number, number> {
+    return new Map((latest.virtualizer?.getVirtualItems() ?? []).map((item) => [item.index, item.start]));
+}
+
+/**
+ * What the list has announced to assistive technology, oldest first.
+ * @returns The texts of its live region.
+ */
+function announced(): string[] {
+    const log = screen.getByRole("log", { name: "Повідомлення" });
+    const region = log.parentElement?.querySelector('[aria-live="polite"]');
+    return [...(region?.children ?? [])].map((child) => child.textContent);
 }
 
 describe("MessageList", () => {
@@ -329,9 +431,12 @@ describe("MessageList of a long conversation", () => {
     });
 
     it("keeps the message being edited in the page when it is scrolled far away", async () => {
-        const { page } = renderList(messagesFrom(1, 80).map((message) => (message.sequence === 80 ? { ...message, author: meRef } : message)), {
-            kind: "Group",
-        });
+        const { page } = renderList(
+            messagesFrom(1, 80).map((message) => (message.sequence === 80 ? { ...message, author: meRef } : message)),
+            {
+                kind: "Group",
+            },
+        );
         await waitFor(() => expect(shownNumbers().at(-1)).toBe(80));
         const message = screen.getByText("Повідомлення 80").closest("li") as HTMLElement;
         await page.user.click(within(message).getByRole("button", { name: "Змінити" }));
@@ -344,4 +449,166 @@ describe("MessageList of a long conversation", () => {
         await waitFor(() => expect(shownNumbers().includes(1)).toBe(true));
         expect(screen.getByRole("button", { name: "Зберегти" })).toBeInTheDocument();
     });
+
+    it("draws the rows after the message being edited where they belong when that message is far above the window", async () => {
+        measureOnObserve();
+        // Review R6-Q02: the rows the list draws are not one run then (the edited one, a gap, the window), and the rows
+        // after the gap must still stand where the virtualizer placed them.
+        const { page } = renderList(
+            messagesFrom(1, 80).map((message) => (message.sequence === 3 ? { ...message, author: meRef } : message)),
+            {
+                kind: "Group",
+            },
+        );
+        await waitFor(() => expect(shownNumbers().at(-1)).toBe(80));
+        const log = screen.getByRole("log", { name: "Повідомлення" });
+
+        act(() => {
+            log.scrollTop = 0;
+        });
+        await waitFor(() => expect(shownNumbers().includes(3)).toBe(true));
+        const message = screen.getByText("Повідомлення 3").closest("li") as HTMLElement;
+        await page.user.click(within(message).getByRole("button", { name: "Змінити" }));
+        expect(screen.getByRole("button", { name: "Зберегти" })).toBeInTheDocument();
+
+        // Back to the end: the edited message stays in the page, far above the window.
+        act(() => {
+            log.scrollTop = log.scrollHeight;
+        });
+        await waitFor(() => expect(shownNumbers().at(-1)).toBe(80));
+        expect(screen.getByRole("button", { name: "Зберегти" })).toBeInTheDocument();
+        const shown = shownNumbers();
+        expect(shown[0]).toBe(3);
+        expect(shown[1]).toBeGreaterThan(40);
+
+        // Every row drawn stands where the virtualizer placed it, the window's rows after the gap included.
+        await waitFor(() => {
+            const placed = placedAt();
+            const drawn = drawnAt(log);
+            expect(placed.size).toBeGreaterThan(10);
+            expect([...drawn.keys()]).toEqual([...placed.keys()]);
+            for (const [index, start] of placed) {
+                expect(drawn.get(index), `row ${index}`).toBeCloseTo(start, 3);
+            }
+        });
+        // Nothing announces the empty space, and the rows still say their place.
+        const spacer = log.querySelector("ol > li:not([data-index])");
+        expect(spacer).toHaveAttribute("aria-hidden", "true");
+        expect(screen.getByText("Повідомлення 80").closest("li")).toHaveAttribute("aria-posinset", String(80 + 2));
+    });
+
+    it("draws one run of rows without empty space between them while nothing is edited", async () => {
+        measureOnObserve();
+        renderList(messagesFrom(1, 80));
+        await waitFor(() => expect(shownNumbers().at(-1)).toBe(80));
+        const log = screen.getByRole("log", { name: "Повідомлення" });
+
+        await waitFor(() => {
+            const placed = placedAt();
+            for (const [index, start] of placed) {
+                expect(drawnAt(log).get(index), `row ${index}`).toBeCloseTo(start, 3);
+            }
+        });
+        expect(log.querySelector("ol > li:not([data-index])")).toBeNull();
+    });
+
+    it("announces each message that arrives once, and nothing when it opens or the user scrolls", async () => {
+        // Review R6-Q02: rows the virtualizer mounts again while scrolling must not be read out as new.
+        const { update } = renderList(messagesFrom(1, 80));
+        await waitFor(() => expect(shownNumbers().at(-1)).toBe(80));
+        const log = screen.getByRole("log", { name: "Повідомлення" });
+        // The list itself is no live region: its rows come and go with the scroll.
+        expect(log).toHaveAttribute("aria-live", "off");
+        expect(announced()).toEqual([]);
+
+        act(() => {
+            log.scrollTop = 0;
+        });
+        await waitFor(() => expect(shownNumbers().includes(1)).toBe(true));
+        act(() => {
+            log.scrollTop = log.scrollHeight;
+        });
+        await waitFor(() => expect(shownNumbers().at(-1)).toBe(80));
+        expect(announced()).toEqual([]);
+
+        // Another person writes: read out once, with the author.
+        update({ messages: messagesFrom(1, 81), hasOlder: false });
+        await waitFor(() => expect(announced()).toEqual(["Коваленко Марія: Повідомлення 81"]));
+
+        // Scrolling away and back mounts the rows again, and announces nothing more.
+        act(() => {
+            log.scrollTop = 0;
+        });
+        await waitFor(() => expect(shownNumbers().includes(1)).toBe(true));
+        act(() => {
+            log.scrollTop = log.scrollHeight;
+        });
+        await waitFor(() => expect(shownNumbers().at(-1)).toBe(81));
+        expect(announced()).toEqual(["Коваленко Марія: Повідомлення 81"]);
+
+        // An edit of a message, the user's own message and one still on its way are not news; two that come together are.
+        update({
+            messages: [
+                ...messagesFrom(1, 80),
+                makeMessage(81, { text: "Змінене", body: "<p>Змінене</p>" }),
+                makeMessage(82, { author: meRef }),
+                makeMessage(83, { attachments: [], text: "", body: "", isDeleted: true }),
+                makeMessage(84, { kind: "System", event: "MemberLeft", text: "", body: "" }),
+                { ...makeMessage(85, { author: meRef }), pending: { failed: false, files: [] } },
+            ],
+            hasOlder: false,
+        });
+        await waitFor(() =>
+            expect(announced()).toEqual([
+                "Коваленко Марія: Повідомлення 81",
+                "Коваленко Марія: Повідомлення видалено",
+                "Коваленко Марія залишає чат",
+            ]),
+        );
+    });
+
+    it("announces neither the older messages that load above nor a message hidden for oneself", async () => {
+        const older = messagesFrom(1, 40);
+        mockApi("get", "/api/v1/chats/{id}/messages", makeMessagePage(older));
+        const { page, update } = renderList(messagesFrom(41, 140), { hasOlder: true });
+        await waitFor(() => expect(shownNumbers().at(-1)).toBe(140));
+        const log = screen.getByRole("log", { name: "Повідомлення" });
+
+        act(() => {
+            log.scrollTop = 0;
+        });
+        await waitFor(() => expect(page.queryClient.getQueryData<ChatThread>(chatKeys.thread(chatId))?.messages).toHaveLength(140));
+        expect(announced()).toEqual([]);
+
+        const loaded = page.queryClient.getQueryData<ChatThread>(chatKeys.thread(chatId))?.messages ?? [];
+        update({
+            messages: [
+                ...loaded,
+                makeMessage(141, { isHidden: true }),
+                makeMessage(142, { attachments: [attachment(1), attachment(2)], text: "" }),
+            ],
+            hasOlder: false,
+        });
+        await waitFor(() => expect(announced()).toEqual(["Коваленко Марія: Вкладень: 2"]));
+    });
 });
+
+/**
+ * A file attached to a message.
+ * @param number Its number.
+ * @returns The attachment.
+ */
+function attachment(number: number): ReturnType<typeof makeMessage>["attachments"][number] {
+    const id = `30000000-0000-7000-8000-${String(number).padStart(12, "0")}`;
+    return {
+        id,
+        kind: "File",
+        fileName: `Файл ${number}.pdf`,
+        contentType: "application/pdf",
+        size: 100,
+        width: null,
+        height: null,
+        url: `/api/v1/chats/${chatId}/attachments/${id}`,
+        thumbnailUrl: null,
+    };
+}

@@ -242,7 +242,10 @@ there is none, `GET login/pending` (password already set → the authenticator s
   the container's packaging, kind and ASiC type. `signatureRows.ts` turns them into Дія's rows (Підписувач … Сертифікат;
   `containerName`, `levelTitle`, `timeRow`) and `protocolDocument` into the protocol; `SignatureReport` shows the rows
   and downloads `<name>_Validation_Report.pdf`, written in the browser by `pdfWriter.ts` (`buildTextPdf`: text
-  pages with Manrope subsets embedded by `trueType.ts`; loaded only on click). The wizard verifies what it signed
+  pages with Manrope embedded whole, read by `trueType.ts`, with the widths and the `/ToUnicode` map of the glyphs used;
+  loaded only on click). Their tests: `certificates.test.ts`, `signatureRows.test.ts`, `SignatureReport.test.tsx`,
+  `pdfWriter.test.ts` and `trueType.test.ts`, which also writes small TrueType fonts (`src/test/trueTypeFont.ts`:
+  character maps of formats 4 and 12, optional tables, names of every platform, broken tables). The wizard verifies what it signed
   (after the key was released) and shows the report under its result; `VerifyPanel` shows it for checked files.
   Keep the order: key read only on the last step, released after signing / going back / closing / leaving. The private
   key and its password never leave the worker.
@@ -357,8 +360,16 @@ rule that keeps features apart):
   measured by its border box, so rows have no margins (spacing is padding: `.day`, `.system`, `.message`); the component
   opts out of the React Compiler (`"use no memo"`, the virtualizer is a mutable object); older messages load when the first
   row comes into the window; the place is kept by the first message in view (`getOffsetForIndex`); the message being edited
-  stays in the page (`rangeExtractor`); each row says its place (`aria-posinset`/`aria-setsize`). In tests nothing is laid
-  out: `MessageList.test.tsx` stands in a layout (rows 50 px, a 400 px window, `scrollTop` that scrolls) — copy its `beforeEach`.
+  stays in the page (`rangeExtractor`), so the range is not always one run: an `aria-hidden` spacer `li` stands for the
+  rows skipped between two drawn ones (`spacersOf`: their distance less the grid's gap on both sides; review R6-Q02);
+  each row says its place (`aria-posinset`/`aria-setsize`). The scrolling list is `role="log"` with `aria-live="off"`
+  (the virtualizer mounts rows again on every scroll, and a live list read them out as new); a visually hidden polite
+  region gets the text of each message of another person that arrives (`announcementText`, the last five kept).
+  In tests nothing is laid out: `MessageList.test.tsx` stands in a layout (rows 50 px, a spacer as tall as its style,
+  a 400 px window, `scrollTop` that scrolls) — copy its `beforeEach` — and wraps `useVirtualizer` to compare where the
+  virtualizer places each row with where the page draws it. Only those comparisons call `measureOnObserve` (a
+  `ResizeObserver` that reports each size once: rows mounted during a scroll are measured only through it); every test
+  under it scrolls several times slower, beyond the 20 s a test has in the full parallel run.
 - Live hub messages: `vi.mock("@/shared/realtime/live", () => import("@/shared/realtime/fakeLive"))`, then
   `emitLive("NotificationReceived", dto, 3)` / `reconnectLive()`.
 - `ButtonLink`, `StatCard` and breadcrumbs move a target's query string into the history state (`viewTarget`), so

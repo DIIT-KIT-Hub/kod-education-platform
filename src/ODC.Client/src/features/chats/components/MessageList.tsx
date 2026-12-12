@@ -1,12 +1,14 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
-import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
+import { defaultRangeExtractor, useVirtualizer, type Range, type VirtualItem } from "@tanstack/react-virtual";
 import { ArrowDown } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import type { ChatKind } from "@/shared/api/schema";
 import { formatDate, kyivDay } from "@/shared/i18n/format";
+import layout from "@/shared/styles/layout.module.css";
 import { Icon } from "@/shared/ui/Icon";
 import { loadOlder, type ChatMessage, type ChatThread } from "@/features/chats/api/chatsApi";
+import { announcementText } from "@/features/chats/lib/display";
 import { SkeletonMessages } from "@/shared/ui/Skeleton";
 import styles from "./chats.module.css";
 import { MessageItem, type MessageRow } from "./MessageItem";
@@ -40,6 +42,21 @@ const fallbackRows = 40;
  * The gap between two rows (the same as the grid's gap in the styles).
  */
 const rowGap = 2;
+
+/**
+ * How many of the latest announcements the live region keeps (older ones are dropped silently).
+ */
+const keptAnnouncements = 5;
+
+/**
+ * A message read out to assistive technology.
+ */
+interface Announcement {
+    /** The message. */
+    readonly id: string;
+    /** What is read. */
+    readonly text: string;
+}
 
 /**
  * Props of {@link MessageList}.
@@ -86,6 +103,26 @@ function dayLabel(moment: string, today: string, yesterday: string): string {
     }
 
     return day === kyivDay(new Date(now.getTime() - 24 * 3600_000)) ? yesterday : formatDate(moment);
+}
+
+/**
+ * The empty space the list leaves before each row it draws that does not follow the row drawn before it: the virtual
+ * range is not always one run (the message being edited stays in the page while the window is elsewhere), and the rows
+ * flow one after another below the list's top padding, so the rows the range skips take a spacer of their height.
+ * The grid's gap stands on both sides of a spacer, so the spacer is the distance between the two rows less two gaps
+ * (review R6-Q02).
+ * @param items The rows the virtualizer asks for, in order of their index.
+ * @returns The height of the spacer before a row, by the row's index.
+ */
+function spacersOf(items: readonly VirtualItem[]): Map<number, number> {
+    const spacers = new Map<number, number>();
+    items.forEach((item, position) => {
+        const before = items[position - 1];
+        if (before && item.index !== before.index + 1) {
+            spacers.set(item.index, Math.max(0, item.start - before.end - 2 * rowGap));
+        }
+    });
+    return spacers;
 }
 
 /**
@@ -145,6 +182,10 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
     const [unseen, setUnseen] = useState(false);
     const [editing, setEditing] = useState<string | null>(null);
     const [freshId, setFreshId] = useState<string | null>(null);
+    const [announcements, setAnnouncements] = useState<readonly Announcement[]>([]);
+    // The newest message number known when the conversation opened or announced since (null before the first look):
+    // only messages after it are news.
+    const announcedUpTo = useRef<number | null>(null);
     // Messages the user deleted for themselves stay in the thread (the numbering has no gaps) but are not shown.
     const messages = thread.messages.filter((m) => !m.isHidden);
     const rows = rowsOf(messages);
@@ -257,6 +298,23 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
         rememberAnchor();
     });
 
+    // Reads out the messages of others that arrive while the conversation is open (review R6-Q02). The list itself is
+    // no live region: the virtualizer mounts rows again whenever they scroll into view, and a live list read them all
+    // out again. Older messages loading above, edits, the user's own messages and those still on their way are no news.
+    useEffect(() => {
+        const known = announcedUpTo.current;
+        announcedUpTo.current = Math.max(known ?? 0, newest);
+        if (known === null) {
+            return;
+        }
+
+        const arrived = thread.messages.filter((m) => !m.pending && !m.isHidden && m.sequence > known && m.author.id !== me);
+        if (arrived.length > 0) {
+            const told = arrived.map((m) => ({ id: m.id, text: announcementText(m) }));
+            setAnnouncements((current) => [...current, ...told].slice(-keptAnnouncements));
+        }
+    }, [thread.messages, newest, me]);
+
     useEffect(reportSeen);
 
     useEffect(() => {
@@ -290,13 +348,83 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
     const lead = measured[0]?.start ?? 0;
     const trail = measured.length > 0 ? totalSize - (measured.at(-1)?.end ?? 0) : 0;
 
+    const spacers = spacersOf(measured);
+
+    /**
+     * Draws one row of the list.
+     * @param row The row.
+     * @param place Its place in the list (measured by the virtualizer).
+     * @returns The row's item.
+     */
+    function drawRow(row: Row, place: MessageRow): ReactElement {
+        switch (row.kind) {
+            case "top":
+                return (
+                    <li
+                        key={row.key}
+                        ref={place.measure}
+                        data-index={place.index}
+                        aria-posinset={place.position}
+                        aria-setsize={place.size}
+                        className={styles.topSentinel}
+                    >
+                        {loadingOlder && <SkeletonMessages count={2} className={styles.older} />}
+                        {!thread.hasOlder && messages.length > 0 && <span>{t`Початок розмови`}</span>}
+                    </li>
+                );
+            case "end":
+                return (
+                    <li
+                        key={row.key}
+                        ref={place.measure}
+                        data-index={place.index}
+                        aria-posinset={place.position}
+                        aria-setsize={place.size}
+                        aria-hidden="true"
+                        className={styles.listEnd}
+                    />
+                );
+            case "day":
+                return (
+                    <li
+                        key={row.key}
+                        ref={place.measure}
+                        data-index={place.index}
+                        aria-posinset={place.position}
+                        aria-setsize={place.size}
+                        className={styles.day}
+                    >
+                        <span>{dayLabel(row.moment, today, yesterday)}</span>
+                    </li>
+                );
+            case "message":
+                return (
+                    <MessageItem
+                        key={row.key}
+                        message={row.message}
+                        me={me}
+                        compact={row.compact}
+                        showAuthor={kind === "Group"}
+                        seen={row.message.id === seenId}
+                        fresh={row.message.id === freshId}
+                        editing={editing === row.message.id}
+                        onEditing={(on) => setEditing(on ? row.message.id : null)}
+                        everyoneLabel={everyoneLabel}
+                        row={place}
+                    />
+                );
+        }
+    }
+
     return (
         <div className={styles.listWrap}>
             <div
                 ref={scroller}
                 className={styles.messages}
                 role="log"
-                aria-live="polite"
+                // Not live (review R6-Q02): rows mounted again by a scroll were read out as new. New messages are
+                // announced by the region below.
+                aria-live="off"
                 aria-label={t`Повідомлення`}
                 tabIndex={0}
                 onScroll={(event) => {
@@ -309,77 +437,32 @@ export function MessageList({ chatId, kind, thread, me, peerRead, onSeen, peerNa
                 }}
             >
                 <ol className={styles.messageList} style={{ paddingTop: lead, paddingBottom: trail }}>
-                    {items.map((item) => {
+                    {items.flatMap((item) => {
                         const row = rows[item.index];
                         if (!row) {
-                            return null;
+                            return [];
                         }
 
-                        const place: MessageRow = {
+                        const drawn = drawRow(row, {
                             measure: virtualizer.measureElement,
                             index: item.index,
                             position: item.index + 1,
                             size: rows.length,
-                        };
-                        switch (row.kind) {
-                            case "top":
-                                return (
-                                    <li
-                                        key={row.key}
-                                        ref={place.measure}
-                                        data-index={place.index}
-                                        aria-posinset={place.position}
-                                        aria-setsize={place.size}
-                                        className={styles.topSentinel}
-                                    >
-                                        {loadingOlder && <SkeletonMessages count={2} className={styles.older} />}
-                                        {!thread.hasOlder && messages.length > 0 && <span>{t`Початок розмови`}</span>}
-                                    </li>
-                                );
-                            case "end":
-                                return (
-                                    <li
-                                        key={row.key}
-                                        ref={place.measure}
-                                        data-index={place.index}
-                                        aria-posinset={place.position}
-                                        aria-setsize={place.size}
-                                        aria-hidden="true"
-                                        className={styles.listEnd}
-                                    />
-                                );
-                            case "day":
-                                return (
-                                    <li
-                                        key={row.key}
-                                        ref={place.measure}
-                                        data-index={place.index}
-                                        aria-posinset={place.position}
-                                        aria-setsize={place.size}
-                                        className={styles.day}
-                                    >
-                                        <span>{dayLabel(row.moment, today, yesterday)}</span>
-                                    </li>
-                                );
-                            case "message":
-                                return (
-                                    <MessageItem
-                                        key={row.key}
-                                        message={row.message}
-                                        me={me}
-                                        compact={row.compact}
-                                        showAuthor={kind === "Group"}
-                                        seen={row.message.id === seenId}
-                                        fresh={row.message.id === freshId}
-                                        editing={editing === row.message.id}
-                                        onEditing={(on) => setEditing(on ? row.message.id : null)}
-                                        everyoneLabel={everyoneLabel}
-                                        row={place}
-                                    />
-                                );
-                        }
+                        });
+                        const spacer = spacers.get(item.index);
+                        return spacer === undefined
+                            ? [drawn]
+                            : [
+                                  <li key={`gap-${row.key}`} aria-hidden="true" className={styles.spacer} style={{ height: spacer }} />,
+                                  drawn,
+                              ];
                     })}
                 </ol>
+            </div>
+            <div className={layout.visuallyHidden} aria-live="polite" aria-relevant="additions">
+                {announcements.map((announcement) => (
+                    <p key={announcement.id}>{announcement.text}</p>
+                ))}
             </div>
             {unseen && (
                 <button type="button" className={styles.jump} onClick={() => toBottom(true)}>

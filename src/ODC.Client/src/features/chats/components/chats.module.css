@@ -309,6 +309,12 @@
     block-size: var(--ds-space-4);
 }
 
+/* The empty space for rows the list does not draw between two it does (the message being edited far from the window):
+   its height comes from the virtualizer, the grid's gap stands on both sides of it. */
+.spacer {
+    pointer-events: none;
+}
+
 .day {
     display: flex;
     align-items: center;

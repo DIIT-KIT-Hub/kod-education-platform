@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { entryOf, nameAt, PdfBudget, PdfFile } from "@/shared/signing/pdfStructure";
+import { names, trueTypeFont } from "@/test/trueTypeFont";
 import {
     bodyHeight,
     bodyWidth,
@@ -460,6 +461,229 @@ describe("layoutLines", () => {
     it("keeps a no-break space inside a word and composes decomposed letters", () => {
         const lines = layoutLines([{ kind: "text", text: "№ 1 ï" }], fonts);
         expect(lines.map(textOf)).toEqual(["№ 1 ï"]);
+    });
+});
+
+describe("layoutLines of other texts", () => {
+    /**
+     * The text of a line.
+     * @param line The line.
+     * @returns Its runs joined.
+     */
+    const textOf = (line: PlacedLine) => line.runs.map((run) => run.text).join("");
+
+    it("breaks at every kind of line break and reads every breaking space as a space", () => {
+        const lines = layoutLines(
+            [
+                { kind: "text", text: "один\rдва\u0085три чотири п’ять" },
+                { kind: "text", text: "a\tb\u000bc\u000cd e f g h i　j" },
+            ],
+            fonts,
+        );
+        expect(lines.map(textOf)).toEqual(["один", "два", "три", "чотири", "п’ять", "a b c d e f g h i j"]);
+    });
+
+    it("keeps a figure space and a no-break space inside a number", () => {
+        const number = "1 000 грн";
+        const lines = layoutLines([{ kind: "text", text: number }], fonts, 1);
+        // One word: broken only by characters (a column too narrow for any), never at the figure or the no-break space.
+        expect(lines.map(textOf)).toEqual(Array.from(number));
+    });
+
+    it("drops control and invisible formatting characters and replaces a lone surrogate", () => {
+        const lines = layoutLines([{ kind: "text", text: "a\u0000b\u0007c\u007fd\u0090e­f​g⁠h﻿i \ud800 \udfff x\u{1f600}" }], fonts);
+        expect(lines.map(textOf)).toEqual(["abcdefghi � � x\u{1f600}"]);
+    });
+
+    it("joins the label and the value of a field into one run of the same font", () => {
+        const [line] = layoutLines([{ kind: "field", label: "Код", value: "1" }], fonts);
+        expect(line?.runs).toHaveLength(1);
+        expect(line?.runs[0]?.text).toBe("Код: 1");
+    });
+
+    it("sets an empty title and an empty field as lines of their own", () => {
+        const lines = layoutLines(
+            [
+                { kind: "title", text: "" },
+                { kind: "field", label: "", value: "" },
+            ],
+            fonts,
+        );
+        expect(lines).toHaveLength(2);
+        expect(lines[0]?.runs).toEqual([]);
+        expect(lines[0]?.size).toBe(11);
+        expect(lines.map(textOf)).toEqual(["", ":"]);
+    });
+});
+
+describe("buildTextPdf with other fonts and texts", () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    /** A small written font: A, B and C are glyphs 1, 2 and 3, 600, 700 and 800 units wide. */
+    const small = trueTypeFont({ unitsPerEm: 1000 }).buffer;
+
+    it("lists the widths of consecutive glyphs together and of the others apart", async () => {
+        const together = latin1(
+            await buildTextPdf(
+                { title: "AB", lines: [{ kind: "text", text: "AB" }] },
+                { regular: small, bold: small },
+                { compress: false, createdAt },
+            ),
+        );
+        expect(together).toContain("/W [1 [600 700]]");
+        const apart = latin1(
+            await buildTextPdf(
+                { title: "AC", lines: [{ kind: "text", text: "CA" }] },
+                { regular: small, bold: small },
+                { compress: false, createdAt },
+            ),
+        );
+        expect(apart).toContain("/W [1 [600] 3 [800]]");
+        expect(apart).toContain("<00030001> Tj");
+    });
+
+    it("describes an upright proportional font as symbolic, an italic fixed-pitch bold one with its flags", async () => {
+        const upright = latin1(
+            await buildTextPdf(
+                { title: "A", lines: [{ kind: "text", text: "A" }] },
+                { regular: small, bold: small },
+                { compress: false, createdAt },
+            ),
+        );
+        expect(upright).toContain("/Flags 4 ");
+        expect(upright).toContain("/ItalicAngle 0 ");
+        expect(upright).toContain("/StemV 80 ");
+        expect(upright).toContain("/BaseFont /TrueTypeFont ");
+        expect(upright).toContain("/FontBBox [-50 -250 950 900]");
+        expect(upright).toContain("/Ascent 800 /Descent -200 /CapHeight 800 ");
+
+        const slanted = trueTypeFont({
+            unitsPerEm: 2000,
+            os2: { version: 4, weight: 700, capHeight: 1400 },
+            post: { italicAngle: -12.25, fixedPitch: true },
+            name: names([{ platform: 3, id: 6, text: "Test-BoldItalic" }]),
+        }).buffer;
+        const text = latin1(
+            await buildTextPdf(
+                { title: "A", lines: [{ kind: "text", text: "A", bold: true }] },
+                { regular: small, bold: slanted },
+                { compress: false, createdAt },
+            ),
+        );
+        expect(text).toContain("/BaseFont /Test-BoldItalic ");
+        expect(text).toContain("/Flags 69 "); // symbolic, fixed pitch, italic
+        expect(text).toContain("/ItalicAngle -12.25 ");
+        expect(text).toContain("/StemV 140 ");
+        // Font units of 2000 to the em, in thousandths of an em.
+        expect(text).toContain("/FontBBox [-25 -125 475 450]");
+        expect(text).toContain("/CapHeight 700 ");
+        expect(text).toContain("/W [1 [300]]");
+    });
+
+    it("maps more glyphs than one block of the Unicode map holds in blocks of 100", async () => {
+        const letters =
+            "абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯabcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        const text = latin1(
+            await buildTextPdf({ title: "Абетка", lines: [{ kind: "text", text: letters }] }, files, { compress: false, createdAt }),
+        );
+        const blocks = [...text.matchAll(/(\d+) beginbfchar/g)].map((match) => Number(match[1]));
+        expect(blocks.length).toBeGreaterThan(1);
+        expect(blocks.slice(0, -1).every((count) => count === 100)).toBe(true);
+        expect(blocks.reduce((sum, count) => sum + count, 0)).toBe(new Set(letters).size);
+    });
+
+    it("cuts a footer too long for the page with an ellipsis, before the page number", async () => {
+        const footer = "Довгий нижній колонтитул ".repeat(30);
+        const glyphs = new Map(Array.from(`${footer}…`, (character) => [glyphHex(fonts.regular, character), character]));
+        /**
+         * The footer a PDF shows: the first text set in 8 pt, read back through the font's glyphs.
+         * @param pdf The PDF, one character per byte.
+         * @returns The text.
+         */
+        const footerOf = (pdf: string): string => {
+            const hexes = /\/F1 8 Tf\n1 0 0 1 [\d.]+ [\d.]+ Tm\n<([0-9A-F]+)> Tj/.exec(pdf)?.[1] ?? "";
+            return (hexes.match(/.{4}/g) ?? []).map((glyph) => glyphs.get(glyph) ?? "?").join("");
+        };
+
+        const one = footerOf(latin1(await buildTextPdf({ title: "Ф", footer, lines: [] }, files, { compress: false, createdAt })));
+        expect(one.endsWith("…")).toBe(true);
+        // A word ends before the ellipsis, never the space after it.
+        expect(one.endsWith(" …")).toBe(false);
+        expect(footer.startsWith(one.slice(0, -1))).toBe(true);
+        expect(fonts.regular.widthOf(one, 8)).toBeLessThanOrEqual(bodyWidth);
+        expect(fonts.regular.widthOf(one, 8)).toBeGreaterThan(bodyWidth * 0.9);
+
+        const several = latin1(await buildTextPdf({ title: "Ф", footer, lines: manyFields(200) }, files, { compress: false, createdAt }));
+        const count = Number(/\/Count (\d+)/.exec(several)?.[1]);
+        const first = footerOf(several);
+        // The footer leaves room for the page number, so it is cut shorter.
+        expect(first.endsWith("…")).toBe(true);
+        expect(first.length).toBeLessThan(one.length);
+        expect(fonts.regular.widthOf(first, 8)).toBeLessThanOrEqual(bodyWidth - fonts.regular.widthOf(`1 / ${count}`, 8) - 16);
+    });
+
+    it("writes a footer on one line and nothing for a footer of nothing visible", async () => {
+        const joined = latin1(await buildTextPdf({ title: "Ф", footer: " КОД\n1.0 ", lines: [] }, files, { compress: false, createdAt }));
+        expect(joined).toContain(`<${glyphHex(fonts.regular, "КОД 1.0")}> Tj`);
+
+        const invisible = latin1(
+            await buildTextPdf({ title: "Ф", footer: "​ ­", lines: [{ kind: "text", text: "Текст" }] }, files, {
+                compress: false,
+                createdAt,
+            }),
+        );
+        expect(invisible).not.toContain("/F1 8 Tf");
+        expect(invisible).toContain("/F1 10 Tf");
+    });
+
+    it("writes the streams plainly when the browser cannot compress", async () => {
+        vi.stubGlobal("CompressionStream", undefined);
+        const text = latin1(await buildTextPdf(protocol, files, { createdAt }));
+        expect(text).not.toContain("/FlateDecode");
+        expect(text).toContain(`<${glyphHex(fonts.regular, "Підписувач: Шевченко Тарас Григорович")}> Tj`);
+    });
+
+    it("dates the document now unless told otherwise", async () => {
+        const before = new Date();
+        const text = latin1(await buildTextPdf({ title: "Т", lines: [] }, files, { compress: false }));
+        const date = /\/CreationDate \(D:(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})Z\)/.exec(text);
+        expect(date).not.toBeNull();
+        const [, year, month, day, hour, minute, second] = (date ?? []).map(Number);
+        const written = Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 0, hour ?? 0, minute ?? 0, second ?? 0);
+        expect(written).toBeGreaterThanOrEqual(Math.floor(before.getTime() / 1000) * 1000);
+        expect(written).toBeLessThanOrEqual(Date.now());
+    });
+
+    it("fetches Manrope from the site once, and again after a load that failed", async () => {
+        let answer = 404;
+        const fetched = vi.fn((url: string, init?: RequestInit) => {
+            expect(init?.credentials).toBe("same-origin");
+            if (answer !== 200) {
+                return Promise.resolve(new Response(null, { status: answer }));
+            }
+
+            return Promise.resolve(new Response(url.includes("Bold") ? files.bold.slice(0) : files.regular.slice(0)));
+        });
+        vi.stubGlobal("fetch", fetched);
+
+        await expect(buildTextPdf(protocol, undefined, { compress: false, createdAt })).rejects.toThrow(/could not be loaded \(404\)/);
+        expect(fetched.mock.calls.map(([url]) => url).sort()).toEqual([
+            expect.stringMatching(/Manrope-Bold\.ttf/),
+            expect.stringMatching(/Manrope-Regular\.ttf/),
+        ]);
+
+        answer = 200;
+        const text = latin1(await buildTextPdf(protocol, undefined, { compress: false, createdAt }));
+        expect(text).toContain(`/BaseFont /${fonts.regular.postScriptName} `);
+        expect(text).toContain(`/BaseFont /${fonts.bold.postScriptName} `);
+        expect(text).toContain(`<${glyphHex(fonts.regular, "Підписувач: Шевченко Тарас Григорович")}> Tj`);
+        expect(fetched).toHaveBeenCalledTimes(4);
+
+        // Loaded once per page: the next document fetches nothing.
+        await buildTextPdf({ title: "Ще один", lines: [] }, undefined, { compress: false, createdAt });
+        expect(fetched).toHaveBeenCalledTimes(4);
     });
 });
 
