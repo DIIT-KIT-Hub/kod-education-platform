@@ -362,7 +362,9 @@ rule that keeps features apart):
   region gets the text of each message of another person that arrives (`announcementText`, the last five kept).
   In tests nothing is laid out: `MessageList.test.tsx` stands in a layout (rows 50 px, a spacer as tall as its style,
   a 400 px window, `scrollTop` that scrolls) — copy its `beforeEach` — and wraps `useVirtualizer` to compare where the
-  virtualizer places each row with where the page draws it.
+  virtualizer places each row with where the page draws it. Only those comparisons call `measureOnObserve` (a
+  `ResizeObserver` that reports each size once: rows mounted during a scroll are measured only through it); every test
+  under it scrolls several times slower, beyond the 20 s a test has in the full parallel run.
 - Live hub messages: `vi.mock("@/shared/realtime/live", () => import("@/shared/realtime/fakeLive"))`, then
   `emitLive("NotificationReceived", dto, 3)` / `reconnectLive()`.
 - `ButtonLink`, `StatCard` and breadcrumbs move a target's query string into the history state (`viewTarget`), so

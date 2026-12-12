@@ -53,6 +53,42 @@ function heightOf(element: Element): number {
     return element instanceof HTMLElement && element.style.height ? parseFloat(element.style.height) : rowHeight;
 }
 
+/**
+ * Lets observed elements report their size once, as a browser's ResizeObserver does when it starts observing: the
+ * virtualizer measures rows that come into view during a scroll only through it. Only the tests that compare where
+ * rows are drawn with where the virtualizer placed them need it; it makes every scroll measure again, which slows
+ * the scrolling tests down beyond their time under the full parallel run.
+ */
+function measureOnObserve(): void {
+    vi.stubGlobal(
+        "ResizeObserver",
+        class {
+            /**
+             * Creates the observer.
+             * @param callback What is told the sizes.
+             */
+            constructor(private readonly callback: ResizeObserverCallback) {}
+
+            /**
+             * Reports the size of an element.
+             * @param target The element.
+             */
+            observe(target: Element): void {
+                const blockSize = isLog(target) ? windowHeight : target.tagName === "LI" ? heightOf(target) : 0;
+                queueMicrotask(() =>
+                    this.callback([{ target, borderBoxSize: [{ blockSize, inlineSize: 600 }] } as unknown as ResizeObserverEntry], this),
+                );
+            }
+
+            /** Stops observing an element. */
+            unobserve(): void {}
+
+            /** Stops observing every element. */
+            disconnect(): void {}
+        },
+    );
+}
+
 beforeEach(() => {
     scrolled = new WeakMap();
     // A layout of the simplest kind: every row is as tall as the others, the window shows a fixed number of them, and the
@@ -88,35 +124,6 @@ beforeEach(() => {
             queueMicrotask(() => this.dispatchEvent(new Event("scroll")));
         },
     });
-    // Observed elements report their size once, as a browser's ResizeObserver does when it starts observing: the
-    // virtualizer measures rows that come into view during a scroll only through it.
-    vi.stubGlobal(
-        "ResizeObserver",
-        class {
-            /**
-             * Creates the observer.
-             * @param callback What is told the sizes.
-             */
-            constructor(private readonly callback: ResizeObserverCallback) {}
-
-            /**
-             * Reports the size of an element.
-             * @param target The element.
-             */
-            observe(target: Element): void {
-                const blockSize = isLog(target) ? windowHeight : target.tagName === "LI" ? heightOf(target) : 0;
-                queueMicrotask(() =>
-                    this.callback([{ target, borderBoxSize: [{ blockSize, inlineSize: 600 }] } as unknown as ResizeObserverEntry], this),
-                );
-            }
-
-            /** Stops observing an element. */
-            unobserve(): void {}
-
-            /** Stops observing every element. */
-            disconnect(): void {}
-        },
-    );
     vi.spyOn(document, "hasFocus").mockReturnValue(true);
 });
 
@@ -444,6 +451,7 @@ describe("MessageList of a long conversation", () => {
     });
 
     it("draws the rows after the message being edited where they belong when that message is far above the window", async () => {
+        measureOnObserve();
         // Review R6-Q02: the rows the list draws are not one run then (the edited one, a gap, the window), and the rows
         // after the gap must still stand where the virtualizer placed them.
         const { page } = renderList(
@@ -490,6 +498,7 @@ describe("MessageList of a long conversation", () => {
     });
 
     it("draws one run of rows without empty space between them while nothing is edited", async () => {
+        measureOnObserve();
         renderList(messagesFrom(1, 80));
         await waitFor(() => expect(shownNumbers().at(-1)).toBe(80));
         const log = screen.getByRole("log", { name: "Повідомлення" });
