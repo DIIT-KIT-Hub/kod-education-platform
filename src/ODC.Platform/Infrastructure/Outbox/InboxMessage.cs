@@ -1,8 +1,11 @@
 namespace ODC.Platform.Infrastructure.Outbox;
 
 /// <summary>
-/// A handler had an outbox message: a second delivery of the message (a retry after another handler failed, a
-/// dispatcher round after a crash) skips it. Kept in the database of the message.
+/// A handler had an outbox message: a later delivery of the message (a retry after another handler failed, a dispatcher
+/// round after a crash, the operator's <c>outbox retry</c> of a dead one) skips it. It keeps a retry from running a
+/// handler that already succeeded, not two deliveries that run at once from both running it: a handler bears a second
+/// delivery itself (<see cref="DeliveredMessage.Id"/>, a notification's origin; review R4-T06). Kept in the database of
+/// the message as long as the message (review R4-W04).
 /// </summary>
 /// <param name="messageId">The outbox message.</param>
 /// <param name="handler">The handler's full type name.</param>

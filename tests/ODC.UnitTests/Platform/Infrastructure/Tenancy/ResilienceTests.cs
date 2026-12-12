@@ -61,6 +61,26 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
     }
 
     [Fact]
+    public void A_refused_e_mail_is_dead_at_once_and_comes_back_only_by_the_operator_and_an_untried_one_waits_without_an_attempt()
+    {
+        // Review R4-W01: an untried message put off with the one that met a failure of the session counts no attempt.
+        var untried = new OutboxEmail([1, 2, 3], Now);
+        untried.Postpone(Now.AddMinutes(5));
+        Assert.Equal((0, Now.AddMinutes(5), (DateTimeOffset?)null), (untried.Attempts, untried.NextAttemptAt, untried.FailedAt));
+        Assert.False(untried.Revive(Now));
+
+        // Review R4-W02: a refusal for good keeps the message dead for the operator, who brings it back with its
+        // attempts forgotten and its last error kept until it is sent or fails again.
+        var refused = new OutboxEmail([1, 2, 3], Now);
+        refused.Refused(Now, "SmtpCommandException 550 5.1.1");
+        Assert.Equal((1, (DateTimeOffset?)Now, "SmtpCommandException 550 5.1.1"), (refused.Attempts, refused.FailedAt, refused.LastError));
+
+        Assert.True(refused.Revive(Now.AddDays(3)));
+        Assert.Equal((0, (DateTimeOffset?)null, Now.AddDays(3), "SmtpCommandException 550 5.1.1"), (refused.Attempts, refused.FailedAt, refused.NextAttemptAt, refused.LastError));
+        Assert.False(refused.Revive(Now.AddDays(4)));
+    }
+
+    [Fact]
     public void Member_copies_due_are_merged_per_organization_and_taken_once()
     {
         var repairs = new MemberRepairs();

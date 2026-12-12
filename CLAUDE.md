@@ -94,7 +94,8 @@ another account than the process's, unless `ODC_ALLOW_OTHER_ACCOUNT=true`: `Host
 `dotnet run --project src/ODC.Web -c Lead -- migrate` | `backup CODE|--all` | `restore CODE FOLDER` |
 `rotate-passwords CODE|--all` | `trust-list [approve TAG]` | `audit-archive CODE|platform|--all YYYY-MM-DD` |
 `audit-archive show CODE|platform FILE` | `outbox dead CODE|platform|--all` | `outbox retry CODE|platform ID|--all` |
-`outbox discard CODE|platform ID --yes` (`Hosting/OperatorCommands`).
+`outbox discard CODE|platform ID --yes` | `email dead` | `email retry ID|--all` | `email discard ID --yes`
+(`Hosting/OperatorCommands`).
 
 **CI** (`.github/workflows/ci.yml`, on pushes to `develop` and `KOD/full-refactoring`, pull requests and by hand; a newer
 run of the same pull request cancels the older one, a push or a run by hand is never cancelled — each gets a concurrency
@@ -201,9 +202,12 @@ tests/ODC.IntegrationTests  The real host over HTTP (WebApplicationFactory) on a
   messages and adds the due first messages of the page's batches even when they are not on it (review R4-V01: a batch
   whose admission was written after a whole page of its other messages would otherwise be postponed for ever). A dead
   message waits for the operator (`OutboxAdministration`, command `outbox`: `dead` lists them without the payload,
-  `retry` makes one or all due again with their attempts forgotten, `discard --yes` removes one; both audited as
-  `outbox.retried` / `outbox.discarded` in that database's trail, review R4-Q06). `inbox_messages` remembers which handler had which message, so a retry runs only
-  the others. Their handlers get only what the event carries (no current user), are audited as the system naming the
+  `retry` makes one or all due again with their attempts forgotten, `discard --yes` removes one with its inbox rows; both
+  audited as `outbox.retried` / `outbox.discarded` in that database's trail, review R4-Q06). `inbox_messages` remembers
+  which handler had which message, so a retry runs only the others; a row lives as long as its message (processed ones
+  go after 7 days, dead ones after 30, the inbox rows of a message only with it: review R4-W04 — a retry of a dead
+  message in the weeks between ran every handler again). It keeps a retry from repeating a handler that succeeded, not
+  two deliveries at once from both running it: that is what the handlers' own keys are for (below). Their handlers get only what the event carries (no current user), are audited as the system naming the
   event (`PendingAudit.BeginReaction`) and must bear a second delivery: one that writes into another database keys
   what it writes by the message (`DeliveredMessage.Id`, scoped; notifications keep it as `OriginId`, unique with the
   recipient and kind, so even two deliveries at once notify nobody twice). Reading a payload or creating a
@@ -349,7 +353,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `Organizations:BackupRoot/audit` encrypted with the platform's key, read back before the drop, audited as
   `organizations.trail-exported`; operator command `audit-archive show platform FILE`), and the operator's earlier
   archives of its trail are encrypted again with the platform's key under the same names (`AdoptArchivesOfAsync`:
-  read back first; `show` falls back to the platform's key, also under the former code). The request that deletes it
+  read back first; `show` falls back to the platform's key, also under the former code); one its key does not read
+  whole (truncated, damaged) is audited as `organizations.archive-damaged` and moved aside unchanged as `….damaged` —
+  still the organization's key, which goes with it, so the cabinet cannot read it — instead of failing every attempt of
+  the deletion (reviews R4-V05, R5-V05; the trail's own export must still read back). The request that deletes it
   works under a lock of that organization (`FinishDeletionAsync`); one cut off (a client or a proxy that gave up) or
   failed is finished by `OrganizationCreationService.FinishDeletionsAsync` within 30 s — one that keeps failing after
   pauses that double from 30 s up to an hour, per organization in the server's memory (review R4-V04) —, and the client
@@ -753,10 +760,22 @@ e-mail is configured.
   due again at once (`OutboxEmail.Release`, review R4-Q03). An SMTP refusal is classified by its reply and enhanced
   status code (`SmtpRefusals`, RFC 5321/3463; review R4-V03): only a refusal of that one message — its recipient's
   mailbox or address (550, 551, 553, 5.1.x, 5.2.x but a full mailbox), its content or the recipient's policy (5.6.x,
-  5.7.x, 5.3.4) — drops it (each message has one recipient); a full mailbox, the mail system or network (5.3.x, 5.4.x)
-  and every 4xx are tried again after the growing pause; a refusal of the cabinet's own side — authentication
-  (530/534/535/538, 5.7.8–5.7.12), the sender (5.1.7/5.1.8, MAIL FROM refused), the protocol (5.5.x, 500–504) — is
-  logged as an error and keeps every message of the batch for a later attempt. Duplicates that remain possible are made harmless (review
+  5.7.x, 5.3.4) — makes it dead (each message has one recipient) — but only once its session showed the refusal was
+  that recipient's: the same refusal (`SmtpRefusals.SameRefusal`: the command, reply and enhanced codes, never the
+  text) for two or more different recipients of a session — different domains for a refusal about a mailbox (5.1.x,
+  5.2.x), so mistyped addresses of one organization stay their own — is the server refusing the cabinet (a relay that
+  refuses outside recipients, a policy against its sender): logged as an error, its messages tried again after the
+  growing pause, the session goes on for the others (review R4-V03). A full mailbox, the mail system or network (5.3.x,
+  5.4.x) and every 4xx are tried again after the growing pause; a failure of the session itself — the connection or the
+  sign-in, a broken connection, a refusal of the cabinet's own side: authentication (530/534/535/538, 5.7.8–5.7.12),
+  the sender (5.1.7/5.1.8, MAIL FROM refused), the protocol (5.5.x, 500–504), logged as an error — counts an attempt
+  only for the message it met (so one that causes it cannot hold the queue for ever) and puts every untried message of
+  the batch off to that message's next attempt without counting one (`OutboxEmail.Postpone`), and the sender opens no
+  session before then (review R4-W01). A dead message — every attempt failed, refused for good, unreadable or with an
+  address that cannot be written — is kept 30 days (`OutboxEmail.KeptDead`) for the operator: `EmailAdministration`,
+  command `email` (`dead` lists them with the recipient's domain only, `retry ID|--all` makes them due again with their
+  attempts forgotten, `discard ID --yes` removes one; audited as `email.retried` / `email.discarded` in the platform's
+  trail; review R4-W02). Duplicates that remain possible are made harmless (review
   R4-Q04): every attempt of a row carries the row's identifier as its `Message-ID` (a message the server took whose
   answer or save was lost goes again as the same e-mail), and the e-mails of a reaction to an integration event get
   identifiers derived from its outbox message (`EmailOutbox.KeyOf`: a second delivery queues nothing still waiting).

@@ -15,6 +15,7 @@ using MimeKit;
 using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Email;
 
@@ -224,12 +225,15 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
         options.UserName = "cabinet";
         options.Password = "secret";
 
-        var left = await RunUntilAsync(options, static rows => rows is [{ Attempts: > 0 }], "the e-mail refused for now left", Message("ok@example.com"), Message("later@example.com"), Message("never@example.com"));
+        var left = await RunUntilAsync(options, static rows => rows.Count == 2 && rows.All(static r => r.Attempts > 0), "the e-mails refused left", Message("ok@example.com"), Message("later@example.com"), Message("never@example.com"));
 
-        // Sent: gone; refused for now (4xx): kept with its error and a pause; refused for good (5xx): gone.
-        var later = Assert.Single(left);
-        Assert.Equal((1, "SmtpCommandException 450", (DateTimeOffset?)null), (later.Attempts, later.LastError, later.FailedAt));
+        // Sent: gone; refused for now (4xx): kept with its error and a pause; refused for good (5xx): dead, kept for the
+        // operator's "email retry" (review R4-W02).
+        var later = Assert.Single(left, static r => r.FailedAt is null);
+        Assert.Equal((1, "SmtpCommandException 450 4.2.1"), (later.Attempts, later.LastError));
         Assert.True(later.NextAttemptAt > DateTimeOffset.UtcNow);
+        var never = Assert.Single(left, static r => r.FailedAt is not null);
+        Assert.Equal((1, "SmtpCommandException 550 5.1.1"), (never.Attempts, never.LastError));
         Assert.Equal(["ok@example.com"], server.Delivered);
         Assert.Contains(server.Commands, static c => c.StartsWith("AUTH PLAIN", StringComparison.Ordinal));
         Assert.Contains(server.Commands, static c => c == "QUIT");
@@ -243,7 +247,7 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
 
         var left = await RunUntilAsync(Smtp(server.Port), static rows => rows is [{ Attempts: > 0 }], "the e-mail to the full mailbox left", Message("ok@example.com"), Message("full@example.com"));
 
-        Assert.Equal((1, "SmtpCommandException 552"), (Assert.Single(left).Attempts, left[0].LastError));
+        Assert.Equal((1, "SmtpCommandException 552 5.2.2"), (Assert.Single(left).Attempts, left[0].LastError));
         Assert.Equal(["ok@example.com"], server.Delivered);
     }
 
@@ -251,22 +255,211 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     public async Task A_refusal_of_the_cabinets_own_sender_or_sign_in_drops_no_message()
     {
         // Review R4-V03: the server refuses the cabinet itself (530 5.7.0 at MAIL FROM) — every message would be refused
-        // alike, so none is dropped, activation codes included: the whole batch waits for its next attempt.
-        await using var server = new FakeSmtpServer { RefuseSender = true };
+        // alike, so none is dropped, activation codes included: the whole batch waits for its next attempt. Review
+        // R4-W01: only the message that met the refusal counts an attempt; the untried ones wait with it.
+        await using var server = new FakeSmtpServer { SenderRefusal = "530 5.7.0 Authentication required" };
 
-        var left = await RunUntilAsync(Smtp(server.Port), static rows => rows.Count == 3 && rows.All(static r => r.Attempts > 0), "every e-mail kept", Message("a@example.com"), Message("never@example.com"), Message("c@example.com"));
+        // The three are queued in one save (the same moment): which one the batch met first is not this test's matter.
+        var left = await RunUntilAsync(Smtp(server.Port), static rows => rows.Count == 3 && rows.Any(static r => r.Attempts > 0), "every e-mail kept", Message("a@example.com"), Message("never@example.com"), Message("c@example.com"));
 
         // MailKit reports a 530 at MAIL FROM as its own exception (the server wants a sign-in), not as a refused command.
-        Assert.All(left, static r => Assert.Equal((1, "SmtpServiceNotAuthenticatedException", (DateTimeOffset?)null), (r.Attempts, r.LastError, r.FailedAt)));
+        var met = Assert.Single(left, static r => r.Attempts > 0);
+        Assert.Equal((1, "SmtpServiceNotAuthenticatedException", (DateTimeOffset?)null), (met.Attempts, met.LastError, met.FailedAt));
+        Assert.All(left.Where(r => r.Id != met.Id), r => Assert.Equal((0, (DateTimeOffset?)null, met.NextAttemptAt), (r.Attempts, r.FailedAt, r.NextAttemptAt)));
         Assert.Empty(server.Delivered);
     }
 
     [Fact]
     public async Task A_mail_server_that_cannot_be_reached_keeps_every_message_for_a_later_attempt()
     {
-        var left = await RunUntilAsync(Smtp(ClosedPort()), static rows => rows.Count == 2 && rows.All(static r => r.Attempts > 0), "both e-mails deferred", Message("a@example.com"), Message("b@example.com"));
+        // Review R4-W01: a connection that fails is no message's fault — the first counts an attempt, the rest waits.
+        var left = await RunUntilAsync(Smtp(ClosedPort()), static rows => rows.Count == 2 && rows.Any(static r => r.Attempts > 0), "both e-mails deferred", Message("a@example.com"), Message("b@example.com"));
 
-        Assert.All(left, static r => Assert.Equal((1, "SocketException"), (r.Attempts, r.LastError)));
+        var met = Assert.Single(left, static r => r.Attempts > 0);
+        var untried = Assert.Single(left, static r => r.Attempts == 0);
+        Assert.Equal((1, "SocketException"), (met.Attempts, met.LastError));
+        Assert.Equal(((string?)null, met.NextAttemptAt), (untried.LastError, untried.NextAttemptAt));
+    }
+
+    [Fact]
+    public async Task A_refusal_of_the_cabinets_side_counts_an_attempt_only_for_the_message_it_met_and_pauses_the_queue()
+    {
+        // Review R4-W01: a refusal of the cabinet's sender took an attempt from every message of the batch, so a wrong
+        // setting of a day killed the whole queue. Now the message that met it counts one, the untried ones wait for its
+        // next attempt without counting one, and no session is opened before then — not even for a new message.
+        database.Reset();
+        await using var server = new FakeSmtpServer { SenderRefusal = "550 5.1.0 Sender address rejected" };
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 12, 9, 0, 0, TimeSpan.Zero));
+        await using var services = Services();
+        await QueueAsync(services, Smtp(server.Port), clock, Message("a@example.com"), Message("b@example.com"), Message("c@example.com"));
+        using var sender = Sender(services, Smtp(server.Port), clock);
+
+        Assert.Equal(3, await sender.SendDueAsync(Token));
+
+        var held = await StoredAsync(services);
+        var until = clock.GetUtcNow() + TimeSpan.FromMinutes(1);
+        Assert.Equal((1, "SmtpCommandException 550 5.1.0", until), (held[0].Attempts, held[0].LastError, held[0].NextAttemptAt));
+        Assert.All(held.Skip(1), r => Assert.Equal((0, (string?)null, until, (DateTimeOffset?)null), (r.Attempts, r.LastError, r.NextAttemptAt, r.FailedAt)));
+
+        // A new message during the pause waits for it: no connection is opened.
+        await QueueAsync(services, Smtp(server.Port), clock, Message("d@example.com"));
+        var greetings = server.Commands.Count(static c => c.StartsWith("EHLO", StringComparison.Ordinal));
+        Assert.Equal(0, await sender.SendDueAsync(Token));
+        Assert.Equal(greetings, server.Commands.Count(static c => c.StartsWith("EHLO", StringComparison.Ordinal)));
+
+        // Once the settings are right and the pause is over, everything goes, oldest first.
+        server.SenderRefusal = null;
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(4, await sender.SendDueAsync(Token));
+        Assert.Equal(["a@example.com", "b@example.com", "c@example.com", "d@example.com"], server.Delivered);
+        Assert.Empty(await StoredAsync(services));
+    }
+
+    [Fact]
+    public async Task A_relay_that_refuses_outside_recipients_alike_drops_none_of_them_while_the_others_go()
+    {
+        // Review R4-V03: the class of a refusal is decided per session. A relay that refuses every outside recipient
+        // (554 5.7.1) because of the cabinet's settings refused each of them "for good", and the queue was dropped,
+        // activation codes included. The same refusal for two different recipients is the server refusing the cabinet:
+        // the messages stay (an attempt counted: they were tried), the error is logged, the others of the session go.
+        // A refusal about a mailbox (5.1.1) of two different domains is judged the same way.
+        database.Reset();
+        await using var server = new FakeSmtpServer();
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 12, 9, 0, 0, TimeSpan.Zero));
+        await using var services = Services();
+        await QueueAsync(services, Smtp(server.Port), clock, Message("relay-a@mail.example"), Message("ok@example.com"), Message("relay-b@post.example"), Message("never-x@one.example"), Message("never-y@two.example"));
+        using var sender = Sender(services, Smtp(server.Port), clock);
+
+        Assert.Equal(5, await sender.SendDueAsync(Token));
+
+        Assert.Equal(["ok@example.com"], server.Delivered);
+        var kept = await StoredAsync(services);
+        Assert.Equal(4, kept.Count);
+        Assert.All(kept, static r => Assert.Equal((1, (DateTimeOffset?)null), (r.Attempts, r.FailedAt)));
+        Assert.Equal(["SmtpCommandException 554 5.7.1", "SmtpCommandException 554 5.7.1", "SmtpCommandException 550 5.1.1", "SmtpCommandException 550 5.1.1"], kept.Select(static r => r.LastError));
+        Assert.All(kept, r => Assert.True(r.NextAttemptAt > clock.GetUtcNow()));
+    }
+
+    [Fact]
+    public async Task A_single_refusal_for_good_amid_accepted_messages_is_the_recipients_and_kept_dead_for_the_operator()
+    {
+        // Review R4-V03: one refusal amid accepted messages stays a refusal of that recipient — and so do mistyped
+        // addresses of one organization's domain (an import), refused alike as unknown mailboxes: they are told apart only
+        // by the domain. Review R4-W02: a dead message is kept for the operator instead of being deleted.
+        database.Reset();
+        await using var server = new FakeSmtpServer();
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 12, 9, 0, 0, TimeSpan.Zero));
+        await using var services = Services();
+        await QueueAsync(services, Smtp(server.Port), clock, Message("ok@org.example"), Message("never-a@org.example"), Message("never-b@org.example"), Message("ok2@org.example"));
+        using var sender = Sender(services, Smtp(server.Port), clock);
+
+        Assert.Equal(4, await sender.SendDueAsync(Token));
+
+        Assert.Equal(["ok@org.example", "ok2@org.example"], server.Delivered);
+        var dead = await StoredAsync(services);
+        Assert.Equal(2, dead.Count);
+        Assert.All(dead, r => Assert.Equal((1, "SmtpCommandException 550 5.1.1", (DateTimeOffset?)clock.GetUtcNow()), (r.Attempts, r.LastError, r.FailedAt)));
+
+        // Nothing sends a dead message.
+        clock.Advance(TimeSpan.FromDays(1));
+        Assert.Equal(0, await sender.SendDueAsync(Token));
+    }
+
+    [Fact]
+    public async Task A_message_that_cannot_be_read_is_kept_dead_without_a_session()
+    {
+        // Review R4-W02: formerly deleted; the operator sees it among the dead (and may discard it).
+        database.Reset();
+        await using var server = new FakeSmtpServer();
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 12, 9, 0, 0, TimeSpan.Zero));
+        await using var services = Services();
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+            master.OutboxEmails.Add(new OutboxEmail([1, 2, 3], clock.GetUtcNow()));
+            await master.SaveChangesAsync(Token);
+        }
+
+        using var sender = Sender(services, Smtp(server.Port), clock);
+
+        Assert.Equal(1, await sender.SendDueAsync(Token));
+
+        var dead = Assert.Single(await StoredAsync(services));
+        Assert.Equal((1, (DateTimeOffset?)clock.GetUtcNow()), (dead.Attempts, dead.FailedAt));
+        Assert.StartsWith("Unreadable: ", dead.LastError, StringComparison.Ordinal);
+        Assert.Empty(server.Commands);
+    }
+
+    [Fact]
+    public async Task A_dead_message_is_kept_thirty_days_then_cleared()
+    {
+        database.Reset();
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 12, 9, 0, 0, TimeSpan.Zero));
+        await using var services = Services();
+        await QueueAsync(services, Pickup(), clock, Message("a@example.com"), Message("b@example.com"));
+        await KillAsync(services, clock, 0);
+        using var sender = Sender(services, Pickup(), clock);
+
+        clock.Advance(OutboxEmail.KeptDead - TimeSpan.FromHours(2));
+        await sender.ClearDeadAsync(Token);
+        Assert.Equal(2, (await StoredAsync(services)).Count);
+
+        clock.Advance(TimeSpan.FromHours(3));
+        await sender.ClearDeadAsync(Token);
+        Assert.Equal("b@example.com", services.GetRequiredService<EmailQueue>().Open(Assert.Single(await StoredAsync(services)).Payload).To);
+    }
+
+    [Fact]
+    public async Task The_operator_lists_brings_back_and_discards_dead_e_mails_and_each_change_is_audited()
+    {
+        // Review R4-W02: the counterpart of "outbox retry" for the e-mail queue — a message dead after its ten attempts
+        // or refused for good comes back once the cause is fixed; the operator sees the recipient's domain, never the
+        // address or the content.
+        database.Reset();
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 12, 9, 0, 0, TimeSpan.Zero));
+        await using var services = Services();
+        await QueueAsync(services, Pickup(), clock, Message("first@mail.example"), Message("second@post.example"), Message("waiting@example.com"));
+        var rows = await StoredAsync(services);
+        var (revived, discarded, waiting) = (rows[0].Id, rows[1].Id, rows[2].Id);
+        await KillAsync(services, clock, 0, 1);
+        var tool = new EmailAdministration(null!, clock);
+        var queue = services.GetRequiredService<EmailQueue>();
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+            var dead = await EmailAdministration.ListDeadAsync(master, queue, Token);
+
+            Assert.Equal([revived, discarded], dead.Select(static d => d.Id));
+            Assert.Equal(("mail.example", OutboxEmail.MaxAttempts, "SocketException"), (dead[0].RecipientDomain, dead[0].Attempts, dead[0].Error));
+            Assert.Equal(("post.example", 1, "SmtpCommandException 550 5.1.1"), (dead[1].RecipientDomain, dead[1].Attempts, dead[1].Error));
+
+            // Only a dead message is discarded or brought back: a waiting one and an unknown one are left alone.
+            Assert.Null(await tool.DiscardAsync(master, queue, waiting, Token));
+            Assert.Null(await tool.DiscardAsync(master, queue, Guid.NewGuid(), Token));
+            Assert.Equal(discarded, (await tool.DiscardAsync(master, queue, discarded, Token))?.Id);
+            Assert.Empty(await tool.RetryAsync(master, queue, waiting, Token));
+            Assert.Equal([revived], (await tool.RetryAsync(master, queue, null, Token)).Select(static d => d.Id));
+        }
+
+        var left = await StoredAsync(services);
+        Assert.Equal([revived, waiting], left.Select(static r => r.Id));
+        Assert.Equal((0, (DateTimeOffset?)null, clock.GetUtcNow()), (left[0].Attempts, left[0].FailedAt, left[0].NextAttemptAt));
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var entries = await scope.ServiceProvider.GetRequiredService<MasterDbContext>().AuditEntries.AsNoTracking().OrderBy(static e => e.Action).ToListAsync(Token);
+            Assert.Equal([AuditActions.EmailDiscarded, AuditActions.EmailRetried], entries.Select(static e => e.Action));
+            Assert.Equal([discarded.ToString(), revived.ToString()], entries.Select(static e => e.EntityId));
+            Assert.All(entries, static e => Assert.Equal("email", e.UserName));
+            Assert.Contains("post.example", entries[0].Details, StringComparison.Ordinal);
+            Assert.Contains("mail.example", entries[1].Details, StringComparison.Ordinal);
+            Assert.All(entries, static e => Assert.DoesNotContain("@", e.Details, StringComparison.Ordinal));
+        }
+
+        // The message brought back is sent by the next round.
+        using var sender = Sender(services, Pickup(), clock);
+        Assert.Equal(2, await sender.SendDueAsync(Token));
+        Assert.Empty(await StoredAsync(services));
     }
 
     [Fact]
@@ -367,6 +560,38 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     }
 
     /// <summary>
+    /// Makes queued messages dead, by their place among the stored ones (oldest first): the first one named after its
+    /// ten failed attempts, the others refused for good.
+    /// </summary>
+    /// <param name="services">The services.</param>
+    /// <param name="clock">The clock.</param>
+    /// <param name="places">The places of the messages.</param>
+    /// <returns>A task.</returns>
+    private static async Task KillAsync(ServiceProvider services, FakeTimeProvider clock, params int[] places)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var rows = await master.OutboxEmails.OrderBy(static e => e.CreatedAt).ThenBy(static e => e.Id).ToListAsync(Token);
+        for (var index = 0; index < places.Length; index++)
+        {
+            var row = rows[places[index]];
+            if (index == 0)
+            {
+                for (var attempt = 0; attempt < OutboxEmail.MaxAttempts; attempt++)
+                {
+                    row.Failed(clock.GetUtcNow(), "SocketException");
+                }
+            }
+            else
+            {
+                row.Refused(clock.GetUtcNow(), "SmtpCommandException 550 5.1.1");
+            }
+        }
+
+        await master.SaveChangesAsync(Token);
+    }
+
+    /// <summary>
     /// A plain message.
     /// </summary>
     /// <param name="to">The recipient.</param>
@@ -453,6 +678,16 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     private static Task<bool> Woken(ServiceProvider services) => services.GetRequiredService<EmailQueue>().WaitAsync(TimeSpan.Zero, Token);
 
     /// <summary>
+    /// A sender on the services with the given settings and clock.
+    /// </summary>
+    /// <param name="services">The services.</param>
+    /// <param name="options">The settings.</param>
+    /// <param name="clock">The clock.</param>
+    /// <returns>The sender (not started).</returns>
+    private SmtpEmailSender Sender(ServiceProvider services, EmailOptions options, TimeProvider clock)
+        => new(services.GetRequiredService<EmailQueue>(), services.GetRequiredService<IServiceScopeFactory>(), Options.Create(options), _folder.Environment, clock, NullLogger<SmtpEmailSender>.Instance);
+
+    /// <summary>
     /// The services of the outbox and the sender on the master test database.
     /// </summary>
     /// <returns>The services.</returns>
@@ -522,9 +757,10 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
 
     /// <summary>
     /// A plain SMTP server on this machine that answers by the recipient: an address starting with <c>later</c> is
-    /// refused for now (450), one starting with <c>never</c> for good (550), one starting with <c>full</c> by a full mailbox
-    /// (552 5.2.2, for now), the others are accepted; with <see cref="RefuseSender"/> it refuses the sender of every
-    /// message. It accepts any sign-in and remembers the commands and the recipients of the delivered messages.
+    /// refused for now (450), one starting with <c>never</c> for good (550 5.1.1), one starting with <c>full</c> by a full
+    /// mailbox (552 5.2.2, for now), one starting with <c>relay</c> as a relay refuses outside recipients (554 5.7.1), the
+    /// others are accepted; with <see cref="SenderRefusal"/> it refuses the sender of every message. It accepts any
+    /// sign-in and remembers the commands and the recipients of the delivered messages.
     /// </summary>
     private sealed class FakeSmtpServer : IAsyncDisposable
     {
@@ -583,10 +819,11 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
         public Action<string>? OnRecipient { get; set; }
 
         /// <summary>
-        /// Gets or sets a value indicating whether the server refuses the sender (530 5.7.0: authentication required),
-        /// as a server does whose account or sender address the cabinet's settings got wrong.
+        /// Gets or sets the answer refusing the sender of every message (<c>530 5.7.0 Authentication required</c>), as a
+        /// server answers whose account or sender address the cabinet's settings got wrong; <see langword="null"/>: the
+        /// sender is accepted.
         /// </summary>
-        public bool RefuseSender { get; set; }
+        public string? SenderRefusal { get; set; }
 
         /// <inheritdoc />
         public async ValueTask DisposeAsync()
@@ -655,7 +892,7 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
                         await writer.WriteLineAsync("235 2.7.0 Accepted");
                         break;
                     case "MAIL":
-                        await writer.WriteLineAsync(RefuseSender ? "530 5.7.0 Authentication required" : "250 2.1.0 OK");
+                        await writer.WriteLineAsync(SenderRefusal ?? "250 2.1.0 OK");
                         break;
                     case "RCPT":
                         recipient = line[(line.IndexOf('<', StringComparison.Ordinal) + 1)..line.IndexOf('>', StringComparison.Ordinal)];
@@ -666,11 +903,13 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
                             await Task.Delay(Timeout.Infinite, _stop.Token);
                         }
 
-                        await writer.WriteLineAsync(recipient.Split('@')[0] switch
+                        var local = recipient.Split('@')[0];
+                        await writer.WriteLineAsync(local switch
                         {
-                            "later" => "450 4.2.1 Try again later",
-                            "never" => "550 5.1.1 No such user",
-                            "full" => "552 5.2.2 Mailbox full",
+                            _ when local.StartsWith("later", StringComparison.Ordinal) => "450 4.2.1 Try again later",
+                            _ when local.StartsWith("never", StringComparison.Ordinal) => "550 5.1.1 No such user",
+                            _ when local.StartsWith("full", StringComparison.Ordinal) => "552 5.2.2 Mailbox full",
+                            _ when local.StartsWith("relay", StringComparison.Ordinal) => $"554 5.7.1 <{recipient}>: Relay access denied",
                             _ => "250 2.1.5 OK",
                         });
                         break;

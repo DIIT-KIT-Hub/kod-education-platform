@@ -212,13 +212,51 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         Assert.Null(dead.ProcessedAt);
         Assert.Equal((0, 0L, 1L), (round.Processed, round.Pending, round.Dead));
 
-        // A dead message is not tried again; it is removed after 30 days.
+        // A dead message is not tried again; it is removed after 30 days, and the inbox rows of the handlers that had it
+        // live as long as it does (review R4-W04).
         _time.Advance(TimeSpan.FromDays(29));
         Assert.Equal(1L, (await RoundAsync()).Dead);
         Assert.Equal(1, Log.Entries.Count(static e => e.StartsWith("recorded", StringComparison.Ordinal)));
+        Assert.Equal(Handlers - 1, await InboxAsync(dead.Id));
         _time.Advance(TimeSpan.FromDays(2));
         Assert.Equal(0L, (await RoundAsync()).Dead);
         Assert.Empty(await MessagesAsync());
+        Assert.Equal(0, await InboxAsync(dead.Id));
+    }
+
+    [Fact]
+    public async Task A_dead_message_brought_back_weeks_later_runs_only_the_reactions_that_had_not_had_it()
+    {
+        // Review R4-W04: the inbox rows went after a week while a dead message was kept a month, so the operator's retry
+        // in the weeks between ran every reaction that had already succeeded a second time.
+        database.Reset();
+        var person = Guid.NewGuid();
+        Log.FlakyFailures = int.MaxValue;
+        await SendAsync(new Leave(person));
+        for (var attempt = 2; attempt <= OutboxMessage.MaxAttempts; attempt++)
+        {
+            _time.Advance(TimeSpan.FromHours(1));
+            await RoundAsync();
+        }
+
+        var dead = Assert.Single(await MessagesAsync());
+        Assert.NotNull(dead.DeadAt);
+        Assert.Equal(Handlers - 1, await InboxAsync(dead.Id));
+
+        // Three weeks on, past the week a processed message is kept: the sweeps keep the dead message's inbox rows.
+        _time.Advance(TimeSpan.FromDays(21));
+        Assert.Equal(1L, (await RoundAsync()).Dead);
+        Assert.Equal(Handlers - 1, await InboxAsync(dead.Id));
+
+        Log.FlakyFailures = 0;
+        await using (var master = new MasterDbContext(database.MasterOptions))
+        {
+            Assert.Equal([dead.Id], (await new OutboxAdministration(null!, null!, _time).RetryAsync(master, dead.Id, Token)).Select(static m => m.Id));
+        }
+
+        Assert.Equal(1, (await RoundAsync()).Processed);
+        Assert.Equal([$"recorded {person}", $"flaky {person}"], Log.Entries);
+        Assert.Equal(Handlers, await InboxAsync(dead.Id));
     }
 
     [Fact]
@@ -612,6 +650,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         await using (var setup = new MasterDbContext(database.MasterOptions))
         {
             setup.AddRange(first, second, pending);
+            setup.Add(new InboxMessage(second.Id, "ODC.Some.Reaction", at));
             await setup.SaveChangesAsync(Token);
         }
 
@@ -635,6 +674,9 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
 
         var messages = await MessagesAsync();
         Assert.DoesNotContain(messages, m => m.Id == second.Id);
+
+        // A discarded message takes the inbox rows of its handlers with it (review R4-W04).
+        Assert.Equal(0, await InboxAsync(second.Id));
         var back = Assert.Single(messages, m => m.Id == first.Id);
         Assert.Equal((0, (DateTimeOffset?)null, _time.GetUtcNow()), (back.Attempts, back.DeadAt, back.NextAttemptAt));
         await using (var check = new MasterDbContext(database.MasterOptions))

@@ -239,7 +239,7 @@ public sealed class AuditArchiveTests(PostgresDatabase database) : IClassFixture
         var platform = EncryptedFile.NewKey();
         var archive = await archives.ArchiveAsync(connectionString, own, "org", folder.Path, Cut, Token);
 
-        Assert.True(await AuditArchives.ReEncryptAsync(archive.File!, own, platform, Token));
+        Assert.Equal(ArchiveAdoption.Adopted, await AuditArchives.ReEncryptAsync(archive.File!, own, platform, Token));
 
         Assert.Equal([Path.GetFileName(archive.File!)], folder.Files());
         var lines = new List<string>();
@@ -259,7 +259,7 @@ public sealed class AuditArchiveTests(PostgresDatabase database) : IClassFixture
 
         // Done again (a deletion finished by the next round): the old key opens nothing, the file stays as it is.
         var before = await File.ReadAllBytesAsync(archive.File!, Token);
-        Assert.False(await AuditArchives.ReEncryptAsync(archive.File!, own, platform, Token));
+        Assert.Equal(ArchiveAdoption.NotOpened, await AuditArchives.ReEncryptAsync(archive.File!, own, platform, Token));
         Assert.Equal(before, await File.ReadAllBytesAsync(archive.File!, Token));
     }
 
@@ -318,6 +318,92 @@ public sealed class AuditArchiveTests(PostgresDatabase database) : IClassFixture
         Assert.Null(AuditArchives.OwnerOf(Path.GetFileName(legacy)));
         Assert.Equal([legacy, archive.File!], AuditArchives.ArchivesPossiblyOf(folder.Path, organization));
         Assert.Equal([legacy, foreign], AuditArchives.ArchivesPossiblyOf(folder.Path, other));
+    }
+
+    [Fact]
+    public async Task A_damaged_archive_of_an_organization_being_deleted_is_set_aside_unchanged_and_the_others_are_adopted()
+    {
+        // Reviews R4-V05, R5-V05: one truncated archive made every attempt of the deletion fail for ever.
+        using var folder = new TemporaryFolder();
+        var organization = Guid.NewGuid();
+        var own = EncryptedFile.NewKey();
+        var platform = EncryptedFile.NewKey();
+        string Named(string moment) => Path.Combine(folder.Path, $"org-before-20260101-{moment}-{organization:N}.jsonl.odc");
+
+        // Whole; cut in its last chunk (the key opens the first); damaged at its very beginning; the platform's already.
+        var whole = await WriteArchiveAsync(Named("20260102-010000"), own, 3);
+        var truncated = await WriteArchiveAsync(Named("20260103-010000"), own, 5000);
+        await using (var cut = new FileStream(truncated, FileMode.Open))
+        {
+            cut.SetLength(cut.Length - 100);
+        }
+
+        var garbage = Named("20260104-010000");
+        await File.WriteAllBytesAsync(garbage, [1, 2, 3], Token);
+        var adoptedBefore = await WriteArchiveAsync(Named("20260105-010000"), platform, 2);
+        var truncatedBytes = await File.ReadAllBytesAsync(truncated, Token);
+        var adoptedBytes = await File.ReadAllBytesAsync(adoptedBefore, Token);
+        List<DamagedArchive> recorded = [];
+        Task Record(DamagedArchive damaged)
+        {
+            // Recorded before it is moved: the file is still where it was.
+            Assert.True(File.Exists(Path.Combine(folder.Path, damaged.Name)));
+            recorded.Add(damaged);
+            return Task.CompletedTask;
+        }
+
+        Assert.Equal(1, await AuditArchives.AdoptArchivesAsync(folder.Path, organization, own, platform, Record, Token));
+
+        Assert.Equal([Path.GetFileName(truncated), Path.GetFileName(garbage)], recorded.Select(static d => d.Name));
+        Assert.Equal([Path.GetFileName(truncated) + ".damaged", Path.GetFileName(garbage) + ".damaged"], recorded.Select(static d => d.SetAsideAs));
+        Assert.Equal(truncatedBytes, await File.ReadAllBytesAsync(truncated + ".damaged", Token));
+        Assert.False(File.Exists(truncated));
+        Assert.False(File.Exists(garbage));
+        Assert.Equal(adoptedBytes, await File.ReadAllBytesAsync(adoptedBefore, Token));
+        Assert.Equal(3, await CountAsync(whole, platform));
+
+        // The deletion tried again finds nothing more to do.
+        recorded.Clear();
+        Assert.Equal(0, await AuditArchives.AdoptArchivesAsync(folder.Path, organization, own, platform, Record, Token));
+        Assert.Empty(recorded);
+        Assert.Equal(ArchiveAdoption.Damaged, await AuditArchives.ReEncryptAsync(truncated + ".damaged", own, platform, Token));
+    }
+
+    /// <summary>
+    /// Writes an archive of a number of entries.
+    /// </summary>
+    /// <param name="file">Where it goes.</param>
+    /// <param name="key">Its key.</param>
+    /// <param name="entries">How many entries.</param>
+    /// <returns>Its path.</returns>
+    private static async Task<string> WriteArchiveAsync(string file, byte[] key, int entries)
+    {
+        await using var target = File.Create(file);
+        using var writer = EncryptedFile.Write(target, key, AuditArchives.Binding);
+        for (var entry = 0; entry < entries; entry++)
+        {
+            await writer.WriteAsync(System.Text.Encoding.UTF8.GetBytes($"{{\"action\":\"users.updated\",\"entry\":{entry}}}\n"), Token);
+        }
+
+        await writer.CompleteAsync(Token);
+        return file;
+    }
+
+    /// <summary>
+    /// Counts the entries of an archive.
+    /// </summary>
+    /// <param name="file">The archive.</param>
+    /// <param name="key">Its key.</param>
+    /// <returns>The number of entries.</returns>
+    private static async Task<int> CountAsync(string file, byte[] key)
+    {
+        var count = 0;
+        await foreach (var unused in AuditArchives.ReadAsync(file, key, Token))
+        {
+            count++;
+        }
+
+        return count;
     }
 
     /// <summary>

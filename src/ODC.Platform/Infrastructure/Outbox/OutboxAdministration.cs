@@ -12,7 +12,9 @@ namespace ODC.Platform.Infrastructure.Outbox;
 /// failed <see cref="OutboxMessage.MaxAttempts"/> times stays dead, its reactions never run and the health check turns
 /// degraded, until the operator — once the cause is fixed — brings it back (<see cref="RetryAsync(Organization?, Guid?, CancellationToken)"/>:
 /// no attempt counted, due at once, so a running dispatcher delivers it at its next sweep) or discards it
-/// (<see cref="DiscardAsync(Organization?, Guid, CancellationToken)"/>). The lists name the event, the moments, the attempts
+/// (<see cref="DiscardAsync(Organization?, Guid, CancellationToken)"/>, with the inbox rows of the handlers that had it).
+/// A message brought back runs only the handlers that have not had it: their inbox rows live as long as the message
+/// (review R4-W04). The lists name the event, the moments, the attempts
 /// and the last error, never the payload (it may hold personal data). Every change is audited in the trail of the
 /// database the message lives in (<see cref="AuditActions.OutboxRetried"/>, <see cref="AuditActions.OutboxDiscarded"/>),
 /// in the same save.
@@ -109,7 +111,7 @@ public sealed class OutboxAdministration(IServiceScopeFactory scopeFactory, Orga
     }
 
     /// <summary>
-    /// Discards one dead message of a database and audits it in the same save.
+    /// Discards one dead message of a database with its inbox rows and audits it in the same save.
     /// </summary>
     /// <param name="database">The database's context.</param>
     /// <param name="id">The message.</param>
@@ -125,6 +127,7 @@ public sealed class OutboxAdministration(IServiceScopeFactory scopeFactory, Orga
 
         var gone = DeadOutboxMessage.Of(message);
         database.Remove(message);
+        database.RemoveRange(await database.Set<InboxMessage>().Where(i => i.MessageId == id).ToListAsync(cancellationToken));
         database.Add(Entry(time.GetUtcNow(), AuditActions.OutboxDiscarded, gone, string.Create(CultureInfo.InvariantCulture, $"{gone.Type}: dead since {gone.DeadAt:O} after {gone.Attempts} attempts; last error: {gone.Error}")));
         await database.SaveChangesAsync(cancellationToken);
         return gone;

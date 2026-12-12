@@ -17,8 +17,8 @@ namespace ODC.Platform.Infrastructure.Outbox;
 /// A visit takes the database's PostgreSQL advisory lock (several servers take turns), delivers at most
 /// <see cref="BatchSize"/> messages in a scope of the database's organization and leaves the time of the next waiting
 /// message. A quiet database costs one statement a minute; a busy one, a visit when something is due.
-/// Processed messages and inbox rows go after <see cref="KeepProcessed"/>, dead messages after <see cref="KeepDead"/>
-/// (at most every <see cref="CleanupPeriod"/> per database).
+/// Processed messages go after <see cref="KeepProcessed"/>, dead messages after <see cref="KeepDead"/>, and the inbox rows
+/// of a message only with it (at most every <see cref="CleanupPeriod"/> per database; review R4-W04).
 /// </summary>
 /// <param name="scopeFactory">Creates the scopes of the rounds.</param>
 /// <param name="registry">The registry of organizations.</param>
@@ -59,7 +59,7 @@ internal sealed partial class OutboxDispatcher(
     internal static readonly TimeSpan SweepPeriod = TimeSpan.FromMinutes(1);
 
     /// <summary>
-    /// How long processed messages and inbox rows are kept.
+    /// How long processed messages are kept.
     /// </summary>
     private static readonly TimeSpan KeepProcessed = TimeSpan.FromDays(7);
 
@@ -313,8 +313,13 @@ internal sealed partial class OutboxDispatcher(
     }
 
     /// <summary>
-    /// Removes the old processed and dead messages and inbox rows of a database (at most once per
-    /// <see cref="CleanupPeriod"/>).
+    /// Removes the old processed and dead messages of a database and the inbox rows of the messages that are gone (at most
+    /// once per <see cref="CleanupPeriod"/>). An inbox row lives as long as its message (review R4-W04): it is what keeps a
+    /// later delivery from running a handler that already had the message, and a dead message may be brought back by the
+    /// operator (<c>outbox retry</c>) for as long as it is kept — formerly its rows went after a week while it was kept a
+    /// month, so a retry in the weeks between ran every handler that had already succeeded a second time. Only rows older
+    /// than <see cref="KeepProcessed"/> are looked at: a younger message is never removed here, and a discarded one takes
+    /// its rows with it (<see cref="OutboxAdministration"/>).
     /// </summary>
     /// <param name="database">The database.</param>
     /// <param name="key">Its key.</param>
@@ -331,7 +336,8 @@ internal sealed partial class OutboxDispatcher(
         var processedBefore = now - KeepProcessed;
         var deadBefore = now - KeepDead;
         await database.Set<OutboxMessage>().Where(m => (m.ProcessedAt != null && m.ProcessedAt < processedBefore) || (m.DeadAt != null && m.DeadAt < deadBefore)).ExecuteDeleteAsync(cancellationToken);
-        await database.Set<InboxMessage>().Where(i => i.ProcessedAt < processedBefore).ExecuteDeleteAsync(cancellationToken);
+        var messages = database.Set<OutboxMessage>();
+        await database.Set<InboxMessage>().Where(i => i.ProcessedAt < processedBefore && !messages.Any(m => m.Id == i.MessageId)).ExecuteDeleteAsync(cancellationToken);
         _cleaned[key] = now;
     }
 

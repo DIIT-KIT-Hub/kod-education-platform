@@ -40,6 +40,11 @@ public sealed class OperatorCommandTests
         var (discard, rest) = OperatorCommands.Parse(["outbox", "discard", "platform", "0193a1b2-0000-7000-8000-000000000001", "--yes", "--Logging:LogLevel:Default=Warning"]);
         Assert.Equal(["outbox", "discard", "platform", "0193a1b2-0000-7000-8000-000000000001", "--yes"], discard!);
         Assert.Equal(["--Logging:LogLevel:Default=Warning"], rest);
+
+        // The same for the e-mail queue (review R4-W02).
+        var (email, others) = OperatorCommands.Parse(["email", "discard", "0193a1b2-0000-7000-8000-000000000001", "--yes", "--urls=https://+:7180"]);
+        Assert.Equal(["email", "discard", "0193a1b2-0000-7000-8000-000000000001", "--yes"], email!);
+        Assert.Equal(["--urls=https://+:7180"], others);
     }
 
     [Theory]
@@ -66,6 +71,14 @@ public sealed class OperatorCommandTests
     [InlineData("outbox", "discard", "--all", "0193a1b2-0000-7000-8000-000000000001", "--yes")]
     [InlineData("outbox", "discard", "ORG", "0193a1b2-0000-7000-8000-000000000001", "--force")]
     [InlineData("outbox", "replay", "ORG", "--all")]
+    [InlineData("email")]
+    [InlineData("email", "dead", "platform")]
+    [InlineData("email", "retry")]
+    [InlineData("email", "retry", "not-an-identifier")]
+    [InlineData("email", "retry", "0193a1b2-0000-7000-8000-000000000001", "--yes")]
+    [InlineData("email", "discard", "--all", "--yes")]
+    [InlineData("email", "discard", "0193a1b2-0000-7000-8000-000000000001", "--force")]
+    [InlineData("email", "replay", "--all")]
     public async Task Wrong_arguments_print_the_usage_and_exit_with_two(params string[] command)
     {
         await using var services = new ServiceCollection().BuildServiceProvider();

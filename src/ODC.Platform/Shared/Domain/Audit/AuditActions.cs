@@ -89,6 +89,14 @@ public static class AuditActions
     /// <summary>The audit trail of an organization exported before its database was deleted.</summary>
     public const string OrganizationTrailExported = "organizations.trail-exported";
 
+    /// <summary>
+    /// An earlier archive of the trail of an organization being deleted could not be read with its key (truncated,
+    /// damaged), so it could not be given to the platform: it was moved aside unchanged (the details name the new file
+    /// and the error) and the deletion went on (reviews R4-V05, R5-V05). It stays encrypted with the organization's key,
+    /// which goes with the deletion: the cabinet cannot read it any more.
+    /// </summary>
+    public const string OrganizationArchiveDamaged = "organizations.archive-damaged";
+
     /// <summary>Unit type created or changed.</summary>
     public const string UnitTypeChanged = "structure.type-changed";
 
@@ -174,4 +182,17 @@ public static class AuditActions
     /// never run. The entity is the message; the details name its event, its failed attempts and its last error.
     /// </summary>
     public const string OutboxDiscarded = "outbox.discarded";
+
+    /// <summary>
+    /// The operator brought a dead e-mail back (operator command <c>email retry</c>, review R4-W02): its attempts start
+    /// again and it is due at once. The platform's trail; the entity is the message; the details name the recipient's
+    /// domain, its failed attempts, its last error and when it died, never the address or the content.
+    /// </summary>
+    public const string EmailRetried = "email.retried";
+
+    /// <summary>
+    /// The operator discarded a dead e-mail (operator command <c>email discard … --yes</c>): it is never sent. The
+    /// platform's trail; the entity is the message; the details name the recipient's domain and its last error.
+    /// </summary>
+    public const string EmailDiscarded = "email.discarded";
 }

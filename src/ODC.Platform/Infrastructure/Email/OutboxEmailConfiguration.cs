@@ -12,7 +12,7 @@ internal sealed class OutboxEmailConfiguration : IEntityTypeConfiguration<Outbox
     public void Configure(EntityTypeBuilder<OutboxEmail> builder)
     {
         builder.ToTable("email_outbox");
-        builder.Property(static e => e.LastError).HasMaxLength(200);
+        builder.Property(static e => e.LastError).HasMaxLength(OutboxEmail.MaxErrorLength);
 
         // The sender takes the due messages oldest first.
         builder.HasIndex(static e => new { e.FailedAt, e.NextAttemptAt });

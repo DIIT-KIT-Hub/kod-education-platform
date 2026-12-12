@@ -170,6 +170,7 @@ public static class DependencyInjection
             services.AddHostedService<MediaCleanupService>();
             services.AddSingleton<EmailQueue>();
             services.AddScoped<IEmailOutbox, EmailOutbox>();
+            services.AddSingleton<EmailAdministration>();
             services.AddHostedService<SmtpEmailSender>();
 
             return services;

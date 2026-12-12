@@ -41,4 +41,28 @@ public sealed class SmtpRefusalTests
         Assert.Equal(expected, SmtpRefusals.Classify(error, code, text).ToString());
         Assert.Equal(expected, SmtpRefusals.Classify(new SmtpCommandException(error, (SmtpStatusCode)code, text)).ToString());
     }
+
+    [Fact]
+    public void Refusals_of_a_session_are_the_same_by_their_command_and_codes_never_by_their_text()
+    {
+        // Review R4-V03: the session decides whether a refusal is the recipient's; the text often names the recipient.
+        var relayA = new SmtpCommandException(SmtpErrorCode.RecipientNotAccepted, (SmtpStatusCode)554, "5.7.1 <a@mail.example>: Relay access denied");
+        var relayB = new SmtpCommandException(SmtpErrorCode.RecipientNotAccepted, (SmtpStatusCode)554, "5.7.1 <b@post.example>: Relay access denied");
+        var unknown = new SmtpCommandException(SmtpErrorCode.RecipientNotAccepted, (SmtpStatusCode)550, "5.1.1 No such user");
+        var disabled = new SmtpCommandException(SmtpErrorCode.RecipientNotAccepted, (SmtpStatusCode)550, "5.2.1 Mailbox disabled");
+        var bare = new SmtpCommandException(SmtpErrorCode.RecipientNotAccepted, (SmtpStatusCode)550, "No such user here");
+
+        Assert.Equal(SmtpRefusals.SameRefusal(relayA), SmtpRefusals.SameRefusal(relayB));
+        Assert.NotEqual(SmtpRefusals.SameRefusal(relayA).Key, SmtpRefusals.SameRefusal(unknown).Key);
+        Assert.NotEqual(SmtpRefusals.SameRefusal(unknown).Key, SmtpRefusals.SameRefusal(bare).Key);
+
+        // A refusal about a mailbox is told apart by the domain, any other by the recipient.
+        Assert.Equal((false, true, true, false), (SmtpRefusals.SameRefusal(relayA).Mailbox, SmtpRefusals.SameRefusal(unknown).Mailbox, SmtpRefusals.SameRefusal(disabled).Mailbox, SmtpRefusals.SameRefusal(bare).Mailbox));
+
+        // What the queue keeps names no address.
+        Assert.Equal("SmtpCommandException 554 5.7.1", SmtpRefusals.Describe(relayA));
+        Assert.Equal("SmtpCommandException 550", SmtpRefusals.Describe(bare));
+        Assert.Equal("4.2.1", SmtpRefusals.EnhancedStatusOf(" 4.2.1 Try again later"));
+        Assert.Null(SmtpRefusals.EnhancedStatusOf("Try again later"));
+    }
 }
