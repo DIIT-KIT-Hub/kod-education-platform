@@ -1182,10 +1182,9 @@ msgstr "Nested units"
 msgid "Вкладення"
 msgstr "Attachment"
 
-#. placeholder {0}: preview.attachmentCount
 #: src/features/chats/lib/display.ts
-msgid "Вкладень: {0}"
-msgstr "Attachments: {0}"
+msgid "Вкладень: {attachmentCount}"
+msgstr "Attachments: {attachmentCount}"
 
 #: src/features/admin/pages/RolesPage.tsx
 msgid "Власна"

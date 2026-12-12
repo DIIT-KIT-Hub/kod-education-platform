@@ -1,7 +1,20 @@
 import { describe, expect, it } from "vitest";
-import type { ChatPreviewDto } from "@/shared/api/schema";
-import { chatTitle, eventText, isMine, previewText, shortName } from "./display";
-import { makeMessage, maria, me, meRef, olena, petro } from "@/features/chats/testing/helpers";
+import type { ChatAttachmentDto, ChatPreviewDto } from "@/shared/api/schema";
+import { announcementText, chatTitle, eventText, isMine, previewText, shortName } from "./display";
+import { chatId, makeMessage, maria, me, meRef, olena, petro } from "@/features/chats/testing/helpers";
+
+/** A file attached to a message. */
+const attachment: ChatAttachmentDto = {
+    id: "a",
+    kind: "File",
+    fileName: "Звіт.pdf",
+    contentType: "application/pdf",
+    size: 100,
+    width: null,
+    height: null,
+    url: `/api/v1/chats/${chatId}/attachments/a`,
+    thumbnailUrl: null,
+};
 
 /**
  * A preview of the newest message.
@@ -110,6 +123,28 @@ describe("previewText", () => {
     it("counts the attachments of a message without text", () => {
         expect(previewText(preview({ text: "", attachmentCount: 1 }), "Direct", me.id)).toBe("Вкладення");
         expect(previewText(preview({ text: "", attachmentCount: 3 }), "Direct", me.id)).toBe("Вкладень: 3");
+    });
+});
+
+describe("announcementText", () => {
+    it("names the author and the text of a message", () => {
+        expect(announcementText(makeMessage(7))).toBe("Коваленко Марія: Повідомлення 7");
+        expect(announcementText(makeMessage(7, { author: petro, text: "Добрий день" }))).toBe("Петренко Петро: Добрий день");
+    });
+
+    it("says a message was deleted, or counts its files when it has no text", () => {
+        expect(announcementText(makeMessage(7, { isDeleted: true, text: "" }))).toBe("Коваленко Марія: Повідомлення видалено");
+        const file = (id: string) => ({ ...attachment, id });
+        expect(announcementText(makeMessage(7, { text: "", attachments: [file("a")] }))).toBe("Коваленко Марія: Вкладення");
+        expect(announcementText(makeMessage(7, { text: "", attachments: [file("a"), file("b"), file("c")] }))).toBe(
+            "Коваленко Марія: Вкладень: 3",
+        );
+    });
+
+    it("tells a system note as the list shows it", () => {
+        expect(announcementText(makeMessage(7, { kind: "System", event: "Renamed", text: "Нова" }))).toBe(
+            "Коваленко Марія змінює назву чату на «Нова»",
+        );
     });
 });
 

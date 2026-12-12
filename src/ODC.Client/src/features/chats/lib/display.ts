@@ -83,14 +83,41 @@ export function previewText(preview: ChatPreviewDto | null, kind: ChatKind, me: 
         return eventText(preview.event, preview.author, preview.text);
     }
 
-    const content = preview.isDeleted
-        ? t`Повідомлення видалено`
-        : preview.text || (preview.attachmentCount === 1 ? t`Вкладення` : t`Вкладень: ${preview.attachmentCount}`);
+    const content = contentText(preview.isDeleted, preview.text, preview.attachmentCount);
     if (preview.author.id === me) {
         return t`Ви: ${content}`;
     }
 
     return kind === "Group" ? `${shortName(preview.author.fullName).split(" ")[1] ?? preview.author.fullName}: ${content}` : content;
+}
+
+/**
+ * What a screen reader is told of a message that has just arrived in the open conversation: its author and its text
+ * (or that it was deleted, or its files), a system note as the list shows it.
+ * @param message The message.
+ * @returns The text.
+ */
+export function announcementText(message: ChatMessageDto): string {
+    if (message.kind === "System") {
+        return eventText(message.event, message.author, message.text);
+    }
+
+    return `${shortName(message.author.fullName)}: ${contentText(message.isDeleted, message.text, message.attachments.length)}`;
+}
+
+/**
+ * The content of a message in one line: its text, else its files; a deleted message says so.
+ * @param isDeleted Whether it was deleted.
+ * @param text Its visible text.
+ * @param attachmentCount How many files it has.
+ * @returns The text.
+ */
+function contentText(isDeleted: boolean, text: string, attachmentCount: number): string {
+    if (isDeleted) {
+        return t`Повідомлення видалено`;
+    }
+
+    return text || (attachmentCount === 1 ? t`Вкладення` : t`Вкладень: ${attachmentCount}`);
 }
 
 /**
