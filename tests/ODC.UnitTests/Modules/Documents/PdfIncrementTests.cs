@@ -37,14 +37,17 @@ public sealed class PdfIncrementTests
         .. Signature,
     ];
 
-    /// <summary>The validation data of a B-LT signature: the catalog with its store, the store and its data.</summary>
+    /// <summary>
+    /// The validation data of a B-LT signature: the catalog with its store, the store and its data, the document
+    /// information with a new date.
+    /// </summary>
     private static readonly (int Number, string Body)[] LongTerm =
     [
         (1, "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R 8 0 R] /SigFlags 3 >> /DSS 11 0 R >>"),
         (11, "<< /Type /DSS /Certs [12 0 R] /OCSPs [13 0 R] >>"),
         (12, "<< /Length 4 >> stream\nCERT\nendstream"),
         (13, "<< /Length 4 >> stream\nOCSP\nendstream"),
-        (14, "<< /Producer (IIT) /CreationDate (D:20261207) >>"),
+        (7, "<< /Producer (IIT) /ModDate (D:20261207) >>"),
     ];
 
     /// <summary>The validation data written again after a document time-stamp (object 15), with a store of its own.</summary>
@@ -57,6 +60,24 @@ public sealed class PdfIncrementTests
 
     /// <summary>The appearance of a visible signature, as object 10.</summary>
     private static readonly (int Number, string Body) Appearance = (10, "<< /Type /XObject /Subtype /Form /BBox [0 0 190 50] /Length 3 >> stream\nq Q\nendstream");
+
+    /// <summary>
+    /// The signer's update of <see cref="FormBasis"/>: the form, the page with its widget (still drawing through the
+    /// dictionary 16), the information and the signature.
+    /// </summary>
+    private static readonly (int Number, string Body)[] FormSigner =
+    [
+        (1, "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R 8 0 R] /SigFlags 3 >> >>"),
+        (3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> /XObject 16 0 R >> /Annots [6 0 R 8 0 R] >>"),
+        (7, "<< /Producer (IIT) /ModDate (D:20261206) >>"),
+        .. Signature,
+    ];
+
+    /// <summary>
+    /// The reviewer's validation data (review R3-X01): the store, and the dictionary 16 defined again to name a new form
+    /// 17 that paints over the page and says "Pay 900".
+    /// </summary>
+    private static readonly (int Number, string Body)[] FormAttack = [.. LongTerm, (16, "<< /Fm 17 0 R >>"), FormPay900(17)];
 
     [Fact]
     public void A_signature_with_its_invisible_field_and_widget_is_accepted()
@@ -415,6 +436,19 @@ public sealed class PdfIncrementTests
         (int, string)[] commented = [(11, "<< /Type /Font %" + new string('x', 2_000_000) + "\n/Subtype /Type1 /BaseFont /Symbol >>"), .. Signature];
         Assert.Equal(PdfCheck.Accepted, Check(commented));
         Assert.Equal(PdfCheck.TooComplex, Check(commented, limits: PdfLimits.Default with { Deadline = TimeSpan.Zero }));
+
+        // The control on the same deadline (review R7-V05): the clock is looked at only after a share of work (16 KB
+        // scanned), so the same update without its comment is read whole on a deadline that has passed, while the
+        // comment's bytes alone bring the reading to the clock. (The signed version is read on a budget of its own.)
+        PdfUpdate ReadOnTheDeadline((int Number, string Body)[] objects)
+        {
+            var pdf = Encoding.Latin1.GetBytes(PdfFixture.Append(Basis, Trailer, objects));
+            var before = PdfFile.Read(pdf, Basis.Length, new PdfBudget(PdfLimits.Default));
+            return PdfUpdate.Read(pdf, Basis.Length, pdf.Length, before, new PdfBudget(PdfLimits.Default with { Deadline = TimeSpan.Zero }));
+        }
+
+        Assert.Equal(3, ReadOnTheDeadline([(11, "<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>"), .. Signature]).Objects.Count());
+        Assert.True(Assert.Throws<PdfStructureException>(() => ReadOnTheDeadline(commented)).TooComplex);
     }
 
     [Fact]
@@ -560,6 +594,178 @@ public sealed class PdfIncrementTests
     }
 
     [Fact]
+    public void The_reviewers_stream_whose_length_names_itself_is_refused()
+    {
+        // Review R3-W01 as the reviewer wrote it, a PDF of a few hundred bytes: 5 0 obj << /Length 5 0 R >> ended the
+        // process when the check read the object, here when the signature's update defines it again.
+        var basis = BasisOf([(5, "<< /Length 5 0 R >> stream\nBT /F1 12 Tf (Pay 100) Tj ET\nendstream")]);
+        Assert.Equal(PdfCheck.Malformed, Check([(5, "<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>"), .. Signature], basis: basis));
+        Assert.Equal(PdfCheck.Malformed, Check([(5, "<< /Length 5 0 R >> stream\nBT /F1 12 Tf (Pay 100) Tj ET\nendstream"), .. Signature]));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void A_number_the_signed_version_freed_is_compared_with_its_last_definition(int generation)
+    {
+        // The reviewer's file (review R3-X01): the signed page draws through the dictionary 16, whose form 15 says
+        // "Pay 100"; a section after it says 16 is free; validation data define 16 again, now naming the form 17 that
+        // paints "Pay 100" over and says "Pay 900". The check took 16 for free and its definition for a new object; PDFium
+        // ignores a table's free rows, so for it 16 was never freed and the new definition replaced the one the page
+        // shows. Without the free entry the definition is compared with the signed one and refused (the control).
+        var basis = FormBasis();
+        var (plain, plainLength) = SignedThen(basis, LongTerm);
+        Assert.Equal(PdfCheck.Accepted, PdfIncrement.CheckValidationData(plain, plainLength));
+        var (control, controlLength) = SignedThen(basis, FormAttack);
+        Assert.Equal(PdfCheck.Changed, PdfIncrement.CheckValidationData(control, controlLength));
+
+        // With the free entry, of either generation, 16 keeps its last definition: defined again after the signed
+        // version it is a change of that object, refused like the control. A document whose history frees objects (as
+        // incremental saves do) is still signed, and its validation data accepted.
+        var freed = PdfFixture.Append(basis, Trailer, [], entries: Free(16, generation));
+        var (pdf, signedLength) = SignedThen(freed, FormAttack);
+        Assert.Equal(PdfCheck.Changed, PdfIncrement.CheckValidationData(pdf, signedLength));
+        (pdf, signedLength) = SignedThen(freed, LongTerm);
+        Assert.Equal(PdfCheck.Accepted, PdfIncrement.CheckValidationData(pdf, signedLength));
+        var (signed, range) = PdfFixture.Sign(PdfFixture.Append(freed, Trailer, FormSigner));
+        Assert.Equal(PdfCheck.Accepted, PdfIncrement.CheckUpdate(signed, freed.Length, range));
+
+        // The signature's update defining it again is compared too; one listing it at its old place brings back for
+        // pdf.js what it took as free, and is refused like any entry to an older definition.
+        (signed, range) = PdfFixture.Sign(PdfFixture.Append(freed, Trailer, [.. FormSigner, (16, "<< /Fm 17 0 R >>"), FormPay900(17)]));
+        Assert.Equal(PdfCheck.Changed, PdfIncrement.CheckUpdate(signed, freed.Length, range));
+        Assert.Equal(PdfCheck.Malformed, Check(FormSigner, basis: freed, entries: Entry(16, PdfFixture.OffsetOf(basis, 16))));
+
+        // A free entry after the signed version stays refused: in the signature's update, or in validation data before
+        // 16 is defined again.
+        Assert.Equal(PdfCheck.Malformed, Check(FormSigner, basis: basis, entries: Free(16, generation)));
+        var (signedOnly, _) = PdfFixture.Sign(PdfFixture.Append(basis, Trailer, FormSigner));
+        var text = PdfFixture.Append(Encoding.Latin1.GetString(signedOnly), Trailer, LongTerm, entries: Free(16, generation));
+        text = PdfFixture.Append(text, Trailer, [.. FormAttack.Where(static o => o.Number is 16 or 17)]);
+        Assert.Equal(PdfCheck.Malformed, PdfIncrement.CheckValidationData(Encoding.Latin1.GetBytes(text), signedOnly.Length));
+    }
+
+    [Fact]
+    public void A_number_keeps_its_generation_after_the_signed_version()
+    {
+        // A number freed and used again under the next generation, as Acrobat saves it, is signed as usual.
+        var basis = FormBasis();
+        var reused = Regenerated(PdfFixture.Append(PdfFixture.Append(basis, Trailer, [], entries: Free(16, 1)), Trailer, [(16, "<< /Fm 15 0 R >>")]), 16);
+        Assert.Equal(PdfCheck.Accepted, Check(Signature, basis: reused));
+
+        // An update defining a number in use again under another generation (review R3-X01): a reader that checks a
+        // reference's generation and one that does not would take different objects.
+        Assert.Equal(PdfCheck.Malformed, Check([(16, "<< /Fm 15 0 R >>"), .. Signature], basis: reused));
+        var (pdf, range) = PdfFixture.Sign(Regenerated(PdfFixture.Append(basis, Trailer, [(16, "<< /Fm 15 0 R >>"), .. FormSigner]), 16));
+        Assert.Equal(PdfCheck.Malformed, PdfIncrement.CheckUpdate(pdf, basis.Length, range));
+        Assert.Equal(PdfCheck.Accepted, Check(FormSigner, basis: basis));
+    }
+
+    [Fact]
+    public void A_hybrid_files_stream_decides_what_its_table_frees()
+    {
+        // A table and its /XRefStm are one revision (review R3-X01). A number free in the table and in use in the stream
+        // is in use, as Word writes such files and PDFium reads them; in use in both at two places, or in use in the
+        // table and free in the stream, it is read differently by different viewers.
+        var basis = FormBasis();
+        var original = PdfFixture.OffsetOf(basis, 16);
+        Assert.Equal(PdfCheck.Accepted, Check(Signature, basis: Hybrid(basis, table: null, stream: true)));
+        Assert.Equal(PdfCheck.Accepted, Check(Signature, basis: Hybrid(basis, table: -1, stream: true)));
+        Assert.Equal(PdfCheck.Malformed, Check(Signature, basis: Hybrid(basis, table: original, stream: true)));
+        Assert.Equal(PdfCheck.Malformed, Check(Signature, basis: Hybrid(basis, table: -1, stream: false)));
+
+        // What the stream decides is the object an update is compared with.
+        var (pdf, signedLength) = SignedThen(Hybrid(basis, table: null, stream: true), FormAttack);
+        Assert.Equal(PdfCheck.Changed, PdfIncrement.CheckValidationData(pdf, signedLength));
+
+        // A cross-reference stream that frees 16 after the section that uses it: signed as usual, and 16 is compared
+        // with its last definition afterwards.
+        Assert.Equal(PdfCheck.Accepted, Check(Signature, basis: FreedByStream(basis)));
+        (pdf, signedLength) = SignedThen(FreedByStream(basis), FormAttack);
+        Assert.Equal(PdfCheck.Changed, PdfIncrement.CheckValidationData(pdf, signedLength));
+        (pdf, signedLength) = SignedThen(FreedByStream(basis), LongTerm);
+        Assert.Equal(PdfCheck.Accepted, PdfIncrement.CheckValidationData(pdf, signedLength));
+    }
+
+    [Fact]
+    public void Validation_data_may_add_only_what_the_document_security_store_reaches()
+    {
+        // A form a page could draw, which nothing of the store reaches (review R3-X01): refused, though nothing refers to
+        // it yet.
+        Assert.Equal(PdfCheck.Changed, ValidationData([.. LongTerm, FormPay900(15)]));
+
+        // Reached through the store: its certificates, answers, lists and /VRI entries; a store written in the catalog.
+        Assert.Equal(PdfCheck.Accepted, ValidationData(
+        [
+            (1, "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R 8 0 R] /SigFlags 3 >> /DSS 11 0 R >>"),
+            (11, "<< /Type /DSS /Certs [12 0 R] /OCSPs [13 0 R] /CRLs [14 0 R] /VRI << /ABCDEF 15 0 R >> >>"),
+            (12, "<< /Length 4 >> stream\nCERT\nendstream"),
+            (13, "<< /Length 4 >> stream\nOCSP\nendstream"),
+            (14, "<< /Length 3 >> stream\nCRL\nendstream"),
+            (15, "<< /Cert [12 0 R] /OCSP [13 0 R] /TU (D:20261207) >>"),
+        ]));
+        Assert.Equal(PdfCheck.Accepted, ValidationData(
+        [
+            (1, "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R 8 0 R] /SigFlags 3 >> /DSS << /Certs [12 0 R] >> >>"),
+            (12, "<< /Length 4 >> stream\nCERT\nendstream"),
+        ]));
+
+        // An object the store reaches that the signed version already refers to.
+        var dangling = BasisWith(resources: "/Font << /F1 5 0 R /F2 15 0 R >>");
+        var (signed, _) = PdfFixture.Sign(PdfFixture.Append(dangling, Trailer, Signature));
+        PdfCheck Stored(int number)
+        {
+            var text = PdfFixture.Append(
+                Encoding.Latin1.GetString(signed),
+                Trailer,
+                [
+                    (1, string.Create(CultureInfo.InvariantCulture, $"<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R] >> /DSS << /Certs [{number} 0 R] >> >>")),
+                    (number, "<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>"),
+                ]);
+            return PdfIncrement.CheckValidationData(Encoding.Latin1.GetBytes(text), signed.Length);
+        }
+
+        Assert.Equal(PdfCheck.Accepted, Stored(16));
+        Assert.Equal(PdfCheck.Changed, Stored(15));
+
+        // Written with a cross-reference stream and an object stream: the update's own streams come with it.
+        (int, string)[] store =
+        [
+            (1, "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R 8 0 R] /SigFlags 3 >> /DSS 11 0 R >>"),
+            (11, "<< /Type /DSS /Certs [12 0 R] /VRI << /ABCDEF 13 0 R >> >>"),
+            (12, "<< /Length 4 >> stream\nCERT\nendstream"),
+        ];
+        var compressed = Encoding.Latin1.GetBytes(StreamRevision(Signed(), store, [(13, "<< /Cert [12 0 R] >>")], container: 30));
+        Assert.Equal(PdfCheck.Accepted, PdfIncrement.CheckValidationData(compressed, Signed().Length));
+        var hidden = Encoding.Latin1.GetBytes(StreamRevision(Signed(), store, [(13, "<< /Cert [12 0 R] >>"), (14, "<< /Fm 4 0 R >>")], container: 30));
+        Assert.Equal(PdfCheck.Changed, PdfIncrement.CheckValidationData(hidden, Signed().Length));
+    }
+
+    [Fact]
+    public void The_trailer_keeps_a_size_above_every_object()
+    {
+        // The signed version names /Size 8 (objects up to 7), the signature's update /Size 10 (up to 9). A reader ignores
+        // an object at or beyond the newest /Size (review R3-X04: PDFium drops it), so a smaller one would hide what the
+        // signed version shows, and the signed version's own objects must lie below its /Size.
+        var update = PdfFixture.Append(Basis, Trailer, Signer);
+        PdfCheck Sized(string size)
+        {
+            var at = update.LastIndexOf("/Size 10 ", StringComparison.Ordinal);
+            var (pdf, range) = PdfFixture.Sign(string.Concat(update.AsSpan(0, at), size, update.AsSpan(at + "/Size 10 ".Length)));
+            return PdfIncrement.CheckUpdate(pdf, Basis.Length, range);
+        }
+
+        Assert.Equal(PdfCheck.Accepted, Sized("/Size 10 "));
+        Assert.Equal(PdfCheck.Accepted, Sized("/Size 40 "));
+        Assert.Equal(PdfCheck.Changed, Sized("/Size 9 "));
+        Assert.Equal(PdfCheck.Changed, Sized("/Size 7 "));
+        Assert.Equal(PdfCheck.Changed, Sized(string.Empty));
+        Assert.Equal(PdfCheck.Changed, Sized("/Size 10.0 "));
+        Assert.Equal(PdfCheck.Changed, Sized("/Size 7 0 R "));
+        Assert.Equal(PdfCheck.Changed, Check(Signature, basis: Basis.Replace("/Size 8 ", "/Size 7 ", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public void The_rules_count_their_comparisons_and_the_revisions_are_bounded()
     {
         // Validation data writing a catalog of 5 000 entries again in each of 30 revisions: the rules compared every
@@ -588,13 +794,15 @@ public sealed class PdfIncrementTests
         var exception = Assert.Throws<PdfStructureException>(() => PdfValue.Same(PdfValue.DictionaryOf(entries), PdfValue.DictionaryOf(new(entries, StringComparer.Ordinal)), late));
         Assert.True(exception.TooComplex);
 
-        // The update may have forty revisions, not one more; a smaller limit holds too.
+        // The update may have forty revisions, not one more; a smaller limit holds too. Each adds a certificate to the
+        // document security store.
         string Revised(int count)
         {
             var revised = Basis;
             for (var i = 0; i < count; i++)
             {
-                revised = PdfFixture.Append(revised, Trailer, [(30 + i, "<< /Length 4 >> stream\nCERT\nendstream")]);
+                var certificates = string.Join(' ', Enumerable.Range(30, i + 1).Select(static n => string.Create(CultureInfo.InvariantCulture, $"{n} 0 R")));
+                revised = PdfFixture.Append(revised, Trailer, [(1, $"<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R] >> /DSS << /Certs [{certificates}] >> >>"), (30 + i, "<< /Length 4 >> stream\nCERT\nendstream")]);
             }
 
             return revised;
@@ -632,6 +840,37 @@ public sealed class PdfIncrementTests
         string Length(int length) => string.Create(CultureInfo.InvariantCulture, $"/L {length:D10}");
         Assert.Equal(PdfCheck.Accepted, Read(whole.Replace(Placeholder, Length(linearized.Length), StringComparison.Ordinal), linearized.Length));
         Assert.Equal(PdfCheck.Malformed, Read(whole.Replace(Placeholder, Length(whole.Length), StringComparison.Ordinal), linearized.Length));
+
+        // /L in any form a viewer reads as the file's length (review R3-X02: pdf.js takes 1234.0 or +1234 for 1234), a real
+        // that is no whole number (PDFium cuts 1234.7 to 1234, pdf.js finds the file not linearized), and an /L that is
+        // no number are refused; a stale /L written as a whole real stays ignored, one that is no whole number is not.
+        string Written(string value) => ("/L " + value).PadRight(Placeholder.Length);
+        string WithL(string text, string value) => text.Replace(Placeholder, Written(value), StringComparison.Ordinal);
+        var size = whole.Length.ToString(CultureInfo.InvariantCulture);
+        var stale = linearized.Length.ToString(CultureInfo.InvariantCulture);
+        foreach (var value in (string[])[size + ".0", size + ".", "+" + size, "0" + size, size + ".7", stale + ".5", "5 0 R", "(" + size + ")", "/L"])
+        {
+            Assert.True(Read(WithL(whole, value), linearized.Length) == PdfCheck.Malformed, value);
+        }
+
+        Assert.Equal(PdfCheck.Accepted, Read(WithL(whole, stale + ".0"), linearized.Length));
+        Assert.Equal(PdfCheck.Accepted, Read(WithL(whole, "+" + stale), linearized.Length));
+
+        // The first object's header is read with its numbers in any form, as pdf.js reads it: its /L follows the same
+        // rules. (No section lists the object, so only the linearization check reads it.)
+        var unlisted = BasisOf([], first: (99, $"<< /Linearized 1 {Placeholder} /O 3 /E 0 /N 1 /T 0 /H [0 0] >>"));
+        unlisted = unlisted.Replace(Entry(99, PdfFixture.OffsetOf(unlisted, 99)), string.Empty, StringComparison.Ordinal);
+        string Headed(string header, bool claimsWhole)
+        {
+            var text = Encoding.Latin1.GetString(PdfFixture.Sign(PdfFixture.Append(unlisted, Trailer, Signer)).Pdf).Replace("\n99 0 obj\n", $"\n{header}\n", StringComparison.Ordinal);
+            return WithL(text, (claimsWhole ? text.Length : unlisted.Length).ToString(CultureInfo.InvariantCulture));
+        }
+
+        foreach (var header in (string[])["99 0 obj", "9. 0 obj", "-9 0 obj", "9 .0 obj", "9 +0 obj"])
+        {
+            Assert.True(Read(Headed(header, claimsWhole: false), unlisted.Length) == PdfCheck.Accepted, header);
+            Assert.True(Read(Headed(header, claimsWhole: true), unlisted.Length) == PdfCheck.Malformed, header);
+        }
     }
 
     [Fact]
@@ -953,9 +1192,9 @@ public sealed class PdfIncrementTests
     }
 
     /// <summary>
-    /// Appends validation data whose one new object, a certificate's data, holds a whole revision that changes the
-    /// page's content to "Pay 900": its definition, a table listing it and a trailer whose <c>/Prev</c> is the file's
-    /// last table. No viewer reaches it unless a <c>startxref</c> names it (review R6-V01).
+    /// Appends validation data whose new certificate (object 21, in a new store) holds in its data a whole revision that
+    /// changes the page's content to "Pay 900": its definition, a table listing it and a trailer whose <c>/Prev</c> is
+    /// the file's last table. No viewer reaches it unless a <c>startxref</c> names it (review R6-V01).
     /// </summary>
     /// <param name="pdf">The file so far.</param>
     /// <returns>The file as text and where the hidden revision's table stands.</returns>
@@ -968,7 +1207,14 @@ public sealed class PdfIncrementTests
         var length = data.Length - "{0:D10}".Length + 10;
         var start = pdf.Length + Header.Length + string.Create(CultureInfo.InvariantCulture, $"<< /Length {length} >> stream\n").Length;
         data = string.Format(CultureInfo.InvariantCulture, data, start);
-        var text = PdfFixture.Append(pdf, Trailer, [(21, string.Create(CultureInfo.InvariantCulture, $"<< /Length {data.Length} >> stream\n{data}\nendstream"))]);
+        var text = PdfFixture.Append(
+            pdf,
+            Trailer,
+            [
+                (21, string.Create(CultureInfo.InvariantCulture, $"<< /Length {data.Length} >> stream\n{data}\nendstream")),
+                (1, "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R 8 0 R] /SigFlags 3 >> /DSS 22 0 R >>"),
+                (22, "<< /Type /DSS /Certs [12 0 R 21 0 R] /OCSPs [13 0 R] >>"),
+            ]);
         return (text, start + data.IndexOf("xref\n", StringComparison.Ordinal));
     }
 
@@ -1088,4 +1334,167 @@ public sealed class PdfIncrementTests
         static byte[] Row(byte kind, int second, int third) =>
             [kind, (byte)(second >> 24), (byte)(second >> 16), (byte)(second >> 8), (byte)second, (byte)(third >> 8), (byte)third];
     }
+
+    /// <summary>
+    /// The signed version of the free-entry attack (review R3-X01): its page draws the form 15 ("Pay 100") through the
+    /// dictionary 16.
+    /// </summary>
+    /// <returns>The file as text.</returns>
+    private static string FormBasis() => BasisOf(
+    [
+        (3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> /XObject 16 0 R >> /Annots [6 0 R] >>"),
+        (4, PdfFixture.Stream(string.Empty, "q /Fm Do Q"u8.ToArray())),
+        (15, PdfFixture.Stream("/Type /XObject /Subtype /Form /BBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >>", "BT /F1 12 Tf 10 800 Td (Pay 100) Tj ET"u8.ToArray())),
+        (16, "<< /Fm 15 0 R >>"),
+    ]);
+
+    /// <summary>
+    /// A form that paints the page white and says "Pay 900".
+    /// </summary>
+    /// <param name="number">Its number.</param>
+    /// <returns>The object.</returns>
+    private static (int Number, string Body) FormPay900(int number) => (number, PdfFixture.Stream(
+        "/Type /XObject /Subtype /Form /BBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >>",
+        "1 1 1 rg 0 0 595 842 re f 0 g BT /F1 12 Tf 10 800 Td (Pay 900) Tj ET"u8.ToArray()));
+
+    /// <summary>
+    /// Signs a signed version with <see cref="FormSigner"/> and appends an update after the signed bytes.
+    /// </summary>
+    /// <param name="basis">The signed version.</param>
+    /// <param name="then">The objects of the update after the signed bytes.</param>
+    /// <returns>The file and the length of its signed bytes.</returns>
+    private static (byte[] Pdf, int SignedLength) SignedThen(string basis, (int Number, string Body)[] then)
+    {
+        var (signed, _) = PdfFixture.Sign(PdfFixture.Append(basis, Trailer, FormSigner));
+        return (Encoding.Latin1.GetBytes(PdfFixture.Append(Encoding.Latin1.GetString(signed), Trailer, then)), signed.Length);
+    }
+
+    /// <summary>
+    /// Checks validation data appended to the signed version.
+    /// </summary>
+    /// <param name="objects">The objects of the validation data.</param>
+    /// <returns>The verdict.</returns>
+    private static PdfCheck ValidationData((int Number, string Body)[] objects)
+    {
+        var (pdf, signedLength, _) = Validated(objects);
+        return PdfIncrement.CheckValidationData(pdf, signedLength);
+    }
+
+    /// <summary>
+    /// A subsection of a table with one free entry.
+    /// </summary>
+    /// <param name="number">The object number.</param>
+    /// <param name="generation">The entry's generation.</param>
+    /// <returns>The subsection.</returns>
+    private static string Free(int number, int generation) => string.Create(CultureInfo.InvariantCulture, $"{number} 1\n0000000000 {generation:D5} f \n");
+
+    /// <summary>
+    /// Writes the last definition of an object of a file as generation 1, with its entry.
+    /// </summary>
+    /// <param name="text">The file.</param>
+    /// <param name="number">The object number.</param>
+    /// <returns>The file as text.</returns>
+    private static string Regenerated(string text, int number)
+    {
+        var at = PdfFixture.OffsetOf(text, number);
+        var header = string.Create(CultureInfo.InvariantCulture, $"{number} 0 obj");
+        text = text.Replace(
+            string.Create(CultureInfo.InvariantCulture, $"{number} 1\n{at:D10} 00000 n "),
+            string.Create(CultureInfo.InvariantCulture, $"{number} 1\n{at:D10} 00001 n "),
+            StringComparison.Ordinal);
+        return string.Concat(text.AsSpan(0, at), string.Create(CultureInfo.InvariantCulture, $"{number} 1 obj"), text.AsSpan(at + header.Length));
+    }
+
+    /// <summary>
+    /// Appends a hybrid revision to the signed version of <see cref="FormBasis"/>: the dictionary 16 defined again, a
+    /// cross-reference stream (object 20) listing 16 and a table listing 16 whose trailer names the stream as its
+    /// <c>/XRefStm</c>.
+    /// </summary>
+    /// <param name="basis">The file so far.</param>
+    /// <param name="table">Where the table puts 16: free (null), at its new definition (-1) or at an offset.</param>
+    /// <param name="stream">Whether the stream puts 16 at its new definition (else it lists it free).</param>
+    /// <returns>The file as text.</returns>
+    private static string Hybrid(string basis, int? table, bool stream)
+    {
+        var text = new StringBuilder(basis);
+        var defined = text.Length;
+        text.Append("16 0 obj\n<< /Fm 15 0 R >>\nendobj\n");
+        var at = text.Length;
+        text.Append("20 0 obj\n").Append(PdfFixture.Stream("/Type /XRef /Size 21 /W [1 4 2] /Index [16 1]", stream ? XrefRow(1, defined, 0) : XrefRow(0, 0, 1))).Append("\nendobj\n");
+        var xref = text.Length;
+        var entry = table switch
+        {
+            null => "0000000000 00001 f ",
+            -1 => string.Create(CultureInfo.InvariantCulture, $"{defined:D10} 00000 n "),
+            var offset => string.Create(CultureInfo.InvariantCulture, $"{offset:D10} 00000 n "),
+        };
+        return text.Append(CultureInfo.InvariantCulture, $"xref\n16 1\n{entry}\ntrailer\n<< /Size 21 /Prev {PdfFixture.StartXref(basis)} /XRefStm {at} {Trailer} >>\nstartxref\n{xref}\n%%EOF\n").ToString();
+    }
+
+    /// <summary>
+    /// Appends a revision whose only section is a cross-reference stream (object 20, listing itself) freeing 16.
+    /// </summary>
+    /// <param name="basis">The file so far.</param>
+    /// <returns>The file as text.</returns>
+    private static string FreedByStream(string basis)
+    {
+        var dictionary = string.Create(CultureInfo.InvariantCulture, $"/Type /XRef /Size 21 /W [1 4 2] /Index [16 1 20 1] /Prev {PdfFixture.StartXref(basis)} {Trailer}");
+        byte[] rows = [.. XrefRow(0, 0, 1), .. XrefRow(1, basis.Length, 0)];
+        return string.Concat(basis, "20 0 obj\n", PdfFixture.Stream(dictionary, rows), string.Create(CultureInfo.InvariantCulture, $"\nendobj\nstartxref\n{basis.Length}\n%%EOF\n"));
+    }
+
+    /// <summary>
+    /// Appends a revision written as newer writers do: plain objects, an object stream holding others and a
+    /// cross-reference stream listing them all and itself (no table).
+    /// </summary>
+    /// <param name="pdf">The file so far.</param>
+    /// <param name="objects">The plain objects.</param>
+    /// <param name="compressed">The objects of the object stream.</param>
+    /// <param name="container">The number of the object stream; the cross-reference stream takes the next one.</param>
+    /// <returns>The file as text.</returns>
+    private static string StreamRevision(string pdf, (int Number, string Body)[] objects, (int Number, string Body)[] compressed, int container)
+    {
+        var text = new StringBuilder(pdf);
+        var rows = new SortedDictionary<int, byte[]>();
+        foreach (var (number, body) in objects)
+        {
+            rows[number] = XrefRow(1, text.Length, 0);
+            text.Append(CultureInfo.InvariantCulture, $"{number} 0 obj\n{body}\nendobj\n");
+        }
+
+        var header = new StringBuilder();
+        var bodies = new StringBuilder();
+        for (var i = 0; i < compressed.Length; i++)
+        {
+            header.Append(CultureInfo.InvariantCulture, $"{compressed[i].Number} {bodies.Length} ");
+            bodies.Append(compressed[i].Body).Append(' ');
+            rows[compressed[i].Number] = XrefRow(2, container, i);
+        }
+
+        rows[container] = XrefRow(1, text.Length, 0);
+        var data = Encoding.Latin1.GetBytes(header.ToString() + bodies);
+        text.Append(CultureInfo.InvariantCulture, $"{container} 0 obj\n")
+            .Append(PdfFixture.Stream(string.Create(CultureInfo.InvariantCulture, $"/Type /ObjStm /N {compressed.Length} /First {header.Length}"), data))
+            .Append("\nendobj\n");
+
+        var at = text.Length;
+        rows[container + 1] = XrefRow(1, at, 0);
+        var index = string.Join(' ', rows.Keys.Select(static n => string.Create(CultureInfo.InvariantCulture, $"{n} 1")));
+        var size = Math.Max(PdfFixture.SizeOf(pdf), container + 2);
+        var dictionary = string.Create(CultureInfo.InvariantCulture, $"/Type /XRef /Size {size} /Prev {PdfFixture.StartXref(pdf)} {Trailer} /W [1 4 2] /Index [{index}]");
+        return text.Append(CultureInfo.InvariantCulture, $"{container + 1} 0 obj\n")
+            .Append(PdfFixture.Stream(dictionary, [.. rows.Values.SelectMany(static r => r)]))
+            .Append(CultureInfo.InvariantCulture, $"\nendobj\nstartxref\n{at}\n%%EOF\n")
+            .ToString();
+    }
+
+    /// <summary>
+    /// A row of a cross-reference stream of widths <c>[1 4 2]</c>.
+    /// </summary>
+    /// <param name="kind">The type (0 free, 1 in the file, 2 in an object stream).</param>
+    /// <param name="second">The offset or the object stream's number.</param>
+    /// <param name="third">The generation or the index.</param>
+    /// <returns>The row.</returns>
+    private static byte[] XrefRow(byte kind, int second, int third) =>
+        [kind, (byte)(second >> 24), (byte)(second >> 16), (byte)(second >> 8), (byte)second, (byte)(third >> 8), (byte)third];
 }

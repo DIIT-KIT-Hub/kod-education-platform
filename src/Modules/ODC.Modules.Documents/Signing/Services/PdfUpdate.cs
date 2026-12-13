@@ -7,8 +7,12 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// every one of them exactly where it stands and nothing else of its own, and <c>startxref</c> naming that section; the
 /// first section's <c>/Prev</c> is the signed version's newest section and each next one's the one before. An entry
 /// that points before the revision must repeat the current entry of that number (an object listed again unchanged),
-/// never an older definition, and no object in use is freed. So every object a viewer can reach is one the check
-/// sees, and every object the check sees is the one a viewer uses.
+/// never an older definition, and no object in use is freed (whatever the free entry's generation: PDFium ignores a
+/// table's free rows, review R3-X01) or defined again under another generation. So every object a viewer can reach is
+/// one the check sees, and every object the check sees is the one a viewer uses. A number the signed version's own
+/// sections freed keeps its last definition (<see cref="PdfFile.LastDefinition"/>): the update may define it again,
+/// and that is a change of the object PDFium still shows, never a new object (<see cref="PdfIncrement"/>); an entry
+/// pointing back at that old definition is refused like any entry to an older definition.
 /// <para>
 /// The revisions are those a viewer reaches from the <c>startxref</c> it takes (review R6-V01): viewers search the file
 /// backwards for the last <c>startxref</c>, wherever it stands, and follow it and the <c>/Prev</c> chain. So no comment
@@ -262,6 +266,15 @@ internal sealed class PdfUpdate
     /// file's length (review R3-W03): a viewer that trusts it reads the cross-reference after that object instead of the
     /// one the last <c>startxref</c> names. An update always makes a true <c>/L</c> shorter than the file, so only a
     /// dictionary written to match the whole file with its updates is refused.
+    /// <para>
+    /// Viewers read numbers whatever their form (review R3-X02): pdf.js takes <c>1. 0 obj</c> or <c>1.0 0 obj</c> for
+    /// an object header and <c>12345.0</c> or <c>+12345</c> for the integer it equals, PDFium cuts a real <c>/L</c> to its
+    /// integer part where pdf.js finds the file not linearized. So the first object is read under a header of two
+    /// numbers in any form, and its <c>/L</c> must be a direct number: a reference or any other value is refused, a real
+    /// that is no whole number (<c>12345.5</c>) is refused as read two ways, and a whole number equal to the file's
+    /// length, in any form, is refused as before. A dictionary without <c>/L</c> is no linearization for any viewer, and
+    /// a stale <c>/L</c>, shorter than the file, stays ignored.
+    /// </para>
     /// </summary>
     /// <param name="pdf">The whole file.</param>
     /// <param name="budget">The budget of the check.</param>
@@ -271,9 +284,24 @@ internal sealed class PdfUpdate
         {
             var parser = new PdfParser(pdf, 0, pdf.Length, budget);
             parser.SkipBlank();
-            return parser.TryReadObjectHeader(out _, out _) ? parser.ReadValue(build: true) : PdfValue.Null;
+            return parser.TryReadAnyObjectHeader() ? parser.ReadValue(build: true) : PdfValue.Null;
         });
-        if (first.IsDictionary && first["Linearized"] is not null && first["L"] is { } length && length.TryInteger(out var l) && l == pdf.Length)
+        if (!first.IsDictionary || first["Linearized"] is null || first["L"] is not { } length)
+        {
+            return;
+        }
+
+        if (length.Kind != PdfValueKind.Number)
+        {
+            throw PdfStructureException.Malformed("The file's linearization dictionary has an /L that is no number.");
+        }
+
+        if (length.Number != decimal.Truncate(length.Number))
+        {
+            throw PdfStructureException.Malformed("The file's linearization dictionary has an /L that is no whole number: viewers read it differently.");
+        }
+
+        if (length.Number == pdf.Length)
         {
             throw PdfStructureException.Malformed("The file's linearization dictionary names its whole length: a viewer would read another cross-reference.");
         }
@@ -335,6 +363,14 @@ internal sealed class PdfUpdate
             if (listed ? !Names(entry, found) : found.Number != section.StreamNumber || found.Container >= 0)
             {
                 throw PdfStructureException.Malformed("An object of the update is not where its cross-reference points.");
+            }
+
+            // An object in use is defined again under its generation (review R3-X01): the references to it name that
+            // generation, and a reader that checks it and one that does not would take different objects.
+            var current = state.TryGetValue(found.Number, out var earlier) ? earlier : before.Entry(found.Number);
+            if (current is { } now && now.Generation != found.Generation)
+            {
+                throw PdfStructureException.Malformed("An object of the update is defined again with another generation.");
             }
         }
 

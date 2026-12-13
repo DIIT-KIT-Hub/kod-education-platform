@@ -6,8 +6,8 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// cross-reference (<see cref="PdfFile"/>, <see cref="PdfUpdate"/>), names and strings decoded, duplicate keys refused —
 /// and compared object by object:
 /// <list type="bullet">
-/// <item>the trailers keep the signed version's <c>/Root</c> and encryption; the document information changes only
-/// its producer, creator and dates;</item>
+/// <item>the trailers keep the signed version's <c>/Root</c> and encryption and a <c>/Size</c> above every number in
+/// use (review R3-X04); the document information changes only its producer, creator and dates;</item>
 /// <item>the catalog keeps every entry but <c>/AcroForm</c>, <c>/DSS</c> and <c>/Pages</c> (an exact copy of the page
 /// tree's root is allowed); the form keeps every entry but <c>/Fields</c>, which only grow by new signature fields, and
 /// <c>/SigFlags</c> (so no <c>/XFA</c> or <c>/NeedAppearances</c> is added);</item>
@@ -170,8 +170,10 @@ internal static class PdfIncrement
     /// <summary>
     /// Checks what follows the bytes a signature covers: only the validation data a signer adds after signing (PAdES
     /// B-LT: the document security store with the certificates and revocation answers, ETSI EN 319 142-1 §5.4). The
-    /// updates may add new objects that are no page, annotation, field or signature, write the catalog again with
-    /// nothing changed but its <c>/DSS</c>, and the document information's producer and dates.
+    /// updates may write the catalog again with nothing changed but its <c>/DSS</c> and the document information with
+    /// other producer and dates, and add new objects that are no page, annotation, field or signature and that the
+    /// store reaches (or the new information, or the update's cross-reference and object streams): nothing a page shows
+    /// refers to them (review R3-X01).
     /// </summary>
     /// <param name="pdf">The whole file.</param>
     /// <param name="signedLength">Where the bytes the newest signature covers end.</param>
@@ -248,7 +250,7 @@ internal static class PdfIncrement
                 return false;
             }
 
-            var allowed = change.Before.InUse(defined.Number)
+            var allowed = change.Before.EverUsed(defined.Number)
                 ? IsAllowedRedefinition(change, defined, validationData: false)
                 : IsAllowedNewObject(change, defined, validationData: false);
             if (!allowed)
@@ -261,27 +263,65 @@ internal static class PdfIncrement
     }
 
     /// <summary>
-    /// The rules of the validation data after the signed bytes.
+    /// The rules of the validation data after the signed bytes: the catalog only with another <c>/DSS</c>, the document
+    /// information only with other producer, creator and dates, and every new object a part of the document security
+    /// store (review R3-X01: <see cref="Change.ValidationDataObjects"/>), the new document information or the update's
+    /// own cross-reference and object streams — nothing a page, its resources or an annotation could show.
     /// </summary>
     /// <param name="change">The signed bytes and what follows them.</param>
     /// <returns>Whether it is validation data only.</returns>
     private static bool IsValidationData(Change change)
-        => TrailersKeep(change) && change.Update.Objects.All(defined => change.Before.InUse(defined.Number)
+    {
+        if (!TrailersKeep(change))
+        {
+            return false;
+        }
+
+        var store = change.ValidationDataObjects();
+        return change.Update.Objects.All(defined => change.Before.EverUsed(defined.Number)
             ? IsAllowedRedefinition(change, defined, validationData: true)
-            : IsAllowedNewObject(change, defined, validationData: true));
+            : store.Contains(defined.Number) && IsAllowedNewObject(change, defined, validationData: true));
+    }
 
     /// <summary>
     /// Checks the trailers of the update: the same root and encryption; the document information the same or a new
-    /// one that changes only what <see cref="IsAllowedInfo"/> allows.
+    /// one that changes only what <see cref="IsAllowedInfo"/> allows; and a <c>/Size</c> that keeps every object of the
+    /// file (review R3-X04).
+    /// <para>
+    /// ISO 32000-2 §7.5.5 makes <c>/Size</c> one more than the highest number of the whole file, and a reader ignores an
+    /// entry whose number is not below it: PDFium drops every object from the newest trailer's <c>/Size</c> on. So each
+    /// revision's <c>/Size</c> is a direct integer, never smaller than the signed version's (its sections stay part of
+    /// the file), and above every number in use after that revision — the signed version's and the update's —, so an
+    /// update neither hides an object the signed version shows nor defines one a reader ignores. And when the signed
+    /// version names a <c>/Size</c>, every object it uses lies below it: one beyond, which PDFium leaves out of the
+    /// signed version, would appear once an update's <c>/Size</c> covers it.
+    /// </para>
     /// </summary>
     /// <param name="change">The change.</param>
     /// <returns>Whether they keep it.</returns>
     private static bool TrailersKeep(Change change)
     {
         var was = change.Before.Trailer;
+        long signedSize = 0;
+        if (was["Size"] is { } given && (!given.TryInteger(out signedSize) || signedSize <= change.Before.HighestInUse))
+        {
+            return false;
+        }
+
+        long highest = change.Before.HighestInUse;
         foreach (var revision in change.Update.Revisions)
         {
             var trailer = revision.Section!.Trailer;
+            foreach (var defined in revision.Objects)
+            {
+                highest = Math.Max(highest, defined.Number);
+            }
+
+            if (trailer["Size"] is not { } size || !size.TryInteger(out var entries) || entries < signedSize || entries <= highest)
+            {
+                return false;
+            }
+
             if (!PdfValue.Same(trailer["Root"], was["Root"], change.Budget) || !PdfValue.Same(trailer["Encrypt"], was["Encrypt"], change.Budget))
             {
                 return false;
@@ -298,7 +338,9 @@ internal static class PdfIncrement
     }
 
     /// <summary>
-    /// Decides whether an object of the signed version may be defined again.
+    /// Decides whether an object of the signed version may be defined again: one in use, or one a section of the
+    /// signed version freed (review R3-X01: PDFium keeps that object, so its new definition is compared with its last
+    /// one, never taken for a new object).
     /// </summary>
     /// <param name="change">The change.</param>
     /// <param name="defined">The new definition.</param>
@@ -307,7 +349,7 @@ internal static class PdfIncrement
     private static bool IsAllowedRedefinition(Change change, PdfObject defined, bool validationData)
     {
         var number = defined.Number;
-        var was = change.Before.Get(number)!;
+        var was = change.Before.LastDefinition(number)!;
         if (IsSignatureDictionary(defined.Value))
         {
             return false;
@@ -751,11 +793,12 @@ internal static class PdfIncrement
         public PdfValue? PageRoot => before.Resolve(Catalog["Pages"]);
 
         /// <summary>
-        /// Tells whether the update defines a number the signed version does not use.
+        /// Tells whether the update defines a number the signed version never used (review R3-X01: a number one of its
+        /// sections freed is no new one).
         /// </summary>
         /// <param name="number">The object number.</param>
         /// <returns>Whether it does.</returns>
-        public bool IsNew(int number) => !before.InUse(number) && update.Newest(number) is not null;
+        public bool IsNew(int number) => !before.EverUsed(number) && update.Newest(number) is not null;
 
         /// <summary>
         /// Follows a reference to the value it names after the update.
@@ -772,6 +815,84 @@ internal static class PdfIncrement
             return update.Newest(value.ObjectNumber) is { } found
                 ? found.Generation == value.Generation ? found.Value : PdfValue.Null
                 : before.Resolve(value);
+        }
+
+        /// <summary>
+        /// Gets the new objects validation data may define (review R3-X01): those the document security store reaches —
+        /// from the <c>/DSS</c> of any catalog the update writes, through new objects only (its certificates, OCSP
+        /// answers, CRLs and <c>/VRI</c> entries) —, the new document information a trailer names (its entries are
+        /// checked by <see cref="IsAllowedInfo"/>) and the update's own cross-reference and object streams. Validation
+        /// data change nothing else, so no other object refers to these: no page, resource or annotation shows them, and
+        /// a new object anything else reaches — a form drawn through a changed dictionary — is refused.
+        /// </summary>
+        /// <returns>Their numbers.</returns>
+        public HashSet<int> ValidationDataObjects()
+        {
+            var allowed = new HashSet<int>();
+            var definitions = new Dictionary<int, List<PdfObject>>();
+            var pending = new Stack<int>();
+            var references = new HashSet<int>();
+            foreach (var revision in update.Revisions)
+            {
+                if (revision.Section!.StreamNumber >= 0)
+                {
+                    allowed.Add(revision.Section.StreamNumber);
+                }
+
+                if (revision.Section.Trailer["Info"] is { IsReference: true } info && IsNew(info.ObjectNumber))
+                {
+                    allowed.Add(info.ObjectNumber);
+                }
+
+                foreach (var defined in revision.Objects)
+                {
+                    budget.Step();
+                    if (defined.Container >= 0)
+                    {
+                        allowed.Add(defined.Container);
+                    }
+
+                    if (!definitions.TryGetValue(defined.Number, out var all))
+                    {
+                        definitions[defined.Number] = all = [];
+                    }
+
+                    all.Add(defined);
+                    if (defined.Number == RootNumber && defined.Value["DSS"] is { } store)
+                    {
+                        PdfFile.Collect(store, references);
+                    }
+                }
+            }
+
+            foreach (var number in references)
+            {
+                pending.Push(number);
+            }
+
+            var reached = new HashSet<int>();
+            while (pending.TryPop(out var number))
+            {
+                budget.Step();
+                if (!IsNew(number) || !reached.Add(number))
+                {
+                    continue;
+                }
+
+                references.Clear();
+                foreach (var defined in definitions[number])
+                {
+                    PdfFile.Collect(defined.Value, references);
+                }
+
+                foreach (var next in references)
+                {
+                    pending.Push(next);
+                }
+            }
+
+            allowed.UnionWith(reached);
+            return allowed;
         }
 
         /// <summary>

@@ -59,6 +59,18 @@ internal static partial class PdfFixture
     }
 
     /// <summary>
+    /// Gets the <c>/Size</c> of the newest section of a file (its trailer, or its cross-reference stream's dictionary).
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <returns>The size.</returns>
+    public static int SizeOf(string pdf)
+    {
+        var at = pdf.IndexOf("/Size ", (int)StartXref(pdf), StringComparison.Ordinal) + "/Size ".Length;
+        var digits = pdf.AsSpan(at);
+        return int.Parse(digits[..digits.IndexOfAnyExceptInRange('0', '9')], CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
     /// Gets where an object is defined (the last definition of the number).
     /// </summary>
     /// <param name="pdf">The file.</param>
@@ -123,7 +135,13 @@ internal static partial class PdfFixture
             text.Append(CultureInfo.InvariantCulture, $"{number} 0 obj\n{body}\nendobj\n");
         }
 
+        // One more than the highest number of the whole file, never below the size the file had (review R3-X04).
         var size = Numbers().Matches(text.ToString()).Select(static m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).DefaultIfEmpty(0).Max() + 1;
+        if (previous)
+        {
+            size = Math.Max(size, SizeOf(pdf));
+        }
+
         var at = text.Length;
         text.Append("xref\n");
         if (!previous)
