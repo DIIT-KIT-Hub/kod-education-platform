@@ -937,8 +937,15 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   update may add the signature with its invisible field and widget but change nothing the signed version shows —
   `PdfIncrement`, review R3-T01: both parts are read as a viewer reads them, through the cross-reference (`PdfFile`,
   `PdfUpdate`: tables and streams, object streams, `/Prev`; every object of the update listed exactly where it stands,
-  each number once per revision, nothing outside the table, no entry to an older definition, nothing freed; names
-  `#xx` decoded, a key twice in one dictionary refused), the trailer keeps `/Root` and `/Encrypt`, the catalog changes
+  each number once per revision, nothing outside the table, no entry to an older definition, nothing freed, no number
+  in use defined again under another generation; names `#xx` decoded, a key twice in one dictionary refused; a number
+  a section of the signed version freed keeps its last definition in use — PDFium ignores a table's free rows and
+  keeps the object —, so the update defining it again changes that object and is compared with it, never added as
+  new (`PdfFile.EverUsed` / `LastDefinition`, review R3-X01); a hybrid file's number free in its table and in use in
+  its `/XRefStm` is in use, while in use in the table and free in the stream, or in use in both at two places, is
+  refused as read two ways), the trailer keeps `/Root` and `/Encrypt` and a direct integer `/Size` never below the
+  signed version's and above every number in use (the signed version's own too; review R3-X04: PDFium drops an
+  object at or beyond the newest `/Size`), the catalog changes
   only `/AcroForm` (its `/Fields` grow by new signature fields and `/SigFlags`: no `/XFA`, no `/NeedAppearances`),
   `/DSS` and an exact copy of `/Pages`, a page only its `/Annots` (grow by new signature widgets), the information only
   producer, creator and dates; a new signature field or widget has no actions and draws nothing (no appearance, or a
@@ -946,8 +953,11 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   already refers to, a page, a catalog or another annotation, and the update holds exactly the one signature dictionary
   whose byte range is verified (a signature, not a document time-stamp); 400 `signature_pdf_changed`; after the signed
   bytes only the long-term data of a B-LT/B-LTA signer may follow (`PdfIncrement.CheckLongTerm`): validation data —
-  `PdfIncrement.CheckValidationData`: new objects that are no page, annotation, field or signature, the catalog again
-  with only its `/DSS` changed, the document information; else 400 `signature_coverage` — and document time-stamps
+  `PdfIncrement.CheckValidationData`: new objects that are no page, annotation, field or signature and that the
+  `/DSS` of a catalog the update writes reaches through new objects (certificates, OCSP answers, CRLs, `/VRI`), or the
+  new document information its trailer names, or the update's own cross-reference and object streams — nothing else,
+  so no page, resource or annotation draws them (review R3-X01) —, the catalog again with only its `/DSS` changed,
+  the document information; else 400 `signature_coverage` — and document time-stamps
   (ETSI EN 319 142-1 §5.5), each an update under the signature's rules (invisible field and widget, no actions, nothing
   the document shows: else 400 `signature_pdf_changed`) whose dictionary is `/SubFilter /ETSI.RFC3161` (`/Type
   /DocTimeStamp` or none) and whose byte range covers the whole file before it to the end of its update; another
@@ -982,7 +992,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   cross-reference otherwise), followed only by its offset, `%%EOF` and white space —, and a first object whose
   `/Linearized` dictionary's `/L` is the file's whole length is refused (pdf.js would read the cross-reference
   after it instead of the last one; a stale linearization, `/L` shorter than the file as after any update, is
-  ignored by every viewer and signed as usual): review R3-W03; a changing XMP property is one only where properties
+  ignored by every viewer and signed as usual): review R3-W03; the first object's header is read with its numbers
+  in any form (`1. 0 obj`, like pdf.js) and `/L` compared as a number in any form (`12345.0`, `+12345`), while an
+  `/L` that is no direct number or no whole number (PDFium cuts it, pdf.js finds the file not linearized) is
+  refused: review R3-X02; a changing XMP property is one only where properties
   stand — an element whose parents are `rdf:RDF` > `rdf:Description`, or an attribute of that description —, so a
   date or a tool nested in the title is compared with it: R3-V05): a PDF over a limit answers 400 `signature_unreadable` ("too complex"), one whose cross-reference does not
   match its objects 400 `signature_unreadable` too; `PdfInspection` (singleton) runs at most half the processors' checks

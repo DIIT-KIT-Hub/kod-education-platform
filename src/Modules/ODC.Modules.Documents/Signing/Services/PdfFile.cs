@@ -17,6 +17,16 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// ended). The file's offsets count from its first byte, where its header <c>%PDF-</c> must stand (review R3-W03: a
 /// viewer that finds the header further on counts every offset from there and reads other objects).
 /// </para>
+/// <para>
+/// Every number remembers its last definition in use (review R3-X01, <see cref="EverUsed"/>, <see cref="LastDefinition"/>):
+/// a newer section may free a number an older one used — incremental saves free deleted objects so —, but PDFium
+/// ignores a table's free rows when it merges the sections, so for it the object stays alive while pdf.js takes the
+/// number as free. An update that defines such a number again therefore changes that object, never adds a new one
+/// (<see cref="PdfIncrement"/> compares it with its last definition). A hybrid file's table and its <c>/XRefStm</c> are
+/// one revision: a number free in the table and in use in the stream is in use (the stream decides, as ISO 32000-2
+/// §7.5.8.4 and PDFium read it: the way Word writes such files), while one in use in the table and free in the stream,
+/// or in use in both at different places, is read differently by different viewers and refused.
+/// </para>
 /// </summary>
 internal sealed class PdfFile
 {
@@ -37,9 +47,15 @@ internal sealed class PdfFile
     private readonly PdfBudget _budget;
 
     /// <summary>
-    /// The current entry of every number.
+    /// The current entry of every number, with the revision that gave it.
     /// </summary>
-    private readonly Dictionary<int, PdfXrefEntry> _entries = [];
+    private readonly Dictionary<int, Kept> _entries = [];
+
+    /// <summary>
+    /// The last definitions in use of numbers a newer section frees, read so far (apart from the current objects, so
+    /// a reference to a freed number still resolves to nothing).
+    /// </summary>
+    private readonly Dictionary<int, PdfObject> _formerObjects = [];
 
     /// <summary>
     /// The objects read so far.
@@ -77,6 +93,17 @@ internal sealed class PdfFile
     private int[]? _offsets;
 
     /// <summary>
+    /// The revision whose sections are being merged: 0 for the newest, one more for each <c>/Prev</c> (a hybrid file's
+    /// table and its <c>/XRefStm</c> are one revision).
+    /// </summary>
+    private int _revision;
+
+    /// <summary>
+    /// Whether the entries being merged are a hybrid file's <c>/XRefStm</c>, after its table.
+    /// </summary>
+    private bool _mergingStream;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="PdfFile"/> class.
     /// </summary>
     /// <param name="pdf">The whole file.</param>
@@ -103,6 +130,12 @@ internal sealed class PdfFile
     /// Gets the newest trailer.
     /// </summary>
     public PdfValue Trailer => _trailers[0];
+
+    /// <summary>
+    /// Gets the highest object number ever in use, or -1 when none is (review R3-X04: an update's <c>/Size</c> must
+    /// exceed it; a number a newer section frees counts, since PDFium keeps its object).
+    /// </summary>
+    public int HighestInUse { get; private set; } = -1;
 
     /// <summary>
     /// Reads the cross-reference sections of the first <paramref name="length"/> bytes of a file.
@@ -141,12 +174,27 @@ internal sealed class PdfFile
             // A hybrid file's table names a cross-reference stream whose entries come after the table's own.
             if (section.StreamNumber < 0 && section.Trailer["XRefStm"] is { } stream)
             {
-                file.AddTrailer(stream.TryInteger(out var streamAt)
-                    ? file.SectionAt(streamAt, visited, streamOnly: true)
-                    : throw PdfStructureException.Malformed("/XRefStm is no integer."));
+                if (!stream.TryInteger(out var streamAt))
+                {
+                    throw PdfStructureException.Malformed("/XRefStm is no integer.");
+                }
+
+                file._mergingStream = true;
+                file.AddTrailer(file.SectionAt(streamAt, visited, streamOnly: true));
+                file._mergingStream = false;
             }
 
             next = section.Previous;
+            file._revision++;
+        }
+
+        budget.Bytes(file._entries.Count);
+        foreach (var (number, kept) in file._entries)
+        {
+            if ((kept.Entry.InUse || kept.Former is not null) && number > file.HighestInUse)
+            {
+                file.HighestInUse = number;
+            }
         }
 
         return file;
@@ -193,7 +241,7 @@ internal sealed class PdfFile
     /// </summary>
     /// <param name="number">The object number.</param>
     /// <returns>The entry, or <see langword="null"/> when the number is free or unknown.</returns>
-    public PdfXrefEntry? Entry(int number) => _entries.TryGetValue(number, out var entry) && entry.InUse ? entry : null;
+    public PdfXrefEntry? Entry(int number) => _entries.TryGetValue(number, out var kept) && kept.Entry.InUse ? kept.Entry : null;
 
     /// <summary>
     /// Tells whether an object number is in use.
@@ -201,6 +249,40 @@ internal sealed class PdfFile
     /// <param name="number">The object number.</param>
     /// <returns>Whether it is.</returns>
     public bool InUse(int number) => Entry(number) is not null;
+
+    /// <summary>
+    /// Tells whether an object number is in use or was in use before a newer section freed it (review R3-X01): a
+    /// definition an update adds for it changes that object.
+    /// </summary>
+    /// <param name="number">The object number.</param>
+    /// <returns>Whether it is or was.</returns>
+    public bool EverUsed(int number) => _entries.TryGetValue(number, out var kept) && (kept.Entry.InUse || kept.Former is not null);
+
+    /// <summary>
+    /// Reads the last definition of an object in use: its current one, or the one a newer section freed (review R3-X01:
+    /// PDFium keeps that object).
+    /// </summary>
+    /// <param name="number">The object number.</param>
+    /// <returns>The object, or <see langword="null"/> when the number was never in use.</returns>
+    public PdfObject? LastDefinition(int number)
+    {
+        if (Get(number) is { } current)
+        {
+            return current;
+        }
+
+        if (!_entries.TryGetValue(number, out var kept) || kept.Former is not { } former)
+        {
+            return null;
+        }
+
+        if (!_formerObjects.TryGetValue(number, out var found))
+        {
+            _formerObjects[number] = found = ReadDefinition(number, former);
+        }
+
+        return found;
+    }
 
     /// <summary>
     /// Reads the current definition of an object.
@@ -219,14 +301,7 @@ internal sealed class PdfFile
             return null;
         }
 
-        var found = entry.Type == 1
-            ? ReadInFile(number, entry, build: true, references: null, IndirectLength)
-            : ObjectStream(entry.Value).Read(entry.Extra, build: true);
-        if (found.Number != number)
-        {
-            throw PdfStructureException.Malformed("An object stream holds another object where the cross-reference points.");
-        }
-
+        var found = ReadDefinition(number, entry);
         _objects[number] = found;
         return found;
     }
@@ -285,6 +360,13 @@ internal sealed class PdfFile
     }
 
     /// <summary>
+    /// The entry of a number's last definition: its current entry, or under a free one the last entry in use.
+    /// </summary>
+    /// <param name="kept">What the number has.</param>
+    /// <returns>The entry.</returns>
+    private static PdfXrefEntry LastEntry(Kept kept) => kept.Entry.InUse ? kept.Entry : kept.Former ?? kept.Entry;
+
+    /// <summary>
     /// A stream length that must be written in the stream's dictionary (cross-reference streams).
     /// </summary>
     /// <param name="value">The <c>/Length</c> value.</param>
@@ -314,18 +396,63 @@ internal sealed class PdfFile
     }
 
     /// <summary>
+    /// Reads an object at the place an entry names.
+    /// </summary>
+    /// <param name="number">The object number.</param>
+    /// <param name="entry">The entry.</param>
+    /// <returns>The object.</returns>
+    private PdfObject ReadDefinition(int number, PdfXrefEntry entry)
+    {
+        var found = entry.Type == 1
+            ? ReadInFile(number, entry, build: true, references: null, IndirectLength)
+            : ObjectStream(entry.Value).Read(entry.Extra, build: true);
+        return found.Number == number
+            ? found
+            : throw PdfStructureException.Malformed("An object stream holds another object where the cross-reference points.");
+    }
+
+    /// <summary>
     /// Takes an entry of a section read now: it becomes the number's entry unless a newer section already named it.
-    /// The file may name at most <see cref="PdfLimits.MaxObjects"/> numbers in all its sections together.
+    /// The file may name at most <see cref="PdfLimits.MaxObjects"/> numbers in all its sections together. Under a newer
+    /// free entry the newest older entry in use is kept as the number's last definition (review R3-X01). Within one
+    /// revision a hybrid file's <c>/XRefStm</c> decides a number its table lists free; a number one revision lists in use
+    /// and again at another place or free (a hybrid file's table and stream, or a section listing it twice) is
+    /// refused: viewers would take different objects. Both free, whatever their generations, is no difference.
     /// </summary>
     /// <param name="number">The object number.</param>
     /// <param name="entry">The entry.</param>
     private void Merge(int number, PdfXrefEntry entry)
     {
-        if (!_entries.TryAdd(number, entry))
+        if (_entries.TryGetValue(number, out var kept))
         {
+            if (kept.Revision == _revision)
+            {
+                if (_mergingStream && !kept.Entry.InUse && entry.InUse)
+                {
+                    _entries[number] = kept with { Entry = entry };
+                }
+                else if ((kept.Entry.InUse || entry.InUse) && kept.Entry != entry)
+                {
+                    throw PdfStructureException.Malformed("A revision lists an object at two places, or in use and free.");
+                }
+            }
+            else if (kept.FormerRevision == _revision)
+            {
+                // A freed number's last definition came from this revision's table: its stream must agree.
+                if (kept.Former != entry)
+                {
+                    throw PdfStructureException.Malformed("A revision lists an object at two places, or in use and free.");
+                }
+            }
+            else if (!kept.Entry.InUse && kept.Former is null && entry.InUse)
+            {
+                _entries[number] = kept with { Former = entry, FormerRevision = _revision };
+            }
+
             return;
         }
 
+        _entries[number] = new Kept(entry, _revision);
         if (_entries.Count > _budget.Limits.MaxObjects)
         {
             throw PdfStructureException.Limit("The file has too many objects.");
@@ -335,8 +462,9 @@ internal sealed class PdfFile
     }
 
     /// <summary>
-    /// Reads every object in use, each where its entry says, and counts the numbers they refer to (the trailers'
-    /// apart). Nothing is built: the scan costs time linear in the file and no memory per value.
+    /// Reads every object in use and the last definition of each freed number, each where its entry says, and counts
+    /// the numbers they refer to (the trailers' apart). Nothing is built: the scan costs time linear in the file and no
+    /// memory per value.
     /// </summary>
     private void ScanReferences()
     {
@@ -367,8 +495,10 @@ internal sealed class PdfFile
         }
 
         var compressed = new Dictionary<int, List<(int Index, int Number)>>();
-        foreach (var (number, entry) in _entries)
+        foreach (var (number, kept) in _entries)
         {
+            // A freed number's last definition counts too: PDFium keeps that object and follows its references.
+            var entry = LastEntry(kept);
             _budget.Step();
             if (entry.Type == 1)
             {
@@ -482,7 +612,7 @@ internal sealed class PdfFile
     {
         if (_offsets is null)
         {
-            _offsets = [.. _entries.Values.Where(static e => e.Type == 1).Select(static e => e.Value)];
+            _offsets = [.. _entries.Values.Select(LastEntry).Where(static e => e.Type == 1).Select(static e => e.Value)];
             Array.Sort(_offsets);
             _budget.Bytes(_offsets.Length);
             _budget.OffsetsKept(_offsets.Length);
@@ -614,4 +744,14 @@ internal sealed class PdfFile
             _resolvingLengths.Remove(number);
         }
     }
+
+    /// <summary>
+    /// The entry a number has after the sections merged so far, the revision that gave it and, for a number that entry
+    /// frees, the newest older entry in use (review R3-X01).
+    /// </summary>
+    /// <param name="Entry">The entry.</param>
+    /// <param name="Revision">The revision (0 for the newest).</param>
+    /// <param name="Former">The last entry in use under a free one, or null.</param>
+    /// <param name="FormerRevision">The revision that gave it, or -1.</param>
+    private readonly record struct Kept(PdfXrefEntry Entry, int Revision, PdfXrefEntry? Former = null, int FormerRevision = -1);
 }

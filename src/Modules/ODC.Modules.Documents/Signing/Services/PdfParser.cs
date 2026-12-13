@@ -169,6 +169,24 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
     }
 
     /// <summary>
+    /// Reads what a lenient reader takes for the header of an indirect object: two numbers in any form (<c>1.</c>,
+    /// <c>1.0</c>, <c>+1</c>) and <c>obj</c>, else leaves the position as it was (review R3-X02: pdf.js reads the first
+    /// object of a file so, to find its linearization dictionary).
+    /// </summary>
+    /// <returns>Whether there is one.</returns>
+    public bool TryReadAnyObjectHeader()
+    {
+        var at = Position;
+        if (Next().Kind == TokenKind.Number && Next().Kind == TokenKind.Number && TryReadKeyword("obj"u8))
+        {
+            return true;
+        }
+
+        Position = at;
+        return false;
+    }
+
+    /// <summary>
     /// Reads an integer token, else leaves the position as it was.
     /// </summary>
     /// <param name="value">The integer.</param>

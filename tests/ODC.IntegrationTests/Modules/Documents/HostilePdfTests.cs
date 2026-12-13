@@ -17,7 +17,8 @@ namespace ODC.IntegrationTests.Modules.Documents;
 /// So is a signed version of a few kilobytes whose compressed cross-reference streams name millions of entries (review
 /// R3-Q01: each section held its entries until all were merged, gigabytes for one check), and so is one whose objects
 /// are written inside one another's strings (review R3-V01: a hundred nested pages sharing one content of a few
-/// megabytes made the check build every page whole, more than a gigabyte for an 8 MB file).
+/// megabytes made the check build every page whole, more than a gigabyte for an 8 MB file), and so is a stream whose
+/// <c>/Length</c> names itself (review R3-W01: a PDF of a few hundred bytes ended the process).
 /// </summary>
 /// <param name="app">The application.</param>
 [Collection(IntegrationCollection.Name)]
@@ -56,15 +57,14 @@ public sealed class HostilePdfTests(OdcApplication app)
     {
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
         await ConfirmAsync(engineer, "Коваленко", "Марія Андріївна", "3000055555");
-        var basis = XrefStreams(Deep(levels: 1), sections: 12, rows: 2_000_000);
+
+        // Twelve sections of 350 000 entries each: none passes a limit alone and the file names fewer numbers than it
+        // may (they list the same ones), but together they pass the 4 million entries a check reads (review R7-V05: the
+        // limit holds for the whole check, never one section at a time).
+        var basis = XrefStreams(Deep(levels: 1), sections: 12, rows: 350_000);
         var before = GC.GetTotalAllocatedBytes(precise: true);
 
-        using (var response = await engineer.SendFormAsync(
-            HttpMethod.Post,
-            "/api/v1/signing/files",
-            [("Format", nameof(SignatureFormat.PAdES)), ("Packaging", nameof(SignaturePackaging.Enveloped)), ("Level", "B-B")],
-            new UploadedFile("signature", "order.pdf", Signed(basis), "application/pdf"),
-            new UploadedFile("files", "order.pdf", Encoding.Latin1.GetBytes(basis.Text), "application/pdf")))
+        using (var response = await SendToolAsync(engineer, basis, Signed(basis)))
         {
             await ExpectTooComplexAsync(response);
         }
@@ -73,12 +73,27 @@ public sealed class HostilePdfTests(OdcApplication app)
         Assert.InRange(GC.GetTotalAllocatedBytes(precise: true) - before, 0, 400L * 1024 * 1024);
         using var list = await engineer.GetAsync("/api/v1/signing/files");
         Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+
+        // The control: two such sections are read whole, and the check goes on to the signature value itself, which
+        // holds no signature (refused as unreadable, but not for the PDF).
+        var two = XrefStreams(Deep(levels: 1), sections: 2, rows: 350_000);
+        using (var response = await SendToolAsync(engineer, two, Signed(two)))
+        {
+            var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+            Assert.True(response.StatusCode == HttpStatusCode.BadRequest, body);
+            using var problem = JsonDocument.Parse(body);
+            Assert.Equal("signature_unreadable", problem.RootElement.GetProperty("code").GetString());
+            Assert.DoesNotContain("PDF", problem.RootElement.GetProperty("detail").GetString(), StringComparison.Ordinal);
+        }
     }
 
     [Fact]
     public async Task Objects_written_inside_one_another_are_refused_within_little_memory()
     {
+        // The number is confirmed first (review R7-W03): without it the signing tool refuses before the PDF is read, and
+        // the answer would say nothing about the reader.
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        await ConfirmAsync(engineer, "Коваленко", "Марія Андріївна", "3000055555");
         var basis = Overlapping(pages: 100, content: 4 * 1024 * 1024);
         var signed = Signed(basis, redefined: (4, "[1 2 3 4]"));
         var before = GC.GetTotalAllocatedBytes(precise: true);
@@ -95,6 +110,25 @@ public sealed class HostilePdfTests(OdcApplication app)
 
         // The whole process allocated far less than the hundred copies of the content the check built before.
         Assert.InRange(GC.GetTotalAllocatedBytes(precise: true) - before, 0, 300L * 1024 * 1024);
+        using var list = await engineer.GetAsync("/api/v1/signing/files");
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_stream_whose_length_names_itself_is_refused_and_the_server_keeps_running()
+    {
+        // The reviewer's file (review R3-W01): resolving the length of 5 0 obj << /Length 5 0 R >> read the stream again
+        // until the stack overflowed and the process ended for every organization. The signature's update defines the
+        // stream again, so the check reads it.
+        using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        await ConfirmAsync(engineer, "Коваленко", "Марія Андріївна", "3000055555");
+        var basis = SelfLength();
+
+        using (var response = await SendToolAsync(engineer, basis, Signed(basis, redefined: (5, "[1 2 3 4]"))))
+        {
+            await ExpectTooComplexAsync(response);
+        }
+
         using var list = await engineer.GetAsync("/api/v1/signing/files");
         Assert.Equal(HttpStatusCode.OK, list.StatusCode);
     }
@@ -148,8 +182,23 @@ public sealed class HostilePdfTests(OdcApplication app)
     }
 
     /// <summary>
-    /// Checks the refusal of a PDF too complex to read: 400 <c>signature_unreadable</c> naming the PDF (not the
-    /// signature value, which the server never reached).
+    /// Sends a PDF signature of a file to the signing tool's copies.
+    /// </summary>
+    /// <param name="person">The person's client.</param>
+    /// <param name="basis">The file signed.</param>
+    /// <param name="signed">The signed PDF.</param>
+    /// <returns>The response.</returns>
+    private static Task<HttpResponseMessage> SendToolAsync(ApiClient person, (string Text, int Xref) basis, byte[] signed)
+        => person.SendFormAsync(
+            HttpMethod.Post,
+            "/api/v1/signing/files",
+            [("Format", nameof(SignatureFormat.PAdES)), ("Packaging", nameof(SignaturePackaging.Enveloped)), ("Level", "B-B")],
+            new UploadedFile("signature", "order.pdf", signed, "application/pdf"),
+            new UploadedFile("files", "order.pdf", Encoding.Latin1.GetBytes(basis.Text), "application/pdf"));
+
+    /// <summary>
+    /// Checks the refusal of a PDF too complex or broken to read: 400 <c>signature_unreadable</c> naming the PDF (not
+    /// the signature value, which the server never reached).
     /// </summary>
     /// <param name="response">The response.</param>
     /// <returns>A task.</returns>
@@ -229,6 +278,38 @@ public sealed class HostilePdfTests(OdcApplication app)
     }
 
     /// <summary>
+    /// A PDF of one page (object 10) whose content stream 5 takes its <c>/Length</c> from itself (review R3-W01).
+    /// </summary>
+    /// <returns>The file as text and the offset of its cross-reference.</returns>
+    private static (string Text, int Xref) SelfLength()
+    {
+        var text = new StringBuilder("%PDF-1.7\n");
+        var offsets = new SortedDictionary<int, int>();
+        (int Number, string Body)[] objects =
+        [
+            (1, "<< /Type /Catalog /Pages 2 0 R >>"),
+            (2, "<< /Type /Pages /Kids [10 0 R] /Count 1 >>"),
+            (5, "<< /Length 5 0 R >> stream\nBT /F1 12 Tf (Pay 100) Tj ET\nendstream"),
+            (10, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 5 0 R >>"),
+        ];
+        foreach (var (number, body) in objects)
+        {
+            offsets[number] = text.Length;
+            text.Append(CultureInfo.InvariantCulture, $"{number} 0 obj\n{body}\nendobj\n");
+        }
+
+        var xref = text.Length;
+        text.Append("xref\n0 1\n0000000000 65535 f \n");
+        foreach (var (number, offset) in offsets)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"{number} 1\n{offset:D10} 00000 n \n");
+        }
+
+        text.Append(CultureInfo.InvariantCulture, $"trailer\n<< /Size 11 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+        return (text.ToString(), xref);
+    }
+
+    /// <summary>
     /// A PDF whose page tree holds <paramref name="pages"/> pages (objects 10 on) and an array (object 4); each page is
     /// written inside the literal string of the one before and the last one holds <paramref name="content"/> bytes, so
     /// the string of every page holds all that follows it. The cross-reference lists each page where it begins.
@@ -278,7 +359,8 @@ public sealed class HostilePdfTests(OdcApplication app)
 
     /// <summary>
     /// Appends a signature to a PDF: an incremental update with a signature dictionary whose byte range covers
-    /// everything but its contents (which hold no real signature: the server refuses the PDF before reading it).
+    /// everything but its contents (which hold no real signature: the server refuses the PDF before reading it). Its
+    /// <c>/Size</c> keeps the signed version's and covers the update's numbers (review R3-X04).
     /// </summary>
     /// <param name="basis">The PDF and the offset of its cross-reference.</param>
     /// <param name="redefined">An object the update defines again, if any.</param>
@@ -297,7 +379,10 @@ public sealed class HostilePdfTests(OdcApplication app)
         var signature = text.Length;
         text.Append(CultureInfo.InvariantCulture, $"3 0 obj\n<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached {Placeholder} /Contents <{new string('0', 64)}> >>\nendobj\n");
         var xref = text.Length;
-        text.Append(CultureInfo.InvariantCulture, $"xref\n3 1\n{signature:D10} 00000 n \n{entries}trailer\n<< /Size 4 /Prev {basis.Xref} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+        var sizeAt = basis.Text.IndexOf("/Size ", basis.Xref, StringComparison.Ordinal) + "/Size ".Length;
+        var digits = basis.Text.AsSpan(sizeAt);
+        var size = Math.Max(int.Parse(digits[..digits.IndexOfAnyExceptInRange('0', '9')], CultureInfo.InvariantCulture), Math.Max(3, redefined?.Number ?? 0) + 1);
+        text.Append(CultureInfo.InvariantCulture, $"xref\n3 1\n{signature:D10} 00000 n \n{entries}trailer\n<< /Size {size} /Prev {basis.Xref} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
 
         var pdf = text.ToString();
         var first = pdf.IndexOf('<', pdf.IndexOf("/Contents", signature, StringComparison.Ordinal));
