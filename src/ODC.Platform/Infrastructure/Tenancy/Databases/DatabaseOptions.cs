@@ -11,7 +11,8 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// application's connection of the master (<see cref="MasterDatabase.ApplicationConnectionString"/>) and the log's own
 /// pool to its connection (<c>ConnectionStrings:Logs</c>, else the master's owner), whatever the connection strings say.
 /// With the organizations' pools (<see cref="OrganizationOptions.MaxPoolSize"/>) one server needs at most
-/// <see cref="ConnectionsOfOneServer"/>; the start warns when the servers would need more than PostgreSQL admits.
+/// <see cref="ConnectionsOfOneServer"/>; the start warns when the servers, their work outside the pools, an operator
+/// command and a start would need more than PostgreSQL admits (<see cref="ConnectionsOfAllServers"/>, review R5-V09).
 /// </summary>
 public sealed class DatabaseOptions
 {
@@ -31,9 +32,37 @@ public sealed class DatabaseOptions
     public const int DefaultLogsMaxPoolSize = 2;
 
     /// <summary>
+    /// The connections of the master's application role one server holds outside its pool (review R5-V09): the lock of an
+    /// organization's creation and the lock of its deletion (<c>MasterLocks</c>), each on a connection of its own for the
+    /// whole work — the background work creates and deletes one organization at a time.
+    /// </summary>
+    public const int LockConnectionsPerServer = 2;
+
+    /// <summary>
+    /// The connections one server holds outside its pools while it works (review R5-V09): the creation of an organization
+    /// (its lock and one connection of its work: the administration account, then the owner's migration) and a deletion
+    /// (its lock, the lock of the trail's archives — the master's owner — and one connection of its work: the owner's
+    /// export of the trail, then the administration account's drop).
+    /// </summary>
+    public const int WorkConnectionsPerServer = 5;
+
+    /// <summary>
+    /// The master's application connections one operator command uses (one step at a time; a step in a scope of its own
+    /// may hold a second).
+    /// </summary>
+    public const int OperatorMasterConnections = 2;
+
+    /// <summary>
+    /// The connections one operator command holds outside the pools: <c>pg_dump</c> or <c>pg_restore</c> (the
+    /// organization's owner) or the administration account, and the lock of a trail's archives (the master's owner).
+    /// </summary>
+    public const int OperatorWorkConnections = 2;
+
+    /// <summary>
     /// Gets or sets the largest connection pool of the master database's application connection on one server (a request
     /// waits for a connection when every one is busy, up to the connection string's <c>Timeout</c>); the application
-    /// role's connection limit is this pool on every server and two more.
+    /// role's connection limit is this pool on every server and on one operator command, with the locks besides
+    /// (<see cref="ApplicationConnectionLimit"/>).
     /// </summary>
     [Range(5, 500)]
     public int MaxPoolSize { get; set; } = DefaultMaxPoolSize;
@@ -94,6 +123,15 @@ public sealed class DatabaseOptions
     }
 
     /// <summary>
+    /// The connections of a start outside the pools (review R5-V09): the start's lock and, for each organization prepared
+    /// at once (<see cref="OrganizationOptions.MigrationParallelism"/>), the administration account's connection with the
+    /// check that a role signs in beside it, then the owner's migration.
+    /// </summary>
+    /// <param name="migrationParallelism">How many organizations are prepared at once.</param>
+    /// <returns>The connections.</returns>
+    public static int ConnectionsOfStart(int migrationParallelism) => 1 + (2 * migrationParallelism);
+
+    /// <summary>
     /// Whether the log is written on the PostgreSQL server of the master database: into the master itself (no
     /// <c>ConnectionStrings:Logs</c>) or into a database of its own on the same host and port. Its pool then counts
     /// against that server's connections.
@@ -131,8 +169,25 @@ public sealed class DatabaseOptions
     }
 
     /// <summary>
-    /// The connections every server of the cabinet may hold at once, and those of the start (the migrations as the
-    /// owners of the organizations' databases, without a pool, and the administration account).
+    /// The connections one operator command (<c>backup</c>, <c>audit-archive</c>, <c>outbox</c>, …; run one at a time,
+    /// e.g. a nightly backup) may hold while the servers work (review R5-V09). It is a process of the cabinet with the
+    /// same pools, working one step at a time: <see cref="OperatorMasterConnections"/> of the master's application role,
+    /// the log's pool (on this server), one connection per organization — a command over every organization leaves each
+    /// one's pooled connection open up to a minute after it went on (<c>ConnectionIdleLifetime</c>) — and
+    /// <see cref="OperatorWorkConnections"/> outside the pools. <c>migrate</c> is a start
+    /// (<see cref="ConnectionsOfStart"/>).
+    /// </summary>
+    /// <param name="organizations">The organizations' databases.</param>
+    /// <param name="logsOnThisServer">Whether the log is written on the master's PostgreSQL server.</param>
+    /// <returns>The connections.</returns>
+    public int ConnectionsOfOperatorCommand(int organizations, bool logsOnThisServer)
+        => OperatorMasterConnections + (logsOnThisServer ? LogsMaxPoolSize : 0) + organizations + OperatorWorkConnections;
+
+    /// <summary>
+    /// The connections every server of the cabinet may hold at once (review R5-V09): the pools of each
+    /// (<see cref="ConnectionsOfOneServer"/>) and their work outside the pools (<see cref="WorkConnectionsPerServer"/>),
+    /// one operator command (<see cref="ConnectionsOfOperatorCommand"/>) and one start — the servers start one at a time,
+    /// under the start's lock, while the others serve (<see cref="ConnectionsOfStart"/>).
     /// </summary>
     /// <param name="organizations">The organizations' databases.</param>
     /// <param name="organizationOptions">The settings of the organizations' databases.</param>
@@ -141,16 +196,21 @@ public sealed class DatabaseOptions
     public int ConnectionsOfAllServers(int organizations, OrganizationOptions organizationOptions, bool logsOnThisServer)
     {
         ArgumentNullException.ThrowIfNull(organizationOptions);
-        return (organizationOptions.Servers * ConnectionsOfOneServer(organizations, organizationOptions, logsOnThisServer)) + organizationOptions.MigrationParallelism + 1;
+        return (organizationOptions.Servers * (ConnectionsOfOneServer(organizations, organizationOptions, logsOnThisServer) + WorkConnectionsPerServer))
+            + ConnectionsOfOperatorCommand(organizations, logsOnThisServer)
+            + ConnectionsOfStart(organizationOptions.MigrationParallelism);
     }
 
     /// <summary>
-    /// The connection limit of the master's application role: its pool on every server and two more (as an
-    /// organization's application role).
+    /// The connection limit of the master's application role (review R5-V09): its pool on every server and on one
+    /// operator command (a process with the same pool: a limit is a ceiling, not a reservation, so it admits all of it and
+    /// a nightly backup is never refused during a burst of sign-ins), the locks of every server
+    /// (<see cref="LockConnectionsPerServer"/>) and two more (the start's check that the role signs in with its derived
+    /// password, a second deletion at once).
     /// </summary>
     /// <param name="servers">The servers of the cabinet (<see cref="OrganizationOptions.Servers"/>).</param>
     /// <returns>The limit.</returns>
-    public int ApplicationConnectionLimit(int servers) => (MaxPoolSize * servers) + 2;
+    public int ApplicationConnectionLimit(int servers) => (MaxPoolSize * (servers + 1)) + (LockConnectionsPerServer * servers) + 2;
 
     /// <summary>
     /// Reads a whole number of a range, else the default.

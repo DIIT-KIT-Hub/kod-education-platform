@@ -381,7 +381,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - **PostgreSQL roles** (`OrganizationDatabaseAdmin`, with the administration account: `ConnectionStrings:Administration`,
   else the master's; `CREATEDB` + `CREATEROLE`, never a superuser): `<database>_owner` owns the database and runs the
   migrations and backups, `<database>_app` serves the requests (data only through default privileges, no DDL; the
-  audit trail only `SELECT`/`INSERT`, revoked after every migration); `CONNECT` is revoked from `PUBLIC`. Roles get
+  audit trail only `SELECT`/`INSERT` and `__EFMigrationsHistory` only `SELECT` — review R5-07: a forged or deleted
+  migration kept the organization from the next start —, revoked in the transaction of the grants and again after
+  every migration, then checked: `RestrictOrganizationAppAsync`); `CONNECT` is revoked from `PUBLIC`. Roles get
   only `LOGIN`/`NOLOGIN`, `CONNECTION LIMIT` and `PASSWORD` (`RoleStatement`: what a non-superuser may set); an
   existing role with `SUPERUSER`, `CREATEDB`, `CREATEROLE`, `REPLICATION` or `BYPASSRLS` is refused. The
   administration account is made a member of both roles (to create, drop and end their connections). **The master
@@ -394,13 +396,21 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   role\n" + database`, base64url — nothing stored, every server derives it), the start creates and repairs it with the
   administration account right after the master's migration and before anything opens the application's connection
   (`DatabaseInitializer.PrepareMasterRoleAsync` → `OrganizationDatabaseAdmin.EnsureMasterRoleAsync`: `LOGIN`,
-  `CONNECTION LIMIT` = `Database:MaxPoolSize` × `Organizations:Servers` + 2, the SCRAM verifier only when it does not
+  `CONNECTION LIMIT` = `Database:MaxPoolSize` × (`Organizations:Servers` + 1) + 2 × `Organizations:Servers` + 2 —
+  the pool of every server and of one operator command, the creation's and the deletion's lock of every server and
+  two more: `DatabaseOptions.ApplicationConnectionLimit`, review R5-V09 —, the SCRAM verifier only when it does not
   sign in; refused: the forbidden attributes, a name over 63 bytes, an owner of that name) and sets its privileges as
   the owner (`GrantMasterAsync`: `CONNECT`, `USAGE` on `public` — accepted without a grant when `PUBLIC` already
-  gives them —, DML on every table and sequence and the default privileges, then `UPDATE`/`DELETE`/`TRUNCATE` of
-  `audit_entries` and writing `__EFMigrationsHistory` revoked, in one transaction; refused: a role that is or belongs
-  to the owner or the trail's owner, or keeps those privileges through `PUBLIC` or `pg_write_all_data`); the log
-  table in the master gets nothing for it (`PrepareLogTableAsync`). The operator's commands repair the role first
+  gives them —, then in one transaction the privileges of every table the owner owns by `MasterAccessOf`: DML on the
+  tables of the master's model (`GetRelationalModel` of an owner context) and every sequence, only `SELECT`/`INSERT`
+  on `audit_entries`, `data_protection_keys` and `platform_secrets` (review R2-X02: nothing of the cabinet updates or
+  deletes a key or a secret — Data Protection adds keys and revocations, `FileKeys` the platform's key once —, and a
+  changed key would forge a session key), only `SELECT` on `__EFMigrationsHistory`, nothing of any other table —
+  the log, whatever an operator created (review R2-X01) —, and no default privileges (those an earlier version set are
+  revoked), so a table the owner creates later — the log the sink creates at any time — gives it nothing; what the
+  role still holds beyond that is read back in the same transaction and refuses the start (a grant to `PUBLIC`,
+  `pg_write_all_data`, `pg_read_all_data`); refused too: a role that is or belongs to the owner or the trail's owner);
+  `PrepareLogTableAsync` revokes the log table from it again as it creates it. The operator's commands repair the role first
   (they run without the start). `Database:SeparateRole=false` or an owner's connection string without a password (or a
   database name) keeps the requests on the owner (`MasterDatabase.SharedReason`, a warning in every environment).
   Rotating the owner's password means restarting every server: each sets the new derived password at its start. The
@@ -418,16 +428,25 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   registry encrypted with Data Protection, a purpose per organization (`OrganizationSecrets`);
   `OrganizationDatabases.ConnectionStringOf` builds the app role's connection once per organization and password (a
   pool of `Organizations:MaxPoolSize`, 10, per server; the app role's `CONNECTION LIMIT` is the pools of
-  `Organizations:Servers` servers and two more, applied at every start),
+  `Organizations:Servers` servers and of one operator command and two more, applied at every start; a suspension, a
+  restore and a deletion empty only that organization's pools — `ClearPoolsOf`, every connection string built for it,
+  review R5-10 —, never the master's, the log's or another organization's),
   `OwnerConnectionStringOf` the owner's. The master's pool is `Database:MaxPoolSize` (30 per server, applied to its
   application connection — and to the owner's text the organizations' strings derive from — whatever the connection
   string says: Npgsql's default of 100 let a burst take every connection; review R5-Q02), the log always a pool of its
   own `Database:LogsMaxPoolSize` (2; `ConnectionStrings:Logs`, else the master's owner); every start warns when
-  `DatabaseOptions.ConnectionsOfAllServers` exceeds what `max_connections` admits
+  `DatabaseOptions.ConnectionsOfAllServers` exceeds what `max_connections` admits — the pools of every server with
+  their work outside the pools (`WorkConnectionsPerServer`: a creation's lock and work, a deletion's lock, the trail's
+  lock and work), one operator command (`ConnectionsOfOperatorCommand`) and one start (`ConnectionsOfStart`: its
+  lock and two per organization prepared at once); review R5-V09 —
   (`DatabaseInitializer.ReportConnectionBudgetAsync`; the log's pool counts whenever the log is on the master's server:
   `DatabaseOptions.LogsOnTheMasterServer`).
-  `Organizations:SeparateRoles=false` uses the master owner's credentials for every database. A suspension locks the app role
-  (`NOLOGIN`).
+  `Organizations:SeparateRoles=false` (a server where the cabinet creates no roles) has the master's owner create, own,
+  migrate and serve every organization's database: the settings check refuses it with `Database:SeparateRole` on (the
+  start would have to create `<master>_app`) and with `ConnectionStrings:Administration` (that account would own the
+  databases, which the owner could not migrate on PostgreSQL 15+) — `SettingsValidation.OrganizationSettings` —, and
+  every start warns, also while organizations created so remain (review R2-X03, `OrganizationOptions.SharedRolesReason`).
+  A suspension locks the app role (`NOLOGIN`).
 - **Files** (`LocalFileStorage`, scoped): `{PrivateRoot}/orgs/{organization}/…` with the organization's key and
   `{PrivateRoot}/platform/…` (`tickets`, images) with the platform's key (`PlatformSecret`), every file in the
   `EncryptedFile` format (AES-256-GCM in 64 KiB chunks, a key per file by HKDF bound to its storage key — `ODC2`; files of

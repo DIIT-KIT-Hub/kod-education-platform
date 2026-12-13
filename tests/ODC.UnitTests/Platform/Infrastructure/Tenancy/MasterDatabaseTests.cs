@@ -92,13 +92,33 @@ public sealed class MasterDatabaseTests
     }
 
     [Fact]
-    public void The_roles_connection_limit_is_its_pool_on_every_server_and_two_more()
+    public void The_roles_connection_limit_admits_the_pools_of_every_server_and_an_operator_command_and_the_locks()
     {
-        Assert.Equal(32, new DatabaseOptions().ApplicationConnectionLimit(1));
-        Assert.Equal((3 * 40) + 2, new DatabaseOptions { MaxPoolSize = 40 }.ApplicationConnectionLimit(3));
+        // The pool on every server and on one operator command, two locks per server and two more (review R5-V09).
+        Assert.Equal((30 * 2) + 2 + 2, new DatabaseOptions().ApplicationConnectionLimit(1));
+        Assert.Equal((40 * 4) + (2 * 3) + 2, new DatabaseOptions { MaxPoolSize = 40 }.ApplicationConnectionLimit(3));
         Assert.Equal(
-            "CREATE ROLE \"odc_app\" WITH LOGIN CONNECTION LIMIT 32 PASSWORD 'SCRAM-SHA-256$4096:verifier'",
+            "CREATE ROLE \"odc_app\" WITH LOGIN CONNECTION LIMIT 64 PASSWORD 'SCRAM-SHA-256$4096:verifier'",
             OrganizationDatabaseAdmin.RoleStatement("odc_app", exists: false, login: true, new DatabaseOptions().ApplicationConnectionLimit(1), "SCRAM-SHA-256$4096:verifier"));
+    }
+
+    [Fact]
+    public void The_application_role_writes_only_the_models_tables_and_only_adds_to_the_trail_and_the_keys()
+    {
+        var model = new HashSet<string>(["users", "organizations", "audit_entries", "data_protection_keys", "platform_secrets"], StringComparer.Ordinal);
+
+        Assert.Equal(MasterTableAccess.ReadAndWrite, OrganizationDatabaseAdmin.MasterAccessOf("users", model));
+        Assert.Equal(MasterTableAccess.ReadAndWrite, OrganizationDatabaseAdmin.MasterAccessOf("organizations", model));
+
+        // Reviews R5-Q05 and R2-X02: the trail, the key ring and the platform's secrets are only read and added to.
+        Assert.Equal(MasterTableAccess.ReadAndAdd, OrganizationDatabaseAdmin.MasterAccessOf("audit_entries", model));
+        Assert.Equal(MasterTableAccess.ReadAndAdd, OrganizationDatabaseAdmin.MasterAccessOf("data_protection_keys", model));
+        Assert.Equal(MasterTableAccess.ReadAndAdd, OrganizationDatabaseAdmin.MasterAccessOf("platform_secrets", model));
+        Assert.Equal(MasterTableAccess.Read, OrganizationDatabaseAdmin.MasterAccessOf("__EFMigrationsHistory", model));
+
+        // Review R2-X01: the log and any other table outside the model are the owner's alone.
+        Assert.Equal(MasterTableAccess.None, OrganizationDatabaseAdmin.MasterAccessOf("logs", model));
+        Assert.Equal(MasterTableAccess.None, OrganizationDatabaseAdmin.MasterAccessOf("Users", model));
     }
 
     [Fact]

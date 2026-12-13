@@ -114,12 +114,23 @@ public sealed class OrganizationDatabaseTests
     }
 
     [Fact]
-    public void The_application_role_admits_the_pools_of_every_server()
+    public void The_application_role_admits_the_pools_of_every_server_and_an_operator_command()
     {
         var secrets = new OrganizationSecrets(new EphemeralDataProtectionProvider());
 
-        Assert.Equal(12, new OrganizationDatabases("Host=db;Database=odc", secrets, Options.Create(new OrganizationOptions())).AppConnectionLimit);
-        Assert.Equal(62, new OrganizationDatabases("Host=db;Database=odc", secrets, Options.Create(new OrganizationOptions { MaxPoolSize = 20, Servers = 3 })).AppConnectionLimit);
+        // The pools of every server and of one operator command, and two more (review R5-V09).
+        Assert.Equal((10 * 2) + 2, new OrganizationDatabases("Host=db;Database=odc", secrets, Options.Create(new OrganizationOptions())).AppConnectionLimit);
+        Assert.Equal((20 * 4) + 2, new OrganizationDatabases("Host=db;Database=odc", secrets, Options.Create(new OrganizationOptions { MaxPoolSize = 20, Servers = 3 })).AppConnectionLimit);
+    }
+
+    [Fact]
+    public void Every_start_names_why_organizations_databases_run_as_the_masters_owner()
+    {
+        // Review R2-X03: the setting off, or organizations created while it was (a repair never gives them roles).
+        Assert.Null(new OrganizationOptions().SharedRolesReason(0));
+        Assert.Equal("2 organizations were created while Organizations:SeparateRoles was false", new OrganizationOptions().SharedRolesReason(2));
+        Assert.Equal("Organizations:SeparateRoles is false", new OrganizationOptions { SeparateRoles = false }.SharedRolesReason(0));
+        Assert.Equal("Organizations:SeparateRoles is false", new OrganizationOptions { SeparateRoles = false }.SharedRolesReason(3));
     }
 
     [Fact]
