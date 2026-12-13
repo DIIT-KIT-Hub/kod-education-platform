@@ -111,7 +111,8 @@ internal sealed class GetUserHandler(
             NewDevicesLockedUntil: newDevicesLockedUntil,
             ActivationPausedUntil: user.AwaitsActivation && user.ActivationPausedUntil > now ? user.ActivationPausedUntil : null,
             LongActivationCodes: user.AwaitsActivation && user.LongActivationCodes,
-            SecondFactorFailures: user.AccessFailedCount);
+            SecondFactorFailures: user.AccessFailedCount,
+            EmailConfirmed: user.EmailConfirmed);
     }
 
     /// <summary>

@@ -32,6 +32,7 @@ namespace ODC.Modules.People.Users.Queries.GetUser;
 /// <param name="ActivationPausedUntil">Until when the account gets no activation codes after too many wrong ones, if it is paused now.</param>
 /// <param name="LongActivationCodes">Whether the wrong activation codes reached the ceiling: the account is sent only long codes until a new invitation or a password reset.</param>
 /// <param name="SecondFactorFailures">The wrong second-factor codes (and wrong current passwords) in a row: past the threshold every lock lasts twice as long, until a completed sign-in, a right code or an administrator's unlock.</param>
+/// <param name="EmailConfirmed">Whether the owner proved the address (the activation, or the code e-mailed to an address changed since: review R1-X01); until then the account's e-mails to it name nobody.</param>
 public sealed record UserDetailsDto(
     Guid Id,
     string Email,
@@ -60,4 +61,5 @@ public sealed record UserDetailsDto(
     DateTimeOffset? NewDevicesLockedUntil,
     DateTimeOffset? ActivationPausedUntil,
     bool LongActivationCodes,
-    int SecondFactorFailures);
+    int SecondFactorFailures,
+    bool EmailConfirmed);

@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212224334_InitialCreate";
+    public override string LastMigrationId => "20261213184848_KeepTaxNumberConfirmations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -351,6 +351,51 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_ticket_messages_ticket_id_created_at");
 
                 b.ToTable("ticket_messages");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Signing.Domain.TaxNumberConfirmation", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("CertificateIssuer")
+                    .IsRequired()
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)")
+                    .HasColumnName("certificate_issuer");
+
+                b.Property<string>("CertificateSerialNumber")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("certificate_serial_number");
+
+                b.Property<DateTimeOffset>("ConfirmedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("confirmed_at");
+
+                b.Property<byte[]>("Signature")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("signature");
+
+                b.Property<byte[]>("Statement")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("statement");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_tax_number_confirmations");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_tax_number_confirmations_user_id");
+
+                b.ToTable("tax_number_confirmations");
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.Signing.Domain.TrustApproval", b =>

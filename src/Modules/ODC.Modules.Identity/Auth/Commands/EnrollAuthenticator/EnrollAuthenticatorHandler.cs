@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Modules.Identity.Auth.Services;
+using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -19,11 +20,13 @@ namespace ODC.Modules.Identity.Auth.Commands.EnrollAuthenticator;
 /// <param name="signInManager">The sign-in manager.</param>
 /// <param name="userManager">The user manager.</param>
 /// <param name="flow">The shared sign-in steps.</param>
+/// <param name="saves">Saves the account again after a parallel attempt changed it (review R1-V04).</param>
 /// <param name="audit">The audit logger.</param>
 internal sealed class EnrollAuthenticatorHandler(
     SignInManager<User> signInManager,
     UserManager<User> userManager,
     SignInFlow flow,
+    AccountSaves saves,
     IAuditLogger audit) : IRequestHandler<EnrollAuthenticatorCommand, Result<RecoveryCodesResponseDto>>
 {
     /// <inheritdoc />
@@ -100,8 +103,19 @@ internal sealed class EnrollAuthenticatorHandler(
             return SignInFlow.NoPendingSignIn();
         }
 
-        await userManager.SetTwoFactorEnabledAsync(user, true);
-        var codes = await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10) ?? [];
+        // Both saves are made again after a race with a parallel attempt (review R1-V04: their results were ignored, so a
+        // lost race left the second factor off or the owner without recovery codes).
+        await saves.SaveAsync(user, () => userManager.SetTwoFactorEnabledAsync(user, true), cancellationToken);
+        IEnumerable<string> codes = [];
+        await saves.SaveAsync(
+            user,
+            async () =>
+            {
+                // Identity answers null only when its save of the new codes failed.
+                codes = await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10) ?? [];
+                return codes.Any() ? IdentityResult.Success : AccountSaves.Conflict;
+            },
+            cancellationToken);
         await signInManager.SignInWithClaimsAsync(user, request.RememberMe, [new Claim(AppClaimTypes.AuthenticationMethod, "mfa")]);
 
         await audit.WriteAsync(AuditActions.AuthenticatorEnrolled, user.Id, user.FullName, null, cancellationToken);

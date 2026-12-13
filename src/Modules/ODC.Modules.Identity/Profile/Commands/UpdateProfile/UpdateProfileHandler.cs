@@ -86,6 +86,7 @@ internal sealed class UpdateProfileHandler(
 
         // The e-mail is the sign-in name and the address of the activation codes: a stolen session must not move it.
         var previous = user.Email;
+        var previousConfirmed = user.EmailConfirmed;
         var emailChanged = !string.Equals(email, previous, StringComparison.OrdinalIgnoreCase);
         if (emailChanged && !await identity.VerifyAuthenticatorCodeAsync(user, update.AuthenticatorCode ?? string.Empty))
         {
@@ -95,14 +96,15 @@ internal sealed class UpdateProfileHandler(
 
         var saved = await DomainErrors.RunGuardedAsync(async () =>
         {
-            user.Email = email;
-            user.UserName = email;
+            // A new address is unproven until the owner confirms it with the code e-mailed to it (review R1-X01).
+            user.ChangeEmail(email);
             user.UpdatePersonalData(lastName, firstName, middleName, update.PhoneNumber);
             audit.Add(AuditActions.UserUpdated, nameof(User), user.Id.ToString(), $"Змінено {user.Email} (профіль)");
-            if (emailChanged && previous is not null && outbox.IsEnabled)
+            if (emailChanged && previous is not null && previousConfirmed && outbox.IsEnabled)
             {
                 // The notice to the former address is written by the save of the change itself (review R4-Q03): never a
                 // change without its notice (a process that dies after the commit), never a notice of a change refused.
+                // Only an address the owner proved is told (review R1-X01): the notice names the person and the new one.
                 outbox.Enqueue(AccountEmails.EmailChanged(user, previous, emailOptions.Value.SiteUrl));
             }
 

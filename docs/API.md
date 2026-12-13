@@ -218,6 +218,8 @@
 | Адреса | Методи |
 | --- | --- |
 | `/profile` | `GET`, `PATCH` |
+| `/profile/email/code` | `POST` |
+| `/profile/email/confirmation` | `POST` |
 | `/profile/photo` | `PUT` |
 | `/profile/recovery-codes` | `POST` |
 | `/profile/sign-out-everywhere` | `POST` |

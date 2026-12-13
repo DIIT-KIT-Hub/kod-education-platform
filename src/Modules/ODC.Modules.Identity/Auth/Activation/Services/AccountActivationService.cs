@@ -54,7 +54,9 @@ namespace ODC.Modules.Identity.Auth.Activation.Services;
 /// ceiling per address (<see cref="ActivationOptions.MaxCodesPerAddressPerHour"/>, review R1-N01): a stranger who uses up
 /// the codes of their own network never keeps the owner, from another network, from getting a code by e-mail, while the
 /// mailbox still gets a bounded number of codes. Every new code replaces the older ones of the address, whichever
-/// network asked: the owner always has the newest one in the mailbox.
+/// network asked: the owner always has the newest one in the mailbox. A stranger on as many networks as the ceiling
+/// holds budgets (four by default) reaches it, and then no network, the owner's included, gets a new code for the rest
+/// of the hour: an accepted residual risk (review R1-N01) that delays the activation and opens nothing.
 /// </para>
 /// <para>
 /// Another browser asking for a code while the last one still stands (the pause between codes, or while it is open and

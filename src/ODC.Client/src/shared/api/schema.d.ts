@@ -1869,6 +1869,78 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/v1/profile/email/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EmailConfirmationDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profile/email/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfirmEmailRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/profile/tax-number": {
         parameters: {
             query?: never;
@@ -5500,6 +5572,13 @@ export interface components {
          * @enum {unknown}
          */
         CommentSort: "Best" | "Newest" | "Oldest";
+        /** @description The code that confirms the account's address. */
+        ConfirmEmailRequestDto: {
+            /** @description The token `POST /api/v1/profile/email/code` answered. */
+            token: string;
+            /** @description The code from the e-mail. */
+            code: string;
+        };
         /** @description Body of `POST /api/v1/signing/tax-number/confirmation`: the challenge and its signature. */
         ConfirmTaxNumberRequestDto: {
             /** @description The token of `POST /api/v1/signing/tax-number/challenge`. */
@@ -5872,6 +5951,19 @@ export interface components {
         DocumentStatusRequestDto: {
             /** @description The target state. */
             status: components["schemas"]["DocumentStatus"];
+        };
+        /**
+         * @description A code e-mailed to the account's address: the browser sends the token back with the code the owner typed
+         *     (`POST /api/v1/profile/email/confirmation`).
+         */
+        EmailConfirmationDto: {
+            /** @description The opaque token (the server keeps nothing). */
+            token: string;
+            /**
+             * Format: date-time
+             * @description When the code stops being valid.
+             */
+            expiresAt: string;
         };
         /** @description Body of `POST /api/v1/chats/{id}/forward`. */
         ForwardChatMessagesRequestDto: {
@@ -7028,6 +7120,11 @@ export interface components {
              *                 in the employee's card.
              */
             canEditTaxNumber: boolean;
+            /**
+             * @description Whether the owner proved the address (the activation or the code e-mailed to a changed
+             *     one, review R1-X01); until then the account's e-mails to it name nobody and the profile offers the code.
+             */
+            emailConfirmed: boolean;
         };
         /**
          * @description Body of `PATCH /api/v1/profile`. The name and the e-mail are optional: only users who administer their whole
@@ -7982,6 +8079,8 @@ export interface components {
              * @description The wrong second-factor codes (and wrong current passwords) in a row: past the threshold every lock lasts twice as long, until a completed sign-in, a right code or an administrator's unlock.
              */
             secondFactorFailures: number;
+            /** @description Whether the owner proved the address (the activation, or the code e-mailed to an address changed since: review R1-X01); until then the account's e-mails to it name nobody. */
+            emailConfirmed: boolean;
         };
         /** @description Creates or updates a user account. */
         UserFormDto: {
@@ -8183,6 +8282,7 @@ export type ChatTitleRequestDto = components['schemas']['ChatTitleRequestDto'];
 export type CodeRequestDto = components['schemas']['CodeRequestDto'];
 export type CommentRequestDto = components['schemas']['CommentRequestDto'];
 export type CommentSort = components['schemas']['CommentSort'];
+export type ConfirmEmailRequestDto = components['schemas']['ConfirmEmailRequestDto'];
 export type ConfirmTaxNumberRequestDto = components['schemas']['ConfirmTaxNumberRequestDto'];
 export type CreatedIdDto = components['schemas']['CreatedIdDto'];
 export type CreateDocumentFormDto = components['schemas']['CreateDocumentFormDto'];
@@ -8201,6 +8301,7 @@ export type DocumentSignatureItemDto = components['schemas']['DocumentSignatureI
 export type DocumentSignerItemDto = components['schemas']['DocumentSignerItemDto'];
 export type DocumentStatus = components['schemas']['DocumentStatus'];
 export type DocumentStatusRequestDto = components['schemas']['DocumentStatusRequestDto'];
+export type EmailConfirmationDto = components['schemas']['EmailConfirmationDto'];
 export type ForwardChatMessagesRequestDto = components['schemas']['ForwardChatMessagesRequestDto'];
 export type IFormFile = components['schemas']['IFormFile'];
 export type IFormFileCollection = components['schemas']['IFormFileCollection'];

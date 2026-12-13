@@ -647,6 +647,21 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `TwoFactor*SignInAsync`, whose in-memory count lost parallel failures on the concurrency stamp. `AccountLockout`
   reads the application's `TimeProvider`, like Identity's `UserManager` in .NET 11. An unknown or passwordless account computes a dummy hash and answers the same
   generic error.
+- **Saving an account under parallel attempts** (`AccountSaves`, review R1-V04): every reservation of an attempt gives
+  the account a new concurrency stamp, so a request that loaded the account before a parallel attempt loses its own
+  save of it. `AccountSaves.SaveAsync(user, change)` runs a change that ends in Identity's save and, when the save
+  loses such a race (`ConcurrencyFailure`, or the unique key of `user_tokens` a parallel request wrote first), reloads
+  the account with its tracked tokens, logins and claims and runs the change again — at most `MaxAttempts` (5) times,
+  then returns the conflict with a clean change tracker. The change decides again on the reloaded account: the replay
+  marker of the authenticator (`ReplayProtectedAuthenticatorTokenProvider`) checks the last used step again, so a step
+  another request used stays refused while a right code that only met a parallel attempt is accepted; a recovery code
+  is redeemed again among the codes left. Every save of the sign-in and of the account's security settings goes
+  through it: the record of a completed sign-in (`SignInFlow.RecordSignInAsync`: the ignored failure stayed in the
+  change tracker, the audit entry's save failed and the owner with a right code got 409), the enrolled key and its
+  enabling and recovery codes, `IdentityService` (ending the sessions and unlocking throw when the save still fails:
+  no caller reports them done when they are not; removing or changing the password, resetting the authenticator,
+  recovery codes). Unsaved changes of the account made before the call are lost with a reload: make the whole change
+  inside it.
 - **The pending sign-in is single-use** (review I1, `TwoFactorRedemptions`, table `two_factor_redemptions`): a request
   checking a second factor holds the `2fa+jwt` token's `jti` for 30 s (one atomic upsert; a parallel one answers 409
   `sign_in_busy`), a wrong code gives the hold back, and the sign-in it completes redeems the token as
@@ -659,13 +674,28 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - Enrolling an authenticator: the key is a draft in the pending 2FA cookie (`AppClaimTypes.AuthenticatorDraft`,
   encrypted) and is saved to the account only with the first right code, so a stolen password cannot replace the key.
 - Changing one's own e-mail (the sign-in name) needs the current authenticator code (`AuthenticatorCode`, error
-  `step_up_required`) and tells the previous address (`AccountEmails.EmailChanged`), queued with `IEmailOutbox.Enqueue`
+  `step_up_required`) and tells the previous address — only one the owner proved (`EmailConfirmed` before the change),
+  like an administrator's change — (`AccountEmails.EmailChanged`), queued with `IEmailOutbox.Enqueue`
   so the save that changes the address writes the notice (review R4-Q03; a refused change discards it:
   `IEmailOutbox.Discard`). An administrator's change of a confirmed address tells the previous address the same way
   (`UserDirectory.QueueEmailChangedNotice`), and so does the notice of a password reset (`QueuePasswordResetNotice`,
   written with the removed password) — a blocked account's too (review R1-W03: blocking, changing the address,
   unblocking and resetting the password left the owner unaware). Either change of the address closes the activation
   requests of the former one in the same save (`IActivationRequests.CloseForChangedEmailAsync`; below).
+- **A changed address is unproven until its owner proves it** (review R1-X01): either change (`User.ChangeEmail`; a
+  change of nothing but the case keeps it) clears `EmailConfirmed`, which only the activation and the profile's
+  confirmation set. Until then the account's e-mails to it name nobody (`AccountEmails`: no name in the greeting or the
+  recipient's header — an invitation to a new account too), request e-mails skip it (`TicketMail`) and a later change
+  tells it nothing. Sign-in does not depend on it (`RequireConfirmedAccount = false`). The profile offers the proof
+  (`ProfileDto.EmailConfirmed`; the user card shows `UserDetailsDto.EmailConfirmed`): `POST /api/v1/profile/email/code`
+  e-mails a six-digit code that names nobody (rate limit `email-confirmations`, `RateLimits:EmailConfirmations`, 5 an
+  hour per person; 409 `email_already_confirmed`, 503 `email_unavailable`) and answers an opaque Data Protection token
+  (`EmailConfirmations`, purpose `ODC.Identity.EmailConfirmation.v1`: the account, the address, the code, the moment;
+  ten minutes, nothing stored); `POST /api/v1/profile/email/confirmation` takes the token and the typed code, reserves
+  the check with `AccountLockout` before comparing it (like an authenticator code: 429 `too_many_attempts` while locked,
+  400 `email_code_invalid`), and marks the address confirmed by one statement that holds only while the account still
+  has it, with a new concurrency stamp (else 400 `email_confirmation_invalid`, like a token expired or of another
+  account). Audit: `auth.email-confirmation-sent`, `auth.email-confirmed`.
 
 Central Package Management (`Directory.Packages.props`). Keep every dependency on its newest version — NuGet
 packages, the dotnet tools (`dotnet-tools.json`), pnpm (`packageManager`) and the client packages — once the release
@@ -733,10 +763,12 @@ e-mail is configured.
   (`MaxCodesPerHour`, 5) and per address (`MaxCodesPerAddressPerHour`, 20), the other browsers' requests the same
   way (`MaxOtherBrowsersPerHour`, 20, and `MaxOtherBrowsersPerAddressPerHour`, 100); the start refuses an address
   ceiling not above its per-network budget (`ActivationSettings`). A stranger who uses up their network's budget gets
-  `too_many_codes` there while the owner on another network still gets a code; only many networks together reach the
-  address's ceiling, and while a code stands a browser whose network spent its codes still gets a request of its own
-  that the code opens (within the other browsers' budgets), so a stranger's burst never keeps the owner from the code
-  already e-mailed. The answers and limits stay the same whether or not an account is
+  `too_many_codes` there while the owner on another network still gets a code, and while a code stands a browser whose
+  network spent its codes still gets a request of its own that the code opens (within the other browsers' budgets), so
+  a stranger's burst never keeps the owner from the code already e-mailed. The residual risk (review R1-N01, accepted):
+  a stranger on four or more networks (4 × `MaxCodesPerHour` 5 = `MaxCodesPerAddressPerHour` 20) reaches the
+  address's ceiling, and then every network, the owner's included, gets `too_many_codes` for the rest of that hour —
+  again every hour they repeat it; it delays the activation and opens nothing (the pause and the long codes stand). The answers and limits stay the same whether or not an account is
   behind the address. Plus the `activation` rate limit policy (30 requests / 10 min per IP).
 - Error codes the client relies on: `activation_invalid`, `activation_expired`, `no_activation`, `too_many_codes` (429),
   `email_unavailable` (503). Audit: `auth.activation-code-sent`, `auth.activation-failed`, `auth.activation-locked`, `auth.account-activated`.
@@ -1066,7 +1098,12 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `User.TaxNumberConfirmedAt` atomically with the audit entry `signing.tax-number-confirmed` (no number in it; the
   unique partial index `ix_users_confirmed_tax_number` over confirmed numbers; 409 `tax_number_taken` when another
   account confirmed it — told only after the key proved the number; 400 `tax_number_challenge_invalid` for a token
-  that is changed, expired, of another account or of a number or an e-mail changed since). A document signature and a file of the
+  that is changed, expired, of another account or of a number or an e-mail changed since). The same transaction
+  (review R2-W02) keeps the evidence — `TaxNumberConfirmation` (master, `tax_number_confirmations`, rows only added:
+  the signed statement and the signature, both `[AuditMask]`, the certificate's issuer and serial number) — and queues
+  `AccountEmails.TaxNumberConfirmedElsewhere` to every other account holding the number unconfirmed
+  (`IEmailOutbox.Enqueue`, written by the same save; it names neither the confirming account nor the number, and the
+  recipient only at an address they proved); the audit entry counts the accounts told. A document signature and a file of the
   signing tool **require** a confirmed number (`SignerTaxNumbers.RequireConfirmedAsync`, before the signature is read:
   409 `tax_number_unconfirmed`, the same answer whatever other accounts hold, so a stooge account learns nothing);
   the turn needs only a number; a number changed on the card is unconfirmed again. An administrator is refused a number
@@ -1196,7 +1233,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   window polls every 5 s), renews it right before signing, and gives it up on close (`DELETE`). `Document` also has an
   `xmin` concurrency token; the `AddSignature` slice reloads on `DbUpdateConcurrencyException`, and a stale base is rejected
   ("sign the latest version again").
-- 2FA is mandatory; TOTP codes are single-use; secrets are encrypted with Data Protection. Authentication is JWT access
+- 2FA is mandatory; TOTP codes are single-use (the marker is saved through `AccountSaves`: after a lost race the code
+  is checked again on the stored marker); secrets are encrypted with Data Protection. Authentication is JWT access
   tokens + rotating refresh tokens (see "Identity tables and authentication"): only ES256 with server-fixed
   `typ`/`iss`/`aud`/`kid`/lifetime is accepted, tokens live in `__Host-` `HttpOnly` `Secure` `SameSite` cookies (never
   readable by scripts), refresh token reuse revokes the family, the security stamp stays on the server. Do not weaken

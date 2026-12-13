@@ -5,15 +5,15 @@ using ODC.Platform.Shared.Email;
 namespace ODC.UnitTests.Platform.Shared;
 
 /// <summary>
-/// The e-mails about accounts: encoded names, the link to the activation, no code in the subject and the recipient's
-/// language.
+/// The e-mails about accounts: encoded names, the link to the activation, no code in the subject, the recipient's
+/// language, and no name sent to an address nobody proved (review R1-X01).
 /// </summary>
 public sealed class AccountEmailTests
 {
     [Fact]
     public void Names_in_account_e_mails_are_encoded_and_the_link_leads_to_the_activation_page()
     {
-        var user = new User("ivan@example.com", "<b>Петренко</b>", "<script>alert(1)</script>", null);
+        var user = new User("ivan@example.com", "<b>Петренко</b>", "<script>alert(1)</script>", null) { EmailConfirmed = true };
 
         var mail = AccountEmails.Invitation(user, "https://cabinet.example.com/");
 
@@ -52,5 +52,61 @@ public sealed class AccountEmailTests
         Assert.Equal("ODC account activation code", code.Subject);
         Assert.Equal(before, CultureInfo.CurrentUICulture);
         Assert.NotEqual(invitation.Html, AccountEmails.PasswordReset(user, "https://cabinet.example.com").Html);
+    }
+
+    [Fact]
+    public void An_address_nobody_proved_gets_e_mails_that_name_nobody()
+    {
+        // Review R1-X01: an address an administrator typed or the owner changed may be a stranger's; until the owner proves
+        // it, the account's e-mails carry no name — neither in the greeting nor in the recipient's header.
+        var user = new User("new.address@example.com", "Петренко", "Іванна", "Олегівна");
+        var site = "https://cabinet.example.com";
+        var mails = new[]
+        {
+            AccountEmails.Invitation(user, site),
+            AccountEmails.PasswordReset(user, site),
+            AccountEmails.ActivationCode(user, "123456", TimeSpan.FromMinutes(10), site),
+            AccountEmails.SecondFactorLockout(user, 5, DateTimeOffset.UtcNow.AddMinutes(15), site),
+            AccountEmails.EmailConfirmationCode(user, "654321", TimeSpan.FromMinutes(10), site),
+        };
+
+        Assert.All(mails, static mail =>
+        {
+            Assert.Equal("new.address@example.com", mail.To);
+            Assert.Equal(string.Empty, mail.ToName);
+            Assert.DoesNotContain("Петренко", mail.Html, StringComparison.Ordinal);
+            Assert.DoesNotContain("Іванна", mail.Html, StringComparison.Ordinal);
+            Assert.DoesNotContain("Петренко", mail.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("Іванна", mail.Text, StringComparison.Ordinal);
+        });
+        Assert.Contains("Вітаємо!", mails[0].Text, StringComparison.Ordinal);
+
+        // Proved: the owner is named again; the code for a changed address never names anyone.
+        user.EmailConfirmed = true;
+        Assert.Equal(user.FullName, AccountEmails.Invitation(user, site).ToName);
+        Assert.Contains("Вітаємо, Іванна!", AccountEmails.Invitation(user, site).Text, StringComparison.Ordinal);
+        Assert.Equal(user.FullName, AccountEmails.SecondFactorLockout(user, 5, DateTimeOffset.UtcNow.AddMinutes(15), site).ToName);
+        var code = AccountEmails.EmailConfirmationCode(user, "654321", TimeSpan.FromMinutes(10), site);
+        Assert.Equal(string.Empty, code.ToName);
+        Assert.DoesNotContain("654321", code.Subject, StringComparison.Ordinal);
+        Assert.Contains("654321", code.Text, StringComparison.Ordinal);
+        Assert.Contains("https://cabinet.example.com/profile", code.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_changed_address_is_unproven_and_a_changed_case_is_not()
+    {
+        // Review R1-X01: changing the address left it confirmed, so the account's e-mails named the person to whoever
+        // received them there.
+        var user = new User("owner@example.com", "Петренко", "Іван", null) { EmailConfirmed = true };
+
+        Assert.False(user.ChangeEmail("owner@example.com"));
+        Assert.True(user.EmailConfirmed);
+        Assert.False(user.ChangeEmail("OWNER@example.com".ToLowerInvariant()));
+        Assert.True(user.EmailConfirmed);
+
+        Assert.True(user.ChangeEmail("moved@example.com"));
+        Assert.False(user.EmailConfirmed);
+        Assert.Equal(("moved@example.com", "moved@example.com"), (user.Email, user.UserName));
     }
 }

@@ -109,10 +109,11 @@ internal sealed class UpdateUserHandler(
             if (wholeAccount)
             {
                 // The former address the owner proved is told, in the save of the change (review R4-Q03).
+                // A new address is unproven until the owner confirms it in the profile (review R1-X01).
                 var previous = entity.Email;
-                entity.Email = email;
-                entity.UserName = email;
-                directory.QueueEmailChangedNotice(entity, previous, entity.EmailConfirmed);
+                var previousConfirmed = entity.EmailConfirmed;
+                entity.ChangeEmail(email);
+                directory.QueueEmailChangedNotice(entity, previous, previousConfirmed);
 
                 // A code e-mailed to the former address opens nothing once it is no longer the account's (review R1-W01).
                 await activationRequests.CloseForChangedEmailAsync(entity, previous, cancellationToken);

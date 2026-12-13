@@ -380,6 +380,15 @@ msgstr "Address"
 msgid "Адреса посилання"
 msgstr "Link address"
 
+#. placeholder {0}: profile.email
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Адресу {0} ще не підтверджено. Доки її не підтверджено, листи кабінету на неї не містять Вашого імені, а листи про звернення на неї не надходять."
+msgstr "The address {0} is not confirmed yet. Until it is, the cabinet's e-mails to it do not contain your name, and e-mails about requests are not sent to it."
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Адресу підтверджено."
+msgstr "The address is confirmed."
+
 #: src/shared/i18n/display.ts
 msgctxt "document-kind"
 msgid "Акт"
@@ -665,6 +674,10 @@ msgstr "Enter the password."
 #: src/features/auth/pages/RecoveryPage.tsx
 msgid "Введіть резервний код."
 msgstr "Enter a recovery code."
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Введіть шість цифр із листа."
+msgstr "Enter the six digits from the e-mail."
 
 #: src/features/chats/components/PeoplePicker.tsx
 msgid "Введіть щонайменше два символи."
@@ -1760,6 +1773,7 @@ msgstr "User export started. The file will download as soon as it is ready."
 msgid "Електронна печатка"
 msgstr "Electronic seal"
 
+#: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/auth/pages/LoginPage.tsx
 #: src/features/tickets/pages/TicketPage.tsx
@@ -2665,6 +2679,10 @@ msgstr "ODC — Organizational Documents Cabinet"
 msgid "КОД · перевірено бібліотекою ІІТ у браузері"
 msgstr "ODC · verified by the IIT library in the browser"
 
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Код діє 10 хвилин."
+msgstr "The code is valid for 10 minutes."
+
 #: src/shared/signing/signatureRows.ts
 msgid "Код ЄДРПОУ"
 msgstr "EDRPOU code"
@@ -2691,6 +2709,7 @@ msgid "Код із застосунку-автентифікатора при к
 msgstr "A code from the authenticator app at every sign-in."
 
 #: src/features/auth/pages/ActivationPage.tsx
+#: src/features/profile/pages/ProfilePage.tsx
 msgid "Код із листа"
 msgstr "Code from the e-mail"
 
@@ -2706,6 +2725,15 @@ msgstr "The code has 12 letters and digits."
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Код містить 6 цифр."
 msgstr "The code has 6 digits."
+
+#. placeholder {0}: profile.email
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Код надіслано на {0}."
+msgstr "The code was sent to {0}."
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Код неправильний."
+msgstr "The code is wrong."
 
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Код підтвердження"
@@ -3130,6 +3158,11 @@ msgctxt "audit"
 msgid "Надіслано код активації"
 msgstr "Activation code sent"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Надіслано код підтвердження адреси"
+msgstr "Address confirmation code sent"
+
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Надіслано на підпис"
 msgstr "Sent for signing"
@@ -3153,10 +3186,12 @@ msgid "Надіслати звернення"
 msgstr "Send request"
 
 #: src/features/auth/pages/ActivationPage.tsx
+#: src/features/profile/pages/ProfilePage.tsx
 msgid "Надіслати код"
 msgstr "Send code"
 
 #: src/features/auth/pages/ActivationPage.tsx
+#: src/features/profile/pages/ProfilePage.tsx
 msgid "Надіслати код ще раз"
 msgstr "Send the code again"
 
@@ -3508,6 +3543,10 @@ msgstr "Couldn't find the key certificate. Choose the provider manually or add c
 msgid "Не вдалося надіслати звернення. Спробуйте ще раз."
 msgstr "Could not send the request. Try again."
 
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Не вдалося надіслати код. Спробуйте ще раз."
+msgstr "Could not send the code. Try again."
+
 #: src/features/tickets/components/TicketThread.tsx
 msgid "Не вдалося надіслати повідомлення."
 msgstr "Could not send the message."
@@ -3533,6 +3572,10 @@ msgstr "Couldn't check the certificate status (OCSP). Try again later."
 #: src/features/chats/components/ForwardDialog.tsx
 msgid "Не вдалося переслати повідомлення."
 msgstr "Could not forward the message."
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Не вдалося підтвердити адресу. Спробуйте ще раз."
+msgstr "Could not confirm the address. Try again."
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не вдалося підтвердити РНОКПП підписом."
@@ -3623,6 +3666,14 @@ msgstr "Not verified by the server: accepted without a cryptographic check"
 #: src/shared/signing/token.ts
 msgid "Не передано жодного файлу."
 msgstr "No file was passed."
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Не підтверджено"
+msgstr "Not confirmed"
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Не підтверджено власником"
+msgstr "Not confirmed by the owner"
 
 #: src/shared/i18n/display.ts
 msgid "Не подобається"
@@ -5058,6 +5109,11 @@ msgstr "No units found"
 msgid "Підрозділів: {0}"
 msgstr "Units: {0}"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Підтвердження адреси"
+msgstr "Address confirmed"
+
 #: src/features/auth/pages/TwoFactorPage.tsx
 msgid "Підтвердження входу"
 msgstr "Sign-in confirmation"
@@ -5077,6 +5133,7 @@ msgid "Підтверджено список довіри"
 msgstr "Trust list approved"
 
 #: src/features/auth/pages/ActivationPage.tsx
+#: src/features/profile/pages/ProfilePage.tsx
 #: src/shared/ui/ConfirmHost.tsx
 msgid "Підтвердити"
 msgstr "Confirm"
@@ -5084,6 +5141,10 @@ msgstr "Confirm"
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Підтвердити та увійти"
 msgstr "Verify and sign in"
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Підтвердьте адресу"
+msgstr "Confirm the address"
 
 #: src/features/tickets/components/TicketThread.tsx
 msgid "Підтримка"

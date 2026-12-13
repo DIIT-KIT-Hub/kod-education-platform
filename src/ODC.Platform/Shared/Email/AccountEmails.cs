@@ -7,15 +7,26 @@ namespace ODC.Platform.Shared.Email;
 
 /// <summary>
 /// E-mails about the account itself: the invitation of a new account, the notice of a password reset, the one-time
-/// activation code, the notice of a changed address and the notice of a lock after wrong codes. None of them carries a
-/// password; the owner chooses one on the activation page.
+/// activation code, the code that confirms a changed address, the notice of a changed address, the notice of a lock
+/// after wrong codes and the notice of a taxpayer number another account confirmed. None of them carries a password; the owner chooses one on the activation page.
 /// </summary>
+/// <remarks>
+/// An address nobody proved yet (<c>EmailConfirmed</c> false: a new account, an address changed in the profile or by an
+/// administrator) may be a mistyped one of a stranger, so an e-mail to it names nobody (review R1-X01): no name in the
+/// greeting or the recipient's header (<see cref="NameFor"/>). The activation and the confirmation in the profile prove
+/// it.
+/// </remarks>
 public static class AccountEmails
 {
     /// <summary>
     /// The path of the activation page in the client application.
     /// </summary>
     public const string ActivationPath = "/account/activate";
+
+    /// <summary>
+    /// The path of the profile page in the client application (where a new address is confirmed).
+    /// </summary>
+    public const string ProfilePath = "/profile";
 
     /// <summary>
     /// Builds the invitation to activate a new account.
@@ -26,10 +37,10 @@ public static class AccountEmails
     public static EmailMessage Invitation(User user, string siteUrl)
     {
         ArgumentNullException.ThrowIfNull(user);
-        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, user.FullName, new EmailContent(
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), new EmailContent(
             Texts.T("Ваш обліковий запис у КОД створено"),
             Texts.T("Запрошення"),
-            Texts.T("Вітаємо, {0}!", user.FirstName),
+            user.EmailConfirmed ? Texts.T("Вітаємо, {0}!", user.FirstName) : Texts.T("Вітаємо!"),
             Texts.T("Для Вас створено обліковий запис у Кабінеті організаційних документів. Активуйте його: підтвердьте пошту одноразовим кодом, придумайте пароль, підключіть автентифікатор і додайте фото."),
             [new(Texts.T("Логін"), user.Email!)],
             null,
@@ -47,7 +58,7 @@ public static class AccountEmails
     public static EmailMessage PasswordReset(User user, string siteUrl)
     {
         ArgumentNullException.ThrowIfNull(user);
-        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, user.FullName, new EmailContent(
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), new EmailContent(
             Texts.T("Пароль до КОД скинуто"),
             Texts.T("Безпека"),
             Texts.T("Задайте новий пароль"),
@@ -73,7 +84,7 @@ public static class AccountEmails
         var minutes = ((int)Math.Ceiling(lifetime.TotalMinutes)).ToString(CultureInfo.InvariantCulture);
 
         // The code stays out of the subject, which lock screens and mail previews show to anyone nearby.
-        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, user.FullName, new EmailContent(
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), new EmailContent(
             Texts.T("Код активації облікового запису КОД"),
             Texts.T("Код підтвердження"),
             Texts.T("Ваш код активації"),
@@ -87,7 +98,34 @@ public static class AccountEmails
     }
 
     /// <summary>
-    /// Builds the notice to the former address that the e-mail of the account was changed.
+    /// Builds the e-mail with the one-time code that confirms the account's new address (review R1-X01): it goes to an
+    /// address nobody proved yet, so it names nobody and says nothing of the account but that it asks for the code.
+    /// </summary>
+    /// <param name="user">The user (with the address to confirm).</param>
+    /// <param name="code">The code.</param>
+    /// <param name="lifetime">How long the code is valid.</param>
+    /// <param name="siteUrl">The public address of the cabinet.</param>
+    /// <returns>The e-mail in the user's language.</returns>
+    public static EmailMessage EmailConfirmationCode(User user, string code, TimeSpan lifetime, string siteUrl)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        var minutes = ((int)Math.Ceiling(lifetime.TotalMinutes)).ToString(CultureInfo.InvariantCulture);
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, string.Empty, new EmailContent(
+            Texts.T("Код підтвердження адреси в КОД"),
+            Texts.T("Код підтвердження"),
+            Texts.T("Підтвердьте нову адресу"),
+            Texts.T("Цю адресу вказано для облікового запису в Кабінеті організаційних документів. Введіть код у профілі, щоб підтвердити, що пошта належить Вам. Код діє {0} хв.", minutes),
+            [],
+            null,
+            Texts.T("Відкрити профіль"),
+            siteUrl.TrimEnd('/') + ProfilePath,
+            Texts.T("Нікому не повідомляйте цей код: працівники КОД ніколи його не запитують. Якщо Ви не користуєтеся КОД, просто проігноруйте лист."),
+            code)));
+    }
+
+    /// <summary>
+    /// Builds the notice to the former address that the e-mail of the account was changed. Send it only to an address
+    /// the owner proved (<c>EmailConfirmed</c> before the change): it names the person and the new address.
     /// </summary>
     /// <param name="user">The user (already with the new address).</param>
     /// <param name="previousEmail">The former address, which receives the notice.</param>
@@ -123,7 +161,7 @@ public static class AccountEmails
     public static EmailMessage SecondFactorLockout(User user, int failures, DateTimeOffset lockedUntil, string siteUrl)
     {
         ArgumentNullException.ThrowIfNull(user);
-        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, user.FullName, new EmailContent(
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), new EmailContent(
             Texts.T("Вхід до КОД тимчасово заблоковано"),
             Texts.T("Безпека"),
             Texts.T("Забагато неправильних кодів"),
@@ -137,6 +175,37 @@ public static class AccountEmails
             siteUrl.TrimEnd('/') + "/",
             Texts.T("Якщо це були не Ви, хтось може знати Ваш пароль: після розблокування змініть його в профілі або попросіть адміністратора скинути його."))));
     }
+
+    /// <summary>
+    /// Builds the notice to an account holding a taxpayer number that another account's owner has just confirmed with a
+    /// signature of their key (review R2-W02): this account can no longer sign under it. It names neither the other
+    /// account nor the number (the address may be one nobody proved), only what happened and whom to ask.
+    /// </summary>
+    /// <param name="user">The user whose account holds the number unconfirmed.</param>
+    /// <param name="siteUrl">The public address of the cabinet.</param>
+    /// <returns>The e-mail in the user's language.</returns>
+    public static EmailMessage TaxNumberConfirmedElsewhere(User user, string siteUrl)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), new EmailContent(
+            Texts.T("Ваш РНОКПП підтверджено в іншому обліковому записі КОД"),
+            Texts.T("Безпека"),
+            Texts.T("РНОКПП підтверджено в іншому обліковому записі"),
+            Texts.T("Власник ключа з РНОКПП, внесеним у Ваш обліковий запис, щойно підтвердив цей номер своїм підписом в іншому обліковому записі Кабінету організаційних документів. Підписувати під цим номером з Вашого облікового запису більше не можна."),
+            [new(Texts.T("Логін"), user.Email!)],
+            null,
+            Texts.T("Відкрити кабінет"),
+            siteUrl.TrimEnd('/') + "/",
+            Texts.T("Якщо цей РНОКПП Ваш і Ви нічого не підтверджували, негайно зверніться до адміністратора всіх організацій: хтось міг підписати Вашим ключем. Якщо номер у Вашій картці внесено помилково, попросіть адміністратора його виправити."))));
+    }
+
+    /// <summary>
+    /// The name an e-mail to the account's own address gives its recipient: the full name once the owner proved the
+    /// address, else none (review R1-X01).
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <returns>The name, or an empty text.</returns>
+    private static string NameFor(User user) => user.EmailConfirmed ? user.FullName : string.Empty;
 
     /// <summary>
     /// Builds the address of the activation page.

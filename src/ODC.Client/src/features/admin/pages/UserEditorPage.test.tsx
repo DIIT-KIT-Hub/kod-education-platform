@@ -441,9 +441,7 @@ describe("UserEditorPage — what the viewer may change", () => {
     });
 
     it("shows a paused activation and one blocked until a new invitation", async () => {
-        renderExisting(
-            makeUserDetails({ awaitsActivation: true, activationPausedUntil: "2026-12-08T12:00:00Z" }),
-        );
+        renderExisting(makeUserDetails({ awaitsActivation: true, activationPausedUntil: "2026-12-08T12:00:00Z" }));
 
         expect(await screen.findByText("Активацію призупинено до")).toBeInTheDocument();
         expect(screen.getByText(formatDateTime("2026-12-08T12:00:00Z"))).toBeInTheDocument();
@@ -455,6 +453,19 @@ describe("UserEditorPage — what the viewer may change", () => {
 
         expect(await screen.findByText("Лише довгі коди: забагато неправильних")).toBeInTheDocument();
         expect(screen.getByText("Вхід обмежено")).toBeInTheDocument();
+    });
+
+    it("says that the owner has not confirmed a changed address", async () => {
+        renderExisting(makeUserDetails({ emailConfirmed: false }));
+
+        expect(await screen.findByText("Не підтверджено власником")).toBeInTheDocument();
+    });
+
+    it("says nothing of the address of an account that waits for its activation", async () => {
+        renderExisting(makeUserDetails({ emailConfirmed: false, awaitsActivation: true }));
+
+        expect(await screen.findByText("Останній вхід")).toBeInTheDocument();
+        expect(screen.queryByText("Не підтверджено власником")).not.toBeInTheDocument();
     });
 
     it("marks the permissions that are in force now", async () => {

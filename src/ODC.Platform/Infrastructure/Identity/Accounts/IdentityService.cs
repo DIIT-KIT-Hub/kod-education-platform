@@ -8,12 +8,16 @@ using ODC.SharedKernel.Results;
 namespace ODC.Platform.Infrastructure.Identity.Accounts;
 
 /// <summary>
-/// <see cref="IIdentityService"/> backed by <see cref="UserManager{TUser}"/>.
+/// <see cref="IIdentityService"/> backed by <see cref="UserManager{TUser}"/>. Every change of the security settings is saved
+/// through <see cref="AccountSaves"/>: a save that loses a race to a parallel attempt of a second factor (which changes the
+/// account's concurrency stamp) is made again on the account as the database holds it (review R1-V04), so ending the
+/// sessions or unlocking an account never fails silently while someone guesses its codes.
 /// </summary>
 /// <param name="userManager">The user manager.</param>
 /// <param name="guards">The wrong passwords per address and device (an unlock forgets the address's).</param>
 /// <param name="lockout">Counts wrong current passwords and confirmation codes atomically, before they are checked.</param>
-internal sealed class IdentityService(UserManager<User> userManager, SignInGuardStore guards, AccountLockout lockout) : IIdentityService
+/// <param name="saves">Saves the account again after a lost race.</param>
+internal sealed class IdentityService(UserManager<User> userManager, SignInGuardStore guards, AccountLockout lockout, AccountSaves saves) : IIdentityService
 {
     /// <inheritdoc />
     public async Task<Result> CreateAsync(User user)
@@ -27,26 +31,25 @@ internal sealed class IdentityService(UserManager<User> userManager, SignInGuard
     public async Task<Result> RemovePasswordAsync(User user)
     {
         ArgumentNullException.ThrowIfNull(user);
+        var result = await saves.SaveAsync(
+            user,
+            () =>
+            {
+                // A new invitation: the wrong activation codes of earlier ones no longer count.
+                user.ResetActivationFailures();
 
-        // A new invitation: the wrong activation codes of earlier ones no longer count.
-        user.ResetActivationFailures();
+                // The administrator vouches for the owner (review R1-W02): a lock of the second factor a guesser of the
+                // old password left behind would keep the owner out after the activation, so it goes with the password,
+                // in the same save, like an administrator's unlock. Whoever guessed the old password knows no password of
+                // the account now.
+                user.LockoutEnd = null;
+                user.AccessFailedCount = 0;
 
-        // The administrator vouches for the owner (review R1-W02): a lock of the second factor a guesser of the old
-        // password left behind would keep the owner out after the activation, so it goes with the password, in the same
-        // save, like an administrator's unlock. Whoever guessed the old password knows no password of the account now.
-        user.LockoutEnd = null;
-        user.AccessFailedCount = 0;
-        IdentityResult result;
-        if (user.AwaitsActivation)
-        {
-            // Already waiting: only end the sign-ins.
-            result = await userManager.UpdateSecurityStampAsync(user);
-        }
-        else
-        {
-            // RemovePasswordAsync also changes the security stamp, so every refresh token family of the user stops working.
-            result = await userManager.RemovePasswordAsync(user);
-        }
+                // Already waiting: only end the sign-ins. RemovePasswordAsync also changes the security stamp, so every
+                // refresh token family of the user stops working.
+                return user.AwaitsActivation ? userManager.UpdateSecurityStampAsync(user) : userManager.RemovePasswordAsync(user);
+            },
+            CancellationToken.None);
 
         if (result.Succeeded)
         {
@@ -68,7 +71,7 @@ internal sealed class IdentityService(UserManager<User> userManager, SignInGuard
             return Error.Validation(Texts.T("Забагато невдалих спроб. Спробуйте пізніше."), "identity");
         }
 
-        var result = await userManager.ChangePasswordAsync(user, currentPassword, newPassword);
+        var result = await saves.SaveAsync(user, () => userManager.ChangePasswordAsync(user, currentPassword, newPassword), CancellationToken.None);
         if (!result.Errors.Any(static e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch)))
         {
             await lockout.ReleaseAsync(user, reservation, CancellationToken.None);
@@ -85,18 +88,36 @@ internal sealed class IdentityService(UserManager<User> userManager, SignInGuard
     /// <inheritdoc />
     public async Task<Result> ResetAuthenticatorAsync(User user)
     {
-        var disabled = await userManager.SetTwoFactorEnabledAsync(user, false);
+        var disabled = await saves.SaveAsync(user, () => userManager.SetTwoFactorEnabledAsync(user, false), CancellationToken.None);
         if (!disabled.Succeeded)
         {
             return ToResult(disabled);
         }
 
-        await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 0);
-        return ToResult(await userManager.ResetAuthenticatorKeyAsync(user));
+        // Identity answers null only when its save of the (no) codes failed.
+        var dropped = await saves.SaveAsync(
+            user,
+            async () => await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 0) is null ? AccountSaves.Conflict : IdentityResult.Success,
+            CancellationToken.None);
+        if (!dropped.Succeeded)
+        {
+            return ToResult(dropped);
+        }
+
+        return ToResult(await saves.SaveAsync(user, () => userManager.ResetAuthenticatorKeyAsync(user), CancellationToken.None));
     }
 
     /// <inheritdoc />
-    public Task InvalidateSessionsAsync(User user) => userManager.UpdateSecurityStampAsync(user);
+    public async Task InvalidateSessionsAsync(User user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        var result = await saves.SaveAsync(user, () => userManager.UpdateSecurityStampAsync(user), CancellationToken.None);
+        if (!result.Succeeded)
+        {
+            // Fail closed: the caller must not report sessions ended that were not (review R1-V04).
+            throw new InvalidOperationException($"The sessions of account {user.Id} could not be ended: {string.Join(" ", result.Errors.Select(static e => e.Code))}");
+        }
+    }
 
     /// <inheritdoc />
     public async Task<bool> VerifyAuthenticatorCodeAsync(User user, string code)
@@ -115,7 +136,7 @@ internal sealed class IdentityService(UserManager<User> userManager, SignInGuard
         if (await userManager.VerifyTwoFactorTokenAsync(user, userManager.Options.Tokens.AuthenticatorTokenProvider, normalized))
         {
             await lockout.ReleaseAsync(user, reservation, CancellationToken.None);
-            await userManager.ResetAccessFailedCountAsync(user);
+            await saves.SaveAsync(user, () => userManager.ResetAccessFailedCountAsync(user), CancellationToken.None);
             return true;
         }
 
@@ -126,7 +147,19 @@ internal sealed class IdentityService(UserManager<User> userManager, SignInGuard
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<string>> GenerateRecoveryCodesAsync(User user)
-        => [.. await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10) ?? []];
+    {
+        IReadOnlyList<string> codes = [];
+        await saves.SaveAsync(
+            user,
+            async () =>
+            {
+                // Identity answers null only when its save of the new codes failed.
+                codes = [.. await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10) ?? []];
+                return codes.Count > 0 ? IdentityResult.Success : AccountSaves.Conflict;
+            },
+            CancellationToken.None);
+        return codes;
+    }
 
     /// <inheritdoc />
     public Task<int> CountRecoveryCodesAsync(User user) => userManager.CountRecoveryCodesAsync(user);
@@ -135,8 +168,20 @@ internal sealed class IdentityService(UserManager<User> userManager, SignInGuard
     public async Task UnlockAsync(User user)
     {
         ArgumentNullException.ThrowIfNull(user);
-        await userManager.SetLockoutEndDateAsync(user, null);
-        await userManager.ResetAccessFailedCountAsync(user);
+        var result = await saves.SaveAsync(
+            user,
+            () =>
+            {
+                user.LockoutEnd = null;
+                user.AccessFailedCount = 0;
+                return userManager.UpdateAsync(user);
+            },
+            CancellationToken.None);
+        if (!result.Succeeded)
+        {
+            // Fail closed: the administrator must not be told the account is unlocked when it is not (review R1-V04).
+            throw new InvalidOperationException($"Account {user.Id} could not be unlocked: {string.Join(" ", result.Errors.Select(static e => e.Code))}");
+        }
 
         // The lock of unknown devices after guessing from everywhere, and the failures that led to it.
         await guards.ForgetAsync(SignInGuardStore.AddressKey(user.NormalizedEmail ?? userManager.NormalizeEmail(user.Email)), CancellationToken.None);

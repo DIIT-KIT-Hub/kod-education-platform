@@ -44,6 +44,17 @@ public static class AuditActions
     /// <summary>The owner proved the e-mail and chose the first password.</summary>
     public const string AccountActivated = "auth.account-activated";
 
+    /// <summary>
+    /// A code that confirms the account's changed address e-mailed to it (review R1-X01); the details name the address.
+    /// </summary>
+    public const string EmailConfirmationSent = "auth.email-confirmation-sent";
+
+    /// <summary>
+    /// The owner proved the account's changed address with the code e-mailed to it (review R1-X01); the details name the
+    /// address.
+    /// </summary>
+    public const string EmailConfirmed = "auth.email-confirmed";
+
     /// <summary>Session revoked.</summary>
     public const string SessionRevoked = "auth.session-revoked";
 

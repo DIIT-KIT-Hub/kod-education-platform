@@ -44,6 +44,7 @@ function makeProfile(overrides: Partial<Schemas["ProfileDto"]> = {}): Schemas["P
         taxNumber: null,
         taxNumberConfirmed: false,
         canEditTaxNumber: false,
+        emailConfirmed: true,
         ...overrides,
     };
 }
@@ -213,6 +214,88 @@ describe("ProfilePage", () => {
 
         expect(await screen.findByText("Сервер недоступний.")).toBeInTheDocument();
     });
+    describe("the confirmation of the address", () => {
+        it("is not offered for a proved address", async () => {
+            renderProfile();
+
+            expect(await screen.findByRole("heading", { name: "Контакти" })).toBeInTheDocument();
+            expect(screen.queryByRole("heading", { name: "Підтвердьте адресу" })).not.toBeInTheDocument();
+        });
+
+        it("sends a code to an unproven address and confirms it with the typed code", async () => {
+            const sent = mockApi("post", "/api/v1/profile/email/code", { token: "token-1", expiresAt: "2026-12-13T10:10:00Z" });
+            const confirmed = mockApi("post", "/api/v1/profile/email/confirmation", 204);
+            const page = renderProfile(makeProfile({ emailConfirmed: false }));
+
+            expect(await screen.findByRole("heading", { name: "Підтвердьте адресу" })).toBeInTheDocument();
+            expect(screen.getByText(/Адресу taras@example\.com ще не підтверджено/)).toBeInTheDocument();
+            expect(screen.queryByRole("textbox", { name: /Код із листа/ })).not.toBeInTheDocument();
+
+            await page.user.click(screen.getByRole("button", { name: "Надіслати код" }));
+            expect(await screen.findByText("Код надіслано на taras@example.com.")).toBeInTheDocument();
+            expect(sent[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
+
+            mockApi("get", "/api/v1/profile", makeProfile({ emailConfirmed: true }));
+            await page.user.type(screen.getByRole("textbox", { name: /Код із листа/ }), "123 456");
+            await page.user.click(screen.getByRole("button", { name: "Підтвердити" }));
+
+            expect(await screen.findByText("Адресу підтверджено.")).toBeInTheDocument();
+            expect(confirmed[0]?.body).toEqual({ token: "token-1", code: "123 456" });
+            await waitFor(() => expect(screen.queryByRole("heading", { name: "Підтвердьте адресу" })).not.toBeInTheDocument());
+        });
+
+        it("checks the code's form and shows a wrong code under the field", async () => {
+            mockApi("post", "/api/v1/profile/email/code", { token: "token-1", expiresAt: "2026-12-13T10:10:00Z" });
+            const confirmed = mockApi("post", "/api/v1/profile/email/confirmation", () =>
+                problem(400, "email_code_invalid", "Код неправильний. Перевірте лист і введіть код ще раз."),
+            );
+            const page = renderProfile(makeProfile({ emailConfirmed: false }));
+
+            await page.user.click(await screen.findByRole("button", { name: "Надіслати код" }));
+            const field = await screen.findByRole("textbox", { name: /Код із листа/ });
+            await page.user.type(field, "12");
+            await page.user.click(screen.getByRole("button", { name: "Підтвердити" }));
+            expect(await screen.findByText("Введіть шість цифр із листа.")).toBeInTheDocument();
+            expect(confirmed).toHaveLength(0);
+
+            await page.user.clear(field);
+            await page.user.type(field, "654321");
+            await page.user.click(screen.getByRole("button", { name: "Підтвердити" }));
+            expect(await screen.findByText("Код неправильний. Перевірте лист і введіть код ще раз.")).toBeInTheDocument();
+            expect(field).toHaveAttribute("aria-invalid", "true");
+        });
+
+        it("asks for a new code when the old one expired", async () => {
+            mockApi("post", "/api/v1/profile/email/code", { token: "token-1", expiresAt: "2026-12-13T10:10:00Z" });
+            mockApi("post", "/api/v1/profile/email/confirmation", () =>
+                problem(400, "email_confirmation_invalid", "Код застарів або надісланий на іншу адресу. Надішліть новий код."),
+            );
+            const page = renderProfile(makeProfile({ emailConfirmed: false }));
+
+            await page.user.click(await screen.findByRole("button", { name: "Надіслати код" }));
+            await page.user.type(await screen.findByRole("textbox", { name: /Код із листа/ }), "654321");
+            await page.user.click(screen.getByRole("button", { name: "Підтвердити" }));
+
+            expect(await screen.findByText("Код застарів або надісланий на іншу адресу. Надішліть новий код.")).toBeInTheDocument();
+            expect(screen.queryByRole("textbox", { name: /Код із листа/ })).not.toBeInTheDocument();
+            expect(screen.getByRole("button", { name: "Надіслати код" })).toBeInTheDocument();
+        });
+
+        it("reports a code that could not be sent", async () => {
+            mockApi("post", "/api/v1/profile/email/code", () =>
+                problem(503, "email_unavailable", "Надсилання листів не налаштовано, тому підтвердити адресу зараз неможливо."),
+            );
+            const page = renderProfile(makeProfile({ emailConfirmed: false }));
+
+            await page.user.click(await screen.findByRole("button", { name: "Надіслати код" }));
+
+            expect(
+                await screen.findByText("Надсилання листів не налаштовано, тому підтвердити адресу зараз неможливо."),
+            ).toBeInTheDocument();
+            expect(screen.queryByRole("textbox", { name: /Код із листа/ })).not.toBeInTheDocument();
+        });
+    });
+
     describe("РНОКПП", () => {
         it("shows an employee their number and who enters it, with no field to change it", async () => {
             renderProfile(makeProfile({ taxNumber: "1234567899", taxNumberConfirmed: true }));
