@@ -353,6 +353,7 @@ async function signedToTheEnd(pdf: Uint8Array, found: readonly FoundSignature[],
         // The validation data before the next time-stamp (all of it when there is none) is judged on this very reading.
         const before = await PdfFile.read(pdf, at, budget);
         const rest = await PdfUpdate.read(pdf, at, pdf.length, before, budget);
+        await before.openLastDefinitions(rest.objects.map((defined) => defined.number));
         const stamped = rest.revisions.find((r) => r.objects.some((o) => isSignatureDictionary(o.value)));
         if (stamped === undefined) {
             return isValidationData(new Change(before, rest, budget));
@@ -460,8 +461,9 @@ function isValidationData(change: Change): boolean {
  * Tells whether every new object of validation data belongs to the document security store (review R3-X01): reached
  * from the /DSS of a catalog the update writes (the store, its certificates, OCSP responses, CRLs and VRI entries),
  * through new objects only, or the update's own structure — a cross-reference stream of a revision, an object stream
- * holding its objects — or a new document information its trailers name (whose content {@link trailersKeep} judges).
- * Validation data adds nothing else: a new object the store does not name can only be reached from what the signed
+ * holding its objects — or a new document information its trailers name (whose content {@link trailersKeep} judges),
+ * or a copy of the document information nothing refers to that holds only its producer, creator and dates (which the
+ * IIT library writes beside the validation data: {@link isInformationCopy}). Validation data adds nothing else: a new object the store does not name can only be reached from what the signed
  * version shows, so it is refused. (A number the signed version freed after it had been in use is no new object at all:
  * a viewer that ignores the free entry still reads it, so defining it again is a change of it, judged by
  * {@link isAllowedRedefinition}.)
@@ -471,6 +473,7 @@ function isValidationData(change: Change): boolean {
 function servesTheStore(change: Change): boolean {
     // Every definition of each new number (one per revision at most), and the update's own structure.
     const definitions = new Map<number, PdfValue[]>();
+    const streams = new Set<number>();
     const own = new Set<number>();
     const pending: PdfValue[] = [];
     for (const defined of change.update.objects) {
@@ -481,6 +484,9 @@ function servesTheStore(change: Change): boolean {
             const values = definitions.get(defined.number) ?? [];
             values.push(defined.value);
             definitions.set(defined.number, values);
+            if (defined.isStream) {
+                streams.add(defined.number);
+            }
         }
 
         if (defined.container >= 0) {
@@ -488,8 +494,32 @@ function servesTheStore(change: Change): boolean {
         }
     }
 
+    // What the update itself refers to: its trailers and every object it defines.
+    const referencedByUpdate = new Set<number>();
     for (const revision of change.update.revisions) {
         own.add(revision.section?.streamNumber ?? -1).add(numberOf(entryOf(revision.section?.trailer, "Info")));
+        if (revision.section?.trailer !== undefined) {
+            collectReferences(revision.section.trailer, referencedByUpdate);
+        }
+    }
+
+    for (const defined of change.update.objects) {
+        change.budget.step();
+        collectReferences(defined.value, referencedByUpdate);
+    }
+
+    // A copy of the document information nothing refers to (the IIT library writes one beside the validation data):
+    // it draws nothing and nobody reads it.
+    for (const [number, values] of definitions) {
+        change.budget.step();
+        if (
+            !streams.has(number) &&
+            !referencedByUpdate.has(number) &&
+            !change.before.isReferenced(number) &&
+            values.every(isInformationCopy)
+        ) {
+            own.add(number);
+        }
     }
 
     // What the stores reach through new objects (the values of a number taken once).
@@ -763,6 +793,20 @@ function isAllowedInfo(was: PdfValue | undefined, defined: PdfObject, budget: Pd
         const value = now.entries.get(key);
         return changingInfoKeys.has(key) ? value === undefined || value.kind === "string" : same(value, before.get(key), budget);
     });
+}
+
+/**
+ * Tells whether a value is a copy of the document information that holds only what an update may change in it: the
+ * producer, the creator and the dates, each a string (the IIT library writes one, referred to by nothing, beside the
+ * validation data of a B-LT signature).
+ * @param value The value of the object (never a stream's: the caller leaves streams out).
+ * @returns Whether it is such a copy.
+ */
+function isInformationCopy(value: PdfValue): boolean {
+    return (
+        value.kind === "dictionary" &&
+        [...value.entries].every(([key, entry]) => changingInfoKeys.has(key) && entry.kind === "string")
+    );
 }
 
 /**

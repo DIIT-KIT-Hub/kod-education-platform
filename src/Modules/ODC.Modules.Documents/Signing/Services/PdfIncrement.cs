@@ -543,6 +543,17 @@ internal static class PdfIncrement
     }
 
     /// <summary>
+    /// Tells whether an object is a copy of the document information and nothing else: a dictionary, no stream, whose
+    /// every entry is a producer, creator or date given as a string (review R3-X01: such an object, when nothing refers
+    /// to it, is the one the IIT library writes beside its validation data).
+    /// </summary>
+    /// <param name="defined">The object.</param>
+    /// <returns>Whether it is.</returns>
+    private static bool IsInformationCopy(PdfObject defined)
+        => !defined.IsStream && defined.Value.IsDictionary
+            && defined.Value.Entries.All(entry => ChangingInfoKeys.Contains(entry.Key) && entry.Value is { Kind: PdfValueKind.String });
+
+    /// <summary>
     /// Checks an unsigned signature field of the signed version that is signed now: only its value is added, a new
     /// signature dictionary.
     /// </summary>
@@ -823,7 +834,12 @@ internal static class PdfIncrement
         /// answers, CRLs and <c>/VRI</c> entries) —, the new document information a trailer names (its entries are
         /// checked by <see cref="IsAllowedInfo"/>) and the update's own cross-reference and object streams. Validation
         /// data change nothing else, so no other object refers to these: no page, resource or annotation shows them, and
-        /// a new object anything else reaches — a form drawn through a changed dictionary — is refused.
+        /// a new object anything else reaches — a form drawn through a changed dictionary — is refused. One more kind is
+        /// allowed: a copy of the document information nothing refers to at all — no object of the update or of the
+        /// signed version (its freed definitions too) and no trailer —, a dictionary of nothing but producer, creator and
+        /// dates (<see cref="IsInformationCopy"/>): the IIT library writes one, <c>/CreationDate</c> and
+        /// <c>/Producer</c>, beside its validation data, and no reader reaches it. Anything else nothing refers to — a
+        /// form, a stream — stays refused.
         /// </summary>
         /// <returns>Their numbers.</returns>
         public HashSet<int> ValidationDataObjects()
@@ -832,6 +848,7 @@ internal static class PdfIncrement
             var definitions = new Dictionary<int, List<PdfObject>>();
             var pending = new Stack<int>();
             var references = new HashSet<int>();
+            var referencedByUpdate = new HashSet<int>();
             foreach (var revision in update.Revisions)
             {
                 if (revision.Section!.StreamNumber >= 0)
@@ -844,6 +861,7 @@ internal static class PdfIncrement
                     allowed.Add(info.ObjectNumber);
                 }
 
+                PdfFile.Collect(revision.Section.Trailer, referencedByUpdate);
                 foreach (var defined in revision.Objects)
                 {
                     budget.Step();
@@ -858,10 +876,20 @@ internal static class PdfIncrement
                     }
 
                     all.Add(defined);
+                    PdfFile.Collect(defined.Value, referencedByUpdate);
                     if (defined.Number == RootNumber && defined.Value["DSS"] is { } store)
                     {
                         PdfFile.Collect(store, references);
                     }
+                }
+            }
+
+            foreach (var (number, all) in definitions)
+            {
+                budget.Step();
+                if (IsNew(number) && !referencedByUpdate.Contains(number) && !before.IsReferenced(number) && all.TrueForAll(IsInformationCopy))
+                {
+                    allowed.Add(number);
                 }
             }
 

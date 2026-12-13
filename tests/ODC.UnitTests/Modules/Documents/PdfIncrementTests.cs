@@ -694,6 +694,12 @@ public sealed class PdfIncrementTests
         // it yet.
         Assert.Equal(PdfCheck.Changed, ValidationData([.. LongTerm, FormPay900(15)]));
 
+        // A copy of the document information nothing refers to, as the IIT library writes beside its store: accepted;
+        // with any other entry, as a stream, or referred to by the signed version, refused.
+        Assert.Equal(PdfCheck.Accepted, ValidationData([.. LongTerm, (15, "<< /CreationDate (D:20261213120000+02'00') /Producer (IIT) >>")]));
+        Assert.Equal(PdfCheck.Changed, ValidationData([.. LongTerm, (15, "<< /CreationDate (D:20261213120000+02'00') /Resources 4 0 R >>")]));
+        Assert.Equal(PdfCheck.Changed, ValidationData([.. LongTerm, (15, "<< /Producer (IIT) /Length 4 >> stream\nq Q\nendstream")]));
+
         // Reached through the store: its certificates, answers, lists and /VRI entries; a store written in the catalog.
         Assert.Equal(PdfCheck.Accepted, ValidationData(
         [

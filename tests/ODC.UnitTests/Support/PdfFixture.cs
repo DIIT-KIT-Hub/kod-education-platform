@@ -59,13 +59,16 @@ internal static partial class PdfFixture
     }
 
     /// <summary>
-    /// Gets the <c>/Size</c> of the newest section of a file (its trailer, or its cross-reference stream's dictionary).
+    /// Gets the <c>/Size</c> of the newest section of a file (its trailer, or its cross-reference stream's dictionary);
+    /// for a file whose <c>startxref</c> points nowhere (a broken file a test builds on purpose), its last <c>/Size</c>.
     /// </summary>
     /// <param name="pdf">The file.</param>
     /// <returns>The size.</returns>
     public static int SizeOf(string pdf)
     {
-        var at = pdf.IndexOf("/Size ", (int)StartXref(pdf), StringComparison.Ordinal) + "/Size ".Length;
+        var section = StartXref(pdf);
+        var found = section >= 0 && section < pdf.Length ? pdf.IndexOf("/Size ", (int)section, StringComparison.Ordinal) : -1;
+        var at = (found >= 0 ? found : pdf.LastIndexOf("/Size ", StringComparison.Ordinal)) + "/Size ".Length;
         var digits = pdf.AsSpan(at);
         return int.Parse(digits[..digits.IndexOfAnyExceptInRange('0', '9')], CultureInfo.InvariantCulture);
     }

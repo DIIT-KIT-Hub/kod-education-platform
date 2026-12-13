@@ -1025,7 +1025,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   bytes only the long-term data of a B-LT/B-LTA signer may follow (`PdfIncrement.CheckLongTerm`): validation data —
   `PdfIncrement.CheckValidationData`: new objects that are no page, annotation, field or signature and that the
   `/DSS` of a catalog the update writes reaches through new objects (certificates, OCSP answers, CRLs, `/VRI`), or the
-  new document information its trailer names, or the update's own cross-reference and object streams — nothing else,
+  new document information its trailer names, or the update's own cross-reference and object streams, or a copy of
+  the document information with only its producer, creator and dates that nothing refers to (the IIT library writes
+  one beside the `/DSS`) — nothing else,
   so no page, resource or annotation draws them (review R3-X01) —, the catalog again with only its `/DSS` changed,
   the document information; else 400 `signature_coverage` — and document time-stamps
   (ETSI EN 319 142-1 §5.5), each an update under the signature's rules (invisible field and widget, no actions, nothing
@@ -1215,7 +1217,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   their update changing nothing the signed version shows, the XMP metadata only its dates, tools and history:
   `pdfMetadata.ts`, the twin of `PdfMetadata`, in time proportional to the XML and within the deadline: R6-X01), as
   `PdfIncrement.CheckLongTerm` rules, every new object of validation data reached from a `/DSS` the update writes (or
-  the update's own cross-reference and object streams, a new document information: `servesTheStore`, review R3-X01);
+  the update's own cross-reference and object streams, a new document information, an unreferenced copy of the
+  information with only its producer, creator and dates, as IIT writes: `servesTheStore`, review R3-X01);
   every signature
   dictionary the reading finds must be one the library counts — `agreesWithLibrary`: its count of signatures, or of
   signatures and time-stamps —, so a dictionary nobody signed fails the check. A structure the reader cannot read

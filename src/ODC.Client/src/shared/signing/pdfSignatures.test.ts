@@ -1109,6 +1109,22 @@ describe("a number a newer section frees (R3-X01)", () => {
         expect(await verdict(pdf.update(store + pdf.catalog())), "a store and what it names").toBe("signed");
         expect(await verdict(pdf.validationData()), "and a store written after it").toBe("signed");
     });
+
+    it("takes a copy of the document information nothing names, as the IIT library writes beside the store", async () => {
+        const copy = (body: string): string => `40 0 obj\n${body}\nendobj\n`;
+        expect(
+            await verdict(new PdfBuilder().sign().validationData(copy("<< /CreationDate (D:20261213120000+02'00') /Producer (IIT) >>"))),
+            "the producer and the date",
+        ).toBe("signed");
+        expect(
+            await verdict(new PdfBuilder().sign().validationData(copy("<< /CreationDate (D:20261213120000+02'00') /Resources 3 0 R >>"))),
+            "anything else in it",
+        ).toBe("changed");
+        expect(
+            await verdict(new PdfBuilder().sign().validationData(copy("<< /Producer (IIT) /Length 4 >>\nstream\nq Q\nendstream"))),
+            "a stream",
+        ).toBe("changed");
+    });
 });
 
 describe("arrays of many items (R6-X03)", () => {
