@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using Microsoft.Extensions.DependencyInjection;
+using ODC.Modules.Documents.Signing.Services;
 
 namespace ODC.IntegrationTests.Modules.Documents;
 
@@ -265,6 +267,41 @@ public sealed class SigningProxyTests(OdcApplication app)
         {
             app.CaServers.Answer = CaServers.Answers.Ok;
         }
+    }
+
+    [Fact]
+    public async Task A_relay_whose_every_turn_stays_taken_answers_busy_before_anything_leaves()
+    {
+        // Review R3-X03: each exchange holds its body and the whole answer in memory (up to some 30 MB) and nothing
+        // bounded how many ran at once. The server's lane (Signing:ProxyConcurrentRequests) does: a request that gets no
+        // turn within its wait answers 503 relay_busy, and its body is never read nor sent on.
+        using var client = await app.Accounts.SignInAsync(Demo.Engineer);
+        var lane = app.Services.GetRequiredService<RelayLane>();
+        var taken = new List<IDisposable>();
+        try
+        {
+            while (lane.Free > 0)
+            {
+                taken.Add((await lane.EnterAsync(TestContext.Current.CancellationToken))!);
+            }
+
+            using (var busy = await client.SendAsync(HttpMethod.Post, Address($"http://{CaServers.Host}/relay-busy/ocsp", "application/ocsp-request"), Body("x"u8.ToArray())))
+            {
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, busy.StatusCode);
+                Assert.Contains("\"relay_busy\"", await busy.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+            }
+
+            Assert.Empty(app.CaServers.To("/relay-busy/ocsp"));
+        }
+        finally
+        {
+            taken.ForEach(static turn => turn.Dispose());
+        }
+
+        // Once a turn is free the relay works again.
+        using var response = await client.SendAsync(HttpMethod.Post, Address($"http://{CaServers.Host}/relay-free/ocsp", "application/ocsp-request"), Body("x"u8.ToArray()));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Single(app.CaServers.To("/relay-free/ocsp"));
     }
 
     [Fact]

@@ -26,6 +26,19 @@ public sealed class EmailAdministration(IServiceScopeFactory scopeFactory, TimeP
     internal const string Operator = "email";
 
     /// <summary>
+    /// Counts the dead e-mails (the readiness check turns degraded while there are any, review R4-W02): one read of the
+    /// index on <c>(failed_at, next_attempt_at)</c>.
+    /// </summary>
+    /// <param name="master">The master database.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>How many messages are dead.</returns>
+    public static Task<int> CountDeadAsync(MasterDbContext master, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(master);
+        return master.OutboxEmails.CountAsync(static e => e.FailedAt != null, cancellationToken);
+    }
+
+    /// <summary>
     /// Lists the dead e-mails, oldest first.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>

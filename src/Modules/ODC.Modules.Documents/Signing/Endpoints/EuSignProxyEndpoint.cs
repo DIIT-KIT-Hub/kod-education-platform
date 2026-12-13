@@ -5,6 +5,9 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
+using ODC.Platform.Endpoints;
+using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.Signing.Endpoints;
 
@@ -23,7 +26,10 @@ namespace ODC.Modules.Documents.Signing.Endpoints;
 /// connection, the headers and the body —, and the answer is read whole (at most <see cref="MaxResponseSize"/> bytes)
 /// before anything is written to the browser, so a provider that stalls, breaks off or answers too much is always a
 /// clean 502 / 504 (review R6-Q04: a body read without a deadline of its own held the request and a connection for as
-/// long as the provider trickled it, and a failure after the first block tried to answer a status already sent).
+/// long as the provider trickled it, and a failure after the first block tried to answer a status already sent). Since a
+/// request and its answer are held in memory (up to some 30 MB), at most <see cref="SigningOptions.ProxyConcurrentRequests"/>
+/// exchanges of the whole server are under way at once (<see cref="RelayLane"/>); a request that gets no turn within
+/// <see cref="RelayLane.Wait"/> answers 503 <c>relay_busy</c> before its body is read (review R3-X03).
 /// </remarks>
 internal static partial class EuSignProxyEndpoint
 {
@@ -147,6 +153,7 @@ internal static partial class EuSignProxyEndpoint
     /// <param name="options">The signing options.</param>
     /// <param name="trustList">The current trust list (servers of the listed providers are allowed).</param>
     /// <param name="antiforgery">Checks the antiforgery token.</param>
+    /// <param name="lane">The server's lane of the exchanges held in memory.</param>
     /// <param name="loggerFactory">Makes the logger of the relay's own category.</param>
     /// <returns>The relay result.</returns>
     private static async Task<IResult> HandleAsync(
@@ -155,6 +162,7 @@ internal static partial class EuSignProxyEndpoint
         IOptions<SigningOptions> options,
         TrustListStore trustList,
         IAntiforgery antiforgery,
+        RelayLane lane,
         ILoggerFactory loggerFactory)
     {
         var logger = loggerFactory.CreateLogger(LogCategory);
@@ -215,7 +223,19 @@ internal static partial class EuSignProxyEndpoint
             {
                 return TypedResults.StatusCode(StatusCodes.Status413PayloadTooLarge);
             }
+        }
 
+        // Review R3-X03: from here on the request's body and the provider's answer are held in memory, so the exchanges
+        // under way at once are bounded for the whole server; the turn is given back once the answer was written.
+        using var turn = await lane.EnterAsync(cancellationToken);
+        if (turn is null)
+        {
+            LogBusy(logger);
+            return new Error("relay_busy", Texts.T("Сервер зараз обробляє багато запитів підпису. Спробуйте ще раз за хвилину."), ErrorType.Unavailable).ToProblem();
+        }
+
+        if (request.Method == HttpMethod.Post)
+        {
             var body = new ArrayBufferWriter<byte>();
             switch (await DecodeBase64Async(context.Request.Body, body, MaxRequestLength, cancellationToken))
             {
@@ -423,6 +443,13 @@ internal static partial class EuSignProxyEndpoint
     /// <param name="host">The requested host.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "Signing proxy rejected the destination host {Host}")]
     private static partial void LogRejected(ILogger logger, string host);
+
+    /// <summary>
+    /// Logs a request refused because every turn of the relay's lane stayed taken (review R3-X03).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Signing proxy is busy: every turn stayed taken (Signing:ProxyConcurrentRequests); the request answers 503 relay_busy")]
+    private static partial void LogBusy(ILogger logger);
 
     /// <summary>
     /// Logs an upstream answer over the limit.

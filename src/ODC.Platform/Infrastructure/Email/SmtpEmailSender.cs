@@ -23,12 +23,15 @@ namespace ODC.Platform.Infrastructure.Email;
 /// message is tried again later like a temporary refusal instead of being dropped; the session goes on, so a server that
 /// refuses only some recipients for the cabinet's reason still takes the others. A temporary refusal tries the message
 /// again later (<see cref="OutboxEmail.Failed"/>: a growing pause, at most <see cref="OutboxEmail.MaxAttempts"/>
-/// attempts, then dead). A failure of the session itself — the connection or the sign-in failing, the connection
-/// breaking, a refusal of the cabinet's own side (its sign-in, sender address, the protocol) — counts an attempt only for
-/// the message it met (the first of the batch when the connection failed: a message that causes it cannot hold the queue
-/// for ever) and puts every untried message of the batch off to that message's next attempt without counting one, and no
-/// session is opened before then (review R4-W01: formerly every message of the batch lost an attempt, so an outage or a
-/// wrong password of a day killed the whole queue). The rows are claimed for a lease in one statement (<c>FOR UPDATE SKIP
+/// attempts, then dead). A refusal of <c>RCPT TO</c>, <c>DATA</c> or the message — the server accepted the sender — is
+/// always that message's, for good or for now, and holds no other (review R4-X01). A failure of the session itself —
+/// the connection, TLS, the greeting or the sign-in failing, <c>MAIL FROM</c> refused, the connection breaking — counts an
+/// attempt only for the message it met (the first of the batch when the connection failed: a message that causes it
+/// cannot hold the queue for ever) and puts every untried message of the batch off to that message's next attempt
+/// without counting one, and no session is opened before then (review R4-W01: formerly every message of the batch lost
+/// an attempt, so an outage or a wrong password of a day killed the whole queue) — unless the session already delivered
+/// a message: the server works for the cabinet then, so the message that met the failure counts its attempt, the session
+/// ends and the untried rest is due again at once, nothing paused (review R4-X01). The rows are claimed for a lease in one statement (<c>FOR UPDATE SKIP
 /// LOCKED</c>), so two instances never send one message at once: a batch stops trying further messages
 /// <see cref="LeaseMargin"/> before its lease runs out, the outcome of every message is saved as soon as the server
 /// answered it, and what a stop or the lease left untried is due again at once (review R4-Q03). The one window left —
@@ -83,8 +86,8 @@ internal sealed partial class SmtpEmailSender(
     private DateTimeOffset _cleared;
 
     /// <summary>
-    /// Until when no session is opened: a failure of the session (the connection, the sign-in, a refusal of the cabinet's
-    /// side) put the batch off to the next attempt of the message it met (review R4-W01).
+    /// Until when no session is opened: a failure of a session that delivered nothing (the connection, the sign-in,
+    /// <c>MAIL FROM</c> refused) put the batch off to the next attempt of the message it met (reviews R4-W01, R4-X01).
     /// </summary>
     private DateTimeOffset _pausedUntil;
 
@@ -267,7 +270,17 @@ internal sealed partial class SmtpEmailSender(
     /// <param name="refusal">The refusal (the reply and enhanced status codes).</param>
     /// <param name="command">What was refused (the recipient, the message).</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "The mail server refused an e-mail for good ({Refusal}, {Command}); it is kept as dead for the operator (email dead)")]
-    private static partial void LogRefusedFor(ILogger logger, string refusal, SmtpErrorCode command);
+    private static partial void LogRefusedFor(ILogger logger, string refusal, SmtpCommand command);
+
+    /// <summary>
+    /// Logs a refusal of a transaction whose sender the server accepted, for now: this e-mail is tried again later, the
+    /// others go on (review R4-X01).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="refusal">The refusal (the reply and enhanced status codes).</param>
+    /// <param name="command">What was refused.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The mail server refused an e-mail for now ({Refusal}, {Command}); it is tried again later")]
+    private static partial void LogRefusedForNow(ILogger logger, string refusal, SmtpCommand command);
 
     /// <summary>
     /// Logs one refusal a session gave several recipients alike (review R4-V03): the server refuses the cabinet, not them.
@@ -278,17 +291,30 @@ internal sealed partial class SmtpEmailSender(
     /// <param name="spread">The different recipients (or domains) refused alike.</param>
     /// <param name="count">The messages kept for a later attempt.</param>
     [LoggerMessage(Level = LogLevel.Error, Message = "The mail server refused {Spread} different recipients alike ({Refusal}, {Command}): it refuses the cabinet (a relay that refuses outside recipients, a policy against the sender), not them — check Email:* and the mail server; {Count} e-mail(s) are kept and tried again later")]
-    private static partial void LogRefusedAlike(ILogger logger, string refusal, SmtpErrorCode command, int spread, int count);
+    private static partial void LogRefusedAlike(ILogger logger, string refusal, SmtpCommand command, int spread, int count);
 
     /// <summary>
-    /// Logs a refusal caused by the cabinet's own side (sign-in, sender address, protocol): no message is dropped.
+    /// Logs a refusal caused by the cabinet's own side before the sender was accepted (sender address, a sign-in
+    /// demanded): no message is dropped.
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="refusal">The refusal (the reply and enhanced status codes).</param>
     /// <param name="command">What was refused.</param>
     /// <param name="count">The untried messages put off with the one refused.</param>
     [LoggerMessage(Level = LogLevel.Error, Message = "The mail server refuses the cabinet's e-mails ({Refusal}, {Command}): check Email:* (the account, the sender address, the security); the refused e-mail counts an attempt, {Count} untried e-mail(s) wait with it without counting one")]
-    private static partial void LogRefusedOurs(ILogger logger, string refusal, SmtpErrorCode command, int count);
+    private static partial void LogRefusedOurs(ILogger logger, string refusal, SmtpCommand command, int count);
+
+    /// <summary>
+    /// Logs a refusal of the cabinet's side in a session that already delivered e-mails (review R4-X01): nothing is
+    /// paused.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="refusal">The refusal (the reply and enhanced status codes).</param>
+    /// <param name="command">What was refused.</param>
+    /// <param name="sent">The e-mails the session delivered before.</param>
+    /// <param name="count">The untried messages given back.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The mail server refused the cabinet's e-mail ({Refusal}, {Command}) after it took {Sent} in the same session: the refused e-mail counts an attempt, {Count} untried e-mail(s) are due again at once")]
+    private static partial void LogRefusedAfterDelivery(ILogger logger, string refusal, SmtpCommand command, int sent, int count);
 
     /// <summary>
     /// Logs a failed round of sending.
@@ -393,13 +419,36 @@ internal sealed partial class SmtpEmailSender(
 
         // A failure of the session itself is no message's fault (review R4-W01): the message it met counts an attempt —
         // so one that causes it cannot hold the queue for ever, and the pause grows with its attempts —, every untried
-        // message of the batch waits for that attempt without counting one, and no session is opened before it.
-        async Task HoldAsync(OutboxEmail met, IEnumerable<OutboxEmail> untried, string error)
+        // message of the batch waits for that attempt without counting one, and no session is opened before it. A
+        // session that delivered a message showed that the server works for the cabinet (review R4-X01): nothing is
+        // paused then — the message counts its attempt, the session ends, and the untried rest is given back at once
+        // (SendDueAsync), so a server that keeps failing meets it again in a session that delivers nothing.
+        async Task HoldAsync(OutboxEmail met, IEnumerable<OutboxEmail> untried, string error, int delivered)
         {
             await settle([met], (r, now) => r.Failed(now, error));
+            if (delivered > 0)
+            {
+                return;
+            }
+
             var until = met.FailedAt is null ? met.NextAttemptAt : time.GetUtcNow() + OutboxEmail.FirstPause;
             await settle([.. untried], (r, _) => r.Postpone(until));
             _pausedUntil = until;
+        }
+
+        // A refusal of the cabinet's side before the sender was accepted (MAIL FROM, a sign-in demanded there).
+        async Task RefusedOursAsync(OutboxEmail met, IEnumerable<OutboxEmail> untried, string error, SmtpCommand command, int left, int delivered)
+        {
+            if (delivered > 0)
+            {
+                LogRefusedAfterDelivery(logger, error, command, delivered, left);
+            }
+            else
+            {
+                LogRefusedOurs(logger, error, command, left);
+            }
+
+            await HoldAsync(met, untried, error, delivered);
         }
 
         using var client = new SmtpClient();
@@ -420,7 +469,7 @@ internal sealed partial class SmtpEmailSender(
         catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
         {
             LogDeferred(logger, messages.Count, exception);
-            await HoldAsync(messages[0].Row, messages.Skip(1).Select(static m => m.Row), exception.GetType().Name);
+            await HoldAsync(messages[0].Row, messages.Skip(1).Select(static m => m.Row), exception.GetType().Name, 0);
             return;
         }
 
@@ -447,25 +496,43 @@ internal sealed partial class SmtpEmailSender(
             catch (SmtpCommandException exception)
             {
                 // Review R4-V03: only a refusal of this message or its recipient drops it — and only once the session
-                // showed that it refused nobody else alike; one of the cabinet's own side (its sign-in, sender, the
-                // protocol) would refuse every message, so the batch waits for a later attempt.
+                // showed that it refused nobody else alike. Review R4-X01: once the server accepted the sender, every
+                // refusal is this message's (for good or for now) and the others go on; only MAIL FROM refused is the
+                // cabinet's side, which would refuse every message, so the batch waits for a later attempt.
                 var error = SmtpRefusals.Describe(exception);
+                var command = SmtpRefusals.CommandOf(exception);
                 switch (SmtpRefusals.Classify(exception))
                 {
                     case SmtpRefusal.Permanent:
                         var (key, mailbox) = SmtpRefusals.SameRefusal(exception);
-                        refused.Add(new Refusal(row, key, mailbox ? DomainOf(message.To) : message.To, error, exception.ErrorCode));
+                        refused.Add(new Refusal(row, key, mailbox ? DomainOf(message.To) : message.To, error, command));
                         break;
 
                     case SmtpRefusal.Transient:
+                        LogRefusedForNow(logger, error, command);
                         await settle([row], (r, now) => r.Failed(now, error));
                         break;
 
                     default:
-                        LogRefusedOurs(logger, error, exception.ErrorCode, messages.Count - index - 1);
-                        await HoldAsync(row, untried, error);
+                        await RefusedOursAsync(row, untried, error, command, messages.Count - index - 1, sent);
                         stopped = true;
                         break;
+                }
+            }
+            catch (SmtpServiceNotAuthenticatedException exception)
+            {
+                // The server demands a sign-in (530): the cabinet's side at MAIL FROM; to a transaction whose sender it
+                // accepted, a refusal of that message for now (review R4-X01: no address causes it, nothing waits).
+                var error = SmtpRefusals.Describe(exception);
+                if (SmtpRefusals.Classify(exception) == SmtpRefusal.Ours)
+                {
+                    await RefusedOursAsync(row, untried, error, exception.Command, messages.Count - index - 1, sent);
+                    stopped = true;
+                }
+                else
+                {
+                    LogRefusedForNow(logger, error, exception.Command);
+                    await settle([row], (r, now) => r.Failed(now, error));
                 }
             }
             catch (Exception exception) when (exception is ParseException or FormatException)
@@ -476,9 +543,10 @@ internal sealed partial class SmtpEmailSender(
             }
             catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
             {
-                // The connection broke: this message counts an attempt, the rest waits for it.
+                // The connection broke: this message counts an attempt, the rest waits for it — or, after a delivery of
+                // this session, is due again at once (review R4-X01).
                 LogDeferred(logger, messages.Count - index, exception);
-                await HoldAsync(row, untried, exception.GetType().Name);
+                await HoldAsync(row, untried, exception.GetType().Name, sent);
                 stopped = true;
             }
 
@@ -537,5 +605,5 @@ internal sealed partial class SmtpEmailSender(
     /// <param name="Recipient">Who was refused: the address, or its domain for a refusal about a mailbox.</param>
     /// <param name="Error">The description kept with the message.</param>
     /// <param name="Command">What was refused.</param>
-    private sealed record Refusal(OutboxEmail Row, string Key, string Recipient, string Error, SmtpErrorCode Command);
+    private sealed record Refusal(OutboxEmail Row, string Key, string Recipient, string Error, SmtpCommand Command);
 }

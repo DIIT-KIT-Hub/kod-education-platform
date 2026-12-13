@@ -61,6 +61,9 @@ public sealed class DocumentsModule : IModule
                     $"eusign:{context.User.UserId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress)}",
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1) }));
         });
+
+        // ...and the server's lane, so the exchanges held in memory are bounded whoever sends them (review R3-X03).
+        services.AddSingleton<RelayLane>();
         services.AddSingleton(static _ => new PdfInspection(PdfLimits.Default));
         services.AddSingleton(static _ => new XadesInspection(XadesLimits.Default));
         services.AddSingleton<ISignatureVerifier, DocumentSignatureVerifier>();
