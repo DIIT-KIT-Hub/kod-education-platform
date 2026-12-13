@@ -230,6 +230,8 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "auth.activation-failed": msg({ message: "Неправильний код активації", context: "audit" }),
     "auth.activation-locked": msg({ message: "Активацію заблоковано після невдалих кодів", context: "audit" }),
     "auth.account-activated": msg({ message: "Активація облікового запису", context: "audit" }),
+    "auth.email-confirmation-sent": msg({ message: "Надіслано код підтвердження адреси", context: "audit" }),
+    "auth.email-confirmed": msg({ message: "Підтвердження адреси", context: "audit" }),
     "auth.session-revoked": msg({ message: "Завершення сесій", context: "audit" }),
     "users.created": msg({ message: "Створено користувача", context: "audit" }),
     "users.updated": msg({ message: "Змінено користувача", context: "audit" }),

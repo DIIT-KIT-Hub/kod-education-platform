@@ -1,12 +1,22 @@
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using ODC.Modules.Identity.Auth.Activation.Domain;
 using ODC.Modules.Identity.Auth.Activation.Services;
+using ODC.Modules.Identity.Profile.Commands.ConfirmEmail;
 using ODC.Modules.Identity.Profile.Commands.RegenerateRecoveryCodes;
+using ODC.Modules.Identity.Profile.Commands.SendEmailConfirmation;
 using ODC.Modules.Identity.Profile.Commands.SetProfilePhoto;
 using ODC.Modules.Identity.Profile.Commands.SignOutEverywhere;
 using ODC.Modules.Identity.Profile.Commands.UpdateProfile;
 using ODC.Modules.Identity.Profile.Commands.UpdateProfileTaxNumber;
 using ODC.Modules.Identity.Profile.Queries.GetProfile;
+using ODC.Modules.Identity.Profile.Services;
+using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
@@ -36,6 +46,16 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     /// The recorded audit events.
     /// </summary>
     private readonly RecordingAudit _audit = new();
+
+    /// <summary>
+    /// The Data Protection keys every container of a test shares (a token issued by one is read by the next).
+    /// </summary>
+    private readonly IDataProtectionProvider _protection = new EphemeralDataProtectionProvider();
+
+    /// <summary>
+    /// The clock of the confirmations and the lockout.
+    /// </summary>
+    private readonly FakeTimeProvider _clock = new(DateTimeOffset.UtcNow);
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ProfileTests"/> class.
@@ -110,6 +130,8 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
         // Review R4-Q03: the notice was sent after the change was committed, in a save of its own with the request's token,
         // so a process that died or a request that was cancelled in between changed the address without telling the
         // former one.
+        Reload(_world.Admin).EmailConfirmed = true;
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
         using var outbox = new RealEmailOutbox(_world.Master);
         var previous = _world.Admin.Email!;
 
@@ -118,6 +140,134 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.True(result.IsSuccess);
         Assert.Contains(outbox.Saves, static save => save.Changed.Contains(nameof(User.Email)) && save.Notices == 1);
         Assert.Equal(previous, Assert.Single(outbox.Stored()).To);
+    }
+
+    [Fact]
+    public async Task A_new_address_is_unproven_and_an_unproven_former_one_is_not_told()
+    {
+        // Review R1-X01: the profile left a changed address confirmed, and the notice named the person and the new address
+        // to a former address nobody had proved.
+        Reload(_world.Admin).EmailConfirmed = true;
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        using var outbox = new RealEmailOutbox(_world.Master);
+
+        Assert.True((await As(_world.Admin, outbox).SendAsync(new UpdateProfileCommand(new ProfileUpdateRequestDto(null, null, null, "first.move@example.com", null, _identity.ValidCode)))).IsSuccess);
+        Assert.False(Reload(_world.Admin).EmailConfirmed);
+        Assert.False((await As(_world.Admin).SendAsync(new GetProfileQuery())).Ok().EmailConfirmed);
+        Assert.Single(outbox.Stored());
+
+        // The unproven address moves again: nobody is told.
+        Assert.True((await As(_world.Admin, outbox).SendAsync(new UpdateProfileCommand(new ProfileUpdateRequestDto(null, null, null, "second.move@example.com", null, _identity.ValidCode)))).IsSuccess);
+        Assert.Single(outbox.Stored());
+
+        // A change of nothing but the case keeps a proved address proved.
+        Reload(_world.Admin).EmailConfirmed = true;
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Assert.True((await As(_world.Admin, outbox).SendAsync(new UpdateProfileCommand(new ProfileUpdateRequestDto(null, null, null, "Second.Move@example.com", null, _identity.ValidCode)))).IsSuccess);
+        Assert.True(Reload(_world.Admin).EmailConfirmed);
+    }
+
+    [Fact]
+    public async Task A_changed_address_is_confirmed_with_the_code_e_mailed_to_it()
+    {
+        // Review R1-X01: the owner proves a changed address with a code e-mailed to it, which names nobody.
+        var person = Unproven(_world.EmployeeA, "new.mailbox@example.com");
+        var me = AsConfirming(person);
+
+        var sent = (await me.SendAsync(new SendEmailConfirmationCommand())).Ok();
+        Assert.InRange(sent.ExpiresAt, _clock.GetUtcNow() + EmailConfirmations.Lifetime - TimeSpan.FromSeconds(1), _clock.GetUtcNow() + EmailConfirmations.Lifetime);
+        var mail = Assert.Single(_world.Emails.Sent);
+        Assert.Equal(("new.mailbox@example.com", string.Empty), (mail.To, mail.ToName));
+        Assert.DoesNotContain(person.LastName, mail.Text, StringComparison.Ordinal);
+        Assert.Contains(AuditActions.EmailConfirmationSent, _audit.Actions());
+        var code = CodeIn(mail.Text);
+
+        var wrong = await AsConfirming(person).SendAsync(new ConfirmEmailCommand(sent.Token, code == "000000" ? "111111" : "000000"));
+        Assert.Equal(ConfirmEmailHandler.CodeInvalidCode, wrong.Error?.Code);
+        Assert.False(Fresh(person).EmailConfirmed);
+        Assert.Equal(1, Fresh(person).AccessFailedCount);
+
+        var right = await AsConfirming(person).SendAsync(new ConfirmEmailCommand(sent.Token, $" {code[..3]}-{code[3..]} "));
+        Assert.True(right.IsSuccess, right.Error?.Message);
+        var confirmed = Fresh(person);
+        Assert.True(confirmed.EmailConfirmed);
+        Assert.Equal(1, confirmed.AccessFailedCount);
+        Assert.Contains(AuditActions.EmailConfirmed, _audit.Actions());
+        Assert.True((await AsConfirming(person).SendAsync(new GetProfileQuery())).Ok().EmailConfirmed);
+
+        // Proved: no further code, and the same code again changes nothing.
+        Assert.Equal(SendEmailConfirmationHandler.AlreadyConfirmedCode, (await AsConfirming(person).SendAsync(new SendEmailConfirmationCommand())).Error?.Code);
+        Assert.True((await AsConfirming(person).SendAsync(new ConfirmEmailCommand(sent.Token, code))).IsSuccess);
+        Assert.Single(_world.Emails.Sent);
+    }
+
+    [Fact]
+    public async Task A_code_confirms_only_its_account_the_address_it_went_to_and_for_ten_minutes()
+    {
+        var person = Unproven(_world.EmployeeA, "mine@example.com");
+        var other = Unproven(_world.EmployeeB, "theirs@example.com");
+        var sent = (await AsConfirming(person).SendAsync(new SendEmailConfirmationCommand())).Ok();
+        var code = CodeIn(Assert.Single(_world.Emails.Sent).Text);
+
+        // Another account, a changed token, garbage.
+        Assert.Equal(ConfirmEmailHandler.ConfirmationInvalidCode, (await AsConfirming(other).SendAsync(new ConfirmEmailCommand(sent.Token, code))).Error?.Code);
+        var tampered = sent.Token[..^3] + (sent.Token[^3] == 'A' ? 'B' : 'A') + sent.Token[^2..];
+        Assert.Equal(ConfirmEmailHandler.ConfirmationInvalidCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand(tampered, code))).Error?.Code);
+        Assert.Equal(ConfirmEmailHandler.ConfirmationInvalidCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand("not a token", code))).Error?.Code);
+
+        // The address changed since the code was sent: the code proves the former one, not this.
+        Fresh(person).ChangeEmail("moved.again@example.com");
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(ConfirmEmailHandler.ConfirmationInvalidCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand(sent.Token, code))).Error?.Code);
+
+        // A code for the address it holds now expires after ten minutes.
+        var again = (await AsConfirming(person).SendAsync(new SendEmailConfirmationCommand())).Ok();
+        var newest = CodeIn(_world.Emails.Sent[^1].Text);
+        _clock.Advance(EmailConfirmations.Lifetime);
+        Assert.Equal(ConfirmEmailHandler.ConfirmationInvalidCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand(again.Token, newest))).Error?.Code);
+
+        Assert.False(Fresh(person).EmailConfirmed);
+        Assert.False(Fresh(other).EmailConfirmed);
+        Assert.Equal(0, Fresh(person).AccessFailedCount);
+        Assert.DoesNotContain(AuditActions.EmailConfirmed, _audit.Actions());
+    }
+
+    [Fact]
+    public async Task Wrong_codes_are_counted_by_the_lockout_before_they_are_compared()
+    {
+        // Every code is reserved like a code of the authenticator (review R1-Q01; its parallel counting is tested with
+        // AccountLockout): five wrong ones lock the account, and then even the right code is not compared.
+        var person = Unproven(_world.EmployeeA, "guessed@example.com");
+        Fresh(person).LockoutEnabled = true;
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var sent = (await AsConfirming(person).SendAsync(new SendEmailConfirmationCommand())).Ok();
+        var code = CodeIn(Assert.Single(_world.Emails.Sent).Text);
+        var wrongCode = code == "000000" ? "111111" : "000000";
+
+        var wrong = new List<Result>();
+        for (var i = 0; i < 8; i++)
+        {
+            wrong.Add(await AsConfirming(person).SendAsync(new ConfirmEmailCommand(sent.Token, wrongCode)));
+        }
+
+        Assert.Equal(5, wrong.Count(static r => r.Error?.Code == ConfirmEmailHandler.CodeInvalidCode));
+        Assert.Equal(3, wrong.Count(static r => r.Error?.Code == ConfirmEmailHandler.TooManyAttemptsCode));
+        var locked = await AsConfirming(person).SendAsync(new ConfirmEmailCommand(sent.Token, code));
+        Assert.Equal(ConfirmEmailHandler.TooManyAttemptsCode, locked.Error?.Code);
+        Assert.Equal(ErrorType.TooManyRequests, locked.Failure());
+        Assert.False(Fresh(person).EmailConfirmed);
+    }
+
+    [Fact]
+    public void Codes_are_limited_per_person()
+    {
+        var options = new ODC.Platform.Security.RateLimitOptions();
+        Assert.Equal(5, options.EmailConfirmations);
+        var person = new Microsoft.AspNetCore.Http.DefaultHttpContext
+        {
+            User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([new System.Security.Claims.Claim("sub", _world.EmployeeA.Id.ToString())], "Jwt")),
+        };
+        Assert.Equal($"email-confirmations:{_world.EmployeeA.Id}", SendEmailConfirmationEndpoint.Partition(person, options.EmailConfirmations).PartitionKey);
     }
 
     [Fact]
@@ -315,6 +465,13 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     private static FileUpload Photo() => new(new MemoryStream([0x89, 0x50, 0x4E, 0x47, 1, 2, 3]), "me.png", "image/png", 7);
 
     /// <summary>
+    /// The code an e-mail carries: its six digits.
+    /// </summary>
+    /// <param name="text">The plain text of the e-mail.</param>
+    /// <returns>The code.</returns>
+    private static string CodeIn(string text) => Regex.Match(text, @"\b\d{6}\b").Value;
+
+    /// <summary>
     /// The services of a user with the scripted identity service, the recorded audit and the real e-mail outbox.
     /// </summary>
     /// <param name="user">The user.</param>
@@ -326,6 +483,55 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
         _audit.Register(services);
         outbox.Register(services);
     });
+
+    /// <summary>
+    /// The services of a user with what the confirmation of an address needs: the real lockout, the shared Data
+    /// Protection keys and clock, the recorded audit and e-mails.
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <returns>The services.</returns>
+    private TwoOrganizations.Services AsConfirming(User user) => _world.As(user, Confirming);
+
+    /// <summary>
+    /// Registers what the confirmation of an address needs.
+    /// </summary>
+    /// <param name="services">The services.</param>
+    private void Confirming(IServiceCollection services)
+    {
+        _audit.Register(services);
+        services.AddSingleton(_protection);
+        services.AddSingleton<TimeProvider>(_clock);
+        services.AddSingleton(Options.Create(new IdentityOptions()));
+        services.AddSingleton(Options.Create(new AccountLockoutOptions()));
+        services.AddScoped<AccountLockout>();
+    }
+
+    /// <summary>
+    /// Moves a person to an address nobody proved yet and saves it.
+    /// </summary>
+    /// <param name="user">The person.</param>
+    /// <param name="email">The new address.</param>
+    /// <returns>The account, tracked.</returns>
+    private User Unproven(User user, string email)
+    {
+        var account = Reload(user);
+        account.ChangeEmail(email);
+        account.NormalizedEmail = email.ToUpperInvariant();
+        _world.Master.SaveChanges();
+        return account;
+    }
+
+    /// <summary>
+    /// Reads a user as the database holds it now (statements that bypass the change tracker included).
+    /// </summary>
+    /// <param name="user">The user.</param>
+    /// <returns>The current state, tracked.</returns>
+    private User Fresh(User user)
+    {
+        var account = Reload(user);
+        _world.Master.Entry(account).Reload();
+        return account;
+    }
 
     /// <summary>
     /// The services of a user with the scripted identity service and the recorded audit.

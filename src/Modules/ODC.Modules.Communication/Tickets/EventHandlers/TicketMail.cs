@@ -15,7 +15,8 @@ using ODC.SharedKernel.Localization;
 namespace ODC.Modules.Communication.Tickets.EventHandlers;
 
 /// <summary>
-/// E-mails about requests: everyone who handles requests learns about a new one by e-mail, in their own language (a
+/// E-mails about requests: everyone who handles requests learns about a new one by e-mail at an address they proved
+/// (review R1-X01), in their own language (a
 /// reaction to <see cref="TicketSubmitted"/>, so submitting a request never waits for it). Requests live in the master
 /// database, so the reaction needs no organization: the author's position is read in their home organization.
 /// </summary>
@@ -49,9 +50,11 @@ internal sealed class TicketMail(MasterDbContext db, IAcrossOrganizations across
             return; // Nothing to tell about: a request that is gone.
         }
 
+        // Only addresses their owners proved (review R1-X01): the e-mail quotes the request and names its author, and an
+        // address changed since (by an administrator, in the profile) may be a mistyped one of a stranger.
         var handlers = await across.FindHoldersAsync(Permissions.Tickets.Manage, cancellationToken);
         var recipients = await db.Users
-            .Where(u => handlers.Contains(u.Id) && u.Id != ticket.AuthorId && u.Email != null)
+            .Where(u => handlers.Contains(u.Id) && u.Id != ticket.AuthorId && u.Email != null && u.EmailConfirmed)
             .Select(static u => new { Email = u.Email!, Name = u.LastName + " " + u.FirstName, u.Language })
             .ToListAsync(cancellationToken);
         if (recipients.Count == 0)

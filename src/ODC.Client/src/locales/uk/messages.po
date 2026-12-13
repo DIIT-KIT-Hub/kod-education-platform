@@ -380,6 +380,15 @@ msgstr "Адреса"
 msgid "Адреса посилання"
 msgstr "Адреса посилання"
 
+#. placeholder {0}: profile.email
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Адресу {0} ще не підтверджено. Доки її не підтверджено, листи кабінету на неї не містять Вашого імені, а листи про звернення на неї не надходять."
+msgstr "Адресу {0} ще не підтверджено. Доки її не підтверджено, листи кабінету на неї не містять Вашого імені, а листи про звернення на неї не надходять."
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Адресу підтверджено."
+msgstr "Адресу підтверджено."
+
 #: src/shared/i18n/display.ts
 msgctxt "document-kind"
 msgid "Акт"
@@ -665,6 +674,10 @@ msgstr "Введіть пароль."
 #: src/features/auth/pages/RecoveryPage.tsx
 msgid "Введіть резервний код."
 msgstr "Введіть резервний код."
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Введіть шість цифр із листа."
+msgstr "Введіть шість цифр із листа."
 
 #: src/features/chats/components/PeoplePicker.tsx
 msgid "Введіть щонайменше два символи."
@@ -1760,6 +1773,7 @@ msgstr "Експорт користувачів розпочато. Файл з�
 msgid "Електронна печатка"
 msgstr "Електронна печатка"
 
+#: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/auth/pages/ActivationPage.tsx
 #: src/features/auth/pages/LoginPage.tsx
 #: src/features/tickets/pages/TicketPage.tsx
@@ -2665,6 +2679,10 @@ msgstr "КОД — кабінет організаційних документ�
 msgid "КОД · перевірено бібліотекою ІІТ у браузері"
 msgstr "КОД · перевірено бібліотекою ІІТ у браузері"
 
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Код діє 10 хвилин."
+msgstr "Код діє 10 хвилин."
+
 #: src/shared/signing/signatureRows.ts
 msgid "Код ЄДРПОУ"
 msgstr "Код ЄДРПОУ"
@@ -2691,6 +2709,7 @@ msgid "Код із застосунку-автентифікатора при к
 msgstr "Код із застосунку-автентифікатора при кожному вході."
 
 #: src/features/auth/pages/ActivationPage.tsx
+#: src/features/profile/pages/ProfilePage.tsx
 msgid "Код із листа"
 msgstr "Код із листа"
 
@@ -2706,6 +2725,15 @@ msgstr "Код містить 12 літер і цифр."
 #: src/features/auth/pages/ActivationPage.tsx
 msgid "Код містить 6 цифр."
 msgstr "Код містить 6 цифр."
+
+#. placeholder {0}: profile.email
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Код надіслано на {0}."
+msgstr "Код надіслано на {0}."
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Код неправильний."
+msgstr "Код неправильний."
 
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Код підтвердження"
@@ -3130,6 +3158,11 @@ msgctxt "audit"
 msgid "Надіслано код активації"
 msgstr "Надіслано код активації"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Надіслано код підтвердження адреси"
+msgstr "Надіслано код підтвердження адреси"
+
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Надіслано на підпис"
 msgstr "Надіслано на підпис"
@@ -3153,10 +3186,12 @@ msgid "Надіслати звернення"
 msgstr "Надіслати звернення"
 
 #: src/features/auth/pages/ActivationPage.tsx
+#: src/features/profile/pages/ProfilePage.tsx
 msgid "Надіслати код"
 msgstr "Надіслати код"
 
 #: src/features/auth/pages/ActivationPage.tsx
+#: src/features/profile/pages/ProfilePage.tsx
 msgid "Надіслати код ще раз"
 msgstr "Надіслати код ще раз"
 
@@ -3508,6 +3543,10 @@ msgstr "Не вдалося знайти сертифікат ключа. Обе
 msgid "Не вдалося надіслати звернення. Спробуйте ще раз."
 msgstr "Не вдалося надіслати звернення. Спробуйте ще раз."
 
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Не вдалося надіслати код. Спробуйте ще раз."
+msgstr "Не вдалося надіслати код. Спробуйте ще раз."
+
 #: src/features/tickets/components/TicketThread.tsx
 msgid "Не вдалося надіслати повідомлення."
 msgstr "Не вдалося надіслати повідомлення."
@@ -3533,6 +3572,10 @@ msgstr "Не вдалося перевірити статус сертифіка
 #: src/features/chats/components/ForwardDialog.tsx
 msgid "Не вдалося переслати повідомлення."
 msgstr "Не вдалося переслати повідомлення."
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Не вдалося підтвердити адресу. Спробуйте ще раз."
+msgstr "Не вдалося підтвердити адресу. Спробуйте ще раз."
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не вдалося підтвердити РНОКПП підписом."
@@ -3623,6 +3666,14 @@ msgstr "Не перевірено сервером: прийнято без кр
 #: src/shared/signing/token.ts
 msgid "Не передано жодного файлу."
 msgstr "Не передано жодного файлу."
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Не підтверджено"
+msgstr "Не підтверджено"
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Не підтверджено власником"
+msgstr "Не підтверджено власником"
 
 #: src/shared/i18n/display.ts
 msgid "Не подобається"
@@ -5058,6 +5109,11 @@ msgstr "Підрозділів не знайдено"
 msgid "Підрозділів: {0}"
 msgstr "Підрозділів: {0}"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Підтвердження адреси"
+msgstr "Підтвердження адреси"
+
 #: src/features/auth/pages/TwoFactorPage.tsx
 msgid "Підтвердження входу"
 msgstr "Підтвердження входу"
@@ -5077,6 +5133,7 @@ msgid "Підтверджено список довіри"
 msgstr "Підтверджено список довіри"
 
 #: src/features/auth/pages/ActivationPage.tsx
+#: src/features/profile/pages/ProfilePage.tsx
 #: src/shared/ui/ConfirmHost.tsx
 msgid "Підтвердити"
 msgstr "Підтвердити"
@@ -5084,6 +5141,10 @@ msgstr "Підтвердити"
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Підтвердити та увійти"
 msgstr "Підтвердити та увійти"
+
+#: src/features/profile/pages/ProfilePage.tsx
+msgid "Підтвердьте адресу"
+msgstr "Підтвердьте адресу"
 
 #: src/features/tickets/components/TicketThread.tsx
 msgid "Підтримка"

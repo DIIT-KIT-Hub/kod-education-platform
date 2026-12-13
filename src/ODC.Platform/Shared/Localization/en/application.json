@@ -171,5 +171,16 @@
   "Після правильного пароля кілька разів поспіль введено неправильний код автентифікатора (або неправильний поточний пароль), тому вхід тимчасово заблоковано. Кожне наступне блокування триває вдвічі довше.": "After the right password, a wrong authenticator code (or a wrong current password) was entered several times in a row, so sign-in is temporarily locked. Every next lockout lasts twice as long.",
   "Неправильних спроб поспіль": "Wrong attempts in a row",
   "Заблоковано до": "Locked until",
-  "Якщо це були не Ви, хтось може знати Ваш пароль: після розблокування змініть його в профілі або попросіть адміністратора скинути його.": "If this was not you, someone may know your password: once the lock ends, change it in your profile or ask an administrator to reset it."
+  "Якщо це були не Ви, хтось може знати Ваш пароль: після розблокування змініть його в профілі або попросіть адміністратора скинути його.": "If this was not you, someone may know your password: once the lock ends, change it in your profile or ask an administrator to reset it.",
+  "Вітаємо!": "Welcome!",
+  "Код підтвердження адреси в КОД": "ODC address confirmation code",
+  "Підтвердьте нову адресу": "Confirm the new address",
+  "Цю адресу вказано для облікового запису в Кабінеті організаційних документів. Введіть код у профілі, щоб підтвердити, що пошта належить Вам. Код діє {0} хв.": "This address was given for an account in the Organizational Documents Cabinet. Enter the code in your profile to confirm that the mailbox is yours. The code is valid for {0} min.",
+  "Відкрити профіль": "Open the profile",
+  "Нікому не повідомляйте цей код: працівники КОД ніколи його не запитують. Якщо Ви не користуєтеся КОД, просто проігноруйте лист.": "Do not share this code with anyone: ODC staff never ask for it. If you do not use ODC, simply ignore this e-mail.",
+  "Адресу електронної пошти вже підтверджено.": "The e-mail address is already confirmed.",
+  "Надсилання листів не налаштовано, тому підтвердити адресу зараз неможливо. Зверніться до адміністратора.": "Sending e-mail is not configured, so the address cannot be confirmed now. Contact the administrator.",
+  "Забагато неправильних кодів. Спробуйте пізніше.": "Too many wrong codes. Try again later.",
+  "Код неправильний. Перевірте лист і введіть код ще раз.": "The code is wrong. Check the e-mail and enter the code again.",
+  "Код застарів або надісланий на іншу адресу. Надішліть новий код.": "The code has expired or was sent to another address. Send a new code."
 }

@@ -200,6 +200,27 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     }
 
     /// <summary>
+    /// Moves the account to another e-mail address, which is also the sign-in name. An address that really changes (not
+    /// only its case) is unproven until the owner confirms it (review R1-X01: <c>EmailConfirmed</c> false; the
+    /// confirmation in the profile or the activation proves it), so the account's e-mails to it name nobody.
+    /// </summary>
+    /// <param name="email">The new address (already normalized: lower case, trimmed).</param>
+    /// <returns><see langword="true"/> when the address really changed.</returns>
+    public bool ChangeEmail(string email)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+        var changed = !string.Equals(email, Email, StringComparison.OrdinalIgnoreCase);
+        Email = email;
+        UserName = email;
+        if (changed)
+        {
+            EmailConfirmed = false;
+        }
+
+        return changed;
+    }
+
+    /// <summary>
     /// Activates or blocks the account.
     /// </summary>
     /// <param name="isActive">The new state.</param>

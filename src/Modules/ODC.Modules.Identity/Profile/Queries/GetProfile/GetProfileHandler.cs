@@ -51,6 +51,7 @@ internal sealed class GetProfileHandler(ProfileAccount account, IIdentityService
             await account.CanEditPersonalDataAsync(positions, cancellationToken),
             user.TaxNumber,
             user.TaxNumber is not null && user.TaxNumberConfirmedAt is not null,
-            account.CanEditTaxNumber);
+            account.CanEditTaxNumber,
+            user.EmailConfirmed);
     }
 }

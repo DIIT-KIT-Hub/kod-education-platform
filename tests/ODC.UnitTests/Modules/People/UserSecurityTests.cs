@@ -9,6 +9,7 @@ using ODC.Modules.People.Users.Commands.SendUserInvitation;
 using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Queries.ExportUsers;
+using ODC.Modules.People.Users.Queries.GetUser;
 using ODC.Modules.People.Users.Queries.GetUserImportTemplate;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -347,6 +348,11 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
         Assert.True(result.IsSuccess);
         Assert.Contains(outbox.Saves, static save => save.Changed.Contains(nameof(User.Email)) && save.Notices == 1);
         Assert.Equal("confirmed@example.com", Assert.Single(outbox.Stored()).To);
+
+        // Review R1-X01: the new address is unproven until its owner confirms it, on the card too.
+        _world.Master.Entry(person).Reload();
+        Assert.False(person.EmailConfirmed);
+        Assert.False((await As(_world.Admin, outbox).SendAsync(new GetUserQuery(person.Id))).Ok().EmailConfirmed);
     }
 
     [Fact]

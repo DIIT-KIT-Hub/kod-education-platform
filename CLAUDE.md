@@ -647,13 +647,28 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - Enrolling an authenticator: the key is a draft in the pending 2FA cookie (`AppClaimTypes.AuthenticatorDraft`,
   encrypted) and is saved to the account only with the first right code, so a stolen password cannot replace the key.
 - Changing one's own e-mail (the sign-in name) needs the current authenticator code (`AuthenticatorCode`, error
-  `step_up_required`) and tells the previous address (`AccountEmails.EmailChanged`), queued with `IEmailOutbox.Enqueue`
+  `step_up_required`) and tells the previous address — only one the owner proved (`EmailConfirmed` before the change),
+  like an administrator's change — (`AccountEmails.EmailChanged`), queued with `IEmailOutbox.Enqueue`
   so the save that changes the address writes the notice (review R4-Q03; a refused change discards it:
   `IEmailOutbox.Discard`). An administrator's change of a confirmed address tells the previous address the same way
   (`UserDirectory.QueueEmailChangedNotice`), and so does the notice of a password reset (`QueuePasswordResetNotice`,
   written with the removed password) — a blocked account's too (review R1-W03: blocking, changing the address,
   unblocking and resetting the password left the owner unaware). Either change of the address closes the activation
   requests of the former one in the same save (`IActivationRequests.CloseForChangedEmailAsync`; below).
+- **A changed address is unproven until its owner proves it** (review R1-X01): either change (`User.ChangeEmail`; a
+  change of nothing but the case keeps it) clears `EmailConfirmed`, which only the activation and the profile's
+  confirmation set. Until then the account's e-mails to it name nobody (`AccountEmails`: no name in the greeting or the
+  recipient's header — an invitation to a new account too), request e-mails skip it (`TicketMail`) and a later change
+  tells it nothing. Sign-in does not depend on it (`RequireConfirmedAccount = false`). The profile offers the proof
+  (`ProfileDto.EmailConfirmed`; the user card shows `UserDetailsDto.EmailConfirmed`): `POST /api/v1/profile/email/code`
+  e-mails a six-digit code that names nobody (rate limit `email-confirmations`, `RateLimits:EmailConfirmations`, 5 an
+  hour per person; 409 `email_already_confirmed`, 503 `email_unavailable`) and answers an opaque Data Protection token
+  (`EmailConfirmations`, purpose `ODC.Identity.EmailConfirmation.v1`: the account, the address, the code, the moment;
+  ten minutes, nothing stored); `POST /api/v1/profile/email/confirmation` takes the token and the typed code, reserves
+  the check with `AccountLockout` before comparing it (like an authenticator code: 429 `too_many_attempts` while locked,
+  400 `email_code_invalid`), and marks the address confirmed by one statement that holds only while the account still
+  has it, with a new concurrency stamp (else 400 `email_confirmation_invalid`, like a token expired or of another
+  account). Audit: `auth.email-confirmation-sent`, `auth.email-confirmed`.
 
 Central Package Management (`Directory.Packages.props`). Keep every dependency on its newest version — NuGet
 packages, the dotnet tools (`dotnet-tools.json`), pnpm (`packageManager`) and the client packages — once the release

@@ -53,6 +53,7 @@ export function ProfilePage() {
                         <Modules profile={profile.data} />
                     </div>
                     <div className={layout.stackLg}>
+                        {!profile.data.emailConfirmed && <EmailConfirmation key={profile.data.email} profile={profile.data} />}
                         <Contacts profile={profile.data} />
                         <TaxNumber profile={profile.data} />
                         <Language />
@@ -267,6 +268,107 @@ function TaxNumber({ profile }: ProfileCardProps) {
                     ? t`Номер пов'язано з Вашим обліковим записом підписом Вашим ключем.`
                     : t`Під час першого підпису вікно підписання підтвердить його саме: Ваш ключ підпише короткий запит кабінету.`}
             </p>
+        </Card>
+    );
+}
+
+/**
+ * «Підтвердьте адресу»: shown while nobody proved the account's address (a new one, changed in the profile or by an
+ * administrator; review R1-X01). Until then the cabinet's e-mails to it name nobody. The server e-mails a six-digit code
+ * to the address and answers a token, which goes back with the code the owner typed; wrong codes count toward the
+ * account's lockout like codes of the authenticator.
+ * @param props The profile.
+ * @returns The card.
+ */
+function EmailConfirmation({ profile }: ProfileCardProps) {
+    const { t } = useLingui();
+    const queryClient = useQueryClient();
+    const [token, setToken] = useState<string | null>(null);
+    const [sending, setSending] = useState(false);
+    const schema = z.object({
+        code: z
+            .string()
+            .trim()
+            .regex(/^\d{3}[\s-]?\d{3}$/, t`Введіть шість цифр із листа.`),
+    });
+    const { register, handleSubmit, formState, reset, setError } = useForm({
+        resolver: zodResolver(schema),
+        defaultValues: { code: "" },
+    });
+
+    /**
+     * Asks the server to e-mail a new code.
+     */
+    async function send(): Promise<void> {
+        setSending(true);
+        try {
+            const sent = await profileApi.sendEmailCode();
+            setToken(sent.token);
+            reset({ code: "" });
+            toast(t`Код надіслано на ${profile.email}.`);
+        } catch (failure) {
+            if (failure instanceof ApiError && failure.code === "email_already_confirmed") {
+                await queryClient.invalidateQueries({ queryKey: profileKeys.all });
+                return;
+            }
+
+            toast(describeError(failure, t`Не вдалося надіслати код. Спробуйте ще раз.`), { tone: "error" });
+        } finally {
+            setSending(false);
+        }
+    }
+
+    /**
+     * Confirms the address with the typed code.
+     * @param values The form values.
+     */
+    async function confirm(values: z.infer<typeof schema>): Promise<void> {
+        if (token === null) {
+            return;
+        }
+
+        try {
+            await profileApi.confirmEmail(token, values.code);
+            await queryClient.invalidateQueries({ queryKey: profileKeys.all });
+            toast(t`Адресу підтверджено.`);
+        } catch (failure) {
+            if (failure instanceof ApiError && failure.code === "email_code_invalid") {
+                setError("code", { message: failure.detail || t`Код неправильний.` });
+                return;
+            }
+
+            if (failure instanceof ApiError && failure.code === "email_confirmation_invalid") {
+                setToken(null);
+            }
+
+            toast(describeError(failure, t`Не вдалося підтвердити адресу. Спробуйте ще раз.`), { tone: "error" });
+        }
+    }
+
+    return (
+        <Card title={t`Підтвердьте адресу`} actions={<Badge tone="dashed">{t`Не підтверджено`}</Badge>}>
+            <p className={[layout.textSm, layout.muted].join(" ")}>
+                {t`Адресу ${profile.email} ще не підтверджено. Доки її не підтверджено, листи кабінету на неї не містять Вашого імені, а листи про звернення на неї не надходять.`}
+            </p>
+            {token !== null && (
+                <form className={layout.stack} noValidate onSubmit={handleSubmit(confirm)}>
+                    <Field label={t`Код із листа`} hint={t`Код діє 10 хвилин.`} required error={formState.errors.code?.message}>
+                        {(ids) => (
+                            <TextInput {...ids} {...register("code")} inputMode="numeric" autoComplete="one-time-code" maxLength={16} />
+                        )}
+                    </Field>
+                    <div>
+                        <Button type="submit" variant="primary" icon={Check} busy={formState.isSubmitting}>
+                            {t`Підтвердити`}
+                        </Button>
+                    </div>
+                </form>
+            )}
+            <div>
+                <Button type="button" variant="secondary" busy={sending} onClick={() => void send()}>
+                    {token === null ? t`Надіслати код` : t`Надіслати код ще раз`}
+                </Button>
+            </div>
         </Card>
     );
 }

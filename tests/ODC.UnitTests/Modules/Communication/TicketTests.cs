@@ -67,10 +67,27 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
     }
 
     [Fact]
+    public async Task A_handler_whose_address_nobody_proved_gets_no_e_mail_about_a_request()
+    {
+        // Review R1-X01: the e-mail quotes the request and names its author; an address changed since (by an administrator,
+        // in the profile) may be a mistyped one of a stranger.
+        _world.Admin.EmailConfirmed = true;
+        _world.HelpDeskB.EmailConfirmed = false;
+        _world.Master.SaveChanges();
+
+        await SubmitAsync();
+
+        Assert.Equal([_world.Admin.Email], _world.Emails.Sent.Select(static e => e.To));
+    }
+
+    [Fact]
     public async Task Every_handler_but_the_author_gets_an_email_in_their_language()
     {
         _world.HelpDeskB.SetLanguage("en");
         _world.Db.SaveChanges();
+        _world.Admin.EmailConfirmed = true;
+        _world.HelpDeskB.EmailConfirmed = true;
+        _world.Master.SaveChanges();
 
         var id = await SubmitAsync();
 

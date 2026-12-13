@@ -742,16 +742,14 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                     items={[
                                         [t`Створено`, formatDateTime(existing.createdAt)],
                                         [t`Останній вхід`, formatDateTime(existing.lastSignInAt)],
+                                        ...(!existing.emailConfirmed && !existing.awaitsActivation
+                                            ? [[t`Електронна пошта`, t`Не підтверджено власником`] as const]
+                                            : []),
                                         ...(existing.lockedOutUntil
                                             ? [[t`Вхід заблоковано до`, formatDateTime(existing.lockedOutUntil)] as const]
                                             : []),
                                         ...(existing.secondFactorFailures > 0
-                                            ? [
-                                                  [
-                                                      t`Неправильних кодів поспіль`,
-                                                      String(existing.secondFactorFailures),
-                                                  ] as const,
-                                              ]
+                                            ? [[t`Неправильних кодів поспіль`, String(existing.secondFactorFailures)] as const]
                                             : []),
                                         ...(existing.newDevicesLockedUntil
                                             ? [

@@ -7,6 +7,7 @@ using ODC.Modules.Identity.Auth.Activation.Options;
 using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Modules.Identity.Auth.Options;
 using ODC.Modules.Identity.Auth.Services;
+using ODC.Modules.Identity.Profile.Commands.SendEmailConfirmation;
 using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
@@ -31,6 +32,14 @@ public sealed class IdentityModule : IModule
     public void AddServices(IServiceCollection services)
     {
         services.AddScoped<ProfileAccount>();
+        services.AddSingleton<EmailConfirmations>();
+
+        // The codes that confirm a changed address: per person, each is an e-mail (review R1-X01).
+        services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
+        {
+            var limit = settings.Value.EmailConfirmations;
+            options.AddPolicy(SendEmailConfirmationEndpoint.RateLimitPolicy, context => SendEmailConfirmationEndpoint.Partition(context, limit));
+        });
         services.AddScoped<SignInFlow>();
         services.AddScoped<KnownDevices>();
         services.AddSingleton<SignInThrottle>();
