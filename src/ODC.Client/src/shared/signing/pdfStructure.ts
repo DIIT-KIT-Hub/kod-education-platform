@@ -1929,8 +1929,9 @@ export function pushEach<T>(list: T[], items: Iterable<T>): void {
  * reference names an integer object, never a stream, and the numbers being resolved are tracked and their chain bounded
  * (review R3-W01: a length that named its own stream, or a cycle of them, recursed until the stack overflowed). The
  * file's header `%PDF-` must stand at its first byte (review R3-W03: a viewer that finds it further on counts every
- * offset from there). A number a newer section frees while an older one defines it, and a hybrid file whose table and
- * cross-reference stream disagree, are refused: viewers do not read them alike (review R3-X01, {@link PdfFile.merge}).
+ * offset from there). A number a newer section frees while an older one defines it is free, and its newest definition
+ * in use is kept for the rules of an update (review R3-X01, {@link PdfFile.merge}); a hybrid file whose table and
+ * cross-reference stream place a number differently is refused.
  */
 export class PdfFile {
     /** The offset the last `startxref` names. */
@@ -1939,8 +1940,11 @@ export class PdfFile {
     /** The current entry of every number. */
     private readonly entries = new Map<number, PdfXrefEntry>();
 
-    /** The numbers (but 0) a section merged so far frees: no older section may list them in use (review R3-X01). */
-    private readonly freed = new Set<number>();
+    /**
+     * The newest entry in use of every number a newer section frees: the definition PDFium keeps, since it ignores the
+     * free entries of a table (review R3-X01).
+     */
+    private readonly lastInUse = new Map<number, PdfXrefEntry>();
 
     /** The objects read so far. */
     private readonly objects = new Map<number, PdfObject>();
@@ -2033,14 +2037,14 @@ export class PdfFile {
     /**
      * Merges a section read: its trailer and the entries of numbers no newer section listed.
      *
-     * A number any newer section frees while an older one lists it in use is refused, whatever the generation of the
-     * free entry and whatever an even newer section says (review R3-X01): viewers do not agree on it — PDFium ignores the
+     * A number a newer section frees while an older one lists it in use is free for this reader, but PDFium ignores the
      * free entries of a table when it merges the sections (it never reads their generation), so for it the older
-     * definition stands, while this reader would take the number for free, and a definition of it after a signature for
-     * a new object. Equally, the table of a hybrid file and its /XRefStm must not disagree about a number both list (a
-     * table freeing what its stream defines is read as free by one viewer and as the stream's object by another). A
-     * number free in a newer section and never in use in an older one (number 0, numbers a writer left unused) stays
-     * free, and one an older section frees and a newer one defines is in use.
+     * definition stands (review R3-X01). Writers free deleted objects so (an incremental save of Acrobat), and such a
+     * history stays readable: its newest definition in use is kept ({@link PdfFile.lastDefinition}), and a definition
+     * of the number after a signature is a change of that object, never a new one. In a hybrid file the /XRefStm decides
+     * over its table, as the specification and PDFium have it: a number the table frees and the stream places is in use
+     * there (what Word writes). Only a table and a stream that place a number differently, or a table that places a
+     * number the stream frees, cannot be read alike by every viewer and are refused; both may free it.
      * @param section The section.
      * @param table The table of a hybrid file whose /XRefStm the section is, else null.
      */
@@ -2051,23 +2055,19 @@ export class PdfFile {
 
         for (const [number, entry] of section.entries) {
             const listed = table?.entries.get(number);
-            if (listed !== undefined && !sameEntry(entry, listed) && (entry.type !== 0 || listed.type !== 0)) {
+            if (listed !== undefined && listed.type !== 0 && !sameEntry(entry, listed)) {
                 throw malformed("A hybrid file's table and its cross-reference stream disagree about an object.");
             }
 
-            if (entry.type === 0) {
-                if (number !== 0 && !this.freed.has(number)) {
-                    this.freed.add(number);
-                    this.budget.entriesKept(1);
-                }
-            } else if (this.freed.has(number)) {
-                throw malformed(
-                    "A newer cross-reference section frees an object an older one defines: viewers disagree whether it is in use.",
-                );
-            }
-
-            if (!this.entries.has(number)) {
+            const current = this.entries.get(number);
+            if (current === undefined) {
                 this.entries.set(number, entry);
+                this.budget.entriesKept(1);
+            } else if (current === listed && entry.type !== 0) {
+                // The table of this very revision freed it: its cross-reference stream places it.
+                this.entries.set(number, entry);
+            } else if (current.type === 0 && entry.type !== 0 && !this.lastInUse.has(number)) {
+                this.lastInUse.set(number, entry);
                 this.budget.entriesKept(1);
             }
         }
@@ -2108,6 +2108,47 @@ export class PdfFile {
     }
 
     /**
+     * Tells whether an object number is in use or was in use before a newer section freed it (review R3-X01): a viewer
+     * that ignores free entries still reads it, so a definition after a signature changes it.
+     * @param number The object number.
+     * @returns Whether it is or was.
+     */
+    everUsed(number: number): boolean {
+        return this.inUse(number) || this.lastInUse.has(number);
+    }
+
+    /**
+     * Reads the newest definition of an object in use: the current one, or for a number a newer section freed the one
+     * before the free entry, which PDFium still reads (review R3-X01). Its object stream must have been opened
+     * ({@link PdfFile.openLastDefinitions}).
+     * @param number The object number.
+     * @returns The object, or undefined when the number was never in use.
+     */
+    lastDefinition(number: number): PdfObject | undefined {
+        if (this.inUse(number)) {
+            return this.get(number);
+        }
+
+        const entry = this.lastInUse.get(number);
+        return entry === undefined ? undefined : this.readAt(number, entry);
+    }
+
+    /**
+     * Opens the object streams that hold the newest definitions in use of freed numbers an update defines again, so
+     * that {@link PdfFile.lastDefinition} can read them (decoding is asynchronous, the rules are not).
+     * @param numbers The numbers the update defines.
+     */
+    async openLastDefinitions(numbers: Iterable<number>): Promise<void> {
+        for (const number of numbers) {
+            const entry = this.inUse(number) ? undefined : this.lastInUse.get(number);
+            if (entry?.type === 2 && !this.streams.has(entry.value)) {
+                this.budget.step();
+                this.streams.set(entry.value, await this.openObjectStream(entry.value));
+            }
+        }
+    }
+
+    /**
      * Reads the current definition of an object (kept for later reads).
      * @param number The object number.
      * @returns The object, or undefined when the number is not in use.
@@ -2133,10 +2174,16 @@ export class PdfFile {
      */
     read(number: number): PdfObject | undefined {
         const entry = this.entry(number);
-        if (entry === undefined) {
-            return undefined;
-        }
+        return entry === undefined ? undefined : this.readAt(number, entry);
+    }
 
+    /**
+     * Reads an object where an entry in use places it.
+     * @param number The object number.
+     * @param entry Its entry.
+     * @returns The object.
+     */
+    private readAt(number: number, entry: PdfXrefEntry): PdfObject {
         const found =
             entry.type === 1
                 ? this.readInFile(number, entry, true, undefined, (value) => this.indirectLength(value))
@@ -2546,10 +2593,11 @@ function checkFileEnd(pdf: Uint8Array, lastStartxref: number): void {
  * server's `PdfUpdate.CheckLinearization`): an update always leaves a true /L shorter than the file, so a document saved
  * for fast web view can still be signed.
  *
- * Numbers count in any form, as viewers read them (review R3-X02): pdf.js takes `1.` and `12345.0` for integers and
- * PDFium truncates a real, so the header's numbers may be written as reals and /L is compared by its value, truncated. A
- * /L that is no number (a reference, say) cannot be read the same way by every viewer and is refused too; a
- * linearization without /L is used by none.
+ * Numbers count in any form, as viewers read them (review R3-X02): pdf.js takes `1.` and `12345.0` for integers, so the
+ * header's numbers may be written as reals and a whole /L is compared by its value (`12345`, `12345.0`, `+12345`).
+ * Nothing is truncated silently: a /L that is no number (a reference, say) or a real that is no whole number
+ * (`12345.5`: PDFium truncates it, pdf.js takes the file for not linearized) cannot be read alike by every viewer and is
+ * refused; a /L that names another length (stale) or none at all is used by no viewer and ignored.
  * @param pdf The whole file.
  * @param budget The budget of the reading.
  */
@@ -2566,11 +2614,11 @@ function checkLinearization(pdf: Uint8Array, budget: PdfBudget): void {
         return;
     }
 
-    if (length.kind !== "number") {
-        throw malformed("The file's linearization dictionary names its length otherwise than by a number.");
+    if (length.kind !== "number" || !Number.isInteger(length.value)) {
+        throw malformed("The file's linearization dictionary names its length otherwise than by a whole number.");
     }
 
-    if (Math.trunc(length.value) === pdf.length) {
+    if (length.value === pdf.length) {
         throw malformed("The file's linearization dictionary names its whole length: a viewer would read another cross-reference.");
     }
 }

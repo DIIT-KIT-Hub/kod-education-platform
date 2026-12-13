@@ -399,6 +399,7 @@ async function run(pdf: Uint8Array, boundary: number, end: number, budget: PdfBu
 
     const before = await PdfFile.read(pdf, boundary, budget);
     const update = await PdfUpdate.read(pdf, boundary, end, before, budget);
+    await before.openLastDefinitions(update.objects.map((defined) => defined.number));
     const change = new Change(before, update, budget);
     await change.decodeMetadata(pdf);
     return rule(change);
@@ -425,7 +426,7 @@ function isHarmlessTimeStamp(change: Change, range: PdfByteRange): boolean {
             return false;
         }
 
-        const allowed = change.before.inUse(defined.number)
+        const allowed = change.before.everUsed(defined.number)
             ? isAllowedRedefinition(change, defined, false)
             : isAllowedNewObject(change, defined, false);
         if (!allowed) {
@@ -447,7 +448,9 @@ function isValidationData(change: Change): boolean {
     return (
         trailersKeep(change) &&
         change.update.objects.every((defined) =>
-            change.before.inUse(defined.number) ? isAllowedRedefinition(change, defined, true) : isAllowedNewObject(change, defined, true),
+            change.before.everUsed(defined.number)
+                ? isAllowedRedefinition(change, defined, true)
+                : isAllowedNewObject(change, defined, true),
         ) &&
         servesTheStore(change)
     );
@@ -459,8 +462,9 @@ function isValidationData(change: Change): boolean {
  * through new objects only, or the update's own structure — a cross-reference stream of a revision, an object stream
  * holding its objects — or a new document information its trailers name (whose content {@link trailersKeep} judges).
  * Validation data adds nothing else: a new object the store does not name can only be reached from what the signed
- * version shows (a number the signed version freed and the update defines again is one, for a viewer that ignores the
- * free entry), so it is refused whatever the reader made of the cross-reference.
+ * version shows, so it is refused. (A number the signed version freed after it had been in use is no new object at all:
+ * a viewer that ignores the free entry still reads it, so defining it again is a change of it, judged by
+ * {@link isAllowedRedefinition}.)
  * @param change The signed bytes and the validation data.
  * @returns Whether it does.
  */
@@ -473,7 +477,7 @@ function servesTheStore(change: Change): boolean {
         change.budget.step();
         if (defined.number === change.rootNumber) {
             pending.push(entryOf(defined.value, "DSS") ?? nullValue);
-        } else if (!change.before.inUse(defined.number)) {
+        } else if (!change.before.everUsed(defined.number)) {
             const values = definitions.get(defined.number) ?? [];
             values.push(defined.value);
             definitions.set(defined.number, values);
@@ -539,7 +543,9 @@ function trailersKeep(change: Change): boolean {
 }
 
 /**
- * Decides whether an object of the signed version may be defined again.
+ * Decides whether an object of the signed version may be defined again: one in use, or one a section of the signed
+ * version freed after it had been in use, compared with its newest definition in use (review R3-X01: PDFium ignores
+ * a table's free entries, so for it that definition stands and the update's replaces it).
  * @param change The change.
  * @param defined The new definition.
  * @param validationData Whether only validation data may follow.
@@ -547,7 +553,7 @@ function trailersKeep(change: Change): boolean {
  */
 function isAllowedRedefinition(change: Change, defined: PdfObject, validationData: boolean): boolean {
     const number = defined.number;
-    const was = change.before.get(number);
+    const was = change.before.lastDefinition(number);
     if (was === undefined || isSignatureDictionary(defined.value)) {
         return false;
     }
@@ -1064,12 +1070,13 @@ class Change {
     }
 
     /**
-     * Tells whether the update defines a number the signed version does not use.
+     * Tells whether the update defines a number the signed version never used (a freed number it once used is no new
+     * one: review R3-X01).
      * @param number The object number.
      * @returns Whether it does.
      */
     isNew(number: number): boolean {
-        return !this.before.inUse(number) && this.update.newest(number) !== undefined;
+        return !this.before.everUsed(number) && this.update.newest(number) !== undefined;
     }
 
     /**

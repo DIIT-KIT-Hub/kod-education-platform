@@ -750,8 +750,11 @@ describe("the beginning and the end of the file (R3-W03)", () => {
         };
 
         expect(await verdict(signed("99 0 obj", (whole) => `${whole}.0`)), "a length written as a real").toBe("unreadable");
-        expect(await verdict(signed("99 0 obj", (whole) => `${whole}.75`)), "a real PDFium truncates to the length").toBe("unreadable");
+        expect(await verdict(signed("99 0 obj", (whole) => `+${whole}`)), "a length with its sign").toBe("unreadable");
         expect(await verdict(signed("99 0 obj", (whole) => `${whole - 9}.0`)), "a real an update left behind").toBe("signed");
+        // A real that is no whole number: PDFium truncates it, pdf.js takes the file for not linearized.
+        expect(await verdict(signed("99 0 obj", (whole) => `${whole}.5`)), "a real PDFium truncates to the length").toBe("unreadable");
+        expect(await verdict(signed("99 0 obj", (whole) => `${whole - 9}.5`)), "a real that is no whole number").toBe("unreadable");
         expect(await verdict(signed("99 0 obj", () => "7 0 R")), "a length by reference").toBe("unreadable");
         expect(await verdict(signed("99 0 obj", () => "(1)")), "a length as a string").toBe("unreadable");
 
@@ -914,18 +917,20 @@ describe("a number a newer section frees (R3-X01)", () => {
      */
     const freeing = (free: ReadonlyMap<number, number>) => document().update("", { entries: new Map(), free });
 
-    it("refuses a table that frees a number an older section defines, whatever the generation of its row", async () => {
+    it("reads a history that frees an object, and takes its definition after a signature for a change of it", async () => {
         for (const generation of [0, 1]) {
             // PDFium ignores the free row: for it the page still shows 16, and the validation data's 16 paints "Pay 900".
             const attack = freeing(new Map([[16, generation]]))
                 .sign()
                 .validationData(redefined);
-            expect(await verdict(attack), `the attack, a free row of generation ${generation}`).toBe("unreadable");
+            expect(await verdict(attack), `the attack, a free row of generation ${generation}`).toBe("changed");
             expect(await pdfSignedToTheEnd(attack.bytes, 1)).toBe(false);
 
+            // A writer that freed a deleted object (an incremental save of Acrobat): the document is signed as usual.
             const signed = freeing(new Map([[16, generation]])).sign();
-            expect(await verdict(signed), `the signed version alone, generation ${generation}`).toBe("unreadable");
-            await expect(PdfFile.read(signed.bytes, signed.bytes.length, new PdfBudget())).rejects.toThrow(PdfStructureError);
+            expect(await verdict(signed), `the signed version alone, generation ${generation}`).toBe("signed");
+            expect(await verdict(signed.validationData()), `its validation data, generation ${generation}`).toBe("signed");
+            expect(await verdict(signed.sign()), `signed again, generation ${generation}`).toBe("signed");
         }
 
         // Without the free row 16 is an object of the signed version, which validation data may not define again.
@@ -933,9 +938,73 @@ describe("a number a newer section frees (R3-X01)", () => {
         expect(await verdict(document().sign().validationData()), "validation data alone").toBe("signed");
     });
 
-    it("refuses a cross-reference stream that frees it too", async () => {
-        const pdf = document().reviseWithStream("", new Map<number, StreamEntry>([[16, [0, 0, 0]]]));
-        expect(await verdict(pdf.sign().validationData(redefined))).toBe("unreadable");
+    it("keeps the newest definition in use of a freed number", async () => {
+        const pdf = document()
+            .update("16 0 obj\n<< /X1 10 0 R /X3 10 0 R >>\nendobj\n")
+            .update("", { entries: new Map(), free: new Map([[16, 1]]) })
+            .sign();
+        const file = await PdfFile.read(pdf.bytes, pdf.bytes.length, new PdfBudget());
+        expect(file.inUse(16)).toBe(false);
+        expect(file.everUsed(16)).toBe(true);
+        const last = file.lastDefinition(16)?.value;
+        expect(last?.kind === "dictionary" && last.entries.has("X3"), "the update's definition, not the first one").toBe(true);
+        expect(file.everUsed(17)).toBe(false);
+        expect(file.lastDefinition(17)).toBeUndefined();
+        expect(file.lastDefinition(10)?.isStream, "an object in use").toBe(true);
+        expect(await verdict(pdf), "the document").toBe("signed");
+        expect(await verdict(pdf.validationData(redefined)), "the attack").toBe("changed");
+    });
+
+    it("takes a cross-reference stream that frees it alike", async () => {
+        const pdf = () => document().reviseWithStream("", new Map<number, StreamEntry>([[16, [0, 0, 0]]]));
+        expect(await verdict(pdf().sign()), "the document").toBe("signed");
+        expect(await verdict(pdf().sign().validationData(redefined)), "the attack").toBe("changed");
+    });
+
+    it("reads the definition of a freed number in an object stream", async () => {
+        /**
+         * A document whose object stream 6 holds object 7 (and 8, when kept), then an update that frees 7.
+         * @param kept Whether the object stream also holds an object still in use.
+         * @param freeContainer Whether the update frees the object stream too.
+         * @returns The builder.
+         */
+        const inStream = (kept: boolean, freeContainer = false) => {
+            const pdf = new PdfBuilder("");
+            const inner = kept ? ["<< /Unused true >>", "<< /Kept true >>"] : ["<< /Unused true >>"];
+            let header = "";
+            let body = "";
+            inner.forEach((object, index) => {
+                header += `${7 + index} ${body.length} `;
+                body += `${object}\n`;
+            });
+            const data = flate(header + body);
+            const objects =
+                "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n" +
+                "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>\nendobj\n" +
+                "4 0 obj\n<< /Length 16 >>\nstream\nBT (order) Tj ET\nendstream\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n" +
+                `6 0 obj\n<< /Type /ObjStm /N ${inner.length} /First ${header.length} /Filter /FlateDecode /Length ${data.length} >>\nstream\n${data}\nendstream\nendobj\n`;
+            const entries = new Map<number, StreamEntry>(
+                [...offsetsOf(objects, pdf.text.length)].map(([n, offset]) => [n, [1, offset, 0] as const]),
+            );
+            inner.forEach((_, index) => entries.set(7 + index, [2, 6, index]));
+            pdf.size = 9;
+            const free = new Map([[7, 0]]);
+            if (freeContainer) {
+                free.set(6, 0);
+            }
+
+            return pdf.reviseWithStream(objects, entries).update("", { entries: new Map(), free });
+        };
+        const again = "7 0 obj\n<< /Unused false >>\nendobj\n";
+
+        for (const kept of [false, true]) {
+            expect(await verdict(inStream(kept).sign()), `the document, kept ${kept}`).toBe("signed");
+            expect(await verdict(inStream(kept).sign().validationData(again)), `defined again, kept ${kept}`).toBe("changed");
+        }
+
+        // An object stream freed with it: its definition cannot be read, so nothing may define it again.
+        expect(await verdict(inStream(false, true).sign()), "the document, its object stream freed").toBe("signed");
+        expect(await verdict(inStream(false, true).sign().validationData(again)), "defined again").toBe("unreadable");
     });
 
     it("keeps free a number no older section uses, and in use one an older section freed and a newer one defines", async () => {
@@ -956,21 +1025,30 @@ describe("a number a newer section frees (R3-X01)", () => {
         expect(await verdict(reused.validationData(redefined.slice(redefined.indexOf("17 0 obj")))), "written again").toBe("changed");
     });
 
-    it("refuses a hybrid file whose table and cross-reference stream disagree", async () => {
+    it("reads a hybrid file by its cross-reference stream, and refuses one whose table places an object otherwise", async () => {
         /**
          * The document with a hybrid update that writes object 17 in the file.
          * @param table What the update's table lists.
          * @param stream What its cross-reference stream lists, given where 17 stands.
-         * @returns The verdict on the document signed.
+         * @returns The document signed.
          */
-        const hybrid = (table: (at: number) => RevisionOptions, stream: (at: number) => ReadonlyMap<number, StreamEntry>) => {
+        const hybridDocument = (table: (at: number) => RevisionOptions, stream: (at: number) => ReadonlyMap<number, StreamEntry>) => {
             const pdf = document();
             const objects = "17 0 obj\n<< /Unused true >>\nendobj\n";
             const start = pdf.text.length;
             const at = start + objects.length;
             const xref = pdf.xrefStream(pdf.size++, at, stream(start));
-            return verdict(pdf.revise(objects + xref, { ...table(start), trailer: ` /XRefStm ${at}` }).sign());
+            return pdf.revise(objects + xref, { ...table(start), trailer: ` /XRefStm ${at}` }).sign();
         };
+
+        /**
+         * The verdict on {@link hybridDocument}.
+         * @param table What the update's table lists.
+         * @param stream What its cross-reference stream lists, given where 17 stands.
+         * @returns The verdict.
+         */
+        const hybrid = (table: (at: number) => RevisionOptions, stream: (at: number) => ReadonlyMap<number, StreamEntry>) =>
+            verdict(hybridDocument(table, stream));
         const inUse = (start: number) => new Map<number, StreamEntry>([[17, [1, start, 0]]]);
 
         expect(await hybrid((start) => ({ entries: new Map([[17, start]]) }), inUse), "both list it alike").toBe("signed");
@@ -981,7 +1059,20 @@ describe("a number a newer section frees (R3-X01)", () => {
             ),
             "both free it",
         ).toBe("signed");
-        expect(await hybrid(() => ({ entries: new Map(), free: new Map([[17, 0]]) }), inUse), "the table frees it").toBe("unreadable");
+        // What Word writes: the table frees what its stream places, and the stream decides.
+        for (const generation of [0, 1, 65535]) {
+            expect(
+                await hybrid(() => ({ entries: new Map(), free: new Map([[17, generation]]) }), inUse),
+                `the table frees it, generation ${generation}`,
+            ).toBe("signed");
+        }
+
+        const word = hybridDocument(() => ({ entries: new Map(), free: new Map([[17, 0]]) }), inUse);
+        const file = await PdfFile.read(word.bytes, word.bytes.length, new PdfBudget());
+        expect(file.inUse(17), "the stream's object").toBe(true);
+        expect(await verdict(word.validationData("17 0 obj\n<< /Unused false >>\nendobj\n")), "defined again").toBe("changed");
+
+        // A table that places what its stream frees or places elsewhere: viewers would not read it alike.
         expect(
             await hybrid(
                 (start) => ({ entries: new Map([[17, start]]) }),
