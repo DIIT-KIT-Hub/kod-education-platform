@@ -1047,7 +1047,12 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `User.TaxNumberConfirmedAt` atomically with the audit entry `signing.tax-number-confirmed` (no number in it; the
   unique partial index `ix_users_confirmed_tax_number` over confirmed numbers; 409 `tax_number_taken` when another
   account confirmed it — told only after the key proved the number; 400 `tax_number_challenge_invalid` for a token
-  that is changed, expired, of another account or of a number or an e-mail changed since). A document signature and a file of the
+  that is changed, expired, of another account or of a number or an e-mail changed since). The same transaction
+  (review R2-W02) keeps the evidence — `TaxNumberConfirmation` (master, `tax_number_confirmations`, rows only added:
+  the signed statement and the signature, both `[AuditMask]`, the certificate's issuer and serial number) — and queues
+  `AccountEmails.TaxNumberConfirmedElsewhere` to every other account holding the number unconfirmed
+  (`IEmailOutbox.Enqueue`, written by the same save; it names neither the confirming account nor the number, and the
+  recipient only at an address they proved); the audit entry counts the accounts told. A document signature and a file of the
   signing tool **require** a confirmed number (`SignerTaxNumbers.RequireConfirmedAsync`, before the signature is read:
   409 `tax_number_unconfirmed`, the same answer whatever other accounts hold, so a stooge account learns nothing);
   the turn needs only a number; a number changed on the card is unconfirmed again. An administrator is refused a number

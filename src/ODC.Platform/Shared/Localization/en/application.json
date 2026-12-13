@@ -182,5 +182,9 @@
   "Надсилання листів не налаштовано, тому підтвердити адресу зараз неможливо. Зверніться до адміністратора.": "Sending e-mail is not configured, so the address cannot be confirmed now. Contact the administrator.",
   "Забагато неправильних кодів. Спробуйте пізніше.": "Too many wrong codes. Try again later.",
   "Код неправильний. Перевірте лист і введіть код ще раз.": "The code is wrong. Check the e-mail and enter the code again.",
-  "Код застарів або надісланий на іншу адресу. Надішліть новий код.": "The code has expired or was sent to another address. Send a new code."
+  "Код застарів або надісланий на іншу адресу. Надішліть новий код.": "The code has expired or was sent to another address. Send a new code.",
+  "Ваш РНОКПП підтверджено в іншому обліковому записі КОД": "Your taxpayer number was confirmed in another ODC account",
+  "РНОКПП підтверджено в іншому обліковому записі": "The taxpayer number was confirmed in another account",
+  "Власник ключа з РНОКПП, внесеним у Ваш обліковий запис, щойно підтвердив цей номер своїм підписом в іншому обліковому записі Кабінету організаційних документів. Підписувати під цим номером з Вашого облікового запису більше не можна.": "The holder of a key with the taxpayer number entered in your account has just confirmed this number with their signature in another account of the Organizational Documents Cabinet. Your account can no longer sign under this number.",
+  "Якщо цей РНОКПП Ваш і Ви нічого не підтверджували, негайно зверніться до адміністратора всіх організацій: хтось міг підписати Вашим ключем. Якщо номер у Вашій картці внесено помилково, попросіть адміністратора його виправити.": "If this taxpayer number is yours and you confirmed nothing, contact the administrator of all organizations at once: someone may have signed with your key. If the number was entered in your card by mistake, ask the administrator to correct it."
 }

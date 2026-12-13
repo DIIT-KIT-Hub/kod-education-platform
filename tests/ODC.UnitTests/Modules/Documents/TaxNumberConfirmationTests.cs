@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Documents.Commands.SigningTurn;
 using ODC.Modules.Documents.Signing.Commands.ConfirmTaxNumber;
 using ODC.Modules.Documents.Signing.Commands.IssueTaxNumberChallenge;
+using ODC.Modules.Documents.Signing.Domain;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -71,6 +72,72 @@ public sealed class TaxNumberConfirmationTests(PostgresDatabase database) : Docu
         keys.Detach();
         var id = await CreateAsync(submit: true, signers: [World.SignerA]);
         (await SignAsync(World.SignerA, id)).Ok();
+    }
+
+    [Fact]
+    public async Task A_confirmation_keeps_the_signed_statement_and_tells_the_other_holders_without_naming_anyone()
+    {
+        // Review R2-W02: the statement and the signature are kept as the evidence of the binding, and every other account
+        // that holds the number unconfirmed is told it can no longer sign under it — not who confirmed it, nor the number.
+        using var keys = new TestKeys(World);
+        var number = Unconfirm(World.SignerA);
+        World.SetTaxNumber(World.SignerA2, number, confirmed: false);
+        World.SetTaxNumber(World.AuthorA, number, confirmed: false);
+        var proved = World.World.Master.Users.Single(u => u.Id == World.SignerA2.Id);
+        proved.EmailConfirmed = true;
+        World.World.Master.SaveChanges();
+
+        var issued = (await World.As(World.SignerA).SendAsync(new IssueTaxNumberChallengeCommand())).Ok();
+        var data = Convert.FromBase64String(issued.Data!);
+        using var key = keys.Issue(number);
+        var signature = Sign(data, key, World.Clock.Now.AddMinutes(-1));
+        var confirmed = await ConfirmAsync(issued, signature);
+        Assert.True(confirmed.IsSuccess, confirmed.Error?.Message);
+
+        var evidence = Assert.Single(World.World.Master.Set<TaxNumberConfirmation>().AsNoTracking().ToList());
+        Assert.Equal(World.SignerA.Id, evidence.UserId);
+        Assert.Equal(data, evidence.Statement);
+        Assert.Equal(Convert.FromBase64String(signature), evidence.Signature);
+        Assert.Equal(World.Clock.Now, evidence.ConfirmedAt);
+        Assert.False(string.IsNullOrEmpty(evidence.CertificateIssuer));
+        Assert.False(string.IsNullOrEmpty(evidence.CertificateSerialNumber));
+
+        var told = World.World.Emails.Sent.OrderBy(static m => m.To, StringComparer.Ordinal).ToList();
+        Assert.Equal(new[] { World.AuthorA.Email!, World.SignerA2.Email! }.Order(StringComparer.Ordinal), told.Select(static m => m.To));
+        foreach (var message in told)
+        {
+            Assert.Equal(AccountEmails.TaxNumberConfirmedElsewhere(World.World.Master.Users.AsNoTracking().Single(u => u.Email == message.To), "https://odc.test/").Subject, message.Subject);
+            foreach (var text in new[] { message.Html, message.Text, message.Subject, message.ToName })
+            {
+                Assert.DoesNotContain(number, text, StringComparison.Ordinal);
+                Assert.DoesNotContain(World.SignerA.Email!, text, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain(World.SignerA.FullName, text, StringComparison.Ordinal);
+            }
+        }
+
+        // The address its owner proved is greeted by name, one nobody proved is not.
+        Assert.Equal(proved.FullName, told.Single(m => m.To == World.SignerA2.Email).ToName);
+        Assert.Equal(string.Empty, told.Single(m => m.To == World.AuthorA.Email).ToName);
+
+        var entry = Assert.Single(World.Audit.Entries, static e => e.Action == AuditActions.TaxNumberConfirmed);
+        Assert.EndsWith(": 2", entry.Details, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_confirmation_nobody_else_holds_the_number_of_tells_nobody()
+    {
+        using var keys = new TestKeys(World);
+        var number = Unconfirm(World.SignerA);
+
+        var issued = (await World.As(World.SignerA).SendAsync(new IssueTaxNumberChallengeCommand())).Ok();
+        using var key = keys.Issue(number);
+        var confirmed = await ConfirmAsync(issued, Sign(Convert.FromBase64String(issued.Data!), key, World.Clock.Now.AddMinutes(-1)));
+        Assert.True(confirmed.IsSuccess, confirmed.Error?.Message);
+
+        Assert.DoesNotContain(World.World.Emails.Sent, static m => m.Subject.Contains("РНОКПП", StringComparison.Ordinal));
+        Assert.Single(World.World.Master.Set<TaxNumberConfirmation>().AsNoTracking().ToList());
+        var entry = Assert.Single(World.Audit.Entries, static e => e.Action == AuditActions.TaxNumberConfirmed);
+        Assert.DoesNotContain("повідомлено", entry.Details, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -226,6 +293,10 @@ public sealed class TaxNumberConfirmationTests(PostgresDatabase database) : Docu
         Assert.Equal(ErrorType.Conflict, taken.Failure());
         Assert.Null(ConfirmedAt(World.SignerA2));
         Assert.Equal(DocumentWorld.Start, ConfirmedAt(World.SignerA));
+
+        // A refused binding keeps no evidence and tells nobody.
+        Assert.Empty(World.World.Master.Set<TaxNumberConfirmation>().AsNoTracking().ToList());
+        Assert.DoesNotContain(World.World.Emails.Sent, static m => m.Subject.Contains("РНОКПП", StringComparison.Ordinal));
     }
 
     [Fact]

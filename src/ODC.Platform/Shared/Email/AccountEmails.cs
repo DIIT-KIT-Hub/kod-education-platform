@@ -7,8 +7,8 @@ namespace ODC.Platform.Shared.Email;
 
 /// <summary>
 /// E-mails about the account itself: the invitation of a new account, the notice of a password reset, the one-time
-/// activation code, the code that confirms a changed address, the notice of a changed address and the notice of a lock
-/// after wrong codes. None of them carries a password; the owner chooses one on the activation page.
+/// activation code, the code that confirms a changed address, the notice of a changed address, the notice of a lock
+/// after wrong codes and the notice of a taxpayer number another account confirmed. None of them carries a password; the owner chooses one on the activation page.
 /// </summary>
 /// <remarks>
 /// An address nobody proved yet (<c>EmailConfirmed</c> false: a new account, an address changed in the profile or by an
@@ -174,6 +174,29 @@ public static class AccountEmails
             Texts.T("Відкрити кабінет"),
             siteUrl.TrimEnd('/') + "/",
             Texts.T("Якщо це були не Ви, хтось може знати Ваш пароль: після розблокування змініть його в профілі або попросіть адміністратора скинути його."))));
+    }
+
+    /// <summary>
+    /// Builds the notice to an account holding a taxpayer number that another account's owner has just confirmed with a
+    /// signature of their key (review R2-W02): this account can no longer sign under it. It names neither the other
+    /// account nor the number (the address may be one nobody proved), only what happened and whom to ask.
+    /// </summary>
+    /// <param name="user">The user whose account holds the number unconfirmed.</param>
+    /// <param name="siteUrl">The public address of the cabinet.</param>
+    /// <returns>The e-mail in the user's language.</returns>
+    public static EmailMessage TaxNumberConfirmedElsewhere(User user, string siteUrl)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(user.Email!, NameFor(user), new EmailContent(
+            Texts.T("Ваш РНОКПП підтверджено в іншому обліковому записі КОД"),
+            Texts.T("Безпека"),
+            Texts.T("РНОКПП підтверджено в іншому обліковому записі"),
+            Texts.T("Власник ключа з РНОКПП, внесеним у Ваш обліковий запис, щойно підтвердив цей номер своїм підписом в іншому обліковому записі Кабінету організаційних документів. Підписувати під цим номером з Вашого облікового запису більше не можна."),
+            [new(Texts.T("Логін"), user.Email!)],
+            null,
+            Texts.T("Відкрити кабінет"),
+            siteUrl.TrimEnd('/') + "/",
+            Texts.T("Якщо цей РНОКПП Ваш і Ви нічого не підтверджували, негайно зверніться до адміністратора всіх організацій: хтось міг підписати Вашим ключем. Якщо номер у Вашій картці внесено помилково, попросіть адміністратора його виправити."))));
     }
 
     /// <summary>

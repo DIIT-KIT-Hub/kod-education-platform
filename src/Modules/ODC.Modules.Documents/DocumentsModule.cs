@@ -31,7 +31,7 @@ public sealed class DocumentsModule : IModule
 
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
-        [typeof(TrustApproval)],
+        [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
         [typeof(Document), typeof(DocumentSigner), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation)],
         static builder =>
         {

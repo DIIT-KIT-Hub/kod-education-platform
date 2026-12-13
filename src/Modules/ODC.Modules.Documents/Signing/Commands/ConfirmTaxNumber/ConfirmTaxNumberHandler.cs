@@ -13,7 +13,8 @@ namespace ODC.Modules.Documents.Signing.Commands.ConfirmTaxNumber;
 /// data with the machinery of the document signatures (<see cref="ISignatureVerifier"/>: one signer, a qualified signing
 /// certificate of the trust list in force, carrying the account's number; the national algorithms by the IIT library)
 /// as an enveloped CAdES signature holding exactly those bytes, then binds the number to the account
-/// (<see cref="SignerTaxNumbers.ConfirmAsync"/>: refused when another account's owner confirmed it first) and audits it.
+/// (<see cref="SignerTaxNumbers.ConfirmAsync"/>: refused when another account's owner confirmed it first), keeps the
+/// signed statement as evidence, tells the other accounts holding the number and audits it.
 /// </summary>
 /// <param name="currentUser">The current user.</param>
 /// <param name="taxNumbers">The taxpayer numbers of the accounts.</param>
@@ -77,9 +78,10 @@ internal sealed class ConfirmTaxNumberHandler(
         }
 
         var now = timeProvider.GetUtcNow();
+        var statement = challenges.DataOf(challenge);
         var verified = verifier.Verify(new SignatureEvidence(
             SignatureFormat.CAdES,
-            challenges.DataOf(challenge),
+            statement,
             signature,
             null,
             challenge.IssuedAt - AllowedClockSkew,
@@ -93,7 +95,8 @@ internal sealed class ConfirmTaxNumberHandler(
             return verified.Error;
         }
 
-        var bound = await taxNumbers.ConfirmAsync(me, taxNumber, verified.Value.Certificate, cancellationToken);
+        // The statement and the signature are kept as the evidence of the binding (review R2-W02).
+        var bound = await taxNumbers.ConfirmAsync(me, taxNumber, verified.Value.Certificate, statement, signature, cancellationToken);
         if (!bound.IsSuccess)
         {
             return bound.Error;
