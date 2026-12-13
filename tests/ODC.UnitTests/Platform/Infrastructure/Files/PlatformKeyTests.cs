@@ -55,8 +55,10 @@ public sealed class PlatformKeyTests : IDisposable
     /// </summary>
     public PlatformKeyTests()
     {
+        // One name for the whole test: the options are built again for every scope.
+        var database = $"platform-key-{Guid.NewGuid():N}";
         var services = new ServiceCollection()
-            .AddDbContext<MasterDbContext>(static options => options.UseInMemoryDatabase($"platform-key-{Guid.NewGuid():N}"))
+            .AddDbContext<MasterDbContext>(options => options.UseInMemoryDatabase(database))
             .AddSingleton<IPlatformFileReferences>(new References(this));
         _audit.Register(services);
         _services = services.BuildServiceProvider();
@@ -195,11 +197,12 @@ public sealed class PlatformKeyTests : IDisposable
     /// <returns>A task.</returns>
     private async Task AssertRefusedAsync(string trace)
     {
+        var audited = _audit.Entries.Count;
         using var keys = Keys();
         var refused = await Assert.ThrowsAsync<PlatformKeyMissingException>(() => keys.GetPlatformKeyAsync(Token));
         Assert.Contains(refused.Traces, t => t.Contains(trace, StringComparison.Ordinal));
         Assert.Contains("DEPLOYMENT.md", refused.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain(AuditActions.PlatformKeyCreated, _audit.Actions());
+        Assert.Equal(audited, _audit.Entries.Count);
 
         await using var scope = _services.CreateAsyncScope();
         Assert.False(await scope.ServiceProvider.GetRequiredService<MasterDbContext>().PlatformSecrets.AnyAsync(Token));
