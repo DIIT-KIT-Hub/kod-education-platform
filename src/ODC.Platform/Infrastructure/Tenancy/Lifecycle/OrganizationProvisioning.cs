@@ -31,7 +31,10 @@ namespace ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 /// <see cref="OrganizationState.Active"/>), suspension, resumption, rotation of the passwords and deletion (the
 /// database, its roles, its files and its key). A failed creation removes what was created and is audited; every step
 /// can run again, so the background work (<see cref="OrganizationCreationService"/>, at every start too) finishes an
-/// interrupted creation, and a start an interrupted deletion.
+/// interrupted creation, and a start an interrupted deletion. Every change of an organization's life — and its backup and
+/// restore — runs under the organization's lifecycle lock (<see cref="MasterLocks.LifecycleOf"/>, review R5-08) and reads
+/// the organization again under it: a request waits for it at most <see cref="RequestWait"/> and is then told the
+/// organization is busy (409 <c>organization_busy</c>), the operator's commands and the start wait until it is free.
 /// </summary>
 /// <param name="master">The master database.</param>
 /// <param name="databases">Where the databases of organizations are.</param>
@@ -51,6 +54,7 @@ namespace ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 /// <param name="queue">Wakes the background work of creations.</param>
 /// <param name="audit">Records a creation that failed and the export of a deleted organization's trail.</param>
 /// <param name="archives">Keeps the audit trail of a deleted organization.</param>
+/// <param name="backups">Backs up and restores organizations.</param>
 /// <param name="logger">The logger.</param>
 /// <param name="timeProvider">The clock.</param>
 public sealed partial class OrganizationProvisioning(
@@ -72,6 +76,7 @@ public sealed partial class OrganizationProvisioning(
     OrganizationCreationQueue queue,
     IAuditLogger audit,
     AuditArchives archives,
+    OrganizationBackups backups,
     ILogger<OrganizationProvisioning> logger,
     TimeProvider timeProvider) : IOrganizationProvisioning
 {
@@ -79,6 +84,12 @@ public sealed partial class OrganizationProvisioning(
     /// The most characters of a failure's message the audit entry of a failed creation keeps.
     /// </summary>
     private const int FailureMessageLength = 300;
+
+    /// <summary>
+    /// Gets or sets how long a request of the administration waits for the lifecycle lock another operation holds (a
+    /// backup, a restore, a rotation, another request) before it answers 409 <c>organization_busy</c>.
+    /// </summary>
+    public TimeSpan RequestWait { get; set; } = TimeSpan.FromSeconds(10);
 
     /// <inheritdoc />
     public async Task<Result<Guid>> CreateAsync(string code, string name, string? shortName, Guid typeId, int sortOrder, CancellationToken cancellationToken)
@@ -113,9 +124,9 @@ public sealed partial class OrganizationProvisioning(
             return registered.Error;
         }
 
-        // Under the creation's lock, like the background work (which may find the registered row meanwhile).
+        // Under the organization's lifecycle lock, like the background work (which may find the registered row meanwhile).
         var organization = registered.Value;
-        await using var connection = await TryLockAsync(MasterLocks.CreationOf(organization.Id), wait: true, cancellationToken);
+        await using var connection = await TryLockAsync(MasterLocks.LifecycleOf(organization.Id), Timeout.InfiniteTimeSpan, cancellationToken);
         try
         {
             await CompleteCreationAsync(organization, cancellationToken);
@@ -139,7 +150,7 @@ public sealed partial class OrganizationProvisioning(
     /// <returns>Whether this call finished the creation.</returns>
     public async Task<bool> FinishCreationAsync(Guid id, CancellationToken cancellationToken)
     {
-        await using var connection = await TryLockAsync(MasterLocks.CreationOf(id), wait: false, cancellationToken);
+        await using var connection = await TryLockAsync(MasterLocks.LifecycleOf(id), TimeSpan.Zero, cancellationToken);
         if (connection is null)
         {
             return false;
@@ -220,25 +231,51 @@ public sealed partial class OrganizationProvisioning(
 
     /// <summary>
     /// Suspends an organization: no requests, its database refuses the application role, and people who work only there
-    /// are signed out everywhere.
+    /// are signed out everywhere. Under its lifecycle lock and the lock of the suspensions, so the last active
+    /// organization stays active even when two are suspended at the same moment; the sign-in to its database is locked
+    /// first (<c>NOLOGIN</c>, its connections ended), then it is marked suspended and the sessions end (review R5-08):
+    /// nothing keeps working in its database while the rest is done.
     /// </summary>
     /// <param name="id">The organization.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The organization, or an error.</returns>
     public async Task<Result<Organization>> SuspendAsync(Guid id, CancellationToken cancellationToken)
     {
-        if (await master.Organizations.FirstOrDefaultAsync(o => o.Id == id, cancellationToken) is not { } organization)
+        await using var lifecycle = await TryLockAsync(MasterLocks.LifecycleOf(id), RequestWait, cancellationToken);
+        await using var suspensions = lifecycle is null ? null : await TryLockAsync(MasterLocks.Suspensions, RequestWait, cancellationToken);
+        if (lifecycle is null || suspensions is null)
+        {
+            return Busy();
+        }
+
+        if (await ReadAsync(id, cancellationToken) is not { } organization)
         {
             return Error.NotFound(Texts.T("Організацію не знайдено."));
         }
 
-        if (await master.Organizations.CountAsync(static o => o.State == OrganizationState.Active, cancellationToken) == 1 && organization.IsActive)
+        if (!organization.IsActive)
+        {
+            return Error.Validation(Texts.T("Призупинити можна лише активну організацію."));
+        }
+
+        if (await master.Organizations.CountAsync(static o => o.State == OrganizationState.Active, cancellationToken) == 1)
         {
             return Error.Validation(Texts.T("Не можна призупинити останню активну організацію."));
         }
 
-        organization.Suspend();
-        await master.SaveChangesAsync(cancellationToken);
+        await admin.LockAsync(organization, cancellationToken);
+        try
+        {
+            organization.Suspend();
+            await master.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            // Not suspended after all: its database lets the application in again.
+            await admin.UnlockAsync(organization, CancellationToken.None);
+            throw;
+        }
+
         registry.Invalidate();
         cache.Changed();
 
@@ -252,19 +289,24 @@ public sealed partial class OrganizationProvisioning(
             await identity.InvalidateSessionsAsync(user);
         }
 
-        await admin.LockAsync(organization, cancellationToken);
         return organization;
     }
 
     /// <summary>
-    /// Opens a suspended organization again.
+    /// Opens a suspended organization again (under its lifecycle lock: a restore of the operator finishes first).
     /// </summary>
     /// <param name="id">The organization.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The organization, or an error.</returns>
     public async Task<Result<Organization>> ResumeAsync(Guid id, CancellationToken cancellationToken)
     {
-        if (await master.Organizations.FirstOrDefaultAsync(o => o.Id == id, cancellationToken) is not { } organization)
+        await using var lifecycle = await TryLockAsync(MasterLocks.LifecycleOf(id), RequestWait, cancellationToken);
+        if (lifecycle is null)
+        {
+            return Busy();
+        }
+
+        if (await ReadAsync(id, cancellationToken) is not { } organization)
         {
             return Error.NotFound(Texts.T("Організацію не знайдено."));
         }
@@ -325,20 +367,31 @@ public sealed partial class OrganizationProvisioning(
     /// <returns>The deleted organization, or an error.</returns>
     public async Task<Result<Organization>> DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
-        if (await master.Organizations.FirstOrDefaultAsync(o => o.Id == id, cancellationToken) is not { } organization)
+        // Under the lifecycle lock (review R5-08): a backup or a restore of the operator finishes first, and none begins
+        // while the database is dropped.
+        await using var lifecycle = await TryLockAsync(MasterLocks.LifecycleOf(id), RequestWait, cancellationToken);
+        if (lifecycle is null)
+        {
+            return Busy();
+        }
+
+        if (await ReadAsync(id, cancellationToken) is not { } organization)
         {
             return Error.NotFound(Texts.T("Організацію не знайдено."));
         }
 
-        organization.BeginDeletion();
-        await master.SaveChangesAsync(cancellationToken);
-        registry.Invalidate();
+        // One whose deletion a request began and did not finish (cut off) is finished again.
+        if (organization.State != OrganizationState.Deleting)
+        {
+            organization.BeginDeletion();
+            await master.SaveChangesAsync(cancellationToken);
+            registry.Invalidate();
+        }
 
         // The deletion is decided and saved: what the request does not finish (the trail of a large organization takes
         // its time, a client or a proxy that gives up cancels it) the background work finishes within its period, not
-        // the next start (OrganizationCreationService; review R5-Q03). Should the background work have taken it in
-        // between, the request waits for it, so the answer still comes after the organization is gone.
-        await FinishDeletionAsync(id, wait: true, cancellationToken);
+        // the next start (OrganizationCreationService; review R5-Q03), once this request's lock is gone.
+        await FinishDeletionLockedAsync(id, cancellationToken);
         return organization;
     }
 
@@ -354,23 +407,8 @@ public sealed partial class OrganizationProvisioning(
     /// <returns>Whether this call finished the deletion.</returns>
     public async Task<bool> FinishDeletionAsync(Guid id, bool wait, CancellationToken cancellationToken)
     {
-        await using var connection = await TryLockAsync(MasterLocks.DeletionOf(id), wait, cancellationToken);
-        if (connection is null)
-        {
-            return false;
-        }
-
-        // Read after the lock, from the database (this scope may track it from before): the holder before may have
-        // finished it.
-        if (!await master.Organizations.AsNoTracking().AnyAsync(o => o.Id == id && o.State == OrganizationState.Deleting, cancellationToken))
-        {
-            return false;
-        }
-
-        var organization = await master.Organizations.FirstAsync(o => o.Id == id, cancellationToken);
-        await master.Entry(organization).ReloadAsync(cancellationToken);
-        await RemoveAsync(organization, cancellationToken);
-        return true;
+        await using var connection = await TryLockAsync(MasterLocks.LifecycleOf(id), wait ? Timeout.InfiniteTimeSpan : TimeSpan.Zero, cancellationToken);
+        return connection is not null && await FinishDeletionLockedAsync(id, cancellationToken);
     }
 
     /// <summary>
@@ -445,14 +483,33 @@ public sealed partial class OrganizationProvisioning(
     }
 
     /// <summary>
-    /// Gives the roles of an organization new random passwords.
+    /// Gives the roles of an organization new random passwords (a request of the administration: it waits for another
+    /// operation on the organization at most <see cref="RequestWait"/>).
     /// </summary>
     /// <param name="id">The organization.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The organization, or an error.</returns>
-    public async Task<Result<Organization>> RotatePasswordsAsync(Guid id, CancellationToken cancellationToken)
+    public Task<Result<Organization>> RotatePasswordsAsync(Guid id, CancellationToken cancellationToken)
+        => RotatePasswordsAsync(id, RequestWait, cancellationToken);
+
+    /// <summary>
+    /// Gives the roles of an organization new random passwords, under its lifecycle lock (review R5-08): a backup signing
+    /// in with the old ones, a restore or a start repairing the roles finish first.
+    /// </summary>
+    /// <param name="id">The organization.</param>
+    /// <param name="wait">How long to wait for another operation on the organization (the operator's command: until it
+    /// is free, <see cref="Timeout.InfiniteTimeSpan"/>).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The organization, or an error (409 <c>organization_busy</c> when the wait ended first).</returns>
+    public async Task<Result<Organization>> RotatePasswordsAsync(Guid id, TimeSpan wait, CancellationToken cancellationToken)
     {
-        if (await master.Organizations.FirstOrDefaultAsync(o => o.Id == id, cancellationToken) is not { } organization)
+        await using var lifecycle = await TryLockAsync(MasterLocks.LifecycleOf(id), wait, cancellationToken);
+        if (lifecycle is null)
+        {
+            return Busy();
+        }
+
+        if (await ReadAsync(id, cancellationToken) is not { } organization)
         {
             return Error.NotFound(Texts.T("Організацію не знайдено."));
         }
@@ -493,6 +550,44 @@ public sealed partial class OrganizationProvisioning(
     }
 
     /// <summary>
+    /// Backs up an organization (the operator's <c>backup</c>) under its lifecycle lock (review R5-08): the command
+    /// waits for another operation on it, then reads it again — one deleted or being deleted meanwhile is not backed up,
+    /// and no rotation of the passwords, restore or deletion begins while <c>pg_dump</c> reads its database.
+    /// </summary>
+    /// <param name="id">The organization.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The folder of the backup.</returns>
+    /// <exception cref="InvalidOperationException">When the organization is gone or neither active nor suspended.</exception>
+    public async Task<string> BackupAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using var lifecycle = await TryLockAsync(MasterLocks.LifecycleOf(id), Timeout.InfiniteTimeSpan, cancellationToken);
+        var organization = await ReadAsync(id, cancellationToken) ?? throw new InvalidOperationException("The organization is gone (deleted meanwhile).");
+        if (organization.State is not (OrganizationState.Active or OrganizationState.Suspended))
+        {
+            throw new InvalidOperationException($"The organization {organization.Code} is {organization.State}: only an active or suspended one is backed up.");
+        }
+
+        return await backups.BackupAsync(organization, cancellationToken);
+    }
+
+    /// <summary>
+    /// Restores a backup into an organization (the operator's <c>restore</c>) under its lifecycle lock (review R5-08): the
+    /// command waits for another operation on it, then reads it again, so a deletion or a resumption that began meanwhile
+    /// is never raced — it must still be suspended (<see cref="OrganizationBackups.RestoreAsync"/>).
+    /// </summary>
+    /// <param name="id">The organization.</param>
+    /// <param name="folder">The backup folder.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The backup's manifest.</returns>
+    /// <exception cref="InvalidOperationException">When the organization is gone.</exception>
+    public async Task<BackupManifest> RestoreAsync(Guid id, string folder, CancellationToken cancellationToken)
+    {
+        await using var lifecycle = await TryLockAsync(MasterLocks.LifecycleOf(id), Timeout.InfiniteTimeSpan, cancellationToken);
+        var organization = await ReadAsync(id, cancellationToken) ?? throw new InvalidOperationException("The organization is gone (deleted meanwhile).");
+        return await backups.RestoreAsync(organization, folder, cancellationToken);
+    }
+
+    /// <summary>
     /// Settles a rotation of the passwords an interruption left (the start, before the roles are repaired): the new
     /// passwords become current when the roles sign in with them, else they are forgotten and the repair sets the current
     /// ones again.
@@ -523,7 +618,7 @@ public sealed partial class OrganizationProvisioning(
 
     /// <summary>
     /// Removes what a failed creation created (roles, database, files, the registry row) — only while the organization is
-    /// still being created (review R5-Q06): it is read again from the database, under the creation's lock its caller
+    /// still being created (review R5-Q06): it is read again from the database, under the lifecycle lock its caller
     /// holds, and one that became active (a save whose answer was lost after it activated it), suspended or is being
     /// deleted is never touched.
     /// </summary>
@@ -547,6 +642,13 @@ public sealed partial class OrganizationProvisioning(
     /// </summary>
     /// <returns>The password.</returns>
     private static string NewPassword() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    /// <summary>
+    /// The answer to a request that found another operation on the organization under way (review R5-08).
+    /// </summary>
+    /// <returns>409 <c>organization_busy</c>.</returns>
+    private static Error Busy()
+        => Error.Conflict(Texts.T("З організацією зараз виконується інша дія (резервне копіювання, відновлення, зміна паролів, призупинення чи видалення). Спробуйте за хвилину."), "organization_busy");
 
     /// <summary>
     /// Logs that the background work created an organization.
@@ -705,13 +807,53 @@ public sealed partial class OrganizationProvisioning(
     }
 
     /// <summary>
+    /// Finishes the deletion of an organization under its lifecycle lock, which the caller holds.
+    /// </summary>
+    /// <param name="id">The organization.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether this call finished the deletion.</returns>
+    private async Task<bool> FinishDeletionLockedAsync(Guid id, CancellationToken cancellationToken)
+    {
+        // Read after the lock, from the database (this scope may track it from before): the holder before may have
+        // finished it.
+        if (!await master.Organizations.AsNoTracking().AnyAsync(o => o.Id == id && o.State == OrganizationState.Deleting, cancellationToken))
+        {
+            return false;
+        }
+
+        var organization = await master.Organizations.FirstAsync(o => o.Id == id, cancellationToken);
+        await master.Entry(organization).ReloadAsync(cancellationToken);
+        await RemoveAsync(organization, cancellationToken);
+        return true;
+    }
+
+    /// <summary>
+    /// Reads an organization from the database under its lock: the values the database holds now, also when this scope
+    /// tracked it from an earlier read.
+    /// </summary>
+    /// <param name="id">The organization.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The organization (tracked), or <see langword="null"/> when it is gone.</returns>
+    private async Task<Organization?> ReadAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (await master.Organizations.FirstOrDefaultAsync(o => o.Id == id, cancellationToken) is not { } organization)
+        {
+            return null;
+        }
+
+        await master.Entry(organization).ReloadAsync(cancellationToken);
+        return organization;
+    }
+
+    /// <summary>
     /// Takes a PostgreSQL advisory lock of the master database on a connection of its own (no pool): it is held until the
     /// connection is disposed, also when the work fails or the process ends (<see cref="MasterLocks"/>).
     /// </summary>
     /// <param name="key">The name of the lock.</param>
-    /// <param name="wait">Whether to wait while another one holds it (only the cancellation ends the wait).</param>
+    /// <param name="wait">How long to wait while another one holds it (<see cref="TimeSpan.Zero"/>: not at all,
+    /// <see cref="Timeout.InfiniteTimeSpan"/>: until it is free, only the cancellation ends the wait).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The connection holding the lock, or <see langword="null"/> when another one holds it.</returns>
-    private Task<NpgsqlConnection?> TryLockAsync(string key, bool wait, CancellationToken cancellationToken)
+    /// <returns>The connection holding the lock, or <see langword="null"/> when another one held it all the while.</returns>
+    private Task<NpgsqlConnection?> TryLockAsync(string key, TimeSpan wait, CancellationToken cancellationToken)
         => MasterLocks.TakeAsync(master.Database.GetConnectionString() ?? throw new InvalidOperationException("The master database has no connection string."), key, wait, cancellationToken);
 }

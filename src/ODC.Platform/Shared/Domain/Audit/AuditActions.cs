@@ -195,4 +195,11 @@ public static class AuditActions
     /// platform's trail; the entity is the message; the details name the recipient's domain and its last error.
     /// </summary>
     public const string EmailDiscarded = "email.discarded";
+
+    /// <summary>
+    /// The platform created the key of its files (requests to the support, images, the trails of deleted organizations):
+    /// the master database held none and nothing encrypted with an earlier one was found (review R5-V07). The platform's
+    /// trail, written with the key in one save.
+    /// </summary>
+    public const string PlatformKeyCreated = "storage.platform-key-created";
 }

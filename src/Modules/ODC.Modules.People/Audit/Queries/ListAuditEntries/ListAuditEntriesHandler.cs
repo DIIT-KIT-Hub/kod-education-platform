@@ -76,38 +76,52 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
 
         var total = await platform.CountAsync(cancellationToken);
 
-        // Each trail gives at most the entries up to the end of the page; the merge takes the page from them.
-        var candidates = (await platform.OrderByDirection(static e => e.OccurredAt, descending).ThenById().Take(needed).ToListAsync(cancellationToken))
-            .ConvertAll(static e => (Entry: e, Code: (string?)null));
-        async Task<(int Count, List<AuditEntry> Top)> ReadAsync(OrganizationDbContext organization)
+        // Each trail gives at most the entries up to the end of the page, as their identifiers and moments only (review
+        // R5-12): the merge takes the page from them, and only the page's entries are read whole (their record of changes
+        // is jsonb of up to 64 KB each), never the thousands of candidates of a far page.
+        var candidates = (await TopAsync(platform, descending, needed, cancellationToken)).ConvertAll(static e => (e.Id, e.OccurredAt, Source: (Organization?)null));
+        async Task<(int Count, List<(Guid Id, DateTimeOffset OccurredAt)> Top)> ReadAsync(OrganizationDbContext organization)
         {
             var entries = Filter(organization.AuditEntries.AsNoTracking(), request);
-            return (await entries.CountAsync(cancellationToken), await entries.OrderByDirection(static e => e.OccurredAt, descending).ThenById().Take(needed).ToListAsync(cancellationToken));
+            return (await entries.CountAsync(cancellationToken), await TopAsync(entries, descending, needed, cancellationToken));
         }
 
-        List<Gathered<(int Count, List<AuditEntry> Top)>> organizations = [];
+        List<Gathered<(int Count, List<(Guid Id, DateTimeOffset OccurredAt)> Top)>> organizations = [];
         if (trail is null)
         {
             organizations = await across.ReadEveryAsync(ReadAsync, cancellationToken);
         }
         else if (chosen is { IsActive: true })
         {
-            (int Count, List<AuditEntry> Top) read = default;
+            (int Count, List<(Guid Id, DateTimeOffset OccurredAt)> Top) read = default;
             await across.RunInAsync(chosen, async services => read = await ReadAsync(services.GetRequiredService<OrganizationDbContext>()));
-            organizations.Add(new Gathered<(int Count, List<AuditEntry> Top)>(chosen, read));
+            organizations.Add(new Gathered<(int Count, List<(Guid Id, DateTimeOffset OccurredAt)> Top)>(chosen, read));
         }
 
         foreach (var part in organizations)
         {
             total += part.Value.Count;
-            candidates.AddRange(part.Value.Top.Select(e => (Entry: e, Code: (string?)part.Organization.Code)));
+            candidates.AddRange(part.Value.Top.Select(e => (e.Id, e.OccurredAt, Source: (Organization?)part.Organization)));
         }
 
-        var page = (descending ? candidates.OrderByDescending(static e => e.Entry.OccurredAt) : candidates.OrderBy(static e => e.Entry.OccurredAt))
-            .ThenBy(static e => e.Entry.Id)
+        var chosenPage = (descending ? candidates.OrderByDescending(static e => e.OccurredAt) : candidates.OrderBy(static e => e.OccurredAt))
+            .ThenBy(static e => e.Id)
             .Skip((request.CurrentPage - 1) * size)
             .Take(size)
             .ToList();
+        var whole = await ReadWholeAsync(chosenPage, cancellationToken);
+
+        // An entry gone between the two reads (the operator archived it meanwhile, or its organization stopped answering)
+        // is left out of the page.
+        List<(AuditEntry Entry, string? Code)> page = [];
+        foreach (var candidate in chosenPage)
+        {
+            if (whole.TryGetValue((candidate.Source?.Id, candidate.Id), out var entry))
+            {
+                page.Add((entry, candidate.Source?.Code));
+            }
+        }
+
         var userIds = page.Select(static e => e.Entry.UserId).OfType<Guid>().Distinct().ToList();
         var photos = await db.Users
             .AsNoTracking()
@@ -133,6 +147,18 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
             size,
             total);
     }
+
+    /// <summary>
+    /// The first entries of a trail in the order of the log: their identifiers and moments only.
+    /// </summary>
+    /// <param name="entries">The filtered trail.</param>
+    /// <param name="descending">Whether the newest come first.</param>
+    /// <param name="count">How many.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The identifiers and moments.</returns>
+    private static async Task<List<(Guid Id, DateTimeOffset OccurredAt)>> TopAsync(IQueryable<AuditEntry> entries, bool descending, int count, CancellationToken cancellationToken)
+        => (await entries.OrderByDirection(static e => e.OccurredAt, descending).ThenById().Select(static e => new { e.Id, e.OccurredAt }).Take(count).ToListAsync(cancellationToken))
+            .ConvertAll(static e => (e.Id, e.OccurredAt));
 
     /// <summary>
     /// The entries of the platform's trail about an organization: its suspension, resumption, new passwords and
@@ -189,5 +215,48 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
         }
 
         return entries;
+    }
+
+    /// <summary>
+    /// Reads the entries of a page whole, from the trail each comes from: the platform's in the master database, an
+    /// organization's in its own (one read per trail).
+    /// </summary>
+    /// <param name="page">The page: each entry's identifier and organization (none: the platform's trail).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The entries by their organization and identifier.</returns>
+    private async Task<Dictionary<(Guid? Organization, Guid Id), AuditEntry>> ReadWholeAsync(List<(Guid Id, DateTimeOffset OccurredAt, Organization? Source)> page, CancellationToken cancellationToken)
+    {
+        Dictionary<(Guid? Organization, Guid Id), AuditEntry> whole = [];
+        var platformIds = page.Where(static c => c.Source is null).Select(static c => c.Id).ToList();
+        if (platformIds.Count > 0)
+        {
+            foreach (var entry in await db.AuditEntries.AsNoTracking().Where(e => platformIds.Contains(e.Id)).ToListAsync(cancellationToken))
+            {
+                whole[(null, entry.Id)] = entry;
+            }
+        }
+
+        foreach (var trail in page.Where(static c => c.Source is not null).GroupBy(static c => c.Source!.Id))
+        {
+            var source = trail.First().Source!;
+            var ids = trail.Select(static c => c.Id).ToList();
+            try
+            {
+                await across.RunInAsync(source, async services =>
+                {
+                    foreach (var entry in await services.GetRequiredService<OrganizationDbContext>().AuditEntries.AsNoTracking().Where(e => ids.Contains(e.Id)).ToListAsync(cancellationToken))
+                    {
+                        whole[(source.Id, entry.Id)] = entry;
+                    }
+                });
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // An organization that stopped answering since its candidates were read is left out, as the work across
+                // organizations leaves out one that fails: its entries are missing from this page.
+            }
+        }
+
+        return whole;
     }
 }

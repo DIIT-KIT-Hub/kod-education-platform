@@ -189,6 +189,7 @@ export const auditCategories: readonly { readonly prefix: string; readonly name:
     { prefix: "audit.", name: msg`Журнал аудиту` },
     { prefix: "outbox.", name: msg`Черга подій` },
     { prefix: "email.", name: msg`Черга листів` },
+    { prefix: "storage.", name: msg`Сховище файлів` },
     { prefix: "data.", name: msg`Інші зміни даних` },
 ];
 
@@ -270,5 +271,6 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "outbox.discarded": msg({ message: "Подію вилучено з черги", context: "audit" }),
     "email.retried": msg({ message: "Повторне надсилання листа з черги", context: "audit" }),
     "email.discarded": msg({ message: "Лист вилучено з черги", context: "audit" }),
+    "storage.platform-key-created": msg({ message: "Створено ключ файлів платформи", context: "audit" }),
     "data.changed": msg({ message: "Зміна даних", context: "audit" }),
 };

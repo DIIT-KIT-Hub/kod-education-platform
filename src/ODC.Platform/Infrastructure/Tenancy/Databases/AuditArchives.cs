@@ -105,7 +105,21 @@ public sealed class AuditArchives(
     /// <summary>
     /// Gets the folder of the archives (<c>Organizations:BackupRoot/audit</c>).
     /// </summary>
-    public string Folder => Path.Combine(Path.GetFullPath(Path.Combine(environment.ContentRootPath, options.Value.BackupRoot)), "audit");
+    public string Folder => FolderOf(options.Value, environment);
+
+    /// <summary>
+    /// The folder of the archives under the settings (<c>Organizations:BackupRoot/audit</c>): the platform's key looks
+    /// there for archives written with an earlier key (review R5-V07).
+    /// </summary>
+    /// <param name="options">The settings of organizations.</param>
+    /// <param name="environment">The host environment.</param>
+    /// <returns>The absolute folder.</returns>
+    public static string FolderOf(OrganizationOptions options, IHostEnvironment environment)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(environment);
+        return Path.Combine(Path.GetFullPath(Path.Combine(environment.ContentRootPath, options.BackupRoot)), "audit");
+    }
 
     /// <summary>
     /// The name of the archive of a deleted organization's trail: one per organization (review R4-V04), named by its code
@@ -276,7 +290,8 @@ public sealed class AuditArchives(
                 }
             }
 
-            File.Move(temporary, file, overwrite: true);
+            // The folder's new entry is on the disk before the deletion goes on (review R5-V06).
+            DurableMoves.MoveFile(temporary, file, overwrite: true);
             return new AuditArchive(file, count, digest);
         }
         finally
@@ -440,7 +455,8 @@ public sealed class AuditArchives(
                 throw new InvalidOperationException($"The audit archive {Path.GetFileName(file)} does not read back as written with the platform's key; the original is kept.");
             }
 
-            File.Move(temporary, file, overwrite: true);
+            // The folder's new entry is on the disk before the deletion goes on (review R5-V06).
+            DurableMoves.MoveFile(temporary, file, overwrite: true);
             return ArchiveAdoption.Adopted;
         }
         finally
@@ -511,7 +527,7 @@ public sealed class AuditArchives(
                 throw new InvalidOperationException("The audit archive does not read back as written; nothing was deleted.");
             }
 
-            File.Move(temporary, file);
+            DurableMoves.MoveFile(temporary, file);
             moved = true;
             var digest = Convert.ToHexStringLower(hash);
             await using (var record = new NpgsqlCommand(
@@ -691,7 +707,7 @@ public sealed class AuditArchives(
         }
 
         await damaged(new DamagedArchive(Path.GetFileName(file), Path.GetFileName(target), error));
-        File.Move(file, target);
+        DurableMoves.MoveFile(file, target);
     }
 
     /// <summary>

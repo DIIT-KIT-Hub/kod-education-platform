@@ -357,7 +357,15 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   database (`pg_database_size`) and files (`StorageUsage`), and, for an active one with the latest schema, what its
   database holds (read in a scope of that organization: counts, people with positions, the holders of `users.manage`,
   its audit trail merged with the platform's entries about it); a suspended one shows its people from their accounts. A
-  start finishes an interrupted creation or deletion. `Organization` has an `xmin` row version (a concurrent change
+  start finishes an interrupted creation or deletion. **One lifecycle lock per organization** (`MasterLocks.LifecycleOf`,
+  review R5-08): its creation, suspension, resumption, deletion, the rotation of its passwords, its backup and restore —
+  the administration's requests, the background work, the start's preparation and the operator's commands alike —
+  take it and read the organization again under it; a request waits at most `OrganizationProvisioning.RequestWait`
+  (10 s) and answers 409 `organization_busy`, the operator's commands (`OrganizationProvisioning.BackupAsync`,
+  `RestoreAsync`, `RotatePasswordsAsync` with an infinite wait) and the start wait until it is free (the start says
+  so in the log). A suspension also takes `MasterLocks.Suspensions`, so "never the last active organization" is decided
+  by one suspension at a time, and locks the sign-in to the database first (`NOLOGIN`, its connections ended; undone
+  when the save fails), then marks it suspended and ends the sessions. `Organization` has an `xmin` row version (a concurrent change
   answers 409 `concurrency`); only a suspended organization is deleted (a failed creation removes itself), and before its
   database is dropped its whole audit trail is kept (`AuditArchives.KeepTrailOfAsync`: JSON lines in
   `Organizations:BackupRoot/audit` encrypted with the platform's key, read back before the drop, audited as
@@ -407,7 +415,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `audit_entries` and writing `__EFMigrationsHistory` revoked, in one transaction; refused: a role that is or belongs
   to the owner or the trail's owner, or keeps those privileges through `PUBLIC` or `pg_write_all_data`); the log
   table in the master gets nothing for it (`PrepareLogTableAsync`). The operator's commands repair the role first
-  (they run without the start). `Database:SeparateRole=false` or an owner's connection string without a password (or a
+  (they run without the start), under the start's advisory lock (`DatabaseInitializer.RepairMasterRoleAsync`, review
+  R4-X03: a server starting meanwhile changes the same role), and wait for a start under way. `Database:SeparateRole=false` or an owner's connection string without a password (or a
   database name) keeps the requests on the owner (`MasterDatabase.SharedReason`, a warning in every environment).
   Rotating the owner's password means restarting every server: each sets the new derived password at its start. The
   account serving the requests holding a power stops the start; every start (in every environment: a developer's
@@ -435,13 +444,21 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `Organizations:SeparateRoles=false` uses the master owner's credentials for every database. A suspension locks the app role
   (`NOLOGIN`).
 - **Files** (`LocalFileStorage`, scoped): `{PrivateRoot}/orgs/{organization}/…` with the organization's key and
-  `{PrivateRoot}/platform/…` (`tickets`, images) with the platform's key (`PlatformSecret`), every file in the
+  `{PrivateRoot}/platform/…` (`tickets`, images) with the platform's key (`PlatformSecret`; created by the start,
+  audited as `storage.platform-key-created` in the platform's trail, and only when nothing shows one existed — files
+  under `{PrivateRoot}/platform`, archives of the platform or of deleted organizations under `BackupRoot/audit`, rows
+  of `media_files` or of a module's platform files (`IPlatformFileReferences`: the requests' attachments); else the
+  start stops with `PlatformKeyMissingException` naming them, `docs/DEPLOYMENT.md` "The platform's key", review
+  R5-V07), every file in the
   `EncryptedFile` format (AES-256-GCM in 64 KiB chunks, a key per file by HKDF bound to its storage key — `ODC2`; files of
   the first version `ODC1` have no binding and are still read —, seekable for ranges). The organization
   is the unit of work's, so a storage key of another organization opens nothing. The SHA-256 of a document is of the
-  content (the browser checks it before signing).
+  content (the browser checks it before signing). A rename that makes something durable (an audit archive, a backup's
+  folder, a restore's swap) goes through `DurableMoves` (review R5-V06), which synchronizes the folders it changed
+  (`fsync` of the directory on Unix, nothing on Windows), so a crash right after it cannot lose the new name.
 - **Migrator**: every start (`DatabaseInitializer.PrepareOrganizationsAsync`, `Organizations:MigrationParallelism` at
-  once; several servers take turns through a PostgreSQL advisory lock held for the whole start) repairs the roles and
+  once; several servers take turns through a PostgreSQL advisory lock held for the whole start; each organization under
+  its lifecycle lock, read again: one deleted meanwhile is left alone) repairs the roles and
   privileges (`RepairAsync`: a missing database is never created again empty — only `CreateAsync` of a new
   organization creates one), migrates as the owner (`Organizations:MigrationTimeoutSeconds` per command, 600; the
   administration account's commands — creating, dropping, renaming databases — get the same limit) and records
@@ -454,7 +471,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   word.
 - **Backups** (`OrganizationBackups`): `pg_dump` as the owner encrypted with the organization's key, its files (already
   encrypted) and a manifest with the key as the registry keeps it (Data Protection), written into `<folder>.tmp` and
-  renamed when whole; `backup --all` goes on after a failure and exits 1. A restore (`OperatorCommands` and
+  renamed when whole (the manifest flushed to the disk, both folders synchronized: `DurableMoves`); the backup and the
+  restore run under the organization's lifecycle lock and read it again there (a deleted or deleting one is not backed
+  up, a restore needs it still suspended); `backup --all` goes on after a failure and exits 1. A restore (`OperatorCommands` and
   `RestoreAsync`) only into a suspended organization: the whole backup is read first (`VerifyAsync`: every encrypted
   chunk, every zip entry, safe names), restored into `<database>_rst` and migrated, the files into a sibling folder; only
   then do both replace the old ones (`ReplaceDatabaseAsync`: renamed aside, then dropped; a database that is gone is
@@ -500,7 +519,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   until the next save of either database (`PendingAudit`), so an organization's action is audited in its database and
   an account change in the master one; a slice that saves both names the trail (`AuditTrail.Organization`: editing or
   importing people, whose accounts are saved first; `AuditTrail.Platform`: creating an organization) and the entry
-  waits for that database. The audit log merges both trails.
+  waits for that database. The audit log merges both trails (`ListAuditEntries`: each trail gives the identifiers and
+  moments of its candidates, and only the page's entries are read whole, from their own trail: review R5-12).
 - **Changes in the audit trail** (`AuditEntry.Changes`, jsonb): while an entry waits, every save of either database
   records what it changes (`AuditChanges` from the change tracker, in `PendingAuditInterceptor`): each added, changed
   or removed entity with its key and the whole entity before and after (`Before` / `After`, `Changed` names the
@@ -1072,7 +1092,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   master database (`TrustApproval`, table `trust_list_approvals`: certificates, servers, the provider list's digest),
   so one decision holds for every server — another server takes the approved list at its next readiness check or
   refresh —; `TrustListStore`, `ITrustListApproval`, operator command `trust-list [approve TAG]` (the tag covers both
-  files), audit `signing.trust-list-approved` (in the same save as the approvals), readiness degraded; removals need no
+  files), audit `signing.trust-list-approved` (in the same transaction as the approvals, each written with
+  `INSERT … ON CONFLICT (kind, value) DO NOTHING`, so an approval racing another one that shares a certificate keeps
+  the rest, and the list becomes current only after every approval it needs is read back: review R5-V08), readiness
+  degraded; removals need no
   approval; the download uses HTTPS straight to the publisher, no system proxy, no redirect and public addresses only — the publisher signs neither file, so the channel and the approvals vouch for a list and a bundle that carries a signature is refused, review L14); the
   national algorithms (ДСТУ 4145, ГОСТ 34.311, ДСТУ 7564) by the IIT native library on the server
   (`IitSignatureVerifier`, `Signing:Iit:*`; it runs offline and goes online only for a revocation check whose servers

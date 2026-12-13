@@ -22,7 +22,7 @@ Rules of this project:
   trust list). The host answers `ILiveMessages` (`Shared/Realtime`: a change pushed to the open pages over its SignalR
   hub; the chats and the notifications send through it).
 - **The start** (`Infrastructure/Persistence/Seeding/DatabaseInitializer`): migrates the master as its owner, then
-  prepares the master's application role (`PrepareMasterRoleAsync`; the operator's commands run it too) before anything
+  prepares the master's application role (`PrepareMasterRoleAsync`; the operator's commands run it too, under the start's lock: `RepairMasterRoleAsync`, review R4-X03) before anything
   else opens `MasterDbContext`, which connects as that role (`MasterDatabase`), and migrates every organization
   (the migrator: roles, privileges, an interrupted creation or deletion, the members' copies), creates the platform's
   own data (roles, unit types, the first organization and administrator, with `Seed:DemoData` the demo people) and runs

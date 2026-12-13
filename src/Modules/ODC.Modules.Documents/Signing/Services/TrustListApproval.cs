@@ -57,6 +57,13 @@ internal sealed partial class TrustListApproval(TrustListStore store, TrustDecis
                 string.Create(CultureInfo.InvariantCulture, $"Список довіри {described.Tag}, нові сертифікати ЦСК: {(authorities.Length > 0 ? authorities : "—")}; нові сервери надавачів: {(servers.Length > 0 ? servers : "—")}"),
                 cancellationToken);
             LogApproved(logger, described.Tag, described.Authorities.Count, described.Servers.Count);
+
+            // The list becomes current only when the master database holds every approval it needs, as every other
+            // server will judge it (review R5-V08).
+            if (!(await decisions.NoveltyAsync(held, cancellationToken)).IsEmpty)
+            {
+                throw new InvalidOperationException($"The master database does not hold every approval of the trust list {described.Tag}: it is not made current.");
+            }
         }
 
         await store.ReplaceAsync(held, cancellationToken);

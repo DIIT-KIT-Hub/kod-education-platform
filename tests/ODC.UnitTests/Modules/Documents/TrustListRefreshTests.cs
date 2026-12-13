@@ -234,6 +234,44 @@ public sealed class TrustListRefreshTests : IClassFixture<PostgresDatabase>, IDi
     }
 
     [Fact]
+    public async Task An_approval_racing_another_of_a_common_new_certificate_keeps_every_other_approval_of_its_list()
+    {
+        // Review R5-V08: two operators approve at the same moment two lists that bring the same new CA certificate. The
+        // other operator's transaction writes the certificate first; this approval still writes its server and its
+        // provider list, so the list it audits as approved is approved for every server.
+        using var root = NewRoot("CN=Спільний новий ЦСК");
+        var store = Store();
+        var list = WithServer(With(store.Current, root), "ocsp.second-provider.example.ua");
+        var token = TestContext.Current.CancellationToken;
+        var decisions = Decisions(store);
+        var novelty = await decisions.NoveltyAsync(list, token);
+        Assert.Contains(TrustList.Fingerprint(root), novelty.Certificates);
+
+        await using (var other = new MasterDbContext(_database.MasterOptions))
+        {
+            await using var transaction = await other.Database.BeginTransactionAsync(token);
+            other.Set<TrustApproval>().Add(new TrustApproval(TrustApprovalKind.Certificate, TrustList.Fingerprint(root), root.Subject, new string('a', 64), DateTimeOffset.UtcNow));
+            await other.SaveChangesAsync(token);
+
+            // This approval meets the other one's row on the unique index (it waits for it while it is not committed).
+            var approving = decisions.RecordAsync(list, novelty, "Список довіри, схвалений одночасно з іншим", token);
+            await transaction.CommitAsync(token);
+            await approving;
+        }
+
+        var approvals = await ApprovalsAsync();
+        Assert.Single(approvals, a => a == (TrustApprovalKind.Certificate, TrustList.Fingerprint(root)));
+        Assert.Contains((TrustApprovalKind.Host, "ocsp.second-provider.example.ua"), approvals);
+        Assert.Contains((TrustApprovalKind.Providers, TrustListStore.ProvidersDigestOf(list)), approvals);
+        Assert.True((await decisions.NoveltyAsync(list, token)).IsEmpty);
+        Assert.Equal("signing.trust-list-approved", Assert.Single(_audit.Entries).Action);
+
+        // Approving the same again writes nothing twice and is no failure.
+        await decisions.RecordAsync(list, novelty, "Те саме ще раз", token);
+        Assert.Equal(approvals.Count, (await ApprovalsAsync()).Count);
+    }
+
+    [Fact]
     public async Task A_held_list_is_forgotten_when_the_source_publishes_the_current_one_and_removals_need_no_approval()
     {
         var store = Store();
