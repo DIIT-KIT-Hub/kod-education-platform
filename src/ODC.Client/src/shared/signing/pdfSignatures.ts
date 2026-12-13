@@ -803,10 +803,7 @@ function isAllowedInfo(was: PdfValue | undefined, defined: PdfObject, budget: Pd
  * @returns Whether it is such a copy.
  */
 function isInformationCopy(value: PdfValue): boolean {
-    return (
-        value.kind === "dictionary" &&
-        [...value.entries].every(([key, entry]) => changingInfoKeys.has(key) && entry.kind === "string")
-    );
+    return value.kind === "dictionary" && [...value.entries].every(([key, entry]) => changingInfoKeys.has(key) && entry.kind === "string");
 }
 
 /**
