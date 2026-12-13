@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Modules.Identity.Auth.Services;
+using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
@@ -12,13 +13,16 @@ namespace ODC.Modules.Identity.Auth.Commands.CompleteSignIn;
 
 /// <summary>
 /// Signs in with a recovery code (each works once). The pending sign-in is held while the code is checked and the code
-/// is counted on the account before it is checked, like the authenticator's.
+/// is counted on the account before it is checked, like the authenticator's. Redeeming the code saves the account; a
+/// save that races a parallel attempt is made again on the account as the database holds it, so a right code is never
+/// counted as wrong and a code another request redeemed meanwhile stays used (review R1-V04).
 /// </summary>
 /// <param name="signInManager">The sign-in manager.</param>
 /// <param name="userManager">The user manager (redeems the code).</param>
 /// <param name="flow">The shared sign-in steps.</param>
+/// <param name="saves">Saves the redemption again after a lost race.</param>
 /// <param name="audit">The audit logger.</param>
-internal sealed class CompleteSignInWithRecoveryCodeHandler(SignInManager<User> signInManager, UserManager<User> userManager, SignInFlow flow, IAuditLogger audit) : IRequestHandler<CompleteSignInWithRecoveryCodeCommand, Result>
+internal sealed class CompleteSignInWithRecoveryCodeHandler(SignInManager<User> signInManager, UserManager<User> userManager, SignInFlow flow, AccountSaves saves, IAuditLogger audit) : IRequestHandler<CompleteSignInWithRecoveryCodeCommand, Result>
 {
     /// <inheritdoc />
     public async Task<Result> HandleAsync(CompleteSignInWithRecoveryCodeCommand request, CancellationToken cancellationToken)
@@ -40,7 +44,7 @@ internal sealed class CompleteSignInWithRecoveryCodeHandler(SignInManager<User> 
             }
 
             var code = (request.Code ?? string.Empty).Replace(" ", string.Empty, StringComparison.Ordinal);
-            var outcome = await flow.CheckAsync(user, async () => (await userManager.RedeemTwoFactorRecoveryCodeAsync(user, code)).Succeeded, cancellationToken);
+            var outcome = await flow.CheckAsync(user, async () => (await saves.SaveAsync(user, () => userManager.RedeemTwoFactorRecoveryCodeAsync(user, code), cancellationToken)).Succeeded, cancellationToken);
             switch (outcome)
             {
                 case SecondFactorOutcome.Right:

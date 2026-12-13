@@ -29,6 +29,7 @@ namespace ODC.Modules.Identity.Auth.Services;
 /// <param name="redemptions">The uses of the pending sign-ins' tokens.</param>
 /// <param name="lockout">Counts the wrong codes of an account atomically, before they are checked.</param>
 /// <param name="devices">The browsers that signed in successfully.</param>
+/// <param name="saves">Saves the account again after a parallel attempt changed it (review R1-V04).</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class SignInFlow(
     SignInManager<User> signInManager,
@@ -39,6 +40,7 @@ internal sealed class SignInFlow(
     TwoFactorRedemptions redemptions,
     AccountLockout lockout,
     KnownDevices devices,
+    AccountSaves saves,
     TimeProvider timeProvider)
 {
     /// <summary>
@@ -268,7 +270,9 @@ internal sealed class SignInFlow(
     }
 
     /// <summary>
-    /// Saves the authenticator key being enrolled to the account (not yet enabled), so its code can be checked.
+    /// Saves the authenticator key being enrolled to the account (not yet enabled), so its code can be checked. A save that
+    /// races a parallel attempt (which changed the account's concurrency stamp) is made again on the account as the
+    /// database holds it (review R1-V04): it never writes a count back.
     /// </summary>
     /// <param name="user">The pending user.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -281,13 +285,24 @@ internal sealed class SignInFlow(
             return false;
         }
 
-        await keys.SetAuthenticatorKeyAsync(user, key, cancellationToken);
-        return (await userManager.UpdateAsync(user)).Succeeded;
+        var saved = await saves.SaveAsync(
+            user,
+            async () =>
+            {
+                await keys.SetAuthenticatorKeyAsync(user, key, cancellationToken);
+                return await userManager.UpdateAsync(user);
+            },
+            cancellationToken);
+        return saved.Succeeded;
     }
 
     /// <summary>
     /// Records a completed sign-in: the moment, the wrong second-factor codes forgotten (review I1: they would otherwise
-    /// add up across sign-ins into a lockout) and this browser remembered as a known device of the account (review L2).
+    /// add up across sign-ins into a lockout) and this browser remembered as a known device of the account (review L2). A
+    /// parallel attempt of a second factor (another pending sign-in of the account, a guesser who knows the password)
+    /// changes the account's concurrency stamp between the check and this save; the record is then made again on the
+    /// account as the database holds it (review R1-V04: the lost save stayed in the change tracker, so the audit entry's
+    /// save failed too and the owner with a right code got 409). The sign-in is audited whatever the outcome.
     /// </summary>
     /// <param name="user">The user.</param>
     /// <param name="method">How the user signed in (audit details).</param>
@@ -296,13 +311,20 @@ internal sealed class SignInFlow(
     public async Task RecordSignInAsync(User user, string method, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(user);
-        if (user.AccessFailedCount != 0 && userStore is IUserLockoutStore<User> lockouts)
-        {
-            await lockouts.ResetAccessFailedCountAsync(user, cancellationToken);
-        }
+        var now = timeProvider.GetUtcNow();
+        await saves.SaveAsync(
+            user,
+            async () =>
+            {
+                if (user.AccessFailedCount != 0 && userStore is IUserLockoutStore<User> lockouts)
+                {
+                    await lockouts.ResetAccessFailedCountAsync(user, cancellationToken);
+                }
 
-        user.RecordSignIn(timeProvider.GetUtcNow());
-        await userManager.UpdateAsync(user);
+                user.RecordSignIn(now);
+                return await userManager.UpdateAsync(user);
+            },
+            cancellationToken);
         devices.Remember(user.Id);
         await audit.WriteAsync(AuditActions.SignIn, user.Id, user.FullName, method, cancellationToken);
     }

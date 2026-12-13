@@ -154,6 +154,24 @@ public sealed class SignInThrottleTests
         Assert.False(throttle.TryReserve(guessed, "10.9.9.9", out _));
     }
 
+    [Fact]
+    public void A_clean_up_always_leaves_a_tenth_of_the_bound_free()
+    {
+        // R1-Q05: a full map whose forgotten counters freed a single place cleaned up (a pass over the whole map) at
+        // every insertion; now each clean-up leaves a tenth of the bound for the insertions after it.
+        var throttle = Create(static options => options.MaxSources = 100);
+        Assert.True(throttle.TryReserve(Key("forgotten@example.com"), "10.2.0.1", out _));
+        _clock.Advance(_limits.SourceWindow + TimeSpan.FromSeconds(1));
+        for (var i = 0; i < 99; i++)
+        {
+            Assert.True(throttle.TryReserve(Key($"fresh{i}@example.com"), $"10.3.0.{i + 1}", out _));
+        }
+
+        Assert.Equal(100, throttle.Count);
+        Assert.True(throttle.TryReserve(Key("next@example.com"), "10.4.0.1", out _));
+        Assert.Equal(91, throttle.Count);
+    }
+
     /// <summary>
     /// Normalizes an address like Identity does.
     /// </summary>

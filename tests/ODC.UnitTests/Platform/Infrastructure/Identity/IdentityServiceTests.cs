@@ -98,6 +98,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         services.AddSingleton<TimeProvider>(_clock);
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<AccountLockout>();
+        services.AddScoped<AccountSaves>();
         services.AddSingleton<SignInGuardStore>();
 
         // The real outbox: the notice of a lockout is a row of the master database written with its record.
@@ -535,6 +536,139 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
     }
 
     [Fact]
+    public async Task A_right_code_is_accepted_when_a_parallel_attempt_changed_the_account_before_its_marker_was_saved()
+    {
+        // Review R1-V04: the reservation of a parallel attempt changes the account's concurrency stamp; the save of the
+        // replay marker failed on it and the right code was counted as wrong.
+        var (user, secret) = await EnrolledAsync();
+        await ParallelAttemptAsync(user.Id);
+
+        Assert.True(await Users.VerifyTwoFactorTokenAsync(user, Users.Options.Tokens.AuthenticatorTokenProvider, Code(secret, 0)));
+
+        // The marker is stored, the replay refused, and the request's later saves go through.
+        Assert.False(await Users.VerifyTwoFactorTokenAsync(user, Users.Options.Tokens.AuthenticatorTokenProvider, Code(secret, 0)));
+        user.SetLanguage("en");
+        Assert.True((await Users.UpdateAsync(user)).Succeeded);
+        Assert.Equal(1, (await StoredAsync(user.Id)).AccessFailedCount);
+    }
+
+    [Fact]
+    public async Task A_code_another_request_used_meanwhile_stays_refused_after_the_lost_race()
+    {
+        // Review R1-V04: the save made again after a lost race checks the code again on the marker as the database holds
+        // it, so of two parallel requests with the same code only one succeeds.
+        var (user, secret) = await EnrolledAsync();
+        Assert.True(await Users.VerifyTwoFactorTokenAsync(user, Users.Options.Tokens.AuthenticatorTokenProvider, Code(secret, -1)));
+
+        // This request holds the marker of step -1; another one uses the code of step 0 meanwhile.
+        await using (var other = _services.CreateAsyncScope())
+        {
+            var manager = other.ServiceProvider.GetRequiredService<UserManager<User>>();
+            var own = (await manager.FindByIdAsync(user.Id.ToString()))!;
+            Assert.True(await manager.VerifyTwoFactorTokenAsync(own, manager.Options.Tokens.AuthenticatorTokenProvider, Code(secret, 0)));
+        }
+
+        Assert.False(await Users.VerifyTwoFactorTokenAsync(user, Users.Options.Tokens.AuthenticatorTokenProvider, Code(secret, 0)));
+        Assert.True(await Users.VerifyTwoFactorTokenAsync(user, Users.Options.Tokens.AuthenticatorTokenProvider, Code(secret, 1)));
+    }
+
+    [Fact]
+    public async Task Ending_all_sessions_while_a_parallel_attempt_changed_the_account_changes_the_stored_stamp()
+    {
+        // Review R1-V04: the failed save of the new stamp was ignored, so the sessions went on while the caller said they
+        // had ended.
+        var (user, _) = await EnrolledAsync();
+        var stamp = (await StoredAsync(user.Id)).SecurityStamp;
+        await ParallelAttemptAsync(user.Id);
+
+        await Identity.InvalidateSessionsAsync(user);
+
+        Assert.NotEqual(stamp, (await StoredAsync(user.Id)).SecurityStamp);
+    }
+
+    [Fact]
+    public async Task An_unlock_while_another_request_changed_the_account_lifts_the_stored_lock()
+    {
+        var (user, _) = await EnrolledAsync();
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.False(await Identity.VerifyAuthenticatorCodeAsync(user, "000000"));
+        }
+
+        await using (var other = _services.CreateAsyncScope())
+        {
+            var manager = other.ServiceProvider.GetRequiredService<UserManager<User>>();
+            var own = (await manager.FindByIdAsync(user.Id.ToString()))!;
+            own.SetLanguage("en");
+            Assert.True((await manager.UpdateAsync(own)).Succeeded);
+        }
+
+        await Identity.UnlockAsync(user);
+
+        var stored = await StoredAsync(user.Id);
+        Assert.Null(stored.LockoutEnd);
+        Assert.Equal(0, stored.AccessFailedCount);
+        Assert.Equal("en", stored.Language);
+    }
+
+    [Fact]
+    public async Task A_recorded_sign_in_is_saved_again_after_a_parallel_attempt_and_leaves_the_request_able_to_save()
+    {
+        // Review R1-V04: SignInFlow.RecordSignInAsync ignored the failed save, which stayed in the change tracker, so the
+        // save of the audit entry after it failed and the owner with a right code got 409.
+        var (user, _) = await EnrolledAsync();
+        await ParallelAttemptAsync(user.Id);
+        var saves = _scope.ServiceProvider.GetRequiredService<AccountSaves>();
+        var moment = _clock.GetUtcNow();
+        var runs = 0;
+
+        var result = await saves.SaveAsync(
+            user,
+            () =>
+            {
+                runs++;
+                user.AccessFailedCount = 0;
+                user.RecordSignIn(moment);
+                return Users.UpdateAsync(user);
+            },
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(2, runs);
+        var stored = await StoredAsync(user.Id);
+        Assert.Equal(moment, stored.LastSignInAt);
+        Assert.Equal(0, stored.AccessFailedCount);
+        var master = _scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        master.MediaFiles.Add(new MediaFile(Guid.NewGuid(), MediaPurpose.Avatar, user.Id, 100, 320, 320));
+        await master.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_change_that_keeps_losing_races_is_given_up_with_a_clean_change_tracker()
+    {
+        var (user, _) = await EnrolledAsync();
+        var saves = _scope.ServiceProvider.GetRequiredService<AccountSaves>();
+        var runs = 0;
+
+        var result = await saves.SaveAsync(
+            user,
+            async () =>
+            {
+                runs++;
+                await ParallelAttemptAsync(user.Id);
+                user.SetLanguage("en");
+                return await Users.UpdateAsync(user);
+            },
+            TestContext.Current.CancellationToken);
+
+        Assert.True(AccountSaves.IsConflict(result));
+        Assert.Equal(AccountSaves.MaxAttempts, runs);
+        var master = _scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        Assert.Equal(EntityState.Unchanged, master.Entry(user).State);
+        Assert.Null((await StoredAsync(user.Id)).Language);
+    }
+
+    [Fact]
     public async Task Without_an_authenticator_no_code_is_valid()
     {
         var user = await CreateAsync("p@example.com", Password);
@@ -642,6 +776,19 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
     {
         await using var scope = _services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<MasterDbContext>().Users.AsNoTracking().SingleAsync(u => u.Id == id, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Reserves an attempt of a second factor in a request of its own, as a parallel sign-in does: the account's
+    /// concurrency stamp changes in the database while this request holds the account it loaded.
+    /// </summary>
+    /// <param name="id">The account.</param>
+    /// <returns>A task.</returns>
+    private async Task ParallelAttemptAsync(Guid id)
+    {
+        await using var other = _services.CreateAsyncScope();
+        var own = (await other.ServiceProvider.GetRequiredService<UserManager<User>>().FindByIdAsync(id.ToString()))!;
+        Assert.True((await other.ServiceProvider.GetRequiredService<AccountLockout>().ReserveAsync(own, TestContext.Current.CancellationToken)).Allowed);
     }
 
     /// <summary>

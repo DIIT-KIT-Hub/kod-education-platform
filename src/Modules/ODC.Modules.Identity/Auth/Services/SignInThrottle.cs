@@ -24,8 +24,10 @@ namespace ODC.Modules.Identity.Auth.Services;
 /// <para>
 /// The counters live in the memory of this server (a guess spread over several servers is still counted by the shared
 /// guard), at most <see cref="SignInThrottleOptions.MaxSources"/> of them (review R1-N03): a full map drops the forgotten ones
-/// and, when that is not enough, the tenth of the counters whose wait ends first — never more than the bound, whatever
-/// the load, and each insertion costs O(log n) amortized.
+/// and, when that leaves less than a tenth of the bound free, the counters whose wait ends first until a tenth is free
+/// (review R1-Q05) — never more than the bound, whatever the load. A clean-up (a pass over the map and a sort) runs only
+/// when the map is full and always leaves a tenth of the bound for the insertions after it, so each insertion costs
+/// O(log n) amortized.
 /// </para>
 /// </remarks>
 /// <param name="options">The limits.</param>
@@ -133,8 +135,9 @@ internal sealed class SignInThrottle(IOptions<SignInThrottleOptions> options, Ti
     private static string SourceKey(string addressKey, string? source) => addressKey + "|" + ClientAddress.Key(source);
 
     /// <summary>
-    /// Keeps the map below its bound before a new counter goes in: the forgotten counters go first, then the tenth whose
-    /// wait ends first (their failures would only lengthen a later wait; the shared guard still counts them).
+    /// Keeps the map below its bound before a new counter goes in: when it is full, the forgotten counters go first, then,
+    /// while less than a tenth of the bound is free, those whose wait ends first (their failures would only lengthen a
+    /// later wait; the shared guard still counts them), so the next clean-up comes a tenth of the bound later.
     /// </summary>
     /// <param name="now">The current moment.</param>
     private void MakeRoom(DateTimeOffset now)
@@ -150,12 +153,13 @@ internal sealed class SignInThrottle(IOptions<SignInThrottleOptions> options, Ti
             _sources.Remove(key);
         }
 
-        if (_sources.Count < bound)
+        var keep = bound - Math.Max(1, bound / 10);
+        if (_sources.Count <= keep)
         {
             return;
         }
 
-        var excess = _sources.Count - bound + Math.Max(1, bound / 10);
+        var excess = _sources.Count - keep;
         foreach (var key in _sources.OrderBy(static p => p.Value.Until).Take(excess).Select(static p => p.Key).ToList())
         {
             _sources.Remove(key);

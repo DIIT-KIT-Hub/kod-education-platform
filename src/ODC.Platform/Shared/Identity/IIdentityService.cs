@@ -51,11 +51,14 @@ public interface IIdentityService
     Task<Result> ResetAuthenticatorAsync(User user);
 
     /// <summary>
-    /// Changes the security stamp: every cookie and interactive circuit issued before stops working at its next validation
-    /// (at most one minute later), independently of the server-side session rows.
+    /// Changes the security stamp: every refresh token family bound to the old stamp stops, and a changing request of such a
+    /// sign-in is refused at once (reads keep working with an issued access token until it expires, at most five minutes).
+    /// A save that races a parallel change of the account is made again (review R1-V04); one that still cannot be saved
+    /// throws, so no caller reports sessions ended that were not.
     /// </summary>
-    /// <param name="user">The user.</param>
+    /// <param name="user">The user (saved: unsaved changes of it are lost if the save is made again).</param>
     /// <returns>A task that completes when the stamp is changed.</returns>
+    /// <exception cref="InvalidOperationException">The stamp could not be saved.</exception>
     Task InvalidateSessionsAsync(User user);
 
     /// <summary>
@@ -81,9 +84,11 @@ public interface IIdentityService
     Task<int> CountRecoveryCodesAsync(User user);
 
     /// <summary>
-    /// Removes a lockout.
+    /// Removes a lockout and forgets the wrong codes in a row and the address's lock of new devices. A save that races a
+    /// parallel attempt is made again (review R1-V04); one that still cannot be saved throws.
     /// </summary>
-    /// <param name="user">The user.</param>
+    /// <param name="user">The user (saved: unsaved changes of it are lost if the save is made again).</param>
     /// <returns>A task that completes when the lockout is removed.</returns>
+    /// <exception cref="InvalidOperationException">The account could not be saved.</exception>
     Task UnlockAsync(User user);
 }
