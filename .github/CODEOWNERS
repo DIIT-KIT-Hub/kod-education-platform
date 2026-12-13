@@ -1,6 +1,9 @@
-# Code owners: a pull request that touches these paths needs a review by their owners (with "Require review from Code
-# Owners" in the branch protection of develop). The last matching pattern wins. Replace the handle with a team
-# (@DIIT-KIT-Hub/<team>) once the organization has one; an owner needs write access to the repository.
+# Code owners: a pull request that touches these paths needs a review by their owners once "Require review from Code
+# Owners" is on in the branch protection of develop and KOD/full-refactoring — with a second reviewer only: while one
+# person writes and owns the code GitHub cannot require it (an author never approves their own pull request), so it is
+# off and the external review rounds in docs/reviews/ stand for it (CONTRIBUTING.md, "Repository settings", review
+# R7-W05). The last matching pattern wins. Replace the handle with a team (@DIIT-KIT-Hub/<team>) once the organization
+# has one, and name the second reviewer here; an owner needs write access to the repository.
 
 # Tenancy: the registry, routing, organization databases and their roles, isolation tests
 /src/ODC.Platform/Infrastructure/Tenancy/               @ShpurykGleb

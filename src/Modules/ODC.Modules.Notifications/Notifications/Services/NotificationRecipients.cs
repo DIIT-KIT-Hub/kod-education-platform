@@ -8,7 +8,9 @@ namespace ODC.Modules.Notifications.Notifications.Services;
 /// <summary>
 /// Who may still be told about something of the organization (scoped): its members (people with a position there) and
 /// the guests it admitted (a signer, a chat member of another organization: an admitted participation). A person who
-/// left keeps their documents and chat history, but hears nothing more of the organization's work. A reply under the
+/// left is neither (review R2-Q05): their documents stay in the organization and the other person of a one-to-one chat
+/// keeps it as history, but they no longer read or hear of any of it — only of what a member admits them to again after
+/// they left (a route, a chat), as a guest. A reply under the
 /// news also reaches its visitors (any participation: a reader who commented on its news of the whole cabinet), and the
 /// requests to the platform support are no organization's work: the organization only keeps the notification for a
 /// person who works there (<see cref="INotifier.NotifyWhereTheyWorkAsync"/>).
