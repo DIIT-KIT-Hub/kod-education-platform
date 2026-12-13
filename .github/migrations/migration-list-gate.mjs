@@ -10,19 +10,28 @@
 // 2. Every migration both lists name keeps its files byte for byte (src/ODC.Web/Migrations/**/<id>.cs and
 //    <id>.Designer.cs, compared by their git blobs; the model snapshot is left out): a released migration that is
 //    edited would leave the databases it already ran in different from the ones it runs in next.
-//    The folder holds nothing else (review R5-W01): a migration is exactly those two files, and any other file there —
-//    a third part of a migration's partial class (`<id>.Extra.cs`), a helper its code would call, a resource — would
-//    change a released migration unseen, so the head may have none (the model snapshots aside), whatever the record
-//    says. MigrationSourceTests keeps the migrations' namespaces out of every other folder.
-// 3. Only a deliberate squash may break either rule, and only when docs/migration-squashes.md of the head records that
+//    The folder of the head holds exactly what its list names (reviews R5-W01, R5-X01): for every migration of the
+//    list its `<id>.cs` and `<id>.Designer.cs` in the folder of its database (`Master|…` in Migrations/Master,
+//    `Organization|…` in Migrations/Organization), and each database's model snapshot under its one name
+//    (MasterDbContextModelSnapshot.cs, OrganizationDbContextModelSnapshot.cs) — nothing else and nothing missing. Any
+//    other file there — a third part of a migration's partial class (`<id>.Extra.cs`), a helper its code would call, a
+//    resource, a second "snapshot" (`HelperModelSnapshot.cs`) or a migration the list does not name — would change a
+//    released migration or the model unseen, so no record allows it. MigrationSourceTests checks the same folder and
+//    keeps the migrations' namespaces out of every other one.
+// 3. Only a deliberate squash may break rule 1 or 2, and only when docs/migration-squashes.md of the head records that
 //    very transition: the SHA-256 of the base's list and of the head's list written as `<base hash>` → `<head hash>`
 //    (the hash of a list's entries, one per line, each ended by "\n", comments left out; the gate prints both). A
 //    record names a transition, not a state, so going back to a list recorded earlier (a later migration deleted) is a
 //    new transition and fails; a record whose two hashes are equal allows nothing.
+// 4. A squash is refused, recorded or not, once the base holds a release (review R7-X02): a release is a git tag
+//    `v*` (CONTRIBUTING.md, "Releases"), and when `git tag --merged <base> --list "v*"` names one, databases and backups
+//    of that release exist that a squash would leave unable to migrate or restore. After the first release migrations
+//    are only appended.
 //
 // The base must be readable: a revision that cannot be resolved fails (a push whose previous head was not fetched must
-// not pass unseen). A base that has no list yet passes with a notice. Revisions may be commits or trees (the
-// self-test builds trees without commits).
+// not pass unseen), and so does a base commit whose release tags cannot be listed. A base that has no list yet passes
+// with a notice. Revisions may be commits or trees (the self-test builds trees without commits); a tree has no
+// history, so no release.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
@@ -36,6 +45,20 @@ export const recordPath = "docs/migration-squashes.md";
 
 /** The folder of the migrations of both databases. */
 export const migrationsFolder = "src/ODC.Web/Migrations/";
+
+/** The pattern of the tags that mark a release (CONTRIBUTING.md, "Releases"). */
+export const releaseTagPattern = "v*";
+
+/**
+ * The databases of the cabinet, by the context a list's entry names ("Master|…"): the folder of their migrations and
+ * the one model snapshot EF Core keeps there (`dotnet ef migrations add … --context <Context>DbContext --output-dir
+ * Migrations/<Context>`).
+ * @type {ReadonlyMap<string, { folder: string, snapshot: string }>}
+ */
+export const databases = new Map(["Master", "Organization"].map((context) => [
+    context,
+    { folder: `${migrationsFolder}${context}/`, snapshot: `${migrationsFolder}${context}/${context}DbContextModelSnapshot.cs` },
+]));
 
 /**
  * The entries of a list: its lines without comments and empty lines.
@@ -131,13 +154,42 @@ export function migrationFiles(listing) {
 }
 
 /**
- * The files of the migrations folder that belong to no migration (review R5-W01): every file but the model snapshots
- * and the `<id>.cs` / `<id>.Designer.cs` of a migration.
- * @param {string} listing The output of git ls-tree (lines "<mode> <type> <id>\t<path>").
- * @returns {string[]} Their paths.
+ * The files the migrations folder must hold for a list (reviews R5-W01, R5-X01): `<id>.cs` and `<id>.Designer.cs` of
+ * every entry in the folder of its database, and the model snapshot of each database.
+ * @param {string[]} entries The entries of the list.
+ * @returns {{ files: Set<string>, unknown: string[] }} The paths, and the entries that name no database of the cabinet.
  */
-export function strayFiles(listing) {
-    const stray = [];
+export function expectedFiles(entries) {
+    const files = new Set([...databases.values()].map((d) => d.snapshot));
+    const unknown = [];
+    for (const entry of entries) {
+        const database = databases.get(entry.slice(0, Math.max(entry.indexOf("|"), 0)));
+        const id = idOf(entry);
+        if (database === undefined || !/^\d{14}_\w+$/u.test(id)) {
+            unknown.push(entry);
+            continue;
+        }
+
+        files.add(`${database.folder}${id}.cs`);
+        files.add(`${database.folder}${id}.Designer.cs`);
+    }
+
+    return { files, unknown };
+}
+
+/**
+ * What is wrong with the migrations folder of a revision against its list (reviews R5-W01, R5-X01): a file the list
+ * does not account for (a third part of a partial class, a helper, a resource, another `*ModelSnapshot.cs`, a migration
+ * the list does not name, a migration in the other database's folder), a file it names that is missing, and an entry
+ * that names no database of the cabinet. No record allows any of them.
+ * @param {string} listing The output of git ls-tree -r (lines "<mode> <type> <id>\t<path>").
+ * @param {string[]} entries The entries of the revision's list.
+ * @returns {string[]} A description of each problem.
+ */
+export function layoutProblems(listing, entries) {
+    const { files, unknown } = expectedFiles(entries);
+    const present = new Set();
+    const problems = unknown.map((entry) => `the list names ${entry}, which is no "<Master|Organization>|<14 digits>_<Name>" migration of the cabinet`);
     for (const line of listing.split(/\r?\n/u)) {
         const tab = line.indexOf("\t");
         if (tab < 0) {
@@ -145,13 +197,23 @@ export function strayFiles(listing) {
         }
 
         const path = line.slice(tab + 1);
-        const name = path.slice(path.lastIndexOf("/") + 1);
-        if (path.startsWith(migrationsFolder) && !/^\d{14}_\w+?(?:\.Designer)?\.cs$/u.test(name) && !/^\w+ModelSnapshot\.cs$/u.test(name)) {
-            stray.push(path);
+        if (!path.startsWith(migrationsFolder)) {
+            continue;
+        }
+
+        present.add(path);
+        if (!files.has(path)) {
+            problems.push(`${path} belongs to no migration of the list`);
         }
     }
 
-    return stray;
+    for (const path of files) {
+        if (!present.has(path)) {
+            problems.push(`${path} is missing`);
+        }
+    }
+
+    return problems;
 }
 
 /**
@@ -193,19 +255,21 @@ export function changedMigrations(ids, before, after) {
  * @param {string} input.record The head's record of the squashes (empty when it has none).
  * @param {Map<string, Map<string, string>>} input.baseFiles The migration files of the base.
  * @param {Map<string, Map<string, string>>} input.headFiles The migration files of the head.
- * @param {string[]} [input.headStray] The files of the head's migrations folder that belong to no migration.
+ * @param {string[]} [input.headLayout] What is wrong with the head's migrations folder against its list
+ * ({@link layoutProblems}).
+ * @param {string[]} [input.releases] The release tags the base holds (`git tag --merged <base> --list "v*"`).
  * @returns {{ ok: boolean, level: "notice" | "error", message: string, from: string, to: string }} The verdict.
  */
-export function judge({ baseList, headList, record, baseFiles, headFiles, headStray = [] }) {
+export function judge({ baseList, headList, record, baseFiles, headFiles, headLayout = [], releases = [] }) {
     const was = entriesOf(baseList);
     const is = entriesOf(headList);
     const from = listHash(was);
     const to = listHash(is);
-    if (headStray.length > 0) {
+    if (headLayout.length > 0) {
         return {
             ok: false,
             level: "error",
-            message: `The migrations folder holds files that belong to no migration: ${headStray.join(", ")}. A migration is exactly <id>.cs and <id>.Designer.cs (and each context its model snapshot); any other file could change a released migration unseen, so no record allows it.`,
+            message: `The migrations folder does not hold exactly the migrations of the list: ${headLayout.join("; ")}. A migration is exactly <id>.cs and <id>.Designer.cs in the folder of its database, and each database has one model snapshot; any other file could change a released migration or the model unseen, so no record allows it.`,
             from,
             to,
         };
@@ -226,13 +290,23 @@ export function judge({ baseList, headList, record, baseFiles, headFiles, headSt
         ...(changed.length > 0 ? [`released migrations were edited: ${changed.join("; ")}`] : []),
     ].join("; and ");
 
+    if (releases.length > 0) {
+        return {
+            ok: false,
+            level: "error",
+            message: `In this change ${what}, but the base already holds the release${releases.length > 1 ? "s" : ""} ${releases.join(", ")} (git tags ${releaseTagPattern}): databases and backups of a release could not be migrated or restored after a squash, so none is allowed after the first release, recorded in ${recordPath} or not. Restore the released migrations and only append new ones.`,
+            from,
+            to,
+        };
+    }
+
     if (recordedTransitions(record).has(`${from}→${to}`)) {
         return { ok: true, level: "notice", message: `A deliberate squash recorded in ${recordPath} (\`${from}\` → \`${to}\`): ${what}.`, from, to };
     }
 
     const hint = from === to
         ? "The list itself is unchanged, so no record can allow this: restore the released migrations and put the change into a new migration."
-        : `Restore them and only append new migrations; a deliberate squash must be recorded in ${recordPath} with this transition: \`${from}\` → \`${to}\`.`;
+        : `Restore them and only append new migrations; a deliberate squash before the first release must be recorded in ${recordPath} with this transition: \`${from}\` → \`${to}\`.`;
     return {
         ok: false,
         level: "error",
@@ -280,6 +354,23 @@ function fileAt(revision, path) {
 }
 
 /**
+ * The release tags a revision holds: the tags `v*` among its commit's ancestors (the commit itself included). A tree
+ * has no history and holds none; a commit whose tags git cannot list throws, so the gate fails instead of letting a
+ * squash after a release pass.
+ * @param {string} revision The revision.
+ * @returns {string[]} The tags.
+ */
+function releasesOf(revision) {
+    try {
+        git(["rev-parse", "--verify", "--quiet", `${revision}^{commit}`]);
+    } catch {
+        return [];
+    }
+
+    return git(["tag", "--merged", revision, "--list", releaseTagPattern]).split(/\r?\n/u).map((t) => t.trim()).filter((t) => t.length > 0);
+}
+
+/**
  * Writes a GitHub annotation (or a plain line outside GitHub Actions).
  * @param {"notice" | "error"} level The level.
  * @param {string} message The message.
@@ -319,13 +410,23 @@ function main(args) {
         return 1;
     }
 
+    let releases;
+    try {
+        releases = releasesOf(base);
+    } catch (error) {
+        annotate("error", `The release tags of ${base} cannot be listed (${String(error?.message ?? error).trim()}): whether a squash is still allowed cannot be judged.`);
+        return 1;
+    }
+
+    const headListing = git(["ls-tree", "-r", head, "--", migrationsFolder]);
     const verdict = judge({
         baseList,
         headList,
         record: fileAt(head, recordPath) ?? "",
         baseFiles: migrationFiles(git(["ls-tree", "-r", base, "--", migrationsFolder])),
-        headFiles: migrationFiles(git(["ls-tree", "-r", head, "--", migrationsFolder])),
-        headStray: strayFiles(git(["ls-tree", "-r", head, "--", migrationsFolder])),
+        headFiles: migrationFiles(headListing),
+        headLayout: layoutProblems(headListing, entriesOf(headList)),
+        releases,
     });
     if (verdict.ok && verdict.level === "notice" && !verdict.message.startsWith("A deliberate")) {
         console.log(verdict.message);
@@ -333,7 +434,7 @@ function main(args) {
         annotate(verdict.level, verdict.message);
     }
 
-    console.log(`List of ${base}: ${verdict.from}; list of ${head}: ${verdict.to}.`);
+    console.log(`List of ${base}: ${verdict.from}; list of ${head}: ${verdict.to}; releases the base holds: ${releases.length > 0 ? releases.join(", ") : "none"}.`);
     return verdict.ok ? 0 : 1;
 }
 

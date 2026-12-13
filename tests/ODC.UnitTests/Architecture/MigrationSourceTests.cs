@@ -20,6 +20,11 @@ public sealed partial class MigrationSourceTests
     /// </summary>
     private static readonly string[] AllowedNamespaces = ["System", "Microsoft.EntityFrameworkCore", "Npgsql"];
 
+    /// <summary>
+    /// The databases (the contexts the list names, <c>Master|…</c>), each with a folder of its migrations.
+    /// </summary>
+    private static readonly string[] Databases = ["Master", "Organization"];
+
     [Fact]
     public void Migrations_use_only_dotnet_ef_core_and_npgsql_and_no_type_of_the_cabinet()
     {
@@ -111,14 +116,19 @@ public sealed partial class MigrationSourceTests
     public void A_migration_is_its_two_files_and_nothing_else_declares_its_namespace()
     {
         // A third part of a migration's partial class, or a helper its code calls, would change a released migration
-        // without changing the two files the CI gate pins (review R5-W01): the migrations folder holds only the
-        // migrations' files and the snapshots, and no other source declares their namespaces.
+        // without changing the two files the CI gate pins (review R5-W01); a second "snapshot" or a migration the list
+        // does not name would slip past a check of file names alone (review R5-X01): the migrations folder holds exactly
+        // the two files of every migration of MigrationList.txt in its database's folder and the two model snapshots,
+        // and no other source declares their namespaces.
         var root = RepositoryRoot();
         var folder = Path.Combine(root, "src", "ODC.Web", "Migrations");
-        var stray = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
-            .Select(Path.GetFileName)
-            .Where(static name => !MigrationFilePattern().IsMatch(name!))
+        var files = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(folder, f).Replace(Path.DirectorySeparatorChar, '/'))
             .ToList();
+        var entries = File.ReadAllLines(Path.Combine(root, "tests", "ODC.UnitTests", "Architecture", "MigrationList.txt"))
+            .Select(static l => l.Trim())
+            .Where(static l => l.Length > 0 && !l.StartsWith('#'));
+        var problems = LayoutProblems(files, entries);
         var elsewhere = Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
             .Where(static f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
@@ -126,11 +136,76 @@ public sealed partial class MigrationSourceTests
             .Select(f => Path.GetRelativePath(root, f))
             .ToList();
 
-        Assert.True(stray.Count == 0, "The migrations folder holds files that are no migration's: " + string.Join(", ", stray));
+        Assert.True(problems.Count == 0, "The migrations folder does not hold exactly the migrations of MigrationList.txt: " + string.Join("; ", problems));
         Assert.True(elsewhere.Count == 0, "Sources outside the migrations folder declare a migrations namespace: " + string.Join(", ", elsewhere));
-        Assert.Matches(MigrationFilePattern(), "20261210140149_InitialCreate.Designer.cs");
-        Assert.DoesNotMatch(MigrationFilePattern(), "20261210140149_InitialCreate.Extra.cs");
         Assert.Matches(MigrationNamespacePattern(), "namespace ODC.Web.Migrations.Master;");
+    }
+
+    [Fact]
+    public void The_layout_check_refuses_every_file_the_list_does_not_name_and_every_file_it_names_that_is_missing()
+    {
+        string[] entries = ["Master|20261210140149_InitialCreate", "Organization|20261210140211_InitialCreate"];
+        string[] exact =
+        [
+            "Master/20261210140149_InitialCreate.cs",
+            "Master/20261210140149_InitialCreate.Designer.cs",
+            "Master/MasterDbContextModelSnapshot.cs",
+            "Organization/20261210140211_InitialCreate.cs",
+            "Organization/20261210140211_InitialCreate.Designer.cs",
+            "Organization/OrganizationDbContextModelSnapshot.cs",
+        ];
+
+        Assert.Empty(LayoutProblems(exact, entries));
+
+        // Each loophole of a check by file name alone (reviews R5-W01, R5-X01).
+        foreach (var extra in new[] { "Master/20261210140149_InitialCreate.Extra.cs", "Master/HelperModelSnapshot.cs", "Organization/20261210150000_Undeclared.cs", "Organization/20261210140149_InitialCreate.cs", "20261210140149_InitialCreate.Designer.cs", "Master/trigger.sql" })
+        {
+            Assert.Equal([$"{extra} belongs to no migration of the list"], LayoutProblems([.. exact, extra], entries));
+        }
+
+        Assert.Equal(["Organization/OrganizationDbContextModelSnapshot.cs is missing"], LayoutProblems(exact.Where(static f => !f.EndsWith("OrganizationDbContextModelSnapshot.cs", StringComparison.Ordinal)), entries));
+        Assert.Equal(["Master/20261210140149_InitialCreate.Designer.cs is missing"], LayoutProblems(exact.Where(static f => !f.EndsWith("Designer.cs", StringComparison.Ordinal) || f.StartsWith("Organization/", StringComparison.Ordinal)), entries));
+        Assert.Equal(["the list names Logs|20261210140149_InitialCreate, which is no migration of the cabinet's databases"], LayoutProblems(exact, [.. entries, "Logs|20261210140149_InitialCreate"]));
+    }
+
+    /// <summary>
+    /// What is wrong with the migrations folder against the list (reviews R5-W01, R5-X01), like the CI gate
+    /// (<c>.github/migrations/migration-list-gate.mjs</c>, <c>layoutProblems</c>): every file the list does not account
+    /// for, every file it names that is missing, and every entry that names no database of the cabinet. The folder
+    /// must hold exactly <c>&lt;Context&gt;/&lt;id&gt;.cs</c> and <c>&lt;Context&gt;/&lt;id&gt;.Designer.cs</c> of every
+    /// entry and <c>&lt;Context&gt;/&lt;Context&gt;DbContextModelSnapshot.cs</c> of both databases.
+    /// </summary>
+    /// <param name="files">The files of the folder, relative to it with <c>/</c> between the parts.</param>
+    /// <param name="entries">The entries of the list (<c>&lt;context&gt;|&lt;id&gt;</c>).</param>
+    /// <returns>A description of each problem.</returns>
+    private static List<string> LayoutProblems(IEnumerable<string> files, IEnumerable<string> entries)
+    {
+        var expected = new List<string>();
+        var problems = new List<string>();
+        foreach (var context in Databases)
+        {
+            expected.Add($"{context}/{context}DbContextModelSnapshot.cs");
+        }
+
+        foreach (var entry in entries)
+        {
+            var bar = entry.IndexOf('|', StringComparison.Ordinal);
+            var context = bar < 0 ? string.Empty : entry[..bar];
+            var id = entry[(bar + 1)..];
+            if (!Databases.Contains(context) || !MigrationIdPattern().IsMatch(id))
+            {
+                problems.Add($"the list names {entry}, which is no migration of the cabinet's databases");
+                continue;
+            }
+
+            expected.Add($"{context}/{id}.cs");
+            expected.Add($"{context}/{id}.Designer.cs");
+        }
+
+        var present = files.ToList();
+        problems.AddRange(present.Where(f => !expected.Contains(f, StringComparer.Ordinal)).Select(static f => $"{f} belongs to no migration of the list"));
+        problems.AddRange(expected.Where(f => !present.Contains(f, StringComparer.Ordinal)).Select(static f => $"{f} is missing"));
+        return problems;
     }
 
     /// <summary>
@@ -250,11 +325,11 @@ public sealed partial class MigrationSourceTests
     private static partial Regex IdentifierPattern();
 
     /// <summary>
-    /// A file a migrations folder may hold: a migration's code or designer file, or a context's model snapshot.
+    /// A migration's identifier as EF Core writes it (<c>20261210140149_InitialCreate</c>).
     /// </summary>
     /// <returns>The pattern.</returns>
-    [GeneratedRegex(@"^(?:\d{14}_\w+?(?:\.Designer)?|\w+ModelSnapshot)\.cs$")]
-    private static partial Regex MigrationFilePattern();
+    [GeneratedRegex(@"^\d{14}_\w+$")]
+    private static partial Regex MigrationIdPattern();
 
     /// <summary>
     /// A declaration of the migrations' namespace (or one under it).
