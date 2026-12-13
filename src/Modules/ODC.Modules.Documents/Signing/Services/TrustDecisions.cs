@@ -66,13 +66,18 @@ internal sealed class TrustDecisions(TrustListStore store, IServiceScopeFactory 
 
     /// <summary>
     /// Records the operator's approval of a list: its new certificates, its new servers and its provider list, with the
-    /// entry of the platform's audit trail in the same save.
+    /// entry of the platform's audit trail, in one transaction (review R5-V08). Every approval is inserted on its own with
+    /// <c>ON CONFLICT (kind, value) DO NOTHING</c>: one another operator approved at the same moment (two lists that
+    /// bring the same new certificate) stands, and every other approval of this list is still written — a unique
+    /// violation of one row no longer rolls back the rest while the audit says they were approved. The transaction then
+    /// reads them back and fails unless every approval the list needs is there.
     /// </summary>
     /// <param name="list">The approved list.</param>
     /// <param name="novelty">What it brings that nobody trusted before.</param>
     /// <param name="details">The details of the audit entry.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task that completes when the approval is saved.</returns>
+    /// <exception cref="InvalidOperationException">When the master database does not hold every approval afterwards.</exception>
     public async Task RecordAsync(TrustList list, TrustNovelty novelty, string details, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(list);
@@ -89,25 +94,47 @@ internal sealed class TrustDecisions(TrustListStore store, IServiceScopeFactory 
         await using var scope = scopes.CreateAsyncScope();
         var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
         var audit = scope.ServiceProvider.GetRequiredService<IAuditLogger>();
+        await ModelRules.InTransactionAsync(
+            master,
+            async token =>
+            {
+                // A retry of the execution strategy starts again from nothing.
+                master.ChangeTracker.Clear();
+                foreach (var approval in approvals)
+                {
+                    await master.Database.ExecuteSqlAsync(
+                        $"INSERT INTO trust_list_approvals (id, kind, value, description, list_tag, approved_at) VALUES ({approval.Id}, {approval.Kind.ToString()}, {approval.Value}, {approval.Description}, {approval.ListTag}, {approval.ApprovedAt}) ON CONFLICT (kind, value) DO NOTHING",
+                        token);
+                }
+
+                if (await MissingAsync(master, approvals, token) is { Count: > 0 } missing)
+                {
+                    throw new InvalidOperationException($"The master database does not hold the approvals {string.Join(", ", missing)}: the trust list is not approved.");
+                }
+
+                // The audit writer saves the master's unit of work: inside this transaction, so the entry and the approvals
+                // are written together.
+                await audit.WriteAsync(AuditActions.TrustListApproved, null, Operator, details, token);
+                return true;
+            },
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// The approvals of a list the master database does not hold.
+    /// </summary>
+    /// <param name="master">The master database.</param>
+    /// <param name="approvals">The approvals the list needs.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The missing ones (kind and value), empty when every one is there.</returns>
+    private static async Task<List<string>> MissingAsync(MasterDbContext master, List<TrustApproval> approvals, CancellationToken cancellationToken)
+    {
         var values = approvals.Select(static a => a.Value).ToList();
-        var existing = await master.Set<TrustApproval>()
+        var stored = await master.Set<TrustApproval>()
             .AsNoTracking()
             .Where(a => values.Contains(a.Value))
             .Select(static a => new { a.Kind, a.Value })
             .ToListAsync(cancellationToken);
-        master.Set<TrustApproval>().AddRange(approvals.Where(a => !existing.Any(e => e.Kind == a.Kind && e.Value == a.Value)));
-
-        try
-        {
-            // The audit writer saves the master's unit of work: the approvals and the entry go in one save.
-            await audit.WriteAsync(AuditActions.TrustListApproved, null, Operator, details, cancellationToken);
-            await master.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException exception) when (DatabaseErrors.IsUniqueViolation(exception))
-        {
-            // Another operator approved the same at the same moment: the decision stands, the entry is written alone.
-            master.ChangeTracker.Clear();
-            await audit.WriteAsync(AuditActions.TrustListApproved, null, Operator, details, cancellationToken);
-        }
+        return [.. approvals.Where(a => !stored.Any(s => s.Kind == a.Kind && s.Value == a.Value)).Select(static a => $"{a.Kind} {a.Value}")];
     }
 }

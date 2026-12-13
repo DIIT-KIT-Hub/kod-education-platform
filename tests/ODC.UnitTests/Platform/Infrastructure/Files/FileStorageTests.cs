@@ -6,8 +6,10 @@ using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Media;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Media;
 using ODC.SharedKernel.Domain;
@@ -32,10 +34,11 @@ public sealed class FileStorageTests : IDisposable
     private readonly FixedClock _clock = new(new DateTimeOffset(2026, 3, 9, 10, 0, 0, TimeSpan.Zero));
 
     /// <summary>
-    /// The services of the platform's key (an in-memory master database).
+    /// The services of the platform's key (an in-memory master database; the creation of the key is audited).
     /// </summary>
     private readonly ServiceProvider _services = new ServiceCollection()
         .AddDbContext<MasterDbContext>(static options => options.UseInMemoryDatabase($"files-{Guid.NewGuid():N}"))
+        .AddSingleton<IAuditLogger>(new RecordingAudit())
         .BuildServiceProvider();
 
     /// <summary>
@@ -58,7 +61,13 @@ public sealed class FileStorageTests : IDisposable
     /// </summary>
     public FileStorageTests()
     {
-        _keys = new FileKeys(_services.GetRequiredService<IServiceScopeFactory>(), new OrganizationSecrets(new EphemeralDataProtectionProvider()), _clock);
+        _keys = new FileKeys(
+            _services.GetRequiredService<IServiceScopeFactory>(),
+            new OrganizationSecrets(new EphemeralDataProtectionProvider()),
+            Options.Create(new StorageOptions()),
+            Options.Create(new OrganizationOptions()),
+            _folder.Environment,
+            _clock);
         _a = NewOrganization("A");
         _b = NewOrganization("B");
     }

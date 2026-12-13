@@ -6420,6 +6420,11 @@ msgstr "Document created"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
+msgid "Створено ключ файлів платформи"
+msgstr "Platform file key created"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
 msgid "Створено користувача"
 msgstr "User created"
 
@@ -6539,6 +6544,10 @@ msgstr "Hide password"
 #: src/features/chats/components/Composer.tsx
 msgid "Сховати форматування"
 msgstr "Hide formatting"
+
+#: src/shared/i18n/display.ts
+msgid "Сховище файлів"
+msgstr "File storage"
 
 #: src/features/chats/components/MessageList.tsx
 #: src/shared/ui/DatePicker.tsx

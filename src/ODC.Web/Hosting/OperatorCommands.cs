@@ -135,10 +135,11 @@ internal static partial class OperatorCommands
 
         // A command runs without the start: the master's application role, its password (derived from the owner's, which
         // may have been rotated since the last start) and its privileges are repaired first, so the command connects
-        // (review R5-Q05). "migrate" runs the start's steps, which do it after the master's migration.
+        // (review R5-Q05) — under the start's lock, so a server starting meanwhile never changes the same role at the same
+        // moment (review R4-X03). "migrate" runs the start's steps, which do it after the master's migration.
         if (name is not ("migrate" or "") && services.GetService<DatabaseInitializer>() is { } initializer)
         {
-            await initializer.PrepareMasterRoleAsync(cancellationToken);
+            await initializer.RepairMasterRoleAsync(cancellationToken);
         }
 
         switch (name)
@@ -155,9 +156,12 @@ internal static partial class OperatorCommands
                         return await ReportUnknownAsync(error, command[1]);
                     }
 
+                    // Under the organization's lifecycle lock (review R5-08): a rotation, a restore, a suspension or a
+                    // deletion under way finishes first, and the organization is read again.
                     return await RunForEachAsync(organizations, error, async organization =>
                     {
-                        var folder = await services.GetRequiredService<OrganizationBackups>().BackupAsync(organization, cancellationToken);
+                        await using var own = services.CreateAsyncScope();
+                        var folder = await own.ServiceProvider.GetRequiredService<OrganizationProvisioning>().BackupAsync(organization.Id, cancellationToken);
                         await output.WriteLineAsync($"{organization.Code}: {folder}");
                     });
                 }
@@ -175,7 +179,9 @@ internal static partial class OperatorCommands
                         return 1;
                     }
 
-                    var manifest = await services.GetRequiredService<OrganizationBackups>().RestoreAsync(organization, command[2], cancellationToken);
+                    // Under the organization's lifecycle lock (review R5-08), where the state is checked again: a
+                    // resumption or a deletion that began meanwhile is never raced.
+                    var manifest = await services.GetRequiredService<OrganizationProvisioning>().RestoreAsync(organization.Id, command[2], cancellationToken);
                     await output.WriteLineAsync($"{organization.Code}: restored the backup of {manifest.CreatedAt:u} (an older one was migrated to the current schema). Resume the organization in the administration; other servers of the cabinet must restart (they keep the old database's type identifiers).".AsMemory(), cancellationToken);
                     return 0;
                 }
@@ -190,7 +196,9 @@ internal static partial class OperatorCommands
                     return await RunForEachAsync(organizations, error, async organization =>
                     {
                         await using var own = services.CreateAsyncScope();
-                        var rotated = await own.ServiceProvider.GetRequiredService<OrganizationProvisioning>().RotatePasswordsAsync(organization.Id, cancellationToken);
+
+                        // The command waits for another operation on the organization (a backup) as long as it takes.
+                        var rotated = await own.ServiceProvider.GetRequiredService<OrganizationProvisioning>().RotatePasswordsAsync(organization.Id, Timeout.InfiniteTimeSpan, cancellationToken);
                         if (!rotated.IsSuccess)
                         {
                             throw new InvalidOperationException(rotated.Error.Message);

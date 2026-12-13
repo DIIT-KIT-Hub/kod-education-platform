@@ -142,13 +142,7 @@ public sealed partial class DatabaseInitializer(
     {
         // Several servers starting at once take turns: the start creates roles, migrates and seeds, none of which may
         // run twice at the same time. The lock is the session's and ends with the connection.
-        await using var startLock = await OpenLockConnectionAsync(cancellationToken);
-        await using (var command = new NpgsqlCommand("SELECT pg_advisory_lock(@key)", startLock))
-        {
-            command.Parameters.AddWithValue("key", StartLockKey);
-            command.CommandTimeout = 0;
-            await command.ExecuteNonQueryAsync(cancellationToken);
-        }
+        await using var startLock = await TakeStartLockAsync(cancellationToken);
 
         // The master is migrated by its owner, then its application role gets its password and privileges, and only then
         // does anything open the application's connection (review R5-Q05).
@@ -162,6 +156,14 @@ public sealed partial class DatabaseInitializer(
         await ReportPowersAsync(cancellationToken);
         await ReportConnectionBudgetAsync(cancellationToken);
         ReportBackupRoot();
+
+        // The key of the platform's files exists, or is created now (audited) before anything encrypts with it; a master
+        // database without it while files, archives or rows encrypted with one exist stops the start here with the
+        // explanation (review R5-V07, PlatformKeyMissingException).
+        await using (var keys = scopeFactory.CreateAsyncScope())
+        {
+            await keys.ServiceProvider.GetRequiredService<FileKeys>().GetPlatformKeyAsync(cancellationToken);
+        }
 
         var roles = await SeedRolesAsync(cancellationToken);
         var types = await SeedUnitTypesAsync(cancellationToken);
@@ -203,6 +205,20 @@ public sealed partial class DatabaseInitializer(
     {
         await admin.EnsureMasterRoleAsync(master, databaseOptions.Value.ApplicationConnectionLimit(organizationOptions.Value.Servers), cancellationToken);
         await admin.GrantMasterAsync(master, cancellationToken);
+    }
+
+    /// <summary>
+    /// Repairs the master's application role for an operator's command (<see cref="PrepareMasterRoleAsync"/>) under the
+    /// start's lock (review R4-X03): a server starting at the same moment changes the same role's password, connection
+    /// limit and privileges, and the two would otherwise meet as <c>tuple concurrently updated</c>, a refused password
+    /// (28P01) or too many connections (53300). The command waits for a start under way; the lock ends with the repair.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task RepairMasterRoleAsync(CancellationToken cancellationToken)
+    {
+        await using var startLock = await TakeStartLockAsync(cancellationToken);
+        await PrepareMasterRoleAsync(cancellationToken);
     }
 
     /// <summary>
@@ -288,6 +304,14 @@ public sealed partial class DatabaseInitializer(
     /// <param name="code">The organization's code.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "Finishing the interrupted deletion of the organization {Code}")]
     private static partial void LogDeletionFinished(ILogger logger, string code);
+
+    /// <summary>
+    /// Logs that the start waits for another operation on an organization (review R5-08).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="code">The organization's code.</param>
+    [LoggerMessage(Level = LogLevel.Information, Message = "The start waits for another operation on the organization {Code} (a backup, a restore, a rotation of its passwords, a suspension, a resumption or a deletion) to finish")]
+    private static partial void LogWaitingForLifecycle(ILogger logger, string code);
 
     /// <summary>
     /// Logs a seeding step that failed (the start goes on).
@@ -533,6 +557,29 @@ public sealed partial class DatabaseInitializer(
     }
 
     /// <summary>
+    /// Takes the start's lock (waiting while another start or an operator's repair of the master's role holds it).
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The connection holding it (closing it releases the lock).</returns>
+    private async Task<NpgsqlConnection> TakeStartLockAsync(CancellationToken cancellationToken)
+    {
+        var connection = await OpenLockConnectionAsync(cancellationToken);
+        try
+        {
+            await using var command = new NpgsqlCommand("SELECT pg_advisory_lock(@key)", connection);
+            command.Parameters.AddWithValue("key", StartLockKey);
+            command.CommandTimeout = 0;
+            await command.ExecuteNonQueryAsync(cancellationToken);
+            return connection;
+        }
+        catch
+        {
+            await connection.DisposeAsync();
+            throw;
+        }
+    }
+
+    /// <summary>
     /// Opens the connection that holds the start's lock: to the master database, or to the server's maintenance database
     /// (<c>postgres</c>) at the very first start, before the migration creates the master one.
     /// </summary>
@@ -619,18 +666,28 @@ public sealed partial class DatabaseInitializer(
                 }
 
                 return;
-            default:
-                // A rotation of the passwords that was interrupted, then the roles and the privileges (a suspended
-                // database stays locked). A missing database is not created again empty: the organization stays
-                // unavailable until it is restored.
-                await lifecycle.SettlePasswordChangeAsync(organization, cancellationToken);
-                await admin.RepairAsync(organization, cancellationToken);
-                if (organization.State == OrganizationState.Suspended)
-                {
-                    await admin.LockAsync(organization, cancellationToken);
-                }
+        }
 
-                break;
+        // Under the lifecycle lock of the organization (review R5-08, R4-X03): a backup, a restore, a rotation of the
+        // passwords, a suspension, a resumption or a deletion under way — a request or an operator's command, on any
+        // server — finishes before the start settles a rotation, repairs the roles or migrates the database, and the
+        // organization is read again after it.
+        await using var held = await HoldLifecycleAsync(organization, master, cancellationToken);
+        await master.Entry(organization).ReloadAsync(cancellationToken);
+        if (master.Entry(organization).State == EntityState.Detached || organization.State is not (OrganizationState.Active or OrganizationState.Suspended))
+        {
+            // Deleted or being deleted meanwhile: the deletion (or the next start) finishes it.
+            return;
+        }
+
+        // A rotation of the passwords that was interrupted, then the roles and the privileges (a suspended database stays
+        // locked). A missing database is not created again empty: the organization stays unavailable until it is
+        // restored.
+        await lifecycle.SettlePasswordChangeAsync(organization, cancellationToken);
+        await admin.RepairAsync(organization, cancellationToken);
+        if (organization.State == OrganizationState.Suspended)
+        {
+            await admin.LockAsync(organization, cancellationToken);
         }
 
         if (organization.FileKey is null)
@@ -688,6 +745,27 @@ public sealed partial class DatabaseInitializer(
 
             await MemberSync.CopyAsync(target, profiles, cancellationToken);
         });
+    }
+
+    /// <summary>
+    /// Takes the lifecycle lock of an organization for its preparation, saying so when the start has to wait for another
+    /// holder (a long backup).
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="master">The master database of the preparation's scope.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The connection holding the lock.</returns>
+    private async Task<NpgsqlConnection> HoldLifecycleAsync(Organization organization, MasterDbContext master, CancellationToken cancellationToken)
+    {
+        var connectionString = master.Database.GetConnectionString() ?? throw new InvalidOperationException("The master database has no connection string.");
+        if (await MasterLocks.TakeAsync(connectionString, MasterLocks.LifecycleOf(organization.Id), wait: false, cancellationToken) is { } taken)
+        {
+            return taken;
+        }
+
+        LogWaitingForLifecycle(logger, organization.Code);
+        return await MasterLocks.TakeAsync(connectionString, MasterLocks.LifecycleOf(organization.Id), wait: true, cancellationToken)
+            ?? throw new InvalidOperationException($"The lifecycle lock of the organization {organization.Code} was not taken.");
     }
 
     /// <summary>

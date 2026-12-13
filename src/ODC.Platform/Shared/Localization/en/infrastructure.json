@@ -34,5 +34,6 @@
   "Організація тимчасово недоступна: її базу даних оновлюють.": "The organization is temporarily unavailable: its database is being updated.",
   "База цієї організації працює з обліковим записом майстер-бази.": "This organization's database works with the master database's account.",
   "Відновити можна лише призупинену організацію.": "Only a suspended organization can be resumed.",
-  "Не можна призупинити останню активну організацію.": "The last active organization cannot be suspended."
+  "Не можна призупинити останню активну організацію.": "The last active organization cannot be suspended.",
+  "З організацією зараз виконується інша дія (резервне копіювання, відновлення, зміна паролів, призупинення чи видалення). Спробуйте за хвилину.": "Another operation is under way on the organization (a backup, a restore, a password change, a suspension or a deletion). Try again in a minute."
 }

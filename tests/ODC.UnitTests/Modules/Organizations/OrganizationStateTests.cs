@@ -42,6 +42,11 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         _world = new TwoOrganizations(database.MasterOptions, database.OrganizationOptions);
     }
 
+    /// <summary>
+    /// Gets the master database's connection (the locks are taken on it).
+    /// </summary>
+    private string MasterConnection => _world.Master.Database.GetConnectionString()!;
+
     public void Dispose() => _world.Dispose();
 
     [Fact]
@@ -171,6 +176,99 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
     }
 
     [Fact]
+    public async Task Every_change_of_an_organizations_life_answers_busy_while_another_operation_holds_its_lock()
+    {
+        // Review R5-08: a backup, a restore or a rotation of the operator (here the test) holds the lifecycle lock of B;
+        // the administration's requests wait a little, answer 409 organization_busy and change nothing.
+        var identity = new ScriptedIdentity(_world.Master);
+        var services = As(_world.Admin, identity);
+        var provisioning = services.Get<OrganizationProvisioning>();
+        provisioning.RequestWait = TimeSpan.FromMilliseconds(200);
+        var token = TestContext.Current.CancellationToken;
+
+        await using (var held = await MasterLocks.TakeAsync(MasterConnection, MasterLocks.LifecycleOf(_world.B.Id), wait: true, token))
+        {
+            Assert.NotNull(held);
+            Assert.Equal("organization_busy", (await provisioning.SuspendAsync(_world.B.Id, token)).Error?.Code);
+            Assert.Equal("organization_busy", (await provisioning.ResumeAsync(_world.B.Id, token)).Error?.Code);
+            Assert.Equal("organization_busy", (await provisioning.RotatePasswordsAsync(_world.B.Id, token)).Error?.Code);
+            Assert.Equal("organization_busy", (await provisioning.DeleteAsync(_world.B.Id, token)).Error?.Code);
+            Assert.Equal(ErrorType.Conflict, (await provisioning.SuspendAsync(_world.B.Id, token)).Failure());
+            Assert.Equal(OrganizationState.Active, State(_world.B.Id));
+            Assert.Empty(identity.Calls);
+
+            // The lock is the organization's: another one is suspended meanwhile.
+            Assert.True((await provisioning.SuspendAsync(_world.A.Id, token)).IsSuccess);
+            Assert.Equal(OrganizationState.Suspended, State(_world.A.Id));
+        }
+
+        // Released: B is the last active organization now, so its suspension is refused for that, not as busy.
+        Assert.Equal("Не можна призупинити останню активну організацію.", (await provisioning.SuspendAsync(_world.B.Id, token)).Error?.Message);
+    }
+
+    [Fact]
+    public async Task Suspensions_take_turns_so_two_at_once_never_suspend_the_last_active_organization()
+    {
+        // Review R5-08: the rule "never the last active one" counts under the lock of the suspensions; while another
+        // suspension holds it, this one waits, then answers busy.
+        var services = As(_world.Admin, new ScriptedIdentity(_world.Master));
+        var provisioning = services.Get<OrganizationProvisioning>();
+        provisioning.RequestWait = TimeSpan.FromMilliseconds(200);
+        var token = TestContext.Current.CancellationToken;
+
+        await using (var held = await MasterLocks.TakeAsync(MasterConnection, MasterLocks.Suspensions, wait: true, token))
+        {
+            Assert.NotNull(held);
+            Assert.Equal("organization_busy", (await provisioning.SuspendAsync(_world.B.Id, token)).Error?.Code);
+            Assert.Equal(OrganizationState.Active, State(_world.B.Id));
+        }
+
+        // A suspension that waits long enough goes on once the holder is done.
+        provisioning.RequestWait = TimeSpan.FromSeconds(30);
+        await using (var held = await MasterLocks.TakeAsync(MasterConnection, MasterLocks.Suspensions, wait: true, token))
+        {
+            var suspension = provisioning.SuspendAsync(_world.B.Id, token);
+            await Task.Delay(TimeSpan.FromMilliseconds(200), token);
+            Assert.False(suspension.IsCompleted);
+            await held!.DisposeAsync();
+            Assert.True((await suspension).IsSuccess);
+        }
+
+        Assert.Equal(OrganizationState.Suspended, State(_world.B.Id));
+        Assert.Equal("Не можна призупинити останню активну організацію.", (await provisioning.SuspendAsync(_world.A.Id, token)).Error?.Message);
+    }
+
+    [Fact]
+    public async Task The_operators_backup_and_restore_wait_for_the_lock_and_read_the_organization_again_under_it()
+    {
+        // Review R5-08: the command waits as long as another operation holds the lock, then decides on the state it reads
+        // then — an organization being deleted meanwhile is not backed up, an active one is never restored into.
+        var provisioning = As(_world.Admin).Get<OrganizationProvisioning>();
+        var token = TestContext.Current.CancellationToken;
+
+        Task<string> backup;
+        await using (var held = await MasterLocks.TakeAsync(MasterConnection, MasterLocks.LifecycleOf(_world.B.Id), wait: true, token))
+        {
+            backup = provisioning.BackupAsync(_world.B.Id, token);
+            await Task.Delay(TimeSpan.FromMilliseconds(300), token);
+            Assert.False(backup.IsCompleted);
+
+            // What the holder did: the organization is being deleted.
+            var b = _world.Master.Organizations.Single(o => o.Id == _world.B.Id);
+            b.Suspend();
+            b.BeginDeletion();
+            _world.Master.SaveChanges();
+        }
+
+        Assert.Contains("Deleting", (await Assert.ThrowsAsync<InvalidOperationException>(() => backup)).Message, StringComparison.Ordinal);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => provisioning.BackupAsync(Guid.NewGuid(), token));
+
+        // A restore reads the state under the lock too: A is active, so nothing is read from the folder.
+        await Assert.ThrowsAsync<ODC.SharedKernel.Domain.DomainException>(() => provisioning.RestoreAsync(_world.A.Id, Path.Combine(Path.GetTempPath(), "odc-no-backup"), token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => provisioning.RestoreAsync(Guid.NewGuid(), Path.GetTempPath(), token));
+    }
+
+    [Fact]
     public void The_pause_of_a_failing_deletion_doubles_up_to_an_hour()
     {
         Assert.Equal(TimeSpan.FromSeconds(30), OrganizationCreationService.PauseAfter(1));
@@ -199,6 +297,7 @@ public sealed class OrganizationStateTests : IClassFixture<PostgresDatabase>, ID
         services.AddScoped<OrganizationProvisioning>();
         services.AddSingleton<OrganizationCreationQueue>();
         services.AddSingleton<AuditArchives>();
+        services.AddSingleton<OrganizationBackups>();
     }
 
     /// <summary>

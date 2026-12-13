@@ -299,6 +299,50 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     }
 
     [Fact]
+    public async Task A_page_merged_from_the_platform_and_an_organization_is_read_whole_from_the_trail_of_each_entry()
+    {
+        // Review R5-12: the candidates of every trail are only identifiers and moments; the page's entries are read whole
+        // (details, record of changes) from the trail each comes from, in the order of the log across the trails.
+        var start = new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero);
+        for (var i = 0; i < 6; i++)
+        {
+            var entry = new AuditEntry(start.AddMinutes(i), AuditActions.SignIn, null, $"Особа {i}", null, null, $"Запис {i}", "10.0.0.1");
+            entry.RecordChanges($$"""[{"entity":"User","key":"{{i}}","state":"Modified","before":{"Name":"Було {{i}}"},"after":{"Name":"Стало {{i}}"},"changed":["Name"]}]""");
+            if (i % 2 == 0)
+            {
+                _world.Master.AuditEntries.Add(entry);
+            }
+            else
+            {
+                _world.Db.AuditEntries.Add(entry);
+            }
+        }
+
+        _world.Master.SaveChanges();
+        _world.Db.SaveChanges();
+        var auditor = _world.As(_world.Admin);
+
+        List<AuditEntryDto> seen = [];
+        for (var page = 1; page <= 3; page++)
+        {
+            var read = (await auditor.SendAsync(new ListAuditEntriesQuery { Page = page, PageSize = 2, Action = AuditActions.SignIn })).Ok();
+            Assert.Equal(6, read.TotalCount);
+            Assert.Equal(2, read.Items.Count);
+            seen.AddRange(read.Items);
+        }
+
+        Assert.Equal(["Особа 5", "Особа 4", "Особа 3", "Особа 2", "Особа 1", "Особа 0"], seen.Select(static e => e.UserName));
+        Assert.All(seen, e =>
+        {
+            var number = e.UserName![^1..];
+            Assert.Equal($"Запис {number}", e.Details);
+            Assert.Equal(int.Parse(number, System.Globalization.CultureInfo.InvariantCulture) % 2 == 0 ? null : _world.A.Code, e.OrganizationCode);
+            var change = Assert.Single(e.Changes);
+            Assert.Equal(($"Було {number}", $"Стало {number}"), (change.Before!["Name"], change.After!["Name"]));
+        });
+    }
+
+    [Fact]
     public async Task Only_a_holder_of_audit_view_reads_the_log()
     {
         Assert.Equal(ErrorType.Forbidden, (await _world.As(_world.HrA).SendAsync(new ListAuditEntriesQuery())).Failure());

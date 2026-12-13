@@ -193,8 +193,16 @@ public sealed class OrganizationBackups(
             }
 
             var manifest = new BackupManifest(2, organization.Id, organization.Code, organization.Name, organization.DatabaseName, organization.SchemaVersion, now, organization.FileKey);
-            await File.WriteAllTextAsync(Path.Combine(temporary, ManifestFile), JsonSerializer.Serialize(manifest, JsonOptions), cancellationToken);
-            Directory.Move(temporary, folder);
+            await using (var written = new FileStream(Path.Combine(temporary, ManifestFile), FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous))
+            {
+                await JsonSerializer.SerializeAsync(written, manifest, JsonOptions, cancellationToken);
+                written.Flush(flushToDisk: true);
+            }
+
+            // The folder's entries, then its new name, are on the disk before the backup is reported whole (review
+            // R5-V06): a power failure leaves a complete backup or a .tmp folder, never a backup folder missing a file.
+            DurableMoves.Sync(temporary);
+            DurableMoves.MoveFolder(temporary, folder);
             return folder;
         }
         catch
@@ -279,7 +287,7 @@ public sealed class OrganizationBackups(
         {
             // A restore cut off between the two moves left the old files aside: they are the organization's until the
             // restored ones take their place.
-            Directory.Move(previous, files);
+            DurableMoves.MoveFolder(previous, files);
         }
         else if (Directory.Exists(previous))
         {
@@ -288,10 +296,10 @@ public sealed class OrganizationBackups(
 
         if (Directory.Exists(files))
         {
-            Directory.Move(files, previous);
+            DurableMoves.MoveFolder(files, previous);
         }
 
-        Directory.Move(staged, files);
+        DurableMoves.MoveFolder(staged, files);
         if (Directory.Exists(previous))
         {
             Directory.Delete(previous, recursive: true);
