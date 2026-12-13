@@ -324,7 +324,8 @@ function wrap(pieces: readonly Piece[], size: number, fonts: LayoutFonts, width:
         const gapWidth = gap === null ? 0 : measure(gap);
         space = null;
         if (line.length > 0 && gap !== null && used + gapWidth + wordWidth <= width + tolerance) {
-            line.push(gap, ...token.pieces);
+            line.push(gap);
+            line = line.concat(token.pieces);
             used += gapWidth + wordWidth;
             continue;
         }
@@ -334,7 +335,7 @@ function wrap(pieces: readonly Piece[], size: number, fonts: LayoutFonts, width:
         }
 
         if (wordWidth <= width + tolerance) {
-            line.push(...token.pieces);
+            line = line.concat(token.pieces);
             used = wordWidth;
             continue;
         }

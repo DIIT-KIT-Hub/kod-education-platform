@@ -95,6 +95,8 @@ export interface RevisionOptions {
     readonly entries?: ReadonlyMap<number, number>;
     /** More entries of the trailer. */
     readonly trailer?: string;
+    /** Free entries of its cross-reference table: the generation of each number (review R3-X01). */
+    readonly free?: ReadonlyMap<number, number>;
 }
 
 /** What a signature or a time-stamp update may vary. */
@@ -185,6 +187,10 @@ export class PdfBuilder {
         let table = this.xref === null ? "xref\n0 1\n0000000000 65535 f \n" : "xref\n";
         for (const [number, offset] of [...entries].sort((a, b) => a[0] - b[0])) {
             table += `${number} 1\n${pad(offset)} 00000 n \n`;
+        }
+
+        for (const [number, generation] of options.free ?? []) {
+            table += `${number} 1\n0000000000 ${String(generation).padStart(5, "0")} f \n`;
         }
 
         const previous = this.xref === null ? "" : ` /Prev ${this.xref}`;

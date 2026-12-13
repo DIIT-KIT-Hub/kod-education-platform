@@ -366,6 +366,9 @@ export type PdfValue =
     | { readonly kind: "array"; readonly items: readonly PdfValue[] }
     | { readonly kind: "dictionary"; readonly entries: ReadonlyMap<string, PdfValue> };
 
+/** A number of the PDF syntax. */
+type PdfNumber = Extract<PdfValue, { readonly kind: "number" }>;
+
 /** The null object. */
 export const nullValue: PdfValue = { kind: "null" };
 
@@ -644,9 +647,24 @@ export class PdfParser {
         const token = this.next();
         if (token.kind === "number") {
             const value = this.parseNumber(token);
-            if (value.kind === "number" && value.integer) {
+            if (value.integer) {
                 return value.value;
             }
+        }
+
+        this.position = at;
+        return null;
+    }
+
+    /**
+     * Reads a number token of any form (`1`, `1.`, `+1.0`), else leaves the position as it was.
+     * @returns Its value, or null.
+     */
+    tryReadNumber(): number | null {
+        const at = this.position;
+        const token = this.next();
+        if (token.kind === "number") {
+            return this.parseNumber(token).value;
         }
 
         this.position = at;
@@ -884,7 +902,7 @@ export class PdfParser {
      */
     private readNumberOrReference(token: Token, references?: (number: number) => void): PdfValue {
         const number = this.parseNumber(token);
-        if (number.kind === "number" && number.integer && number.value >= 0) {
+        if (number.integer && number.value >= 0) {
             const after = this.position;
             const generation = this.tryReadInteger();
             if (generation !== null && generation >= 0 && generation <= 0xffff && this.tryReadKeyword("R")) {
@@ -1012,7 +1030,7 @@ export class PdfParser {
      * @param token The token.
      * @returns The number.
      */
-    private parseNumber(token: Token): PdfValue {
+    private parseNumber(token: Token): PdfNumber {
         if (token.end - token.start > maxNumberLength) {
             throw malformed("A number is too long.");
         }
@@ -1874,7 +1892,8 @@ function indexOf(data: Uint8Array, word: string, from: number, to: number): numb
 }
 
 /**
- * Adds the numbers a built value refers to, without recursion.
+ * Adds the numbers a built value refers to, without recursion. The items are pushed one by one, never spread into a
+ * call: an array of 100 000 values passed as arguments goes past what Safari takes (review R6-X03).
  * @param value The value.
  * @param references The numbers.
  */
@@ -1884,10 +1903,22 @@ export function collectReferences(value: PdfValue, references: Set<number>): voi
         if (current.kind === "reference") {
             references.add(current.number);
         } else if (current.kind === "array") {
-            pending.push(...current.items);
+            pushEach(pending, current.items);
         } else if (current.kind === "dictionary") {
-            pending.push(...current.entries.values());
+            pushEach(pending, current.entries.values());
         }
+    }
+}
+
+/**
+ * Appends items to a list one by one (review R6-X03): `list.push(...items)` passes every item as an argument, and an
+ * engine refuses or slows down on a call with tens of thousands of them (JavaScriptCore stops at 65 536).
+ * @param list The list.
+ * @param items The items.
+ */
+export function pushEach<T>(list: T[], items: Iterable<T>): void {
+    for (const item of items) {
+        list.push(item);
     }
 }
 
@@ -1898,7 +1929,8 @@ export function collectReferences(value: PdfValue, references: Set<number>): voi
  * reference names an integer object, never a stream, and the numbers being resolved are tracked and their chain bounded
  * (review R3-W01: a length that named its own stream, or a cycle of them, recursed until the stack overflowed). The
  * file's header `%PDF-` must stand at its first byte (review R3-W03: a viewer that finds it further on counts every
- * offset from there).
+ * offset from there). A number a newer section frees while an older one defines it, and a hybrid file whose table and
+ * cross-reference stream disagree, are refused: viewers do not read them alike (review R3-X01, {@link PdfFile.merge}).
  */
 export class PdfFile {
     /** The offset the last `startxref` names. */
@@ -1906,6 +1938,9 @@ export class PdfFile {
 
     /** The current entry of every number. */
     private readonly entries = new Map<number, PdfXrefEntry>();
+
+    /** The numbers (but 0) a section merged so far frees: no older section may list them in use (review R3-X01). */
+    private readonly freed = new Set<number>();
 
     /** The objects read so far. */
     private readonly objects = new Map<number, PdfObject>();
@@ -1969,7 +2004,7 @@ export class PdfFile {
         const visited = new Set<number>();
         for (let next: number | null = file.startXref; next !== null;) {
             const section = await file.sectionAt(next, visited, false);
-            file.merge(section);
+            file.merge(section, null);
 
             // A hybrid file's table names a cross-reference stream whose entries come after the table's own.
             const stream = entryOf(section.trailer, "XRefStm");
@@ -1979,7 +2014,7 @@ export class PdfFile {
                     throw malformed("/XRefStm is no integer.");
                 }
 
-                file.merge(await file.sectionAt(at, visited, true));
+                file.merge(await file.sectionAt(at, visited, true), section);
             }
 
             next = previousOf(section);
@@ -1997,14 +2032,40 @@ export class PdfFile {
 
     /**
      * Merges a section read: its trailer and the entries of numbers no newer section listed.
+     *
+     * A number any newer section frees while an older one lists it in use is refused, whatever the generation of the
+     * free entry and whatever an even newer section says (review R3-X01): viewers do not agree on it — PDFium ignores the
+     * free entries of a table when it merges the sections (it never reads their generation), so for it the older
+     * definition stands, while this reader would take the number for free, and a definition of it after a signature for
+     * a new object. Equally, the table of a hybrid file and its /XRefStm must not disagree about a number both list (a
+     * table freeing what its stream defines is read as free by one viewer and as the stream's object by another). A
+     * number free in a newer section and never in use in an older one (number 0, numbers a writer left unused) stays
+     * free, and one an older section frees and a newer one defines is in use.
      * @param section The section.
+     * @param table The table of a hybrid file whose /XRefStm the section is, else null.
      */
-    private merge(section: PdfXrefSection): void {
+    private merge(section: PdfXrefSection, table: PdfXrefSection | null): void {
         if (section.streamNumber < 0 || entryOf(section.trailer, "Root") !== undefined || this.trailers.length === 0) {
             this.trailers.push(section.trailer);
         }
 
         for (const [number, entry] of section.entries) {
+            const listed = table?.entries.get(number);
+            if (listed !== undefined && !sameEntry(entry, listed) && (entry.type !== 0 || listed.type !== 0)) {
+                throw malformed("A hybrid file's table and its cross-reference stream disagree about an object.");
+            }
+
+            if (entry.type === 0) {
+                if (number !== 0 && !this.freed.has(number)) {
+                    this.freed.add(number);
+                    this.budget.entriesKept(1);
+                }
+            } else if (this.freed.has(number)) {
+                throw malformed(
+                    "A newer cross-reference section frees an object an older one defines: viewers disagree whether it is in use.",
+                );
+            }
+
             if (!this.entries.has(number)) {
                 this.entries.set(number, entry);
                 this.budget.entriesKept(1);
@@ -2484,6 +2545,11 @@ function checkFileEnd(pdf: Uint8Array, lastStartxref: number): void {
  * Refuses a file whose first object is a linearization dictionary whose /L is the file's length (review R3-W03, the
  * server's `PdfUpdate.CheckLinearization`): an update always leaves a true /L shorter than the file, so a document saved
  * for fast web view can still be signed.
+ *
+ * Numbers count in any form, as viewers read them (review R3-X02): pdf.js takes `1.` and `12345.0` for integers and
+ * PDFium truncates a real, so the header's numbers may be written as reals and /L is compared by its value, truncated. A
+ * /L that is no number (a reference, say) cannot be read the same way by every viewer and is refused too; a
+ * linearization without /L is used by none.
  * @param pdf The whole file.
  * @param budget The budget of the reading.
  */
@@ -2491,9 +2557,20 @@ function checkLinearization(pdf: Uint8Array, budget: PdfBudget): void {
     const first = budget.firstObject(pdf, () => {
         const parser = new PdfParser(pdf, 0, pdf.length, budget);
         parser.skipBlank();
-        return parser.tryReadObjectHeader() === null ? nullValue : parser.readValue(true);
+        return parser.tryReadNumber() !== null && parser.tryReadNumber() !== null && parser.tryReadKeyword("obj")
+            ? parser.readValue(true)
+            : nullValue;
     });
-    if (first.kind === "dictionary" && entryOf(first, "Linearized") !== undefined && integerOf(entryOf(first, "L")) === pdf.length) {
+    const length = entryOf(first, "L");
+    if (entryOf(first, "Linearized") === undefined || length === undefined) {
+        return;
+    }
+
+    if (length.kind !== "number") {
+        throw malformed("The file's linearization dictionary names its length otherwise than by a number.");
+    }
+
+    if (Math.trunc(length.value) === pdf.length) {
         throw malformed("The file's linearization dictionary names its whole length: a viewer would read another cross-reference.");
     }
 }

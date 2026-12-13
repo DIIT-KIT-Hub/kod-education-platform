@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bytes } from "@/test/pdf";
 import { changesOnlyDates } from "./pdfMetadata";
-import { PdfBudget } from "./pdfStructure";
+import { PdfBudget, PdfStructureError, pdfLimits } from "./pdfStructure";
 
 /** The namespaces of the metadata. */
 const namespaces =
@@ -97,5 +97,23 @@ describe("changesOnlyDates", () => {
         expect(compare(xmp("Pay 100"), `<!DOCTYPE x [<!ENTITY t "Pay 900">]>${xmp("&t;")}`), "a document type").toBe(false);
         expect(compare(xmp("Pay 100"), xmp("Pay 100").replace("</rdf:RDF>", "")), "an element left open").toBe(false);
         expect(compare(xmp("Pay 100"), xmp("Pay 100").replace("dc:title>", "zz:title>")), "an unbound prefix").toBe(false);
+    });
+
+    it("reads a tag of many attributes in time proportional to it, within the reading's deadline (R6-X01)", () => {
+        // Twenty thousand attributes: a duplicate looked for among every attribute before took seconds.
+        const many = Array.from({ length: 20_000 }, (_, i) => ` a${i}="1"`).join("");
+        const signed = xmp("Pay 100", "<xmp:ModifyDate>2026-12-01</xmp:ModifyDate>", many);
+        const again = xmp("Pay 100", "<xmp:ModifyDate>2026-12-06</xmp:ModifyDate>", many);
+        expect(compare(signed, again)).toBe(true);
+        expect(compare(signed, xmp("Pay 100", "", `${many} a0="2"`)), "an attribute twice").toBe(false);
+
+        // Every attribute is a step of the reading: a clock past the deadline stops it inside the tag.
+        let reads = 0;
+        const late = new PdfBudget(pdfLimits, () => (reads++ === 0 ? 0 : Number.MAX_SAFE_INTEGER));
+        expect(() => changesOnlyDates(bytes(signed), bytes(again), late)).toThrow(PdfStructureError);
+
+        // A tag may hold no more attributes than a dictionary may hold items.
+        const few = new PdfBudget({ ...pdfLimits, maxContainerItems: 3 });
+        expect(changesOnlyDates(bytes(signed), bytes(again), few)).toBe(false);
     });
 });

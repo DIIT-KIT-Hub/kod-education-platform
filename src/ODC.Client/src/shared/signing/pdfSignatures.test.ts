@@ -8,13 +8,25 @@ import {
     pad,
     PdfBuilder,
     placeholder,
+    type RevisionOptions,
     sealed,
     signatureValue,
     type SignatureOptions,
     type StreamEntry,
 } from "@/test/pdf";
 import { agreesWithLibrary, pdfSignedToTheEnd, readPdfSignatures } from "./pdfSignatures";
-import { PdfBudget, PdfFile, type PdfLimits, PdfStructureError, type PdfValue, pdfLimits, pdfTailLength, same } from "./pdfStructure";
+import {
+    PdfBudget,
+    PdfFile,
+    type PdfLimits,
+    PdfStructureError,
+    type PdfValue,
+    collectReferences,
+    pdfLimits,
+    pdfTailLength,
+    pushEach,
+    same,
+} from "./pdfStructure";
 
 /** A page whose content was changed after signing. */
 const changedPage = "4 0 obj\n<< /Length 14 >>\nstream\nBT (900) Tj ET\nendstream\nendobj\n";
@@ -536,13 +548,15 @@ describe("objects laid over one another (R3-V01)", () => {
 
 describe("the startxref a viewer takes (R6-V01)", () => {
     /**
-     * Validation data whose one new object, a certificate's data, holds a whole revision that changes the page's
-     * content: its definition, a table listing it and a trailer whose /Prev is the file's table before.
+     * Validation data whose certificate's data holds a whole revision that changes the page's content: its definition,
+     * a table listing it and a trailer whose /Prev is the file's table before.
      * @returns The builder and where the hidden revision's table stands.
      */
     const hiddenRevision = () => {
-        const pdf = new PdfBuilder().sign().validationData();
-        const n = pdf.size++;
+        const pdf = new PdfBuilder().sign();
+        const n = pdf.size;
+        pdf.store = n + 1;
+        pdf.size = n + 2;
         const start = pdf.text.length;
         const data = (at: number) =>
             `4 0 obj\n<< /Length 14 >>\nstream\nBT (900) Tj ET\nendstream\nendobj\nxref\n4 1\n${pad(at)} 00000 n \n` +
@@ -550,7 +564,10 @@ describe("the startxref a viewer takes (R6-V01)", () => {
         const header = `${n} 0 obj\n<< /Length ${data(0).length} >>\nstream\n`;
         const content = data(start + header.length);
         const xref = start + header.length + content.indexOf("xref\n");
-        pdf.update(`${header}${content}\nendstream\nendobj\n`, { entries: new Map([[n, start]]) });
+        const objects = `${header}${content}\nendstream\nendobj\n${n + 1} 0 obj\n<< /Type /DSS /Certs [${n} 0 R] >>\nendobj\n${pdf.catalog()}`;
+        const entries = offsetsOf(objects, start);
+        entries.delete(4);
+        pdf.update(objects, { entries });
         return { pdf, xref };
     };
 
@@ -709,6 +726,55 @@ describe("the beginning and the end of the file (R3-W03)", () => {
         const data = linearized().sign().validationData();
         expect(await verdict(at(data, data.text.length)), "the whole file, with validation data").toBe("unreadable");
     });
+
+    it("reads the linearization's numbers in any form a viewer reads (R3-X02)", async () => {
+        /**
+         * A signed document whose first object is a linearization dictionary.
+         * @param header The first object's header.
+         * @param length Its /L, given the length of the whole file (as wide as every value the test writes).
+         * @returns The file.
+         */
+        const signed = (header: string, length: (whole: number) => string) => {
+            const width = "/L 0000000000";
+            const pdf = new PdfBuilder("");
+            pdf.size = 100;
+            pdf.revise(
+                `${header}\n<< /Linearized 1 ${width} /O 3 /E 0 /N 1 /T 0 /H [0 0] >>\nendobj\n` +
+                    "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n" +
+                    "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>\nendobj\n" +
+                    "4 0 obj\n<< /Length 16 >>\nstream\nBT (order) Tj ET\nendstream\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n",
+            ).sign();
+            const value = `/L ${length(pdf.text.length)}`.padEnd(width.length);
+            expect(value).toHaveLength(width.length);
+            return bytes(pdf.text.replace(width, value));
+        };
+
+        expect(await verdict(signed("99 0 obj", (whole) => `${whole}.0`)), "a length written as a real").toBe("unreadable");
+        expect(await verdict(signed("99 0 obj", (whole) => `${whole}.75`)), "a real PDFium truncates to the length").toBe("unreadable");
+        expect(await verdict(signed("99 0 obj", (whole) => `${whole - 9}.0`)), "a real an update left behind").toBe("signed");
+        expect(await verdict(signed("99 0 obj", () => "7 0 R")), "a length by reference").toBe("unreadable");
+        expect(await verdict(signed("99 0 obj", () => "(1)")), "a length as a string").toBe("unreadable");
+
+        // A header pdf.js reads as integers (the cross-reference does not list the object, so only viewers that look
+        // for a linearization read it).
+        expect(await verdict(signed("99. 0 obj", (whole) => `${whole}`)), "a header of reals").toBe("unreadable");
+        expect(await verdict(signed("99 0.0 obj", (whole) => `${whole}`)), "a generation written as a real").toBe("unreadable");
+        expect(await verdict(signed("99. 0 obj", (whole) => `${whole - 9}`)), "a header of reals left behind").toBe("signed");
+        expect(await verdict(signed("99 0 xbj", (whole) => `${whole}`)), "no object at all").toBe("signed");
+        expect(await verdict(signed("", (whole) => `${whole}`)), "no header at all").toBe("signed");
+    });
+
+    it("ignores a linearization without its length", async () => {
+        const pdf = new PdfBuilder("");
+        pdf.size = 100;
+        pdf.revise(
+            "99 0 obj\n<< /Linearized 1 /O 3 >>\nendobj\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n" +
+                "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n" +
+                "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>\nendobj\n" +
+                "4 0 obj\n<< /Length 16 >>\nstream\nBT (order) Tj ET\nendstream\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n",
+        );
+        expect(await verdict(pdf.sign())).toBe("signed");
+    });
 });
 
 describe("what a reading keeps (R3-W04)", () => {
@@ -811,5 +877,160 @@ describe("the metadata of a document time-stamp's update (R3-V05)", () => {
             "a tool as an attribute inside the title",
         ).toBe("changed");
         expect(await stamped(metadata(xmp("2026-12-06"), "/Type /Metadata /Subtype /Other")), "another subtype").toBe("changed");
+    });
+});
+
+describe("a number a newer section frees (R3-X01)", () => {
+    /** A form XObject that paints white over the page and writes another sum. */
+    const overlayContent = "1 g 0 0 595 842 re f BT (Pay 900) Tj ET";
+
+    /** What an attacker's validation data define: the page's XObjects again, now with the overlay, and the overlay. */
+    const redefined =
+        "16 0 obj\n<< /X1 10 0 R /X2 17 0 R >>\nendobj\n" +
+        `17 0 obj\n<< /Type /XObject /Subtype /Form /BBox [0 0 595 842] /Length ${overlayContent.length} >>\nstream\n${overlayContent}\nendstream\nendobj\n`;
+
+    /**
+     * A document whose page draws "Pay 100" through the XObject dictionary 16.
+     * @returns The builder.
+     */
+    const document = () => {
+        const pdf = new PdfBuilder("");
+        pdf.size = 18;
+        const content = "/X1 Do";
+        const form = "BT (Pay 100) Tj ET";
+        return pdf.revise(
+            "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n" +
+                "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject 16 0 R >> /Contents 4 0 R >>\nendobj\n" +
+                `4 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n` +
+                `10 0 obj\n<< /Type /XObject /Subtype /Form /BBox [0 0 595 842] /Length ${form.length} >>\nstream\n${form}\nendstream\nendobj\n` +
+                "16 0 obj\n<< /X1 10 0 R >>\nendobj\n",
+        );
+    };
+
+    /**
+     * Frees numbers in an update of the document before it is signed.
+     * @param free The generation of each freed number's row.
+     * @returns The builder.
+     */
+    const freeing = (free: ReadonlyMap<number, number>) => document().update("", { entries: new Map(), free });
+
+    it("refuses a table that frees a number an older section defines, whatever the generation of its row", async () => {
+        for (const generation of [0, 1]) {
+            // PDFium ignores the free row: for it the page still shows 16, and the validation data's 16 paints "Pay 900".
+            const attack = freeing(new Map([[16, generation]]))
+                .sign()
+                .validationData(redefined);
+            expect(await verdict(attack), `the attack, a free row of generation ${generation}`).toBe("unreadable");
+            expect(await pdfSignedToTheEnd(attack.bytes, 1)).toBe(false);
+
+            const signed = freeing(new Map([[16, generation]])).sign();
+            expect(await verdict(signed), `the signed version alone, generation ${generation}`).toBe("unreadable");
+            await expect(PdfFile.read(signed.bytes, signed.bytes.length, new PdfBudget())).rejects.toThrow(PdfStructureError);
+        }
+
+        // Without the free row 16 is an object of the signed version, which validation data may not define again.
+        expect(await verdict(document().sign().validationData(redefined)), "the control").toBe("changed");
+        expect(await verdict(document().sign().validationData()), "validation data alone").toBe("signed");
+    });
+
+    it("refuses a cross-reference stream that frees it too", async () => {
+        const pdf = document().reviseWithStream("", new Map<number, StreamEntry>([[16, [0, 0, 0]]]));
+        expect(await verdict(pdf.sign().validationData(redefined))).toBe("unreadable");
+    });
+
+    it("keeps free a number no older section uses, and in use one an older section freed and a newer one defines", async () => {
+        expect(
+            await verdict(
+                freeing(new Map([[17, 0]]))
+                    .sign()
+                    .validationData(),
+            ),
+            "a number nobody used",
+        ).toBe("signed");
+
+        const reused = freeing(new Map([[17, 0]]))
+            .update("17 0 obj\n<< /Unused true >>\nendobj\n")
+            .sign();
+        expect(await verdict(reused), "a number defined after it was freed").toBe("signed");
+        // It is in use now: validation data may not define it again.
+        expect(await verdict(reused.validationData(redefined.slice(redefined.indexOf("17 0 obj")))), "written again").toBe("changed");
+    });
+
+    it("refuses a hybrid file whose table and cross-reference stream disagree", async () => {
+        /**
+         * The document with a hybrid update that writes object 17 in the file.
+         * @param table What the update's table lists.
+         * @param stream What its cross-reference stream lists, given where 17 stands.
+         * @returns The verdict on the document signed.
+         */
+        const hybrid = (table: (at: number) => RevisionOptions, stream: (at: number) => ReadonlyMap<number, StreamEntry>) => {
+            const pdf = document();
+            const objects = "17 0 obj\n<< /Unused true >>\nendobj\n";
+            const start = pdf.text.length;
+            const at = start + objects.length;
+            const xref = pdf.xrefStream(pdf.size++, at, stream(start));
+            return verdict(pdf.revise(objects + xref, { ...table(start), trailer: ` /XRefStm ${at}` }).sign());
+        };
+        const inUse = (start: number) => new Map<number, StreamEntry>([[17, [1, start, 0]]]);
+
+        expect(await hybrid((start) => ({ entries: new Map([[17, start]]) }), inUse), "both list it alike").toBe("signed");
+        expect(
+            await hybrid(
+                () => ({ entries: new Map(), free: new Map([[17, 1]]) }),
+                () => new Map<number, StreamEntry>([[17, [0, 0, 0]]]),
+            ),
+            "both free it",
+        ).toBe("signed");
+        expect(await hybrid(() => ({ entries: new Map(), free: new Map([[17, 0]]) }), inUse), "the table frees it").toBe("unreadable");
+        expect(
+            await hybrid(
+                (start) => ({ entries: new Map([[17, start]]) }),
+                () => new Map<number, StreamEntry>([[17, [0, 0, 0]]]),
+            ),
+            "the stream frees it",
+        ).toBe("unreadable");
+        expect(
+            await hybrid(
+                (start) => ({ entries: new Map([[17, start]]) }),
+                (start) => new Map<number, StreamEntry>([[17, [1, start + 1, 0]]]),
+            ),
+            "the stream places it elsewhere",
+        ).toBe("unreadable");
+    });
+
+    it("takes as validation data only what the document security store reaches", async () => {
+        const certificate = "40 0 obj\n<< /Length 4 >>\nstream\nCERT\nendstream\nendobj\n";
+        expect(await verdict(new PdfBuilder().sign().validationData(certificate)), "an object nothing names").toBe("changed");
+        expect(
+            await verdict(new PdfBuilder().sign().validationData(`${certificate}41 0 obj\n<< /Next 40 0 R >>\nendobj\n`)),
+            "objects that name only each other",
+        ).toBe("changed");
+
+        // A store whose VRI entries name more objects, through objects of their own.
+        const pdf = new PdfBuilder().sign();
+        const n = pdf.size;
+        pdf.store = n;
+        pdf.size = n + 3;
+        const store =
+            `${n} 0 obj\n<< /Type /DSS /VRI ${n + 1} 0 R /Certs [${n + 2} 0 R] >>\nendobj\n` +
+            `${n + 1} 0 obj\n<< /ABCD << /Cert [${n + 2} 0 R] /OCSP [${n + 2} 0 R 3 0 R] >> >>\nendobj\n` +
+            `${n + 2} 0 obj\n<< /Length 4 >>\nstream\nOCSP\nendstream\nendobj\n`;
+        expect(await verdict(pdf.update(store + pdf.catalog())), "a store and what it names").toBe("signed");
+        expect(await verdict(pdf.validationData()), "and a store written after it").toBe("signed");
+    });
+});
+
+describe("arrays of many items (R6-X03)", () => {
+    it("are never spread into a call", () => {
+        // Half a million arguments are past what any engine takes in one call (JavaScriptCore stops at 65 536).
+        const reference: PdfValue = { kind: "reference", number: 7, generation: 0 };
+        const kids: PdfValue = { kind: "array", items: Array.from({ length: 500_000 }, () => reference) };
+        const references = new Set<number>();
+        collectReferences({ kind: "dictionary", entries: new Map([["Kids", kids]]) }, references);
+        expect([...references]).toEqual([7]);
+
+        const list: number[] = [1];
+        pushEach(list, new Array<number>(500_000).fill(2));
+        expect(list).toHaveLength(500_001);
     });
 });
