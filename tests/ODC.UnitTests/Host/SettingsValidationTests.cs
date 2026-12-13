@@ -183,8 +183,54 @@ public sealed class SettingsValidationTests
         Assert.Equal(30 + 2 + (5 * 10), pools.ConnectionsOfOneServer(5, organizations, logsOnThisServer: true));
         Assert.Equal(30 + (5 * 10), pools.ConnectionsOfOneServer(5, organizations, logsOnThisServer: false));
 
-        // Every server, and the start's own: the owners' migrations and the administration account.
-        Assert.Equal((2 * 82) + 4 + 1, pools.ConnectionsOfAllServers(5, organizations, logsOnThisServer: true));
+        // One operator command (review R5-V09): two of the master's, the log's pool, one per organization, two outside the pools.
+        Assert.Equal(2 + 2 + 5 + 2, pools.ConnectionsOfOperatorCommand(5, logsOnThisServer: true));
+        Assert.Equal(2 + 5 + 2, pools.ConnectionsOfOperatorCommand(5, logsOnThisServer: false));
+
+        // A start: its lock, and per organization prepared at once the administration account and a role's sign-in check.
+        Assert.Equal(1 + (2 * 4), DatabaseOptions.ConnectionsOfStart(4));
+
+        // Every server with its work outside the pools (a creation: lock and work; a deletion: lock, the trail's lock and
+        // work), one operator command and one start.
+        Assert.Equal((2 * (82 + 5)) + 11 + 9, pools.ConnectionsOfAllServers(5, organizations, logsOnThisServer: true));
+    }
+
+    [Theory]
+    [InlineData(true, "true", null, true)]
+    [InlineData(true, "true", "Host=db;Database=postgres;Username=odc_admin;Password=a", true)]
+    [InlineData(false, "false", null, true)]
+    [InlineData(false, "true", null, false)]
+    [InlineData(false, "false", "Host=db;Database=postgres;Username=odc_admin;Password=a", false)]
+    public void Organizations_without_roles_of_their_own_need_the_masters_owner_for_everything(bool separateRoles, string masterRole, string? administration, bool valid)
+    {
+        // Review R2-X03: the start would have to create the master's application role, and a database the administration
+        // account created would be its own, which the master's owner could not migrate on PostgreSQL 15+.
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Database"] = "Host=db;Database=odc;Username=odc;Password=owner-secret",
+            ["ConnectionStrings:Administration"] = administration,
+            ["Database:SeparateRole"] = masterRole,
+        }).Build();
+
+        var result = new SettingsValidation.OrganizationSettings(configuration).Validate(null, new OrganizationOptions { SeparateRoles = separateRoles });
+
+        Assert.Equal(valid, result.Succeeded);
+        if (!valid)
+        {
+            Assert.Contains("Organizations:SeparateRoles=false", result.FailureMessage, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Organizations_without_roles_go_with_an_owner_that_has_no_password_to_derive_the_masters_role_from()
+    {
+        // Without a password in the owner's connection string the master has no application role: nothing to create.
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Database"] = "Host=db;Database=odc;Username=odc",
+        }).Build();
+
+        Assert.True(new SettingsValidation.OrganizationSettings(configuration).Validate(null, new OrganizationOptions { SeparateRoles = false }).Succeeded);
     }
 
     [Fact]
@@ -215,6 +261,8 @@ public sealed class SettingsValidationTests
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
         return new ServiceCollection()
             .AddSingleton<IHostEnvironment>(Host("Production"))
+            .AddSingleton<IConfiguration>(configuration)
+            .Configure<OrganizationOptions>(configuration.GetSection(OrganizationOptions.SectionName))
             .Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName))
             .Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName))
             .Configure<SessionLifetimeOptions>(configuration.GetSection(SessionLifetimeOptions.SectionName))

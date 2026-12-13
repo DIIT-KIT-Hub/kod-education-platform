@@ -34,6 +34,7 @@ public static class SettingsValidation
         services.AddSingleton<IValidateOptions<EmailOptions>, EmailSettings>();
         services.AddSingleton<IValidateOptions<SeedOptions>, SeedSettings>();
         services.AddSingleton<IValidateOptions<SessionLifetimeOptions>, SessionSettings>();
+        services.AddSingleton<IValidateOptions<OrganizationOptions>, OrganizationSettings>();
 
         // Every section of the platform (the modules check theirs): it must bind (a wrong time span or number stops the start, not a request) and keep its ranges.
         services.AddOptions<EmailOptions>().ValidateDataAnnotations().ValidateOnStart();
@@ -136,6 +137,43 @@ public static class SettingsValidation
             return address.Host.EndsWith(".local", StringComparison.OrdinalIgnoreCase)
                 ? ValidateOptionsResult.Fail("Seed:AdminEmail is a .local address: set the real address of the first administrator (the activation code goes there).")
                 : ValidateOptionsResult.Success;
+        }
+    }
+
+    /// <summary>
+    /// The organizations' databases without roles of their own (<c>Organizations:SeparateRoles=false</c>: a PostgreSQL
+    /// server where the cabinet creates no roles) are created, owned, migrated and served by the master's owner, so in
+    /// every environment the check refuses what would fail later: the master's application role
+    /// (<c>Database:SeparateRole</c>, on by default), which the start would have to create, and an administration account
+    /// of its own (<c>ConnectionStrings:Administration</c>), which would own the databases it creates — PostgreSQL 15+
+    /// lets only a database's owner create in its schema <c>public</c>, so the master's owner could not migrate them (and
+    /// creating them for that owner would need the administration account to be a member of its role, which could then
+    /// delete the platform's audit trail past its trigger).
+    /// </summary>
+    /// <param name="configuration">The configuration (the master's connection string and <c>Database:SeparateRole</c>,
+    /// <c>ConnectionStrings:Administration</c>).</param>
+    internal sealed class OrganizationSettings(IConfiguration configuration) : IValidateOptions<OrganizationOptions>
+    {
+        /// <inheritdoc />
+        public ValidateOptionsResult Validate(string? name, OrganizationOptions options)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            if (options.SeparateRoles)
+            {
+                return ValidateOptionsResult.Success;
+            }
+
+            // The role the start would create (none without a password or a database in the owner's connection string).
+            if (configuration.GetConnectionString("Database") is { Length: > 0 } owner
+                && new MasterDatabase(owner, DatabaseOptions.Read(configuration)) is { SeparateRole: true } master)
+            {
+                return ValidateOptionsResult.Fail(
+                    $"Organizations:SeparateRoles=false (a PostgreSQL server where the cabinet creates no roles) and the master database's application role {master.ApplicationRole} (Database:SeparateRole, on by default) do not go together: the start would have to create that role. Set Database:SeparateRole=false as well, or turn Organizations:SeparateRoles on (docs/DEPLOYMENT.md).");
+            }
+
+            return string.IsNullOrWhiteSpace(configuration.GetConnectionString("Administration"))
+                ? ValidateOptionsResult.Success
+                : ValidateOptionsResult.Fail("Organizations:SeparateRoles=false runs every organization's database as the master's owner (ConnectionStrings:Database), so that account creates and owns them: remove ConnectionStrings:Administration, or turn Organizations:SeparateRoles on. A database the administration account created would be its own, and on PostgreSQL 15+ the master's owner could not migrate it (docs/DEPLOYMENT.md).");
         }
     }
 

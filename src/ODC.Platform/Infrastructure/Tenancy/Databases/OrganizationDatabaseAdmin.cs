@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -21,7 +22,7 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// <remarks>
 /// The owner role (<c>&lt;database&gt;_owner</c>) owns the database and runs the migrations; the application role
 /// (<c>&lt;database&gt;_app</c>) reads and writes the data of the tables the owner creates (default privileges), without
-/// DDL, and only reads and adds entries of the audit trail. Nobody else may connect: <c>CONNECT</c> is revoked from
+/// DDL, only reads and adds entries of the audit trail and only reads the migrations' history (review R5-07). Nobody else may connect: <c>CONNECT</c> is revoked from
 /// <c>PUBLIC</c>. Both roles get only <c>LOGIN</c>, a connection limit and a password; an existing role with more
 /// (superuser, creating databases or roles, replication, bypassing row security) is refused, not changed — a
 /// non-superuser cannot change those attributes and must not keep such a role.
@@ -65,6 +66,18 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = ANY(@databases) AND pid <> pg_backend_pid() AND usesysid IS NOT NULL AND pg_has_role(usesysid, 'USAGE')";
 
     /// <summary>
+    /// The table of the migrations' history (EF Core's), in the master and in every organization's database.
+    /// </summary>
+    private const string MigrationsHistory = "__EFMigrationsHistory";
+
+    /// <summary>
+    /// The tables of the master whose rows its application role only reads and adds (<see cref="MasterTableAccess.ReadAndAdd"/>):
+    /// the platform's audit trail (review R5-Q05), the Data Protection key ring and the platform's secrets (review R2-X02:
+    /// Data Protection only adds keys and revocations, <c>FileKeys</c> only adds the platform's key once).
+    /// </summary>
+    private static readonly string[] MasterReadAndAddTables = ["audit_entries", "data_protection_keys", "platform_secrets"];
+
+    /// <summary>
     /// The latest migration of an organization's database (the schema every organization must have to answer requests).
     /// </summary>
     /// <returns>The migration identifier.</returns>
@@ -95,6 +108,33 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         }
 
         return $"{(exists ? "ALTER" : "CREATE")} ROLE {Quote(role)} WITH {attributes}";
+    }
+
+    /// <summary>
+    /// What the master database's application role may do with a table of the master: the tables of the master's model
+    /// read and write, but for the platform's audit trail, the Data Protection key ring and the platform's secrets, which
+    /// it only reads and adds to (review R2-X02: a changed or removed key would forge a session key or destroy the key
+    /// ring; nothing of the cabinet updates or deletes either), and the migrations' history, which it only reads; any
+    /// other table — the log (review R2-X01), whatever an operator created — is the owner's alone.
+    /// </summary>
+    /// <param name="table">The table's name (in the schema <c>public</c>).</param>
+    /// <param name="model">The tables of the master's model.</param>
+    /// <returns>The access.</returns>
+    public static MasterTableAccess MasterAccessOf(string table, IReadOnlySet<string> model)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(model);
+        if (table == MigrationsHistory)
+        {
+            return MasterTableAccess.Read;
+        }
+
+        if (!model.Contains(table))
+        {
+            return MasterTableAccess.None;
+        }
+
+        return MasterReadAndAddTables.Contains(table, StringComparer.Ordinal) ? MasterTableAccess.ReadAndAdd : MasterTableAccess.ReadAndWrite;
     }
 
     /// <summary>
@@ -178,9 +218,20 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         await db.Database.MigrateAsync(cancellationToken);
         if (organization.AppPassword is not null)
         {
-            // Applied after the grants of every start: the application role reads and adds audit entries, nothing more.
-            var appendOnly = $"REVOKE UPDATE, DELETE, TRUNCATE ON TABLE audit_entries FROM {Quote(OrganizationDatabases.AppRole(organization.DatabaseName))}";
-            await db.Database.ExecuteSqlRawAsync(appendOnly, cancellationToken);
+            // Again after the migration: a table it created (the history of a new database, a trail a migration rebuilt)
+            // got the default privileges. The application role reads and adds audit entries and reads the history.
+            var connection = (NpgsqlConnection)db.Database.GetDbConnection();
+            await db.Database.OpenConnectionAsync(cancellationToken);
+            try
+            {
+                await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+                await RestrictOrganizationAppAsync(connection, OrganizationDatabases.AppRole(organization.DatabaseName), cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+            finally
+            {
+                await db.Database.CloseConnectionAsync();
+            }
         }
 
         return (await db.Database.GetAppliedMigrationsAsync(cancellationToken)).Last();
@@ -206,7 +257,9 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
 
     /// <summary>
     /// Stops the application role from connecting and ends its connections (a suspension). The administration account is
-    /// a member of the role, so it may end them without being a superuser.
+    /// a member of the role, so it may end them without being a superuser. This process's pools of the organization are
+    /// emptied, and only they (<see cref="OrganizationDatabases.ClearPoolsOf"/>, review R5-10): the master's, the log's
+    /// and the other organizations' connections stay open.
     /// </summary>
     /// <param name="organization">The organization.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -223,7 +276,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         await using var connection = await OpenAsync(null, cancellationToken);
         await ExecuteAsync(connection, $"ALTER ROLE {Quote(app)} NOLOGIN", cancellationToken);
         await ExecuteAsync(connection, "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = @role", cancellationToken, ("role", app));
-        NpgsqlConnection.ClearAllPools();
+        databases.ClearPoolsOf(organization);
     }
 
     /// <summary>
@@ -298,7 +351,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         ArgumentNullException.ThrowIfNull(organization);
         var database = organization.DatabaseName;
         var previous = database + PreviousSuffix;
-        NpgsqlConnection.ClearAllPools();
+        databases.ClearPoolsOf(organization);
         await using var connection = await OpenAsync(null, cancellationToken);
         const string Exists = "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @name)";
         if (!await ExecuteScalarAsync<bool>(connection, Exists, cancellationToken, ("name", database))
@@ -360,7 +413,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     public async Task DropAsync(Organization organization, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
-        NpgsqlConnection.ClearAllPools();
+        databases.ClearPoolsOf(organization);
         await using var connection = await OpenAsync(null, cancellationToken);
         foreach (var database in new[] { organization.DatabaseName, organization.DatabaseName + RestoreSuffix, organization.DatabaseName + PreviousSuffix })
         {
@@ -414,14 +467,18 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// <summary>
     /// Sets the privileges of the master database's application role, as the owner inside the master (after its
     /// migration, at every start and before an operator's command): it connects, uses the schema, reads and writes the
-    /// data of every table and sequence (also of those the owner creates later: default privileges), only reads and adds
-    /// entries of the platform's audit trail and only reads the migrations' history; no <c>CREATE</c> on the schema.
+    /// data of the tables of the master's model and every sequence, only reads and adds entries of the platform's audit
+    /// trail, keys of the Data Protection key ring and the platform's secrets, only reads the migrations' history and has
+    /// nothing of any other table (the log; <see cref="MasterAccessOf"/>); no <c>CREATE</c> on the schema. The grants
+    /// follow the model at every start, so no default privileges are left: a table the owner creates later — the log's,
+    /// which the sink may create at any time (review R2-X01) — gives the role nothing until a start that knows it.
     /// Refused (the start stops): an application role that is the owner or a member of the owner's role or of the role
-    /// owning <c>audit_entries</c> (the trigger <c>audit_entries_append_only</c> would let it delete), one that still may
-    /// update, delete or truncate the trail or write the history after the revocation (a grant to <c>PUBLIC</c>, a
-    /// membership of <c>pg_write_all_data</c>), and one that may not connect or use the schema when the owner may not grant
-    /// it (the owner does not own the database or the schema; <c>PUBLIC</c>'s rights are left as they are). The grants
-    /// and revocations of the tables are one transaction, so another server's requests never see the trail writable.
+    /// owning <c>audit_entries</c> (the trigger <c>audit_entries_append_only</c> would let it delete), one that still holds
+    /// what it must not after the revocation (a grant to <c>PUBLIC</c>, a membership of <c>pg_write_all_data</c> or
+    /// <c>pg_read_all_data</c>, a grant on a table of another owner), and one that may not connect or use the schema when
+    /// the owner may not grant it (the owner does not own the database or the schema; <c>PUBLIC</c>'s rights are left as
+    /// they are). The grants, the revocations and their check are one transaction, so another server's requests never see
+    /// the trail writable.
     /// </summary>
     /// <param name="master">The master database's accounts.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -437,6 +494,15 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         var role = master.ApplicationRole;
         var app = Quote(role);
         var appParameter = ("app", (object)role);
+        IReadOnlySet<string> model;
+        await using (var context = master.OwnerContext(databases.MigrationTimeout))
+        {
+            model = context.Model.GetRelationalModel().Tables
+                .Where(static t => t.Schema is null or "public")
+                .Select(static t => t.Name)
+                .ToHashSet(StringComparer.Ordinal);
+        }
+
         await using var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.OwnerConnectionString)
         {
             Pooling = false,
@@ -467,34 +533,40 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
             cancellationToken);
 
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await ExecuteAsync(
-            connection,
-            $"""
-            GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {app};
-            GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO {app};
-            ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {app};
-            ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO {app};
-            """,
-            cancellationToken);
 
-        // The trail and the history exist once the master is migrated (an operator's command may come first).
-        if (await ExecuteScalarAsync<bool>(connection, "SELECT to_regclass('audit_entries') IS NOT NULL", cancellationToken))
+        // Every table of the schema (the master's are there once it is migrated: an operator's command may come first).
+        // A table of another owner (a log another account of ConnectionStrings:Logs created) is left as it is: a REVOKE
+        // without any privilege of it would fail; the check below still finds what the role holds there.
+        var statements = new StringBuilder(
+            $"""
+            ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM {app};
+            ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM {app};
+            GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO {app};
+
+            """);
+        foreach (var table in await ReadMasterTablesAsync(connection, appParameter, cancellationToken))
         {
-            await ExecuteAsync(connection, $"REVOKE UPDATE, DELETE, TRUNCATE ON TABLE audit_entries FROM {app}", cancellationToken);
-            if (await ExecuteScalarAsync<bool>(connection, "SELECT has_table_privilege(@app::name, 'audit_entries', 'UPDATE') OR has_table_privilege(@app::name, 'audit_entries', 'DELETE') OR has_table_privilege(@app::name, 'audit_entries', 'TRUNCATE')", cancellationToken, appParameter))
+            if (!table.Owned)
             {
-                throw new InvalidOperationException(
-                    $"The master database's application role {role} may still update, delete or truncate audit_entries after the revocation (a grant to PUBLIC or to a role it belongs to, such as pg_write_all_data): revoke it, then start again.");
+                continue;
+            }
+
+            statements.Append(CultureInfo.InvariantCulture, $"REVOKE ALL ON TABLE {Quote(table.Name)} FROM {app};\n");
+            if (PrivilegesOf(MasterAccessOf(table.Name, model)) is { } privileges)
+            {
+                statements.Append(CultureInfo.InvariantCulture, $"GRANT {privileges} ON TABLE {Quote(table.Name)} TO {app};\n");
             }
         }
 
-        if (await ExecuteScalarAsync<bool>(connection, "SELECT to_regclass('\"__EFMigrationsHistory\"') IS NOT NULL", cancellationToken))
+        await ExecuteAsync(connection, statements.ToString(), cancellationToken);
+
+        // What it must not hold, read back in the same transaction (through PUBLIC or a role it belongs to it may still).
+        foreach (var table in await ReadMasterTablesAsync(connection, appParameter, cancellationToken))
         {
-            await ExecuteAsync(connection, $"REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE \"__EFMigrationsHistory\" FROM {app}", cancellationToken);
-            if (await ExecuteScalarAsync<bool>(connection, "SELECT has_table_privilege(@app::name, '\"__EFMigrationsHistory\"', 'INSERT') OR has_table_privilege(@app::name, '\"__EFMigrationsHistory\"', 'UPDATE') OR has_table_privilege(@app::name, '\"__EFMigrationsHistory\"', 'DELETE') OR has_table_privilege(@app::name, '\"__EFMigrationsHistory\"', 'TRUNCATE')", cancellationToken, appParameter))
+            if (ExcessOf(MasterAccessOf(table.Name, model), table) is { } excess)
             {
                 throw new InvalidOperationException(
-                    $"The master database's application role {role} may still write the migrations' history after the revocation (a grant to PUBLIC or to a role it belongs to, such as pg_write_all_data): revoke it, then start again.");
+                    $"The master database's application role {role} may still {excess} the table {table.Name} after the revocation (a grant to PUBLIC or to a role it belongs to, such as pg_write_all_data or pg_read_all_data, or a grant of the table's owner when that is not the account of ConnectionStrings:Database): revoke it, then start again.");
             }
         }
 
@@ -634,6 +706,119 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     }
 
     /// <summary>
+    /// Reads the tables of the schema <c>public</c> of the master: whether the connection's account owns them (as a member
+    /// of the owner's role) and what the application role holds there.
+    /// </summary>
+    /// <param name="connection">The owner's connection to the master.</param>
+    /// <param name="app">The parameter <c>@app</c>: the application role.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The tables.</returns>
+    private static async Task<List<(string Name, bool Owned, bool Select, bool Insert, bool Update, bool Delete, bool Truncate)>> ReadMasterTablesAsync(NpgsqlConnection connection, (string Name, object Value) app, CancellationToken cancellationToken)
+    {
+        const string Tables = """
+            SELECT c.relname::text, pg_has_role(current_user, c.relowner, 'USAGE'),
+                   has_table_privilege(@app::name, c.oid, 'SELECT'), has_table_privilege(@app::name, c.oid, 'INSERT'),
+                   has_table_privilege(@app::name, c.oid, 'UPDATE'), has_table_privilege(@app::name, c.oid, 'DELETE'),
+                   has_table_privilege(@app::name, c.oid, 'TRUNCATE')
+            FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+            ORDER BY c.relname
+            """;
+        await using var command = new NpgsqlCommand(Tables, connection);
+        command.Parameters.AddWithValue(app.Name, app.Value);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var tables = new List<(string, bool, bool, bool, bool, bool, bool)>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            tables.Add((reader.GetString(0), reader.GetBoolean(1), reader.GetBoolean(2), reader.GetBoolean(3), reader.GetBoolean(4), reader.GetBoolean(5), reader.GetBoolean(6)));
+        }
+
+        return tables;
+    }
+
+    /// <summary>
+    /// The privileges granted for an access.
+    /// </summary>
+    /// <param name="access">The access.</param>
+    /// <returns>The privileges, or null for none.</returns>
+    private static string? PrivilegesOf(MasterTableAccess access) => access switch
+    {
+        MasterTableAccess.ReadAndWrite => "SELECT, INSERT, UPDATE, DELETE",
+        MasterTableAccess.ReadAndAdd => "SELECT, INSERT",
+        MasterTableAccess.Read => "SELECT",
+        _ => null,
+    };
+
+    /// <summary>
+    /// What the application role holds of a table beyond its access (it reads and writes the data of the model's tables:
+    /// nothing is checked there).
+    /// </summary>
+    /// <param name="access">The access.</param>
+    /// <param name="table">What the role holds of the table.</param>
+    /// <returns>What it must not do (for the message), or null.</returns>
+    private static string? ExcessOf(MasterTableAccess access, (string Name, bool Owned, bool Select, bool Insert, bool Update, bool Delete, bool Truncate) table)
+    {
+        var excess = new List<string>();
+        if (table.Select && access == MasterTableAccess.None)
+        {
+            excess.Add("read");
+        }
+
+        if (table.Insert && access is MasterTableAccess.None or MasterTableAccess.Read)
+        {
+            excess.Add("add to");
+        }
+
+        if ((table.Update || table.Delete || table.Truncate) && access != MasterTableAccess.ReadAndWrite)
+        {
+            excess.Add("update, delete or truncate");
+        }
+
+        return excess.Count == 0 ? null : string.Join(", ", excess);
+    }
+
+    /// <summary>
+    /// Keeps the audit trail of an organization's database append-only and its migrations' history read-only for the
+    /// application role (review R5-07: a forged or deleted migration in the history makes the organization unavailable
+    /// at the next start), whichever of them exists yet, and checks it — in the caller's transaction: right after the
+    /// grants (the default privileges give the role every table the owner creates) and after every migration.
+    /// </summary>
+    /// <param name="connection">A connection inside the database (the administration account or the owner).</param>
+    /// <param name="role">The application role.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="InvalidOperationException">The role still holds such a privilege (through <c>PUBLIC</c> or a
+    /// role it belongs to).</exception>
+    private static async Task RestrictOrganizationAppAsync(NpgsqlConnection connection, string role, CancellationToken cancellationToken)
+    {
+        var app = Quote(role);
+        if (await ExecuteScalarAsync<bool>(connection, "SELECT to_regclass('audit_entries') IS NOT NULL", cancellationToken))
+        {
+            await ExecuteAsync(connection, $"REVOKE UPDATE, DELETE, TRUNCATE ON TABLE audit_entries FROM {app}", cancellationToken);
+        }
+
+        if (await ExecuteScalarAsync<bool>(connection, $"SELECT to_regclass('\"{MigrationsHistory}\"') IS NOT NULL", cancellationToken))
+        {
+            await ExecuteAsync(connection, $"REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE \"{MigrationsHistory}\" FROM {app}", cancellationToken);
+        }
+
+        const string Held = """
+            SELECT coalesce(has_table_privilege(@app::name, to_regclass('audit_entries'), 'UPDATE')
+                            OR has_table_privilege(@app::name, to_regclass('audit_entries'), 'DELETE')
+                            OR has_table_privilege(@app::name, to_regclass('audit_entries'), 'TRUNCATE'), false)
+                OR coalesce(has_table_privilege(@app::name, to_regclass('"__EFMigrationsHistory"'), 'INSERT')
+                            OR has_table_privilege(@app::name, to_regclass('"__EFMigrationsHistory"'), 'UPDATE')
+                            OR has_table_privilege(@app::name, to_regclass('"__EFMigrationsHistory"'), 'DELETE')
+                            OR has_table_privilege(@app::name, to_regclass('"__EFMigrationsHistory"'), 'TRUNCATE'), false)
+            """;
+        if (await ExecuteScalarAsync<bool>(connection, Held, cancellationToken, ("app", role)))
+        {
+            throw new InvalidOperationException(
+                $"The application role {role} may still update, delete or truncate audit_entries or write the migrations' history of its database after the revocation (a grant to PUBLIC or to a role it belongs to, such as pg_write_all_data): revoke it, then start again.");
+        }
+    }
+
+    /// <summary>
     /// Makes the administration account a member of a role it created, so it can act as the owner (create its database,
     /// set its default privileges, drop it) and end the application role's connections without being a superuser.
     /// </summary>
@@ -752,7 +937,9 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
 
     /// <summary>
     /// Sets the schema privileges and the owner's default privileges for the application role inside a database of the
-    /// organization.
+    /// organization, then takes from it the writing of the audit trail and of the migrations' history
+    /// (<see cref="RestrictOrganizationAppAsync"/>) and checks it — one transaction (review R5-07), so another server's
+    /// requests never see the history or the trail writable in between.
     /// </summary>
     /// <param name="organization">The organization.</param>
     /// <param name="database">The database.</param>
@@ -763,6 +950,7 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         var owner = Quote(OrganizationDatabases.OwnerRole(organization.DatabaseName));
         var app = Quote(OrganizationDatabases.AppRole(organization.DatabaseName));
         await using var inside = await OpenAsync(database, cancellationToken);
+        await using var transaction = await inside.BeginTransactionAsync(cancellationToken);
         await ExecuteAsync(
             inside,
             $"""
@@ -775,6 +963,8 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
             GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO {app};
             """,
             cancellationToken);
+        await RestrictOrganizationAppAsync(inside, OrganizationDatabases.AppRole(organization.DatabaseName), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     /// <summary>

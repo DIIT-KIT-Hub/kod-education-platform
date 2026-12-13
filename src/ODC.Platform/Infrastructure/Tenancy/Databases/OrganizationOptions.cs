@@ -16,8 +16,10 @@ public sealed class OrganizationOptions
     /// Gets or sets a value indicating whether every organization's database gets PostgreSQL roles of its own (an owner
     /// for the migrations and an application role without DDL, both with random passwords). The administration account
     /// (<c>ConnectionStrings:Administration</c>, else the master's) then needs <c>CREATEDB</c> and <c>CREATEROLE</c>, never
-    /// <c>SUPERUSER</c>. Off: every database is used with the master's credentials (a server where roles cannot be
-    /// created).
+    /// <c>SUPERUSER</c>. Off: every database is created, owned, migrated and used by the master's owner (a server where
+    /// roles cannot be created), so the settings check refuses it with <c>Database:SeparateRole</c> on or with
+    /// <c>ConnectionStrings:Administration</c> (a database that account created would be its own, and the master's owner
+    /// could not migrate it), and every start warns (review R2-X03, <see cref="SharedRolesReason"/>).
     /// </summary>
     public bool SeparateRoles { get; set; } = true;
 
@@ -29,7 +31,8 @@ public sealed class OrganizationOptions
 
     /// <summary>
     /// Gets or sets the largest connection pool of one organization's database on one server; its application role gets
-    /// a connection limit of the pools of every server (<see cref="Servers"/>) and two more (applied at every start). The
+    /// a connection limit of the pools of every server (<see cref="Servers"/>) and of one operator command, and two more
+    /// (<see cref="AppConnectionLimit"/>, applied at every start). The
     /// sum over the organizations and servers must stay below the PostgreSQL <c>max_connections</c>.
     /// </summary>
     [Range(1, 200)]
@@ -77,8 +80,31 @@ public sealed class OrganizationOptions
     public bool IsBackupRootUnshared() => Servers > 1 && !BackupRootShared;
 
     /// <summary>
-    /// Gets the connection limit of an organization's application role: the pools of every server and two more.
+    /// Gets the connection limit of an organization's application role (review R5-V09): the pools of every server and of
+    /// one operator command (a process with the same pools: <c>outbox</c> in that organization; a limit is a ceiling, so
+    /// it admits the whole pool) and two more (the start's check that the role signs in with its password, and one to
+    /// spare).
     /// </summary>
     /// <returns>The limit.</returns>
-    public int AppConnectionLimit() => (MaxPoolSize * Servers) + 2;
+    public int AppConnectionLimit() => (MaxPoolSize * (Servers + 1)) + 2;
+
+    /// <summary>
+    /// Why organizations' databases are served without roles of their own (review R2-X03), for the warning of every
+    /// start: their requests and migrations then run as the master's owner (<c>ConnectionStrings:Database</c>), so a
+    /// compromised request path of one organization reaches every database, the master's tables and the platform's trail.
+    /// </summary>
+    /// <param name="withoutRoles">The organizations whose database has no roles of its own (created while
+    /// <see cref="SeparateRoles"/> was off: a repair never gives them roles).</param>
+    /// <returns>The reason, or null when every database has roles of its own.</returns>
+    public string? SharedRolesReason(int withoutRoles)
+    {
+        if (!SeparateRoles)
+        {
+            return "Organizations:SeparateRoles is false";
+        }
+
+        return withoutRoles > 0
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{withoutRoles} organizations were created while Organizations:SeparateRoles was false")
+            : null;
+    }
 }

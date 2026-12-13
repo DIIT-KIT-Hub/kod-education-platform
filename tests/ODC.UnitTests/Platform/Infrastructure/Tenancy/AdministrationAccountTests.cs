@@ -15,6 +15,7 @@ namespace ODC.UnitTests.Platform.Infrastructure.Tenancy;
 /// the first one created, and the application's refusal names exactly that grant. The CI runs the whole suite under such
 /// an account too (<c>.github/workflows/ci.yml</c>).
 /// </summary>
+[Collection(DatabaseAccountsCollection.Name)]
 public sealed class AdministrationAccountTests
 {
     /// <summary>
@@ -35,7 +36,7 @@ public sealed class AdministrationAccountTests
         await using var setup = new Setup(PostgresServer.Configured!);
         await setup.OpenAsync(cancellationToken);
         var account = await setup.CreateAccountAsync(cancellationToken);
-        var (organization, admin) = setup.Organization(account);
+        var (organization, admin, _) = setup.Organization(account);
 
         try
         {
@@ -73,8 +74,8 @@ public sealed class AdministrationAccountTests
         var second = await setup.CreateAccountAsync(cancellationToken);
 
         // The first account (the one the tests are configured with) creates the roles and the database.
-        var (organization, first) = setup.Organization(null);
-        var (_, other) = setup.Organization(second, organization);
+        var (organization, first, _) = setup.Organization(null);
+        var (_, other, _) = setup.Organization(second, organization);
         var owner = OrganizationDatabases.OwnerRole(organization.DatabaseName);
         try
         {
@@ -97,6 +98,118 @@ public sealed class AdministrationAccountTests
             await first.DropAsync(organization, CancellationToken.None);
             await setup.DropAccountAsync(second);
         }
+    }
+
+    [Fact]
+    public async Task The_application_role_only_reads_the_history_and_a_suspension_empties_only_the_organizations_pools()
+    {
+        Required.SkipWhen(PostgresServer.Configured is null, "No PostgreSQL server: set ODC_TEST_DATABASE or the user secrets of ODC.Web.");
+
+        // Connections of its own beside the slots' pools (see above).
+        NpgsqlConnection.ClearAllPools();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var setup = new Setup(PostgresServer.Configured!);
+        await setup.OpenAsync(cancellationToken);
+        var (organization, admin, databases) = setup.Organization(null);
+
+        // A pool of this process in another database: it stands for the master's, the log's and the other organizations'.
+        var bystander = new NpgsqlConnectionStringBuilder(PostgresServer.Configured!) { Database = "postgres", ApplicationName = "odc-bystander-" + Guid.NewGuid().ToString("N")[..10], Timeout = 60 }.ConnectionString;
+        try
+        {
+            await admin.CreateAsync(organization, cancellationToken);
+            await admin.MigrateAsync(organization, cancellationToken);
+
+            // Every start repairs the privileges of a database that has its tables: the grants and the revocations at once
+            // (review R5-07), so the history and the trail are never writable in between.
+            await admin.RepairAsync(organization, cancellationToken);
+
+            var app = databases.ConnectionStringOf(organization);
+            int before;
+            await using (var connection = new NpgsqlConnection(app))
+            {
+                await connection.OpenAsync(cancellationToken);
+                before = await ScalarAsync<int>(connection, "SELECT pg_backend_pid()", cancellationToken);
+
+                // The history only read: a forged or a deleted migration would make the organization unavailable at a start.
+                Assert.True(await ScalarAsync<long>(connection, "SELECT count(*) FROM \"__EFMigrationsHistory\"", cancellationToken) > 0);
+                string[] writes =
+                [
+                    "INSERT INTO \"__EFMigrationsHistory\" (migration_id, product_version) VALUES ('29991231000000_Forged', '99.0.0')",
+                    "UPDATE \"__EFMigrationsHistory\" SET product_version = '99.0.0'",
+                    "DELETE FROM \"__EFMigrationsHistory\"",
+                    "TRUNCATE \"__EFMigrationsHistory\"",
+                ];
+                foreach (var statement in writes)
+                {
+                    var refused = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(connection, statement, cancellationToken));
+                    Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, refused.SqlState);
+                }
+
+                // The trail read and added to, nothing more (the trigger aside: the privileges themselves are gone).
+                await ExecuteAsync(connection, "INSERT INTO audit_entries (id, occurred_at, action, details) VALUES (gen_random_uuid(), now(), 'users.created', 'Запис')", cancellationToken);
+                Assert.False(await ScalarAsync<bool>(connection, "SELECT has_table_privilege(current_user, 'audit_entries', 'UPDATE') OR has_table_privilege(current_user, 'audit_entries', 'DELETE') OR has_table_privilege(current_user, 'audit_entries', 'TRUNCATE')", cancellationToken));
+                Assert.True(await ScalarAsync<bool>(connection, "SELECT has_table_privilege(current_user, 'organization_units', 'UPDATE') AND has_table_privilege(current_user, 'organization_units', 'DELETE')", cancellationToken));
+            }
+
+            int other;
+            await using (var connection = new NpgsqlConnection(bystander))
+            {
+                await connection.OpenAsync(cancellationToken);
+                other = await ScalarAsync<int>(connection, "SELECT pg_backend_pid()", cancellationToken);
+            }
+
+            // A suspension empties the organization's pool and no other (review R5-10: every pool of the process went).
+            await admin.LockAsync(organization, cancellationToken);
+            await using (var connection = new NpgsqlConnection(bystander))
+            {
+                await connection.OpenAsync(cancellationToken);
+                Assert.Equal(other, await ScalarAsync<int>(connection, "SELECT pg_backend_pid()", cancellationToken));
+            }
+
+            // After the resumption the organization's pool opens a new connection, never the one the suspension ended.
+            await admin.UnlockAsync(organization, cancellationToken);
+            await using (var connection = new NpgsqlConnection(app))
+            {
+                await connection.OpenAsync(cancellationToken);
+                Assert.NotEqual(before, await ScalarAsync<int>(connection, "SELECT pg_backend_pid()", cancellationToken));
+            }
+        }
+        finally
+        {
+            await using (var connection = new NpgsqlConnection(bystander))
+            {
+                NpgsqlConnection.ClearPool(connection);
+            }
+
+            await admin.DropAsync(organization, CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// Runs a statement.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="sql">The statement.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private static async Task ExecuteAsync(NpgsqlConnection connection, string sql, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads one value.
+    /// </summary>
+    /// <typeparam name="T">The value's type.</typeparam>
+    /// <param name="connection">The connection.</param>
+    /// <param name="sql">The query.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The value.</returns>
+    private static async Task<T> ScalarAsync<T>(NpgsqlConnection connection, string sql, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(sql, connection);
+        return (T)Convert.ChangeType((await command.ExecuteScalarAsync(cancellationToken))!, typeof(T), CultureInfo.InvariantCulture);
     }
 
     /// <summary>
@@ -151,8 +264,8 @@ public sealed class AdministrationAccountTests
         /// </summary>
         /// <param name="account">The administration account (null: the configured one).</param>
         /// <param name="like">An organization to administer again (null: a new one).</param>
-        /// <returns>The organization and its administration.</returns>
-        public (Organization Organization, OrganizationDatabaseAdmin Admin) Organization(string? account, Organization? like = null)
+        /// <returns>The organization, its administration and its connections.</returns>
+        public (Organization Organization, OrganizationDatabaseAdmin Admin, OrganizationDatabases Databases) Organization(string? account, Organization? like = null)
         {
             var id = like?.Id ?? Guid.NewGuid();
             var database = like?.DatabaseName ?? $"odc_t_{_suffix}";
@@ -172,7 +285,7 @@ public sealed class AdministrationAccountTests
 
             var master = new NpgsqlConnectionStringBuilder(configured) { Database = "odc_t_master", Timeout = 60 }.ConnectionString;
             var databases = new OrganizationDatabases(master, _secrets, Options.Create(new OrganizationOptions()), administration.ConnectionString);
-            return (organization, new OrganizationDatabaseAdmin(databases, _secrets));
+            return (organization, new OrganizationDatabaseAdmin(databases, _secrets), databases);
         }
 
         /// <summary>

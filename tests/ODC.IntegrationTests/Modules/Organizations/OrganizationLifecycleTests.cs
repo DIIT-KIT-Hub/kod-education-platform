@@ -81,6 +81,14 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         await using var rewrite = new NpgsqlCommand("UPDATE audit_entries SET details = 'x'", own);
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => rewrite.ExecuteNonQueryAsync(TestContext.Current.CancellationToken))).SqlState);
 
+        // Its migrations' history only read (review R5-07): a forged or a deleted migration would keep the organization
+        // from the next start.
+        Assert.True(await ScalarAsync<long>(own, "SELECT count(*) FROM \"__EFMigrationsHistory\"") > 0);
+        await using var forge = new NpgsqlCommand("INSERT INTO \"__EFMigrationsHistory\" (migration_id, product_version) VALUES ('29991231000000_Forged', '99.0.0')", own);
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => forge.ExecuteNonQueryAsync(TestContext.Current.CancellationToken))).SqlState);
+        await using var forget = new NpgsqlCommand("DELETE FROM \"__EFMigrationsHistory\"", own);
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => forget.ExecuteNonQueryAsync(TestContext.Current.CancellationToken))).SqlState);
+
         // The host serves the master as its application role (<master>_app, review R5-Q05), not as the owner of the tables.
         await using var scope = app.Services.CreateAsyncScope();
         var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();

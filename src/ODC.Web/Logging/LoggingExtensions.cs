@@ -78,8 +78,12 @@ internal static partial class LoggingExtensions
         /// <summary>
         /// Creates the log table, when the sink has not yet, with an index on the time (review L30): the sink deletes the
         /// rows past their retention by time and would read the whole table otherwise. In the master database the
-        /// application role gets nothing of it (the owner's default privileges would give it the rows; review R5-Q05): the
-        /// log is written and pruned as the owner. A failure is logged and the start goes on.
+        /// application role gets nothing of it (reviews R5-Q05, R2-X01): the log is written and pruned as the owner, the
+        /// owner leaves the role no default privileges, and every grant of the role's privileges — at a start and before
+        /// every operator command — takes from it whatever it holds of a table outside the master's model
+        /// (<c>OrganizationDatabaseAdmin.GrantMasterAsync</c>), so a log table the sink creates at any time gives it
+        /// nothing; the revocation here, in the statement that creates the table, keeps it so whatever the order. A
+        /// failure is logged and the start goes on.
         /// </summary>
         /// <returns>A task that completes when done.</returns>
         public async Task PrepareLogTableAsync()

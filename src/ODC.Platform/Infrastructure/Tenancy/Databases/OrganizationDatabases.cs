@@ -35,7 +35,8 @@ public sealed class OrganizationDatabases(string masterConnectionString, Organiz
     public int MaxPoolSize => options.Value.MaxPoolSize;
 
     /// <summary>
-    /// Gets the connection limit of an organization's application role: the pools of every server and two more.
+    /// Gets the connection limit of an organization's application role: the pools of every server and of one operator
+    /// command, and two more (<see cref="OrganizationOptions.AppConnectionLimit"/>).
     /// </summary>
     public int AppConnectionLimit => options.Value.AppConnectionLimit();
 
@@ -98,6 +99,27 @@ public sealed class OrganizationDatabases(string masterConnectionString, Organiz
 
             return builder.ConnectionString;
         });
+    }
+
+    /// <summary>
+    /// Empties this process's pools of an organization's database (a suspension, a restore, a deletion): the pool of
+    /// every connection string <see cref="ConnectionStringOf"/> built for it — each password it had here, a rotated one
+    /// included —, and nothing else (review R5-10: <c>NpgsqlConnection.ClearAllPools</c> closed the master's, the log's
+    /// and every other organization's connections too). The owner's and the administration account's connections have no
+    /// pool.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    public void ClearPoolsOf(Organization organization)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        foreach (var (key, connectionString) in _connectionStrings)
+        {
+            if (key.Organization == organization.Id)
+            {
+                using var connection = new NpgsqlConnection(connectionString);
+                NpgsqlConnection.ClearPool(connection);
+            }
+        }
     }
 
     /// <summary>

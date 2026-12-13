@@ -228,8 +228,16 @@ public sealed partial class DatabaseInitializer(
     /// <param name="needed">The connections the pools may hold at once.</param>
     /// <param name="available">The connections the server admits for ordinary accounts.</param>
     /// <param name="organizations">The organizations' databases counted.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The connection pools may need {Needed} connections of the PostgreSQL server, which admits {Available} (max_connections less the reserved ones) for {Organizations} organizations: under load new connections would be refused. Lower Database:MaxPoolSize or Organizations:MaxPoolSize, or raise max_connections (docs/DEPLOYMENT.md)")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The cabinet may need {Needed} connections of the PostgreSQL server (the pools of every server and their work outside the pools, one operator command and a start), which admits {Available} (max_connections less the reserved ones) for {Organizations} organizations: under load new connections would be refused. Lower Database:MaxPoolSize or Organizations:MaxPoolSize, or raise max_connections (docs/DEPLOYMENT.md)")]
     private static partial void LogConnectionBudget(ILogger logger, int needed, int available, int organizations);
+
+    /// <summary>
+    /// Logs that organizations' databases have no roles of their own (review R2-X03).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="reason">Why (<see cref="OrganizationOptions.SharedRolesReason"/>).</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Organizations' databases have no PostgreSQL roles of their own ({Reason}): their requests and migrations run as the master database's owner (ConnectionStrings:Database), so a compromised request path of one organization reaches every organization's database, the master's tables and the platform's audit trail. Leave Organizations:SeparateRoles on; an organization created without roles keeps running as the owner (docs/ORGANIZATION-DATABASES.md)")]
+    private static partial void LogSharedOrganizationRoles(ILogger logger, string reason);
 
     /// <summary>
     /// Logs that several servers do not say their backup folder is shared (review R5-V04).
@@ -321,7 +329,8 @@ public sealed partial class DatabaseInitializer(
     /// <summary>
     /// Confirms that the account serving the requests holds no power (the application role: it stops the start, review
     /// R5-Q05) and warns when the master's owner holds powers only the administration of the organizations' databases
-    /// needs (review M16) or when the requests run as the owner. In every environment alike: a developer's cabinet runs
+    /// needs (review M16) or when the requests of the master or of organizations' databases run as the owner (review
+    /// R2-X03: <c>Organizations:SeparateRoles=false</c>, or organizations created so). In every environment alike: a developer's cabinet runs
     /// with the accounts of production (docs/DEVELOPMENT.md), so a deviation shows there first.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -339,6 +348,12 @@ public sealed partial class DatabaseInitializer(
             LogSharedRole(logger, reason);
         }
 
+        var withoutRoles = await db.Organizations.CountAsync(static o => o.OwnerPassword == null && o.State != OrganizationState.Deleting, cancellationToken);
+        if (organizationOptions.Value.SharedRolesReason(withoutRoles) is { } shared)
+        {
+            LogSharedOrganizationRoles(logger, shared);
+        }
+
         await using var owner = master.OwnerContext(TimeSpan.FromSeconds(30));
         if (await owner.Database.SqlQueryRaw<bool>(Powers).SingleAsync(cancellationToken))
         {
@@ -347,8 +362,9 @@ public sealed partial class DatabaseInitializer(
     }
 
     /// <summary>
-    /// Warns when the pools of every server (the master's, the log's, every organization's) and the start's own
-    /// connections may need more than the PostgreSQL server admits for ordinary accounts (review R5-Q02): the formula of
+    /// Warns when the pools of every server (the master's, the log's, every organization's), their work outside the pools
+    /// (the locks and connections of a creation and a deletion), one operator command and a start may need more than the
+    /// PostgreSQL server admits for ordinary accounts (reviews R5-Q02, R5-V09): the formula of
     /// <see cref="DatabaseOptions.ConnectionsOfAllServers"/>, documented in docs/DEPLOYMENT.md.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>

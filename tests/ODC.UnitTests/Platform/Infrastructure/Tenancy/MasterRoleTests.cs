@@ -12,9 +12,11 @@ namespace ODC.UnitTests.Platform.Infrastructure.Tenancy;
 /// The master database's application role on a real server (review R5-Q05): a master migrated by an owner that holds only
 /// <c>CREATEDB</c> and <c>CREATEROLE</c> (as in production), its role created and repaired the way every start does it,
 /// and what the role may do there — the data, but neither a change of the platform's audit trail (not even with a forged
-/// archiving entry) nor DDL nor the migrations' history. An existing role with powers or one that belongs to the owner is
-/// refused.
+/// archiving entry) nor DDL nor the migrations' history, neither a change of the Data Protection key ring or the platform's
+/// secrets (review R2-X02) nor anything of the log or another table outside the master's model (review R2-X01). An
+/// existing role with powers, one that belongs to the owner and one that keeps a privilege it must not are refused.
 /// </summary>
+[Collection(DatabaseAccountsCollection.Name)]
 public sealed class MasterRoleTests
 {
     /// <summary>
@@ -77,8 +79,25 @@ public sealed class MasterRoleTests
             Assert.Equal(12, await ScalarAsync<int>(setup, "SELECT rolconnlimit FROM pg_roles WHERE rolname = @a", cancellationToken, app));
             Assert.False(await ScalarAsync<bool>(setup, "SELECT rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls OR NOT rolcanlogin FROM pg_roles WHERE rolname = @a", cancellationToken, app));
             Assert.True(await CanConnectAsync(master.ApplicationConnectionString, cancellationToken));
+
+            // The log the sink creates as the owner at any time (in the master without ConnectionStrings:Logs), here with
+            // the default privileges an earlier version gave the role: the next grants take them back.
+            await using (var asOwner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.OwnerConnectionString) { Pooling = false }.ConnectionString))
+            {
+                await asOwner.OpenAsync(cancellationToken);
+                await ExecuteAsync(asOwner, $"ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO \"{app}\"", cancellationToken);
+                await ExecuteAsync(asOwner, "CREATE TABLE logs (timestamp timestamptz, level varchar(50), message text)", cancellationToken);
+            }
+
             await PrepareAsync(admin, master, cancellationToken);
             Assert.True(await CanConnectAsync(master.ApplicationConnectionString, cancellationToken));
+
+            // A table the owner creates after the grants gives the role nothing: no default privileges are left.
+            await using (var asOwner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.OwnerConnectionString) { Pooling = false }.ConnectionString))
+            {
+                await asOwner.OpenAsync(cancellationToken);
+                await ExecuteAsync(asOwner, "CREATE TABLE logs_later (message text)", cancellationToken);
+            }
 
             // A password that no longer signs in is set again.
             await ExecuteAsync(asAdministrator, $"ALTER ROLE \"{app}\" PASSWORD 'something-else-1'", cancellationToken);
@@ -122,9 +141,49 @@ public sealed class MasterRoleTests
             await AssertRefusedAsync(asApp, "CREATE TABLE intruder (x int)", cancellationToken);
             await AssertRefusedAsync(asApp, "INSERT INTO \"__EFMigrationsHistory\" (migration_id, product_version) VALUES ('29991231000000_Forged', '99.0.0')", cancellationToken);
             Assert.True(await ScalarAsync<long>(asApp, "SELECT count(*) FROM \"__EFMigrationsHistory\"", cancellationToken) > 0);
+            await ExecuteAsync(asApp, "UPDATE users SET user_name = user_name WHERE false", cancellationToken);
+            await ExecuteAsync(asApp, "DELETE FROM users WHERE false", cancellationToken);
+
+            // The key ring and the platform's secrets only read and added to (review R2-X02): a changed key would forge a
+            // session key, a removed one destroy what it protects.
             var key = await ScalarAsync<int>(asApp, "INSERT INTO data_protection_keys (friendly_name, xml) VALUES ('test', '<key/>') RETURNING id", cancellationToken);
-            await ExecuteAsync(asApp, $"UPDATE data_protection_keys SET friendly_name = 'changed' WHERE id = {key}", cancellationToken);
-            await ExecuteAsync(asApp, $"DELETE FROM data_protection_keys WHERE id = {key}", cancellationToken);
+            Assert.Equal(1L, await ScalarAsync<long>(asApp, $"SELECT count(*) FROM data_protection_keys WHERE id = {key}", cancellationToken));
+            await ExecuteAsync(asApp, "INSERT INTO platform_secrets (name, value, created_at) VALUES ('test', 'secret', now())", cancellationToken);
+            string[] changes =
+            [
+                $"UPDATE data_protection_keys SET friendly_name = 'changed' WHERE id = {key}",
+                $"DELETE FROM data_protection_keys WHERE id = {key}",
+                "TRUNCATE data_protection_keys",
+                "UPDATE platform_secrets SET value = 'changed'",
+                "DELETE FROM platform_secrets",
+                "TRUNCATE platform_secrets",
+            ];
+            foreach (var statement in changes)
+            {
+                await AssertRefusedAsync(asApp, statement, cancellationToken);
+            }
+
+            // Nothing of the log, whenever the owner created it, nor of another table outside the model (review R2-X01).
+            foreach (var statement in (string[])["SELECT count(*) FROM logs", "INSERT INTO logs (message) VALUES ('x')", "DELETE FROM logs", "SELECT count(*) FROM logs_later", "INSERT INTO logs_later (message) VALUES ('x')"])
+            {
+                await AssertRefusedAsync(asApp, statement, cancellationToken);
+            }
+
+            // A grant the owner cannot take back (to PUBLIC) is refused at the start, naming the table.
+            await using (var asOwner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(rotated.OwnerConnectionString) { Pooling = false }.ConnectionString))
+            {
+                await asOwner.OpenAsync(cancellationToken);
+                await ExecuteAsync(asOwner, "GRANT SELECT ON logs TO PUBLIC", cancellationToken);
+                var kept = await Assert.ThrowsAsync<InvalidOperationException>(() => rotatedAdmin.GrantMasterAsync(rotated, cancellationToken));
+                Assert.Contains("the table logs", kept.Message, StringComparison.Ordinal);
+                await ExecuteAsync(asOwner, "REVOKE SELECT ON logs FROM PUBLIC", cancellationToken);
+                await ExecuteAsync(asOwner, "GRANT UPDATE ON platform_secrets TO PUBLIC", cancellationToken);
+                kept = await Assert.ThrowsAsync<InvalidOperationException>(() => rotatedAdmin.GrantMasterAsync(rotated, cancellationToken));
+                Assert.Contains("the table platform_secrets", kept.Message, StringComparison.Ordinal);
+                await ExecuteAsync(asOwner, "REVOKE UPDATE ON platform_secrets FROM PUBLIC", cancellationToken);
+            }
+
+            await rotatedAdmin.GrantMasterAsync(rotated, cancellationToken);
 
             // A role that belongs to the owner's role could delete past the trigger: refused.
             await ExecuteAsync(setup, $"GRANT \"{account}\" TO \"{app}\"", cancellationToken);
