@@ -210,7 +210,7 @@ function tokens(bytes: Uint8Array, budget: PdfBudget): string[] | null {
             continue;
         }
 
-        const element = readElement(text, at + 1, open);
+        const element = readElement(text, at + 1, open, budget);
         if (element === null || open.length >= maxDepth || (open.length === 0 && rooted)) {
             return null;
         }
@@ -276,16 +276,22 @@ function isElement(element: Open | undefined, namespace: string, local: string):
 }
 
 /**
- * Reads a start tag after its `<`: the name, the attributes with their namespaces resolved, whether it is empty.
+ * Reads a start tag after its `<`: the name, the attributes with their namespaces resolved, whether it is empty. It
+ * takes time in proportion to the tag (review R6-X01: a duplicate was looked for among every attribute read before,
+ * so a tag of ten thousand attributes took seconds), and every attribute counts as a step of the reading, so a long
+ * tag ends at the reading's deadline like the rest of it.
  * @param text The XML.
  * @param from Where the name starts.
  * @param open The open elements (for the namespaces in scope).
- * @returns The element, or null when it is no well-formed start tag or names an unbound prefix.
+ * @param budget The budget of the reading.
+ * @returns The element, or null when it is no well-formed start tag, holds more attributes than a dictionary may hold
+ * items, or names an unbound prefix.
  */
 function readElement(
     text: string,
     from: number,
     open: readonly Open[],
+    budget: PdfBudget,
 ): {
     readonly name: string;
     readonly namespace: string;
@@ -303,7 +309,9 @@ function readElement(
 
     at += name.length;
     const raw: [string, string][] = [];
+    const names = new Set<string>();
     for (;;) {
+        budget.step();
         const start = at;
         while (at < text.length && isWhiteSpace(text[at] ?? "")) {
             at++;
@@ -335,10 +343,11 @@ function readElement(
         const quote = text[at];
         const end = quote === '"' || quote === "'" ? text.indexOf(quote, at + 1) : -1;
         const value = end < 0 ? null : decodeEntities(text.slice(at + 1, end));
-        if (value === null || raw.some(([n]) => n === attribute)) {
+        if (value === null || names.has(attribute) || names.size >= budget.limits.maxContainerItems) {
             return null;
         }
 
+        names.add(attribute);
         raw.push([attribute, value]);
         at = end + 1;
     }
@@ -356,6 +365,8 @@ function readElement(
         }
     }
 
+    // The scopes in force, innermost first, gathered once for the element (not once per attribute).
+    const scopes = [namespaces, ...open.map((o) => o.namespaces).reverse()];
     const resolve = (prefix: string): string | null => {
         if (prefix === "xml") {
             return xml;
@@ -365,7 +376,7 @@ function readElement(
             return xmlns;
         }
 
-        for (const scope of [namespaces, ...open.map((o) => o.namespaces).reverse()]) {
+        for (const scope of scopes) {
             const bound = scope.get(prefix);
             if (bound !== undefined) {
                 return bound;

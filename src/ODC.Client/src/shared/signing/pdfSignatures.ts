@@ -20,6 +20,7 @@ import {
     type PdfRevision,
     type PdfValue,
     checkFileEndsAsViewersRead,
+    collectReferences,
     decode,
     entryOf,
     integerOf,
@@ -28,6 +29,7 @@ import {
     nameAt,
     nullValue,
     pdfLimits,
+    pushEach,
     same,
     typeOf,
 } from "./pdfStructure";
@@ -257,7 +259,9 @@ function findSignatures(pdf: Uint8Array, file: PdfFile, budget: PdfBudget): Foun
         const fieldType = nameAt(node, "FT") ?? next.fieldType;
         const kids = file.resolve(entryOf(node, "Kids"));
         if (kids?.kind === "array") {
-            pending.push(...kids.items.map((value) => ({ value, fieldType })));
+            for (const value of kids.items) {
+                pending.push({ value, fieldType });
+            }
         }
 
         const value = entryOf(node, "V");
@@ -332,8 +336,13 @@ async function signedToTheEnd(pdf: Uint8Array, found: readonly FoundSignature[],
         return false;
     }
 
-    // A signature lies inside the bytes it covers, so none stands after those of the newest one.
-    let at = Math.max(...signers.map((s) => (s.range ? s.range.second + s.range.rest : 0)));
+    // A signature lies inside the bytes it covers, so none stands after those of the newest one (a loop, never
+    // Math.max(...): the signers are not spread into a call, review R6-X03).
+    let at = 0;
+    for (const signer of signers) {
+        at = Math.max(at, signer.range ? signer.range.second + signer.range.rest : 0);
+    }
+
     if (at === pdf.length) {
         // No update follows to check the end of the file: the server checks it with the signature's own update
         // (review R3-W03).
@@ -390,6 +399,7 @@ async function run(pdf: Uint8Array, boundary: number, end: number, budget: PdfBu
 
     const before = await PdfFile.read(pdf, boundary, budget);
     const update = await PdfUpdate.read(pdf, boundary, end, before, budget);
+    await before.openLastDefinitions(update.objects.map((defined) => defined.number));
     const change = new Change(before, update, budget);
     await change.decodeMetadata(pdf);
     return rule(change);
@@ -416,7 +426,7 @@ function isHarmlessTimeStamp(change: Change, range: PdfByteRange): boolean {
             return false;
         }
 
-        const allowed = change.before.inUse(defined.number)
+        const allowed = change.before.everUsed(defined.number)
             ? isAllowedRedefinition(change, defined, false)
             : isAllowedNewObject(change, defined, false);
         if (!allowed) {
@@ -429,7 +439,8 @@ function isHarmlessTimeStamp(change: Change, range: PdfByteRange): boolean {
 
 /**
  * The rules of the validation data after the signed bytes: new objects that are no page, annotation, field or
- * signature, the catalog with only its /DSS changed, the document information's producer and dates.
+ * signature, the catalog with only its /DSS changed, the document information's producer and dates; and every new
+ * object part of the document security store (review R3-X01, {@link servesTheStore}).
  * @param change The signed bytes and what follows them.
  * @returns Whether it is validation data only.
  */
@@ -437,9 +448,66 @@ function isValidationData(change: Change): boolean {
     return (
         trailersKeep(change) &&
         change.update.objects.every((defined) =>
-            change.before.inUse(defined.number) ? isAllowedRedefinition(change, defined, true) : isAllowedNewObject(change, defined, true),
-        )
+            change.before.everUsed(defined.number)
+                ? isAllowedRedefinition(change, defined, true)
+                : isAllowedNewObject(change, defined, true),
+        ) &&
+        servesTheStore(change)
     );
+}
+
+/**
+ * Tells whether every new object of validation data belongs to the document security store (review R3-X01): reached
+ * from the /DSS of a catalog the update writes (the store, its certificates, OCSP responses, CRLs and VRI entries),
+ * through new objects only, or the update's own structure — a cross-reference stream of a revision, an object stream
+ * holding its objects — or a new document information its trailers name (whose content {@link trailersKeep} judges).
+ * Validation data adds nothing else: a new object the store does not name can only be reached from what the signed
+ * version shows, so it is refused. (A number the signed version freed after it had been in use is no new object at all:
+ * a viewer that ignores the free entry still reads it, so defining it again is a change of it, judged by
+ * {@link isAllowedRedefinition}.)
+ * @param change The signed bytes and the validation data.
+ * @returns Whether it does.
+ */
+function servesTheStore(change: Change): boolean {
+    // Every definition of each new number (one per revision at most), and the update's own structure.
+    const definitions = new Map<number, PdfValue[]>();
+    const own = new Set<number>();
+    const pending: PdfValue[] = [];
+    for (const defined of change.update.objects) {
+        change.budget.step();
+        if (defined.number === change.rootNumber) {
+            pending.push(entryOf(defined.value, "DSS") ?? nullValue);
+        } else if (!change.before.everUsed(defined.number)) {
+            const values = definitions.get(defined.number) ?? [];
+            values.push(defined.value);
+            definitions.set(defined.number, values);
+        }
+
+        if (defined.container >= 0) {
+            own.add(defined.container);
+        }
+    }
+
+    for (const revision of change.update.revisions) {
+        own.add(revision.section?.streamNumber ?? -1).add(numberOf(entryOf(revision.section?.trailer, "Info")));
+    }
+
+    // What the stores reach through new objects (the values of a number taken once).
+    for (let value = pending.pop(); value !== undefined; value = pending.pop()) {
+        const references = new Set<number>();
+        collectReferences(value, references);
+        for (const number of references) {
+            change.budget.step();
+            const values = definitions.get(number);
+            if (values !== undefined) {
+                definitions.delete(number);
+                pushEach(pending, values);
+            }
+        }
+    }
+
+    // Whatever is left is a new object no store reaches.
+    return [...definitions.keys()].every((number) => own.has(number));
 }
 
 /**
@@ -475,7 +543,9 @@ function trailersKeep(change: Change): boolean {
 }
 
 /**
- * Decides whether an object of the signed version may be defined again.
+ * Decides whether an object of the signed version may be defined again: one in use, or one a section of the signed
+ * version freed after it had been in use, compared with its newest definition in use (review R3-X01: PDFium ignores
+ * a table's free entries, so for it that definition stands and the update's replaces it).
  * @param change The change.
  * @param defined The new definition.
  * @param validationData Whether only validation data may follow.
@@ -483,7 +553,7 @@ function trailersKeep(change: Change): boolean {
  */
 function isAllowedRedefinition(change: Change, defined: PdfObject, validationData: boolean): boolean {
     const number = defined.number;
-    const was = change.before.get(number);
+    const was = change.before.lastDefinition(number);
     if (was === undefined || isSignatureDictionary(defined.value)) {
         return false;
     }
@@ -1000,12 +1070,13 @@ class Change {
     }
 
     /**
-     * Tells whether the update defines a number the signed version does not use.
+     * Tells whether the update defines a number the signed version never used (a freed number it once used is no new
+     * one: review R3-X01).
      * @param number The object number.
      * @returns Whether it does.
      */
     isNew(number: number): boolean {
-        return !this.before.inUse(number) && this.update.newest(number) !== undefined;
+        return !this.before.everUsed(number) && this.update.newest(number) !== undefined;
     }
 
     /**
@@ -1140,7 +1211,10 @@ class Change {
             const kids = entryOf(page, "Kids");
             const annotations = entryOf(page, "Annots");
             if (kids?.kind === "array") {
-                pending.push(...kids.items.filter((kid) => kid.kind === "reference"));
+                pushEach(
+                    pending,
+                    kids.items.filter((kid) => kid.kind === "reference"),
+                );
             } else if (annotations?.kind === "reference") {
                 lists.add(annotations.number);
             }

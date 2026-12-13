@@ -1126,7 +1126,16 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   cross-reference sections (tables, cross-reference streams with PNG predictors, `/Prev`, the `/XRefStm` of a hybrid
   file, object streams; Flate through the browser's `DecompressionStream`), within the server's `PdfLimits` (no
   recursion, depth, values, bytes of strings, objects, sections, inflated bytes, a 10 s deadline; no object inside
-  another, each built once per reading: R3-V01). Its signature dictionaries are the
+  another, each built once per reading: R3-V01). A number a newer section frees while an older one defines it (an
+  incremental save of Acrobat frees deleted objects) is free and stays readable, but its newest definition in use is
+  kept (`PdfFile.everUsed`, `lastDefinition`): PDFium ignores the free rows of a table, so for it that definition
+  stands, and a definition of the number after the newest signature is a change of that object, compared with it,
+  never a new object (whatever the generation of the free row; review R3-X01); in a hybrid file the `/XRefStm`
+  decides over its table (a number the table frees and the stream places is in use: what Word writes), and only a
+  table that places a number elsewhere than its stream, or one the stream frees, is unreadable (`PdfFile.merge`); a
+  linearization's header counts in any real form (`1.`), its `/L` by its value when whole (`12345`, `12345.0`,
+  `+12345`), and a `/L` that is no number or no whole number (`12345.5`) is refused, never truncated (R3-X02); no
+  array is spread into a call (R6-X03: `pushEach`). Its signature dictionaries are the
   values of the form's signature fields and every object in use that is one; a signature's `/ByteRange` starts at 0
   and leaves out exactly its `/Contents <hex>` string, written inside the bytes it covers. What follows the newest
   signature is read revision by revision, every object listed by its cross-reference exactly where it stands (an
@@ -1135,7 +1144,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   annotation, field or signature, the catalog with nothing but its `/DSS` changed, the document information — and the
   document time-stamps of B-LTA (`/SubFilter /ETSI.RFC3161`, `/Type /DocTimeStamp` or none, covering the file before it,
   their update changing nothing the signed version shows, the XMP metadata only its dates, tools and history:
-  `pdfMetadata.ts`, the twin of `PdfMetadata`), as `PdfIncrement.CheckLongTerm` rules; every signature
+  `pdfMetadata.ts`, the twin of `PdfMetadata`, in time proportional to the XML and within the deadline: R6-X01), as
+  `PdfIncrement.CheckLongTerm` rules, every new object of validation data reached from a `/DSS` the update writes (or
+  the update's own cross-reference and object streams, a new document information: `servesTheStore`, review R3-X01);
+  every signature
   dictionary the reading finds must be one the library counts — `agreesWithLibrary`: its count of signatures, or of
   signatures and time-stamps —, so a dictionary nobody signed fails the check. A structure the reader cannot read
   (encrypted, broken, beyond its limits) decides nothing: the worker refuses to append to it, and the tool's
