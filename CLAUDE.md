@@ -87,8 +87,10 @@ before 2026-12-13 cannot be migrated: drop the master and every `<master>_org*` 
 
 The migrations are pinned: `tests/ODC.UnitTests/Architecture/MigrationList.txt` names them in order
 (`MigrationListTests`); a new migration is appended with `ODC_UPDATE_MIGRATION_LIST=1` on that test class, and only a
-deliberate squash rewrites the file (`ODC_UPDATE_MIGRATION_LIST=rewrite`). Databases and backups made before a squash
-cannot be migrated or restored (`docs/DEPLOYMENT.md`).
+deliberate squash rewrites the file (`ODC_UPDATE_MIGRATION_LIST=rewrite`) — before the first release only (a git tag
+`v*`; the CI gate refuses a squash after it). Databases and backups made before a squash cannot be migrated or
+restored by the new version; the manual path through the intermediate builds is in `docs/DEPLOYMENT.md` («Бази,
+створені до зведення»).
 
 Operator commands (the app with its usual settings does the work and stops; run as the service's account, never as root:
 the command refuses with exit 2 unless `ODC_ALLOW_ROOT=true`; on Unix the start and every command also refuse with exit
@@ -125,7 +127,11 @@ the self-tests of the CI gates (`node --test` of `.github/{migrations,codeql,dot
 `.github/migrations/migration-list-gate.mjs` judges the **transition** from the base (a pull request's base branch, a
 push's previous head — fetched, or the job fails) to the change: the base's migrations stay the first ones and every
 migration both name keeps its files (`<id>.cs`, `<id>.Designer.cs`) byte for byte, unless `docs/migration-squashes.md`
-records exactly that transition (`` `<hash of the base's list>` → `<hash of the new list>` ``, review R5-V01); CodeQL (C# and JavaScript/TypeScript) keeps its
+records exactly that transition (`` `<hash of the base's list>` → `<hash of the new list>` ``, review R5-V01) — and never
+once the base holds a release, a git tag `v*` among its ancestors (`git tag --merged`; the job fetches every tag;
+`CONTRIBUTING.md` "Releases", review R7-X02) —, and the migrations folder holds exactly the two files of every listed
+migration in its database's folder and the two model snapshots, nothing else (review R5-X01, like
+`MigrationSourceTests`); CodeQL (C# and JavaScript/TypeScript) keeps its
 SARIF as an artifact and `.github/codeql/codeql-gate.mjs` fails on an error or a security severity of 7.0+ unless
 `.github/codeql/accepted.json` lists that very finding — rule, file, start line and the trimmed text of the line (and the
 SARIF fingerprint, optionally) with the reason; another finding of the rule in the file, or the same one moved, blocks

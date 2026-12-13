@@ -180,18 +180,22 @@ jobs:
   # MigrationListTests cannot tell a deliberate squash from a local ODC_UPDATE_MIGRATION_LIST=rewrite (review R5-N02) and
   # never sees the content of a migration: this gate judges the transition from the base to the change (review R5-V01)
   # — the base's migrations stay the first ones and keep their files byte for byte, unless docs/migration-squashes.md
-  # records that very transition (the gate prints it). It runs for pull requests (make it a required check of the
-  # protected branches: CONTRIBUTING.md, "Repository settings") and for every push, which is never cancelled (above);
-  # a base that cannot be read fails instead of passing unseen. The self-tests of the CI gates run first.
+  # records that very transition (the gate prints it), and never once the base holds a release — a tag v* among its
+  # ancestors (review R7-X02; CONTRIBUTING.md, "Releases"); the migrations folder must hold exactly the files of the
+  # list (review R5-X01). It runs for pull requests (make it a required check of the protected branches:
+  # CONTRIBUTING.md, "Repository settings") and for every push, which is never cancelled (above); a base that cannot be
+  # read, or whose tags cannot be listed, fails instead of passing unseen. The self-tests of the CI gates run first.
   migrations:
     name: Released migrations (a transition the base allows) and the gates' self-tests
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # The whole history and every tag: the gate reads the base's list and its release tags (git tag --merged).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
           fetch-depth: 0
+          fetch-tags: true
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 24

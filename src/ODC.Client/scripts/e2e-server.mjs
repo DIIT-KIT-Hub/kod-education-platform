@@ -3,7 +3,7 @@
 // account when they have one, else as the master's; or `ConnectionStrings__Database` when set),
 // its own JWT signing key, files, logs and e-mail pickup folder under `e2e/.state`, the demo data with a demo password
 // of its own (`E2E_PASSWORD`, else one generated once into `e2e/.state/password.txt`) and https://localhost:7181
-// (`E2E_PORT`). The connection string is never printed. Build the client first (`pnpm build`): the server serves `dist`.
+// (`E2E_PORT`), and the trust list shipped with the release (no download). The connection string is never printed. Build the client first (`pnpm build`): the server serves `dist`.
 //
 // `--fresh` drops the tests' databases (the master `…_e2e` with its application role `…_e2e_app` and its organizations'
 // databases and roles, through psql: `PSQL`, else PATH, else the newest PostgreSQL under Program Files) and `e2e/.state`
@@ -181,6 +181,13 @@ const environment = {
     Authentication__Jwt__SigningKeyPath: signingKey(),
     // The breached-password check asks an online service: the tests do not depend on it.
     Authentication__Passwords__CheckBreachedPasswords: "false",
+    // The trust list shipped with the release, never downloaded (review R7-X03): a list IIT publishes with a CA
+    // certificate or a server the shipped copy lacks waits for the operator's approval, and /health/ready answers
+    // "Degraded" meanwhile, so the smoke test's "200 Healthy" depended on the publisher's site. RefreshInterval 0 is the
+    // production setting of a server that keeps the shipped copy (docs/CONFIGURATION.md); a cache folder of the tests'
+    // own keeps a list the developer's instance downloaded or holds for approval out of it.
+    Signing__TrustList__RefreshInterval: "00:00:00",
+    Signing__TrustList__CacheFolder: join(state, "eusign"),
 };
 
 const server = spawn("dotnet", ["run", "--project", web, "-c", configuration, "--no-launch-profile", "-p:SkipClientBuild=true"], {

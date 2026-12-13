@@ -416,7 +416,9 @@ pnpm e2e                    # all specs; pnpm e2e e2e/chats.spec.ts for one; E2E
   of the user secrets with `_e2e` added, reached as `ConnectionStrings:Administration` when set — `testConnection` —;
   `ConnectionStrings__Database` as it is on CI), its own JWT key, storage, logs, mail
   pickup folder and demo password under `e2e/.state` (ignored by git), `Seed:AdminEmail=admin@odc.local`, no breached
-  password check. `--fresh` drops only `…_e2e` and its `…_e2e_org_*` databases and roles (psql: `PSQL`, PATH or the
+  password check, the trust list shipped with the release and never downloaded (`Signing:TrustList:RefreshInterval`
+  0, its cache folder under `e2e/.state`: a newly published list would wait for approval and make `/health/ready`
+  degraded; review R7-X03). `--fresh` drops only `…_e2e` and its `…_e2e_org_*` databases and roles (psql: `PSQL`, PATH or the
   newest PostgreSQL in Program Files) and `e2e/.state`. The launch configuration `odc-e2e` runs it with `--fresh`.
 - Reading the connection string (the database a `ConnectionStrings__Database` names, the `_e2e` suffix, the psql
   environment of `--fresh`) lives in `scripts/connection-string.mjs`; `scripts/connection-string.test.mjs` runs with

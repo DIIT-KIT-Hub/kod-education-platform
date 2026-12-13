@@ -19,7 +19,9 @@ test.describe("smoke", () => {
         const live = await page.request.get("/health/live");
         expect(live.ok()).toBe(true);
         // Ready, not only alive (review R7-Q06): the IIT library loaded, the trust list approved, every organization
-        // migrated and no dead outbox message — a server that would answer "Degraded" fails the run.
+        // migrated and no dead outbox message — a server that would answer "Degraded" fails the run. The tests' server
+        // keeps the trust list shipped with the release (scripts/e2e-server.mjs, review R7-X03), so the answer does not
+        // depend on what the publisher's site serves today.
         const ready = await page.request.get("/health/ready");
         expect(`${ready.status()} ${await ready.text()}`).toBe("200 Healthy");
         const api = await page.request.get("/api/v1/documents");

@@ -9,10 +9,11 @@ project you change. User and operator documentation is `README.md` and `docs/` (
 
 - .NET SDK 11.0.101+ (`global.json`, the newest patch is picked) with the runtime **11.0.1 or newer** (the security
   bulletin's fixes: a host outside Development refuses an older runtime, `Hosting/RuntimeVersion`, and CI fails on
-  one), Node.js 24+, pnpm (`corepack enable`), PostgreSQL 14+ (CI uses 18) with an
-  account that has `CREATEDB` and `CREATEROLE` for the tests.
-- Secrets in the user secrets of `src/ODC.Web` (`ConnectionStrings:Database`, `Seed:DemoPassword`, `Email:*`), never in
-  files of the repository. For local runs set `Email:PickupDirectory` so codes land in `.eml` files.
+  one), Node.js 24+, pnpm (`corepack enable`), PostgreSQL 16+ (the minimum of `docs/DEPLOYMENT.md`; CI uses 18) with
+  an account that has `CREATEDB` and `CREATEROLE` (never `SUPERUSER`) for the tests.
+- Secrets in the user secrets of `src/ODC.Web` (`ConnectionStrings:Database`, `ConnectionStrings:Administration`,
+  `Seed:DemoPassword`, `Email:*`), never in files of the repository. For local runs set `Email:PickupDirectory` so
+  codes land in `.eml` files. The local accounts are those of production (`docs/DEVELOPMENT.md`).
 
 ## Workflow
 
@@ -29,7 +30,10 @@ project you change. User and operator documentation is `README.md` and `docs/` (
    saying why in it; an exception names one finding — rule, file, line and the text of the line
    (`.github/codeql/accepted.json`, format in `.github/codeql/codeql-gate.mjs`) — and the gate prints the entry to paste.
 4. Changes to tenancy, identity, signing, encrypted files, CI or the security policy need a review by their code
-   owners (`.github/CODEOWNERS`). Everything else needs one approving review.
+   owners (`.github/CODEOWNERS`). Everything else needs one approving review. While one person writes and owns the
+   code, GitHub cannot require either (an author never approves their own pull request: "Repository settings" below),
+   so the pull request, the required checks and the gates are what holds, and the code is reviewed by the external
+   rounds recorded in `docs/reviews/`; the rule applies as written from the moment a second reviewer joins.
 5. Squash or rebase small fix-ups before the merge; the history of `develop` should read as a list of finished changes.
 
 ## Repository settings
@@ -67,6 +71,24 @@ are not part of any file here). Each of them closes a gap a review found (round 
    requests from forks; workflow permissions *Read repository contents* (the workflow asks for nothing more).
 4. **Security** (Settings → Code security): secret scanning with push protection, private vulnerability reporting,
    Dependabot alerts.
+5. **Release tags** (Settings → Rules → Rulesets → New tag ruleset, target `v*`; review R7-X02): *Restrict creations*
+   (only the owner, through the bypass list), *Restrict updates*, *Restrict deletions*, no bypass otherwise. A release
+   tag that could be moved or deleted would let the migration gate allow a squash after the release (below).
+
+## Releases
+
+A **release** is a git tag `v<major>.<minor>.<patch>` (the pattern `v*`, e.g. `v1.0.0`) on a commit of `develop`,
+created and pushed by the owner (`git tag -a v1.0.0 -m "…" <commit> && git push origin v1.0.0`); what is deployed is
+that commit, published as `docs/DEPLOYMENT.md` describes. Tags `v*` mean nothing else: never tag anything but a release
+with them, and never move or delete one (setting 5 above).
+
+The first release ends the time when migrations may be squashed (review R7-X02): databases and backups of a release
+carry its migrations' identifiers, and a squash would leave them unable to migrate or restore (`docs/DEPLOYMENT.md`,
+"Оновлення й повернення до попередньої версії"). The migration gate therefore refuses, recorded in
+`docs/migration-squashes.md` or not, every transition that removes, renames, reorders or edits a migration of the base
+once the base holds a release — once `git tag --merged <base> --list "v*"` names a tag; from then on a change of the
+schema is always a new migration appended to the list. Before the first release a squash stays the owner's recorded
+decision (`docs/migration-squashes.md`).
 
 ## Before you open a pull request
 
@@ -85,9 +107,11 @@ cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test && pnpm build
   translation.
 - A model change comes with its migration (`dotnet ef migrations add …`, one set per context; see `CLAUDE.md`), appended
   to `tests/ODC.UnitTests/Architecture/MigrationList.txt`. Never run `dotnet ef database update`. A merged migration
-  is never removed, renamed, reordered or edited (its `.cs` and `.Designer.cs` stay byte for byte); a deliberate squash
-  records its transition — the hash of the previous list → the hash of the new one, as the gate prints them —, the
-  previous list and the upgrade path in `docs/migration-squashes.md`, or CI refuses it.
+  is never removed, renamed, reordered or edited (its `.cs` and `.Designer.cs` stay byte for byte), and the migrations
+  folder holds nothing but the two files of every listed migration and the two model snapshots; a deliberate squash
+  (only before the first release: "Releases" above) records its transition — the hash of the previous list → the hash
+  of the new one, as the gate prints them —, the previous list and the upgrade path in `docs/migration-squashes.md`,
+  or CI refuses it.
 - A new endpoint: name its permission (`[RequirePermission]` / `[NoPermission]`), keep the antiforgery token for
   state-changing methods, add it to `IsolationMatrixTests` if it takes an identifier, and regenerate the REST API table
   of `docs/API.md` (`ODC_UPDATE_DOCS=1 dotnet test tests/ODC.UnitTests -c Release --no-build -- --filter-class
