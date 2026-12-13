@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.Extensions.Options;
 
 namespace ODC.Modules.Documents.Signing.Options;
@@ -25,6 +26,15 @@ public sealed class SigningOptions
     /// server's IIT library its connections, between 1 and 120.
     /// </summary>
     public int ProxyTimeoutSeconds { get; set; } = 20;
+
+    /// <summary>
+    /// Gets or sets how many exchanges the relay of the whole server holds at once (review R3-X03): each keeps the
+    /// request's body and the provider's whole answer in memory, up to some 30 MB, so the memory the relay takes is
+    /// bounded whatever the number of people signing; a request that gets no turn within 5 seconds answers 503
+    /// <c>relay_busy</c> (<c>RelayLane</c>). An exchange is usually a few kilobytes and takes under a second.
+    /// </summary>
+    [Range(1, 256)]
+    public int ProxyConcurrentRequests { get; set; } = 16;
 
     /// <summary>
     /// Gets or sets additional CA hosts the proxy may contact (OCSP, TSP, CMP) besides the hosts of the current trust list,

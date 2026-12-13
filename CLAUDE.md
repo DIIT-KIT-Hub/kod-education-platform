@@ -443,7 +443,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `KnownMigrations.EnsureAsync`, before the master's migration too) is not migrated — the master stops the start, an
   organization fails like any other (`docs/DEPLOYMENT.md`: going back needs the backups); one failure is logged, `OrganizationSchema.Failed` marks it and that organization answers 503
   `organization_unavailable` while the others work. `/health/live` and `/health/ready` (`DatabaseHealthCheck`:
-  the master database, degraded while an active organization is unavailable) answer anonymously with the status word.
+  the master database, degraded while an active organization is unavailable, the outbox holds dead messages or the
+  e-mail queue dead e-mails — `EmailAdministration.CountDeadAsync`, review R4-W02) answer anonymously with the status
+  word.
 - **Backups** (`OrganizationBackups`): `pg_dump` as the owner encrypted with the organization's key, its files (already
   encrypted) and a manifest with the key as the registry keeps it (Data Protection), written into `<folder>.tmp` and
   renamed when whole; `backup --all` goes on after a failure and exits 1. A restore (`OperatorCommands` and
@@ -800,25 +802,33 @@ e-mail is configured.
   `EmailQueue` after a save and else every 15 s (memory holds no message), MailKit: due rows claimed for a lease with
   `FOR UPDATE SKIP LOCKED`, a failure tried again after a growing pause up to 10 times, so a restart or a mail server that is down loses nothing; the outcome of each message is saved as soon as the server
   answered it, a batch stops 5 minutes before its 15-minute lease runs out and what a stop or the lease left untried is
-  due again at once (`OutboxEmail.Release`, review R4-Q03). An SMTP refusal is classified by its reply and enhanced
-  status code (`SmtpRefusals`, RFC 5321/3463; review R4-V03): only a refusal of that one message — its recipient's
-  mailbox or address (550, 551, 553, 5.1.x, 5.2.x but a full mailbox), its content or the recipient's policy (5.6.x,
-  5.7.x, 5.3.4) — makes it dead (each message has one recipient) — but only once its session showed the refusal was
+  due again at once (`OutboxEmail.Release`, review R4-Q03). An SMTP refusal is classified by the command it answered
+  first (MailKit names it: `SmtpCommandException.Command`; review R4-X01), then its reply and enhanced status code
+  (`SmtpRefusals`, RFC 5321/3463; review R4-V03). Once the server accepted the sender, a refusal of `RCPT TO`, `DATA`
+  or the message is that message's and never holds another: a code of the cabinet's own side there (authentication
+  530/534/535/538, 5.7.8–5.7.12, the sender 5.1.7/5.1.8, the protocol 5.5.x, 500–504, a 530 MailKit reports as
+  `SmtpServiceNotAuthenticatedException`) is a refusal for now, except a recipient's address refused with a protocol
+  code (501, 504, and 5.5.x with them or 550/551/553: Postfix's `504 5.5.2` to an address without a full domain, which
+  formerly paused all mail for some sixteen hours), which is the recipient's. Only a refusal of that one message — its
+  recipient's mailbox or address (550, 551, 553, 5.1.x, 5.2.x but a full mailbox), its content or the recipient's
+  policy (5.6.x, 5.7.x, 5.3.4; at `MAIL FROM` a message too big: 552, 5.3.4, 5.2.3) — makes it dead (each message has one recipient) — but only once its session showed the refusal was
   that recipient's: the same refusal (`SmtpRefusals.SameRefusal`: the command, reply and enhanced codes, never the
   text) for two or more different recipients of a session — different domains for a refusal about a mailbox (5.1.x,
   5.2.x), so mistyped addresses of one organization stay their own — is the server refusing the cabinet (a relay that
   refuses outside recipients, a policy against its sender): logged as an error, its messages tried again after the
   growing pause, the session goes on for the others (review R4-V03). A full mailbox, the mail system or network (5.3.x,
-  5.4.x) and every 4xx are tried again after the growing pause; a failure of the session itself — the connection or the
-  sign-in, a broken connection, a refusal of the cabinet's own side: authentication (530/534/535/538, 5.7.8–5.7.12),
-  the sender (5.1.7/5.1.8, MAIL FROM refused), the protocol (5.5.x, 500–504), logged as an error — counts an attempt
-  only for the message it met (so one that causes it cannot hold the queue for ever) and puts every untried message of
-  the batch off to that message's next attempt without counting one (`OutboxEmail.Postpone`), and the sender opens no
-  session before then (review R4-W01). A dead message — every attempt failed, refused for good, unreadable or with an
-  address that cannot be written — is kept 30 days (`OutboxEmail.KeptDead`) for the operator: `EmailAdministration`,
-  command `email` (`dead` lists them with the recipient's domain only, `retry ID|--all` makes them due again with their
-  attempts forgotten, `discard ID --yes` removes one; audited as `email.retried` / `email.discarded` in the platform's
-  trail; review R4-W02). Duplicates that remain possible are made harmless (review
+  5.4.x) and every 4xx are tried again after the growing pause; a failure of the session before the server accepted
+  the sender — the connection, TLS, the greeting or the sign-in, `MAIL FROM` refused (or a sign-in demanded there), a
+  broken connection, logged as an error — counts an attempt only for the message it met (so one that causes it cannot
+  hold the queue for ever) and puts every untried message of the batch off to that message's next attempt without
+  counting one (`OutboxEmail.Postpone`), and the sender opens no session before then (review R4-W01) — unless the
+  session already delivered a message: the server works for the cabinet then, so the message that met the failure
+  counts its attempt, the session ends and the untried rest is due again at once, nothing paused (review R4-X01). A
+  dead message — every attempt failed, refused for good, unreadable or with an address that cannot be written — is
+  kept 30 days (`OutboxEmail.KeptDead`) for the operator: `EmailAdministration`, command `email` (`dead` lists them
+  with the recipient's domain only, `retry ID|--all` makes them due again with their attempts forgotten, `discard ID
+  --yes` removes one; audited as `email.retried` / `email.discarded` in the platform's trail), and `/health/ready` is
+  degraded while there is one (`DatabaseHealthCheck`; review R4-W02). Duplicates that remain possible are made harmless (review
   R4-Q04): every attempt of a row carries the row's identifier as its `Message-ID` (a message the server took whose
   answer or save was lost goes again as the same e-mail), and the e-mails of a reaction to an integration event get
   identifiers derived from its outbox message (`EmailOutbox.KeyOf`: a second delivery queues nothing still waiting).
@@ -927,7 +937,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   exchange with a provider — the connection, the headers and the body (`EuSignProxyEndpoint.Timeout`:
   `Signing:ProxyTimeoutSeconds`, 5–60 s, the HTTP client's timeout too) — and the answer (at most 20 MB) is read whole
   before a byte goes to the browser, so a provider that stalls or breaks off is a clean 504 and one that answers too
-  much a 502, never a status after the answer began or a message cut short (review R6-Q04).
+  much a 502, never a status after the answer began or a message cut short (review R6-Q04). Since an exchange holds the
+  request's body and the whole answer in memory (up to some 30 MB), the whole server runs at most
+  `Signing:ProxyConcurrentRequests` (16, 1–256) at once (`RelayLane`, a singleton); a request that gets no turn within
+  5 s answers 503 `relay_busy` before its body is read (review R3-X03).
 - **The server verifies every document signature** (`ISignatureVerifier` → `DocumentSignatureVerifier`, review C1):
   it reads the format's container (CMS, PAdES `/ByteRange`, ASiC through `SafeZip`: at most 100 entries / 50 MB, XAdES
   with DTDs prohibited), requires exactly one new signer over the registered bytes (an appended file keeps every earlier
