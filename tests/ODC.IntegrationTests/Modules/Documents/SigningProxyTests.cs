@@ -282,7 +282,8 @@ public sealed class SigningProxyTests(OdcApplication app)
         {
             while (lane.Free > 0)
             {
-                taken.Add((await lane.EnterAsync(TestContext.Current.CancellationToken))!);
+                // Each turn by another person (review R4-Y02: one person holds only their share of the lane).
+                taken.Add((await lane.EnterAsync(Guid.NewGuid().ToString(), TestContext.Current.CancellationToken)).Turn!);
             }
 
             using (var busy = await client.SendAsync(HttpMethod.Post, Address($"http://{CaServers.Host}/relay-busy/ocsp", "application/ocsp-request"), Body("x"u8.ToArray())))

@@ -49,7 +49,7 @@ internal sealed class UpdateUserHandler(
         var email = EmailAddress.Normalize(command.Email);
         if (email is null)
         {
-            return Error.Validation(Texts.T("Вкажіть коректну адресу електронної пошти."));
+            return Error.Validation(EmailAddress.Refusal(command.Email));
         }
 
         var normalizedEmail = email.ToUpperInvariant();

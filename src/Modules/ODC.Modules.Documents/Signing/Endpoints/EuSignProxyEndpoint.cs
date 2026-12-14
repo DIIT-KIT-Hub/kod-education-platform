@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Endpoints;
+using ODC.Platform.Security;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -29,7 +30,11 @@ namespace ODC.Modules.Documents.Signing.Endpoints;
 /// long as the provider trickled it, and a failure after the first block tried to answer a status already sent). Since a
 /// request and its answer are held in memory (up to some 30 MB), at most <see cref="SigningOptions.ProxyConcurrentRequests"/>
 /// exchanges of the whole server are under way at once (<see cref="RelayLane"/>); a request that gets no turn within
-/// <see cref="RelayLane.Wait"/> answers 503 <c>relay_busy</c> before its body is read (review R3-X03).
+/// <see cref="RelayLane.Wait"/> answers 503 <c>relay_busy</c> before its body is read (review R3-X03). One person holds at
+/// most <see cref="SigningOptions.ProxyConcurrentRequestsPerPerson"/> of those turns and is refused at once beyond it,
+/// the answer is written to the browser within <see cref="WriteTimeout"/> (else the connection is ended and the turn
+/// given back) and an answer to a <c>GET</c> is at most <see cref="MaxGetResponseSize"/> bytes (review R4-Y02 = R3-Y01:
+/// slow exchanges of one account held every turn).
 /// </remarks>
 internal static partial class EuSignProxyEndpoint
 {
@@ -63,6 +68,14 @@ internal static partial class EuSignProxyEndpoint
     /// whole in memory before it is sent.
     /// </summary>
     private const int MaxResponseSize = 20_000_000;
+
+    /// <summary>
+    /// The largest answer to a <c>GET</c> the relay passes on (review R4-Y02): the worker configures the library for
+    /// OCSP, time stamps and CMP, which it sends as <c>POST</c>; a <c>GET</c> is a lookup of a certificate or a
+    /// revocation list, kilobytes to a few megabytes. Half the <c>POST</c> limit halves what a lookup of a large file can
+    /// hold of the server's memory while the browser reads it.
+    /// </summary>
+    private const int MaxGetResponseSize = 10_000_000;
 
     /// <summary>
     /// The shortest deadline of an exchange with a provider, in seconds, whatever <c>Signing:ProxyTimeoutSeconds</c> says.
@@ -146,6 +159,153 @@ internal static partial class EuSignProxyEndpoint
     }
 
     /// <summary>
+    /// The deadline of writing an answer to the browser (<c>Signing:ProxyWriteTimeoutSeconds</c>, review R4-Y02): a
+    /// browser that reads slower gets its connection ended, and the exchange's turn is given back.
+    /// </summary>
+    /// <param name="settings">The signing settings.</param>
+    /// <returns>The deadline.</returns>
+    public static TimeSpan WriteTimeout(SigningOptions settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return TimeSpan.FromSeconds(settings.ProxyWriteTimeoutSeconds);
+    }
+
+    /// <summary>
+    /// The person a request of the relay counts for: the signed-in account, else the client's network (the endpoint
+    /// requires a sign-in, so the network is only a fallback). The same key partitions the rate limit.
+    /// </summary>
+    /// <param name="context">The HTTP context.</param>
+    /// <returns>The key.</returns>
+    public static string PersonOf(HttpContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return context.User.UserId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress);
+    }
+
+    /// <summary>
+    /// Relays a request whose destination and content type were checked: takes a turn of the lane, sends the body, reads
+    /// the provider's whole answer within the exchange's deadline and writes it to the browser within the write deadline.
+    /// </summary>
+    /// <param name="context">The HTTP context (its method, body and user).</param>
+    /// <param name="uri">The provider's address.</param>
+    /// <param name="contentType">The content type to send (empty for none).</param>
+    /// <param name="settings">The signing settings.</param>
+    /// <param name="clientFactory">The HTTP client factory.</param>
+    /// <param name="lane">The server's lane of the exchanges held in memory.</param>
+    /// <param name="writeTimeout">The deadline of writing the answer.</param>
+    /// <param name="logger">The relay's logger.</param>
+    /// <returns>The relay result.</returns>
+    internal static async Task<IResult> RelayAsync(
+        HttpContext context,
+        Uri uri,
+        string contentType,
+        SigningOptions settings,
+        IHttpClientFactory clientFactory,
+        RelayLane lane,
+        TimeSpan writeTimeout,
+        ILogger logger)
+    {
+        var cancellationToken = context.RequestAborted;
+        using var request = new HttpRequestMessage(HttpMethods.IsPost(context.Request.Method) ? HttpMethod.Post : HttpMethod.Get, uri);
+
+        // Review R3-X03: from here on the request's body and the provider's answer are held in memory, so the exchanges
+        // under way at once are bounded for the whole server; the turn is given back once the answer was written or its
+        // write deadline passed. Review R4-Y02: one person holds at most their share of the turns, so slow exchanges of
+        // one account never keep everyone else from signing; a request beyond it is refused at once, never queued.
+        var entry = await lane.EnterAsync(PersonOf(context), cancellationToken);
+        using var turn = entry.Turn;
+        if (turn is null)
+        {
+            if (entry.OverShare)
+            {
+                LogOverShare(logger, settings.ProxyConcurrentRequestsPerPerson);
+            }
+            else if (lane.Busiest() is { } busiest)
+            {
+                LogBusy(logger, busiest.Person, busiest.Turns);
+            }
+            else
+            {
+                LogBusy(logger, "-", 0);
+            }
+
+            return new Error("relay_busy", Texts.T("Сервер зараз обробляє багато запитів підпису. Спробуйте ще раз за хвилину."), ErrorType.Unavailable).ToProblem();
+        }
+
+        if (request.Method == HttpMethod.Post)
+        {
+            var body = new ArrayBufferWriter<byte>();
+            switch (await DecodeBase64Async(context.Request.Body, body, MaxRequestLength, cancellationToken))
+            {
+                case Base64Result.TooLarge:
+                    return TypedResults.StatusCode(StatusCodes.Status413PayloadTooLarge);
+                case Base64Result.Invalid:
+                    return TypedResults.BadRequest();
+            }
+
+            request.Content = new ReadOnlyMemoryContent(body.WrittenMemory);
+            if (contentType.Length > 0)
+            {
+                request.Content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+            }
+        }
+
+        // One deadline for the whole exchange (review R6-Q04): the client's own timeout ends with the headers, and a body
+        // read after them would wait as long as the provider kept trickling it.
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(Timeout(settings));
+        var limit = MaxAnswerOf(request.Method);
+        ArrayBufferWriter<byte>? answer;
+        try
+        {
+            using var response = await clientFactory.CreateClient(HttpClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
+            if (!response.IsSuccessStatusCode)
+            {
+                LogUpstreamFailed(logger, uri.Host, (int)response.StatusCode);
+                return TypedResults.StatusCode(StatusCodes.Status502BadGateway);
+            }
+
+            if (response.Content.Headers.ContentLength > limit)
+            {
+                LogUpstreamTooLarge(logger, uri.Host);
+                return TypedResults.StatusCode(StatusCodes.Status502BadGateway);
+            }
+
+            await using var upstream = await response.Content.ReadAsStreamAsync(deadline.Token);
+            answer = await ReadAnswerAsync(upstream, limit, deadline.Token);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            // Nothing was written to the browser yet: the answer is read whole first.
+            LogUpstreamUnavailable(logger, uri.Host, exception);
+            return TypedResults.StatusCode(StatusCodes.Status504GatewayTimeout);
+        }
+
+        if (answer is null)
+        {
+            LogUpstreamTooLarge(logger, uri.Host);
+            return TypedResults.StatusCode(StatusCodes.Status502BadGateway);
+        }
+
+        // Review R4-Y02: the answer is written within a deadline of its own, so a browser that reads it slowly (Kestrel's
+        // minimum data rate lets some 240 bytes a second through) holds the turn and the answer in memory no longer.
+        using var writing = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        writing.CancelAfter(writeTimeout);
+        try
+        {
+            await WriteAnswerAsync(context, answer.WrittenMemory, writing.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The status went with the first block: the only answer left is to end the connection.
+            LogWriteTimedOut(logger, uri.Host, writeTimeout);
+            context.Abort();
+        }
+
+        return Results.Empty;
+    }
+
+    /// <summary>
     /// Relays one request.
     /// </summary>
     /// <param name="context">The HTTP context.</param>
@@ -166,7 +326,6 @@ internal static partial class EuSignProxyEndpoint
         ILoggerFactory loggerFactory)
     {
         var logger = loggerFactory.CreateLogger(LogCategory);
-        var cancellationToken = context.RequestAborted;
         try
         {
             await antiforgery.ValidateRequestAsync(context);
@@ -211,8 +370,7 @@ internal static partial class EuSignProxyEndpoint
             return TypedResults.BadRequest();
         }
 
-        using var request = new HttpRequestMessage(HttpMethods.IsPost(context.Request.Method) ? HttpMethod.Post : HttpMethod.Get, uri);
-        if (request.Method == HttpMethod.Post)
+        if (HttpMethods.IsPost(context.Request.Method))
         {
             if (!MediaTypeHeaderValue.TryParse(context.Request.ContentType, out var sent) || !string.Equals(sent.MediaType, Base64ContentType, StringComparison.OrdinalIgnoreCase))
             {
@@ -225,72 +383,17 @@ internal static partial class EuSignProxyEndpoint
             }
         }
 
-        // Review R3-X03: from here on the request's body and the provider's answer are held in memory, so the exchanges
-        // under way at once are bounded for the whole server; the turn is given back once the answer was written.
-        using var turn = await lane.EnterAsync(cancellationToken);
-        if (turn is null)
-        {
-            LogBusy(logger);
-            return new Error("relay_busy", Texts.T("Сервер зараз обробляє багато запитів підпису. Спробуйте ще раз за хвилину."), ErrorType.Unavailable).ToProblem();
-        }
-
-        if (request.Method == HttpMethod.Post)
-        {
-            var body = new ArrayBufferWriter<byte>();
-            switch (await DecodeBase64Async(context.Request.Body, body, MaxRequestLength, cancellationToken))
-            {
-                case Base64Result.TooLarge:
-                    return TypedResults.StatusCode(StatusCodes.Status413PayloadTooLarge);
-                case Base64Result.Invalid:
-                    return TypedResults.BadRequest();
-            }
-
-            request.Content = new ReadOnlyMemoryContent(body.WrittenMemory);
-            if (contentType.Length > 0)
-            {
-                request.Content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
-            }
-        }
-
-        // One deadline for the whole exchange (review R6-Q04): the client's own timeout ends with the headers, and a body
-        // read after them would wait as long as the provider kept trickling it.
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(Timeout(settings));
-        ArrayBufferWriter<byte>? answer;
-        try
-        {
-            using var response = await clientFactory.CreateClient(HttpClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
-            if (!response.IsSuccessStatusCode)
-            {
-                LogUpstreamFailed(logger, uri.Host, (int)response.StatusCode);
-                return TypedResults.StatusCode(StatusCodes.Status502BadGateway);
-            }
-
-            if (response.Content.Headers.ContentLength > MaxResponseSize)
-            {
-                LogUpstreamTooLarge(logger, uri.Host);
-                return TypedResults.StatusCode(StatusCodes.Status502BadGateway);
-            }
-
-            await using var upstream = await response.Content.ReadAsStreamAsync(deadline.Token);
-            answer = await ReadAnswerAsync(upstream, deadline.Token);
-        }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
-        {
-            // Nothing was written to the browser yet: the answer is read whole first.
-            LogUpstreamUnavailable(logger, uri.Host, exception);
-            return TypedResults.StatusCode(StatusCodes.Status504GatewayTimeout);
-        }
-
-        if (answer is null)
-        {
-            LogUpstreamTooLarge(logger, uri.Host);
-            return TypedResults.StatusCode(StatusCodes.Status502BadGateway);
-        }
-
-        await WriteAnswerAsync(context, answer.WrittenMemory, cancellationToken);
-        return Results.Empty;
+        return await RelayAsync(context, uri, contentType, settings, clientFactory, lane, WriteTimeout(settings), logger);
     }
+
+    /// <summary>
+    /// The largest answer of a provider the relay passes on for a method (review R4-Y02): an answer to a <c>POST</c>
+    /// (OCSP, a time stamp, CMP) up to <see cref="MaxResponseSize"/>; one to a <c>GET</c> — a certificate or a revocation
+    /// list the library looks up — up to <see cref="MaxGetResponseSize"/>.
+    /// </summary>
+    /// <param name="method">The method.</param>
+    /// <returns>The limit in bytes.</returns>
+    private static int MaxAnswerOf(HttpMethod method) => method == HttpMethod.Post ? MaxResponseSize : MaxGetResponseSize;
 
     /// <summary>
     /// Infers the content type from well-known OCSP / TSP paths.
@@ -306,13 +409,14 @@ internal static partial class EuSignProxyEndpoint
     };
 
     /// <summary>
-    /// Reads a provider's whole answer, at most <see cref="MaxResponseSize"/> bytes (an answer without a declared length
-    /// is counted as it comes), within the exchange's deadline.
+    /// Reads a provider's whole answer, at most <paramref name="limit"/> bytes (an answer without a declared length is
+    /// counted as it comes), within the exchange's deadline.
     /// </summary>
     /// <param name="upstream">The answer's body.</param>
+    /// <param name="limit">The largest answer passed on.</param>
     /// <param name="cancellationToken">The exchange's deadline (and the browser's request).</param>
     /// <returns>The answer, or <see langword="null"/> when it is longer than the relay passes on.</returns>
-    private static async Task<ArrayBufferWriter<byte>?> ReadAnswerAsync(Stream upstream, CancellationToken cancellationToken)
+    private static async Task<ArrayBufferWriter<byte>?> ReadAnswerAsync(Stream upstream, int limit, CancellationToken cancellationToken)
     {
         var answer = new ArrayBufferWriter<byte>(BlockSize);
         while (true)
@@ -324,7 +428,7 @@ internal static partial class EuSignProxyEndpoint
             }
 
             answer.Advance(read);
-            if (answer.WrittenCount > MaxResponseSize)
+            if (answer.WrittenCount > limit)
             {
                 return null;
             }
@@ -445,11 +549,31 @@ internal static partial class EuSignProxyEndpoint
     private static partial void LogRejected(ILogger logger, string host);
 
     /// <summary>
-    /// Logs a request refused because every turn of the relay's lane stayed taken (review R3-X03).
+    /// Logs a request refused because every turn of the relay's lane stayed taken (review R3-X03), naming who holds the
+    /// most turns (the account's identifier, never an address; review R4-Y02).
     /// </summary>
     /// <param name="logger">The logger.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Signing proxy is busy: every turn stayed taken (Signing:ProxyConcurrentRequests); the request answers 503 relay_busy")]
-    private static partial void LogBusy(ILogger logger);
+    /// <param name="person">The account (or client network) holding the most turns.</param>
+    /// <param name="turns">How many turns it holds or waits for.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Signing proxy is busy: every turn stayed taken (Signing:ProxyConcurrentRequests), {Person} holds {Turns}; the request answers 503 relay_busy")]
+    private static partial void LogBusy(ILogger logger, string person, int turns);
+
+    /// <summary>
+    /// Logs a request refused at once because its person already holds their share of the lane (review R4-Y02).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="share">The share (<c>Signing:ProxyConcurrentRequestsPerPerson</c>).</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Signing proxy refused a request: its person already holds {Share} turns (Signing:ProxyConcurrentRequestsPerPerson); it answers 503 relay_busy")]
+    private static partial void LogOverShare(ILogger logger, int share);
+
+    /// <summary>
+    /// Logs an answer the browser did not read within the write deadline (review R4-Y02): the connection is ended.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="host">The CA host.</param>
+    /// <param name="deadline">The write deadline.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The browser did not read the answer of CA server {Host} within {Deadline} (Signing:ProxyWriteTimeoutSeconds): the connection is ended")]
+    private static partial void LogWriteTimedOut(ILogger logger, string host, TimeSpan deadline);
 
     /// <summary>
     /// Logs an upstream answer over the limit.

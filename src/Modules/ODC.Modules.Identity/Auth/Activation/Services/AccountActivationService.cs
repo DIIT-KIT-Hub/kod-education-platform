@@ -661,7 +661,7 @@ public sealed partial class AccountActivationService(
         var normalized = EmailAddress.Normalize(email);
         if (normalized is null)
         {
-            return Error.Validation(Texts.T("Вкажіть коректну адресу електронної пошти."));
+            return Error.Validation(EmailAddress.Refusal(email));
         }
 
         if (!outbox.IsEnabled)

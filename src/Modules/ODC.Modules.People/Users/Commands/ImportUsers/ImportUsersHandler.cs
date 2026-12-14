@@ -86,7 +86,7 @@ internal sealed class ImportUsersHandler(
             var email = EmailAddress.Normalize(first.Email);
             if (email is null)
             {
-                errors.Add(new ImportRowErrorDto(first.RowNumber, first.Email, Texts.T("Некоректна електронна пошта.")));
+                errors.Add(new ImportRowErrorDto(first.RowNumber, first.Email, EmailAddress.HasForeignMailbox(first.Email) ? EmailAddress.Refusal(first.Email) : Texts.T("Некоректна електронна пошта.")));
                 continue;
             }
 

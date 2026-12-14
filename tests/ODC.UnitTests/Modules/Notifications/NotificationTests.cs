@@ -1,5 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using ODC.Modules.Communication.Chats.Commands.PostChatMessage;
 using ODC.Modules.Communication.News.Discussion.Commands.CommentOnNews;
 using ODC.Modules.Notifications.Notifications.Commands.DeleteNotification;
@@ -14,6 +17,8 @@ using ODC.Modules.Notifications.Notifications.Queries.ListNotifications;
 using ODC.Modules.Notifications.Notifications.Services;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.SharedKernel.Results;
 
@@ -237,6 +242,42 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
             var results = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
             System.ComponentModel.DataAnnotations.Validator.TryValidateObject(options, new System.ComponentModel.DataAnnotations.ValidationContext(options), results, validateAllProperties: true);
             return results;
+        }
+    }
+
+    [Fact]
+    public async Task The_retention_deletes_old_notifications_as_soon_as_the_server_starts()
+    {
+        // Review R4-Q07: the first round ran only after six hours, so a server restarted more often deleted nothing. The
+        // clock stands still here: only a round at the start can delete the notification.
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var old = new Notification(_world.EmployeeA.Id, NotificationKind.DocumentToSign, _world.EmployeeB.Id, Guid.NewGuid(), "Наказ", null, null, "/documents", clock.GetUtcNow().AddDays(-300));
+        old.MarkRead(clock.GetUtcNow().AddDays(-200));
+        _world.Db.Add(old);
+        await _world.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var services = _world.As(_world.EmployeeA);
+        using var service = new NotificationRetentionService(
+            services.Get<OrganizationRegistry>(),
+            services.Get<OrganizationScopes>(),
+            Options.Create(new NotificationRetentionOptions()),
+            clock,
+            NullLogger<NotificationRetentionService>.Instance);
+        await service.StartAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            await Eventually.UntilAsync(
+                async () =>
+                {
+                    await using var db = new OrganizationDbContext(_database.OrganizationOptions);
+                    return !await db.Set<Notification>().AnyAsync(n => n.Id == old.Id, TestContext.Current.CancellationToken);
+                },
+                TimeSpan.FromSeconds(30),
+                "the retention's round at the start");
+        }
+        finally
+        {
+            await service.StopAsync(TestContext.Current.CancellationToken);
         }
     }
 
