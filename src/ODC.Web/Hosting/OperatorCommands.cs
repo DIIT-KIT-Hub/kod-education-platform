@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using ODC.Platform.Infrastructure.Email;
+using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
@@ -36,19 +38,27 @@ namespace ODC.Web.Hosting;
 /// the address or the content); <c>email retry ID|--all</c> brings one or every dead e-mail back (no attempt counted, due
 /// at once: a running server sends it at its next round); <c>email discard ID --yes</c> removes one for good. Both
 /// changes are audited in the platform's trail (review R4-W02, <see cref="EmailAdministration"/>).</item>
+/// <item><c>platform-key lost [--yes]</c>: when the key of the platform's files is lost for good and the start stops with
+/// <c>PlatformKeyMissingException</c>, lists what it encrypted; with <c>--yes</c> moves those files and archives aside,
+/// forgets the rows that name them, audits it and creates a new key (review R5-Y01, <see cref="PlatformKeyLoss"/>).</item>
 /// </list>
 /// </summary>
 internal static partial class OperatorCommands
 {
     /// <summary>
+    /// What a cancelled command says (review R5-W03): nothing pretends the whole command was undone.
+    /// </summary>
+    internal const string CancelledMessage = "Stopped. What was finished before stays; the step under way was rolled back where it could be (the log names the steps; a restore cut off during its replacement is finished by the next start, restore or resumption).";
+
+    /// <summary>
     /// The usage of the commands.
     /// </summary>
-    private const string Usage = "Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email discard ID --yes";
+    private const string Usage = "Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email discard ID --yes | platform-key lost [--yes]";
 
     /// <summary>
     /// The commands.
     /// </summary>
-    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "trust-list", "audit-archive", "outbox", "email" };
+    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "trust-list", "audit-archive", "outbox", "email", "platform-key" };
 
     /// <summary>
     /// Splits the command (and its own arguments) from the host's settings (<c>--key=value</c>).
@@ -81,6 +91,34 @@ internal static partial class OperatorCommands
             : null;
 
     /// <summary>
+    /// Cancels a command on the first <c>SIGTERM</c>, <c>SIGHUP</c> or <c>SIGQUIT</c> as the first Ctrl+C does (review
+    /// R5-N08): <c>systemctl stop</c>, a closed terminal or an SSH session that ends would otherwise end the process at
+    /// once, between two steps of a restore.
+    /// </summary>
+    /// <param name="stop">The command's cancellation.</param>
+    /// <param name="error">Where the notice goes.</param>
+    /// <returns>The registrations; disposing them gives the signals back.</returns>
+    public static IDisposable CancelOnSignals(CancellationTokenSource stop, TextWriter error)
+    {
+        ArgumentNullException.ThrowIfNull(stop);
+        ArgumentNullException.ThrowIfNull(error);
+        var registrations = new List<PosixSignalRegistration>();
+        foreach (var signal in (PosixSignal[])[PosixSignal.SIGTERM, PosixSignal.SIGHUP, PosixSignal.SIGQUIT])
+        {
+            try
+            {
+                registrations.Add(PosixSignalRegistration.Create(signal, context => Stop(stop, context, error)));
+            }
+            catch (PlatformNotSupportedException)
+            {
+                // A system without that signal (Windows has no SIGQUIT of its own console): Ctrl+C still cancels.
+            }
+        }
+
+        return new Registrations(registrations);
+    }
+
+    /// <summary>
     /// Runs a command.
     /// </summary>
     /// <param name="root">The services of the application (built, not started).</param>
@@ -107,7 +145,9 @@ internal static partial class OperatorCommands
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            await error.WriteLineAsync("Cancelled: what the command began was undone.".AsMemory(), CancellationToken.None);
+            // Truthful (review R5-W03): the steps a command finished stay (a backup of another organization, a migrated
+            // database), and only the step under way was rolled back where it could be.
+            await error.WriteLineAsync(CancelledMessage.AsMemory(), CancellationToken.None);
             return 1;
         }
         catch (Exception exception)
@@ -116,6 +156,25 @@ internal static partial class OperatorCommands
             await error.WriteLineAsync($"FAILED: {exception.Message} (the log has the details)".AsMemory(), CancellationToken.None);
             return 1;
         }
+    }
+
+    /// <summary>
+    /// What a stopping signal does to a command (review R5-N08): the first cancels the command and keeps the process
+    /// running so the step under way rolls back; a later one is left to the system (the process ends at once).
+    /// </summary>
+    /// <param name="stop">The command's cancellation.</param>
+    /// <param name="context">The signal.</param>
+    /// <param name="error">Where the notice goes.</param>
+    internal static void Stop(CancellationTokenSource stop, PosixSignalContext context, TextWriter error)
+    {
+        if (stop.IsCancellationRequested)
+        {
+            return;
+        }
+
+        context.Cancel = true;
+        error.WriteLine($"Stopping on {context.Signal}… (a second signal ends the process at once)");
+        stop.Cancel();
     }
 
     /// <summary>
@@ -145,9 +204,27 @@ internal static partial class OperatorCommands
         switch (name)
         {
             case "migrate" when command.Length == 1:
-                await services.GetRequiredService<DatabaseInitializer>().InitializeAsync(cancellationToken);
-                await output.WriteLineAsync("The databases are up to date.".AsMemory(), cancellationToken);
-                return 0;
+                {
+                    await services.GetRequiredService<DatabaseInitializer>().InitializeAsync(cancellationToken);
+
+                    // An organization whose lifecycle lock another operation held past Organizations:StartLockWaitSeconds
+                    // was left out (review R4-Y04): it is named, and the command fails, so the operator runs it again.
+                    var deferred = services.GetRequiredService<OrganizationSchema>().DeferredOrganizations;
+                    if (deferred.Count > 0)
+                    {
+                        var codes = (await services.GetRequiredService<OrganizationRegistry>().GetAllAsync(cancellationToken))
+                            .Where(o => deferred.Contains(o.Id))
+                            .Select(static o => o.Code);
+                        await error.WriteLineAsync($"Not migrated: {string.Join(", ", codes)} — another operation (a backup, a restore, a deletion) held the organization past Organizations:StartLockWaitSeconds. Run migrate again once it has finished.".AsMemory(), cancellationToken);
+                        return 1;
+                    }
+
+                    await output.WriteLineAsync("The databases are up to date.".AsMemory(), cancellationToken);
+                    return 0;
+                }
+
+            case "platform-key" when command is [_, "lost"] or [_, "lost", "--yes"]:
+                return await RunPlatformKeyLostAsync(services, command.Length == 3, output, error, cancellationToken);
 
             case "backup" when command.Length == 2:
                 {
@@ -282,21 +359,7 @@ internal static partial class OperatorCommands
 
             case "audit-archive" when command.Length == 4 && string.Equals(command[1], "show", StringComparison.OrdinalIgnoreCase):
                 {
-                    Organization? organization = null;
-                    if (!string.Equals(command[2], AuditArchives.PlatformTrail, StringComparison.OrdinalIgnoreCase))
-                    {
-                        // A code no organization has any more: its archives were given to the platform when it was deleted
-                        // (review R5-Q01), so they are read with the platform's key.
-                        if (await ChooseOrganizationsAsync(services, command[2], cancellationToken) is [var chosen])
-                        {
-                            organization = chosen;
-                        }
-                        else
-                        {
-                            await error.WriteLineAsync($"No organization with the code {command[2]}: the archive is read with the platform's key (the archives of a deleted organization are the platform's).".AsMemory(), cancellationToken);
-                        }
-                    }
-
+                    var organization = await ChooseArchiveOwnerAsync(services, command[2], command[3], error, cancellationToken);
                     try
                     {
                         await foreach (var entry in services.GetRequiredService<AuditArchives>().ReadAsync(organization, command[3], cancellationToken))
@@ -307,6 +370,13 @@ internal static partial class OperatorCommands
                     catch (FileNotFoundException)
                     {
                         await error.WriteLineAsync($"No archive {command[3]} (nor in {services.GetRequiredService<AuditArchives>().Folder}).".AsMemory(), cancellationToken);
+                        return 1;
+                    }
+                    catch (Exception exception) when (exception is System.Security.Cryptography.CryptographicException or EndOfStreamException or InvalidDataException)
+                    {
+                        // Review R5-W03: an archive neither key reads whole is said to be so, not a stack trace.
+                        var which = organization is null ? "The platform's key does not read" : $"Neither the key of the organization {organization.Code} nor the platform's reads";
+                        await error.WriteLineAsync($"{which} the archive {command[3]} whole: it belongs to another organization or to a deleted one whose key is gone, or it is damaged or cut off.".AsMemory(), cancellationToken);
                         return 1;
                     }
 
@@ -610,6 +680,95 @@ internal static partial class OperatorCommands
     }
 
     /// <summary>
+    /// <c>platform-key lost [--yes]</c> (review R5-Y01, <see cref="PlatformKeyLoss"/>): the way out of
+    /// <c>PlatformKeyMissingException</c> when the key of the platform's files is lost for good. Without <c>--yes</c> it
+    /// lists what the lost key encrypted and changes nothing (exit 1 while something would go); with it, under the start's
+    /// lock, it moves those files and archives aside, forgets the rows that name them, audits it and creates a new key.
+    /// </summary>
+    /// <param name="services">The services.</param>
+    /// <param name="confirmed">Whether <c>--yes</c> was given.</param>
+    /// <param name="output">Where the results go.</param>
+    /// <param name="error">Where the failures go.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The exit code.</returns>
+    private static async Task<int> RunPlatformKeyLostAsync(IServiceProvider services, bool confirmed, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        var loss = services.GetRequiredService<PlatformKeyLoss>();
+        var (exists, traces) = await loss.DescribeAsync(cancellationToken);
+        if (exists)
+        {
+            await output.WriteLineAsync("The master database holds the key of the platform's files: nothing is lost, nothing was changed.".AsMemory(), cancellationToken);
+            return 0;
+        }
+
+        if (!confirmed)
+        {
+            if (traces.Count == 0)
+            {
+                await output.WriteLineAsync("The master database holds no key of the platform's files, and nothing encrypted with one was found: the next start creates it.".AsMemory(), cancellationToken);
+                return 0;
+            }
+
+            await output.WriteLineAsync("The master database holds no key of the platform's files, but these were encrypted with one:".AsMemory(), cancellationToken);
+            foreach (var trace in traces)
+            {
+                await output.WriteLineAsync($"  {trace}".AsMemory(), cancellationToken);
+            }
+
+            await error.WriteLineAsync("First try to restore the key: a backup of the master database that holds the row of platform_secrets named 'files' (with the same Data Protection keys), or settings that name the right master database (docs/DEPLOYMENT.md). Only if it is lost for good, stop every server and run \"platform-key lost --yes\": the files and archives are moved aside (not deleted), the profile photos, images and attachments of requests are forgotten and every person uploads a new photo.".AsMemory(), cancellationToken);
+            return 1;
+        }
+
+        // Under the start's lock: no server starting meanwhile creates a key of its own or writes a platform file.
+        await using var held = await services.GetRequiredService<DatabaseInitializer>().HoldStartLockAsync(cancellationToken);
+        var report = await loss.DeclareLostAsync(cancellationToken);
+        await output.WriteLineAsync($"The key of the platform's files was declared lost and a new one created (audited). Files moved to: {report.FilesAside ?? "(none)"}; {report.Archives} audit archives moved to: {report.ArchivesAside ?? "(none)"}; forgotten: {report.Photos} profile photos, {report.Images} images, {report.References} rows of modules (attachments of requests).".AsMemory(), cancellationToken);
+        return 0;
+    }
+
+    /// <summary>
+    /// The organization whose key may open an archive <c>audit-archive show</c> reads (review R5-W03): the one the
+    /// archive's name gives by its identifier (<see cref="AuditArchives.OwnerOf"/>) in whatever state, so an archive is
+    /// read after its organization was renamed (a new code) or while it is being deleted; else the organization of the
+    /// code typed; else none, and the platform's key reads it (the archives of a deleted organization are the platform's).
+    /// </summary>
+    /// <param name="services">The services.</param>
+    /// <param name="trail">The code typed, or <c>platform</c>.</param>
+    /// <param name="file">The archive: a path or a name.</param>
+    /// <param name="error">Where the notes go.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The organization, or <see langword="null"/> for the platform's key.</returns>
+    private static async Task<Organization?> ChooseArchiveOwnerAsync(IServiceProvider services, string trail, string file, TextWriter error, CancellationToken cancellationToken)
+    {
+        if (string.Equals(trail, AuditArchives.PlatformTrail, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var all = await services.GetRequiredService<OrganizationRegistry>().GetAllAsync(cancellationToken);
+        if (AuditArchives.OwnerOf(Path.GetFileName(file)) is { } owner
+            && all.FirstOrDefault(o => string.Equals(o.Id.ToString("N", CultureInfo.InvariantCulture), owner, StringComparison.Ordinal)) is { } named)
+        {
+            if (!string.Equals(named.Code, trail, StringComparison.OrdinalIgnoreCase))
+            {
+                await error.WriteLineAsync($"The archive's name gives the organization {named.Code} (formerly or otherwise named {trail}): it is read with that organization's key.".AsMemory(), cancellationToken);
+            }
+
+            return named;
+        }
+
+        if (all.FirstOrDefault(o => string.Equals(o.Code, trail, StringComparison.OrdinalIgnoreCase)) is { } chosen)
+        {
+            return chosen;
+        }
+
+        // A code no organization has any more: its archives were given to the platform when it was deleted (review
+        // R5-Q01), so they are read with the platform's key.
+        await error.WriteLineAsync($"No organization with the code {trail}: the archive is read with the platform's key (the archives of a deleted organization are the platform's).".AsMemory(), cancellationToken);
+        return null;
+    }
+
+    /// <summary>
     /// Reports a code no organization has.
     /// </summary>
     /// <param name="error">Where the failures go.</param>
@@ -629,4 +788,20 @@ internal static partial class OperatorCommands
     /// <param name="command">The command's name (its arguments may name files).</param>
     [LoggerMessage(Level = LogLevel.Error, Message = "The operator command {Command} failed")]
     private static partial void LogCommandFailed(ILogger logger, Exception exception, string command);
+
+    /// <summary>
+    /// The registrations of the stopping signals, given back together.
+    /// </summary>
+    /// <param name="registrations">The registrations.</param>
+    private sealed class Registrations(List<PosixSignalRegistration> registrations) : IDisposable
+    {
+        /// <inheritdoc />
+        public void Dispose()
+        {
+            foreach (var registration in registrations)
+            {
+                registration.Dispose();
+            }
+        }
+    }
 }

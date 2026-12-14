@@ -213,4 +213,12 @@ public static class AuditActions
     /// trail, written with the key in one save.
     /// </summary>
     public const string PlatformKeyCreated = "storage.platform-key-created";
+
+    /// <summary>
+    /// The operator declared the key of the platform's files lost (<c>platform-key lost --yes</c>, review R5-Y01): the files
+    /// and archives it encrypted were moved aside and the rows that name them forgotten (profile photos, images, the
+    /// attachments of requests). The platform's trail, written with the forgetting in one save; the new key follows as
+    /// <see cref="PlatformKeyCreated"/>.
+    /// </summary>
+    public const string PlatformKeyLost = "storage.platform-key-lost";
 }

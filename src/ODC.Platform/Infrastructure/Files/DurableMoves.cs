@@ -7,9 +7,11 @@ namespace ODC.Platform.Infrastructure.Files;
 /// Renames that survive a power failure (review R5-V06). A file flushed to the disk and renamed is safe only once the
 /// folder's new entry is on the disk too: until then a crash may bring back the old name — an audit archive under the
 /// name of a key the deletion already removed, a backup folder still called <c>.tmp</c>. Every rename here is followed by
-/// a synchronization of the folders it changed: on Unix the folder is opened read-only and <c>fsync</c>ed (through the
-/// runtime's own native shim <c>libSystem.Native</c>, the same on every Unix and processor); on Windows nothing is
-/// needed (NTFS journals its metadata, and a folder cannot be flushed there).
+/// a synchronization of the folders it changed: on Unix the folder is opened read-only as a folder and <c>fsync</c>ed
+/// through the C library's own <c>open</c>, <c>fsync</c> and <c>close</c> (review R5-Y07 = R7-Y06: the runtime's shim
+/// <c>libSystem.Native</c> is no public interface and may change with any release), with the flags of the system and
+/// processor it runs on (<see cref="DirectoryOpenFlags"/>); on Windows nothing is needed (NTFS journals its metadata, and
+/// a folder cannot be flushed there).
 /// </summary>
 internal static class DurableMoves
 {
@@ -56,7 +58,7 @@ internal static class DurableMoves
         }
 
         var path = Encoding.UTF8.GetBytes(Path.GetFullPath(folder) + "\0");
-        var descriptor = Native.Open(path, Native.ReadOnly | Native.CloseOnExec, 0);
+        var descriptor = Native.Open(path, DirectoryOpenFlags());
         if (descriptor < 0)
         {
             throw new IOException($"The folder {folder} cannot be opened to write its entries to the disk (error {Marshal.GetLastPInvokeError()}).");
@@ -73,6 +75,31 @@ internal static class DurableMoves
         {
             _ = Native.Close(descriptor);
         }
+    }
+
+    /// <summary>
+    /// The flags <c>open</c> takes to open a folder for reading (<c>O_RDONLY | O_DIRECTORY | O_CLOEXEC</c>) on this system
+    /// and processor: the C library's values differ — Linux keeps <c>O_DIRECTORY</c> at <c>0x10000</c> on x86 and
+    /// <c>0x4000</c> on ARM, macOS and FreeBSD have their own. <c>O_DIRECTORY</c> makes a path that is no folder fail
+    /// (<c>ENOTDIR</c>) instead of synchronizing a file of that name; <c>O_CLOEXEC</c> keeps the descriptor from a child
+    /// process (<c>pg_dump</c>) started meanwhile. On another system only <c>O_RDONLY</c> (0, the same everywhere).
+    /// </summary>
+    /// <returns>The flags.</returns>
+    internal static int DirectoryOpenFlags()
+    {
+        if (OperatingSystem.IsLinux())
+        {
+            return RuntimeInformation.ProcessArchitecture is Architecture.Arm or Architecture.Arm64 or Architecture.Armv6
+                ? 0x4000 | 0x80000
+                : 0x10000 | 0x80000;
+        }
+
+        if (OperatingSystem.IsMacOS() || OperatingSystem.IsIOS() || OperatingSystem.IsTvOS() || OperatingSystem.IsMacCatalyst())
+        {
+            return 0x100000 | 0x1000000;
+        }
+
+        return OperatingSystem.IsFreeBSD() ? 0x20000 | 0x100000 : 0;
     }
 
     /// <summary>
@@ -96,45 +123,35 @@ internal static class DurableMoves
     }
 
     /// <summary>
-    /// The functions of the runtime's own native shim (<c>libSystem.Native</c>, shipped with .NET on every Unix), which
-    /// take the runtime's own flags whatever the C library's values are.
+    /// The functions of the C library (<c>libc</c>: the runtime finds <c>libc.so.6</c> on Linux and the system''s library
+    /// on macOS). Declared with <see cref="DllImportAttribute"/>: the source-generated <c>LibraryImport</c> needs unsafe
+    /// code, which this project does not allow, and these signatures are blittable but for the path''s bytes.
     /// </summary>
     private static class Native
     {
         /// <summary>
-        /// The shim's flag to open for reading only (<c>PAL_O_RDONLY</c>).
-        /// </summary>
-        public const int ReadOnly = 0x0000;
-
-        /// <summary>
-        /// The shim's flag to close the descriptor in a child process (<c>PAL_O_CLOEXEC</c>).
-        /// </summary>
-        public const int CloseOnExec = 0x0010;
-
-        /// <summary>
-        /// Opens a file or folder (<c>SystemNative_Open</c>).
+        /// Opens a file or folder (<c>open(2)</c>; no file is created, so the mode a created file takes is left out).
         /// </summary>
         /// <param name="path">The path in UTF-8, ending with a zero byte.</param>
-        /// <param name="flags">The shim's flags.</param>
-        /// <param name="mode">The mode of a created file (none here).</param>
-        /// <returns>The descriptor, or a negative value on failure.</returns>
-        [DllImport("libSystem.Native", EntryPoint = "SystemNative_Open", SetLastError = true)]
-        public static extern nint Open(byte[] path, int flags, int mode);
+        /// <param name="flags">The C library''s flags.</param>
+        /// <returns>The descriptor, or -1 on failure.</returns>
+        [DllImport("libc", EntryPoint = "open", SetLastError = true)]
+        public static extern int Open(byte[] path, int flags);
 
         /// <summary>
-        /// Writes what the system holds of a file or folder to the disk (<c>SystemNative_FSync</c>).
+        /// Writes what the system holds of a file or folder to the disk (<c>fsync(2)</c>).
         /// </summary>
         /// <param name="descriptor">The descriptor.</param>
         /// <returns>0 on success.</returns>
-        [DllImport("libSystem.Native", EntryPoint = "SystemNative_FSync", SetLastError = true)]
-        public static extern int FSync(nint descriptor);
+        [DllImport("libc", EntryPoint = "fsync", SetLastError = true)]
+        public static extern int FSync(int descriptor);
 
         /// <summary>
-        /// Closes a descriptor (<c>SystemNative_Close</c>).
+        /// Closes a descriptor (<c>close(2)</c>).
         /// </summary>
         /// <param name="descriptor">The descriptor.</param>
         /// <returns>0 on success.</returns>
-        [DllImport("libSystem.Native", EntryPoint = "SystemNative_Close", SetLastError = true)]
-        public static extern int Close(nint descriptor);
+        [DllImport("libc", EntryPoint = "close", SetLastError = true)]
+        public static extern int Close(int descriptor);
     }
 }

@@ -62,5 +62,7 @@ public sealed class PlatformKeyMissingException : InvalidOperationException
             + $"but what was encrypted with one exists: {string.Join("; ", traces)}. A new key would make all of it unreadable, so none is created. "
             + "The master database was probably restored from a copy older than the key, or the settings name another master database: "
             + "restore the row from a backup of the master database that holds it (with the same Data Protection keys), or point the settings at the right database. "
-            + "Only if that key is lost for good, move those files and archives aside; the next start then creates a new key (docs/DEPLOYMENT.md, \"The platform's key\").";
+            + "Only if that key is lost for good, run the operator command \"platform-key lost\" (it lists what would go) and then \"platform-key lost --yes\": "
+            + "it moves those files and archives aside, forgets the rows that name them (profile photos, images, attachments of requests), audits it and creates a new key "
+            + "(docs/DEPLOYMENT.md, \"The platform's key\"; review R5-Y01).";
 }

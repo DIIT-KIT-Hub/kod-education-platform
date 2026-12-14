@@ -246,6 +246,12 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     public void SetPhoto(Guid photoId) => PhotoId = photoId;
 
     /// <summary>
+    /// Removes the profile photo whose file can no longer be read (the platform's key declared lost, review R5-Y01): the
+    /// person is asked for a new one at their next request, like a new account.
+    /// </summary>
+    public void RemovePhoto() => PhotoId = null;
+
+    /// <summary>
     /// Counts an activation code check (reserved before the code is compared, review R1-V01: a right code takes it back
     /// with <see cref="ReleaseActivationFailure"/>). Each time the wrong codes reach the limit again the account pauses: the first
     /// pause, then twice as long each time, at most the longest one (without overflow for any setting, review R1-T05);

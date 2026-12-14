@@ -75,6 +75,7 @@ public static class DependencyInjection
             services.AddSingleton(provider => new OrganizationDatabases(connectionString, provider.GetRequiredService<OrganizationSecrets>(), provider.GetRequiredService<IOptions<OrganizationOptions>>(), administration));
             services.AddSingleton<OrganizationDatabaseAdmin>();
             services.AddSingleton<FileKeys>();
+            services.AddSingleton<PlatformKeyLoss>();
             services.AddSingleton<OrganizationSchema>();
             services.AddSingleton<OrganizationBackups>();
             services.AddSingleton<AuditArchives>();

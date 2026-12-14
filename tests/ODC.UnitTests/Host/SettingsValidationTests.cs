@@ -183,16 +183,20 @@ public sealed class SettingsValidationTests
         Assert.Equal(30 + 2 + (5 * 10), pools.ConnectionsOfOneServer(5, organizations, logsOnThisServer: true));
         Assert.Equal(30 + (5 * 10), pools.ConnectionsOfOneServer(5, organizations, logsOnThisServer: false));
 
-        // One operator command (review R5-V09): two of the master's, the log's pool, one per organization, two outside the pools.
-        Assert.Equal(2 + 2 + 5 + 2, pools.ConnectionsOfOperatorCommand(5, logsOnThisServer: true));
-        Assert.Equal(2 + 5 + 2, pools.ConnectionsOfOperatorCommand(5, logsOnThisServer: false));
+        // One operator command (reviews R5-V09, R5-Y05): two of the master's, the log's pool, one per organization, three
+        // outside the pools (its work, the trail's lock and the organization's lifecycle lock).
+        Assert.Equal(2 + 2 + 5 + 3, pools.ConnectionsOfOperatorCommand(5, logsOnThisServer: true));
+        Assert.Equal(2 + 5 + 3, pools.ConnectionsOfOperatorCommand(5, logsOnThisServer: false));
 
-        // A start: its lock, and per organization prepared at once the administration account and a role's sign-in check.
-        Assert.Equal(1 + (2 * 4), DatabaseOptions.ConnectionsOfStart(4));
+        // A start: its lock, and per organization prepared at once its lifecycle lock, the administration account and a
+        // role's sign-in check (review R5-Y05).
+        Assert.Equal(1 + (3 * 4), DatabaseOptions.ConnectionsOfStart(4));
 
-        // Every server with its work outside the pools (a creation: lock and work; a deletion: lock, the trail's lock and
-        // work), one operator command and one start.
-        Assert.Equal((2 * (82 + 5)) + 11 + 9, pools.ConnectionsOfAllServers(5, organizations, logsOnThisServer: true));
+        // Every server with its work outside the pools (four lifecycle locks — the background round, a deletion a request
+        // finishes, another request and its lock of the suspensions —, the trail's lock and two of work), one operator
+        // command and one start.
+        Assert.Equal(7, DatabaseOptions.WorkConnectionsPerServer);
+        Assert.Equal((2 * (82 + 7)) + 12 + 13, pools.ConnectionsOfAllServers(5, organizations, logsOnThisServer: true));
     }
 
     [Theory]

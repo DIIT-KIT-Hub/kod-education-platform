@@ -17,7 +17,11 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// a folder of its own. Restoring one organization touches no other. The key stays in the registry of the master
 /// database and goes into the manifest as the registry keeps it (encrypted with Data Protection), so a backup opens only
 /// with this installation's Data Protection keys (backed up with the master database) — also after the organization was
-/// deleted.
+/// deleted. A restore writes a durable marker (<see cref="RestoringSuffix"/>, beside the organization's files folder)
+/// before the restored database and files take the place of the old ones and removes it once both did (review
+/// R5-N08): a process ended in between (a signal, a crash) leaves the marker, and the start, the next restore and the
+/// resumption finish the replacement first (<see cref="SettleInterruptedRestoreAsync"/>), so the organization never serves
+/// a database of one moment with the files of another.
 /// </summary>
 /// <param name="databases">Where the databases are.</param>
 /// <param name="admin">Creates and drops databases.</param>
@@ -25,14 +29,16 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// <param name="options">The settings (tools and the backup folder).</param>
 /// <param name="storage">The storage settings.</param>
 /// <param name="environment">The host environment.</param>
+/// <param name="logger">The logger.</param>
 /// <param name="timeProvider">The clock.</param>
-public sealed class OrganizationBackups(
+public sealed partial class OrganizationBackups(
     OrganizationDatabases databases,
     OrganizationDatabaseAdmin admin,
     FileKeys keys,
     IOptions<OrganizationOptions> options,
     IOptions<StorageOptions> storage,
     IHostEnvironment environment,
+    ILogger<OrganizationBackups> logger,
     TimeProvider timeProvider)
 {
     /// <summary>
@@ -54,6 +60,12 @@ public sealed class OrganizationBackups(
     /// The suffix of a backup folder being written.
     /// </summary>
     public const string TemporarySuffix = ".tmp";
+
+    /// <summary>
+    /// The suffix of the marker of a restore whose replacement is under way (beside the organization's files folder:
+    /// <c>orgs/&lt;id&gt;.restoring</c>, review R5-N08).
+    /// </summary>
+    public const string RestoringSuffix = ".restoring";
 
     /// <summary>
     /// The suffix of the files folder a backup is restored into before it replaces the organization's one.
@@ -109,14 +121,45 @@ public sealed class OrganizationBackups(
     }
 
     /// <summary>
+    /// The marker of an organization's restore under way (<see cref="RestoringSuffix"/>).
+    /// </summary>
+    /// <param name="root">The absolute root of the private files.</param>
+    /// <param name="organization">The organization.</param>
+    /// <returns>The marker's path.</returns>
+    public static string RestoringMarkerOf(string root, Guid organization)
+        => StorageOptions.OrganizationFolder(root, organization) + RestoringSuffix;
+
+    /// <summary>
+    /// Removes what a restore left beside the files folder of an organization that is deleted: the marker, the staged
+    /// files and the replaced ones.
+    /// </summary>
+    /// <param name="root">The absolute root of the private files.</param>
+    /// <param name="organization">The organization.</param>
+    public static void ForgetRestoreOf(string root, Guid organization)
+    {
+        var files = StorageOptions.OrganizationFolder(root, organization);
+        foreach (var folder in new[] { files + RestoreSuffix, files + PreviousSuffix })
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+
+        RemoveMarker(files + RestoringSuffix);
+    }
+
+    /// <summary>
     /// Backs up an organization into a new folder. Everything is written into <c>&lt;folder&gt;.tmp</c> first and the
     /// folder gets its name only when the backup is complete, so a folder without the suffix is always a whole backup
-    /// (a <c>.tmp</c> one is an interrupted backup and may be deleted).
+    /// (a <c>.tmp</c> one is an interrupted backup and may be deleted). The folder gets its name only while the
+    /// organization's lifecycle lock is still held (review R5-W02).
     /// </summary>
     /// <param name="organization">The organization.</param>
+    /// <param name="held">The organization's lifecycle lock (null: a test without one).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The folder of the backup.</returns>
-    public async Task<string> BackupAsync(Organization organization, CancellationToken cancellationToken)
+    public async Task<string> BackupAsync(Organization organization, MasterLock? held, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
         var now = timeProvider.GetUtcNow();
@@ -202,6 +245,7 @@ public sealed class OrganizationBackups(
             // The folder's entries, then its new name, are on the disk before the backup is reported whole (review
             // R5-V06): a power failure leaves a complete backup or a .tmp folder, never a backup folder missing a file.
             DurableMoves.Sync(temporary);
+            await EnsureHeldAsync(held, cancellationToken);
             DurableMoves.MoveFolder(temporary, folder);
             return folder;
         }
@@ -217,16 +261,33 @@ public sealed class OrganizationBackups(
     /// organization changes until the whole backup was read and checked (every encrypted chunk of the dump, every entry of
     /// the files) and restored beside it: the dump goes into a database of its own (<c>&lt;database&gt;_rst</c>) that is
     /// migrated to the current schema, the files into a folder of their own; only then do both take the place of the old
-    /// ones. A failure before that leaves the organization as it was.
+    /// ones. A failure before that leaves the organization as it was. The replacement is marked on the disk first and the
+    /// mark removed after it (review R5-N08): a replacement the process did not finish is finished by the next start,
+    /// restore or resumption (<see cref="SettleInterruptedRestoreAsync"/>). The organization's lifecycle lock is confirmed
+    /// before each step that cannot be undone (review R5-W02).
     /// </summary>
     /// <param name="organization">The organization (suspended; its key must be the one the backup was made with).</param>
     /// <param name="folder">The backup folder.</param>
+    /// <param name="held">The organization's lifecycle lock (null: a test without one).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The backup's manifest.</returns>
-    public async Task<BackupManifest> RestoreAsync(Organization organization, string folder, CancellationToken cancellationToken)
+    public async Task<BackupManifest> RestoreAsync(Organization organization, string folder, MasterLock? held, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
         organization.EnsureRestorable();
+
+        // An earlier restore the process did not finish is finished first: its staged database and files would be
+        // replaced below, and its old data must not be dropped as if it were a leftover. One that left no database at all
+        // cannot be finished: this restore puts both in place, so its marker only goes.
+        if (await admin.DatabaseExistsAsync(organization, cancellationToken) || await admin.RestoreDatabaseExistsAsync(organization, cancellationToken))
+        {
+            await SettleInterruptedRestoreAsync(organization, held, cancellationToken);
+        }
+        else
+        {
+            RemoveMarker(RestoringMarkerOf(StorageOptions.RootOf(storage.Value, environment), organization.Id));
+        }
+
         var manifest = JsonSerializer.Deserialize<BackupManifest>(await File.ReadAllTextAsync(Path.Combine(folder, ManifestFile), cancellationToken), JsonOptions)
             ?? throw new InvalidOperationException("The backup has no manifest.");
         if (manifest.OrganizationId != organization.Id)
@@ -281,32 +342,77 @@ public sealed class OrganizationBackups(
             throw;
         }
 
-        await admin.ReplaceDatabaseAsync(organization, database, cancellationToken);
-        var previous = files + PreviousSuffix;
-        if (Directory.Exists(previous) && !Directory.Exists(files))
-        {
-            // A restore cut off between the two moves left the old files aside: they are the organization's until the
-            // restored ones take their place.
-            DurableMoves.MoveFolder(previous, files);
-        }
-        else if (Directory.Exists(previous))
-        {
-            Directory.Delete(previous, recursive: true);
-        }
-
-        if (Directory.Exists(files))
-        {
-            DurableMoves.MoveFolder(files, previous);
-        }
-
-        DurableMoves.MoveFolder(staged, files);
-        if (Directory.Exists(previous))
-        {
-            Directory.Delete(previous, recursive: true);
-        }
-
+        // From here on the replacement is finished whatever happens to this process: the marker says so to the next start,
+        // restore or resumption (review R5-N08). The staged folder's entries are on the disk before it.
+        DurableMoves.Sync(staged);
+        await EnsureHeldAsync(held, cancellationToken);
+        await WriteMarkerAsync(organization, folder, cancellationToken);
+        await ReplaceAsync(organization, held, cancellationToken);
         return manifest;
     }
+
+    /// <summary>
+    /// Finishes a restore an ended process left between its marker and the end of the replacement (review R5-N08): the
+    /// restored database takes the organization's name when it has not yet (<see cref="OrganizationDatabaseAdmin.ReplaceDatabaseAsync"/>
+    /// gives an old database left aside its name back first), the restored files take the place of the old ones, and the
+    /// marker goes. Both were whole before the marker was written, so the restore the operator asked for is completed, never
+    /// half kept. When neither the restored database nor the organization's own exists, nothing is guessed: the marker stays
+    /// and the organization stays unavailable with the reason (an exception the start logs). The caller holds the
+    /// organization's lifecycle lock.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="held">The organization's lifecycle lock (null: a test without one).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="true"/> when an interrupted restore was finished.</returns>
+    public async Task<bool> SettleInterruptedRestoreAsync(Organization organization, MasterLock? held, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        var marker = RestoringMarkerOf(StorageOptions.RootOf(storage.Value, environment), organization.Id);
+        if (!File.Exists(marker))
+        {
+            return false;
+        }
+
+        LogFinishingRestore(logger, organization.Code, marker);
+        await ReplaceAsync(organization, held, cancellationToken);
+        return true;
+    }
+
+    /// <summary>
+    /// Removes a marker, its folder's entry made durable (a crash right after must not bring it back).
+    /// </summary>
+    /// <param name="marker">The marker.</param>
+    private static void RemoveMarker(string marker)
+    {
+        if (!File.Exists(marker))
+        {
+            return;
+        }
+
+        File.Delete(marker);
+        if (Path.GetDirectoryName(marker) is { } parent)
+        {
+            DurableMoves.Sync(parent);
+        }
+    }
+
+    /// <summary>
+    /// Confirms that the caller still holds its lock before a step that cannot be undone (review R5-W02).
+    /// </summary>
+    /// <param name="held">The lock, or <see langword="null"/> when the caller holds none (a test).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private static Task EnsureHeldAsync(MasterLock? held, CancellationToken cancellationToken)
+        => held is null ? Task.CompletedTask : held.EnsureHeldAsync(cancellationToken);
+
+    /// <summary>
+    /// Logs that a restore an ended process left is finished (review R5-N08).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="code">The organization's code.</param>
+    /// <param name="marker">The marker found.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A restore of the organization {Code} was interrupted while its database and files replaced the old ones ({Marker}); the replacement is finished now")]
+    private static partial void LogFinishingRestore(ILogger logger, string code, string marker);
 
     /// <summary>
     /// Creates a folder only the server's account may enter (<c>0700</c> on Unix; on Windows the folder inherits the
@@ -410,4 +516,86 @@ public sealed class OrganizationBackups(
     /// <returns>The folder.</returns>
     private string FilesFolder(Organization organization)
         => StorageOptions.OrganizationFolder(StorageOptions.RootOf(storage.Value, environment), organization.Id);
+
+    /// <summary>
+    /// Writes the marker of a replacement under way durably (a temporary file flushed to the disk, then moved into place
+    /// with its folder synchronized): it names the backup, for the log of the start that finds it.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="backup">The backup folder being restored.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task WriteMarkerAsync(Organization organization, string backup, CancellationToken cancellationToken)
+    {
+        var marker = RestoringMarkerOf(StorageOptions.RootOf(storage.Value, environment), organization.Id);
+        var temporary = marker + TemporarySuffix;
+        await using (var written = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous))
+        {
+            await JsonSerializer.SerializeAsync(written, new { Organization = organization.Id, Backup = Path.GetFullPath(backup), Started = timeProvider.GetUtcNow() }, JsonOptions, cancellationToken);
+            written.Flush(flushToDisk: true);
+        }
+
+        DurableMoves.MoveFile(temporary, marker, overwrite: true);
+    }
+
+    /// <summary>
+    /// Puts the restored database and files in place of the old ones and removes the marker (a restore, or one an ended
+    /// process left: every step may run again). The marker goes only when both took their place.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="held">The organization's lifecycle lock (null: a test without one).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="InvalidOperationException">When neither the restored database nor the organization's own exists:
+    /// the marker stays and the organization unavailable.</exception>
+    private async Task ReplaceAsync(Organization organization, MasterLock? held, CancellationToken cancellationToken)
+    {
+        await EnsureHeldAsync(held, cancellationToken);
+        if (await admin.RestoreDatabaseExistsAsync(organization, cancellationToken))
+        {
+            await admin.ReplaceDatabaseAsync(organization, organization.DatabaseName + OrganizationDatabaseAdmin.RestoreSuffix, cancellationToken);
+        }
+        else if (await admin.DatabaseExistsAsync(organization, cancellationToken))
+        {
+            // The restored database took the name before the process ended; the old one may still be aside.
+            await admin.DropReplacedDatabaseAsync(organization, cancellationToken);
+        }
+        else
+        {
+            throw new InvalidOperationException($"A restore of the organization {organization.Code} was interrupted, and neither its restored database ({organization.DatabaseName}{OrganizationDatabaseAdmin.RestoreSuffix}) nor its own ({organization.DatabaseName}) exists: the organization stays unavailable. Restore it again from a backup (restore {organization.Code} FOLDER) or delete it.");
+        }
+
+        var files = FilesFolder(organization);
+        var staged = files + RestoreSuffix;
+        var previous = files + PreviousSuffix;
+        await EnsureHeldAsync(held, cancellationToken);
+        if (Directory.Exists(staged))
+        {
+            if (Directory.Exists(previous) && Directory.Exists(files))
+            {
+                // Left by a replacement before this one: the current files are the organization's.
+                Directory.Delete(previous, recursive: true);
+            }
+
+            if (Directory.Exists(files))
+            {
+                DurableMoves.MoveFolder(files, previous);
+            }
+
+            DurableMoves.MoveFolder(staged, files);
+        }
+        else if (Directory.Exists(previous) && !Directory.Exists(files))
+        {
+            // Nothing staged (a replacement of an earlier version cut off between its two moves): the old files are the
+            // organization's until restored ones take their place.
+            DurableMoves.MoveFolder(previous, files);
+        }
+
+        if (Directory.Exists(previous))
+        {
+            Directory.Delete(previous, recursive: true);
+        }
+
+        RemoveMarker(RestoringMarkerOf(StorageOptions.RootOf(storage.Value, environment), organization.Id));
+    }
 }

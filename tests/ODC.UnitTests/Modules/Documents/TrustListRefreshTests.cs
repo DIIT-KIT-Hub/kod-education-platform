@@ -253,8 +253,12 @@ public sealed class TrustListRefreshTests : IClassFixture<PostgresDatabase>, IDi
             other.Set<TrustApproval>().Add(new TrustApproval(TrustApprovalKind.Certificate, TrustList.Fingerprint(root), root.Subject, new string('a', 64), DateTimeOffset.UtcNow));
             await other.SaveChangesAsync(token);
 
-            // This approval meets the other one's row on the unique index (it waits for it while it is not committed).
+            // This approval meets the other one's row on the unique index and waits for it while it is not committed. The
+            // other one commits only once the server shows the approval's INSERT waiting for that lock, so the race is
+            // the one the test means every time, not whichever came first (review R5-Y08).
             var approving = decisions.RecordAsync(list, novelty, "Список довіри, схвалений одночасно з іншим", token);
+            await Eventually.UntilAsync(() => InsertWaitsForLockAsync(approving), TimeSpan.FromSeconds(30), "The approval's INSERT waits for the other operator's uncommitted certificate");
+            Assert.False(approving.IsCompleted);
             await transaction.CommitAsync(token);
             await approving;
         }
@@ -439,6 +443,25 @@ public sealed class TrustListRefreshTests : IClassFixture<PostgresDatabase>, IDi
         await using var master = new MasterDbContext(_database.MasterOptions);
         var rows = await master.Set<TrustApproval>().Select(static a => new { a.Kind, a.Value }).ToListAsync(TestContext.Current.CancellationToken);
         return [.. rows.Select(static r => (r.Kind, r.Value))];
+    }
+
+    /// <summary>
+    /// Whether a session of the master database waits for a lock in an <c>INSERT</c> into the approvals (the unique
+    /// index waiting for another transaction's row). A failed approval stops the wait at once with its own failure.
+    /// </summary>
+    /// <param name="approving">The approval under way.</param>
+    /// <returns>Whether it waits.</returns>
+    private async Task<bool> InsertWaitsForLockAsync(Task approving)
+    {
+        if (approving.IsFaulted)
+        {
+            await approving;
+        }
+
+        await using var master = new MasterDbContext(_database.MasterOptions);
+        return await master.Database
+            .SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND wait_event_type = 'Lock' AND query LIKE 'INSERT INTO trust_list_approvals%'")
+            .SingleAsync(TestContext.Current.CancellationToken) > 0;
     }
 
     /// <summary>

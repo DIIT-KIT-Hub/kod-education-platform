@@ -32,4 +32,11 @@ public sealed record ListAuditEntriesQuery : PageRequest, IQuery<Result<PagedRes
     /// organization's trail with the platform's entries about it, nothing for every trail.
     /// </summary>
     public string? Trail { get; init; }
+
+    /// <summary>
+    /// Gets the total the client already holds for the same filters (counted with an earlier page): a page after the
+    /// first then counts no trail that goes on past it, and its total is this one, never below the entries the page's
+    /// reads show to exist (exact again when every trail ended within them). The first page always counts.
+    /// </summary>
+    public int? KnownTotal { get; init => field = value is null ? null : Math.Max(0, value.Value); }
 }

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -79,6 +80,10 @@ public sealed class OperatorCommandTests
     [InlineData("email", "discard", "--all", "--yes")]
     [InlineData("email", "discard", "0193a1b2-0000-7000-8000-000000000001", "--force")]
     [InlineData("email", "replay", "--all")]
+    [InlineData("platform-key")]
+    [InlineData("platform-key", "found")]
+    [InlineData("platform-key", "lost", "--force")]
+    [InlineData("platform-key", "lost", "--yes", "--yes")]
     public async Task Wrong_arguments_print_the_usage_and_exit_with_two(params string[] command)
     {
         await using var services = new ServiceCollection().BuildServiceProvider();
@@ -196,6 +201,53 @@ public sealed class OperatorCommandTests
         Assert.StartsWith("No downloaded trust list waits", output.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_cancelled_command_says_that_what_was_finished_stays()
+    {
+        // Review R5-W03: "what the command began was undone" was not true of a command over several organizations.
+        await using var services = new ServiceCollection().AddSingleton<ITrustListApproval>(new HeldList()).BuildServiceProvider();
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        Assert.Equal(1, await OperatorCommands.RunAsync(services, ["trust-list"], output, error, cancelled.Token));
+        Assert.Equal(OperatorCommands.CancelledMessage, error.ToString().Trim());
+        Assert.StartsWith("Stopped. What was finished before stays", error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("undone", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(PosixSignal.SIGTERM)]
+    [InlineData(PosixSignal.SIGHUP)]
+    [InlineData(PosixSignal.SIGQUIT)]
+    public void The_first_stopping_signal_cancels_the_command_and_a_second_ends_the_process(PosixSignal signal)
+    {
+        // Review R5-N08: systemctl stop, a closed terminal or a quit key ended a restore between its two swaps.
+        using var stop = new CancellationTokenSource();
+        using var error = new StringWriter();
+        var first = new PosixSignalContext(signal);
+        var second = new PosixSignalContext(signal);
+
+        OperatorCommands.Stop(stop, first, error);
+        OperatorCommands.Stop(stop, second, error);
+
+        Assert.True(stop.IsCancellationRequested);
+        Assert.True(first.Cancel);
+        Assert.False(second.Cancel);
+        Assert.Contains($"Stopping on {signal}", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_stopping_signals_are_registered_for_the_command_and_given_back()
+    {
+        using var stop = new CancellationTokenSource();
+        using var registrations = OperatorCommands.CancelOnSignals(stop, TextWriter.Null);
+
+        Assert.False(stop.IsCancellationRequested);
+        Assert.Equal(["--yes"], OperatorCommands.Parse(["platform-key", "lost", "--yes"]).Command![2..]);
+    }
+
     /// <summary>
     /// A held trust list with one new authority, approved by its tag.
     /// </summary>
@@ -212,7 +264,12 @@ public sealed class OperatorCommandTests
         public List<string> Asked { get; } = [];
 
         /// <inheritdoc />
-        public Task<PendingTrustList?> GetPendingAsync(CancellationToken cancellationToken) => Task.FromResult(Pending);
+        public Task<PendingTrustList?> GetPendingAsync(CancellationToken cancellationToken)
+        {
+            // Like the real store, a cancelled command reads nothing.
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(Pending);
+        }
 
         /// <inheritdoc />
         public Task<PendingTrustList?> ApproveAsync(string tag, CancellationToken cancellationToken)

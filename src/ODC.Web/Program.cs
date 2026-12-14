@@ -69,6 +69,11 @@ try
                 stop.Cancel();
             }
         };
+
+        // A command stopped by its service manager, a closed terminal or a quit key ends the same way (review R5-N08):
+        // the first SIGTERM, SIGHUP or SIGQUIT cancels it like the first Ctrl+C, so a restore puts the old database back
+        // instead of dying between the swap of the database and that of the files; a second signal ends the process.
+        using var terminated = OperatorCommands.CancelOnSignals(stop, Console.Error);
         return await OperatorCommands.RunAsync(app.Services, command, Console.Out, Console.Error, stop.Token);
     }
 

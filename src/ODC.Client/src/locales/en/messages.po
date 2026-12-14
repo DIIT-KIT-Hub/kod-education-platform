@@ -6425,6 +6425,11 @@ msgstr "Platform file key created"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
+msgid "Ключ файлів платформи визнано втраченим"
+msgstr "Platform file key declared lost"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
 msgid "Створено користувача"
 msgstr "User created"
 

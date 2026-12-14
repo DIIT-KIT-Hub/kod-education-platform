@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makePage, makeUser } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
-import { mockApi, problem, type RecordedRequest } from "@/test/server";
+import { json, mockApi, problem, type RecordedRequest } from "@/test/server";
 import {
     answerConfirm,
     choose,
@@ -75,6 +75,42 @@ describe("AuditPage", () => {
 
         expect(await screen.findByText("Подій не знайдено")).toBeInTheDocument();
         expect(lastQuery(calls).Action).toBeUndefined();
+    });
+
+    it("sends the total of the first page with the next pages of the same filters, so the server counts once", async () => {
+        // Review R5-12: the total belongs to the filters, not to the page; another filter is counted anew.
+        const calls = mockApi("get", "/api/v1/audit-entries", ({ query }) =>
+            json(
+                makePage([makeAuditEntry({ id: `e-${query.get("Page") ?? "1"}` })], {
+                    page: Number(query.get("Page") ?? "1"),
+                    pageSize: 50,
+                    totalCount: query.get("Action") ? 75 : 120,
+                }),
+            ),
+        );
+        const page = renderPage(<AuditPage />, { path: "/admin/audit" });
+        await screen.findByText("Вхід у систему");
+        expect(lastQuery(calls).KnownTotal).toBeUndefined();
+
+        await page.user.click(screen.getByRole("link", { name: "Наступна сторінка" }));
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Page: "2", KnownTotal: "120" }));
+
+        await choose(page.user, screen.getByRole("combobox", { name: "Категорія" }), "Документи");
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Page: "1", Action: "documents." }));
+        expect(lastQuery(calls).KnownTotal).toBeUndefined();
+        await screen.findByText("1–50 з 75");
+
+        await page.user.click(screen.getByRole("link", { name: "Наступна сторінка" }));
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ Page: "2", Action: "documents.", KnownTotal: "75" }));
+    });
+
+    it("lets the server count a later page opened without a total of its filters", async () => {
+        const calls = mockApi("get", "/api/v1/audit-entries", makePage([makeAuditEntry()], { page: 3, pageSize: 50, totalCount: 120 }));
+        renderPage(<AuditPage />, { path: "/admin/audit", state: { view: "page=3" } });
+
+        await screen.findByText("Вхід у систему");
+        expect(lastQuery(calls)).toMatchObject({ Page: "3" });
+        expect(lastQuery(calls).KnownTotal).toBeUndefined();
     });
 
     it("lets only a platform administrator choose the trail", async () => {

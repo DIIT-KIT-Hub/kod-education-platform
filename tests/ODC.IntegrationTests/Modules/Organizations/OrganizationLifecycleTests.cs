@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using ODC.Modules.Organizations.Organizations.Queries.GetOrganization;
 using ODC.Modules.Organizations.Organizations.Queries.ListOrganizations;
@@ -10,6 +12,7 @@ using ODC.Modules.People.Audit.Queries.ListAuditEntries;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
@@ -599,7 +602,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         registry.Invalidate();
         var organization = (await registry.FindAsync(id, TestContext.Current.CancellationToken))!;
         var backups = app.Services.GetRequiredService<OrganizationBackups>();
-        var folder = await backups.BackupAsync(organization, TestContext.Current.CancellationToken);
+        var folder = await backups.BackupAsync(organization, null, TestContext.Current.CancellationToken);
         Assert.True(File.Exists(Path.Combine(folder, OrganizationBackups.DumpFile)));
         Assert.Equal("ODC2"u8.ToArray(), (await File.ReadAllBytesAsync(Path.Combine(folder, OrganizationBackups.DumpFile), TestContext.Current.CancellationToken))[..4]);
 
@@ -613,7 +616,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         Assert.Equal(organization.FileKey, written.FileKey);
 
         // Only a suspended organization is restored.
-        await Assert.ThrowsAsync<DomainException>(() => backups.RestoreAsync(organization, folder, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<DomainException>(() => backups.RestoreAsync(organization, folder, null, TestContext.Current.CancellationToken));
         await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/suspend", null));
         registry.Invalidate();
         organization = (await registry.FindAsync(id, TestContext.Current.CancellationToken))!;
@@ -626,14 +629,14 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
             dump.SetLength(dump.Length - 10);
         }
 
-        await Assert.ThrowsAnyAsync<Exception>(() => backups.RestoreAsync(organization, damaged, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAnyAsync<Exception>(() => backups.RestoreAsync(organization, damaged, null, TestContext.Current.CancellationToken));
 
         // A backup of another organization is refused before anything changes.
-        var foreign = await backups.BackupAsync((await registry.FindByCodeAsync("FUND", TestContext.Current.CancellationToken))!, TestContext.Current.CancellationToken);
-        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => backups.RestoreAsync(organization, foreign, TestContext.Current.CancellationToken));
+        var foreign = await backups.BackupAsync((await registry.FindByCodeAsync("FUND", TestContext.Current.CancellationToken))!, null, TestContext.Current.CancellationToken);
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => backups.RestoreAsync(organization, foreign, null, TestContext.Current.CancellationToken));
         Assert.Equal($"The backup is of the organization FUND, not of {code}.", refused.Message);
 
-        var manifest = await backups.RestoreAsync(organization, folder, TestContext.Current.CancellationToken);
+        var manifest = await backups.RestoreAsync(organization, folder, null, TestContext.Current.CancellationToken);
         Assert.Equal(id, manifest.OrganizationId);
         await using (var connection = new NpgsqlConnection(app.AdministrationConnectionString))
         {
@@ -661,7 +664,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         var registry = app.Services.GetRequiredService<OrganizationRegistry>();
         registry.Invalidate();
         var backups = app.Services.GetRequiredService<OrganizationBackups>();
-        var folder = await backups.BackupAsync((await registry.FindAsync(id, TestContext.Current.CancellationToken))!, TestContext.Current.CancellationToken);
+        var folder = await backups.BackupAsync((await registry.FindAsync(id, TestContext.Current.CancellationToken))!, null, TestContext.Current.CancellationToken);
         await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/suspend", null));
         registry.Invalidate();
         var organization = (await registry.FindAsync(id, TestContext.Current.CancellationToken))!;
@@ -682,9 +685,75 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         }
 
         // The backup is restored where there is no database to put aside, and the resumed organization serves at once.
-        await backups.RestoreAsync(organization, folder, TestContext.Current.CancellationToken);
+        await backups.RestoreAsync(organization, folder, null, TestContext.Current.CancellationToken);
         await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/resume", null));
         Assert.Contains(kept, (await admin.GetAsync<JsonElement>($"/o/{code}/api/v1/organization-units")).GetRawText(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_start_that_meets_a_held_lifecycle_lock_puts_the_organization_off_and_serves_it_once_the_lock_is_free()
+    {
+        // Review R4-Y04 = R5-Y03: a backup or a restore under way held a start for as long as it ran; now the start waits
+        // Organizations:StartLockWaitSeconds (two seconds here), leaves the organization unavailable and goes on, and the
+        // background work prepares it once the lock is free.
+        app.RequireServer();
+        using var admin = await app.Accounts.AdminAsync();
+        var (id, code) = await CreateOrganizationAsync(admin);
+        var schema = app.Services.GetRequiredService<OrganizationSchema>();
+        var connectionString = app.Services.GetRequiredService<MasterDatabase>().ApplicationConnectionString;
+
+        await using (var held = await MasterLocks.TakeAsync(connectionString, MasterLocks.LifecycleOf(id), wait: true, TestContext.Current.CancellationToken))
+        {
+            Assert.NotNull(held);
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                await scope.ServiceProvider.GetRequiredService<DatabaseInitializer>().InitializeAsync(TestContext.Current.CancellationToken);
+            }
+
+            Assert.Contains(id, schema.DeferredOrganizations);
+            using var unavailable = await admin.GetAsync($"/o/{code}/api/v1/organization-units");
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
+            Assert.Equal("organization_unavailable", await ApiClient.ProblemCodeAsync(unavailable));
+
+            // Still held: the background work's round leaves it waiting.
+            await app.Services.GetRequiredService<OrganizationCreationService>().PrepareDeferredAsync(TestContext.Current.CancellationToken);
+            Assert.Contains(id, schema.DeferredOrganizations);
+        }
+
+        await app.Services.GetRequiredService<OrganizationCreationService>().PrepareDeferredAsync(TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(id, schema.DeferredOrganizations);
+        Assert.Contains(code, (await admin.GetAsync<JsonElement>($"/o/{code}/api/v1/organization-units")).GetRawText(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_restore_cut_off_between_its_database_and_its_files_is_finished_before_the_organization_resumes()
+    {
+        // Review R5-N08: a signal or a crash between the swap of the database and that of the files left an organization
+        // serving a restored database with its old files. The marker written before the swap makes the resumption (and the
+        // start, and the next restore) finish the move first.
+        app.RequireServer();
+        using var admin = await app.Accounts.AdminAsync();
+        var (id, _) = await CreateOrganizationAsync(admin);
+        await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/suspend", null));
+
+        // What a restore cut off right after the database's swap leaves: the marker and the restored files staged beside the
+        // organization's own.
+        var root = StorageOptions.RootOf(app.Services.GetRequiredService<IOptions<StorageOptions>>().Value, app.Services.GetRequiredService<IHostEnvironment>());
+        var files = StorageOptions.OrganizationFolder(root, id);
+        Directory.CreateDirectory(files);
+        await File.WriteAllTextAsync(Path.Combine(files, "old.txt"), "old", TestContext.Current.CancellationToken);
+        var staged = Directory.CreateDirectory(files + ".restore").FullName;
+        await File.WriteAllTextAsync(Path.Combine(staged, "restored.txt"), "restored", TestContext.Current.CancellationToken);
+        var marker = OrganizationBackups.RestoringMarkerOf(root, id);
+        await File.WriteAllTextAsync(marker, "{}", TestContext.Current.CancellationToken);
+
+        await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/resume", null));
+
+        Assert.False(File.Exists(marker));
+        Assert.False(Directory.Exists(staged));
+        Assert.False(Directory.Exists(files + ".previous"));
+        Assert.True(File.Exists(Path.Combine(files, "restored.txt")));
+        Assert.False(File.Exists(Path.Combine(files, "old.txt")));
     }
 
     /// <summary>

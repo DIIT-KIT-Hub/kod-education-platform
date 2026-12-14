@@ -1415,6 +1415,12 @@ export interface paths {
                      *     organization's trail with the platform's entries about it, nothing for every trail.
                      */
                     Trail?: string;
+                    /**
+                     * @description Gets the total the client already holds for the same filters (counted with an earlier page): a page after the
+                     *     first then counts no trail that goes on past it, and its total is this one, never below the entries the page's
+                     *     reads show to exist (exact again when every trail ended within them). The first page always counts.
+                     */
+                    KnownTotal?: number;
                     /** @description Gets the 1-based page number. */
                     Page?: number;
                     /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */

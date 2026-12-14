@@ -50,6 +50,47 @@ public sealed class DurableMovesTests : IDisposable
     }
 
     [Fact]
+    public void On_unix_a_file_is_not_synchronized_as_a_folder()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows journals the folders' entries: there is nothing to synchronize.");
+
+        // Review R5-Y07 = R7-Y06: the C library's own open() with O_DIRECTORY refuses a path that is no folder (ENOTDIR),
+        // so a file of the folder's name is never flushed in its place.
+        var file = Path.Combine(_folder.Path, "not-a-folder");
+        File.WriteAllText(file, "x");
+        var refused = Assert.Throws<IOException>(() => DurableMoves.Sync(file));
+        Assert.Contains("cannot be opened", refused.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_flags_that_open_a_folder_are_those_of_this_system_and_processor()
+    {
+        // Review R5-Y07 = R7-Y06: O_RDONLY | O_DIRECTORY | O_CLOEXEC with the C library's values, which differ between
+        // systems and, on Linux, between x86 and ARM.
+        var flags = DurableMoves.DirectoryOpenFlags();
+        if (OperatingSystem.IsLinux())
+        {
+            var arm = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture is System.Runtime.InteropServices.Architecture.Arm or System.Runtime.InteropServices.Architecture.Arm64 or System.Runtime.InteropServices.Architecture.Armv6;
+            Assert.Equal(arm ? 0x84000 : 0x90000, flags);
+        }
+        else if (OperatingSystem.IsMacOS())
+        {
+            Assert.Equal(0x1100000, flags);
+        }
+        else if (OperatingSystem.IsFreeBSD())
+        {
+            Assert.Equal(0x120000, flags);
+        }
+        else
+        {
+            Assert.Equal(0, flags);
+        }
+
+        // Read-only on every system: the access mode bits (O_ACCMODE) are zero.
+        Assert.Equal(0, flags & 3);
+    }
+
+    [Fact]
     public void On_windows_synchronizing_a_folder_is_nothing()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Unix synchronizes the folder.");
