@@ -356,16 +356,28 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
     }
 
     [Fact]
-    public async Task An_address_the_owner_never_confirmed_is_not_told_of_its_change()
+    public async Task An_address_the_owner_never_confirmed_is_told_of_its_change_without_names()
     {
-        // A mistyped address of an account never activated belongs to someone else: it learns nothing.
+        // A mistyped address of an account never activated may belong to someone else: it learns neither the person nor the
+        // new address. Review R1-Y02: it learned nothing at all, so an owner whose unproven address an administrator
+        // replaced never heard of it.
         var person = _world.AddPerson("typo@example.com", (_world.AHr, _world.Employee, true));
         using var outbox = new RealEmailOutbox(_world.Master);
 
         var result = await As(_world.Admin, outbox).SendAsync(new UpdateUserCommand(person.Id, new UserFormDto("fixed@example.com", person.LastName, person.FirstName, person.MiddleName, person.PhoneNumber, [new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true)], [], [], person.TaxNumber)));
 
         Assert.True(result.IsSuccess);
-        Assert.Empty(outbox.Stored());
+        Assert.Contains(outbox.Saves, static save => save.Changed.Contains(nameof(User.Email)) && save.Notices == 1);
+        var notice = Assert.Single(outbox.Stored());
+        Assert.Equal(("typo@example.com", string.Empty), (notice.To, notice.ToName));
+        foreach (var body in new[] { notice.Text, notice.Html, notice.Subject })
+        {
+            Assert.DoesNotContain("fixed@example.com", body, StringComparison.Ordinal);
+            Assert.DoesNotContain(person.LastName, body, StringComparison.Ordinal);
+            Assert.DoesNotContain(person.FirstName, body, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("Адміністратор", notice.Text, StringComparison.Ordinal);
     }
 
     [Fact]

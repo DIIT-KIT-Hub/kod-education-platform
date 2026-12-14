@@ -1,5 +1,7 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
@@ -38,6 +40,7 @@ internal sealed class SendEmailConfirmationEndpoint : IEndpoint
     /// <summary>
     /// E-mails a code that confirms the account's address.
     /// </summary>
+    /// <param name="body">The token of the code the browser holds, if any (the body may be empty).</param>
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>
@@ -45,10 +48,11 @@ internal sealed class SendEmailConfirmationEndpoint : IEndpoint
     /// e-mail.
     /// </returns>
     private static async Task<Results<Ok<EmailConfirmationDto>, ProblemHttpResult>> HandleAsync(
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SendEmailConfirmationRequestDto? body,
         IRequestHandler<SendEmailConfirmationCommand, Result<EmailConfirmationDto>> handler,
         CancellationToken cancellationToken)
     {
-        var result = await handler.HandleAsync(new SendEmailConfirmationCommand(), cancellationToken);
+        var result = await handler.HandleAsync(new SendEmailConfirmationCommand(body?.PreviousToken), cancellationToken);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error.ToProblem();
     }
 }

@@ -24,6 +24,18 @@ public interface IIdentityService
     Task<Result> UpdateAsync(User user);
 
     /// <summary>
+    /// Makes a change of an existing account and saves it like <see cref="UpdateAsync(User)"/>; when the save loses a race
+    /// to another change of the account (a parallel attempt of a second factor, an administrator), reads the account again
+    /// and makes the change again on it (review R1-Y04), so the change decides on the account as the database holds it and
+    /// never writes back what another request changed.
+    /// </summary>
+    /// <param name="user">The user (tracked by the request).</param>
+    /// <param name="change">Makes the change on the account as it is now (without saving it); a failure refuses the change
+    /// and is returned. It may run more than once: it must decide everything again from the account.</param>
+    /// <returns>The result.</returns>
+    Task<Result> UpdateAsync(User user, Func<Task<Result>> change);
+
+    /// <summary>
     /// Removes the password and ends every sign-in: the account waits for activation again (the owner proves the e-mail
     /// and chooses a new password; an enrolled authenticator stays and is asked for). The administrator vouches for the
     /// owner, so the locks a guesser of the old password left behind are lifted as <see cref="UnlockAsync"/> lifts them

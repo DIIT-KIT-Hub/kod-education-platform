@@ -89,12 +89,7 @@ internal sealed class SignInFlow(
     /// <param name="user">The account (with the values the lockout read from the database).</param>
     /// <param name="context">What was being checked, or <see langword="null"/>.</param>
     /// <returns>The details.</returns>
-    public static string LockDetails(User user, string? context = null)
-    {
-        ArgumentNullException.ThrowIfNull(user);
-        var details = $"Неправильних спроб поспіль: {user.AccessFailedCount}, до {user.LockoutEnd:O}";
-        return context is null ? details : $"{context}. {details}";
-    }
+    public static string LockDetails(User user, string? context = null) => AccountLockout.LockDetails(user, context);
 
     /// <summary>
     /// The error of a missing password step.
@@ -166,6 +161,10 @@ internal sealed class SignInFlow(
     /// parallel requests — of one pending sign-in or of many, a new one for every right password — check at most
     /// <see cref="LockoutOptions.MaxFailedAccessAttempts"/> codes together, and a right password resets nothing. A wrong
     /// code that locks the account tells the owner by e-mail (<see cref="AccountLockout.NotifyAsync"/>, review R1-V03).
+    /// When the reservation finds the account changed since the request read it (an administrator blocked it, reset its
+    /// password or ended its sessions meanwhile: <see cref="LockoutReservation.Current"/>), the account is read again
+    /// before the code is checked (review R1-Y01), so the code and the sign-in are decided on the account as it is, and
+    /// no save of the request writes the state it read over the change.
     /// </summary>
     /// <param name="user">The pending user.</param>
     /// <param name="verify">Checks the code (without counting anything).</param>
@@ -179,6 +178,11 @@ internal sealed class SignInFlow(
         if (!reservation.Allowed)
         {
             return SecondFactorOutcome.LockedOut;
+        }
+
+        if (!reservation.Current)
+        {
+            await saves.RefreshAsync(user, cancellationToken);
         }
 
         if (await verify())
@@ -203,7 +207,8 @@ internal sealed class SignInFlow(
     /// redeemed, <see cref="EndPendingAsync"/>), then the session is issued with the multi-factor method and the sign-in
     /// recorded. A request that lost the race to another one (its hold's lease ran out while the other completed the same
     /// sign-in) or whose token expired since the hold issues no session and is told there is no pending sign-in (401
-    /// <c>no_pending_sign_in</c>; review R1-Q05: it answered 500).
+    /// <c>no_pending_sign_in</c>; review R1-Q05: it answered 500). An account that may no longer sign in — blocked while
+    /// its code was checked, which read the account again (review R1-Y01) — issues no session either.
     /// </summary>
     /// <param name="user">The pending user.</param>
     /// <param name="rememberMe">Whether the session outlives the browser.</param>
@@ -213,7 +218,7 @@ internal sealed class SignInFlow(
     public async Task<Result> CompleteAsync(User user, bool rememberMe, string method, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(user);
-        if (!await EndPendingAsync())
+        if (!await signInManager.CanSignInAsync(user) || !await EndPendingAsync())
         {
             return NoPendingSignIn();
         }

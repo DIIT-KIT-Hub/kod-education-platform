@@ -695,8 +695,15 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   (`AccountEmails.SecondFactorLockout`: the failures in a row and the end of the lock) through `IEmailOutbox.Enqueue`
   in the save that claims the notice (`users.lockout_notice_sent_at`, claimed by one conditional `UPDATE`, so parallel
   requests send one) — at most once per `NoticeInterval` (an hour); the audit entry of a lock names the failures in
-  a row and its end (`SignInFlow.LockDetails`), and the user card shows the count (`UserDetailsDto.SecondFactorFailures`;
-  review R1-V03: a guesser who knew the password got a try every quarter of an hour for ever, unnoticed). The sign-in
+  a row and its end (`AccountLockout.LockDetails`) — a lock by wrong current passwords or step-up codes too (review
+  R1-W04-5) —, and the user card shows the count (`UserDetailsDto.SecondFactorFailures`;
+  review R1-V03: a guesser who knew the password got a try every quarter of an hour for ever, unnoticed). Those
+  `UPDATE`s (a reservation, its release, the claim of the notice) give the account a new concurrency stamp only while
+  it still has the stamp the request read, and the request adopts it only then (review R1-Y01, R1-W04-4): an account
+  changed elsewhere meanwhile (blocked, its stamp changed by an administrator) gets a stamp no request holds, so the
+  request's stale account loses its save instead of writing the old state back; `LockoutReservation.Current` says so,
+  and the code is then checked on the account read again (`AccountSaves.RefreshAsync`), while a completion asks
+  `CanSignInAsync` again right before it issues the session (`SignInFlow.CompleteAsync`, enrolment). The sign-in
   handlers check the codes themselves (`SignInFlow.CheckAsync` / `CompleteAsync`), never Identity's
   `TwoFactor*SignInAsync`, whose in-memory count lost parallel failures on the concurrency stamp. `AccountLockout`
   reads the application's `TimeProvider`, like Identity's `UserManager` in .NET 11. An unknown or passwordless account computes a dummy hash and answers the same
@@ -714,8 +721,12 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   change tracker, the audit entry's save failed and the owner with a right code got 409), the enrolled key and its
   enabling and recovery codes, `IdentityService` (ending the sessions and unlocking throw when the save still fails:
   no caller reports them done when they are not; removing or changing the password, resetting the authenticator,
-  recovery codes). Unsaved changes of the account made before the call are lost with a reload: make the whole change
-  inside it.
+  recovery codes) and the profile (`IIdentityService.UpdateAsync(user, change)`, review R1-Y04: the step-up code is
+  checked first, then the whole change — what changes, whether it needs the step-up, the notices, the audit entry —
+  is decided inside it on the account as it is, so a profile change never writes back what a parallel attempt or an
+  administrator changed meanwhile). Unsaved changes of the account made before the call are lost with a reload: make
+  the whole change inside it. A save that fails gives its audit entries back to the waiting ones
+  (`PendingAuditInterceptor`), so a change made again writes its entry once.
 - **The pending sign-in is single-use** (review I1, `TwoFactorRedemptions`, table `two_factor_redemptions`): a request
   checking a second factor holds the `2fa+jwt` token's `jti` for 30 s (one atomic upsert; a parallel one answers 409
   `sign_in_busy`), a wrong code gives the hold back, and the sign-in it completes redeems the token as
@@ -728,10 +739,12 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - Enrolling an authenticator: the key is a draft in the pending 2FA cookie (`AppClaimTypes.AuthenticatorDraft`,
   encrypted) and is saved to the account only with the first right code, so a stolen password cannot replace the key.
 - Changing one's own e-mail (the sign-in name) needs the current authenticator code (`AuthenticatorCode`, error
-  `step_up_required`) and tells the previous address — only one the owner proved (`EmailConfirmed` before the change),
-  like an administrator's change — (`AccountEmails.EmailChanged`), queued with `IEmailOutbox.Enqueue`
+  `step_up_required`) and tells the previous address, like an administrator's change (`AccountEmails.EmailChanged`):
+  one the owner proved (`EmailConfirmed` before the change) with the name and the new address, an unproven one
+  anonymously — no name, no new address, only that an account's address there was replaced (review R1-Y02: a mistyped
+  address being corrected reveals nothing, and a real one is not left untold) —, queued with `IEmailOutbox.Enqueue`
   so the save that changes the address writes the notice (review R4-Q03; a refused change discards it:
-  `IEmailOutbox.Discard`). An administrator's change of a confirmed address tells the previous address the same way
+  `IEmailOutbox.Discard`). An administrator's change tells the previous address the same way
   (`UserDirectory.QueueEmailChangedNotice`), and so does the notice of a password reset (`QueuePasswordResetNotice`,
   written with the removed password) — a blocked account's too (review R1-W03: blocking, changing the address,
   unblocking and resetting the password left the owner unaware). Either change of the address closes the activation
@@ -740,14 +753,20 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   change of nothing but the case keeps it) clears `EmailConfirmed`, which only the activation and the profile's
   confirmation set. Until then the account's e-mails to it name nobody (`AccountEmails`: no name in the greeting or the
   recipient's header — an invitation to a new account too), request e-mails skip it (`TicketMail`) and a later change
-  tells it nothing. Sign-in does not depend on it (`RequireConfirmedAccount = false`). The profile offers the proof
+  tells it only anonymously (above). Sign-in does not depend on it (`RequireConfirmedAccount = false`). The profile offers the proof
   (`ProfileDto.EmailConfirmed`; the user card shows `UserDetailsDto.EmailConfirmed`): `POST /api/v1/profile/email/code`
   e-mails a six-digit code that names nobody (rate limit `email-confirmations`, `RateLimits:EmailConfirmations`, 5 an
   hour per person; 409 `email_already_confirmed`, 503 `email_unavailable`) and answers an opaque Data Protection token
   (`EmailConfirmations`, purpose `ODC.Identity.EmailConfirmation.v1`: the account, the address, the code, the moment;
-  ten minutes, nothing stored); `POST /api/v1/profile/email/confirmation` takes the token and the typed code, reserves
-  the check with `AccountLockout` before comparing it (like an authenticator code: 429 `too_many_attempts` while locked,
-  400 `email_code_invalid`), and marks the address confirmed by one statement that holds only while the account still
+  ten minutes, nothing stored; asking again sends the token held, and the new token carries the previous code and its
+  moment too, so the code of the previous e-mail still confirms while it is in force — a late e-mail is no dead end,
+  review R1-Y03); `POST /api/v1/profile/email/confirmation` takes the token and the typed code — read without the
+  white space, Unicode separators, dashes and format characters a pasted code carries, then exactly six ASCII digits
+  (`EmailConfirmations.Normalize`, the client's `normalizeEmailCode` too; review R6-Y05) —, reserves the check with
+  a guard of its own before comparing it (`ConfirmEmailHandler.Limits`: a row of `sign_in_guards` keyed by the
+  account, `SignInGuardStore.EmailConfirmationKey`; 5 wrong codes lock the confirmation for an hour, audited as
+  `auth.locked-out`; review R1-Y03: counted by `AccountLockout`, a stranger's wrong codes locked the owner's sign-in;
+  429 `too_many_attempts` while locked, 400 `email_code_invalid`), and marks the address confirmed by one statement that holds only while the account still
   has it, with a new concurrency stamp (else 400 `email_confirmation_invalid`, like a token expired or of another
   account). Audit: `auth.email-confirmation-sent`, `auth.email-confirmed`.
 
@@ -769,6 +788,11 @@ e-mail is configured.
   `SetActivationPassword` at `/api/v1/auth/activation`, client `features/auth/pages/ActivationPage.tsx` at `/account/activate`):
   `POST` e-mail → a 6-digit code (or a long one, below) by e-mail → `POST /code` → `POST /password` (Identity validators, `EmailConfirmed`)
   → `PasswordSignInAsync` opens the usual 2FA step (`login/authenticator` enrolment or `login/two-factor`) → photo.
+  The password step (review R1-W04-1) runs the validators first, then one transaction under the address's lock and a
+  `FOR UPDATE` of the account's row reads the request and the account again and writes the password (with a new
+  security stamp), `EmailConfirmed`, the closing of every request of the address and the entry
+  `auth.account-activated` (`IAuditLogger.AddFor`: the account named as the one who acted) in one save, so a request
+  cut off in between leaves nothing half done and an account changed meanwhile is decided on as it is.
 - State: `ActivationChallenge` rows (`activation_challenges`: SHA-256 of the address, nullable user, code encrypted with
   Data Protection, expiry, failed attempts, `VerifiedAt`, `VerifiedBrowser`, `xmin`), bound to the browser by the
   encrypted cookie `__Host-odc.activation` (time-limited protector, 30 min, `SameSite=Strict`) that carries a random
@@ -789,7 +813,10 @@ e-mail is configured.
   then, outside the transaction, is the code decrypted and compared, and a right code gives both back
   (`ActivationChallenge.ReleaseFailure`, `User.ReleaseActivationFailure`, undoing a pause or the switch to long codes it
   began) before the request is verified. Parallel guesses therefore compare no more codes than the request's and the
-  account's limits allow (`AccountActivationTests` counts the decryptions).
+  account's limits allow (`AccountActivationTests` counts the decryptions). A right code whose request this very
+  browser verified meanwhile (a double submit, a second tab) gives its reservation back too and opens the same
+  password step (review R1-W04-2). A check that compares no code is audited with its reason (blocked, activated,
+  paused until …, the code used or replaced, the address changed: review R1-W04-3), never shown to the person.
 - No enumeration (review R1-V02): a row is written for **every** valid address (no e-mail and no matching code when
   there is no active account awaiting activation), so answers, limits and timing match (`MinimumRequestDuration` pads
   the request). An unknown address, an account with a password, a blocked, a paused, a long-code account and one

@@ -21,6 +21,9 @@ internal sealed class RecordingAudit : IAuditLogger
     public void Add(string action, string? entityType = null, string? entityId = null, string? details = null, AuditTrail trail = AuditTrail.Either) => Entries.Add((action, details));
 
     /// <inheritdoc />
+    public void AddFor(string action, Guid userId, string? userName, string? details = null) => Entries.Add((action, details));
+
+    /// <inheritdoc />
     public Task WriteAsync(string action, Guid? userId, string? userName, string? details, CancellationToken cancellationToken)
     {
         Entries.Add((action, details));

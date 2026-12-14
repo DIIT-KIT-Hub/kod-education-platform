@@ -2680,8 +2680,8 @@ msgid "КОД · перевірено бібліотекою ІІТ у брау�
 msgstr "ODC · verified by the IIT library in the browser"
 
 #: src/features/profile/pages/ProfilePage.tsx
-msgid "Код діє 10 хвилин."
-msgstr "The code is valid for 10 minutes."
+msgid "Код діє 10 хвилин. Підійде й код із попереднього листа."
+msgstr "The code is valid for 10 minutes. The code from the previous e-mail works too."
 
 #: src/shared/signing/signatureRows.ts
 msgid "Код ЄДРПОУ"

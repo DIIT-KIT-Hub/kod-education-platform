@@ -124,17 +124,36 @@ public static class AccountEmails
     }
 
     /// <summary>
-    /// Builds the notice to the former address that the e-mail of the account was changed. Send it only to an address
-    /// the owner proved (<c>EmailConfirmed</c> before the change): it names the person and the new address.
+    /// Builds the notice to the former address that the e-mail of the account was changed. Only an address the owner
+    /// proved (<c>EmailConfirmed</c> before the change) learns the person and the new address; one nobody proved gets the
+    /// same notice without them (review R1-Y02: after R1-X01 it got nothing, so a silent change of an unproven address went
+    /// unnoticed by its owner again, while a stranger whose address was mistyped learns only that some account left it).
     /// </summary>
     /// <param name="user">The user (already with the new address).</param>
     /// <param name="previousEmail">The former address, which receives the notice.</param>
     /// <param name="siteUrl">The public address of the cabinet.</param>
+    /// <param name="previousConfirmed">Whether the owner proved the former address.</param>
     /// <param name="byAdministrator">Whether an administrator changed it (the owner changes it in the profile).</param>
     /// <returns>The e-mail in the user's language.</returns>
-    public static EmailMessage EmailChanged(User user, string previousEmail, string siteUrl, bool byAdministrator = false)
+    public static EmailMessage EmailChanged(User user, string previousEmail, string siteUrl, bool previousConfirmed, bool byAdministrator = false)
     {
         ArgumentNullException.ThrowIfNull(user);
+        if (!previousConfirmed)
+        {
+            return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(previousEmail, string.Empty, new EmailContent(
+                Texts.T("Адресу облікового запису КОД змінено"),
+                Texts.T("Безпека"),
+                Texts.T("Адресу облікового запису змінено"),
+                byAdministrator
+                    ? Texts.T("Цю адресу було вказано для облікового запису в Кабінеті організаційних документів. Адміністратор замінив її іншою, тому листи про цей обліковий запис більше не надходитимуть на цю адресу.")
+                    : Texts.T("Цю адресу було вказано для облікового запису в Кабінеті організаційних документів. Її замінено іншою в профілі облікового запису, тому листи про нього більше не надходитимуть на цю адресу."),
+                [],
+                null,
+                Texts.T("Відкрити кабінет"),
+                siteUrl.TrimEnd('/') + "/",
+                Texts.T("Якщо це Ваш обліковий запис і Ви цього не робили, негайно зверніться до адміністратора. Якщо Ви не користуєтеся КОД, просто проігноруйте лист."))));
+        }
+
         return EmailLayout.InLanguage(user.Language, () => EmailLayout.Render(previousEmail, user.FullName, new EmailContent(
             Texts.T("Електронну пошту облікового запису КОД змінено"),
             Texts.T("Безпека"),

@@ -5,15 +5,19 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ODC.Modules.Identity.Auth.Dtos;
+using ODC.Modules.Identity.Auth.Services;
 using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.Passwords;
 using ODC.Platform.Infrastructure.Identity.SignIn;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Identity.TwoFactor;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Access;
+using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Email;
@@ -43,6 +47,11 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
     /// The breached password service.
     /// </summary>
     private readonly PwnedPasswords _pwned = new();
+
+    /// <summary>
+    /// The audit entries written by the services.
+    /// </summary>
+    private readonly RecordingAudit _audit = new();
 
     /// <summary>
     /// The services.
@@ -85,7 +94,9 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
             .AddPasswordValidator<MaximumLengthPasswordValidator>()
             .AddPasswordValidator<PwnedPasswordValidator>()
             .AddDefaultTokenProviders()
-            .AddTokenProvider<ReplayProtectedAuthenticatorTokenProvider>(TokenOptions.DefaultAuthenticatorProvider);
+            .AddTokenProvider<ReplayProtectedAuthenticatorTokenProvider>(TokenOptions.DefaultAuthenticatorProvider)
+            .AddSignInManager<AppSignInManager>();
+        services.AddAuthentication();
         services.AddHttpClient(PwnedPasswordValidator.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => _pwned);
         services.AddHttpContextAccessor();
         services.Configure<PasswordSecurityOptions>(options =>
@@ -100,6 +111,12 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         services.AddScoped<AccountLockout>();
         services.AddScoped<AccountSaves>();
         services.AddSingleton<SignInGuardStore>();
+        _audit.Register(services);
+
+        // The sign-in's own steps (module Identity): the check of a second factor and the record of a completed sign-in.
+        services.AddSingleton<TwoFactorRedemptions>();
+        services.AddScoped<KnownDevices>();
+        services.AddScoped<SignInFlow>();
 
         // The real outbox: the notice of a lockout is a row of the master database written with its record.
         services.Configure<EmailOptions>(static options =>
@@ -615,32 +632,141 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
     public async Task A_recorded_sign_in_is_saved_again_after_a_parallel_attempt_and_leaves_the_request_able_to_save()
     {
         // Review R1-V04: SignInFlow.RecordSignInAsync ignored the failed save, which stayed in the change tracker, so the
-        // save of the audit entry after it failed and the owner with a right code got 409.
+        // save of the audit entry after it failed and the owner with a right code got 409. Review R1-Y05: this test called
+        // AccountSaves directly; it records the sign-in through the flow itself now.
         var (user, _) = await EnrolledAsync();
         await ParallelAttemptAsync(user.Id);
-        var saves = _scope.ServiceProvider.GetRequiredService<AccountSaves>();
+        var flow = _scope.ServiceProvider.GetRequiredService<SignInFlow>();
         var moment = _clock.GetUtcNow();
-        var runs = 0;
 
-        var result = await saves.SaveAsync(
-            user,
-            () =>
-            {
-                runs++;
-                user.AccessFailedCount = 0;
-                user.RecordSignIn(moment);
-                return Users.UpdateAsync(user);
-            },
-            TestContext.Current.CancellationToken);
+        await flow.RecordSignInAsync(user, "authenticator", TestContext.Current.CancellationToken);
 
-        Assert.True(result.Succeeded);
-        Assert.Equal(2, runs);
         var stored = await StoredAsync(user.Id);
         Assert.Equal(moment, stored.LastSignInAt);
         Assert.Equal(0, stored.AccessFailedCount);
+        Assert.Equal((AuditActions.SignIn, "authenticator"), Assert.Single(_audit.Entries));
         var master = _scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        Assert.Equal(EntityState.Unchanged, master.Entry(user).State);
         master.MediaFiles.Add(new MediaFile(Guid.NewGuid(), MediaPurpose.Avatar, user.Id, 100, 320, 320));
         await master.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_right_code_checked_after_an_administrator_blocked_the_account_keeps_it_blocked_and_its_new_stamp()
+    {
+        // Review R1-Y01: the reservation of the attempt gave the request's stale account the row's new concurrency stamp,
+        // so the save of the code's marker (Identity writes every column) went through and wrote the account as the
+        // request had read it: active again, with the security stamp every ended session is bound to.
+        var (user, secret) = await EnrolledAsync();
+        var blocked = await BlockElsewhereAsync(user.Id);
+        var lockout = _scope.ServiceProvider.GetRequiredService<AccountLockout>();
+
+        var reservation = await lockout.ReserveAsync(user, TestContext.Current.CancellationToken);
+        Assert.True(reservation.Allowed);
+        Assert.False(reservation.Current);
+        Assert.True(await Users.VerifyTwoFactorTokenAsync(user, Users.Options.Tokens.AuthenticatorTokenProvider, Code(secret, 0)));
+        await lockout.ReleaseAsync(user, reservation, TestContext.Current.CancellationToken);
+
+        var stored = await StoredAsync(user.Id);
+        Assert.False(stored.IsActive);
+        Assert.Equal(blocked, stored.SecurityStamp);
+        Assert.Equal(0, stored.AccessFailedCount);
+
+        // An account the request read after the change is current: it takes the new stamp and saves as usual.
+        var fresh = (await Users.FindByIdAsync(user.Id.ToString()))!;
+        var again = await lockout.ReserveAsync(fresh, TestContext.Current.CancellationToken);
+        Assert.True(again.Current);
+        await lockout.ReleaseAsync(fresh, again, TestContext.Current.CancellationToken);
+        fresh.SetLanguage("en");
+        Assert.True((await Users.UpdateAsync(fresh)).Succeeded);
+    }
+
+    [Fact]
+    public async Task A_step_up_code_after_an_administrator_blocked_the_account_reads_it_again_and_undoes_nothing()
+    {
+        // Review R1-Y01 through the identity service (the step-up of a change of the e-mail, a current password): the
+        // request reads the account again before it checks the answer, so it decides on the blocked account.
+        var (user, secret) = await EnrolledAsync();
+        var blocked = await BlockElsewhereAsync(user.Id);
+
+        Assert.True(await Identity.VerifyAuthenticatorCodeAsync(user, Code(secret, 0)));
+
+        Assert.False(user.IsActive);
+        var stored = await StoredAsync(user.Id);
+        Assert.False(stored.IsActive);
+        Assert.Equal(blocked, stored.SecurityStamp);
+    }
+
+    [Fact]
+    public async Task A_sign_in_whose_account_was_blocked_while_its_code_was_checked_issues_no_session()
+    {
+        // Review R1-Y01 through the sign-in: the check reads the changed account again, and the completion asks again
+        // whether it may sign in, so a right code neither unblocks the account nor signs in a blocked one.
+        var (user, secret) = await EnrolledAsync();
+        var blocked = await BlockElsewhereAsync(user.Id);
+        var flow = _scope.ServiceProvider.GetRequiredService<SignInFlow>();
+
+        var outcome = await flow.CheckAsync(user, () => Users.VerifyTwoFactorTokenAsync(user, Users.Options.Tokens.AuthenticatorTokenProvider, Code(secret, 0)), TestContext.Current.CancellationToken);
+        var completed = await flow.CompleteAsync(user, rememberMe: false, "authenticator", TestContext.Current.CancellationToken);
+
+        Assert.Equal(SecondFactorOutcome.Right, outcome);
+        Assert.Equal(SignInFlow.NoPendingSignIn().Code, completed.Error?.Code);
+        var stored = await StoredAsync(user.Id);
+        Assert.False(stored.IsActive);
+        Assert.Equal(blocked, stored.SecurityStamp);
+        Assert.Null(stored.LastSignInAt);
+        Assert.DoesNotContain(_audit.Entries, static e => e.Action == AuditActions.SignIn);
+    }
+
+    [Fact]
+    public async Task A_lock_notice_claimed_while_another_request_held_the_account_is_not_written_back_by_it()
+    {
+        // Review R1-W04: the claim of the notice changed no concurrency stamp, so a request that had read the account
+        // before it saved the former moment back, and the next lock within the hour mailed the owner again.
+        var (user, _) = await EnrolledAsync();
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.False(await Identity.VerifyAuthenticatorCodeAsync(user, "000000"));
+        }
+
+        // The fifth wrong answer locks; another request reads the account between the lock and the claim of its notice.
+        var lockout = _scope.ServiceProvider.GetRequiredService<AccountLockout>();
+        var reservation = await lockout.ReserveAsync(user, TestContext.Current.CancellationToken);
+        Assert.True(reservation.Locks);
+        await using var stale = _services.CreateAsyncScope();
+        var staleUsers = stale.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var held = (await staleUsers.FindByIdAsync(user.Id.ToString()))!;
+        await lockout.NotifyAsync(user, reservation, TestContext.Current.CancellationToken);
+
+        var claimed = (await StoredAsync(user.Id)).LockoutNoticeSentAt;
+        Assert.NotNull(claimed);
+        held.SetLanguage("en");
+        Assert.False((await staleUsers.UpdateAsync(held)).Succeeded);
+        Assert.Equal(claimed, (await StoredAsync(user.Id)).LockoutNoticeSentAt);
+    }
+
+    [Fact]
+    public async Task Wrong_answers_that_lock_the_account_are_audited_as_a_lock()
+    {
+        // Review R1-W04: only the sign-in audited the lock its wrong code started; a wrong current password or step-up
+        // code locked the account without a trace beyond the owner's e-mail.
+        var (user, _) = await EnrolledAsync();
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.False(await Identity.VerifyAuthenticatorCodeAsync(user, "000000"));
+        }
+
+        var locked = Assert.Single(_audit.Entries, static e => e.Action == AuditActions.LockedOut);
+        Assert.StartsWith("Неправильний код підтвердження. Неправильних спроб поспіль: 5", locked.Details, StringComparison.Ordinal);
+
+        var other = await CreateAsync("password@example.com", Password);
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.False((await Identity.ChangePasswordAsync(other, "Wrong-Password-1234", "Another-Horse-Battery-7")).IsSuccess);
+        }
+
+        Assert.Equal(2, _audit.Entries.Count(static e => e.Action == AuditActions.LockedOut));
+        Assert.Contains(_audit.Entries, static e => e.Action == AuditActions.LockedOut && e.Details!.StartsWith("Неправильний поточний пароль.", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -789,6 +915,22 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         await using var other = _services.CreateAsyncScope();
         var own = (await other.ServiceProvider.GetRequiredService<UserManager<User>>().FindByIdAsync(id.ToString()))!;
         Assert.True((await other.ServiceProvider.GetRequiredService<AccountLockout>().ReserveAsync(own, TestContext.Current.CancellationToken)).Allowed);
+    }
+
+    /// <summary>
+    /// Blocks the account and ends its sessions in a request of its own, as an administrator does, while this request
+    /// holds the account it loaded before.
+    /// </summary>
+    /// <param name="id">The account.</param>
+    /// <returns>The new security stamp.</returns>
+    private async Task<string> BlockElsewhereAsync(Guid id)
+    {
+        await using var other = _services.CreateAsyncScope();
+        var manager = other.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var own = (await manager.FindByIdAsync(id.ToString()))!;
+        own.SetActive(false);
+        Assert.True((await manager.UpdateSecurityStampAsync(own)).Succeeded);
+        return (await StoredAsync(id)).SecurityStamp!;
     }
 
     /// <summary>

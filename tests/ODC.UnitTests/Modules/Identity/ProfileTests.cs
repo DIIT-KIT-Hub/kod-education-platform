@@ -17,6 +17,7 @@ using ODC.Modules.Identity.Profile.Commands.UpdateProfileTaxNumber;
 using ODC.Modules.Identity.Profile.Queries.GetProfile;
 using ODC.Modules.Identity.Profile.Services;
 using ODC.Platform.Infrastructure.Identity.Accounts;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
@@ -36,6 +37,11 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     /// The cabinet with organizations A (with subsidiary S) and B.
     /// </summary>
     private readonly TwoOrganizations _world;
+
+    /// <summary>
+    /// The test databases of the class.
+    /// </summary>
+    private readonly PostgresDatabase _database;
 
     /// <summary>
     /// The identity service the tests script.
@@ -65,6 +71,7 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         ArgumentNullException.ThrowIfNull(database);
         database.Reset();
+        _database = database;
         _world = new TwoOrganizations(database.MasterOptions, database.OrganizationOptions);
         _identity = new ScriptedIdentity(_world.Master);
     }
@@ -143,10 +150,11 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     }
 
     [Fact]
-    public async Task A_new_address_is_unproven_and_an_unproven_former_one_is_not_told()
+    public async Task A_new_address_is_unproven_and_an_unproven_former_one_is_told_without_names()
     {
         // Review R1-X01: the profile left a changed address confirmed, and the notice named the person and the new address
-        // to a former address nobody had proved.
+        // to a former address nobody had proved. Review R1-Y02: such an address was then told nothing at all; it gets a
+        // notice that names neither.
         Reload(_world.Admin).EmailConfirmed = true;
         await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
         using var outbox = new RealEmailOutbox(_world.Master);
@@ -156,9 +164,18 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.False((await As(_world.Admin).SendAsync(new GetProfileQuery())).Ok().EmailConfirmed);
         Assert.Single(outbox.Stored());
 
-        // The unproven address moves again: nobody is told.
+        // The unproven address moves again: it is told, without the person or the new address.
         Assert.True((await As(_world.Admin, outbox).SendAsync(new UpdateProfileCommand(new ProfileUpdateRequestDto(null, null, null, "second.move@example.com", null, _identity.ValidCode)))).IsSuccess);
-        Assert.Single(outbox.Stored());
+        var notices = outbox.Stored();
+        Assert.Equal(2, notices.Count);
+        var anonymous = Assert.Single(notices, static m => m.To == "first.move@example.com");
+        Assert.Equal(string.Empty, anonymous.ToName);
+        foreach (var body in new[] { anonymous.Text, anonymous.Html, anonymous.Subject })
+        {
+            Assert.DoesNotContain("second.move@example.com", body, StringComparison.Ordinal);
+            Assert.DoesNotContain(_world.Admin.LastName, body, StringComparison.Ordinal);
+            Assert.DoesNotContain(_world.Admin.FirstName, body, StringComparison.Ordinal);
+        }
 
         // A change of nothing but the case keeps a proved address proved.
         Reload(_world.Admin).EmailConfirmed = true;
@@ -185,13 +202,13 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
         var wrong = await AsConfirming(person).SendAsync(new ConfirmEmailCommand(sent.Token, code == "000000" ? "111111" : "000000"));
         Assert.Equal(ConfirmEmailHandler.CodeInvalidCode, wrong.Error?.Code);
         Assert.False(Fresh(person).EmailConfirmed);
-        Assert.Equal(1, Fresh(person).AccessFailedCount);
+        Assert.Equal(0, Fresh(person).AccessFailedCount);
 
         var right = await AsConfirming(person).SendAsync(new ConfirmEmailCommand(sent.Token, $" {code[..3]}-{code[3..]} "));
         Assert.True(right.IsSuccess, right.Error?.Message);
         var confirmed = Fresh(person);
         Assert.True(confirmed.EmailConfirmed);
-        Assert.Equal(1, confirmed.AccessFailedCount);
+        Assert.Equal(0, confirmed.AccessFailedCount);
         Assert.Contains(AuditActions.EmailConfirmed, _audit.Actions());
         Assert.True((await AsConfirming(person).SendAsync(new GetProfileQuery())).Ok().EmailConfirmed);
 
@@ -233,10 +250,12 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     }
 
     [Fact]
-    public async Task Wrong_codes_are_counted_by_the_lockout_before_they_are_compared()
+    public async Task Wrong_codes_are_counted_by_a_guard_of_their_own_before_they_are_compared()
     {
-        // Every code is reserved like a code of the authenticator (review R1-Q01; its parallel counting is tested with
-        // AccountLockout): five wrong ones lock the account, and then even the right code is not compared.
+        // Every code is reserved before it is compared (review R1-Q01; the parallel counting of the guard is tested in
+        // SignInGuardTests): five wrong ones lock the confirmation, and then even the right code is not compared. Review
+        // R1-Y03: they counted toward the lockout of the sign-in's second factor, so wrong confirmation codes locked the
+        // owner out of signing in; the sign-in's count stays untouched now.
         var person = Unproven(_world.EmployeeA, "guessed@example.com");
         Fresh(person).LockoutEnabled = true;
         await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -256,6 +275,103 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.Equal(ConfirmEmailHandler.TooManyAttemptsCode, locked.Error?.Code);
         Assert.Equal(ErrorType.TooManyRequests, locked.Failure());
         Assert.False(Fresh(person).EmailConfirmed);
+
+        // The sign-in is not locked, and the lock of the confirmation is audited (review R1-W04).
+        var account = Fresh(person);
+        Assert.Equal(0, account.AccessFailedCount);
+        Assert.Null(account.LockoutEnd);
+        var lockedOut = Assert.Single(_audit.Entries, static e => e.Action == AuditActions.LockedOut);
+        Assert.StartsWith("Підтвердження адреси.", lockedOut.Details, StringComparison.Ordinal);
+
+        // The lock ends after an hour: the right code of a new token confirms then.
+        _clock.Advance(ConfirmEmailHandler.Limits.Lockout);
+        var again = (await AsConfirming(person).SendAsync(new SendEmailConfirmationCommand())).Ok();
+        var newest = CodeIn(_world.Emails.Sent[^1].Text);
+        Assert.True((await AsConfirming(person).SendAsync(new ConfirmEmailCommand(again.Token, newest))).IsSuccess);
+        Assert.True(Fresh(person).EmailConfirmed);
+    }
+
+    [Fact]
+    public async Task The_code_e_mailed_before_the_last_one_still_confirms_while_it_is_in_force()
+    {
+        // Review R1-Y03: asking for a new code made the one already on its way worthless, so an e-mail that arrived late
+        // opened nothing. The browser sends the token it holds, and the new token accepts the last two codes.
+        var late = Unproven(_world.EmployeeA, "late.mail@example.com");
+        var first = (await AsConfirming(late).SendAsync(new SendEmailConfirmationCommand())).Ok();
+        var firstCode = CodeIn(_world.Emails.Sent[^1].Text);
+        _clock.Advance(TimeSpan.FromMinutes(6));
+        var second = (await AsConfirming(late).SendAsync(new SendEmailConfirmationCommand(first.Token))).Ok();
+        Assert.True((await AsConfirming(late).SendAsync(new ConfirmEmailCommand(second.Token, firstCode))).IsSuccess);
+        Assert.True(Fresh(late).EmailConfirmed);
+
+        // Only the last two: the first of three codes no longer confirms.
+        var person = Unproven(_world.EmployeeB, "three.codes@example.com");
+        var one = (await AsConfirming(person).SendAsync(new SendEmailConfirmationCommand())).Ok();
+        var oneCode = CodeIn(_world.Emails.Sent[^1].Text);
+        var two = (await AsConfirming(person).SendAsync(new SendEmailConfirmationCommand(one.Token))).Ok();
+        var twoCode = CodeIn(_world.Emails.Sent[^1].Text);
+        var three = (await AsConfirming(person).SendAsync(new SendEmailConfirmationCommand(two.Token))).Ok();
+        var threeCode = CodeIn(_world.Emails.Sent[^1].Text);
+        if (oneCode != twoCode && oneCode != threeCode)
+        {
+            Assert.Equal(ConfirmEmailHandler.CodeInvalidCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand(three.Token, oneCode))).Error?.Code);
+        }
+
+        // A token of another account carries nothing into this one's.
+        var foreign = (await AsConfirming(person).SendAsync(new SendEmailConfirmationCommand(first.Token))).Ok();
+        var foreignCode = CodeIn(_world.Emails.Sent[^1].Text);
+        if (firstCode != foreignCode)
+        {
+            Assert.Equal(ConfirmEmailHandler.CodeInvalidCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand(foreign.Token, firstCode))).Error?.Code);
+        }
+
+        Assert.False(Fresh(person).EmailConfirmed);
+        Assert.True((await AsConfirming(person).SendAsync(new ConfirmEmailCommand(three.Token, twoCode))).IsSuccess);
+        Assert.True(Fresh(person).EmailConfirmed);
+    }
+
+    [Fact]
+    public async Task A_previous_code_out_of_force_confirms_nothing()
+    {
+        var person = Unproven(_world.EmployeeA, "slow.mail@example.com");
+        var first = (await AsConfirming(person).SendAsync(new SendEmailConfirmationCommand())).Ok();
+        var firstCode = CodeIn(_world.Emails.Sent[^1].Text);
+        _clock.Advance(TimeSpan.FromMinutes(6));
+        var second = (await AsConfirming(person).SendAsync(new SendEmailConfirmationCommand(first.Token))).Ok();
+        var secondCode = CodeIn(_world.Emails.Sent[^1].Text);
+        _clock.Advance(TimeSpan.FromMinutes(5));
+
+        if (firstCode != secondCode)
+        {
+            Assert.Equal(ConfirmEmailHandler.CodeInvalidCode, (await AsConfirming(person).SendAsync(new ConfirmEmailCommand(second.Token, firstCode))).Error?.Code);
+        }
+
+        Assert.True((await AsConfirming(person).SendAsync(new ConfirmEmailCommand(second.Token, secondCode))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_code_pasted_with_unicode_spaces_or_dashes_is_read()
+    {
+        // Review R6-Y05: only the ASCII space and hyphen were removed, so a code copied from an e-mail with a no-break,
+        // thin or zero-width space or an en dash was refused as wrong (and counted).
+        var person = Unproven(_world.EmployeeA, "pasted@example.com");
+        var sent = (await AsConfirming(person).SendAsync(new SendEmailConfirmationCommand())).Ok();
+        var code = CodeIn(Assert.Single(_world.Emails.Sent).Text);
+
+        var pasted = " " + code[..3] + " –​" + code[3..] + " ";
+        Assert.True((await AsConfirming(person).SendAsync(new ConfirmEmailCommand(sent.Token, pasted))).IsSuccess);
+        Assert.True(Fresh(person).EmailConfirmed);
+    }
+
+    [Fact]
+    public void A_typed_code_keeps_nothing_but_what_is_neither_space_separator_nor_dash()
+    {
+        Assert.Equal("123456", EmailConfirmations.Normalize(" 123 456　"));
+        Assert.Equal("123456", EmailConfirmations.Normalize("123‑456‍"));
+        Assert.Equal("12a456", EmailConfirmations.Normalize("12a 456"));
+        var confirmation = new EmailConfirmation(Guid.NewGuid(), "a@example.com", "123456", DateTimeOffset.UnixEpoch);
+        Assert.False(EmailConfirmations.Matches(confirmation, "１２３４５６", DateTimeOffset.UnixEpoch));
+        Assert.True(EmailConfirmations.Matches(confirmation, "123 456", DateTimeOffset.UnixEpoch));
     }
 
     [Fact]
@@ -284,6 +400,78 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
 
         Assert.True(result.IsSuccess, result.Error?.Message);
         Assert.NotNull((await _world.Master.Set<ActivationChallenge>().AsNoTracking().SingleAsync(r => r.Id == request.Id, TestContext.Current.CancellationToken)).CodeEndedAt);
+    }
+
+    [Fact]
+    public async Task The_profile_is_changed_on_the_account_as_the_step_up_left_it()
+    {
+        // Review R1-Y04: the handler decided the names before the check of the authenticator code, which may read the
+        // account again (a parallel attempt, an administrator's change), and wrote the values it had decided over it.
+        _identity.DuringVerification = async user =>
+        {
+            await ChangeElsewhereAsync(user.Id, static other => other.UpdatePersonalData("Змінено-Деінде", other.FirstName, other.MiddleName, "+380441112233"));
+            await _world.Master.Entry(user).ReloadAsync(TestContext.Current.CancellationToken);
+        };
+
+        var result = await As(_world.Admin).SendAsync(new UpdateProfileCommand(new ProfileUpdateRequestDto(null, "Петро", null, "moved.after.check@example.com", "+380501112233", _identity.ValidCode)));
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        var stored = Fresh(_world.Admin);
+        Assert.Equal("Змінено-Деінде", stored.LastName);
+        Assert.Equal("Петро", stored.FirstName);
+        Assert.Equal("moved.after.check@example.com", stored.Email);
+        Assert.Equal("+380501112233", stored.PhoneNumber);
+    }
+
+    [Fact]
+    public async Task A_profile_change_that_lost_a_race_is_made_again_on_the_account_as_it_is_now()
+    {
+        // Review R1-Y04: the whole change is made again after a lost race, decided on the account read again, and audited
+        // once; the notice queued by the lost attempt is not written twice.
+        Reload(_world.Admin).EmailConfirmed = true;
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        using var outbox = new RealEmailOutbox(_world.Master);
+        var previous = _world.Admin.Email!;
+        _identity.BeforeSave = async attempt =>
+        {
+            if (attempt == 1)
+            {
+                await ChangeElsewhereAsync(_world.Admin.Id, static other => other.UpdatePersonalData("Паралельна", other.FirstName, other.MiddleName, other.PhoneNumber));
+            }
+        };
+
+        var result = await As(_world.Admin, outbox).SendAsync(new UpdateProfileCommand(new ProfileUpdateRequestDto(null, "Петро", null, "raced.move@example.com", null, _identity.ValidCode)));
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        var stored = Fresh(_world.Admin);
+        Assert.Equal(("Паралельна", "Петро", "raced.move@example.com"), (stored.LastName, stored.FirstName, stored.Email));
+        Assert.Equal(2, _identity.Calls.Count(static c => c.StartsWith("Update ", StringComparison.Ordinal)));
+        Assert.Single(_audit.Entries, static e => e.Action == AuditActions.UserUpdated);
+        Assert.Equal(previous, Assert.Single(outbox.Stored()).To);
+    }
+
+    [Fact]
+    public async Task An_address_changed_elsewhere_during_the_change_is_not_moved_back_without_the_code()
+    {
+        // The request keeps the address it read (no code asked), but an administrator changed it meanwhile: keeping it now
+        // would move it back, which only the authenticator's code allows.
+        var kept = _world.Admin.Email;
+        _identity.BeforeSave = async attempt =>
+        {
+            if (attempt == 1)
+            {
+                await ChangeElsewhereAsync(_world.Admin.Id, static other =>
+                {
+                    other.ChangeEmail("set.by.administrator@example.com");
+                    other.NormalizedEmail = "SET.BY.ADMINISTRATOR@EXAMPLE.COM";
+                });
+            }
+        };
+
+        var result = await As(_world.Admin).SendAsync(new UpdateProfileCommand(new ProfileUpdateRequestDto(null, "Петро", null, kept, null)));
+
+        Assert.Equal(UpdateProfileHandler.StepUpCode, result.Error?.Code);
+        Assert.Equal("set.by.administrator@example.com", Fresh(_world.Admin).Email);
     }
 
     [Fact]
@@ -504,6 +692,21 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
         services.AddSingleton(Options.Create(new IdentityOptions()));
         services.AddSingleton(Options.Create(new AccountLockoutOptions()));
         services.AddScoped<AccountLockout>();
+    }
+
+    /// <summary>
+    /// Changes an account in a context of its own, as another request does, with a new concurrency stamp.
+    /// </summary>
+    /// <param name="id">The account.</param>
+    /// <param name="change">The change.</param>
+    /// <returns>A task.</returns>
+    private async Task ChangeElsewhereAsync(Guid id, Action<User> change)
+    {
+        await using var other = new MasterDbContext(_database.MasterOptions);
+        var account = await other.Users.SingleAsync(u => u.Id == id, TestContext.Current.CancellationToken);
+        change(account);
+        account.ConcurrencyStamp = Guid.NewGuid().ToString();
+        await other.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
     /// <summary>

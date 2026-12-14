@@ -35,9 +35,14 @@ namespace ODC.Platform.Infrastructure.Identity.Accounts;
 /// whichever request locked it.
 /// </para>
 /// <para>
-/// Each statement gives the row a new concurrency stamp, and the account loaded by the request (the context Identity's
-/// store uses) takes the new values as its own, so a later save of the request goes through, while a stale save of
-/// another request fails on the stamp instead of writing an old count back.
+/// Each statement gives the row a new concurrency stamp, so a stale save of another request fails on the stamp instead
+/// of writing an old count back. The account loaded by the request (the context Identity's store uses) takes the new
+/// stamp as its own only when the row still had the stamp the request read (review R1-Y01): the statement compares it in
+/// the same <c>UPDATE</c> (<see cref="LockoutReservation.Current"/>). Otherwise another request changed the account since
+/// the request read it — an administrator blocked it, reset its password, ended its sessions, changed its address — and
+/// the request keeps its stale stamp, so its next save fails and is made again on the account as the database holds it
+/// (<see cref="AccountSaves"/>) instead of writing every column as it read them: adopting the stamp then laundered it,
+/// and a right code undid the block and revived the old security stamp with every refresh token bound to it.
 /// </para>
 /// </remarks>
 /// <param name="db">The master database context of the request (Identity's store uses the same one).</param>
@@ -54,6 +59,19 @@ public sealed class AccountLockout(
     IOptions<EmailOptions> emailOptions,
     TimeProvider timeProvider)
 {
+    /// <summary>
+    /// Describes a lock for the audit trail: the wrong answers in a row and the end of the lock (review R1-V03).
+    /// </summary>
+    /// <param name="user">The account (with the values the lockout read from the database).</param>
+    /// <param name="context">What was being checked, or <see langword="null"/>.</param>
+    /// <returns>The details.</returns>
+    public static string LockDetails(User user, string? context = null)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        var details = $"Неправильних спроб поспіль: {user.AccessFailedCount}, до {user.LockoutEnd:O}";
+        return context is null ? details : $"{context}. {details}";
+    }
+
     /// <summary>
     /// Reserves an attempt: counts it unless the account is locked out, and locks it out when the count reaches the
     /// threshold: for the first lockout's duration, twice as long for every failure past it, at most the longest lockout.
@@ -73,7 +91,9 @@ public sealed class AccountLockout(
         var longest = Math.Max(first, lockout.Value.LongestLockout.TotalSeconds);
         var threshold = options.MaxFailedAccessAttempts;
         var id = user.Id;
+        var known = KnownStamp(user);
         var stamp = Guid.NewGuid().ToString();
+        var stale = Guid.NewGuid().ToString();
         var rows = await db.Database.SqlQuery<Outcome>($"""
             WITH attempt AS (
                 UPDATE users AS u SET
@@ -83,29 +103,31 @@ public sealed class AccountLockout(
                             {longest}::float8,
                             {first}::float8 * power(2::float8, LEAST(u.access_failed_count + 1 - {threshold}, 30)::float8)))
                         ELSE u.lockout_end END,
-                    concurrency_stamp = {stamp}
+                    concurrency_stamp = CASE WHEN u.concurrency_stamp = {known} THEN {stamp} ELSE {stale} END
                 WHERE u.id = {id} AND (u.lockout_end IS NULL OR u.lockout_end <= {now})
-                RETURNING u.access_failed_count, u.lockout_end)
-            SELECT true AS allowed, access_failed_count AS failures, lockout_end AS locked_until, {stamp} AS stamp FROM attempt
+                RETURNING u.access_failed_count, u.lockout_end, u.concurrency_stamp)
+            SELECT true AS allowed, access_failed_count AS failures, lockout_end AS locked_until, concurrency_stamp AS stamp,
+                concurrency_stamp = {stamp} AS matched FROM attempt
             UNION ALL
-            SELECT false, u.access_failed_count, u.lockout_end, u.concurrency_stamp FROM users AS u
+            SELECT false, u.access_failed_count, u.lockout_end, u.concurrency_stamp, COALESCE(u.concurrency_stamp = {known}, false) FROM users AS u
             WHERE u.id = {id} AND NOT EXISTS (SELECT 1 FROM attempt)
             """).ToListAsync(cancellationToken);
 
         // No row at all: the account is gone (or its lockout was written by a commit this snapshot does not see); refused.
         if (rows.Count == 0)
         {
-            return new LockoutReservation(false, threshold, null, false);
+            return new LockoutReservation(false, threshold, null, false, false);
         }
 
         var outcome = rows[0];
         Adopt(user, outcome);
         var locks = outcome.Allowed && outcome.LockedUntil > now && outcome.Failures >= threshold;
-        return new LockoutReservation(outcome.Allowed, outcome.Failures, outcome.LockedUntil, locks);
+        return new LockoutReservation(outcome.Allowed, outcome.Failures, outcome.LockedUntil, locks, outcome.Matched);
     }
 
     /// <summary>
-    /// Takes a reservation back after a right answer: it does not count, and the lockout it started ends.
+    /// Takes a reservation back after a right answer: it does not count, and the lockout it started ends. Like the
+    /// reservation, the request's account takes the new concurrency stamp only when it was current (review R1-Y01).
     /// </summary>
     /// <param name="user">The account (its values are updated to the database's).</param>
     /// <param name="reservation">The reservation.</param>
@@ -122,16 +144,19 @@ public sealed class AccountLockout(
 
         var id = user.Id;
         var locks = reservation.Locks;
+        var known = KnownStamp(user);
         var stamp = Guid.NewGuid().ToString();
+        var stale = Guid.NewGuid().ToString();
         var rows = await db.Database.SqlQuery<Outcome>($"""
             WITH released AS (
                 UPDATE users AS u SET
                     access_failed_count = GREATEST(u.access_failed_count - 1, 0),
                     lockout_end = CASE WHEN {locks} THEN NULL ELSE u.lockout_end END,
-                    concurrency_stamp = {stamp}
+                    concurrency_stamp = CASE WHEN u.concurrency_stamp = {known} THEN {stamp} ELSE {stale} END
                 WHERE u.id = {id}
-                RETURNING u.access_failed_count, u.lockout_end)
-            SELECT true AS allowed, access_failed_count AS failures, lockout_end AS locked_until, {stamp} AS stamp FROM released
+                RETURNING u.access_failed_count, u.lockout_end, u.concurrency_stamp)
+            SELECT true AS allowed, access_failed_count AS failures, lockout_end AS locked_until, concurrency_stamp AS stamp,
+                concurrency_stamp = {stamp} AS matched FROM released
             """).ToListAsync(cancellationToken);
         if (rows.Count > 0)
         {
@@ -199,25 +224,42 @@ public sealed class AccountLockout(
         var now = Truncate(timeProvider.GetUtcNow());
         var since = now - lockout.Value.NoticeInterval;
         var id = user.Id;
+        var known = KnownStamp(user);
+        var stamp = Guid.NewGuid().ToString();
+        var stale = Guid.NewGuid().ToString();
 
         // Only the lock this answer started (another request may have locked it again since) and only when no notice
-        // went out within the interval: parallel wrong answers that locked it together send one notice.
-        var claimed = await db.Database.ExecuteSqlAsync(
-            $"UPDATE users SET lockout_notice_sent_at = {now} WHERE id = {id} AND lockout_end = {until} AND (lockout_notice_sent_at IS NULL OR lockout_notice_sent_at <= {since})",
-            cancellationToken);
-        if (claimed == 0)
+        // went out within the interval: parallel wrong answers that locked it together send one notice. The claim gives
+        // the row a new concurrency stamp (review R1-W04): a request that read the account before it fails its save
+        // instead of writing the former moment back, which mailed the owner again at the next lock within the hour.
+        var claims = await db.Database.SqlQuery<NoticeClaim>($"""
+            WITH claimed AS (
+                UPDATE users AS u SET
+                    lockout_notice_sent_at = {now},
+                    concurrency_stamp = CASE WHEN u.concurrency_stamp = {known} THEN {stamp} ELSE {stale} END
+                WHERE u.id = {id} AND u.lockout_end = {until} AND (u.lockout_notice_sent_at IS NULL OR u.lockout_notice_sent_at <= {since})
+                RETURNING u.concurrency_stamp)
+            SELECT concurrency_stamp = {stamp} AS matched FROM claimed
+            """).ToListAsync(cancellationToken);
+        if (claims.Count == 0)
         {
             return false;
         }
 
-        var entry = db.Entry(user);
-        if (entry.State == EntityState.Detached)
+        // The request's account takes the claim as its own only when it was current (the rule of the reservation).
+        if (claims[0].Matched)
         {
-            user.LockoutNoticeSentAt = now;
-        }
-        else
-        {
-            Adopt(entry.Property(static u => u.LockoutNoticeSentAt), (DateTimeOffset?)now);
+            var entry = db.Entry(user);
+            if (entry.State == EntityState.Detached)
+            {
+                user.LockoutNoticeSentAt = now;
+                user.ConcurrencyStamp = stamp;
+            }
+            else
+            {
+                Adopt(entry.Property(static u => u.LockoutNoticeSentAt), (DateTimeOffset?)now);
+                Adopt(entry.Property(static u => u.ConcurrencyStamp), stamp);
+            }
         }
 
         outbox.Enqueue(AccountEmails.SecondFactorLockout(user, failures, until, emailOptions.Value.SiteUrl));
@@ -227,7 +269,9 @@ public sealed class AccountLockout(
 
     /// <summary>
     /// Makes the database's values of the account its own: the current and the original values of the loaded account, so
-    /// neither counts as a change of the request.
+    /// neither counts as a change of the request. The concurrency stamp only when the request's account was current
+    /// (review R1-Y01): a stale account keeps the stamp it read, so its next save fails instead of undoing what another
+    /// request changed.
     /// </summary>
     /// <param name="user">The account.</param>
     /// <param name="outcome">The row the statement returned.</param>
@@ -238,13 +282,33 @@ public sealed class AccountLockout(
         {
             user.AccessFailedCount = outcome.Failures;
             user.LockoutEnd = outcome.LockedUntil;
-            user.ConcurrencyStamp = outcome.Stamp;
+            if (outcome.Matched)
+            {
+                user.ConcurrencyStamp = outcome.Stamp;
+            }
+
             return;
         }
 
         Adopt(entry.Property(static u => u.AccessFailedCount), outcome.Failures);
         Adopt(entry.Property(static u => u.LockoutEnd), outcome.LockedUntil);
-        Adopt(entry.Property(static u => u.ConcurrencyStamp), outcome.Stamp);
+        if (outcome.Matched)
+        {
+            Adopt(entry.Property(static u => u.ConcurrencyStamp), outcome.Stamp);
+        }
+    }
+
+    /// <summary>
+    /// The concurrency stamp the request read: the original value of a tracked account (what its save will check), else
+    /// the account's own.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <returns>The stamp (empty when there is none: it matches no row).</returns>
+    private string KnownStamp(User user)
+    {
+        var entry = db.Entry(user);
+        var stamp = entry.State == EntityState.Detached ? user.ConcurrencyStamp : entry.Property(static u => u.ConcurrencyStamp).OriginalValue;
+        return stamp ?? string.Empty;
     }
 
     /// <summary>
@@ -254,5 +318,12 @@ public sealed class AccountLockout(
     /// <param name="Failures">The failures counted now.</param>
     /// <param name="LockedUntil">The end of the lockout, if any.</param>
     /// <param name="Stamp">The row's concurrency stamp.</param>
-    private sealed record Outcome(bool Allowed, int Failures, DateTimeOffset? LockedUntil, string? Stamp);
+    /// <param name="Matched">Whether the row had the stamp the request read before the statement (review R1-Y01).</param>
+    private sealed record Outcome(bool Allowed, int Failures, DateTimeOffset? LockedUntil, string? Stamp, bool Matched);
+
+    /// <summary>
+    /// The row of a claimed notice.
+    /// </summary>
+    /// <param name="Matched">Whether the row had the stamp the request read before the claim.</param>
+    private sealed record NoticeClaim(bool Matched);
 }

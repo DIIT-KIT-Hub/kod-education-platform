@@ -13,8 +13,11 @@ namespace ODC.Modules.Identity.Profile.Services;
 /// Protection, purpose <see cref="Purpose"/>: authenticated encryption, so the browser reads nothing of it) carrying the
 /// account, the address, the code and the moment it was issued, and sends it back with the code the owner typed. The code
 /// confirms the address only while the account still holds it, a token lives <see cref="Lifetime"/> on the application's
-/// clock (the one clock of the tokens), and every code checked is counted by the account's lockout before it is compared
-/// (<c>AccountLockout</c>, like a code of the authenticator), so neither many tokens nor parallel requests buy guesses.
+/// clock (the one clock of the tokens), and every code checked is counted before it is compared by a guard of its own
+/// (<c>ConfirmEmailHandler</c>), so neither many tokens nor parallel requests buy guesses. A token issued when the browser
+/// sends its previous one (of the same account and address, still in force) also carries the previous code, so the last
+/// two codes e-mailed both confirm (review R1-Y03: a code that arrived after the owner asked again opened nothing). The
+/// typed code is read without any white space, separator or dash (review R6-Y05: a no-break space pasted from an e-mail).
 /// </summary>
 /// <param name="dataProtection">The Data Protection provider.</param>
 /// <param name="timeProvider">The clock.</param>
@@ -33,12 +36,23 @@ internal sealed class EmailConfirmations(IDataProtectionProvider dataProtection,
     /// <summary>
     /// The version of the token's layout.
     /// </summary>
-    private const byte Version = 1;
+    private const byte Version = 2;
 
     /// <summary>
-    /// The length of the token's part before the address: version, account, moment, code.
+    /// The version of the tokens issued before the previous code was carried (still read: they live ten minutes).
     /// </summary>
-    private const int FixedLength = 1 + 16 + 8 + CodeLength;
+    private const byte FirstVersion = 1;
+
+    /// <summary>
+    /// The length of the first version's part before the address: version, account, moment, code.
+    /// </summary>
+    private const int FirstFixedLength = 1 + 16 + 8 + CodeLength;
+
+    /// <summary>
+    /// The length of the token's part before the address: version, account, moment, code, the previous code's moment
+    /// (0 when there is none) and the previous code.
+    /// </summary>
+    private const int FixedLength = FirstFixedLength + 8 + CodeLength;
 
     /// <summary>
     /// The longest token read (an address is at most 256 characters).
@@ -61,32 +75,56 @@ internal sealed class EmailConfirmations(IDataProtectionProvider dataProtection,
     public static TimeSpan Lifetime { get; } = TimeSpan.FromMinutes(10);
 
     /// <summary>
-    /// Compares a typed code with the e-mailed one in constant time; spaces and dashes are ignored.
+    /// Reads a typed code: its characters without white space, separators (a no-break space, a zero-width one) and dashes
+    /// of any kind (review R6-Y05), like the activation's codes; whatever else it holds stays and fails the comparison.
+    /// </summary>
+    /// <param name="typed">The code the owner typed.</param>
+    /// <returns>The code to compare.</returns>
+    public static string Normalize(string? typed)
+        => new([.. (typed ?? string.Empty).Where(static c => !char.IsWhiteSpace(c) && !char.IsSeparator(c) && char.GetUnicodeCategory(c) is not (UnicodeCategory.DashPunctuation or UnicodeCategory.Format))]);
+
+    /// <summary>
+    /// Compares a typed code with the codes the token accepts in constant time: its newest one, and the previous one while
+    /// that is in force (review R1-Y03).
     /// </summary>
     /// <param name="confirmation">The confirmation.</param>
-    /// <param name="typed">The code the owner typed.</param>
-    /// <returns><see langword="true"/> when they match.</returns>
-    public static bool Matches(EmailConfirmation confirmation, string? typed)
+    /// <param name="typed">The code the owner typed (<see cref="Normalize"/> reads it).</param>
+    /// <param name="now">The current moment.</param>
+    /// <returns><see langword="true"/> when it is one of them.</returns>
+    public static bool Matches(EmailConfirmation confirmation, string? typed, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(confirmation);
-        var normalized = (typed ?? string.Empty).Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
-        return normalized.Length == CodeLength
-            && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(normalized), Encoding.ASCII.GetBytes(confirmation.Code));
+        var normalized = Normalize(typed);
+        if (normalized.Length != CodeLength || !normalized.All(char.IsAsciiDigit))
+        {
+            return false;
+        }
+
+        var bytes = Encoding.ASCII.GetBytes(normalized);
+        var newest = CryptographicOperations.FixedTimeEquals(bytes, Encoding.ASCII.GetBytes(confirmation.Code));
+        var previous = confirmation is { PreviousCode: { } code, PreviousIssuedAt: { } issued }
+            && now < issued + Lifetime
+            && CryptographicOperations.FixedTimeEquals(bytes, Encoding.ASCII.GetBytes(code));
+        return newest | previous;
     }
 
     /// <summary>
-    /// Issues a code for an account's address.
+    /// Issues a code for an account's address. When the browser sends the token of the code it holds — of the same
+    /// account and address, still in force —, the new token accepts that code too (review R1-Y03): the last two codes
+    /// e-mailed confirm, whichever arrives.
     /// </summary>
     /// <param name="userId">The account.</param>
     /// <param name="email">The address the code goes to.</param>
+    /// <param name="previousToken">The token of the code the browser holds, or <see langword="null"/>.</param>
     /// <returns>The opaque token and what it carries.</returns>
-    public (string Token, EmailConfirmation Confirmation) Issue(Guid userId, string email)
+    public (string Token, EmailConfirmation Confirmation) Issue(Guid userId, string email, string? previousToken = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(email);
         var now = timeProvider.GetUtcNow();
         var issuedAt = DateTimeOffset.FromUnixTimeSeconds(now.ToUnixTimeSeconds());
         var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
-        var confirmation = new EmailConfirmation(userId, email, code, issuedAt);
+        var before = Read(previousToken) is { } held && held.UserId == userId && string.Equals(held.Email, email, StringComparison.Ordinal) ? held : null;
+        var confirmation = new EmailConfirmation(userId, email, code, issuedAt, before?.Code, before?.IssuedAt);
 
         var address = Encoding.UTF8.GetBytes(email);
         var payload = new byte[FixedLength + address.Length];
@@ -94,6 +132,12 @@ internal sealed class EmailConfirmations(IDataProtectionProvider dataProtection,
         userId.TryWriteBytes(payload.AsSpan(1, 16));
         BinaryPrimitives.WriteInt64BigEndian(payload.AsSpan(17, 8), issuedAt.ToUnixTimeSeconds());
         Encoding.ASCII.GetBytes(code, payload.AsSpan(25, CodeLength));
+        if (before is not null)
+        {
+            BinaryPrimitives.WriteInt64BigEndian(payload.AsSpan(FirstFixedLength, 8), before.IssuedAt.ToUnixTimeSeconds());
+            Encoding.ASCII.GetBytes(before.Code, payload.AsSpan(FirstFixedLength + 8, CodeLength));
+        }
+
         address.CopyTo(payload.AsSpan(FixedLength));
         return (WebEncoders.Base64UrlEncode(_protector.Protect(payload)), confirmation);
     }
@@ -121,7 +165,8 @@ internal sealed class EmailConfirmations(IDataProtectionProvider dataProtection,
             return null;
         }
 
-        if (payload.Length <= FixedLength || payload[0] != Version)
+        var fixedLength = payload.Length > 0 && payload[0] == FirstVersion ? FirstFixedLength : FixedLength;
+        if (payload.Length <= fixedLength || payload[0] is not (Version or FirstVersion))
         {
             return null;
         }
@@ -129,11 +174,17 @@ internal sealed class EmailConfirmations(IDataProtectionProvider dataProtection,
         var userId = new Guid(payload.AsSpan(1, 16));
         var issuedAt = DateTimeOffset.FromUnixTimeSeconds(BinaryPrimitives.ReadInt64BigEndian(payload.AsSpan(17, 8)));
         var code = Encoding.ASCII.GetString(payload.AsSpan(25, CodeLength));
-        var email = Encoding.UTF8.GetString(payload.AsSpan(FixedLength));
+        var email = Encoding.UTF8.GetString(payload.AsSpan(fixedLength));
         var now = timeProvider.GetUtcNow();
         if (issuedAt > now + ClockSkew || now >= issuedAt + Lifetime)
         {
             return null;
+        }
+
+        if (fixedLength == FixedLength && BinaryPrimitives.ReadInt64BigEndian(payload.AsSpan(FirstFixedLength, 8)) is > 0 and var previousAt)
+        {
+            var previousCode = Encoding.ASCII.GetString(payload.AsSpan(FirstFixedLength + 8, CodeLength));
+            return new EmailConfirmation(userId, email, code, issuedAt, previousCode, DateTimeOffset.FromUnixTimeSeconds(previousAt));
         }
 
         return new EmailConfirmation(userId, email, code, issuedAt);

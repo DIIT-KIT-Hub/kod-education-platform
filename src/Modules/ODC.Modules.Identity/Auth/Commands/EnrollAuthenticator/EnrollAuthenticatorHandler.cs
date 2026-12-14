@@ -95,19 +95,27 @@ internal sealed class EnrollAuthenticatorHandler(
             return Error.Validation(Texts.T("Код неправильний. Перевірте час на телефоні та спробуйте наступний код."));
         }
 
-        // The pending sign-in ends first: its token is redeemed, and a request that lost the race to another one (or
-        // whose token expired since the hold) is told there is no pending sign-in before the authenticator is enabled or
-        // a session issued (review R1-Q05: it answered 500).
-        if (!await flow.EndPendingAsync())
+        // The check may have read the account again (review R1-Y01: it changed since the password step): an account
+        // blocked meanwhile, or one whose authenticator another sign-in enrolled meanwhile, enrolls nothing here. Then the
+        // pending sign-in ends: its token is redeemed, and a request that lost the race to another one (or whose token
+        // expired since the hold) is told there is no pending sign-in before the authenticator is enabled or a session
+        // issued (review R1-Q05: it answered 500).
+        if (user.TwoFactorEnabled || !await signInManager.CanSignInAsync(user) || !await flow.EndPendingAsync())
         {
             return SignInFlow.NoPendingSignIn();
         }
 
-        // Both saves are made again after a race with a parallel attempt (review R1-V04: their results were ignored, so a
-        // lost race left the second factor off or the owner without recovery codes).
-        await saves.SaveAsync(user, () => userManager.SetTwoFactorEnabledAsync(user, true), cancellationToken);
+        // Both saves are made again after a race with a parallel attempt (review R1-V04), and a save that still fails
+        // issues no session (review R1-Y05: their results were ignored, so the owner was signed in with the second factor
+        // off or without recovery codes). The pending sign-in is over by then: the owner signs in again.
+        var enabled = await saves.SaveAsync(user, () => userManager.SetTwoFactorEnabledAsync(user, true), cancellationToken);
+        if (!enabled.Succeeded)
+        {
+            return Error.Concurrency();
+        }
+
         IEnumerable<string> codes = [];
-        await saves.SaveAsync(
+        var issued = await saves.SaveAsync(
             user,
             async () =>
             {
@@ -116,6 +124,11 @@ internal sealed class EnrollAuthenticatorHandler(
                 return codes.Any() ? IdentityResult.Success : AccountSaves.Conflict;
             },
             cancellationToken);
+        if (!issued.Succeeded)
+        {
+            return Error.Concurrency();
+        }
+
         await signInManager.SignInWithClaimsAsync(user, request.RememberMe, [new Claim(AppClaimTypes.AuthenticationMethod, "mfa")]);
 
         await audit.WriteAsync(AuditActions.AuthenticatorEnrolled, user.Id, user.FullName, null, cancellationToken);

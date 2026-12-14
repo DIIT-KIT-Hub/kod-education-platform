@@ -33,6 +33,14 @@ public sealed class SignInGuardStore(IServiceScopeFactory scopeFactory, TimeProv
     public static string DeviceKey(string nonce) => Hash("odc-sign-in-device:" + nonce);
 
     /// <summary>
+    /// The key of the guard of an account's codes confirming its address (review R1-Y03: a counter of its own, never the
+    /// lockout of the sign-in's second factor).
+    /// </summary>
+    /// <param name="userId">The account.</param>
+    /// <returns>The key.</returns>
+    public static string EmailConfirmationKey(Guid userId) => Hash("odc-email-confirmation:" + userId.ToString("D"));
+
+    /// <summary>
     /// Reserves an attempt: counts it unless the key is locked, and locks the key when the count reaches the threshold.
     /// While the failures stay at the threshold every further one locks again and starts the window anew, so after a lock
     /// a guesser gets one try per lock, never a fresh allowance.
