@@ -59,10 +59,18 @@ internal sealed class PendingAuditInterceptor(
     /// </summary>
     private AuditEntry? _writtenBefore;
 
+    /// <summary>
+    /// The context whose save under way is about to fail on a concurrency token: EF Core reports that failure as an
+    /// event of its own (<c>OptimisticConcurrencyException</c>), never through <c>SaveChangesFailed</c>, so what the save
+    /// attached is undone when the scope saves next (before it takes its entries), never in the middle of the failing save.
+    /// </summary>
+    private DbContext? _failedOnConcurrency;
+
     /// <inheritdoc />
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
         ArgumentNullException.ThrowIfNull(eventData);
+        UndoConcurrencyFailure();
         Attach(eventData.Context);
         return base.SavingChanges(eventData, result);
     }
@@ -71,8 +79,25 @@ internal sealed class PendingAuditInterceptor(
     public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(eventData);
+        UndoConcurrencyFailure();
         Attach(eventData.Context);
         return base.SavingChangesAsync(eventData, result, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public override InterceptionResult ThrowingConcurrencyException(ConcurrencyExceptionEventData eventData, InterceptionResult result)
+    {
+        ArgumentNullException.ThrowIfNull(eventData);
+        _failedOnConcurrency = eventData.Context;
+        return base.ThrowingConcurrencyException(eventData, result);
+    }
+
+    /// <inheritdoc />
+    public override ValueTask<InterceptionResult> ThrowingConcurrencyExceptionAsync(ConcurrencyExceptionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(eventData);
+        _failedOnConcurrency = eventData.Context;
+        return base.ThrowingConcurrencyExceptionAsync(eventData, result, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -191,23 +216,42 @@ internal sealed class PendingAuditInterceptor(
     }
 
     /// <summary>
+    /// Undoes what a save that failed on a concurrency token attached, before the scope's next save.
+    /// </summary>
+    private void UndoConcurrencyFailure()
+    {
+        if (_failedOnConcurrency is { } failed)
+        {
+            Undo(failed);
+        }
+    }
+
+    /// <summary>
     /// Undoes what a failed save attached (review R1-Y04): its entries leave the change tracker — a save made again would
     /// otherwise write them besides the entry it makes itself —, the waiting ones wait again with the changes recorded
-    /// before the save, and the command's first entry is the one before it.
+    /// before the save, and the command's first entry is the one before it. Doing it twice changes nothing.
     /// </summary>
     /// <param name="context">The context whose save failed.</param>
     private void Undo(DbContext? context)
     {
+        _failedOnConcurrency = null;
         _platform = [];
         if (context is not null)
         {
-            foreach (var (entry, _) in _attached)
+            try
             {
-                var tracked = context.Entry(entry);
-                if (tracked.State == EntityState.Added)
+                foreach (var (entry, _) in _attached)
                 {
-                    tracked.State = EntityState.Detached;
+                    var tracked = context.Entry(entry);
+                    if (tracked.State == EntityState.Added)
+                    {
+                        tracked.State = EntityState.Detached;
+                    }
                 }
+            }
+            catch (ObjectDisposedException)
+            {
+                // A context already disposed saves nothing again: its entries need not leave it.
             }
         }
 

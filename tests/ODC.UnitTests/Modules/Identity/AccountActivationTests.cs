@@ -747,14 +747,17 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
     [Fact]
     public async Task Every_spelling_that_finds_the_account_shares_its_limits()
     {
-        // Review R1-T03: the long s (U+017F) stays itself in lower case but finds the account of "s" in Identity, which
-        // compares upper case; hashed in lower case it was another address with limits of its own. (A decomposed accent
-        // never gets this far: the address check refuses it.)
+        // Review R1-T03: the long s (U+017F) stayed itself in lower case but found the account of "s" in Identity, which
+        // compares upper case; hashed in lower case it was another address with limits of its own. Since review R4-Y01
+        // the address check refuses every mailbox that is not ASCII (like a decomposed accent before it), so such a
+        // spelling gets no request at all, and the spellings left differ only in case.
         await using var scope = _services.CreateAsyncScope();
         var activation = scope.ServiceProvider.GetRequiredService<AccountActivationService>();
+        Assert.False((await activation.StartAsync("\u017Fam@example.com", null, null, TestContext.Current.CancellationToken)).IsSuccess);
+        Assert.Empty(_emails.Sent);
         for (var i = 0; i < 5; i++)
         {
-            var spelling = i % 2 == 0 ? "\u017Fam@example.com" : "Sam@example.com";
+            var spelling = i % 2 == 0 ? "sam@example.com" : "Sam@example.com";
             Assert.True((await activation.StartAsync(spelling, null, null, TestContext.Current.CancellationToken)).IsSuccess);
             _clock.Advance(TimeSpan.FromMinutes(1));
         }
