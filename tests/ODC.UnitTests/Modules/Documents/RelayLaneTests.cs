@@ -39,11 +39,12 @@ public sealed class RelayLaneTests
         Assert.NotNull(second);
         Assert.Equal(0, lane.Free);
 
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        var late = await lane.EnterAsync("c", Token);
+        // It waits for a turn (review R7-Y04: told by the task still running, not by a clock), then is refused.
+        var entering = lane.EnterAsync("c", Token);
+        Assert.False(entering.IsCompleted);
+        var late = await entering;
         Assert.Null(late.Turn);
         Assert.False(late.OverShare);
-        Assert.True(watch.Elapsed >= TimeSpan.FromMilliseconds(150), $"The request waited {watch.Elapsed}.");
         Assert.Equal(0, lane.HeldBy("c"));
 
         // A request waiting for a turn takes the one given back; a turn given back twice frees one place only.
@@ -69,12 +70,13 @@ public sealed class RelayLaneTests
         Assert.NotNull(first);
         Assert.NotNull(second);
 
-        // Beyond the share: refused at once, never queued (the wait above is long).
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        var third = await lane.EnterAsync("greedy", Token);
+        // Beyond the share: refused at once, never queued (the wait above is long) — the answer is there when the call
+        // returns (review R7-Y04: no clock, which a loaded machine slows down).
+        var entering = lane.EnterAsync("greedy", Token);
+        Assert.True(entering.IsCompleted);
+        var third = await entering;
         Assert.Null(third.Turn);
         Assert.True(third.OverShare);
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"The request waited {watch.Elapsed}.");
         Assert.Equal(2, lane.HeldBy("greedy"));
         Assert.Equal(2, lane.Free);
 

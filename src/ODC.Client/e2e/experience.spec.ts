@@ -52,9 +52,17 @@ test.describe("experience", () => {
         await expect(page).toHaveURL(/\/help$/);
         await expect(page.getByRole("heading", { name: "Довідка Кабінету організаційних документів" })).toBeVisible();
 
-        await page.keyboard.press("Control+k");
+        // The manual's keyboard shortcut is attached by an effect after the heading shows (review R7-W07: a press right
+        // after it was sometimes lost), so it is pressed again until the search opens — only while it is closed, so a
+        // second press never closes it again.
         const search = page.getByRole("dialog", { name: "Пошук у довідці" });
-        await expect(search).toBeVisible();
+        await expect(async () => {
+            if (!(await search.isVisible())) {
+                await page.keyboard.press("Control+k");
+            }
+
+            await expect(search).toBeVisible({ timeout: 1_000 });
+        }).toPass({ timeout: 15_000 });
         await search.getByRole("combobox").fill("підписати документ");
         await expect(search.getByRole("option").first()).toBeVisible();
         await page.keyboard.press("Enter");

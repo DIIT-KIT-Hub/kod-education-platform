@@ -1,0 +1,53 @@
+name: IIT provenance
+
+# Where the browser files of the IIT signing library come from (review R7-V06, R7-W06): tools/IitProvenance/verify.mjs
+# downloads the sources src/ODC.Web/Native/iit/provenance.json names (the ID.GOV.UA sign widget), checks them against
+# the sizes and SHA-256 recorded there, rebuilds the files the cabinet ships and compares them with the group "browser"
+# of manifest.json. It runs whenever a change touches the library's files, the record or the tool, and by hand (e.g.
+# after IIT published a new release); src/ODC.Web/Native/iit/README.md describes a new release.
+on:
+  push:
+    branches: [develop, KOD/full-refactoring]
+    paths:
+      - "src/ODC.Web/Native/iit/**"
+      - "src/ODC.Web/wwwroot/lib/eusign/**"
+      - "tools/IitProvenance/**"
+      - ".github/workflows/iit-provenance.yml"
+  pull_request:
+    paths:
+      - "src/ODC.Web/Native/iit/**"
+      - "src/ODC.Web/wwwroot/lib/eusign/**"
+      - "tools/IitProvenance/**"
+      - ".github/workflows/iit-provenance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('iit-{0}', github.ref) || format('iit-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  provenance:
+    name: IIT browser files rebuilt from the ID.GOV.UA sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+      # Exit 1: a source or a rebuilt file differs from what is recorded and pinned; exit 2: a source could not be read
+      # (the publisher did not answer). Either fails the job. The trust list is compared for information only (--data).
+      # The downloaded sources are data (nothing of them runs) and are kept as an artifact for the reviewer.
+      - name: Verify the provenance (tools/IitProvenance/verify.mjs)
+        run: node tools/IitProvenance/verify.mjs --data --save "$RUNNER_TEMP/iit-sources"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: iit-sources
+          path: ${{ runner.temp }}/iit-sources
+          if-no-files-found: ignore

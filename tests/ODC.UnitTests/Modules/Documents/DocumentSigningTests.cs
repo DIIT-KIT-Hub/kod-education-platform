@@ -14,6 +14,7 @@ using ODC.Modules.Documents.Documents.Queries.DownloadDocumentFiles;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Results;
@@ -70,6 +71,25 @@ public sealed class DocumentSigningTests(PostgresDatabase database) : DocumentTe
         await using var check = World.OpenContext();
         var holder = (await check.Documents.AsNoTracking().SingleAsync(d => d.Id == id, TestContext.Current.CancellationToken)).SigningTurnUserId;
         Assert.Equal(results[0].IsSuccess ? World.SignerA.Id : World.SignerA2.Id, holder);
+    }
+
+    [Fact]
+    public async Task Requests_on_contexts_of_their_own_read_the_accounts_through_master_contexts_of_their_own()
+    {
+        // Review R7-Y01: the test above flickered because both requests read the taxpayer number through the world's one
+        // master context at the same moment. As in production (a scope per request), each request on an organization
+        // context of its own has a master context of its own, while the world's shared request keeps the shared one.
+        await using var first = World.OpenContext();
+        await using var second = World.OpenContext();
+
+        var one = World.As(World.SignerA, first).Get<MasterDbContext>();
+        var other = World.As(World.SignerA2, second).Get<MasterDbContext>();
+
+        Assert.NotSame(one, other);
+        Assert.NotSame(World.World.Master, one);
+        Assert.NotSame(World.World.Master, other);
+        Assert.Same(World.World.Master, World.As(World.SignerA).Get<MasterDbContext>());
+        Assert.Equal(World.SignerA.TaxNumber, (await one.Users.AsNoTracking().SingleAsync(u => u.Id == World.SignerA.Id, TestContext.Current.CancellationToken)).TaxNumber);
     }
 
     [Fact]

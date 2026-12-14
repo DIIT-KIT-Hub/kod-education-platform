@@ -120,11 +120,15 @@ name). It runs the unit and integration tests
 (`CREATEDB`, `CREATEROLE`, never `SUPERUSER`, as in production; `AdministrationAccountTests` reproduces the PostgreSQL 16+
 `GRANT … WITH ADMIN OPTION`) — on a PostgreSQL 18 service with `pg_dump` 18 (TRX and
 Cobertura reports as artifacts; `.github/coverage/coverage-gate.mjs` fails a run below its minimum line coverage —
-raise the minimums in `ci.yml` when coverage grows) and lists vulnerable NuGet packages; the client job runs
+raise the minimums in `ci.yml` when coverage grows; a report a failed run did not write fails it with exit 2) and lists
+vulnerable NuGet packages — the integration tests, the coverage gate and the package list run after failed unit tests too,
+on their builds' outcome (`!cancelled()`, review R7-X04) —, and where the samples were unpacked the client's check of the
+real signed PDFs (`pnpm vitest run src/shared/signing/pdfRealSamples.test.ts`); the client job runs
 typecheck, lint, tests, the production build and `pnpm audit --prod`; the e2e job runs Playwright (`pnpm e2e`) on
 the built client and a Release server with the demo data; the migrations job (pull requests, pushes, by hand) first runs
 the self-tests of the CI gates (`node --test` of `.github/{migrations,codeql,dotnet}/*.test.mjs`), then
-`.github/migrations/migration-list-gate.mjs` judges the **transition** from the base (a pull request's base branch, a
+`.github/migrations/migration-list-gate.mjs` judges the **transition** from the base (a pull request's base branch as merged — `HEAD^1` of the merge commit
+checked out, review R7-W08 —, a
 push's previous head — fetched, or the job fails) to the change: the base's migrations stay the first ones and every
 migration both name keeps its files (`<id>.cs`, `<id>.Designer.cs`) byte for byte, unless `docs/migration-squashes.md`
 records exactly that transition (`` `<hash of the base's list>` → `<hash of the new list>` ``, review R5-V01) — and never
@@ -1074,7 +1078,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   the number of files and the format, never a file name); only the owner lists,
   downloads and deletes them).
 - **The relay** (`EuSignProxyEndpoint`) asks for the antiforgery token (the worker adds `X-CSRF-TOKEN` to the library's
-  requests, `sendTokenToRelay`), contacts only hosts of the trust list or `Signing:AllowedHosts` (DNS names with a dot)
+  requests, `sendTokenToRelay`), contacts only hosts of the trust list, the providers' known servers (`SigningOptions.KnownHosts`, in the code) or
+  `Signing:AllowedHosts` (DNS names with a dot; the operator's list only adds: review R7-W08)
   on the configured ports, and connects only to public addresses (`PublicAddresses.ConnectAsync`: loopback, private and
   link-local addresses are refused after the name is resolved); only hosts are logged. One deadline covers the whole
   exchange with a provider — the connection, the headers and the body (`EuSignProxyEndpoint.Timeout`:
@@ -1243,7 +1248,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   workers' own CSP (`/assets/workers/`: `script-src blob:`, `connect-src 'self'`); the worker and the token page hand
   the library only a trust list whose SHA-256 is the entity tag the server sent with it (`shared/signing/trustList.ts`,
   review R6-V02). Where the browser files come from is recorded in `Native/iit/provenance.json` and checked by
-  `node tools/IitProvenance/verify.mjs` (review R7-V06). A new release: replace the files,
+  `node tools/IitProvenance/verify.mjs` (review R7-V06), which the workflow `iit-provenance.yml` runs on every change of
+  those files or of the tool and by hand (review R7-W06). A new release: replace the files,
   run `IitManifestTests` with `ODC_UPDATE_IIT_MANIFEST=1`, review the diff (`src/ODC.Web/Native/iit/README.md`).
   **XAdES** (`XadesSignature`: a standalone file — detached over the files beside it, or holding them in objects — and
   the signatures file of ASiC-S/E, where a XAdES signature of an appended container is the one no earlier version

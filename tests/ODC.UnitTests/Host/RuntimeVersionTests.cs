@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ODC.Web.Hosting;
 
 namespace ODC.UnitTests.Host;
@@ -97,5 +98,27 @@ public sealed class RuntimeVersionTests
     {
         Assert.NotNull(RuntimeVersion.AspNetCoreVersion());
         Assert.Equal(11, RuntimeVersion.AspNetCoreVersion()!.Major);
+    }
+
+    [Fact]
+    public void The_build_server_gates_the_runtime_at_the_minimum_the_host_refuses_below()
+    {
+        // Review R7-W08: CI's runtime gate (.github/dotnet/runtime-gate.mjs, in the server and the end-to-end jobs) names
+        // the minimum by hand; it must be the host's own, or a raised minimum would leave CI testing on a runtime the host
+        // refuses (or the gate refusing one the host runs on). The SDK global.json pins brings a runtime of its band.
+        var root = ServerAssemblies.RepositoryRoot();
+        var workflow = File.ReadAllText(Path.Combine(root, ".github", "workflows", "ci.yml"));
+        const string Gate = "runtime-gate.mjs ";
+        var gates = workflow.Split('\n')
+            .Where(static line => line.Contains(Gate, StringComparison.Ordinal))
+            .Select(static line => line[(line.IndexOf(Gate, StringComparison.Ordinal) + Gate.Length)..].Trim())
+            .ToList();
+
+        Assert.True(gates.Count >= 2, "The server and the end-to-end jobs both gate the runtime.");
+        Assert.All(gates, version => Assert.Equal(RuntimeVersion.Minimum.ToString(3), version));
+
+        using var sdk = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "global.json")));
+        var pinned = Version.Parse(sdk.RootElement.GetProperty("sdk").GetProperty("version").GetString()!);
+        Assert.Equal((RuntimeVersion.Minimum.Major, RuntimeVersion.Minimum.Minor), (pinned.Major, pinned.Minor));
     }
 }

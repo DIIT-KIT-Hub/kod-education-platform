@@ -94,9 +94,14 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d postgres -c "CREATE ROLE odc_ci LOGIN PASSWORD 'odc-ci-nosuper' NOSUPERUSER CREATEDB CREATEROLE NOREPLICATION NOBYPASSRLS"
           test "$(psql -X -Atq -d postgres -c "SELECT rolsuper OR rolbypassrls OR rolreplication FROM pg_roles WHERE rolname = 'odc_ci'")" = "f"
       - run: dotnet tool restore
-      # Restores run in locked mode on the build server (Directory.Build.props: RestoreLockedMode when CI=true).
-      - run: dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Release -p:SkipClientBuild=true
-      - run: dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Release -p:SkipClientBuild=true
+      # Restores run in locked mode on the build server (Directory.Build.props: RestoreLockedMode when CI=true). The
+      # builds have ids: every later step that needs their output runs when its build succeeded, whatever the steps in
+      # between did (review R7-Y01, R7-X04: a red unit test must not hide the integration tests, the coverage or the
+      # vulnerable packages), and none runs on a build that failed or a run that was cancelled.
+      - id: build_unit
+        run: dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Release -p:SkipClientBuild=true
+      - id: build_integration
+        run: dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Release -p:SkipClientBuild=true
       - name: The model matches the migrations (both databases)
         env:
           SkipClientBuild: "true"
@@ -112,6 +117,9 @@ jobs:
       # requests, forks, other branches) skips them with a notice — and fails when the key reaches it anyway (a repository
       # or organization secret of that name would hand it to any pull request: review R7-V01).
       - name: Signing samples (decrypted only in runs of the protected branches)
+        id: samples
+        # Needs only the checkout: a failed model check above must not leave the tests below without their samples.
+        if: ${{ !cancelled() }}
         env:
           SIGNING_SAMPLES_KEY: ${{ env.ODC_TRUSTED_RUN == 'true' && secrets.SIGNING_SAMPLES_KEY || '' }}
           KEY_REACHES_THIS_RUN: ${{ secrets.SIGNING_SAMPLES_KEY != '' }}
@@ -137,20 +145,42 @@ jobs:
       # here as the systemd unit of docs/DEPLOYMENT.md names /opt/odc/iit in production: the library's loader (libosi.so)
       # looks for its modules there, so the tests load the library the way the server does.
       - name: Unit tests (TRX, coverage)
+        if: ${{ !cancelled() && steps.build_unit.outcome == 'success' }}
         run: dotnet test tests/ODC.UnitTests -c Release --no-build --results-directory TestResults/unit --report-trx --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/tests/ODC.UnitTests/bin/Release/net11.0/iit
+      # Runs after failed unit tests too (review R7-X04): one red test there must not leave the integration tests unrun.
       - name: Integration tests (TRX, coverage)
+        if: ${{ !cancelled() && steps.build_integration.outcome == 'success' }}
         run: dotnet test tests/ODC.IntegrationTests -c Release --no-build --results-directory TestResults/integration --report-trx --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/tests/ODC.IntegrationTests/bin/Release/net11.0/iit
+      # The client's reading of the real signed PDFs (src/shared/signing/pdfRealSamples.test.ts, review R6-N02) needs the
+      # samples this job unpacked, so it runs here and only when they were unpacked (a run of a protected branch with the
+      # key): the test fails when ODC_SIGNING_SAMPLES names the kind "signed" and the folder is missing.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        if: ${{ !cancelled() && steps.samples.outcome == 'success' && env.ODC_TRUSTED_RUN == 'true' && env.ODC_SAMPLES_MISSING != 'true' }}
+        with:
+          node-version: 24
+      - name: Client check of the real signed PDFs
+        if: ${{ !cancelled() && steps.samples.outcome == 'success' && env.ODC_TRUSTED_RUN == 'true' && env.ODC_SAMPLES_MISSING != 'true' }}
+        working-directory: src/ODC.Client
+        run: |
+          set -euo pipefail
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm vitest run src/shared/signing/pdfRealSamples.test.ts
       # The failed tests as annotations of the run (readable without signing in, unlike the job's log).
       - name: Failed tests (annotations)
         if: failure()
         run: node .github/tests/trx-annotations.mjs TestResults/unit/*.trx TestResults/integration/*.trx
       # Both runs merged line by line (a line counts when either run covered it); generated code and migrations are left
-      # out. Measured 2026-12-06: server 91.2 % lines / 80.9 % branches, domain 97.5 % / 91.5 %.
+      # out. Measured 2026-12-06: server 91.2 % lines / 80.9 % branches, domain 97.5 % / 91.5 %. It runs whenever both
+      # builds succeeded, also after failed tests (review R7-Y01): a failed test still writes its run's report, so the
+      # coverage is measured and shown; a run that crashed before writing its report leaves it missing, and the gate
+      # fails on that by name (coverage measured without one of the runs would be lower and say nothing true).
       - name: Coverage of the server (unit + integration) and of the modules' domain
+        if: ${{ !cancelled() && steps.build_unit.outcome == 'success' && steps.build_integration.outcome == 'success' }}
         run: |
           node .github/coverage/coverage-gate.mjs --label server --lines 90 --branches 80 --exclude "$GENERATED" $REPORTS
           node .github/coverage/coverage-gate.mjs --label domain --lines 96 --branches 90 --include "/Modules/**/Domain/" $REPORTS
@@ -164,7 +194,9 @@ jobs:
           path: |
             TestResults/**/*.trx
             TestResults/**/coverage.cobertura.xml
+      # Needs only the restore of the builds, never the tests' result (review R7-Y01).
       - name: Vulnerable NuGet packages (direct and transitive)
+        if: ${{ !cancelled() && steps.build_unit.outcome == 'success' && steps.build_integration.outcome == 'success' }}
         run: |
           # A failure of the command itself (no restore, no feed) fails the step too, not only a vulnerable package.
           set -euo pipefail
@@ -204,13 +236,14 @@ jobs:
       - name: The migration list only appends to the base's and released migrations stay unchanged
         env:
           EVENT: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref }}
           BEFORE: ${{ github.event.before }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
           if [ "$EVENT" = "pull_request" ]; then
-            base="origin/$BASE_REF"
+            # The checked-out commit is the merge GitHub computed for the pull request: its first parent is the base it
+            # was merged onto, while the base branch's tip may have moved since (review R7-W08).
+            base=$(git rev-parse "HEAD^1")
           elif [ "$EVENT" = "push" ] && [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
             # A push compares with the branch as it was (a forced push too: its old head is fetched by its id); a head
             # that cannot be fetched fails the job, it is never skipped.

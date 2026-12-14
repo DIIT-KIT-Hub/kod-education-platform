@@ -5,14 +5,34 @@
 *.ps1     text eol=crlf
 *.cmd     text eol=crlf
 
+# Binary by name, never by git's guess (review R7-W08: the Manrope fonts were left to it): every binary kind the
+# repository holds or its tools write.
 *.p7b     binary
+*.p7s     binary
+*.cer     binary
+*.der     binary
+*.pfx     binary
+*.p12     binary
+*.woff    binary
 *.woff2   binary
+*.ttf     binary
+*.otf     binary
 *.png     binary
+*.jpg     binary
+*.jpeg    binary
+*.gif     binary
+*.webp    binary
 *.avif    binary
 *.ico     binary
+*.pdf     binary
 *.gz      binary
+*.zip     binary
 *.xlsx    binary
+*.docx    binary
 *.enc     binary
+*.dll     binary
+*.so      binary
+*.exe     binary
 
 # The official signing library is vendored as-is.
 src/ODC.Web/wwwroot/lib/eusign/** -text -diff linguist-vendored

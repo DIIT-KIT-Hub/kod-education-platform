@@ -12,7 +12,9 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// </summary>
 /// <param name="limits">The limits.</param>
 /// <param name="signedBytes">The bytes of the signed files (an enveloping signature may hold them).</param>
-internal sealed class XadesBudget(XadesLimits limits, long signedBytes)
+/// <param name="spent">Told of every byte counted by <see cref="Processed"/> (the total of the server's XML checks:
+/// <see cref="XadesInspection.ProcessedBytes"/>), or <see langword="null"/>.</param>
+internal sealed class XadesBudget(XadesLimits limits, long signedBytes, Action<long>? spent = null)
 {
     /// <summary>
     /// The moment the current stage must end, in <see cref="Stopwatch"/> ticks (none before the first stage begins).
@@ -97,7 +99,9 @@ internal sealed class XadesBudget(XadesLimits limits, long signedBytes)
     /// <param name="bytes">The bytes.</param>
     public void Processed(long bytes)
     {
-        _processed += Math.Max(0, bytes);
+        var counted = Math.Max(0, bytes);
+        _processed += counted;
+        spent?.Invoke(counted);
         if (_processed > MaxProcessed)
         {
             throw new XadesLimitException("The transforms and digests processed too many bytes.");

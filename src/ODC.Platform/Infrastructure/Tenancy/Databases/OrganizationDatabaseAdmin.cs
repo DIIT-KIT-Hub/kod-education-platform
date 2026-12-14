@@ -963,8 +963,9 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// <summary>
     /// Runs a change of a role that needs the administration account to administer it. Since PostgreSQL 16
     /// <c>CREATEROLE</c> covers only the roles an account created itself: after a move to another administration account
-    /// (<c>ConnectionStrings:Administration</c>) the roles the previous one created are refused with a message that says
-    /// what the operator does (review R5-N07).
+    /// (<c>ConnectionStrings:Administration</c>) — or the first one, where the master's owner created the roles before —
+    /// the roles the previous one created are refused with a message that names the statement the operator runs and
+    /// every role it is needed for (reviews R5-N07, R5-X05; docs/DEPLOYMENT.md).
     /// </summary>
     /// <param name="connection">The administration connection.</param>
     /// <param name="role">The role.</param>
@@ -980,8 +981,10 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         {
             var administrator = new NpgsqlConnectionStringBuilder(connection.ConnectionString).Username;
             throw new InvalidOperationException(
-                $"The administration account {administrator} may not administer the role {role}: since PostgreSQL 16 CREATEROLE covers only the roles an account created itself. "
-                + $"Let the account that created it (or a superuser) run GRANT \"{role}\" TO \"{administrator}\" WITH ADMIN OPTION for every role of the organizations, then start again (docs/ORGANIZATION-DATABASES.md).",
+                $"The administration account {administrator} may not administer the role {role}: since PostgreSQL 16 CREATEROLE covers only the roles an account created itself, "
+                + "and this one was created by another account (a former administration account, or the master's owner while ConnectionStrings:Administration was not set). "
+                + $"Let the account that created it (or a superuser) run GRANT \"{role}\" TO \"{administrator}\" WITH ADMIN OPTION, and the same for every other role it created "
+                + "(each organization's <database>_owner and <database>_app, the master's <master>_app), then start again (docs/DEPLOYMENT.md, docs/ORGANIZATION-DATABASES.md).",
                 exception);
         }
     }
