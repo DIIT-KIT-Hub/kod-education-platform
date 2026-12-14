@@ -405,7 +405,6 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   audit trail only `SELECT`/`INSERT` and `__EFMigrationsHistory` only `SELECT` — review R5-07: a forged or deleted
   migration kept the organization from the next start —, revoked in the transaction of the grants and again after
   every migration, then checked: `RestrictOrganizationAppAsync`); `CONNECT` is revoked from `PUBLIC`. Roles get
-  audit trail only `SELECT`/`INSERT`, revoked after every migration); `CONNECT` is revoked from `PUBLIC`. Roles get
   only `LOGIN`/`NOLOGIN`, `CONNECTION LIMIT` and `PASSWORD` (`RoleStatement`: what a non-superuser may set); an
   existing role with `SUPERUSER`, `CREATEDB`, `CREATEROLE`, `REPLICATION` or `BYPASSRLS` is refused. The
   administration account is made a member of both roles (to create, drop and end their connections). **The master
@@ -436,10 +435,6 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   role still holds beyond that is read back in the same transaction and refuses the start (a grant to `PUBLIC`,
   `pg_write_all_data`, `pg_read_all_data`); refused too: a role that is or belongs to the owner or the trail's owner);
   `PrepareLogTableAsync` revokes the log table from it again as it creates it. The operator's commands repair the role first
-  gives them —, DML on every table and sequence and the default privileges, then `UPDATE`/`DELETE`/`TRUNCATE` of
-  `audit_entries` and writing `__EFMigrationsHistory` revoked, in one transaction; refused: a role that is or belongs
-  to the owner or the trail's owner, or keeps those privileges through `PUBLIC` or `pg_write_all_data`); the log
-  table in the master gets nothing for it (`PrepareLogTableAsync`). The operator's commands repair the role first
   (they run without the start), under the start's advisory lock (`DatabaseInitializer.RepairMasterRoleAsync`, review
   R4-X03: a server starting meanwhile changes the same role), and wait for a start under way; they never touch a
   master a newer version migrated (`KnownMigrations`) and grant only what their own model needs — a table they do not
@@ -467,7 +462,6 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `Organizations:Servers` servers and of one operator command and two more, applied at every start; a suspension, a
   restore and a deletion empty only that organization's pools — `ClearPoolsOf`, every connection string built for it,
   review R5-10 —, never the master's, the log's or another organization's),
-  `Organizations:Servers` servers and two more, applied at every start),
   `OwnerConnectionStringOf` the owner's. The master's pool is `Database:MaxPoolSize` (30 per server, applied to its
   application connection — and to the owner's text the organizations' strings derive from — whatever the connection
   string says: Npgsql's default of 100 let a burst take every connection; review R5-Q02), the log always a pool of its
@@ -484,8 +478,6 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   databases, which the owner could not migrate on PostgreSQL 15+) — `SettingsValidation.OrganizationSettings` —, and
   every start warns, also while organizations created so remain (review R2-X03, `OrganizationOptions.SharedRolesReason`).
   A suspension locks the app role (`NOLOGIN`).
-  `Organizations:SeparateRoles=false` uses the master owner's credentials for every database. A suspension locks the app role
-  (`NOLOGIN`).
 - **Files** (`LocalFileStorage`, scoped): `{PrivateRoot}/orgs/{organization}/…` with the organization's key and
   `{PrivateRoot}/platform/…` (`tickets`, images) with the platform's key (`PlatformSecret`; created by the start,
   audited as `storage.platform-key-created` in the platform's trail, and only when nothing shows one existed — files
@@ -850,9 +842,6 @@ e-mail is configured.
   a stranger on four or more networks (4 × `MaxCodesPerHour` 5 = `MaxCodesPerAddressPerHour` 20) reaches the
   address's ceiling, and then every network, the owner's included, gets `too_many_codes` for the rest of that hour —
   again every hour they repeat it; it delays the activation and opens nothing (the pause and the long codes stand). The answers and limits stay the same whether or not an account is
-  address's ceiling, and while a code stands a browser whose network spent its codes still gets a request of its own
-  that the code opens (within the other browsers' budgets), so a stranger's burst never keeps the owner from the code
-  already e-mailed. The answers and limits stay the same whether or not an account is
   behind the address. Plus the `activation` rate limit policy (30 requests / 10 min per IP).
 - Error codes the client relies on: `activation_invalid`, `activation_expired`, `no_activation`, `too_many_codes` (429),
   `email_unavailable` (503). Audit: `auth.activation-code-sent`, `auth.activation-failed`, `auth.activation-locked`, `auth.account-activated`.
