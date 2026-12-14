@@ -265,6 +265,25 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
     }
 
     /// <summary>
+    /// The answer to the structural check of a signed PDF (<see cref="PdfInspection"/>): nothing when it was accepted,
+    /// else the error the signer sees. The shared fixtures of both PDF readers name these codes
+    /// (<c>tests/fixtures/pdf-parity</c>, review R6-Y01).
+    /// </summary>
+    /// <param name="verdict">The verdict.</param>
+    /// <param name="part">The part of the file it is about.</param>
+    /// <returns>The error, or <see langword="null"/> when the structure was accepted.</returns>
+    internal static Error? PdfRefusal(PdfCheck verdict, PdfPart part) => verdict switch
+    {
+        PdfCheck.Changed when part == PdfPart.Signers => Refused("signature_signers", Texts.T("Файл має містити рівно один новий підпис.")),
+        PdfCheck.Changed when part == PdfPart.ValidationData => Refused("signature_coverage", Texts.T("Підпис PDF охоплює не весь файл: підпишіть останню версію ще раз.")),
+        PdfCheck.Changed => Refused("signature_pdf_changed", Texts.T("Підписаний PDF змінює вміст документа, а не лише додає підпис.")),
+        PdfCheck.Malformed => Refused("signature_unreadable", Texts.T("Не вдалося прочитати структуру PDF: таблиця перехресних посилань не відповідає його об'єктам.")),
+        PdfCheck.TooComplex => Refused("signature_unreadable", Texts.T("PDF надто складний для перевірки на сервері: вкладеність, кількість об'єктів, обсяг стиснених даних або час перевірки перевищують межі.")),
+        PdfCheck.Busy => new Error(BusyCode, Texts.T("Сервер зараз перевіряє багато PDF. Спробуйте ще раз за хвилину."), ErrorType.Unavailable),
+        _ => null,
+    };
+
+    /// <summary>
     /// Finds the new CAdES signature: the only one of a first signature, or the one more of an appended file that keeps
     /// every earlier signature whole (<see cref="Added"/>); the document is the content (inside or outside the
     /// container).
@@ -1175,20 +1194,9 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         // security store) and document time-stamps, each added the same way. All of it is read through the
         // cross-reference within the limits of the PDF reading (R3-T02).
         var (verdict, part, stamps) = pdfInspection.Check(pdf, basis.Length, new PdfByteRange(length1, offset2, length2));
-        switch (verdict)
+        if (PdfRefusal(verdict, part) is { } refusal)
         {
-            case PdfCheck.Changed when part == PdfPart.Signers:
-                return Refused("signature_signers", Texts.T("Файл має містити рівно один новий підпис."));
-            case PdfCheck.Changed when part == PdfPart.ValidationData:
-                return Refused("signature_coverage", Texts.T("Підпис PDF охоплює не весь файл: підпишіть останню версію ще раз."));
-            case PdfCheck.Changed:
-                return Refused("signature_pdf_changed", Texts.T("Підписаний PDF змінює вміст документа, а не лише додає підпис."));
-            case PdfCheck.Malformed:
-                return Refused("signature_unreadable", Texts.T("Не вдалося прочитати структуру PDF: таблиця перехресних посилань не відповідає його об'єктам."));
-            case PdfCheck.TooComplex:
-                return Refused("signature_unreadable", Texts.T("PDF надто складний для перевірки на сервері: вкладеність, кількість об'єктів, обсяг стиснених даних або час перевірки перевищують межі."));
-            case PdfCheck.Busy:
-                return new Error(BusyCode, Texts.T("Сервер зараз перевіряє багато PDF. Спробуйте ще раз за хвилину."), ErrorType.Unavailable);
+            return refusal;
         }
 
         foreach (var stamp in stamps)

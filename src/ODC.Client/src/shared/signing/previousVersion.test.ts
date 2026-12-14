@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { bytes, claimedTime, PdfBuilder, placeholder, sealed, signatureValue } from "@/test/pdf";
+import { form40, formDocument, storeObjects } from "@/test/pdfParity";
 import {
     checkPrevious,
     isCumulative,
@@ -115,6 +116,20 @@ describe("checkPrevious", () => {
         const encrypted = new PdfBuilder().sign().update("", { trailer: " /Encrypt << /Filter /Standard >>" });
         await expect(checkPrevious("PAdES", encrypted.bytes, document, 1, library)).rejects.toThrow(unreadableStructure);
         expect(library.pdfSignatures).not.toHaveBeenCalled();
+    });
+
+    it("appends to no version whose validation data add an object a freed number's last definition names (R6-Y01)", async () => {
+        for (const generation of [0, 1]) {
+            const attack = formDocument(generation).sign();
+            const registered = bytes(attack.text.slice(0, attack.signedFrom));
+            attack.update(storeObjects(attack, " 40 0 R") + form40());
+            await expect(checkPrevious("PAdES", attack.bytes, registered, 1, reader({ pdf: 1 }))).rejects.toThrow(otherDocument);
+
+            // The same history with validation data of its own: appended to as usual.
+            const plain = formDocument(generation).sign();
+            const document = bytes(plain.text.slice(0, plain.signedFrom));
+            await expect(checkPrevious("PAdES", plain.validationData().bytes, document, 1, reader({ pdf: 1 }))).resolves.toBeUndefined();
+        }
     });
 
     it("checks the document inside an enveloped CAdES container", async () => {

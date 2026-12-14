@@ -7,8 +7,11 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// every one of them exactly where it stands and nothing else of its own, and <c>startxref</c> naming that section; the
 /// first section's <c>/Prev</c> is the signed version's newest section and each next one's the one before. An entry
 /// that points before the revision must repeat the current entry of that number (an object listed again unchanged),
-/// never an older definition, and no object in use is freed (whatever the free entry's generation: PDFium ignores a
-/// table's free rows, review R3-X01) or defined again under another generation. So every object a viewer can reach is
+/// never an older definition, and no object in use is freed (whatever the free entry's generation: PDFium skips a
+/// classic table's free row of generation 0, review R3-X01) or defined again under another generation — nor one the
+/// signed version freed under another generation than its last definition's (review R6-Y02: pdf.js, finding an object
+/// of another generation than the reference it follows, rebuilds the cross-reference from the text of the file and
+/// reads other objects than the check). So every object a viewer can reach is
 /// one the check sees, and every object the check sees is the one a viewer uses. A number the signed version's own
 /// sections freed keeps its last definition (<see cref="PdfFile.LastDefinition"/>): the update may define it again,
 /// and that is a change of the object PDFium still shows, never a new object (<see cref="PdfIncrement"/>); an entry
@@ -366,8 +369,10 @@ internal sealed class PdfUpdate
             }
 
             // An object in use is defined again under its generation (review R3-X01): the references to it name that
-            // generation, and a reader that checks it and one that does not would take different objects.
-            var current = state.TryGetValue(found.Number, out var earlier) ? earlier : before.Entry(found.Number);
+            // generation, and a reader that checks it and one that does not would take different objects. A number the
+            // signed version freed keeps the generation of its last definition (review R6-Y02): the update changes the
+            // object a viewer that skips the free row still reads, and the references to it name that generation.
+            var current = state.TryGetValue(found.Number, out var earlier) ? earlier : before.LastEntryInUse(found.Number);
             if (current is { } now && now.Generation != found.Generation)
             {
                 throw PdfStructureException.Malformed("An object of the update is defined again with another generation.");

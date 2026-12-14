@@ -19,9 +19,12 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// </para>
 /// <para>
 /// Every number remembers its last definition in use (review R3-X01, <see cref="EverUsed"/>, <see cref="LastDefinition"/>):
-/// a newer section may free a number an older one used — incremental saves free deleted objects so —, but PDFium
-/// ignores a table's free rows when it merges the sections, so for it the object stays alive while pdf.js takes the
-/// number as free. An update that defines such a number again therefore changes that object, never adds a new one
+/// a newer section may free a number an older one used — incremental saves free deleted objects so —, and viewers do
+/// not agree on it: PDFium skips a classic table's free row of generation 0, so for it the object stays alive, while a
+/// row of a higher generation and a free entry of a cross-reference stream free it there too, and pdf.js takes the
+/// number as free in every case. The reading keeps the object alive in all three cases — its last definition is read
+/// for the references of the file (<see cref="IsReferenced"/>) and laid beside the other objects —, so it sees at least
+/// what any viewer sees. An update that defines such a number again therefore changes that object, never adds a new one
 /// (<see cref="PdfIncrement"/> compares it with its last definition). A hybrid file's table and its <c>/XRefStm</c> are
 /// one revision: a number free in the table and in use in the stream is in use (the stream decides, as ISO 32000-2
 /// §7.5.8.4 and PDFium read it: the way Word writes such files), while one in use in the table and free in the stream,
@@ -242,6 +245,16 @@ internal sealed class PdfFile
     /// <param name="number">The object number.</param>
     /// <returns>The entry, or <see langword="null"/> when the number is free or unknown.</returns>
     public PdfXrefEntry? Entry(int number) => _entries.TryGetValue(number, out var kept) && kept.Entry.InUse ? kept.Entry : null;
+
+    /// <summary>
+    /// Gets the entry of the last definition in use of a number: its current entry, or for a number a newer section
+    /// freed the entry in use before the free one (review R3-X01, R6-Y02: an update defines it again under that
+    /// generation).
+    /// </summary>
+    /// <param name="number">The object number.</param>
+    /// <returns>The entry, or <see langword="null"/> when the number was never in use.</returns>
+    public PdfXrefEntry? LastEntryInUse(int number)
+        => _entries.TryGetValue(number, out var kept) && LastEntry(kept) is { InUse: true } entry ? entry : null;
 
     /// <summary>
     /// Tells whether an object number is in use.
