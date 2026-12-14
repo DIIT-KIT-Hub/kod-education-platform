@@ -303,12 +303,10 @@ public sealed class PostgresServer : IAsyncDisposable
                 }
             }
 
-            // The names come from the slot number and the hash is hexadecimal: nothing from input. Dropping is slow on
-            // some systems, hence the long timeout.
+            // The names come from the slot number and the hash is hexadecimal: nothing from input.
             foreach (var name in new[] { master, organization })
             {
-                await using var drop = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)", _lock) { CommandTimeout = 300 };
-                await drop.ExecuteNonQueryAsync(cancellationToken);
+                await TestDatabases.DropAsync(_lock, name, cancellationToken);
             }
 
             await using (var context = new MasterDbContext(MasterOptions))

@@ -199,7 +199,7 @@ public sealed class MasterRoleTests
             await using (var asOwner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(ownerConnectionString) { Database = "postgres", Pooling = false, CommandTimeout = 300 }.ConnectionString))
             {
                 await asOwner.OpenAsync(CancellationToken.None);
-                await ExecuteAsync(asOwner, $"DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)", CancellationToken.None);
+                await TestDatabases.DropAsync(asOwner, database, CancellationToken.None);
             }
 
             await ExecuteAsync(asAdministrator, $"DROP ROLE IF EXISTS \"{app}\"", CancellationToken.None);
@@ -277,7 +277,7 @@ public sealed class MasterRoleTests
             await using (var asOwner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.OwnerConnectionString) { Database = "postgres", Pooling = false, CommandTimeout = 300 }.ConnectionString))
             {
                 await asOwner.OpenAsync(CancellationToken.None);
-                await ExecuteAsync(asOwner, $"DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)", CancellationToken.None);
+                await TestDatabases.DropAsync(asOwner, database, CancellationToken.None);
             }
 
             await ExecuteAsync(asAdministrator, $"DROP ROLE IF EXISTS \"{app}\"", CancellationToken.None);
@@ -343,7 +343,7 @@ public sealed class MasterRoleTests
             await using (var asOwner = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.OwnerConnectionString) { Database = "postgres", Pooling = false, CommandTimeout = 300 }.ConnectionString))
             {
                 await asOwner.OpenAsync(CancellationToken.None);
-                await ExecuteAsync(asOwner, $"DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)", CancellationToken.None);
+                await TestDatabases.DropAsync(asOwner, database, CancellationToken.None);
             }
 
             await ExecuteAsync(asAdministrator, $"DROP ROLE IF EXISTS \"{account}\"", CancellationToken.None);

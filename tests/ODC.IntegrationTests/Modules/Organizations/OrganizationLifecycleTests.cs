@@ -674,8 +674,7 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         await using (var connection = new NpgsqlConnection(app.AdministrationConnectionString))
         {
             await connection.OpenAsync(TestContext.Current.CancellationToken);
-            await using var drop = new NpgsqlCommand($"DROP DATABASE \"{organization.DatabaseName}\" WITH (FORCE)", connection);
-            await drop.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+            await TestDatabases.DropAsync(connection, organization.DatabaseName, TestContext.Current.CancellationToken);
         }
 
         // Resuming it now would serve nothing: it is refused and the organization stays suspended.

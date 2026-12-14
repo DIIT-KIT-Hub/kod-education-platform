@@ -286,8 +286,9 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
             return;
         }
 
-        // Pooled connections keep the databases open: close them and force the drop (PostgreSQL 13+). Every organization's
-        // database is named after the master one (<master>_org_<code>, OrganizationDatabases).
+        // Pooled connections keep the databases open: close them, then drop each as the cabinet does (never WITH (FORCE):
+        // TestDatabases). Every organization's database is named after the master one (<master>_org_<code>,
+        // OrganizationDatabases).
         NpgsqlConnection.ClearAllPools();
         var builder = new NpgsqlConnectionStringBuilder(_connectionString);
         var name = builder.Database;
@@ -310,12 +311,7 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
 
             foreach (var database in databases)
             {
-                await using var command = connection.CreateCommand();
-                command.CommandText = $"DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)";
-
-                // Dropping a database removes its files: on a busy server that takes longer than the default 30 s.
-                command.CommandTimeout = 300;
-                await command.ExecuteNonQueryAsync(CancellationToken.None);
+                await TestDatabases.DropAsync(connection, database, CancellationToken.None);
             }
 
             // Roles belong to the server, not to a database: every organization's database has an owner and an application
