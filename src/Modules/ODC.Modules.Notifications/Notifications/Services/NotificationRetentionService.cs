@@ -9,7 +9,7 @@ using ODC.Platform.Infrastructure.Tenancy.Registry;
 namespace ODC.Modules.Notifications.Notifications.Services;
 
 /// <summary>
-/// Every <see cref="Period"/> deletes the notifications past their retention (<see cref="NotificationRetentionOptions"/>)
+/// At the start and every <see cref="Period"/> deletes the notifications past their retention (<see cref="NotificationRetentionOptions"/>)
 /// in every ready organization, each in a scope of its own: an organization that is behind or fails is left out until
 /// the next round. Notifications are not audited (they follow from audited changes), so the deletion leaves no entry.
 /// </summary>
@@ -89,8 +89,10 @@ internal sealed partial class NotificationRetentionService(
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // The first round runs at the start (review R4-Q07): a server restarted more often than every six hours never
+        // deleted anything.
         using var timer = new PeriodicTimer(Period, time);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        do
         {
             try
             {
@@ -105,6 +107,7 @@ internal sealed partial class NotificationRetentionService(
                 LogFailed(logger, exception);
             }
         }
+        while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 
     /// <summary>

@@ -126,7 +126,10 @@ internal sealed partial class OutboxDispatcher(
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
+                // Like the master's (review R4-Q07): a visit that failed — the database was down for a moment — is tried
+                // again after a period, not only at the next sweep a minute later; the expectation it took is gone.
                 LogOrganizationFailed(logger, organization.Code, exception);
+                schedule.Expect(organization.Id, now + Period);
             }
         }
 

@@ -26,8 +26,15 @@ public sealed class EmailAdministration(IServiceScopeFactory scopeFactory, TimeP
     internal const string Operator = "email";
 
     /// <summary>
-    /// Counts the dead e-mails (the readiness check turns degraded while there are any, review R4-W02): one read of the
-    /// index on <c>(failed_at, next_attempt_at)</c>.
+    /// Gets how long a dead e-mail keeps the readiness check degraded after it died (review R4-Y05): long enough for a
+    /// monitor polling <c>/health/ready</c> and an operator looking once a day to notice it, short of the
+    /// <see cref="OutboxEmail.KeptDead"/> it is kept — one mistyped address made the cabinet degraded for a month. The
+    /// moment it died is <see cref="OutboxEmail.FailedAt"/>; a message brought back that dies again counts anew.
+    /// </summary>
+    public static TimeSpan AlertWindow { get; } = TimeSpan.FromDays(1);
+
+    /// <summary>
+    /// Counts the dead e-mails: one read of the index on <c>(failed_at, next_attempt_at)</c>.
     /// </summary>
     /// <param name="master">The master database.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -36,6 +43,22 @@ public sealed class EmailAdministration(IServiceScopeFactory scopeFactory, TimeP
     {
         ArgumentNullException.ThrowIfNull(master);
         return master.OutboxEmails.CountAsync(static e => e.FailedAt != null, cancellationToken);
+    }
+
+    /// <summary>
+    /// Counts the e-mails that died within <see cref="AlertWindow"/> before a moment (the readiness check turns
+    /// degraded while there are any, reviews R4-W02, R4-Y05): one read of the index on <c>(failed_at,
+    /// next_attempt_at)</c>.
+    /// </summary>
+    /// <param name="master">The master database.</param>
+    /// <param name="now">The moment.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>How many messages died recently.</returns>
+    public static Task<int> CountRecentlyDeadAsync(MasterDbContext master, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(master);
+        var since = now - AlertWindow;
+        return master.OutboxEmails.CountAsync(e => e.FailedAt != null && e.FailedAt >= since, cancellationToken);
     }
 
     /// <summary>

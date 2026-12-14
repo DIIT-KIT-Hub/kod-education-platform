@@ -24,7 +24,13 @@ public sealed class SmtpRefusalTests
     [InlineData(SmtpCommand.RcptTo, 501, "Syntax error in the address", "Permanent")]
     [InlineData(SmtpCommand.RcptTo, 450, "4.2.1 Try again later", "Transient")]
     [InlineData(SmtpCommand.MessageData, 451, "4.3.0 Local error", "Transient")]
-    [InlineData(SmtpCommand.MailFrom, 451, "4.7.1 Try again later", "Transient")]
+
+    // Review R4-Y03: a temporary refusal before the sender was accepted is the session's, not one message's.
+    [InlineData(SmtpCommand.MailFrom, 451, "4.7.1 Try again later", "Ours")]
+    [InlineData(SmtpCommand.MailFrom, 452, "4.3.1 Insufficient system storage", "Ours")]
+    [InlineData(SmtpCommand.MailFrom, 421, "4.7.0 Too many connections", "Ours")]
+    [InlineData(SmtpCommand.Auth, 454, "4.7.0 Temporary authentication failure", "Ours")]
+    [InlineData(SmtpCommand.Data, 451, "4.3.0 Local error", "Transient")]
     [InlineData(SmtpCommand.RcptTo, 552, "5.2.2 Mailbox full", "Transient")]
     [InlineData(SmtpCommand.MessageData, 552, "Requested mail action aborted: exceeded storage allocation", "Transient")]
     [InlineData(SmtpCommand.MessageData, 554, "Transaction failed", "Transient")]

@@ -316,6 +316,83 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     }
 
     [Fact]
+    public async Task A_temporary_refusal_of_the_sender_counts_an_attempt_only_for_the_message_it_met()
+    {
+        // Review R4-Y03: a 4xx answer to MAIL FROM was classified as one message's for now, so every message of the
+        // batch met it and counted an attempt (ten rounds of a busy server killed the queue). It is the session's: the
+        // message that met it counts one, the untried ones wait for its next attempt without counting one.
+        database.Reset();
+        await using var server = new FakeSmtpServer { SenderRefusal = "451 4.3.2 System not accepting network messages" };
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
+        await using var services = Services();
+        await QueueAsync(services, Smtp(server.Port), clock, Message("a@example.com"), Message("b@example.com"), Message("c@example.com"));
+        using var sender = Sender(services, Smtp(server.Port), clock);
+
+        Assert.Equal(3, await sender.SendDueAsync(Token));
+
+        var held = await StoredAsync(services);
+        var until = clock.GetUtcNow() + TimeSpan.FromMinutes(1);
+        Assert.Equal((1, "SmtpCommandException 451 4.3.2", until), (held[0].Attempts, held[0].LastError, held[0].NextAttemptAt));
+        Assert.All(held.Skip(1), r => Assert.Equal((0, (string?)null, until, (DateTimeOffset?)null), (r.Attempts, r.LastError, r.NextAttemptAt, r.FailedAt)));
+        Assert.Equal(1, server.Commands.Count(static c => c.StartsWith("MAIL", StringComparison.Ordinal)));
+
+        // No session before the pause is over; then everything goes.
+        Assert.Equal(0, await sender.SendDueAsync(Token));
+        server.SenderRefusal = null;
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(3, await sender.SendDueAsync(Token));
+        Assert.Equal(["a@example.com", "b@example.com", "c@example.com"], server.Delivered);
+    }
+
+    [Fact]
+    public async Task A_temporary_refusal_of_the_sender_after_a_delivery_pauses_nothing()
+    {
+        // Review R4-Y03 with R4-X01: the server took a message of this session, so it works for the cabinet: the message
+        // that met the refusal counts its attempt and the untried rest is due again at once.
+        database.Reset();
+        await using var server = new FakeSmtpServer { SenderRefusal = "452 4.3.1 Insufficient system storage", SenderRefusalAfter = 1 };
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
+        await using var services = Services();
+        await QueueAsync(services, Smtp(server.Port), clock, Message("a@example.com"), Message("b@example.com"), Message("c@example.com"));
+        using var sender = Sender(services, Smtp(server.Port), clock);
+
+        await sender.SendDueAsync(Token);
+
+        Assert.Equal(["a@example.com"], server.Delivered);
+        var left = await StoredAsync(services);
+        Assert.Equal((1, "SmtpCommandException 452 4.3.1"), (left[0].Attempts, left[0].LastError));
+        Assert.Equal((0, clock.GetUtcNow()), (left[1].Attempts, left[1].NextAttemptAt));
+    }
+
+    [Fact]
+    public async Task An_address_the_smtputf8_check_refuses_is_dead_alone_while_the_other_mail_goes()
+    {
+        // Review R4-Y01: with SMTPUTF8 announced MailKit checks an internationalized address before any command and
+        // throws SmtpUtf8AddressException (mixed scripts, an A-label domain beside a Cyrillic mailbox). The sender took
+        // it for a broken connection: nothing of the batch went and the whole queue was paused. The session is still
+        // good: the message is dead, the others go and nothing waits.
+        database.Reset();
+        await using var server = new FakeSmtpServer { Utf8 = true };
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 14, 9, 0, 0, TimeSpan.Zero));
+        await using var services = Services();
+        await QueueAsync(services, Smtp(server.Port), clock, Message("éі@example.com"), Message("і@xn--80a.com"), Message("a@example.com"), Message("й@example.com"));
+        using var sender = Sender(services, Smtp(server.Port), clock);
+
+        await sender.SendDueAsync(Token);
+
+        Assert.Equal(["a@example.com", "й@example.com"], server.Delivered);
+        var dead = await StoredAsync(services);
+        Assert.Equal(2, dead.Count);
+        Assert.All(dead, static r => Assert.NotNull(r.FailedAt));
+        Assert.All(dead, static r => Assert.StartsWith("SmtpUtf8AddressException ", r.LastError, StringComparison.Ordinal));
+
+        // Nothing is paused: a new message goes in the next round.
+        await QueueAsync(services, Smtp(server.Port), clock, Message("b@example.com"));
+        await sender.SendDueAsync(Token);
+        Assert.Equal("b@example.com", server.Delivered[^1]);
+    }
+
+    [Fact]
     public async Task A_failed_sign_in_counts_an_attempt_only_for_the_message_it_met_and_pauses_the_queue()
     {
         // Review R4-X01: a failure before the server accepted the sender — here the sign-in — still holds the whole mail.
@@ -934,6 +1011,12 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
         /// </summary>
         public string? AuthRefusal { get; set; }
 
+        /// <summary>
+        /// Gets or sets a value indicating whether the server announces <c>8BITMIME</c> and <c>SMTPUTF8</c> (RFC 6531), so
+        /// MailKit sends internationalized addresses — after its own check of them (review R4-Y01).
+        /// </summary>
+        public bool Utf8 { get; set; }
+
         /// <inheritdoc />
         public async ValueTask DisposeAsync()
         {
@@ -996,6 +1079,12 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
                 {
                     case "EHLO":
                         await writer.WriteLineAsync("250-odc.test");
+                        if (Utf8)
+                        {
+                            await writer.WriteLineAsync("250-8BITMIME");
+                            await writer.WriteLineAsync("250-SMTPUTF8");
+                        }
+
                         await writer.WriteLineAsync("250 AUTH PLAIN");
                         break;
                     case "AUTH":

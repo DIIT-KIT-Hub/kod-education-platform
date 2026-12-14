@@ -56,7 +56,7 @@ internal sealed class UpdateProfileHandler(
         var email = update.Email is null ? user.Email! : EmailAddress.Normalize(update.Email);
         if (email is null)
         {
-            return Error.Validation(Texts.T("Вкажіть коректну адресу електронної пошти."));
+            return Error.Validation(EmailAddress.Refusal(update.Email));
         }
 
         var personalDataChanged = !string.Equals(lastName.Trim(), user.LastName, StringComparison.Ordinal)

@@ -7,7 +7,7 @@ namespace ODC.Modules.Documents.Signing.Options;
 /// Settings of browser-side signing (section <c>Signing</c>). Only real qualified trust service providers are supported:
 /// there is no test environment.
 /// </summary>
-public sealed class SigningOptions
+public sealed class SigningOptions : IValidatableObject
 {
     /// <summary>
     /// The configuration section name.
@@ -35,6 +35,26 @@ public sealed class SigningOptions
     /// </summary>
     [Range(1, 256)]
     public int ProxyConcurrentRequests { get; set; } = 16;
+
+    /// <summary>
+    /// Gets or sets how many of the relay's exchanges one person (the signed-in account) may hold or wait for at once
+    /// (review R4-Y02 = R3-Y01): anyone within the rate limit could send slow exchanges and hold every turn of
+    /// <see cref="ProxyConcurrentRequests"/>, so nobody else could sign; a request beyond the share answers 503
+    /// <c>relay_busy</c> at once, without waiting. A signing needs one exchange at a time (the library asks the
+    /// providers one after another); a few tabs signing at once stay within the default. At most
+    /// <see cref="ProxyConcurrentRequests"/>.
+    /// </summary>
+    [Range(1, 256)]
+    public int ProxyConcurrentRequestsPerPerson { get; set; } = 4;
+
+    /// <summary>
+    /// Gets or sets how long the relay may take to write a provider's answer to the browser, in seconds (review R4-Y02):
+    /// a browser that reads it slower gets its connection ended, and the exchange's turn and the answer it held in
+    /// memory are given back. An answer of 20 MB needs some 27 MB of Base64 text, which 30 seconds pass at about
+    /// 7 Mbit/s; the usual answers are kilobytes.
+    /// </summary>
+    [Range(5, 300)]
+    public int ProxyWriteTimeoutSeconds { get; set; } = 30;
 
     /// <summary>
     /// Gets or sets additional CA hosts the proxy may contact (OCSP, TSP, CMP) besides the hosts of the current trust list,
@@ -84,4 +104,16 @@ public sealed class SigningOptions
     /// <param name="port">The port.</param>
     /// <returns>Whether the port is allowed.</returns>
     public bool IsAllowedPort(int port) => (AllowedPorts.Count == 0 ? DefaultPorts : AllowedPorts).Contains(port);
+
+    /// <inheritdoc />
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (ProxyConcurrentRequestsPerPerson > ProxyConcurrentRequests)
+        {
+            // Review R4-Y02: a share above the lane would let one person hold every turn again.
+            yield return new ValidationResult(
+                "Signing:ProxyConcurrentRequestsPerPerson must not exceed Signing:ProxyConcurrentRequests.",
+                [nameof(ProxyConcurrentRequestsPerPerson)]);
+        }
+    }
 }

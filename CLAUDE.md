@@ -493,9 +493,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `KnownMigrations.EnsureAsync`, before the master's migration too) is not migrated — the master stops the start, an
   organization fails like any other (`docs/DEPLOYMENT.md`: going back needs the backups); one failure is logged, `OrganizationSchema.Failed` marks it and that organization answers 503
   `organization_unavailable` while the others work. `/health/live` and `/health/ready` (`DatabaseHealthCheck`:
-  the master database, degraded while an active organization is unavailable, the outbox holds dead messages or the
-  e-mail queue dead e-mails — `EmailAdministration.CountDeadAsync`, review R4-W02) answer anonymously with the status
-  word.
+  the master database, degraded while an active organization is unavailable, the outbox holds dead messages or an
+  e-mail died within the last day — `EmailAdministration.CountRecentlyDeadAsync`, `AlertWindow`; reviews R4-W02,
+  R4-Y05) answer anonymously with the status word.
 - **Backups** (`OrganizationBackups`): `pg_dump` as the owner encrypted with the organization's key, its files (already
   encrypted) and a manifest with the key as the registry keeps it (Data Protection), written into `<folder>.tmp` and
   renamed when whole (the manifest flushed to the disk, both folders synchronized: `DurableMoves`); the backup and the
@@ -905,18 +905,30 @@ e-mail is configured.
   5.2.x), so mistyped addresses of one organization stay their own — is the server refusing the cabinet (a relay that
   refuses outside recipients, a policy against its sender): logged as an error, its messages tried again after the
   growing pause, the session goes on for the others (review R4-V03). A full mailbox, the mail system or network (5.3.x,
-  5.4.x) and every 4xx are tried again after the growing pause; a failure of the session before the server accepted
-  the sender — the connection, TLS, the greeting or the sign-in, `MAIL FROM` refused (or a sign-in demanded there), a
-  broken connection, logged as an error — counts an attempt only for the message it met (so one that causes it cannot
+  5.4.x) and every 4xx to a transaction whose sender was accepted are tried again after the growing pause; a failure
+  of the session before the server accepted the sender — the connection, TLS, the greeting or the sign-in, `MAIL FROM`
+  refused for good or for now (a 4xx there is the session's, never one message's: review R4-Y03) or a sign-in demanded
+  there, a broken connection, logged as an error (a 4xx as a warning) — counts an attempt only for the message it met (so one that causes it cannot
   hold the queue for ever) and puts every untried message of the batch off to that message's next attempt without
   counting one (`OutboxEmail.Postpone`), and the sender opens no session before then (review R4-W01) — unless the
   session already delivered a message: the server works for the cabinet then, so the message that met the failure
   counts its attempt, the session ends and the untried rest is due again at once, nothing paused (review R4-X01). A
-  dead message — every attempt failed, refused for good, unreadable or with an address that cannot be written — is
-  kept 30 days (`OutboxEmail.KeptDead`) for the operator: `EmailAdministration`, command `email` (`dead` lists them
+  failure MailKit raises while the session stays connected is one message's too (review R4-Y01: an
+  `SmtpUtf8AddressException` — mixed scripts, an A-label domain beside a Cyrillic mailbox — formerly paused the whole
+  queue): an address it cannot write (`ParseException`, `FormatException`), its SMTPUTF8 check refuses or that needs
+  SMTPUTF8 the server lacks (`NotSupportedException`) makes that message dead at once and the session goes on
+  (`IsUnsendable`); anything else unforeseen with the connection still up counts an attempt for that message alone,
+  ends the session and gives the untried rest back at once; only a broken connection holds the batch as above. Every
+  address the cabinet keeps is ASCII (`EmailAddress.Normalize`: the mailbox before `@` only ASCII —
+  `EmailAddress.Refusal` tells the person so —, a domain of another script kept in its IDNA ASCII form, `пошта.укр` →
+  `xn--80a1acn3a.xn--j1amh`, an invalid `xn--` label refused, one mailbox to MimeKit), so no e-mail of the cabinet
+  needs SMTPUTF8, which has not been verified with a real server. A
+  dead message — every attempt failed, refused for good, unreadable or with an address that cannot be written or
+  sent — is kept 30 days (`OutboxEmail.KeptDead`) for the operator: `EmailAdministration`, command `email` (`dead` lists them
   with the recipient's domain only, `retry ID|--all` makes them due again with their attempts forgotten, `discard ID
   --yes` removes one; audited as `email.retried` / `email.discarded` in the platform's trail), and `/health/ready` is
-  degraded while there is one (`DatabaseHealthCheck`; review R4-W02). Duplicates that remain possible are made harmless (review
+  degraded for a day after one died (`DatabaseHealthCheck`, `EmailAdministration.AlertWindow` by `FailedAt`; reviews
+  R4-W02, R4-Y05: one mistyped address formerly kept it degraded for the 30 days), while `email dead` lists it all along. Duplicates that remain possible are made harmless (review
   R4-Q04): every attempt of a row carries the row's identifier as its `Message-ID` (a message the server took whose
   answer or save was lost goes again as the same e-mail), and the e-mails of a reaction to an integration event get
   identifiers derived from its outbox message (`EmailOutbox.KeyOf`: a second delivery queues nothing still waiting).
@@ -937,7 +949,8 @@ e-mail is configured.
   organization's database is resolved only when written, so a reaction in the master's scope notifies people in
   their organizations) after the request succeeded; `ItemSeen` (document/ticket opened, chat read to the end
   or gone) marks the user's notifications about it read. `NotificationRetentionService` deletes read notifications
-  after `Notifications:Retention:ReadDays` (180) and unread ones after `UnreadDays` (365) in every ready organization. `Collect` folds chat
+  after `Notifications:Retention:ReadDays` (180) and unread ones after `UnreadDays` (365) in every ready organization,
+  at the start and every 6 hours (review R4-Q07). `Collect` folds chat
   messages into one unread notification per chat (`Count`); `OnceSince` tells a signer once per submission. Titles are
   built on the client from `Kind` (`features/notifications/lib/display.ts`); `Code` carries a machine value (the new ticket
   state). Live: `LiveNotificationEvents` → `NotificationReceived(dto, unreadCount)` / `NotificationsChanged(unreadCount)`
@@ -1028,7 +1041,14 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   much a 502, never a status after the answer began or a message cut short (review R6-Q04). Since an exchange holds the
   request's body and the whole answer in memory (up to some 30 MB), the whole server runs at most
   `Signing:ProxyConcurrentRequests` (16, 1–256) at once (`RelayLane`, a singleton); a request that gets no turn within
-  5 s answers 503 `relay_busy` before its body is read (review R3-X03).
+  5 s answers 503 `relay_busy` before its body is read (review R3-X03). One person (the account; the rate limit's key,
+  `EuSignProxyEndpoint.PersonOf`) holds or waits for at most `Signing:ProxyConcurrentRequestsPerPerson` (4, 1–256, never
+  above `ProxyConcurrentRequests`: `SigningOptions.Validate`) of those turns, and a request beyond the share answers
+  503 `relay_busy` at once, never queued; the answer is written to the browser within
+  `Signing:ProxyWriteTimeoutSeconds` (30, 5–300: `EuSignProxyEndpoint.WriteTimeout`), else the connection is ended
+  and the turn given back; an answer to a `GET` (a certificate or a revocation list) is at most 10 MB, one to a
+  `POST` (OCSP, TSP, CMP) 20 MB; a busy lane logs the account holding the most turns and their number (review
+  R4-Y02 = R3-Y01: slow exchanges of one account held every turn).
 - **The server verifies every document signature** (`ISignatureVerifier` → `DocumentSignatureVerifier`, review C1):
   it reads the format's container (CMS, PAdES `/ByteRange`, ASiC through `SafeZip`: at most 100 entries / 50 MB, XAdES
   with DTDs prohibited), requires exactly one new signer over the registered bytes (an appended file keeps every earlier

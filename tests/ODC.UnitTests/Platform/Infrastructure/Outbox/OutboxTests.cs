@@ -8,6 +8,9 @@ using ODC.Modules.Communication.Contracts.Events;
 using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Audit;
@@ -377,6 +380,31 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
 
         await other.Database.ExecuteSqlAsync($"SELECT pg_advisory_unlock({OutboxDispatcher.LockKey})", Token);
         Assert.Equal(1, (await RoundAsync(sweep: false)).Processed);
+    }
+
+    [Fact]
+    public async Task An_organization_whose_visit_failed_is_visited_again_after_a_period()
+    {
+        // Review R4-Q07: a failed visit of the master was planned again, one of an organization was left to the next
+        // sweep (its expectation was already taken).
+        database.Reset();
+        var organization = new Organization(Guid.NewGuid(), "FAIL", "Організація", "odc_tests_fail");
+        organization.Migrated(OrganizationDatabaseAdmin.LatestMigration(), _time.GetUtcNow());
+        await using (var setup = new MasterDbContext(database.MasterOptions))
+        {
+            setup.Add(organization);
+            await setup.SaveChangesAsync(Token);
+        }
+
+        var factory = Provider.GetRequiredService<IServiceScopeFactory>();
+        using var registry = new OrganizationRegistry(factory, _time);
+        var schema = new OrganizationSchema();
+        var dispatcher = new OutboxDispatcher(factory, registry, schema, new OrganizationScopes(factory, schema, NullLogger<OrganizationScopes>.Instance), new OutboxStatus(), Schedule, _time, NullLogger<OutboxDispatcher>.Instance);
+
+        // These services hold no organization's database: the organization's visit fails, the master's goes on.
+        await dispatcher.RunOnceAsync(Token);
+
+        Assert.Equal(_time.GetUtcNow() + OutboxDispatcher.Period, Schedule.ExpectedAt(organization.Id));
     }
 
     [Fact]

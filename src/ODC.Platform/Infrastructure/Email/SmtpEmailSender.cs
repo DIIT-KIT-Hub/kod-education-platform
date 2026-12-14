@@ -24,8 +24,13 @@ namespace ODC.Platform.Infrastructure.Email;
 /// refuses only some recipients for the cabinet's reason still takes the others. A temporary refusal tries the message
 /// again later (<see cref="OutboxEmail.Failed"/>: a growing pause, at most <see cref="OutboxEmail.MaxAttempts"/>
 /// attempts, then dead). A refusal of <c>RCPT TO</c>, <c>DATA</c> or the message — the server accepted the sender — is
-/// always that message's, for good or for now, and holds no other (review R4-X01). A failure of the session itself —
-/// the connection, TLS, the greeting or the sign-in failing, <c>MAIL FROM</c> refused, the connection breaking — counts an
+/// always that message's, for good or for now, and holds no other (review R4-X01). So is a failure MailKit raises while the
+/// session stays connected (review R4-Y01): an address it cannot write, one its SMTPUTF8 check refuses or one that needs
+/// SMTPUTF8 the server lacks makes the message dead at once (<see cref="IsUnsendable"/>), and anything else unforeseen
+/// counts an attempt for that message alone, ends the session and gives the untried rest back at once — formerly every
+/// such failure counted as a broken connection and paused the whole queue. A failure of the session itself —
+/// the connection, TLS, the greeting or the sign-in failing, <c>MAIL FROM</c> refused (for good or, review R4-Y03, for
+/// now), the connection breaking — counts an
 /// attempt only for the message it met (the first of the batch when the connection failed: a message that causes it
 /// cannot hold the queue for ever) and puts every untried message of the batch off to that message's next attempt
 /// without counting one, and no session is opened before then (review R4-W01: formerly every message of the batch lost
@@ -305,6 +310,27 @@ internal sealed partial class SmtpEmailSender(
     private static partial void LogRefusedOurs(ILogger logger, string refusal, SmtpCommand command, int count);
 
     /// <summary>
+    /// Logs a temporary refusal before the sender was accepted (review R4-Y03): the session's, so no message is dropped
+    /// and the batch waits for the next attempt of the one refused.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="refusal">The refusal (the reply and enhanced status codes).</param>
+    /// <param name="command">What was refused.</param>
+    /// <param name="count">The untried messages put off with the one refused.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The mail server refuses e-mails for now ({Refusal}, {Command}) before it accepts the sender: the refused e-mail counts an attempt, {Count} untried e-mail(s) wait with it without counting one")]
+    private static partial void LogRefusedForNowBeforeSender(ILogger logger, string refusal, SmtpCommand command, int count);
+
+    /// <summary>
+    /// Logs a failure of one e-mail that left the session standing (review R4-Y01): it is tried again later, the session
+    /// ends and nothing is paused.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="count">The untried messages given back.</param>
+    /// <param name="exception">The failure.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "An e-mail failed while the session stayed open: it is tried again later, the session ends and {Count} untried e-mail(s) are due again at once")]
+    private static partial void LogFailedAlone(ILogger logger, int count, Exception exception);
+
+    /// <summary>
     /// Logs a refusal of the cabinet's side in a session that already delivered e-mails (review R4-X01): nothing is
     /// paused.
     /// </summary>
@@ -330,6 +356,28 @@ internal sealed partial class SmtpEmailSender(
     /// <param name="address">The address.</param>
     /// <returns>What follows its last <c>@</c>.</returns>
     private static string DomainOf(string address) => address[(address.LastIndexOf('@') + 1)..];
+
+    /// <summary>
+    /// Tells whether a failure of sending a message means that this message can never go through this server: its
+    /// address cannot be written (<see cref="ParseException"/>, <see cref="FormatException"/>), the SMTPUTF8 check of
+    /// MailKit refuses its internationalized address (<see cref="SmtpUtf8AddressException"/>: mixed scripts, an A-label
+    /// domain beside a non-ASCII mailbox — review R4-Y01), or it needs SMTPUTF8 the server does not offer
+    /// (<see cref="NotSupportedException"/>). MailKit raises each before sending a command, so the session stays good.
+    /// </summary>
+    /// <param name="exception">The failure.</param>
+    /// <returns>Whether the message is dead.</returns>
+    private static bool IsUnsendable(Exception exception)
+        => exception is ParseException or FormatException or SmtpUtf8AddressException or NotSupportedException;
+
+    /// <summary>
+    /// Tells whether a failure may be one message's rather than the connection's (review R4-Y01): anything but a
+    /// cancellation, a lack of memory, an I/O or protocol failure or a lost connection — those always end the session as
+    /// a failure of the connection.
+    /// </summary>
+    /// <param name="exception">The failure.</param>
+    /// <returns>Whether it is the message's when the session is still connected.</returns>
+    private static bool IsMessageFailure(Exception exception)
+        => exception is not (OperationCanceledException or OutOfMemoryException or IOException or System.Net.Sockets.SocketException or SmtpProtocolException or ServiceNotConnectedException or ObjectDisposedException);
 
     /// <summary>
     /// Sends the due messages whenever new ones arrive or the poll interval passes.
@@ -436,12 +484,17 @@ internal sealed partial class SmtpEmailSender(
             _pausedUntil = until;
         }
 
-        // A refusal of the cabinet's side before the sender was accepted (MAIL FROM, a sign-in demanded there).
-        async Task RefusedOursAsync(OutboxEmail met, IEnumerable<OutboxEmail> untried, string error, SmtpCommand command, int left, int delivered)
+        // A refusal of the cabinet's side or of the session before the sender was accepted (MAIL FROM refused for good or
+        // for now — review R4-Y03 —, a sign-in demanded there).
+        async Task RefusedOursAsync(OutboxEmail met, IEnumerable<OutboxEmail> untried, string error, SmtpCommand command, int code, int left, int delivered)
         {
             if (delivered > 0)
             {
                 LogRefusedAfterDelivery(logger, error, command, delivered, left);
+            }
+            else if (code is >= 400 and <= 499)
+            {
+                LogRefusedForNowBeforeSender(logger, error, command, left);
             }
             else
             {
@@ -514,7 +567,7 @@ internal sealed partial class SmtpEmailSender(
                         break;
 
                     default:
-                        await RefusedOursAsync(row, untried, error, command, messages.Count - index - 1, sent);
+                        await RefusedOursAsync(row, untried, error, command, (int)exception.StatusCode, messages.Count - index - 1, sent);
                         stopped = true;
                         break;
                 }
@@ -526,7 +579,7 @@ internal sealed partial class SmtpEmailSender(
                 var error = SmtpRefusals.Describe(exception);
                 if (SmtpRefusals.Classify(exception) == SmtpRefusal.Ours)
                 {
-                    await RefusedOursAsync(row, untried, error, exception.Command, messages.Count - index - 1, sent);
+                    await RefusedOursAsync(row, untried, error, exception.Command, (int)exception.StatusCode, messages.Count - index - 1, sent);
                     stopped = true;
                 }
                 else
@@ -535,11 +588,23 @@ internal sealed partial class SmtpEmailSender(
                     await settle([row], (r, now) => r.Failed(now, error));
                 }
             }
-            catch (Exception exception) when (exception is ParseException or FormatException)
+            catch (Exception exception) when (IsUnsendable(exception))
             {
-                // An address that cannot be written: this message can never go, the connection is still good.
+                // An address that cannot be written or sent through this server — refused by MailKit before any command
+                // (review R4-Y01: an internationalized address the SMTPUTF8 check refuses, or one that needs SMTPUTF8 the
+                // server lacks): this message can never go, the connection is still good and the others go on.
                 LogRefused(logger, exception);
-                await settle([row], (r, now) => r.Refused(now, exception.GetType().Name));
+                var error = exception is SmtpUtf8AddressException utf8 ? FormattableString.Invariant($"{nameof(SmtpUtf8AddressException)} {utf8.Error}") : exception.GetType().Name;
+                await settle([row], (r, now) => r.Refused(now, error));
+            }
+            catch (Exception exception) when (IsMessageFailure(exception) && client.IsConnected)
+            {
+                // Review R4-Y01: a failure that left the session standing is no failure of the connection, so it holds no
+                // other message: this one counts an attempt (tried again after its pause), the session ends — its state
+                // after an unforeseen failure is not trusted — and the untried rest is due again at once (SendDueAsync).
+                LogFailedAlone(logger, messages.Count - index - 1, exception);
+                await settle([row], (r, now) => r.Failed(now, exception.GetType().Name));
+                stopped = true;
             }
             catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
             {

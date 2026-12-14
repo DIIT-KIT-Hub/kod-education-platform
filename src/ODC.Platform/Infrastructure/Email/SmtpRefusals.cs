@@ -7,8 +7,9 @@ namespace ODC.Platform.Infrastructure.Email;
 /// Tells what a refusal of the mail server means for the queue (review R4-V03), by the command it answered, its reply
 /// code (RFC 5321 §4.2) and its enhanced status code (RFC 3463, the <c>class.subject.detail</c> at the start of the reply's
 /// text). The command decides first (review R4-X01): only a refusal before the server accepted the sender — the greeting,
-/// <c>EHLO</c>, <c>STARTTLS</c>, the sign-in and <c>MAIL FROM</c> itself — is the cabinet's side that would refuse every
-/// message (<see cref="SmtpRefusal.Ours"/>: the queue waits); once the sender was accepted, a refusal of <c>RCPT TO</c>,
+/// <c>EHLO</c>, <c>STARTTLS</c>, the sign-in and <c>MAIL FROM</c> itself — is the cabinet's side or the session's that
+/// would refuse every message, for good or for now (<see cref="SmtpRefusal.Ours"/>: the queue waits; review R4-Y03 for a
+/// 4xx there); once the sender was accepted, a refusal of <c>RCPT TO</c>,
 /// <c>DATA</c> or the message belongs to that message — dropped when it is this message's or its recipient's for good, else
 /// tried again later — and never holds the others (formerly a protocol code such as Postfix's <c>504 5.5.2</c> to a
 /// recipient without a full domain paused all mail for some sixteen hours). A refusal for good is judged once more
@@ -51,8 +52,11 @@ internal static partial class SmtpRefusals
     {
         if (code is < 500 or > 599)
         {
-            // 4xx: a temporary condition (RFC 5321 §4.2.1); anything outside 5xx is no final answer either.
-            return SmtpRefusal.Transient;
+            // 4xx: a temporary condition (RFC 5321 §4.2.1); anything outside 5xx is no final answer either. Before the
+            // sender was accepted it is the session's, not this message's (review R4-Y03: a "451 4.3.2" or "452 4.3.1" to
+            // MAIL FROM counted an attempt for every message of the batch): every message would meet it alike, so it
+            // holds the batch like a refusal of the cabinet's side there, only this message counting an attempt.
+            return code is >= 400 and <= 499 && IsBeforeSender(command) ? SmtpRefusal.Ours : SmtpRefusal.Transient;
         }
 
         return command switch
@@ -140,6 +144,15 @@ internal static partial class SmtpRefusals
             _ => SmtpCommand.Unknown,
         };
     }
+
+    /// <summary>
+    /// Tells whether a command comes before the server accepted the sender: the greeting, the session's own commands,
+    /// the sign-in and <c>MAIL FROM</c> itself.
+    /// </summary>
+    /// <param name="command">The command.</param>
+    /// <returns>Whether a refusal of it is the session's rather than one message's.</returns>
+    private static bool IsBeforeSender(SmtpCommand command)
+        => command is SmtpCommand.Connect or SmtpCommand.Ehlo or SmtpCommand.Helo or SmtpCommand.StartTls or SmtpCommand.Auth or SmtpCommand.MailFrom;
 
     /// <summary>
     /// Describes a refusal (no address, no text).
