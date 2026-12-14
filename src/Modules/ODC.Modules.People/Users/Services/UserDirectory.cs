@@ -693,8 +693,8 @@ internal sealed class UserDirectory(
     /// <summary>
     /// Queues the notice to the former address that an administrator changed the e-mail of the account (review R4-Q03):
     /// call it before the save of the change, which writes the notice with it. Only an address the owner proved (the
-    /// activation confirms it) is told, so a mistyped address of an account never activated learns nothing of it. A
-    /// blocked account is told too (review R1-W03): an administrator who blocked the account, changed its address,
+    /// activation confirms it) learns the person and the new address; one nobody proved gets a notice that names neither
+    /// (review R1-Y02: it got nothing, so its owner never heard of the change). A blocked account is told too (review R1-W03): an administrator who blocked the account, changed its address,
     /// unblocked it and reset its password sent the activation to the new address while the owner heard of nothing.
     /// </summary>
     /// <param name="user">The user (already with the new address).</param>
@@ -703,10 +703,10 @@ internal sealed class UserDirectory(
     public void QueueEmailChangedNotice(User user, string? previousEmail, bool previousConfirmed)
     {
         ArgumentNullException.ThrowIfNull(user);
-        if (outbox.IsEnabled && previousConfirmed && !string.IsNullOrEmpty(previousEmail)
+        if (outbox.IsEnabled && !string.IsNullOrEmpty(previousEmail)
             && !string.Equals(previousEmail, user.Email, StringComparison.OrdinalIgnoreCase))
         {
-            outbox.Enqueue(AccountEmails.EmailChanged(user, previousEmail, emailOptions.Value.SiteUrl, byAdministrator: true));
+            outbox.Enqueue(AccountEmails.EmailChanged(user, previousEmail, emailOptions.Value.SiteUrl, previousConfirmed, byAdministrator: true));
         }
     }
 

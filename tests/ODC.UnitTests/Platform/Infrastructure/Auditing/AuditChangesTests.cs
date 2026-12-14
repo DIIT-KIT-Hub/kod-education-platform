@@ -415,6 +415,38 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
     }
 
     [Fact]
+    public async Task A_save_that_lost_a_race_and_is_made_again_writes_its_entry_once()
+    {
+        // Review R1-Y04: a save that failed on the concurrency stamp left its entry added in the change tracker, so the
+        // save made again after the account was read again (AccountSaves) wrote it besides an entry of its own.
+        var user = new User("raced@odc.local", "Петренко", "Іван", null);
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync(Token);
+
+        _pending.Begin("UpdateProfile");
+        _logger.Add(AuditActions.UserUpdated, "User", user.Id.ToString(), "Змінено raced@odc.local (профіль)");
+        user.UpdatePersonalData("Петренко", "Петро", null, null);
+        user.ConcurrencyStamp = Guid.NewGuid().ToString();
+        var id = user.Id;
+        var other = Guid.NewGuid().ToString();
+        await _db.Database.ExecuteSqlAsync($"UPDATE users SET concurrency_stamp = {other} WHERE id = {id}", Token);
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => _db.SaveChangesAsync(Token));
+
+        await _db.Entry(user).ReloadAsync(Token);
+        user.UpdatePersonalData("Петренко", "Петро", null, null);
+        user.ConcurrencyStamp = Guid.NewGuid().ToString();
+        await _db.SaveChangesAsync(Token);
+        _pending.End();
+
+        var entry = Assert.Single(await _db.AuditEntries.AsNoTracking().ToListAsync(Token));
+        Assert.Equal(AuditActions.UserUpdated, entry.Action);
+        Assert.Equal("Змінено raced@odc.local (профіль)", entry.Details);
+        var change = Assert.Single(AuditChange.ReadAll(entry.Changes));
+        Assert.Contains("FirstName", change.Changed!);
+        Assert.Equal("Петро", change.After!["FirstName"]);
+    }
+
+    [Fact]
     public async Task Read_state_alone_leaves_no_entry_even_inside_a_command()
     {
         var user = new User("reader@odc.local", "Читач", "Іван", null);

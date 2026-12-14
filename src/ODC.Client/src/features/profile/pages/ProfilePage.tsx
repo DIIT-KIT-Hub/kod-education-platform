@@ -30,6 +30,7 @@ import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { profileApi, profileKeys, profileQuery } from "@/features/profile/api/profileApi";
 import { ProfileTabs } from "@/features/profile/components/ProfileTabs";
+import { isEmailCode, normalizeEmailCode } from "@/features/profile/lib/emailCode";
 import styles from "./profile.module.css";
 
 /**
@@ -275,8 +276,9 @@ function TaxNumber({ profile }: ProfileCardProps) {
 /**
  * «Підтвердьте адресу»: shown while nobody proved the account's address (a new one, changed in the profile or by an
  * administrator; review R1-X01). Until then the cabinet's e-mails to it name nobody. The server e-mails a six-digit code
- * to the address and answers a token, which goes back with the code the owner typed; wrong codes count toward the
- * account's lockout like codes of the authenticator.
+ * to the address and answers a token, which goes back with the code the owner typed; wrong codes count toward a limit of
+ * their own (never the sign-in's). Asking again sends the token held, so the code of the previous e-mail still works
+ * (review R1-Y03), and the code is sent without the spaces and dashes a pasted one may carry (review R6-Y05).
  * @param props The profile.
  * @returns The card.
  */
@@ -286,10 +288,7 @@ function EmailConfirmation({ profile }: ProfileCardProps) {
     const [token, setToken] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
     const schema = z.object({
-        code: z
-            .string()
-            .trim()
-            .regex(/^\d{3}[\s-]?\d{3}$/, t`Введіть шість цифр із листа.`),
+        code: z.string().refine(isEmailCode, t`Введіть шість цифр із листа.`),
     });
     const { register, handleSubmit, formState, reset, setError } = useForm({
         resolver: zodResolver(schema),
@@ -302,7 +301,7 @@ function EmailConfirmation({ profile }: ProfileCardProps) {
     async function send(): Promise<void> {
         setSending(true);
         try {
-            const sent = await profileApi.sendEmailCode();
+            const sent = await profileApi.sendEmailCode(token);
             setToken(sent.token);
             reset({ code: "" });
             toast(t`Код надіслано на ${profile.email}.`);
@@ -328,7 +327,7 @@ function EmailConfirmation({ profile }: ProfileCardProps) {
         }
 
         try {
-            await profileApi.confirmEmail(token, values.code);
+            await profileApi.confirmEmail(token, normalizeEmailCode(values.code));
             await queryClient.invalidateQueries({ queryKey: profileKeys.all });
             toast(t`Адресу підтверджено.`);
         } catch (failure) {
@@ -352,7 +351,12 @@ function EmailConfirmation({ profile }: ProfileCardProps) {
             </p>
             {token !== null && (
                 <form className={layout.stack} noValidate onSubmit={handleSubmit(confirm)}>
-                    <Field label={t`Код із листа`} hint={t`Код діє 10 хвилин.`} required error={formState.errors.code?.message}>
+                    <Field
+                        label={t`Код із листа`}
+                        hint={t`Код діє 10 хвилин. Підійде й код із попереднього листа.`}
+                        required
+                        error={formState.errors.code?.message}
+                    >
                         {(ids) => (
                             <TextInput {...ids} {...register("code")} inputMode="numeric" autoComplete="one-time-code" maxLength={16} />
                         )}

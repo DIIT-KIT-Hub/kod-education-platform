@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
@@ -12,6 +13,7 @@ using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Access;
+using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Identity;
@@ -46,6 +48,16 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
     private readonly CountingProtection _protection = new(new EphemeralDataProtectionProvider());
 
     /// <summary>
+    /// The audit entries the activation writes.
+    /// </summary>
+    private readonly ActivationAudit _audit = new();
+
+    /// <summary>
+    /// A password validator that runs work of a test while it checks a password.
+    /// </summary>
+    private readonly HookedPasswordValidator _passwords = new();
+
+    /// <summary>
     /// The service provider of the test.
     /// </summary>
     private readonly ServiceProvider _services;
@@ -64,9 +76,10 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
         services.AddIdentityCore<User>(static options => options.User.RequireUniqueEmail = true)
             .AddRoles<Role>()
             .AddEntityFrameworkStores<MasterDbContext>();
+        services.AddSingleton<IPasswordValidator<User>>(_passwords);
         services.AddSingleton<IDataProtectionProvider>(_protection);
         services.AddSingleton<IEmailOutbox>(_emails);
-        services.AddSingleton<IAuditLogger, SilentAudit>();
+        services.AddSingleton<IAuditLogger>(_audit);
         services.AddSingleton<TimeProvider>(_clock);
         services.Configure<EmailOptions>(static options => options.SiteUrl = "https://odc.test");
         services.Configure<ActivationOptions>(static options => options.MinimumRequestDuration = TimeSpan.Zero);
@@ -77,6 +90,115 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
 
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _services.DisposeAsync();
+
+    /// <summary>
+    /// Review R1-W04-1: the password was saved by Identity outside the lock of the address on the account as the request
+    /// read it before the validators, and the requests were closed and the activation audited by two more saves — a
+    /// request cut off in between left the account activated with its requests open and nothing in the trail. Now
+    /// nothing is written until the validators are done, and then all of it is written by one save.
+    /// </summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task An_activation_cut_off_after_the_password_was_checked_leaves_nothing_half_done()
+    {
+        var user = await CreateUserAsync("cut.off@example.com");
+        var flow = await VerifiedFlowAsync("cut.off@example.com");
+        using var cut = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        _passwords.During = async () => await cut.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => InScopeAsync(a => a.CompleteAsync(flow, Password, cut.Token)));
+        var stored = await LoadAsync(user.Id);
+        Assert.True(stored.AwaitsActivation);
+        Assert.False(stored.EmailConfirmed);
+        Assert.True(await RequestsOpenAsync());
+        Assert.DoesNotContain(_audit.Entries, static e => e.Action == AuditActions.AccountActivated);
+
+        // The step stays open: the owner sets the password again, and the password, the closed requests and the entry
+        // of the activation come together.
+        var activated = (await InScopeAsync(a => a.CompleteAsync(flow, Password, TestContext.Current.CancellationToken))).Ok();
+        Assert.False((await LoadAsync(user.Id)).AwaitsActivation);
+        Assert.True((await LoadAsync(user.Id)).EmailConfirmed);
+        Assert.False(await RequestsOpenAsync());
+        var entry = Assert.Single(_audit.Entries, static e => e.Action == AuditActions.AccountActivated);
+        Assert.Equal(activated.Id, entry.UserId);
+    }
+
+    /// <summary>
+    /// Review R1-W04-1: the password step decides on the account as it is once the password is checked. An address
+    /// changed meanwhile (the breached-password check asks a service and takes its time) ends the step: no password, no
+    /// proven address, nothing audited — formerly the request's stale account lost its save and the owner was told of a
+    /// "concurrency failure" as if their password were wrong.
+    /// </summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task An_address_changed_while_the_password_was_checked_sets_no_password()
+    {
+        var user = await CreateUserAsync("checked@example.com");
+        var flow = await VerifiedFlowAsync("checked@example.com");
+        _passwords.During = () => MoveAsync(user.Id, "elsewhere@example.com", close: false);
+
+        var result = await InScopeAsync(a => a.CompleteAsync(flow, Password, TestContext.Current.CancellationToken));
+        Assert.Equal(AccountActivationService.ExpiredCode, result.Error?.Code);
+        var stored = await LoadAsync(user.Id);
+        Assert.True(stored.AwaitsActivation);
+        Assert.False(stored.EmailConfirmed);
+        Assert.Equal("elsewhere@example.com", stored.Email);
+        Assert.DoesNotContain(_audit.Entries, static e => e.Action == AuditActions.AccountActivated);
+    }
+
+    /// <summary>
+    /// Review R1-W04-2: two requests of one browser with the right code (a double submit, a second tab) — the one that
+    /// came second found the request verified and answered "expired", and its reservation stayed counted as a wrong code
+    /// of the request and of the account. Now it opens the same password step and gives its reservation back.
+    /// </summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task A_right_code_sent_twice_from_one_browser_opens_the_password_step_for_both_and_counts_nothing()
+    {
+        var user = await CreateUserAsync("twice@example.com");
+        var started = (await InScopeAsync(a => a.StartAsync("twice@example.com", null, null, TestContext.Current.CancellationToken))).Ok();
+        var flow = await InScopeAsync(a => Task.FromResult(a.ReadTicket(started.Ticket)!));
+        var code = CodeIn(Assert.Single(_emails.Sent));
+
+        // The first request goes through the whole check while the second, already counted, compares its code.
+        Result<ActivatedAccount>? first = null;
+        _protection.RunDuringNextCompare(async () => first = await InScopeAsync(a => a.VerifyAsync(flow, code, TestContext.Current.CancellationToken)));
+        var second = await InScopeAsync(a => a.VerifyAsync(flow, code, TestContext.Current.CancellationToken));
+
+        Assert.True(first?.IsSuccess);
+        Assert.True(second.IsSuccess, second.Error?.Code);
+        Assert.Equal(ActivationStage.Password, (await InScopeAsync(a => a.GetStatusAsync(flow, TestContext.Current.CancellationToken))).Stage);
+        await using var scope = _services.CreateAsyncScope();
+        var request = Assert.Single(await scope.ServiceProvider.GetRequiredService<MasterDbContext>().ActivationChallenges.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(0, request.FailedAttempts);
+        Assert.Equal(0, (await LoadAsync(user.Id)).ActivationFailures);
+        Assert.DoesNotContain(_audit.Entries, static e => e.Action == AuditActions.ActivationFailed);
+        (await InScopeAsync(a => a.CompleteAsync(flow, Password, TestContext.Current.CancellationToken))).Ok();
+    }
+
+    /// <summary>
+    /// Review R1-W04-3: every check that compared no code was audited as one "during the pause" — of a blocked account
+    /// too, which has no pause. The entry names the reason now, while the answer stays that of any wrong code.
+    /// </summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task A_check_that_compares_no_code_is_audited_with_its_reason()
+    {
+        var user = await CreateUserAsync("reason@example.com");
+        var started = (await InScopeAsync(a => a.StartAsync("reason@example.com", null, null, TestContext.Current.CancellationToken))).Ok();
+        var flow = await InScopeAsync(a => Task.FromResult(a.ReadTicket(started.Ticket)!));
+        var code = CodeIn(Assert.Single(_emails.Sent));
+        await ChangeUserAsync(user.Id, static (_, u) =>
+        {
+            u.SetActive(false);
+            return Task.CompletedTask;
+        });
+
+        Assert.Equal(AccountActivationService.InvalidCode, (await InScopeAsync(a => a.VerifyAsync(flow, code, TestContext.Current.CancellationToken))).Error?.Code);
+        var failed = Assert.Single(_audit.Entries, static e => e.Action == AuditActions.ActivationFailed);
+        Assert.Equal("Спроба 1 (код не перевіряється: обліковий запис заблоковано)", failed.Details);
+        Assert.Equal(user.Id, failed.UserId);
+    }
 
     [Fact]
     public async Task Owner_proves_the_email_and_chooses_the_first_password()
@@ -1095,6 +1217,32 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
     }
 
     /// <summary>
+    /// Asks a code for an address and enters it in the same browser, which opens the password step.
+    /// </summary>
+    /// <param name="address">The address of an account awaiting activation.</param>
+    /// <returns>The browser's activation.</returns>
+    private async Task<ActivationFlow> VerifiedFlowAsync(string address)
+    {
+        var started = (await InScopeAsync(a => a.StartAsync(address, null, null, TestContext.Current.CancellationToken))).Ok();
+        var flow = await InScopeAsync(a => Task.FromResult(a.ReadTicket(started.Ticket)!));
+        Assert.True((await InScopeAsync(a => a.VerifyAsync(flow, CodeIn(_emails.Sent[^1]), TestContext.Current.CancellationToken))).IsSuccess);
+        return flow;
+    }
+
+    /// <summary>
+    /// Determines whether every activation request is still open (none was closed by an activation).
+    /// </summary>
+    /// <returns><see langword="true"/> when every request is open.</returns>
+    private async Task<bool> RequestsOpenAsync()
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var now = _clock.GetUtcNow();
+        var requests = await scope.ServiceProvider.GetRequiredService<MasterDbContext>().ActivationChallenges.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken);
+        Assert.NotEmpty(requests);
+        return requests.All(r => r.ExpiresAt > now);
+    }
+
+    /// <summary>
     /// Data Protection that counts how often a stored activation code is decrypted: every comparison of a typed code
     /// decrypts it once.
     /// </summary>
@@ -1105,6 +1253,11 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
         /// The decryptions of codes counted since the last <see cref="Reset"/>.
         /// </summary>
         private int _compared;
+
+        /// <summary>
+        /// Work run once, during the next decryption of a code.
+        /// </summary>
+        private Func<Task>? _duringCompare;
 
         /// <summary>
         /// Gets the decryptions of codes counted since the last <see cref="Reset"/>.
@@ -1121,9 +1274,24 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
         public void Reset() => Interlocked.Exchange(ref _compared, 0);
 
         /// <summary>
+        /// Runs work once, during the next decryption of a code: after the check was reserved and before the code is
+        /// compared, so another request can run meanwhile.
+        /// </summary>
+        /// <param name="work">The work.</param>
+        public void RunDuringNextCompare(Func<Task> work) => Volatile.Write(ref _duringCompare, work);
+
+        /// <summary>
         /// Counts one decryption.
         /// </summary>
-        private void Count() => Interlocked.Increment(ref _compared);
+        private void Count()
+        {
+            Interlocked.Increment(ref _compared);
+            if (Interlocked.Exchange(ref _duringCompare, null) is { } work)
+            {
+                // The protector is synchronous: the work runs on the thread pool and is waited for.
+                Task.Run(work).GetAwaiter().GetResult();
+            }
+        }
 
         /// <summary>
         /// A protector of codes that counts its decryptions.
@@ -1148,16 +1316,57 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
     }
 
     /// <summary>
-    /// An audit logger that records nothing.
+    /// A password validator that accepts every password and runs work of a test, once, while it checks one.
     /// </summary>
-    private sealed class SilentAudit : IAuditLogger
+    private sealed class HookedPasswordValidator : IPasswordValidator<User>
     {
-        /// <inheritdoc />
-        public void Add(string action, string? entityType = null, string? entityId = null, string? details = null, AuditTrail trail = AuditTrail.Either)
-        {
-        }
+        /// <summary>
+        /// Gets or sets work run during the next check.
+        /// </summary>
+        public Func<Task>? During { get; set; }
 
         /// <inheritdoc />
-        public Task WriteAsync(string action, Guid? userId, string? userName, string? details, CancellationToken cancellationToken) => Task.CompletedTask;
+        public async Task<IdentityResult> ValidateAsync(UserManager<User> manager, User user, string? password)
+        {
+            var work = During;
+            During = null;
+            if (work is not null)
+            {
+                await work();
+            }
+
+            return IdentityResult.Success;
+        }
+    }
+
+    /// <summary>
+    /// An audit logger that keeps the entries of the activation (action, account and details), written at once or with
+    /// the next save.
+    /// </summary>
+    private sealed class ActivationAudit : IAuditLogger
+    {
+        /// <summary>
+        /// The entries.
+        /// </summary>
+        private readonly ConcurrentQueue<(string Action, Guid? UserId, string? Details)> _entries = new();
+
+        /// <summary>
+        /// Gets the entries in order.
+        /// </summary>
+        public IReadOnlyList<(string Action, Guid? UserId, string? Details)> Entries => [.. _entries];
+
+        /// <inheritdoc />
+        public void Add(string action, string? entityType = null, string? entityId = null, string? details = null, AuditTrail trail = AuditTrail.Either)
+            => _entries.Enqueue((action, null, details));
+
+        /// <inheritdoc />
+        public void AddFor(string action, Guid userId, string? userName, string? details = null) => _entries.Enqueue((action, userId, details));
+
+        /// <inheritdoc />
+        public Task WriteAsync(string action, Guid? userId, string? userName, string? details, CancellationToken cancellationToken)
+        {
+            _entries.Enqueue((action, userId, details));
+            return Task.CompletedTask;
+        }
     }
 }

@@ -8,4 +8,14 @@ namespace ODC.Modules.Identity.Profile.Services;
 /// it.</param>
 /// <param name="Code">The six-digit code e-mailed to that address.</param>
 /// <param name="IssuedAt">When it was issued (whole seconds).</param>
-internal sealed record EmailConfirmation(Guid UserId, string Email, string Code, DateTimeOffset IssuedAt);
+/// <param name="PreviousCode">The code e-mailed before it to the same address for the same account, which the token
+/// still accepts while that code is in force (review R1-Y03: an e-mail that arrives late after the owner asked again), or
+/// <see langword="null"/>.</param>
+/// <param name="PreviousIssuedAt">When the previous code was issued.</param>
+internal sealed record EmailConfirmation(
+    Guid UserId,
+    string Email,
+    string Code,
+    DateTimeOffset IssuedAt,
+    string? PreviousCode = null,
+    DateTimeOffset? PreviousIssuedAt = null);

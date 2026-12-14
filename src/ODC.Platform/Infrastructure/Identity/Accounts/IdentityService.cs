@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using ODC.Platform.Infrastructure.Identity.Guards;
+using ODC.Platform.Shared.Auditing;
+using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Localization;
@@ -11,14 +13,22 @@ namespace ODC.Platform.Infrastructure.Identity.Accounts;
 /// <see cref="IIdentityService"/> backed by <see cref="UserManager{TUser}"/>. Every change of the security settings is saved
 /// through <see cref="AccountSaves"/>: a save that loses a race to a parallel attempt of a second factor (which changes the
 /// account's concurrency stamp) is made again on the account as the database holds it (review R1-V04), so ending the
-/// sessions or unlocking an account never fails silently while someone guesses its codes.
+/// sessions or unlocking an account never fails silently while someone guesses its codes. A wrong current password or
+/// confirmation code that locks the account is audited as a lock (review R1-W04), like a wrong code of a sign-in: without
+/// e-mail the owner is told nothing of it, so the trail is where the growth of the locks shows.
 /// </summary>
 /// <param name="userManager">The user manager.</param>
 /// <param name="guards">The wrong passwords per address and device (an unlock forgets the address's).</param>
 /// <param name="lockout">Counts wrong current passwords and confirmation codes atomically, before they are checked.</param>
 /// <param name="saves">Saves the account again after a lost race.</param>
-internal sealed class IdentityService(UserManager<User> userManager, SignInGuardStore guards, AccountLockout lockout, AccountSaves saves) : IIdentityService
+/// <param name="audit">Audits the locks a wrong answer starts.</param>
+internal sealed class IdentityService(UserManager<User> userManager, SignInGuardStore guards, AccountLockout lockout, AccountSaves saves, IAuditLogger audit) : IIdentityService
 {
+    /// <summary>
+    /// The result a change of <see cref="UpdateAsync(User, Func{Task{Result}})"/> refused with (no race: it is not made again).
+    /// </summary>
+    private static readonly IdentityResult Refused = IdentityResult.Failed(new IdentityError { Code = "refused", Description = "refused" });
+
     /// <inheritdoc />
     public async Task<Result> CreateAsync(User user)
         => ToResult(await userManager.CreateAsync(user));
@@ -26,6 +36,30 @@ internal sealed class IdentityService(UserManager<User> userManager, SignInGuard
     /// <inheritdoc />
     public async Task<Result> UpdateAsync(User user)
         => ToResult(await userManager.UpdateAsync(user));
+
+    /// <inheritdoc />
+    public async Task<Result> UpdateAsync(User user, Func<Task<Result>> change)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(change);
+        Result? refusal = null;
+        var saved = await saves.SaveAsync(
+            user,
+            async () =>
+            {
+                refusal = null;
+                var decided = await change();
+                if (!decided.IsSuccess)
+                {
+                    refusal = decided;
+                    return Refused;
+                }
+
+                return await userManager.UpdateAsync(user);
+            },
+            CancellationToken.None);
+        return refusal ?? ToResult(saved);
+    }
 
     /// <inheritdoc />
     public async Task<Result> RemovePasswordAsync(User user)
@@ -71,6 +105,7 @@ internal sealed class IdentityService(UserManager<User> userManager, SignInGuard
             return Error.Validation(Texts.T("Забагато невдалих спроб. Спробуйте пізніше."), "identity");
         }
 
+        await RefreshIfChangedAsync(user, reservation);
         var result = await saves.SaveAsync(user, () => userManager.ChangePasswordAsync(user, currentPassword, newPassword), CancellationToken.None);
         if (!result.Errors.Any(static e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch)))
         {
@@ -78,8 +113,8 @@ internal sealed class IdentityService(UserManager<User> userManager, SignInGuard
         }
         else
         {
-            // A wrong current password that locks the account tells the owner (review R1-V03).
-            await lockout.NotifyAsync(user, reservation, CancellationToken.None);
+            // A wrong current password that locks the account tells the owner (review R1-V03) and is audited (R1-W04).
+            await LockedAsync(user, reservation, "Неправильний поточний пароль");
         }
 
         return ToResult(result);
@@ -132,6 +167,7 @@ internal sealed class IdentityService(UserManager<User> userManager, SignInGuard
             return false;
         }
 
+        await RefreshIfChangedAsync(user, reservation);
         var normalized = code.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
         if (await userManager.VerifyTwoFactorTokenAsync(user, userManager.Options.Tokens.AuthenticatorTokenProvider, normalized))
         {
@@ -140,8 +176,8 @@ internal sealed class IdentityService(UserManager<User> userManager, SignInGuard
             return true;
         }
 
-        // A wrong code that locks the account tells the owner (review R1-V03).
-        await lockout.NotifyAsync(user, reservation, CancellationToken.None);
+        // A wrong code that locks the account tells the owner (review R1-V03) and is audited (review R1-W04).
+        await LockedAsync(user, reservation, "Неправильний код підтвердження");
         return false;
     }
 
@@ -196,4 +232,36 @@ internal sealed class IdentityService(UserManager<User> userManager, SignInGuard
         => result.Succeeded
             ? Result.Success()
             : Error.Validation(string.Join(" ", result.Errors.Select(static e => e.Description)), "identity");
+
+    /// <summary>
+    /// Reads the account again when the reservation found it changed since the request read it (review R1-Y01): the
+    /// answer is then checked, and the account saved, as the database holds it.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <param name="reservation">The reservation of the attempt.</param>
+    /// <returns>A task.</returns>
+    private async Task RefreshIfChangedAsync(User user, LockoutReservation reservation)
+    {
+        if (!reservation.Current)
+        {
+            await saves.RefreshAsync(user, CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// After a wrong answer: when its reservation locked the account, tells the owner (review R1-V03) and writes the lock
+    /// into the audit trail (review R1-W04), as a wrong code of a sign-in does.
+    /// </summary>
+    /// <param name="user">The account (with the values the lockout read from the database).</param>
+    /// <param name="reservation">The reservation of the wrong answer.</param>
+    /// <param name="context">What was being checked (audit details).</param>
+    /// <returns>A task.</returns>
+    private async Task LockedAsync(User user, LockoutReservation reservation, string context)
+    {
+        await lockout.NotifyAsync(user, reservation, CancellationToken.None);
+        if (reservation.Locks)
+        {
+            await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, AccountLockout.LockDetails(user, context), CancellationToken.None);
+        }
+    }
 }

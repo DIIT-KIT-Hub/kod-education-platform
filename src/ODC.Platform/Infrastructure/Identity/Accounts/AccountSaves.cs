@@ -88,13 +88,38 @@ public sealed partial class AccountSaves(MasterDbContext db, ILogger<AccountSave
 
             // What the lost save left in the change tracker goes: the account, its tokens, logins and claims as the
             // database holds them now.
-            await ReloadAsync(user, cancellationToken);
+            await RefreshAsync(user, cancellationToken);
             if (attempt >= MaxAttempts)
             {
                 LogGaveUp(logger, user.Id, attempt);
                 return result;
             }
         }
+    }
+
+    /// <summary>
+    /// Reads the account and the rows of it the request tracks (tokens, logins, claims) again, as the database holds them
+    /// now: what the request changed and did not save is forgotten. Called after a lost race, and when an attempt of a
+    /// second factor found the account changed since the request read it (<see cref="LockoutReservation.Current"/>, review
+    /// R1-Y01), so the request decides on the account as it is.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task RefreshAsync(User user, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        var id = user.Id;
+        var related = db.ChangeTracker.Entries<IdentityUserToken<Guid>>().Where(e => e.Entity.UserId == id).Cast<EntityEntry>()
+            .Concat(db.ChangeTracker.Entries<IdentityUserLogin<Guid>>().Where(e => e.Entity.UserId == id))
+            .Concat(db.ChangeTracker.Entries<IdentityUserClaim<Guid>>().Where(e => e.Entity.UserId == id))
+            .ToList();
+        foreach (var entry in related)
+        {
+            await ReloadAsync(entry, cancellationToken);
+        }
+
+        await db.Entry(user).ReloadAsync(cancellationToken);
     }
 
     /// <summary>
@@ -122,25 +147,4 @@ public sealed partial class AccountSaves(MasterDbContext db, ILogger<AccountSave
     /// <param name="attempts">The attempts made.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "A change of account {UserId} lost {Attempts} races to other changes of the account and was not saved")]
     private static partial void LogGaveUp(ILogger logger, Guid userId, int attempts);
-
-    /// <summary>
-    /// Reads the account and the rows of it the request tracks again.
-    /// </summary>
-    /// <param name="user">The account.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A task.</returns>
-    private async Task ReloadAsync(User user, CancellationToken cancellationToken)
-    {
-        var id = user.Id;
-        var related = db.ChangeTracker.Entries<IdentityUserToken<Guid>>().Where(e => e.Entity.UserId == id).Cast<EntityEntry>()
-            .Concat(db.ChangeTracker.Entries<IdentityUserLogin<Guid>>().Where(e => e.Entity.UserId == id))
-            .Concat(db.ChangeTracker.Entries<IdentityUserClaim<Guid>>().Where(e => e.Entity.UserId == id))
-            .ToList();
-        foreach (var entry in related)
-        {
-            await ReloadAsync(entry, cancellationToken);
-        }
-
-        await db.Entry(user).ReloadAsync(cancellationToken);
-    }
 }

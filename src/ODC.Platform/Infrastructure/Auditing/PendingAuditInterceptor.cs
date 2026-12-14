@@ -43,6 +43,22 @@ internal sealed class PendingAuditInterceptor(
     /// </summary>
     private List<AuditChange> _saving = [];
 
+    /// <summary>
+    /// The entries the save under way added to its context, with their trails (<see langword="null"/> for an entry the
+    /// save made itself, which a save made again makes again).
+    /// </summary>
+    private List<(AuditEntry Entry, AuditTrail? Trail)> _attached = [];
+
+    /// <summary>
+    /// The changes collected before the save under way that its first entry records.
+    /// </summary>
+    private List<AuditChange> _recorded = [];
+
+    /// <summary>
+    /// The entry the command had written first before the save under way.
+    /// </summary>
+    private AuditEntry? _writtenBefore;
+
     /// <inheritdoc />
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
@@ -76,18 +92,16 @@ internal sealed class PendingAuditInterceptor(
     /// <inheritdoc />
     public override void SaveChangesFailed(DbContextErrorEventData eventData)
     {
-        _platform = [];
-        pending.Forget(_saving);
-        _saving = [];
+        ArgumentNullException.ThrowIfNull(eventData);
+        Undo(eventData.Context);
         base.SaveChangesFailed(eventData);
     }
 
     /// <inheritdoc />
     public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default)
     {
-        _platform = [];
-        pending.Forget(_saving);
-        _saving = [];
+        ArgumentNullException.ThrowIfNull(eventData);
+        Undo(eventData.Context);
         return base.SaveChangesFailedAsync(eventData, cancellationToken);
     }
 
@@ -136,24 +150,32 @@ internal sealed class PendingAuditInterceptor(
         }
 
         _saving = [];
+        _attached = [];
+        _recorded = [];
+        _writtenBefore = pending.Written;
         List<AuditEntry> entries;
         if (pending.HasEntries)
         {
             _saving = AuditChanges.Describe(context.ChangeTracker);
             pending.Collect(_saving);
-            entries = pending.TakeFor(context is OrganizationDbContext ? AuditTrail.Organization : AuditTrail.Platform);
-            if (entries.Count == 0)
+            var taken = pending.TakeFor(context is OrganizationDbContext ? AuditTrail.Organization : AuditTrail.Platform);
+            if (taken.Count == 0)
             {
                 return;
             }
 
-            entries[0].RecordChanges(AuditChanges.Write(pending.TakeChanges()));
+            entries = [.. taken.Select(static e => e.Entry)];
+            _attached = [.. taken.Select(static e => (e.Entry, (AuditTrail?)e.Trail))];
+            var recorded = pending.TakeChanges();
+            _recorded = [.. recorded.Where(c => !_saving.Contains(c))];
+            entries[0].RecordChanges(AuditChanges.Write(recorded));
         }
         else if (pending.Command is { } command && AuditChanges.Describe(context.ChangeTracker) is { Count: > 0 } changes)
         {
             var entry = Unannounced(command, changes);
             entry.RecordChanges(AuditChanges.Write(changes));
             entries = [entry];
+            _attached = [(entry, null)];
         }
         else
         {
@@ -166,6 +188,39 @@ internal sealed class PendingAuditInterceptor(
         {
             _platform.AddRange(entries.Select(e => e.CopyFor(here.Code)));
         }
+    }
+
+    /// <summary>
+    /// Undoes what a failed save attached (review R1-Y04): its entries leave the change tracker — a save made again would
+    /// otherwise write them besides the entry it makes itself —, the waiting ones wait again with the changes recorded
+    /// before the save, and the command's first entry is the one before it.
+    /// </summary>
+    /// <param name="context">The context whose save failed.</param>
+    private void Undo(DbContext? context)
+    {
+        _platform = [];
+        if (context is not null)
+        {
+            foreach (var (entry, _) in _attached)
+            {
+                var tracked = context.Entry(entry);
+                if (tracked.State == EntityState.Added)
+                {
+                    tracked.State = EntityState.Detached;
+                }
+            }
+        }
+
+        pending.Return([.. _attached.Where(static e => e.Trail is not null).Select(static e => (e.Entry, e.Trail!.Value))], _recorded);
+        if (_attached.Count > 0)
+        {
+            pending.Written = _writtenBefore;
+        }
+
+        pending.Forget(_saving);
+        _saving = [];
+        _attached = [];
+        _recorded = [];
     }
 
     /// <summary>

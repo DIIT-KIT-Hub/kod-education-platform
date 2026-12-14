@@ -12,7 +12,8 @@ namespace ODC.Modules.Identity.Profile.Commands.SendEmailConfirmation;
 /// <summary>
 /// E-mails a six-digit code to the account's address when nobody proved it yet (a new address of the profile or of an
 /// administrator, review R1-X01): the e-mail names nobody, and the token it answers carries the code for the check
-/// (<see cref="EmailConfirmations"/>). Stored in the e-mail outbox before this answers. One person asks at most
+/// (<see cref="EmailConfirmations"/>; with the token of the code the browser held, the new token accepts that code too:
+/// review R1-Y03). Stored in the e-mail outbox before this answers. One person asks at most
 /// <c>RateLimits:EmailConfirmations</c> codes an hour (the endpoint's rate limit).
 /// </summary>
 /// <param name="account">The current user's account.</param>
@@ -35,6 +36,7 @@ internal sealed class SendEmailConfirmationHandler(
     /// <inheritdoc />
     public async Task<Result<EmailConfirmationDto>> HandleAsync(SendEmailConfirmationCommand request, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(request);
         var user = await account.LoadAsync(cancellationToken);
         if (user?.Email is not { Length: > 0 } email)
         {
@@ -51,7 +53,7 @@ internal sealed class SendEmailConfirmationHandler(
             return new Error("email_unavailable", Texts.T("Надсилання листів не налаштовано, тому підтвердити адресу зараз неможливо. Зверніться до адміністратора."), ErrorType.Unavailable);
         }
 
-        var (token, confirmation) = confirmations.Issue(user.Id, email);
+        var (token, confirmation) = confirmations.Issue(user.Id, email, request.PreviousToken);
         await outbox.SendAsync([AccountEmails.EmailConfirmationCode(user, confirmation.Code, EmailConfirmations.Lifetime, emailOptions.Value.SiteUrl)], cancellationToken);
         await audit.WriteAsync(AuditActions.EmailConfirmationSent, user.Id, user.FullName, email, cancellationToken);
         return new EmailConfirmationDto(token, confirmation.IssuedAt + EmailConfirmations.Lifetime);

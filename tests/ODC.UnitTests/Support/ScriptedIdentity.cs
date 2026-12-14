@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Users;
@@ -23,6 +24,18 @@ internal sealed class ScriptedIdentity(MasterDbContext db) : IIdentityService
 
     /// <summary>Gets the calls in order (method name and user e-mail).</summary>
     public List<string> Calls { get; } = [];
+
+    /// <summary>
+    /// Gets or sets what <see cref="VerifyAuthenticatorCodeAsync"/> does besides answering (the real check may read the
+    /// account again after a parallel change: review R1-Y01).
+    /// </summary>
+    public Func<User, Task>? DuringVerification { get; set; }
+
+    /// <summary>
+    /// Gets or sets what the save of <see cref="UpdateAsync(User, Func{Task{Result}})"/> does right before it is made
+    /// (another request changing the account meanwhile), given the attempt's number from 1.
+    /// </summary>
+    public Func<int, Task>? BeforeSave { get; set; }
 
     /// <inheritdoc />
     public async Task<Result> CreateAsync(User user)
@@ -52,6 +65,46 @@ internal sealed class ScriptedIdentity(MasterDbContext db) : IIdentityService
         }
 
         return Outcome;
+    }
+
+    /// <inheritdoc />
+    public async Task<Result> UpdateAsync(User user, Func<Task<Result>> change)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(change);
+
+        // Like AccountSaves: a save that loses a race reads the account again and makes the change again on it.
+        for (var attempt = 1; ; attempt++)
+        {
+            var decided = await change();
+            Calls.Add($"Update {user.Email}");
+            if (!decided.IsSuccess)
+            {
+                return decided;
+            }
+
+            if (!Outcome.IsSuccess)
+            {
+                return Outcome;
+            }
+
+            if (BeforeSave is { } before)
+            {
+                await before(attempt);
+            }
+
+            try
+            {
+                user.NormalizedEmail = user.Email!.ToUpperInvariant();
+                user.ConcurrencyStamp = Guid.NewGuid().ToString();
+                await db.SaveChangesAsync();
+                return Outcome;
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < 5)
+            {
+                await db.Entry(user).ReloadAsync();
+            }
+        }
     }
 
     /// <inheritdoc />
@@ -95,11 +148,16 @@ internal sealed class ScriptedIdentity(MasterDbContext db) : IIdentityService
     }
 
     /// <inheritdoc />
-    public Task<bool> VerifyAuthenticatorCodeAsync(User user, string code)
+    public async Task<bool> VerifyAuthenticatorCodeAsync(User user, string code)
     {
         ArgumentNullException.ThrowIfNull(user);
         Calls.Add($"Verify {user.Email}");
-        return Task.FromResult(code == ValidCode);
+        if (DuringVerification is { } during)
+        {
+            await during(user);
+        }
+
+        return code == ValidCode;
     }
 
     /// <inheritdoc />

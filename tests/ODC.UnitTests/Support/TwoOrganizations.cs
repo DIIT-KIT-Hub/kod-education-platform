@@ -657,6 +657,19 @@ internal sealed class TwoOrganizations : IDisposable
         }
 
         /// <inheritdoc />
+        public async Task<Result> UpdateAsync(User user, Func<Task<Result>> change)
+        {
+            var decided = await change();
+            if (!decided.IsSuccess)
+            {
+                return decided;
+            }
+
+            await db.SaveChangesAsync();
+            return Result.Success();
+        }
+
+        /// <inheritdoc />
         public Task<Result> RemovePasswordAsync(User user)
         {
             user.PasswordHash = null;
@@ -709,6 +722,11 @@ internal sealed class TwoOrganizations : IDisposable
     {
         /// <inheritdoc />
         public void Add(string action, string? entityType = null, string? entityId = null, string? details = null, AuditTrail trail = AuditTrail.Either)
+        {
+        }
+
+        /// <inheritdoc />
+        public void AddFor(string action, Guid userId, string? userName, string? details = null)
         {
         }
 

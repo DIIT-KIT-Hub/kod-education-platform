@@ -1885,7 +1885,11 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SendEmailConfirmationRequestDto"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -7271,6 +7275,11 @@ export interface components {
             /** @description Gets or sets the HTML of the editor. */
             body?: null | string;
         };
+        /** @description A request for a new code confirming the account's address (the body is optional). */
+        SendEmailConfirmationRequestDto: {
+            /** @description The token of the code the browser holds: the new token accepts that code too, while it is in force (review R1-Y03). */
+            previousToken: null | string;
+        };
         /** @enum {unknown} */
         SignatureCheck: "Server" | "Library";
         /**
@@ -8360,6 +8369,7 @@ export type RoleFormDto = components['schemas']['RoleFormDto'];
 export type RoleListItemDto = components['schemas']['RoleListItemDto'];
 export type RoleOptionDto = components['schemas']['RoleOptionDto'];
 export type SendChatMessageFormDto = components['schemas']['SendChatMessageFormDto'];
+export type SendEmailConfirmationRequestDto = components['schemas']['SendEmailConfirmationRequestDto'];
 export type SignatureCheck = components['schemas']['SignatureCheck'];
 export type SignatureFormat = components['schemas']['SignatureFormat'];
 export type SignaturePackaging = components['schemas']['SignaturePackaging'];

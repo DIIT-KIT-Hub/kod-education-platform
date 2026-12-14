@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makeAuthContext, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
-import { mockApi, problem } from "@/test/server";
+import { json, mockApi, problem } from "@/test/server";
 import { ProfilePage } from "./ProfilePage";
 
 /**
@@ -240,7 +240,8 @@ describe("ProfilePage", () => {
             await page.user.click(screen.getByRole("button", { name: "Підтвердити" }));
 
             expect(await screen.findByText("Адресу підтверджено.")).toBeInTheDocument();
-            expect(confirmed[0]?.body).toEqual({ token: "token-1", code: "123 456" });
+            expect(sent[0]?.body).toEqual({ previousToken: null });
+            expect(confirmed[0]?.body).toEqual({ token: "token-1", code: "123456" });
             await waitFor(() => expect(screen.queryByRole("heading", { name: "Підтвердьте адресу" })).not.toBeInTheDocument());
         });
 
@@ -263,6 +264,38 @@ describe("ProfilePage", () => {
             await page.user.click(screen.getByRole("button", { name: "Підтвердити" }));
             expect(await screen.findByText("Код неправильний. Перевірте лист і введіть код ще раз.")).toBeInTheDocument();
             expect(field).toHaveAttribute("aria-invalid", "true");
+        });
+
+        it("sends a pasted code without its unicode spaces and dashes (review R6-Y05)", async () => {
+            mockApi("post", "/api/v1/profile/email/code", { token: "token-1", expiresAt: "2026-12-13T10:10:00Z" });
+            const confirmed = mockApi("post", "/api/v1/profile/email/confirmation", 204);
+            const page = renderProfile(makeProfile({ emailConfirmed: false }));
+
+            await page.user.click(await screen.findByRole("button", { name: "Надіслати код" }));
+            const field = await screen.findByRole("textbox", { name: /Код із листа/ });
+            await page.user.click(field);
+            await page.user.paste(" 123 –​456 ");
+            await page.user.click(screen.getByRole("button", { name: "Підтвердити" }));
+
+            await waitFor(() => expect(confirmed).toHaveLength(1));
+            expect(confirmed[0]?.body).toEqual({ token: "token-1", code: "123456" });
+        });
+
+        it("sends the token it holds when it asks again, so the previous code still works (review R1-Y03)", async () => {
+            let issued = 0;
+            const sent = mockApi("post", "/api/v1/profile/email/code", () => {
+                issued += 1;
+                return json({ token: `token-${issued}`, expiresAt: "2026-12-13T10:10:00Z" });
+            });
+            const page = renderProfile(makeProfile({ emailConfirmed: false }));
+
+            await page.user.click(await screen.findByRole("button", { name: "Надіслати код" }));
+            await page.user.click(await screen.findByRole("button", { name: "Надіслати код ще раз" }));
+
+            await waitFor(() => expect(sent).toHaveLength(2));
+            expect(sent[0]?.body).toEqual({ previousToken: null });
+            expect(sent[1]?.body).toEqual({ previousToken: "token-1" });
+            expect(screen.getByText("Код діє 10 хвилин. Підійде й код із попереднього листа.")).toBeInTheDocument();
         });
 
         it("asks for a new code when the old one expired", async () => {

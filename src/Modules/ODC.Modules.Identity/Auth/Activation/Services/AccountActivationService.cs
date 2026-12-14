@@ -246,6 +246,14 @@ public sealed partial class AccountActivationService(
     /// <summary>
     /// Sets the first password of the account whose code was entered and ends the activation.
     /// </summary>
+    /// <remarks>
+    /// Review R1-W04-1: the password went through Identity's own save, outside the lock of the address, on the account
+    /// as the request had read it before the validators (which ask the breached-password service), and the requests
+    /// were closed and the activation audited by two more saves — a request cut off in between left an activated account
+    /// with its requests open and no entry in the trail. Now the validators run first, and then one transaction holds the
+    /// lock of the address and the account's row, reads the request and the account again, decides on them as they are,
+    /// and writes the password, the closed requests and the audit entry in one save.
+    /// </remarks>
     /// <param name="flow">The activation.</param>
     /// <param name="password">The new password (checked by the password policy).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -253,40 +261,28 @@ public sealed partial class AccountActivationService(
     public async Task<Result<User>> CompleteAsync(ActivationFlow flow, string? password, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(flow);
-        var now = timeProvider.GetUtcNow();
-        var challenge = await db.ActivationChallenges.FirstOrDefaultAsync(c => c.Id == flow.ChallengeId, cancellationToken);
-        if (challenge is not { VerifiedAt: not null, UserId: { } userId } || !challenge.IsVerifiedBy(BrowserOf(flow)) || !challenge.IsUsable(now, Limits.MaxFailedAttempts))
+        var candidate = await FindPasswordStepAsync(flow, cancellationToken);
+        if (candidate is null)
         {
             return Expired();
         }
 
-        var user = await userManager.FindByIdAsync(userId.ToString());
-        if (user is not { IsActive: true, AwaitsActivation: true } || !HoldsAddress(user, challenge.EmailHash))
+        // The owner proved the address; the password goes through every validator (length, breached passwords) before
+        // anything is locked.
+        password ??= string.Empty;
+        var errors = new List<IdentityError>();
+        foreach (var validator in userManager.PasswordValidators)
         {
-            return Expired();
+            var validated = await validator.ValidateAsync(userManager, candidate, password);
+            errors.AddRange(validated.Errors);
         }
 
-        // The owner proved the address; the password goes through every validator (length, breached passwords).
-        user.EmailConfirmed = true;
-        user.ResetActivationFailures();
-        var result = await userManager.AddPasswordAsync(user, password ?? string.Empty);
-        if (!result.Succeeded)
+        if (errors.Count > 0)
         {
-            user.EmailConfirmed = false;
-            return Error.Validation(string.Join(" ", result.Errors.Select(static e => e.Description)), "identity");
+            return Error.Validation(string.Join(" ", errors.Select(static e => e.Description)), "identity");
         }
 
-        // The requests of the address are closed, not deleted (review R1-V02): deleting them would give the address fresh
-        // limits at once, which tells a stranger that it belongs to an account that was just activated. They go with the
-        // cleanup, a day after they were made, like every other address's.
-        foreach (var request in await db.ActivationChallenges.Where(c => c.EmailHash == challenge.EmailHash).ToListAsync(cancellationToken))
-        {
-            request.Close(now);
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
-        await audit.WriteAsync(AuditActions.AccountActivated, user.Id, user.FullName, null, cancellationToken);
-        return user;
+        return await ModelRules.InTransactionAsync(db, ct => SetPasswordAsync(flow, password, ct), cancellationToken);
     }
 
     /// <summary>
@@ -306,6 +302,41 @@ public sealed partial class AccountActivationService(
     /// <returns>The hash.</returns>
     internal static string SourceOf(string? source)
         => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("odc-activation-source:" + ClientAddress.Key(source))));
+
+    /// <summary>
+    /// Tells why a code check of an account compares no code (review R1-W04-3), for the audit trail: the person's answer
+    /// is the same whatever the reason (review R1-T04).
+    /// </summary>
+    /// <param name="user">The account the code was sent for.</param>
+    /// <param name="sent">The request whose code would be compared.</param>
+    /// <param name="holdsAddress">Whether the account still holds the request's address.</param>
+    /// <param name="now">The current moment.</param>
+    /// <returns>The reason in Ukrainian (audit details are not translated), or <see langword="null"/> when the code is
+    /// compared.</returns>
+    private static string? WhyNotCompared(User user, ActivationChallenge sent, bool holdsAddress, DateTimeOffset now)
+    {
+        if (!user.IsActive)
+        {
+            return "обліковий запис заблоковано";
+        }
+
+        if (!user.AwaitsActivation)
+        {
+            return "обліковий запис уже активовано";
+        }
+
+        if (user.IsActivationPaused(now))
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"пауза до {user.ActivationPausedUntil:O}");
+        }
+
+        if (!sent.CanMatch(now))
+        {
+            return "код уже використано або замінено";
+        }
+
+        return holdsAddress ? null : "адресу облікового запису змінено";
+    }
 
     /// <summary>
     /// Computes the stored form of a browser's nonce: the hex SHA-256 of it.
@@ -531,7 +562,8 @@ public sealed partial class AccountActivationService(
         }
 
         var user = sent.UserId is { } userId ? await userManager.FindByIdAsync(userId.ToString()) : null;
-        var compares = user is { IsActive: true, AwaitsActivation: true } && !user.IsActivationPaused(now) && sent.CanMatch(now) && HoldsAddress(user, sent.EmailHash);
+        var skipped = user is null ? null : WhyNotCompared(user, sent, HoldsAddress(user, sent.EmailHash), now);
+        var compares = user is not null && skipped is null;
         var longOnly = user?.LongActivationCodes ?? false;
         challenge.RecordFailure();
         var outcome = ActivationFailureOutcome.Counted;
@@ -544,12 +576,13 @@ public sealed partial class AccountActivationService(
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        return new CodeCheck(null, emailHash, challenge.Id, sent.Id, sent.ProtectedCode, user, compares, longOnly, outcome, challenge.FailedAttempts);
+        return new CodeCheck(null, emailHash, challenge.Id, sent.Id, sent.ProtectedCode, user, compares, longOnly, outcome, challenge.FailedAttempts, skipped);
     }
 
     /// <summary>
     /// Accepts a right code: under the lock of the address again, gives the reserved check back and opens the password step
-    /// for this browser; a code another request entered meanwhile opens nothing (the reservation stays counted).
+    /// for this browser. A code another request of this browser entered meanwhile opens the same step and gives the
+    /// reservation back too (review R1-W04-2); one another browser entered opens nothing (the reservation stays counted).
     /// </summary>
     /// <param name="flow">The activation.</param>
     /// <param name="check">The reservation of the check.</param>
@@ -588,6 +621,19 @@ public sealed partial class AccountActivationService(
         var challenge = await db.ActivationChallenges.FirstOrDefaultAsync(c => c.Id == check.ChallengeId, cancellationToken);
         var sent = check.SentId == check.ChallengeId ? challenge : await db.ActivationChallenges.FirstOrDefaultAsync(c => c.Id == check.SentId, cancellationToken);
         var user = await userManager.FindByIdAsync(check.User!.Id.ToString());
+        if (challenge is { VerifiedAt: not null } && challenge.IsVerifiedBy(BrowserOf(flow)) && challenge.IsUsable(now, Limits.MaxFailedAttempts)
+            && user is { IsActive: true, AwaitsActivation: true } && HoldsAddress(user, challenge.EmailHash))
+        {
+            // Review R1-W04-2: a parallel request of this very browser (a double submit, a second tab) entered the same
+            // right code first. This one is the same owner with the same code: it gives its reservation back and opens
+            // the same password step, instead of answering "expired" and leaving a right code counted as a wrong one.
+            challenge.ReleaseFailure();
+            user.ReleaseActivationFailure(check.Outcome);
+            user.ConcurrencyStamp = Guid.NewGuid().ToString();
+            await db.SaveChangesAsync(cancellationToken);
+            return Activated(user);
+        }
+
         if (challenge is not { VerifiedAt: null } || sent is null || !sent.CanMatch(now) || user is not { IsActive: true, AwaitsActivation: true } || !HoldsAddress(user, sent.EmailHash))
         {
             return Expired();
@@ -605,6 +651,94 @@ public sealed partial class AccountActivationService(
 
         await db.SaveChangesAsync(cancellationToken);
         return Activated(user);
+    }
+
+    /// <summary>
+    /// Finds the account whose password step this browser holds: a request this browser verified, still usable, of an
+    /// active account awaiting activation that still holds the request's address.
+    /// </summary>
+    /// <param name="flow">The activation.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The account, or <see langword="null"/> when the password step is not open.</returns>
+    private async Task<User?> FindPasswordStepAsync(ActivationFlow flow, CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var challenge = await db.ActivationChallenges.FirstOrDefaultAsync(c => c.Id == flow.ChallengeId, cancellationToken);
+        if (challenge is not { VerifiedAt: not null, UserId: { } userId } || !challenge.IsVerifiedBy(BrowserOf(flow)) || !challenge.IsUsable(now, Limits.MaxFailedAttempts))
+        {
+            return null;
+        }
+
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        return user is { IsActive: true, AwaitsActivation: true } && HoldsAddress(user, challenge.EmailHash) ? user : null;
+    }
+
+    /// <summary>
+    /// The write of <see cref="CompleteAsync"/> inside its transaction (review R1-W04-1): under the lock of the address
+    /// (code requests and checks take it too) and of the account's row (a change of the account elsewhere — its address,
+    /// a block — waits for this one or is seen by it), reads the password step again and, while it is still open, sets
+    /// the validated password, confirms the address, closes every request of the address and audits the activation, all
+    /// in one save.
+    /// </summary>
+    /// <param name="flow">The activation.</param>
+    /// <param name="password">The password, already validated.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The activated user, or an error.</returns>
+    private async Task<Result<User>> SetPasswordAsync(ActivationFlow flow, string password, CancellationToken cancellationToken)
+    {
+        Forget();
+        var request = await db.ActivationChallenges.AsNoTracking()
+            .Where(c => c.Id == flow.ChallengeId)
+            .Select(static c => new { c.EmailHash, c.UserId })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (request is not { UserId: { } userId })
+        {
+            return Expired();
+        }
+
+        await LockAddressAsync(request.EmailHash, cancellationToken);
+        await LockAccountAsync(userId, cancellationToken);
+        var user = await FindPasswordStepAsync(flow, cancellationToken);
+        if (user is null)
+        {
+            return Expired();
+        }
+
+        var now = timeProvider.GetUtcNow();
+        user.EmailConfirmed = true;
+        user.ResetActivationFailures();
+        user.PasswordHash = userManager.PasswordHasher.HashPassword(user, password);
+
+        // The requests of the address are closed, not deleted (review R1-V02): deleting them would give the address fresh
+        // limits at once, which tells a stranger that it belongs to an account that was just activated. They go with the
+        // cleanup, a day after they were made, like every other address's.
+        foreach (var closed in await db.ActivationChallenges.Where(c => c.EmailHash == request.EmailHash).ToListAsync(cancellationToken))
+        {
+            closed.Close(now);
+        }
+
+        // One save: the password with a new security stamp (as Identity's AddPasswordAsync gives it), the closed requests
+        // and the entry of the activation.
+        audit.AddFor(AuditActions.AccountActivated, user.Id, user.FullName);
+        var saved = await userManager.UpdateSecurityStampAsync(user);
+        return saved.Succeeded
+            ? user
+            : Error.Validation(string.Join(" ", saved.Errors.Select(static e => e.Description)), "identity");
+    }
+
+    /// <summary>
+    /// Takes the transaction's lock of an account's row, so a change of the account elsewhere waits until the
+    /// transaction ends (PostgreSQL; other providers run without it).
+    /// </summary>
+    /// <param name="userId">The account.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task LockAccountAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        if (db.Database.IsNpgsql())
+        {
+            await db.Database.ExecuteSqlAsync($"SELECT 1 FROM users WHERE id = {userId} FOR UPDATE", cancellationToken);
+        }
     }
 
     /// <summary>
@@ -812,9 +946,12 @@ public sealed partial class AccountActivationService(
     /// <returns>A task.</returns>
     private async Task AuditFailureAsync(User user, CodeCheck check, CancellationToken cancellationToken)
     {
+        // Review R1-W04-3: every check that compared nothing was written as one "during the pause", also for a blocked or
+        // activated account, a code used or replaced and an address that changed; the entry names the reason now (the
+        // answer to the person stays the same whatever it is).
         var details = check.Compares
             ? $"Спроба {check.FailedAttempts} (усього {user.ActivationFailures})"
-            : $"Спроба {check.FailedAttempts} під час паузи (код не перевіряється)";
+            : $"Спроба {check.FailedAttempts} (код не перевіряється: {check.Skipped})";
         await audit.WriteAsync(AuditActions.ActivationFailed, user.Id, user.FullName, details, cancellationToken);
         switch (check.Outcome)
         {
@@ -901,6 +1038,8 @@ public sealed partial class AccountActivationService(
     /// <param name="LongOnly">Whether the account took only long codes before this check.</param>
     /// <param name="Outcome">What the reservation started on the account.</param>
     /// <param name="FailedAttempts">The checks counted on the request, this one included.</param>
+    /// <param name="Skipped">Why the code is not compared (for the audit trail only), or <see langword="null"/> when it
+    /// is.</param>
     private sealed record CodeCheck(
         Result<ActivatedAccount>? Answer,
         string? EmailHash,
@@ -911,7 +1050,8 @@ public sealed partial class AccountActivationService(
         bool Compares,
         bool LongOnly,
         ActivationFailureOutcome Outcome,
-        int FailedAttempts)
+        int FailedAttempts,
+        string? Skipped = null)
     {
         /// <summary>
         /// The answer of a check that compares no code.

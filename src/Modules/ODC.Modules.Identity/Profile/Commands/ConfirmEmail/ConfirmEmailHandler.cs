@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Identity.Profile.Services;
-using ODC.Platform.Infrastructure.Identity.Accounts;
+using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -12,22 +12,26 @@ namespace ODC.Modules.Identity.Profile.Commands.ConfirmEmail;
 
 /// <summary>
 /// Confirms the account's address with the code e-mailed to it (review R1-X01): the token must be in force, of this
-/// account and of the address it holds now; the code is counted by the account's lockout before it is compared
-/// (<see cref="AccountLockout"/>, like a code of the authenticator: five wrong ones lock the account for a quarter of an
-/// hour, each further lock twice as long, and the owner is told), and a right one takes its count back. The address is
-/// marked confirmed by one statement that holds only while the account still has that address, with a new concurrency
-/// stamp, so neither a change racing it nor a stale save of another request undoes or misplaces it.
+/// account and of the address it holds now; every code is counted before it is compared by a guard of its own
+/// (<see cref="Limits"/>: a row of <c>sign_in_guards</c> keyed by the account, <see cref="GuardKey"/>), and a right one
+/// takes its count back. The guard is the confirmation's alone (review R1-Y03): its wrong codes formerly counted toward
+/// the lockout of the sign-in's second factor, so anyone holding a session — or a typo-prone owner — locked the owner
+/// out of signing in. The address is marked confirmed by one statement that holds only while the account still has that
+/// address, with a new concurrency stamp, so neither a change racing it nor a stale save of another request undoes or
+/// misplaces it.
 /// </summary>
 /// <param name="db">The master database.</param>
 /// <param name="account">The current user's account.</param>
 /// <param name="confirmations">Reads the tokens.</param>
-/// <param name="lockout">Counts the codes checked.</param>
+/// <param name="guards">Counts the codes checked.</param>
+/// <param name="timeProvider">The clock.</param>
 /// <param name="audit">The audit logger.</param>
 internal sealed class ConfirmEmailHandler(
     MasterDbContext db,
     ProfileAccount account,
     EmailConfirmations confirmations,
-    AccountLockout lockout,
+    SignInGuardStore guards,
+    TimeProvider timeProvider,
     IAuditLogger audit) : IRequestHandler<ConfirmEmailCommand, Result>
 {
     /// <summary>
@@ -41,9 +45,23 @@ internal sealed class ConfirmEmailHandler(
     public const string CodeInvalidCode = "email_code_invalid";
 
     /// <summary>
-    /// The error code of a check refused while wrong codes lock the account.
+    /// The error code of a check refused while wrong codes lock the confirmation.
     /// </summary>
     public const string TooManyAttemptsCode = "too_many_attempts";
+
+    /// <summary>
+    /// The limits of the confirmation's guard: five wrong codes within an hour lock it for an hour, and while the
+    /// failures stay at the threshold every further one locks it again (one try per lock). With at most two codes in force
+    /// that is about ten chances in a million an hour of guessing.
+    /// </summary>
+    public static readonly SignInGuardLimits Limits = new(5, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
+
+    /// <summary>
+    /// The key of an account's guard of the confirmation (its own row, never the sign-in's).
+    /// </summary>
+    /// <param name="userId">The account.</param>
+    /// <returns>The key.</returns>
+    public static string GuardKey(Guid userId) => SignInGuardStore.EmailConfirmationKey(userId);
 
     /// <inheritdoc />
     public async Task<Result> HandleAsync(ConfirmEmailCommand request, CancellationToken cancellationToken)
@@ -66,22 +84,27 @@ internal sealed class ConfirmEmailHandler(
             return Result.Success();
         }
 
-        // Counted before it is compared (review R1-Q01): parallel requests never compare more codes than the lockout allows.
-        var reservation = await lockout.ReserveAsync(user, cancellationToken);
+        // Counted before it is compared (review R1-Q01): parallel requests never compare more codes than the guard allows.
+        var reservation = await guards.ReserveAsync(GuardKey(user.Id), Limits, cancellationToken);
         if (!reservation.Allowed)
         {
             return new Error(TooManyAttemptsCode, Texts.T("Забагато неправильних кодів. Спробуйте пізніше."), ErrorType.TooManyRequests);
         }
 
-        if (!EmailConfirmations.Matches(confirmation, request.Code))
+        if (!EmailConfirmations.Matches(confirmation, request.Code, timeProvider.GetUtcNow()))
         {
-            // A wrong code that locks the account tells the owner (review R1-V03).
-            await lockout.NotifyAsync(user, reservation, cancellationToken);
             await audit.WriteAsync(AuditActions.SignInFailed, user.Id, user.FullName, "Неправильний код підтвердження адреси", cancellationToken);
+            if (reservation.Locks)
+            {
+                // A lock of the confirmation is audited (review R1-W04); nothing is e-mailed: the address is the unproven one.
+                await audit.WriteAsync(AuditActions.LockedOut, user.Id, user.FullName, $"Підтвердження адреси. Неправильних кодів поспіль: {reservation.Failures}, до {reservation.LockedUntil:O}", cancellationToken);
+            }
+
             return Error.Validation(Texts.T("Код неправильний. Перевірте лист і введіть код ще раз."), CodeInvalidCode);
         }
 
-        await lockout.ReleaseAsync(user, reservation, cancellationToken);
+        // Not the request's token: the code was right, a cancelled request must not leave a failure behind.
+        await guards.ReleaseAsync(reservation, CancellationToken.None);
         var stamp = Guid.NewGuid().ToString();
         var userId = user.Id;
         var confirmed = await ModelRules.InTransactionAsync(

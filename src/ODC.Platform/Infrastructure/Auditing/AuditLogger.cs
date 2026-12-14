@@ -33,6 +33,12 @@ internal sealed class AuditLogger(MasterDbContext master, PendingAudit pending, 
             trail);
 
     /// <inheritdoc />
+    public void AddFor(string action, Guid userId, string? userName, string? details = null)
+        => pending.Add(
+            new AuditEntry(timeProvider.GetUtcNow(), action, userId, userName, null, userId.ToString(), details, currentUser.IpAddress),
+            AuditTrail.Platform);
+
+    /// <inheritdoc />
     public async Task WriteAsync(string action, Guid? userId, string? userName, string? details, CancellationToken cancellationToken)
     {
         master.AuditEntries.Add(new AuditEntry(timeProvider.GetUtcNow(), action, userId, userName, null, userId?.ToString(), details, currentUser.IpAddress));

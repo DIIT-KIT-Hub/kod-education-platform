@@ -52,12 +52,26 @@ internal sealed class PendingAudit
     /// Takes the entries a save of this trail writes.
     /// </summary>
     /// <param name="trail">The trail of the database being saved.</param>
-    /// <returns>The entries (removed from the waiting list).</returns>
-    public List<AuditEntry> TakeFor(AuditTrail trail)
+    /// <returns>The entries with their trails (removed from the waiting list).</returns>
+    public List<(AuditEntry Entry, AuditTrail Trail)> TakeFor(AuditTrail trail)
     {
-        var taken = _entries.Where(e => e.Trail == trail || e.Trail == AuditTrail.Either).Select(static e => e.Entry).ToList();
+        var taken = _entries.Where(e => e.Trail == trail || e.Trail == AuditTrail.Either).ToList();
         _entries.RemoveAll(e => e.Trail == trail || e.Trail == AuditTrail.Either);
         return taken;
+    }
+
+    /// <summary>
+    /// Puts back what a save that failed took (review R1-Y04): its entries wait again, in front of the others, and the
+    /// changes collected before it are the record of the entry written next again. A save made again after a lost race
+    /// (<c>AccountSaves</c>) then writes each entry once, instead of the entries of the failed save still added in the
+    /// change tracker and a second one of its own.
+    /// </summary>
+    /// <param name="entries">The entries the failed save took, with their trails.</param>
+    /// <param name="changes">The changes collected before the failed save.</param>
+    public void Return(IReadOnlyCollection<(AuditEntry Entry, AuditTrail Trail)> entries, IReadOnlyCollection<AuditChange> changes)
+    {
+        _entries.InsertRange(0, entries);
+        _changes.InsertRange(0, changes);
     }
 
     /// <summary>
