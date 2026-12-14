@@ -15,6 +15,7 @@ using ODC.Modules.Documents.Signing.Services;
 using ODC.Modules.Notifications.Notifications.Services;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Persistence.Interceptors;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Members;
@@ -59,12 +60,23 @@ internal sealed class DocumentWorld : IDisposable
     private readonly Dictionary<Guid, Session> _sessions = [];
 
     /// <summary>
+    /// The options of the master database as the test class gave them (without the world's own interceptors).
+    /// </summary>
+    private readonly DbContextOptions<MasterDbContext> _masterOptions;
+
+    /// <summary>
+    /// The master contexts of the sessions that work on an organization context of their own (disposed with the world).
+    /// </summary>
+    private readonly List<MasterDbContext> _ownMasters = [];
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="DocumentWorld"/> class.
     /// </summary>
     /// <param name="master">The options of the master database (a PostgreSQL test database).</param>
     /// <param name="organization">The options of the organizations' database (a PostgreSQL test database).</param>
     public DocumentWorld(DbContextOptions<MasterDbContext> master, DbContextOptions<OrganizationDbContext> organization)
     {
+        _masterOptions = master;
         World = new TwoOrganizations(master, organization);
         Clerk = Role("clerk", Permissions.Documents.View, Permissions.Documents.Create, Permissions.Documents.Sign);
         Registrar = Role("registrar", Permissions.Documents.View, Permissions.Documents.ViewOrganization, Permissions.Documents.Create, Permissions.Documents.Sign, Permissions.Documents.Manage);
@@ -177,7 +189,20 @@ internal sealed class DocumentWorld : IDisposable
     public TwoOrganizations.RecordedNotificationEvents NotificationEvents => World.NotificationEvents;
 
     /// <inheritdoc />
-    public void Dispose() => World.Dispose();
+    public void Dispose()
+    {
+        lock (_ownMasters)
+        {
+            foreach (var master in _ownMasters)
+            {
+                master.Dispose();
+            }
+
+            _ownMasters.Clear();
+        }
+
+        World.Dispose();
+    }
 
     /// <summary>
     /// Opens another context on the same in-memory store (optionally with interceptors), e.g. to change rows behind the
@@ -201,7 +226,8 @@ internal sealed class DocumentWorld : IDisposable
     /// Builds the services as seen by a user with the effective permissions of their roles.
     /// </summary>
     /// <param name="user">The current user.</param>
-    /// <param name="db">The database context the services use (the shared one by default).</param>
+    /// <param name="db">The database context the services use (the shared one by default). A context of its own is a
+    /// request of its own: the services get a master context of their own too, as a scope does in production.</param>
     /// <param name="permissions">Permissions that replace the effective ones.</param>
     /// <param name="access">Why the user acts in organization A (a guest: a person of another organization or one who
     /// left it).</param>
@@ -280,6 +306,11 @@ internal sealed class DocumentWorld : IDisposable
     /// <returns>The services.</returns>
     private Session Build(User? user, OrganizationDbContext? db, IReadOnlySet<string>? permissions, OrganizationAccess access)
     {
+        // Review R7-Y01: a request on an organization context of its own (two requests at the same moment) also gets a
+        // master context of its own, as in production, where both contexts are scoped. Sharing the world's master made
+        // two such requests read through one context at once (SignerTaxNumbers.RequireAsync), and EF Core refused the
+        // second operation now and then.
+        var master = db is null ? World.Master : OpenMaster(db);
         db ??= Db;
         permissions ??= user is null
             ? new HashSet<string>()
@@ -288,9 +319,9 @@ internal sealed class DocumentWorld : IDisposable
             .AddLogging()
             .AddApplication();
 
-        services.AddSingleton(World.Master);
+        services.AddSingleton(master);
         services.AddSingleton(db);
-        services.AddSingleton<IDomainEventSource>(World.Master);
+        services.AddSingleton<IDomainEventSource>(master);
         services.AddSingleton<IDomainEventSource>(db);
         services.AddSingleton<ICurrentUser>(new StaticUser(user?.Id, permissions));
         services.AddSingleton<TimeProvider>(Clock);
@@ -324,6 +355,25 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton<DeliveredMessage>();
         services.AddSingleton(Options.Create(new EmailOptions { SiteUrl = "https://odc.test/" }));
         return new Session(services.BuildServiceProvider());
+    }
+
+    /// <summary>
+    /// Opens a master context of a request of its own: on the same database, its account changes copied into that
+    /// request's organization context, as the world's master copies them into the shared one.
+    /// </summary>
+    /// <param name="db">The organization context of the request.</param>
+    /// <returns>The master context (disposed with the world).</returns>
+    private MasterDbContext OpenMaster(OrganizationDbContext db)
+    {
+        var master = new MasterDbContext(new DbContextOptionsBuilder<MasterDbContext>(_masterOptions)
+            .AddInterceptors(new MemberSync((profiles, cancellationToken) => MemberSync.CopyAsync(db, profiles, cancellationToken), static _ => { }))
+            .Options);
+        lock (_ownMasters)
+        {
+            _ownMasters.Add(master);
+        }
+
+        return master;
     }
 
     /// <summary>
@@ -407,19 +457,32 @@ internal sealed class DocumentWorld : IDisposable
             using var buffer = new MemoryStream();
             await content.CopyToAsync(buffer, cancellationToken);
             var key = $"{category}/{Guid.NewGuid():N}";
-            Stored[key] = buffer.ToArray();
+            lock (Stored)
+            {
+                Stored[key] = buffer.ToArray();
+            }
+
             return new StoredBlob(key, buffer.Length, Convert.ToHexStringLower(SHA256.HashData(buffer.ToArray())));
         }
 
         /// <inheritdoc />
         public Task<Stream> OpenReadAsync(string storageKey, CancellationToken cancellationToken)
-            => Task.FromResult<Stream>(new MemoryStream(Stored[storageKey]));
+        {
+            lock (Stored)
+            {
+                return Task.FromResult<Stream>(new MemoryStream(Stored[storageKey]));
+            }
+        }
 
         /// <inheritdoc />
         public Task DeleteAsync(string storageKey, CancellationToken cancellationToken)
         {
-            Stored.Remove(storageKey);
-            Deleted.Add(storageKey);
+            lock (Stored)
+            {
+                Stored.Remove(storageKey);
+                Deleted.Add(storageKey);
+            }
+
             return Task.CompletedTask;
         }
 
@@ -534,12 +597,22 @@ internal sealed class DocumentWorld : IDisposable
 
         /// <inheritdoc />
         public void Add(string action, string? entityType = null, string? entityId = null, string? details = null, AuditTrail trail = AuditTrail.Either)
-            => Entries.Add((action, entityType, entityId, details));
+        {
+            // Requests of their own may run at the same moment (review R7-Y01).
+            lock (Entries)
+            {
+                Entries.Add((action, entityType, entityId, details));
+            }
+        }
 
         /// <inheritdoc />
         public Task WriteAsync(string action, Guid? userId, string? userName, string? details, CancellationToken cancellationToken)
         {
-            Entries.Add((action, null, userId?.ToString(), details));
+            lock (Entries)
+            {
+                Entries.Add((action, null, userId?.ToString(), details));
+            }
+
             return Task.CompletedTask;
         }
     }
@@ -559,7 +632,7 @@ internal sealed class DocumentWorld : IDisposable
 
         /// <inheritdoc />
         public Task<string> GetNextAsync(CancellationToken cancellationToken)
-            => Task.FromResult(IssueInvalid ? new string('9', 40) : $"2026/{++_last:D6}");
+            => Task.FromResult(IssueInvalid ? new string('9', 40) : $"2026/{Interlocked.Increment(ref _last):D6}");
     }
 
     /// <summary>

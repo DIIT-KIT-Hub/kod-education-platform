@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Reflection;
+using System.Text;
 
 namespace ODC.UnitTests.Architecture;
 
@@ -9,8 +11,8 @@ namespace ODC.UnitTests.Architecture;
 /// platform's infrastructure knows the databases' credentials. The compiler enforces them
 /// (Microsoft.CodeAnalysis.BannedApiAnalyzers, <c>src/BannedSymbols.txt</c> and <c>src/BannedSymbols.Outside.txt</c>; a
 /// place that may break one says why in a <c>#pragma warning disable RS0030</c>), so these tests only check that the
-/// lists are in force: every project reads them and every entry still names a symbol that exists (an entry that names
-/// nothing bans nothing).
+/// lists are in force: every project reads them, every entry is the documentation comment ID of a symbol that exists (an
+/// entry that names nothing bans nothing) and every overload of a banned member is banned too (review R7-Q02).
 /// </summary>
 public sealed class TenancyArchitectureTests
 {
@@ -47,8 +49,11 @@ public sealed class TenancyArchitectureTests
     }
 
     [Fact]
-    public void Every_banned_symbol_names_something_that_exists()
+    public void Every_banned_symbol_names_something_that_exists_and_every_overload_of_a_banned_member_is_banned()
     {
+        // Review R7-Q02: the analyzer matches the whole documentation ID, parameters included, so an entry must be the
+        // ID of a member that exists (not only its name), and a new overload — another constructor of
+        // OrganizationDbContext — must be listed too, or it would open what the entry closes.
         var src = Path.Combine(ServerAssemblies.RepositoryRoot(), "src");
         var assemblies = ServerAssemblies.All.Append(typeof(Npgsql.NpgsqlConnection).Assembly).ToList();
         var entries = Lists
@@ -58,36 +63,252 @@ public sealed class TenancyArchitectureTests
             .ToList();
 
         Assert.NotEmpty(entries);
-        var missing = entries.Where(entry => !Exists(entry, assemblies)).ToList();
+        Assert.Contains(entries, static entry => entry.StartsWith("M:ODC.Platform.Infrastructure.Persistence.Contexts.OrganizationDbContext.#ctor(", StringComparison.Ordinal));
+        var problems = Unbanned(entries, assemblies);
 
-        Assert.True(missing.Count == 0, string.Join(Environment.NewLine, missing));
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+    }
+
+    [Fact]
+    public void The_check_finds_an_entry_that_names_no_overload_and_an_overload_nobody_banned()
+    {
+        // The check of the test above on a type of its own: an entry with parameters no overload has names nothing, and
+        // every overload of a listed member that the list leaves out is reported — generic ones in the compiler's form.
+        Assert.Equal("1", new Overloaded(1).Value);
+        const string Type = "ODC.UnitTests.Architecture.TenancyArchitectureTests.Overloaded";
+        List<string> entries = [$"M:{Type}.#ctor(System.String)", $"M:{Type}.Open(System.Int32)", $"M:{Type}.Open(System.Int64)", $"P:{Type}.Value"];
+
+        var problems = Unbanned(entries, [typeof(TenancyArchitectureTests).Assembly]);
+
+        Assert.Equal(
+            [
+                $"M:{Type}.#ctor(System.Int32) — an overload of a banned member that is not banned itself",
+                $"M:{Type}.Open(System.Collections.Generic.IReadOnlyList{{System.Guid}}) — an overload of a banned member that is not banned itself",
+                $"M:{Type}.Open(System.Int64) — names nothing",
+                $"M:{Type}.Open``1(System.Collections.Generic.IEnumerable{{``0}},``0[]) — an overload of a banned member that is not banned itself",
+            ],
+            problems.Select(static problem => problem.Split(" (", 2)[0]).Order(StringComparer.Ordinal));
     }
 
     /// <summary>
-    /// Tells whether the symbol of a documentation comment ID (<c>T:</c>, <c>M:</c> or <c>P:</c>) exists.
+    /// What a list of banned symbols leaves open: an entry that is no documentation comment ID of an existing type or
+    /// member, and every overload (constructor, method or indexer of the same name, not private) of a banned member that
+    /// the list does not name (review R7-Q02).
     /// </summary>
-    /// <param name="id">The ID.</param>
+    /// <param name="entries">The IDs of the list (<c>T:</c>, <c>M:</c> or <c>P:</c>).</param>
     /// <param name="assemblies">The assemblies to look in.</param>
-    /// <returns><see langword="true"/> when the type, and for a member its name, is found.</returns>
-    private static bool Exists(string id, List<Assembly> assemblies)
+    /// <returns>The problems, one line each.</returns>
+    private static List<string> Unbanned(IReadOnlyCollection<string> entries, IReadOnlyCollection<Assembly> assemblies)
     {
-        var name = id[2..];
-        if (id[0] == 'T')
+        var problems = new List<string>();
+        foreach (var entry in entries)
         {
-            return assemblies.Any(a => a.GetType(name) is not null);
+            if (entry[0] == 'T')
+            {
+                if (FindType(entry[2..], assemblies) is null)
+                {
+                    problems.Add($"{entry} — names nothing");
+                }
+
+                continue;
+            }
+
+            var open = entry.IndexOf('(', StringComparison.Ordinal);
+            var name = open < 0 ? entry[2..] : entry[2..open];
+            var dot = name.LastIndexOf('.');
+            var member = name[(dot + 1)..];
+            var arity = member.IndexOf("``", StringComparison.Ordinal);
+            if (arity >= 0)
+            {
+                member = member[..arity];
+            }
+
+            if (FindType(name[..dot], assemblies) is not { } type)
+            {
+                problems.Add($"{entry} — names nothing (no type {name[..dot]})");
+                continue;
+            }
+
+            var overloads = Overloads(type, member == "#ctor" ? ConstructorInfo.ConstructorName : member).Select(IdOf).ToList();
+            if (!overloads.Contains(entry, StringComparer.Ordinal))
+            {
+                problems.Add($"{entry} — names nothing (the members of that name: {string.Join(", ", overloads)})");
+            }
+
+            problems.AddRange(overloads.Where(id => !entries.Contains(id, StringComparer.Ordinal)).Select(static id => $"{id} — an overload of a banned member that is not banned itself"));
         }
 
-        var open = name.IndexOf('(', StringComparison.Ordinal);
-        var path = (open < 0 ? name : name[..open]).Split('.');
+        return [.. problems.Distinct(StringComparer.Ordinal)];
+    }
 
-        // A constructor is "#ctor": the member's name follows the type's full name.
-        var member = path[^1];
-        var type = string.Join('.', path[..^1]);
-        if (member == "#ctor")
+    /// <summary>
+    /// Finds a type by the name a documentation comment ID gives it (nested types are separated by a dot there).
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="assemblies">The assemblies to look in.</param>
+    /// <returns>The type, or <see langword="null"/>.</returns>
+    private static Type? FindType(string name, IReadOnlyCollection<Assembly> assemblies)
+    {
+        var candidate = name;
+        while (true)
         {
-            member = ".ctor";
+            if (assemblies.Select(a => a.GetType(candidate)).OfType<Type>().FirstOrDefault() is { } type)
+            {
+                return type;
+            }
+
+            var dot = candidate.LastIndexOf('.');
+            if (dot < 0)
+            {
+                return null;
+            }
+
+            candidate = candidate[..dot] + "+" + candidate[(dot + 1)..];
+        }
+    }
+
+    /// <summary>
+    /// The members of a type that the banned list must name together: the constructors, or the methods and properties of
+    /// one name, declared by the type itself and not private (a private one is reached only by the type itself).
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <param name="name">The member's name (<c>.ctor</c> for the constructors).</param>
+    /// <returns>The members.</returns>
+    private static IEnumerable<MemberInfo> Overloads(Type type, string name)
+    {
+        const BindingFlags Declared = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        IEnumerable<MemberInfo> members = name == ConstructorInfo.ConstructorName
+            ? type.GetConstructors(Declared)
+            : type.GetMember(name, MemberTypes.Method | MemberTypes.Property, Declared);
+        return members.Where(static member => member switch
+        {
+            MethodBase method => !method.IsPrivate,
+            PropertyInfo property => !(property.GetMethod?.IsPrivate ?? true) || !(property.SetMethod?.IsPrivate ?? true),
+            _ => true,
+        });
+    }
+
+    /// <summary>
+    /// The documentation comment ID of a constructor, method or property, as the compiler writes it (ECMA-334 annex D).
+    /// </summary>
+    /// <param name="member">The member.</param>
+    /// <returns>The ID.</returns>
+    private static string IdOf(MemberInfo member) => member switch
+    {
+        ConstructorInfo constructor => $"M:{TypeName(constructor.DeclaringType!)}.#ctor{Parameters(constructor.GetParameters())}",
+        MethodInfo method => $"M:{TypeName(method.DeclaringType!)}.{method.Name}{(method.IsGenericMethodDefinition ? "``" + method.GetGenericArguments().Length.ToString(CultureInfo.InvariantCulture) : string.Empty)}{Parameters(method.GetParameters())}{(method.Name is "op_Implicit" or "op_Explicit" ? "~" + ParameterType(method.ReturnType) : string.Empty)}",
+        PropertyInfo property => $"P:{TypeName(property.DeclaringType!)}.{property.Name}{Parameters(property.GetIndexParameters())}",
+        _ => throw new ArgumentException($"No ID for {member.MemberType}.", nameof(member)),
+    };
+
+    /// <summary>
+    /// The parameter list of an ID: nothing without parameters, else the types in parentheses.
+    /// </summary>
+    /// <param name="parameters">The parameters.</param>
+    /// <returns>The list.</returns>
+    private static string Parameters(ParameterInfo[] parameters)
+        => parameters.Length == 0 ? string.Empty : "(" + string.Join(',', parameters.Select(static p => ParameterType(p.ParameterType))) + ")";
+
+    /// <summary>
+    /// The name of a type declaring a member in an ID: its full name, nested types separated by a dot (a generic
+    /// definition keeps its arity, <c>List`1</c>).
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns>The name.</returns>
+    private static string TypeName(Type type) => (type.FullName ?? type.Name).Replace('+', '.');
+
+    /// <summary>
+    /// The type of a parameter in an ID: type arguments in braces, the generic parameters of a type as <c>`n</c> and of
+    /// a method as <c>``n</c>, arrays, pointers and references as the compiler writes them.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns>Its form in an ID.</returns>
+    private static string ParameterType(Type type)
+    {
+        if (type.IsByRef)
+        {
+            return ParameterType(type.GetElementType()!) + "@";
         }
 
-        return assemblies.Select(a => a.GetType(type)).OfType<Type>().Any(t => t.GetMember(member, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static).Length > 0);
+        if (type.IsPointer)
+        {
+            return ParameterType(type.GetElementType()!) + "*";
+        }
+
+        if (type.IsArray)
+        {
+            var rank = type.GetArrayRank();
+            return ParameterType(type.GetElementType()!) + (type.IsSZArray ? "[]" : "[" + string.Join(',', Enumerable.Repeat("0:", rank)) + "]");
+        }
+
+        if (type.IsGenericParameter)
+        {
+            return (type.DeclaringMethod is null ? "`" : "``") + type.GenericParameterPosition.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (!type.IsGenericType)
+        {
+            return TypeName(type);
+        }
+
+        // The definition's name without its arity, then the arguments: System.Collections.Generic.List{System.Int32}.
+        var name = new StringBuilder();
+        var skipping = false;
+        foreach (var character in TypeName(type.GetGenericTypeDefinition()))
+        {
+            skipping = character == '`' || (skipping && char.IsAsciiDigit(character));
+            if (!skipping)
+            {
+                name.Append(character);
+            }
+        }
+
+        return $"{name}{{{string.Join(',', type.GetGenericArguments().Select(ParameterType))}}}";
+    }
+
+    /// <summary>
+    /// A type with overloads for the check of the check: two constructors and three methods of one name.
+    /// </summary>
+    private sealed class Overloaded
+    {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="Overloaded"/> class from a text.
+        /// </summary>
+        /// <param name="value">The value.</param>
+        public Overloaded(string value) => Value = value;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="Overloaded"/> class from a number.
+        /// </summary>
+        /// <param name="value">The value.</param>
+        public Overloaded(int value) => Value = value.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// Gets the value.
+        /// </summary>
+        public string Value { get; }
+
+        /// <summary>
+        /// An overload with a number.
+        /// </summary>
+        /// <param name="count">A number.</param>
+        /// <returns>The value with it.</returns>
+        public string Open(int count) => Value + count.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// An overload with a list.
+        /// </summary>
+        /// <param name="ids">A list.</param>
+        /// <returns>The value with its length.</returns>
+        public string Open(IReadOnlyList<Guid> ids) => Value + ids.Count.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// A generic overload.
+        /// </summary>
+        /// <typeparam name="T">The items' type.</typeparam>
+        /// <param name="items">Some items.</param>
+        /// <param name="more">More items.</param>
+        /// <returns>The value with their number.</returns>
+        public string Open<T>(IEnumerable<T> items, T[] more) => Value + (items.Count() + more.Length).ToString(CultureInfo.InvariantCulture);
     }
 }

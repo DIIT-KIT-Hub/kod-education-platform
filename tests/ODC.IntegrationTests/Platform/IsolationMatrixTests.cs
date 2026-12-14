@@ -88,6 +88,21 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     private const string SecretOfTheFirst = "Список на скорочення першої організації";
 
     /// <summary>
+    /// The refusal of a document's unit the author does not belong to (<c>CreateDocumentHandler</c>).
+    /// </summary>
+    private const string NotAuthorsUnit = "Оберіть підрозділ, до якого Ви належите.";
+
+    /// <summary>
+    /// The refusal of a parent unit that is not in the organization's database (<c>UnitTree.ValidateAsync</c>).
+    /// </summary>
+    private const string NoSuchParent = "Батьківський підрозділ не знайдено.";
+
+    /// <summary>
+    /// The refusal of a person one may not chat with here (<c>ChatService.CheckPeopleAsync</c>).
+    /// </summary>
+    private const string NotToBeWritten = "Цій людині не можна написати: обліковий запис заблоковано або чати для неї вимкнено.";
+
+    /// <summary>
     /// The routes with parameters the matrix leaves out, with the reason: what they address is no organization's data.
     /// </summary>
     private static readonly Dictionary<string, string> NotOrganizationData = new(StringComparer.Ordinal)
@@ -178,38 +193,42 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         // Review R7-N02: the matrix above tries the fund's identifiers in the route; these are the requests that carry
         // one in the body or the query, sent by the director to the first organization's own objects.
         var fund = await FundWorkAsync();
+        using var admin = await app.Accounts.AdminAsync();
         using var director = await app.Accounts.SignInAsync(Demo.Director);
         using var deputy = await app.Accounts.SignInAsync(Demo.Deputy);
         var own = await director.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(deputy.Context!.User!.Id));
         var refused = new List<string>();
 
-        async Task RefusedAsync(string what, Func<Task<HttpResponseMessage>> send)
+        // Review R7-Q02: each request must be refused for the identifier itself (404 where it is not there, or the 403 of
+        // the endpoint's permission policy the director fails), never for another reason (a 400 for another field).
+        async Task RefusedAsync(string what, string method, string route, Refusal handler, Func<Task<HttpResponseMessage>> send)
         {
+            var due = await DueAsync(director, string.Empty, method, route, handler);
             using var response = await send();
             var text = await response.Content.ReadAsStringAsync(Token);
-            if (response.IsSuccessStatusCode || Leaks(text, fund))
+            if (!due.Matches(response.StatusCode, text) || Leaks(text, fund))
             {
-                refused.Add($"{what} → {(int)response.StatusCode} {CodeOf(text)}");
+                refused.Add($"{what} → {(int)response.StatusCode} {CodeOf(text)} «{DetailOf(text)}» (expected {due})");
             }
         }
 
         // The fund's message forwarded into an own chat.
-        await RefusedAsync("forward", () => director.PostAsync($"/api/v1/chats/{own.Id}/forward", new ForwardChatMessagesRequestDto(fund.ChatId, [fund.MessageId])));
+        await RefusedAsync("forward", "POST", "/api/v1/chats/{id}/forward", Refusal.NotFound, () => director.PostAsync($"/api/v1/chats/{own.Id}/forward", new ForwardChatMessagesRequestDto(fund.ChatId, [fund.MessageId])));
 
-        // An answer to the fund's comment under an own article.
-        var news = await director.GetAsync<JsonElement>("/api/v1/news?PageSize=50");
-        var article = news.GetProperty("items").EnumerateArray().First(static n => n.GetProperty("organizationCode").ValueKind == JsonValueKind.Null).GetProperty("id").GetGuid();
-        await RefusedAsync("reply", () => director.PostAsync($"/api/v1/news/{article}/comments", new CommentRequestDto("Відповідь", fund.CommentId)));
+        // An answer to the fund's comment under an own article that takes comments.
+        var orgRoot = (await app.Services.GetRequiredService<OrganizationRegistry>().FindByCodeAsync("ORG", Token))!.Id;
+        var article = await admin.PostAsync<CreatedIdDto>("/o/ORG/api/v1/news", new NewsRequestDto("Новина для відповіді", "Відповідь", "<p>Відповідь</p>", NewsCategory.News, false, true, false, orgRoot));
+        await RefusedAsync("reply", "POST", "/api/v1/news/{articleId}/comments", Refusal.NotFound, () => director.PostAsync($"/api/v1/news/{article.Id}/comments", new CommentRequestDto("Відповідь", fund.CommentId)));
 
         // A document of a unit of the fund.
-        await RefusedAsync("document", () => director.SendFormAsync(
+        await RefusedAsync("document", "POST", "/api/v1/documents", Refusal.Invalid(NotAuthorsUnit), () => director.SendFormAsync(
             HttpMethod.Post,
             "/api/v1/documents",
             [("Title", "Чужий підрозділ"), ("Kind", nameof(DocumentKind.Memo)), ("OrganizationUnitId", fund.UnitId.ToString()), ("SigningMode", nameof(SigningMode.Parallel)), ("Submit", "false")],
             UploadedFile.Text("file", "document.txt", "Текст")));
 
         // A unit placed under a unit of the fund.
-        await RefusedAsync("unit", () => director.PostAsync("/api/v1/organization-units", new UnitFormDto($"X{Guid.NewGuid():N}"[..8], "Чужа гілка", null, fund.UnitTypeId, fund.UnitId, 0, true)));
+        await RefusedAsync("unit", "POST", "/api/v1/organization-units", Refusal.Invalid(NoSuchParent), () => director.PostAsync("/api/v1/organization-units", new UnitFormDto($"X{Guid.NewGuid():N}"[..8], "Чужа гілка", null, fund.UnitTypeId, fund.UnitId, 0, true)));
 
         Assert.True(refused.Count == 0, "Accepted an identifier of the fund or leaked:" + Environment.NewLine + string.Join(Environment.NewLine, refused));
 
@@ -239,13 +258,15 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         using var head = await app.Accounts.SignInAsync(Demo.FundHead);
         var refused = new List<string>();
 
-        async Task RefusedAsync(string what, Func<Task<HttpResponseMessage>> send)
+        // Review R7-Q02: the refusal must be the one for the identifier (or the permission policy), nothing else.
+        async Task RefusedAsync(string what, ApiClient client, string prefix, string method, string route, Refusal handler, Func<Task<HttpResponseMessage>> send)
         {
+            var due = await DueAsync(client, prefix, method, route, handler);
             using var response = await send();
             var text = await response.Content.ReadAsStringAsync(Token);
-            if (response.IsSuccessStatusCode || Leaks(text, fund) || text.Contains(SecretOfTheFirst, StringComparison.Ordinal))
+            if (!due.Matches(response.StatusCode, text) || Leaks(text, fund) || text.Contains(SecretOfTheFirst, StringComparison.Ordinal))
             {
-                refused.Add($"{what} → {(int)response.StatusCode} {CodeOf(text)}");
+                refused.Add($"{what} → {(int)response.StatusCode} {CodeOf(text)} «{DetailOf(text)}» (expected {due})");
             }
         }
 
@@ -259,9 +280,9 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         var engineersComment = await engineer.PostAsync<CreatedIdDto>($"/api/v1/news/{second.Id}/comments", new CommentRequestDto("Коментар інженера"));
         var own = await director.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(deputy.Context!.User!.Id));
 
-        await RefusedAsync("director: forward from a chat of others", () => director.PostAsync($"/api/v1/chats/{own.Id}/forward", new ForwardChatMessagesRequestDto(theirs.Id, [theirMessage.Id])));
-        await RefusedAsync("director: forward into a chat of others", () => director.PostAsync($"/api/v1/chats/{theirs.Id}/forward", new ForwardChatMessagesRequestDto(own.Id, [theirMessage.Id])));
-        await RefusedAsync("director: reply under another article", () => director.PostAsync($"/api/v1/news/{first.Id}/comments", new CommentRequestDto("Відповідь не туди", engineersComment.Id)));
+        await RefusedAsync("director: forward from a chat of others", director, string.Empty, "POST", "/api/v1/chats/{id}/forward", Refusal.NotFound, () => director.PostAsync($"/api/v1/chats/{own.Id}/forward", new ForwardChatMessagesRequestDto(theirs.Id, [theirMessage.Id])));
+        await RefusedAsync("director: forward into a chat of others", director, string.Empty, "POST", "/api/v1/chats/{id}/forward", Refusal.NotFound, () => director.PostAsync($"/api/v1/chats/{theirs.Id}/forward", new ForwardChatMessagesRequestDto(own.Id, [theirMessage.Id])));
+        await RefusedAsync("director: reply under another article", director, string.Empty, "POST", "/api/v1/news/{articleId}/comments", Refusal.NotFound, () => director.PostAsync($"/api/v1/news/{first.Id}/comments", new CommentRequestDto("Відповідь не туди", engineersComment.Id)));
 
         // The fund: the clerk let in through a chat by its head works there as a guest.
         var guestChat = await head.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(clerk.Context!.User!.Id));
@@ -276,19 +297,19 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         await clerk.RefreshContextAsync();
         var general = await admin.PostAsync<CreatedIdDto>("/o/FUND/api/v1/news", new NewsRequestDto("Новина фонду для всіх", "Для всіх", "<p>Для всіх</p>", NewsCategory.News, false, true, false, null));
 
-        await RefusedAsync("guest: forward from the fund's chat of others", () => clerk.PostAsync($"/o/FUND/api/v1/chats/{guestChat.Id}/forward", new ForwardChatMessagesRequestDto(fund.ChatId, [fund.MessageId])));
-        await RefusedAsync("guest: reply to a comment of the fund's own article", () => clerk.PostAsync($"/o/FUND/api/v1/news/{general.Id}/comments", new CommentRequestDto("Відповідь гостя", fund.CommentId)));
+        await RefusedAsync("guest: forward from the fund's chat of others", clerk, "/o/FUND", "POST", "/api/v1/chats/{id}/forward", Refusal.NotFound, () => clerk.PostAsync($"/o/FUND/api/v1/chats/{guestChat.Id}/forward", new ForwardChatMessagesRequestDto(fund.ChatId, [fund.MessageId])));
+        await RefusedAsync("guest: reply to a comment of the fund's own article", clerk, "/o/FUND", "POST", "/api/v1/news/{articleId}/comments", Refusal.NotFound, () => clerk.PostAsync($"/o/FUND/api/v1/news/{general.Id}/comments", new CommentRequestDto("Відповідь гостя", fund.CommentId)));
 
         // A guest admits nobody: a third person, even a colleague of their own organization, stays out of the fund.
-        await RefusedAsync("guest: a chat in the fund with a third person", () => clerk.PostAsync("/o/FUND/api/v1/chats/direct", new OpenDirectChatRequestDto(engineer.Context!.User!.Id)));
-        await RefusedAsync("guest: a group in the fund with a third person", () => clerk.PostAsync("/o/FUND/api/v1/chats", new CreateGroupChatRequestDto("Гість і третій", [head.Context!.User!.Id, engineer.Context!.User!.Id])));
-        await RefusedAsync("guest: a document in a unit of the fund", () => clerk.SendFormAsync(
+        await RefusedAsync("guest: a chat in the fund with a third person", clerk, "/o/FUND", "POST", "/api/v1/chats/direct", Refusal.Invalid(NotToBeWritten), () => clerk.PostAsync("/o/FUND/api/v1/chats/direct", new OpenDirectChatRequestDto(engineer.Context!.User!.Id)));
+        await RefusedAsync("guest: a group in the fund with a third person", clerk, "/o/FUND", "POST", "/api/v1/chats", Refusal.Invalid(NotToBeWritten), () => clerk.PostAsync("/o/FUND/api/v1/chats", new CreateGroupChatRequestDto("Гість і третій", [head.Context!.User!.Id, engineer.Context!.User!.Id])));
+        await RefusedAsync("guest: a document in a unit of the fund", clerk, "/o/FUND", "POST", "/api/v1/documents", Refusal.Invalid(NotAuthorsUnit), () => clerk.SendFormAsync(
             HttpMethod.Post,
             "/o/FUND/api/v1/documents",
             [("Title", "Документ гостя"), ("Kind", nameof(DocumentKind.Memo)), ("OrganizationUnitId", fund.UnitId.ToString()), ("SigningMode", nameof(SigningMode.Parallel)), ("Submit", "false")],
             UploadedFile.Text("file", "document.txt", "Текст")));
-        await RefusedAsync("guest: a unit under a unit of the fund", () => clerk.PostAsync("/o/FUND/api/v1/organization-units", new UnitFormDto($"G{Guid.NewGuid():N}"[..8], "Гілка гостя", null, fund.UnitTypeId, fund.UnitId, 0, true)));
-        await RefusedAsync("guest: the people of a unit of the fund", () => clerk.GetAsync($"/o/FUND/api/v1/users?UnitId={fund.UnitId}&PageSize=100"));
+        await RefusedAsync("guest: a unit under a unit of the fund", clerk, "/o/FUND", "POST", "/api/v1/organization-units", Refusal.OutsideScope, () => clerk.PostAsync("/o/FUND/api/v1/organization-units", new UnitFormDto($"G{Guid.NewGuid():N}"[..8], "Гілка гостя", null, fund.UnitTypeId, fund.UnitId, 0, true)));
+        await RefusedAsync("guest: the people of a unit of the fund", clerk, "/o/FUND", "GET", "/api/v1/users", Refusal.PermissionRequired, () => clerk.GetAsync($"/o/FUND/api/v1/users?UnitId={fund.UnitId}&PageSize=100"));
 
         Assert.True(refused.Count == 0, "Accepted an identifier of what the person has no part in, or leaked:" + Environment.NewLine + string.Join(Environment.NewLine, refused));
 
@@ -578,6 +599,32 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     }
 
     /// <summary>
+    /// The route template of an endpoint as the matrix writes it: its parameters without constraints, no trailing slash.
+    /// </summary>
+    /// <param name="endpoint">The endpoint.</param>
+    /// <returns>The template (<c>/api/v1/chats/{id}/forward</c>).</returns>
+    private static string TemplateOf(RouteEndpoint endpoint)
+        => Parameter().Replace("/" + endpoint.RoutePattern.RawText!.TrimStart('/'), "{$1}").TrimEnd('/');
+
+    /// <summary>
+    /// The problem detail of an answer's body, if it has one.
+    /// </summary>
+    /// <param name="text">The body.</param>
+    /// <returns>The detail, or an empty text.</returns>
+    private static string DetailOf(string text)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(text);
+            return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("detail", out var detail) && detail.ValueKind == JsonValueKind.String ? detail.GetString() ?? string.Empty : string.Empty;
+        }
+        catch (JsonException)
+        {
+            return string.Empty;
+        }
+    }
+
+    /// <summary>
     /// The permissions a person holds at an address: the context of that organization (its own address, or the
     /// person's default organization for none).
     /// </summary>
@@ -801,6 +848,26 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     private static partial Regex Parameter();
 
     /// <summary>
+    /// The refusal a request of the body tests is due (review R7-Q02): the 403 of the endpoint's permission policy
+    /// (code <c>permission_required</c>) when the person lacks a permission it names where the request lands, else the
+    /// handler's own refusal of the identifier.
+    /// </summary>
+    /// <param name="client">The person's browser.</param>
+    /// <param name="prefix">The organization's address prefix (<c>/o/CODE</c>) or nothing.</param>
+    /// <param name="method">The method.</param>
+    /// <param name="route">The route template (<see cref="TemplateOf"/>).</param>
+    /// <param name="handler">The handler's refusal.</param>
+    /// <returns>The refusal due.</returns>
+    private async Task<Refusal> DueAsync(ApiClient client, string prefix, string method, string route, Refusal handler)
+    {
+        var held = await PermissionsAtAsync(client, prefix);
+        var endpoint = app.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .OfType<RouteEndpoint>()
+            .Single(e => TemplateOf(e) == route && (e.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Contains(method, StringComparer.Ordinal) ?? false));
+        return endpoint.Metadata.GetOrderedMetadata<RequirePermissionAttribute>().Any(a => !a.Permissions.Any(held.Contains)) ? Refusal.PermissionRequired : handler;
+    }
+
+    /// <summary>
     /// Creates the fund's work: a document of its head for its employee to sign (and with it the employee's
     /// notification), a chat of the two with a message, a news article of the fund only with an image and a comment, a
     /// request of the employee to the support, and finds a unit and the employee.
@@ -880,6 +947,51 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="Body">The body, or null.</param>
     /// <param name="Permissions">The permission policies of the endpoint: each needs one of its permissions.</param>
     private sealed record Attempt(HttpMethod Method, string Path, Func<HttpContent>? Body, IReadOnlyList<IReadOnlyList<string>> Permissions);
+
+    /// <summary>
+    /// A refusal a request is due (review R7-Q02): its status, its problem code and, for a refusal of the request's
+    /// content, the message naming what was refused, so a 400 for another field cannot pass for a check of the
+    /// identifier.
+    /// </summary>
+    /// <param name="Status">The status.</param>
+    /// <param name="Code">The problem code.</param>
+    /// <param name="Detail">The problem detail, or null when the status and code say it all.</param>
+    private sealed record Refusal(HttpStatusCode Status, string Code, string? Detail = null)
+    {
+        /// <summary>
+        /// Gets the refusal of an object that is not there for the person.
+        /// </summary>
+        public static Refusal NotFound { get; } = new(HttpStatusCode.NotFound, "not_found");
+
+        /// <summary>
+        /// Gets the 403 of an endpoint's permission policy, before any data is read.
+        /// </summary>
+        public static Refusal PermissionRequired { get; } = new(HttpStatusCode.Forbidden, "permission_required");
+
+        /// <summary>
+        /// Gets the refusal of a unit outside the person's administration scope.
+        /// </summary>
+        public static Refusal OutsideScope { get; } = new(HttpStatusCode.Forbidden, "forbidden");
+
+        /// <summary>
+        /// A refusal of the request's content with this message.
+        /// </summary>
+        /// <param name="detail">The message.</param>
+        /// <returns>The refusal.</returns>
+        public static Refusal Invalid(string detail) => new(HttpStatusCode.BadRequest, "validation", detail);
+
+        /// <summary>
+        /// Whether an answer is this refusal.
+        /// </summary>
+        /// <param name="status">The status of the answer.</param>
+        /// <param name="text">The body of the answer.</param>
+        /// <returns>Whether it is.</returns>
+        public bool Matches(HttpStatusCode status, string text)
+            => status == Status && CodeOf(text) == Code && (Detail is null || DetailOf(text) == Detail);
+
+        /// <inheritdoc />
+        public override string ToString() => $"{(int)Status} {Code}{(Detail is null ? string.Empty : $" «{Detail}»")}";
+    }
 
     /// <summary>
     /// The fund's work the matrix aims at.

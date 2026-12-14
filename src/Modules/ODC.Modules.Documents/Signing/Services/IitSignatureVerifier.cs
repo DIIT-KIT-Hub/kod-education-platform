@@ -967,7 +967,7 @@ internal sealed partial class IitSignatureVerifier(
         {
             var access = new X509AuthorityInformationAccessExtension(extension.RawData, extension.Critical);
             return access.EnumerateOcspUris().Concat(access.EnumerateCAIssuersUris()).All(address => TrustList.HostOf(address) is { } host
-                && (list.ContainsHost(host) || options.Value.AllowedHosts.Contains(host, StringComparer.OrdinalIgnoreCase)));
+                && (list.ContainsHost(host) || options.Value.IsAllowedHost(host)));
         }
         catch (CryptographicException)
         {

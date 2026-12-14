@@ -122,7 +122,7 @@ internal static class Program
         var providers = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Repository, "src", "ODC.Web", "wwwroot", "lib", "eusign", "data", "CAs.json"))).RootElement.EnumerateArray().ToList();
         Start(providers);
 
-        Console.Write("Пароль ключа (замість символів — зірочки), потім Enter: ");
+        Console.Write("Пароль ключа (на екрані нічого не з'являється), потім Enter: ");
         var password = ReadPassword();
         Console.WriteLine();
 
@@ -646,18 +646,18 @@ internal static class Program
                 return password.ToString();
             }
 
+            // Nothing goes to the screen, not even an asterisk per character (review R6-Q05): the length of a password
+            // is part of what an onlooker or a screen recording must not learn.
             if (key.Key == ConsoleKey.Backspace)
             {
                 if (password.Length > 0)
                 {
                     password.Length--;
-                    Console.Write("\b \b");
                 }
             }
             else if (!char.IsControl(key.KeyChar))
             {
                 password.Append(key.KeyChar);
-                Console.Write('*');
             }
         }
     }

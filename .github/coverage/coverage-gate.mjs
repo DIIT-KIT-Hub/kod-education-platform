@@ -9,7 +9,7 @@
 // built from the command line: alternatives separated by "|", each found anywhere in the path; "*" stands for any
 // characters but "/", "**" for any characters, and a final "$" anchors the alternative at the end, e.g.
 // --include "/Modules/**/Domain/", --exclude "/obj/|.g.cs$".
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 
 /**
  * Whether the parts of an alternative follow each other in a path from a position on.
@@ -95,6 +95,13 @@ function parseArguments() {
 function mergeReports(files) {
     const lines = new Map();
     for (const file of files) {
+        // CI runs the gate after failed tests too (review R7-Y01): a failed test still writes the run's report, but a
+        // run that crashed (or never started) writes none, and coverage merged without it would say nothing true.
+        if (!existsSync(file)) {
+            console.error(`${file}: missing — the test run that writes it ended before writing its report (see that step)`);
+            process.exit(2);
+        }
+
         const xml = readFileSync(file, "utf8");
         if (!/<coverage\b/.test(xml)) {
             console.error(`${file}: not a Cobertura report`);

@@ -21,6 +21,25 @@ public sealed class SigningOptions : IValidatableObject
     public static readonly IReadOnlyList<int> DefaultPorts = [80, 443, 8080, 43221, 43222];
 
     /// <summary>
+    /// The servers of the qualified trust service providers (OCSP, TSP, CMP, CA certificates) the proxy and the server's
+    /// IIT library may contact besides the hosts of the current trust list, whatever the settings say. They were the
+    /// list of <c>Signing:AllowedHosts</c> in <c>appsettings.json</c>, where a list of an override file replaced them
+    /// one by one by index instead of adding to them (review R7-W08): <see cref="AllowedHosts"/> now only adds.
+    /// </summary>
+    public static readonly IReadOnlyList<string> KnownHosts =
+    [
+        "czo.gov.ua", "zc.bank.gov.ua", "ca.tax.gov.ua", "acskidd.gov.ua", "ca.diia.gov.ua", "ca.informjust.ua",
+        "csk.uz.gov.ua", "masterkey.ua", "ocsp.masterkey.ua", "tsp.masterkey.ua", "csk.uss.gov.ua",
+        "csk.ukrsibbank.com", "acsk.privatbank.ua", "ca.sensebank.com.ua", "ca.credit-agricole.ua", "pki.pumb.ua",
+        "ca.depositsign.com", "ca.vchasno.ua", "ca.mil.gov.ua", "acsk.dpsu.gov.ua", "acsk.oree.com.ua", "ca.mvs.gov.ua",
+        "ca.szru.gov.ua", "canbu.bank.gov.ua", "ca.pravex.com.ua", "ca.tascombank.ua", "amokey.com.ua", "ca.edin.ua",
+        "uakey.com.ua", "acsk.treasury.gov.ua", "ocsp.treasury.gov.ua", "ca.treasury.gov.ua", "ca.oschadbank.ua",
+        "ca.gp.gov.ua", "va1-knedp.ssu.gov.ua", "knedp.ssu.gov.ua", "cesaris.itsway.kiev.ua", "ca.e-life.com.ua",
+        "ocsp.e-life.com.ua", "tsp.e-life.com.ua", "cmp.e-life.com.ua", "ca.bankalliance.ua", "qca.ukrgasbank.com",
+        "ca.monobank.ua", "ca.ngu.gov.ua", "csk.pivdenny.ua", "xca.credit-agricole.com.ua", "csk-corp.aval.ua",
+    ];
+
+    /// <summary>
     /// Gets or sets the timeout of requests to CA servers: for the relay the deadline of a whole exchange — the
     /// connection, the headers and the body — between 5 and 60 seconds (<c>EuSignProxyEndpoint.Timeout</c>), for the
     /// server's IIT library its connections, between 1 and 120.
@@ -57,8 +76,10 @@ public sealed class SigningOptions : IValidatableObject
     public int ProxyWriteTimeoutSeconds { get; set; } = 30;
 
     /// <summary>
-    /// Gets or sets additional CA hosts the proxy may contact (OCSP, TSP, CMP) besides the hosts of the current trust list,
-    /// e.g. OCSP / TSP addresses taken from certificate extensions.
+    /// Gets or sets additional CA hosts the proxy may contact (OCSP, TSP, CMP) besides the hosts of the current trust list
+    /// and <see cref="KnownHosts"/>, e.g. OCSP / TSP addresses taken from certificate extensions. The list is the
+    /// operator's whole: <c>appsettings.json</c> names none, so a list in an override file is not merged by index with
+    /// one there, and it adds to the known servers rather than replacing any of them.
     /// </summary>
     public List<string> AllowedHosts { get; set; } = [];
 
@@ -104,6 +125,15 @@ public sealed class SigningOptions : IValidatableObject
     /// <param name="port">The port.</param>
     /// <returns>Whether the port is allowed.</returns>
     public bool IsAllowedPort(int port) => (AllowedPorts.Count == 0 ? DefaultPorts : AllowedPorts).Contains(port);
+
+    /// <summary>
+    /// Tells whether a host outside the trust list may be contacted: one of <see cref="KnownHosts"/> or of
+    /// <see cref="AllowedHosts"/>, compared without regard to case.
+    /// </summary>
+    /// <param name="host">The host (its ASCII form).</param>
+    /// <returns>Whether the host is allowed.</returns>
+    public bool IsAllowedHost(string host)
+        => KnownHosts.Contains(host, StringComparer.OrdinalIgnoreCase) || AllowedHosts.Contains(host, StringComparer.OrdinalIgnoreCase);
 
     /// <inheritdoc />
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)

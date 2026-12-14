@@ -26,7 +26,10 @@ project you change. User and operator documentation is `README.md` and `docs/` (
    check that the released migrations only grow and keep their files byte for byte (`.github/migrations/migration-list-gate.mjs`,
    with the self-tests of the CI gates), the runtime check, the
    unit and integration tests on PostgreSQL with the coverage minimums, the vulnerable package list, the client checks
-   and build, the end-to-end tests, CodeQL. Do not lower a coverage minimum or add a CodeQL exception to make a pull request pass without
+   and build, the end-to-end tests, CodeQL. A change of the IIT library's files (`src/ODC.Web/Native/iit/**`,
+   `src/ODC.Web/wwwroot/lib/eusign/**`) or of `tools/IitProvenance` also runs `.github/workflows/iit-provenance.yml`
+   (`node tools/IitProvenance/verify.mjs`: the files rebuilt from the ID.GOV.UA sources; review R7-W06), and the pull
+   request quotes its result (`.github/pull_request_template.md`). Do not lower a coverage minimum or add a CodeQL exception to make a pull request pass without
    saying why in it; an exception names one finding — rule, file, line and the text of the line
    (`.github/codeql/accepted.json`, format in `.github/codeql/codeql-gate.mjs`) — and the gate prints the entry to paste.
 4. Changes to tenancy, identity, signing, encrypted files, CI or the security policy need a review by their code
@@ -108,7 +111,9 @@ cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test && pnpm build
 - A model change comes with its migration (`dotnet ef migrations add …`, one set per context; see `CLAUDE.md`), appended
   to `tests/ODC.UnitTests/Architecture/MigrationList.txt`. Never run `dotnet ef database update`. A merged migration
   is never removed, renamed, reordered or edited (its `.cs` and `.Designer.cs` stay byte for byte), and the migrations
-  folder holds nothing but the two files of every listed migration and the two model snapshots; a deliberate squash
+  folder holds nothing but the two files of every listed migration and the two model snapshots — and the compiled
+  assembly agrees: every method of a migration comes from its two files and of a snapshot from its file, read from
+  ODC.Web's PDB by `MigrationAssemblyTests` (review R7-Y02: a third part of the partial class elsewhere); a deliberate squash
   (only before the first release: "Releases" above) records its transition — the hash of the previous list → the hash
   of the new one, as the gate prints them —, the previous list and the upgrade path in `docs/migration-squashes.md`,
   or CI refuses it.

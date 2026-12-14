@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Security.Cryptography.X509Certificates;
 using ODC.Modules.Documents.Signing.Commands.ConfirmTaxNumber;
@@ -11,6 +12,33 @@ namespace ODC.IntegrationTests.Clients;
 /// </summary>
 public static class TaxNumbers
 {
+    /// <summary>
+    /// The weights of the first nine digits in the check digit (as <c>TaxNumber</c> checks it).
+    /// </summary>
+    private static readonly int[] Weights = [-1, 5, 7, 9, 4, 6, 10, 5, 7];
+
+    /// <summary>
+    /// The last number handed out by <see cref="Next"/>.
+    /// </summary>
+    private static int _last;
+
+    /// <summary>
+    /// A valid taxpayer number nobody of the run has: they start with 5, so they never meet the demo accounts' numbers
+    /// (1234567899, 3000…) or one another — counted, never drawn at random (review R7-W08: a run is the same every time).
+    /// </summary>
+    /// <returns>Ten digits.</returns>
+    public static string Next()
+    {
+        var digits = (500_000_000 + Interlocked.Increment(ref _last)).ToString("D9", CultureInfo.InvariantCulture);
+        var sum = 0;
+        for (var i = 0; i < Weights.Length; i++)
+        {
+            sum += Weights[i] * (digits[i] - '0');
+        }
+
+        return digits + ((((sum % 11) + 11) % 11) % 10).ToString(CultureInfo.InvariantCulture);
+    }
+
     /// <summary>
     /// Confirms the number of the signed-in person with a key, unless it is confirmed already (the host is shared by the
     /// tests of the collection).

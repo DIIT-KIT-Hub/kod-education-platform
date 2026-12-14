@@ -13,6 +13,11 @@ namespace ODC.Modules.Documents.Signing.Services;
 internal sealed class XadesInspection(XadesLimits limits, SemaphoreSlim gate) : IDisposable
 {
     /// <summary>
+    /// The bytes the transforms and digests of every check of this inspection counted.
+    /// </summary>
+    private long _processed;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="XadesInspection"/> class with a gate of
     /// <see cref="XadesLimits.Concurrency"/> places.
     /// </summary>
@@ -23,11 +28,18 @@ internal sealed class XadesInspection(XadesLimits limits, SemaphoreSlim gate) : 
     }
 
     /// <summary>
+    /// Gets the bytes the transforms and digests of every check of this inspection counted (what the server's XML checks
+    /// cost, by work rather than time: review R7-Y04 measures a refusal by it, never by a clock that a loaded machine
+    /// slows down).
+    /// </summary>
+    public long ProcessedBytes => Interlocked.Read(ref _processed);
+
+    /// <summary>
     /// Starts the budget of a check.
     /// </summary>
     /// <param name="signedBytes">The bytes of the signed files (an enveloping signature may hold them).</param>
     /// <returns>The budget.</returns>
-    public XadesBudget Budget(long signedBytes) => new(limits, signedBytes);
+    public XadesBudget Budget(long signedBytes) => new(limits, signedBytes, bytes => Interlocked.Add(ref _processed, bytes));
 
     /// <summary>
     /// Runs a stage of a check in its turn, within the budget.

@@ -346,14 +346,15 @@ internal static partial class EuSignProxyEndpoint
             address = "http://" + address;
         }
 
-        // Destinations: servers of the providers in the current trust list plus the configured extra hosts, by name and
-        // on the configured ports (the list is downloaded from outside: its ports and addresses are not trusted).
+        // Destinations: servers of the providers in the current trust list plus the known and the configured extra hosts,
+        // by name and on the configured ports (the list is downloaded from outside: its ports and addresses are not
+        // trusted).
         var settings = options.Value;
         var list = trustList.Current;
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri)
             || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
             || !string.IsNullOrEmpty(uri.UserInfo)
-            || !(list.ContainsHost(uri.IdnHost) || settings.AllowedHosts.Contains(uri.IdnHost, StringComparer.OrdinalIgnoreCase))
+            || !(list.ContainsHost(uri.IdnHost) || settings.IsAllowedHost(uri.IdnHost))
             || uri.HostNameType != UriHostNameType.Dns
             || !uri.IdnHost.Contains('.', StringComparison.Ordinal)
             || !settings.IsAllowedPort(uri.Port))

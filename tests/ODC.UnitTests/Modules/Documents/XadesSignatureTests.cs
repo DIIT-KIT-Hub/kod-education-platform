@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
@@ -346,16 +345,22 @@ public sealed class XadesSignatureTests : IDisposable
         // Review R3-V02: two hundred references of the signed properties' type to one object of eight million characters
         // with the base64 transform had the object decoded and hashed for every one of them, the clock read too seldom
         // to stop it. A reference repeating another is refused at once.
+        const int HugeLength = 8 * 1024 * 1024;
         var signature = XadesFixture.Signature(_signer, [("наказ.txt", Document)]);
-        var huge = $"<ds:Object Id=\"huge\">{new string('A', 8 * 1024 * 1024)}</ds:Object></ds:Signature>";
+        var huge = $"<ds:Object Id=\"huge\">{new string('A', HugeLength)}</ds:Object></ds:Signature>";
         var typed = HugeReference("Type=\"http://uri.etsi.org/01903#SignedProperties\" ");
         var repeated = signature
             .Replace("</ds:SignedInfo>", string.Concat(Enumerable.Repeat(typed, 200)) + "</ds:SignedInfo>", StringComparison.Ordinal)
             .Replace("</ds:Signature>", huge, StringComparison.Ordinal);
 
-        var watch = Stopwatch.StartNew();
-        AssertTooComplex(Verifier().Verify(Evidence(XadesFixture.File(repeated))));
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"The check took {watch.Elapsed}.");
+        // Measured by the work, not the clock (review R7-Y04: five seconds of a loaded build machine failed it now and
+        // then): the check refuses before the object is decoded even once, so its transforms and digests count fewer bytes
+        // than the object has — decoding it for every reference counted it again and again until the budget ran out.
+        using (var counted = new XadesInspection(XadesLimits.Default))
+        {
+            AssertTooComplex(new DocumentSignatureVerifier(_authority.Trust, new NoNationalLibrary(), _pdf, counted).Verify(Evidence(XadesFixture.File(repeated))));
+            Assert.True(counted.ProcessedBytes < HugeLength, $"The check processed {counted.ProcessedBytes} bytes.");
+        }
 
         // One reference of the signed properties' type that points at anything else fails the signature before the object
         // is decoded.
@@ -369,7 +374,14 @@ public sealed class XadesSignatureTests : IDisposable
         var bound = signature
             .Replace("</ds:SignedInfo>", HugeReference(string.Empty) + "</ds:SignedInfo>", StringComparison.Ordinal)
             .Replace("</ds:Signature>", huge, StringComparison.Ordinal);
-        Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Evidence(XadesFixture.File(bound)))));
+        using (var counted = new XadesInspection(XadesLimits.Default))
+        {
+            Assert.Equal("signature_document_mismatch", Code(new DocumentSignatureVerifier(_authority.Trust, new NoNationalLibrary(), _pdf, counted).Verify(Evidence(XadesFixture.File(bound)))));
+
+            // The control of the measure above: an object that is decoded counts at least its own characters.
+            Assert.True(counted.ProcessedBytes >= HugeLength, $"The check processed {counted.ProcessedBytes} bytes.");
+        }
+
         using var small = new XadesInspection(XadesLimits.Default with { MaxProcessedBytes = 1024 * 1024 });
         AssertTooComplex(new DocumentSignatureVerifier(_authority.Trust, new NoNationalLibrary(), _pdf, small).Verify(Evidence(XadesFixture.File(bound))));
     }

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
@@ -73,7 +72,7 @@ public sealed class SignatureVerificationTests(OdcApplication app)
         // Review R2-V01: the number is bound to the account only by a signature of the cabinet's challenge (the account,
         // the number and a one-time code) made with a key carrying it; the profile shows the state.
         using var admin = await app.Accounts.AdminAsync();
-        var number = FreshTaxNumber();
+        var number = TaxNumbers.Next();
         using (var entered = await admin.PutAsync("/api/v1/profile/tax-number", new UpdateProfileTaxNumberRequestDto(number)))
         {
             await ApiClient.ExpectAsync(entered, HttpStatusCode.NoContent);
@@ -106,25 +105,8 @@ public sealed class SignatureVerificationTests(OdcApplication app)
         // An employee enters no number of their own.
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
         Assert.False((await engineer.GetAsync<ProfileDto>("/api/v1/profile")).CanEditTaxNumber);
-        using var refused = await engineer.PutAsync("/api/v1/profile/tax-number", new UpdateProfileTaxNumberRequestDto(FreshTaxNumber()));
+        using var refused = await engineer.PutAsync("/api/v1/profile/tax-number", new UpdateProfileTaxNumberRequestDto(TaxNumbers.Next()));
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
-    }
-
-    /// <summary>
-    /// A valid taxpayer number nobody in the run has (its check digit computed as <c>TaxNumber</c> checks it).
-    /// </summary>
-    /// <returns>The number.</returns>
-    private static string FreshTaxNumber()
-    {
-        int[] weights = [-1, 5, 7, 9, 4, 6, 10, 5, 7];
-        var digits = Random.Shared.Next(500_000_000, 999_999_999).ToString("D9", CultureInfo.InvariantCulture);
-        var sum = 0;
-        for (var i = 0; i < weights.Length; i++)
-        {
-            sum += weights[i] * (digits[i] - '0');
-        }
-
-        return digits + ((((sum % 11) + 11) % 11) % 10).ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>

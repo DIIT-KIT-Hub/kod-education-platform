@@ -84,6 +84,11 @@ public sealed class AdministrationAccountTests
             var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => other.RepairAsync(organization, cancellationToken));
             Assert.Contains($"GRANT \"{owner}\" TO \"{second}\" WITH ADMIN OPTION", refusal.Message, StringComparison.Ordinal);
 
+            // Review R5-X05: the message names every role the grant is needed for, the master's too, and the upgrade guide.
+            Assert.Contains("<database>_app", refusal.Message, StringComparison.Ordinal);
+            Assert.Contains("<master>_app", refusal.Message, StringComparison.Ordinal);
+            Assert.Contains("docs/DEPLOYMENT.md", refusal.Message, StringComparison.Ordinal);
+
             // What the operator does, as the message says: the account that created the roles grants them with the admin option.
             foreach (var role in new[] { owner, OrganizationDatabases.AppRole(organization.DatabaseName) })
             {

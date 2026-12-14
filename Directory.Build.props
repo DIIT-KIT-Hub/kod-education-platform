@@ -12,6 +12,11 @@
     <AnalysisLevel>11.0-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
 
+    <!-- A portable PDB next to every assembly in every configuration (the SDK's default, written out): the unit tests
+         read ODC.Web's to show that every method of a migration comes from its own two files (MigrationAssemblyTests,
+         review R7-Y02). -->
+    <DebugType>portable</DebugType>
+
     <!-- Every restore writes packages.lock.json; CI restores in locked mode, so a package changes only on purpose. -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
