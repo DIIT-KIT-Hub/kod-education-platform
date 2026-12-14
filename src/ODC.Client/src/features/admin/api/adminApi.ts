@@ -30,6 +30,8 @@ export interface UserFilters extends ListParams {
     readonly status: UserStatusFilter;
     readonly unitId?: string | undefined;
     readonly roleId?: string | undefined;
+    /** The exact taxpayer number, ten digits (a platform administrator's filter: review R2-V03). */
+    readonly taxNumber?: string | undefined;
 }
 
 /**
@@ -62,6 +64,7 @@ export const adminKeys = {
     userUnits: (manage: boolean) => ["admin", "user-units", manage] as const,
     userRoles: ["admin", "user-roles"] as const,
     user: (id: string) => ["admin", "user", id] as const,
+    taxNumberEvidence: (id: string) => ["admin", "tax-number-evidence", id] as const,
     roles: (params: ListParams) => ["admin", "roles", params] as const,
     role: (id: string) => ["admin", "role", id] as const,
     permissions: ["admin", "permissions"] as const,
@@ -162,11 +165,32 @@ export function userListQuery(filters: UserFilters) {
                 api.GET("/api/v1/users", {
                     signal,
                     params: {
-                        query: { ...listQuery(filters), Status: filters.status, UnitId: filters.unitId, RoleId: filters.roleId },
+                        query: {
+                            ...listQuery(filters),
+                            Status: filters.status,
+                            UnitId: filters.unitId,
+                            RoleId: filters.roleId,
+                            TaxNumber: filters.taxNumber,
+                        },
                     },
                 }),
             ),
         placeholderData: (previous) => previous,
+    });
+}
+
+/**
+ * The signed statements that bound an account's taxpayer numbers (a platform administrator's, review R2-V03). Every
+ * reading is audited, so it is read only when asked for and never again in the background.
+ * @param id The account.
+ * @returns The query.
+ */
+export function taxNumberEvidenceQuery(id: string) {
+    return queryOptions({
+        queryKey: adminKeys.taxNumberEvidence(id),
+        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/signing/tax-number-evidence/{userId}", { signal, params: { path: { userId: id } } })),
+        staleTime: Infinity,
+        refetchOnWindowFocus: false,
     });
 }
 

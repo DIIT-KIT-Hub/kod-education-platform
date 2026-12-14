@@ -121,6 +121,34 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
     }
 
     [Fact]
+    public async Task A_signer_whose_number_is_unconfirmed_keeps_nothing_and_their_number_stays_unconfirmed()
+    {
+        // Review R7-W04: the tool keeps a copy only under a number its owner confirmed by signing the cabinet's
+        // statement; the signature is not even read, and keeping nothing confirms nothing either.
+        World.SetTaxNumber(World.ToolUser, World.ToolUser.TaxNumber, confirmed: false);
+
+        var result = await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Enveloped, null, ("order.pdf", "%PDF order"));
+
+        Assert.Equal(SignerTaxNumbers.UnconfirmedCode, result.Error?.Code);
+        Assert.Null(World.Verifier.Last);
+        Assert.Empty(World.Files.Stored);
+        Assert.Empty(World.Audit.Entries);
+        Assert.Empty(World.Db.SignedFileReservations);
+        Assert.Empty(World.Db.Set<SignedFile>().AsNoTracking());
+        Assert.Null(World.World.Master.Users.AsNoTracking().Single(u => u.Id == World.ToolUser.Id).TaxNumberConfirmedAt);
+    }
+
+    [Fact]
+    public void The_index_of_the_quotas_carries_the_sizes_it_sums()
+    {
+        // Review R4-Q07: the sums of a person's quota are read from the index alone (an index-only scan), not from
+        // every row of their files.
+        var index = World.Db.Model.FindEntityType(typeof(SignedFile))!.GetIndexes()
+            .Single(static i => i.Properties.Select(static p => p.Name).SequenceEqual([nameof(SignedFile.OwnerId), nameof(SignedFile.CreatedAt)]));
+        Assert.Equal([nameof(SignedFile.TotalSize)], index.GetIncludeProperties());
+    }
+
+    [Fact]
     public async Task An_upload_that_is_no_signature_of_its_file_is_refused_and_leaves_nothing_behind()
     {
         World.Verifier.Refusal = Error.Validation("Підпис не відповідає документу.", "signature_document_mismatch");

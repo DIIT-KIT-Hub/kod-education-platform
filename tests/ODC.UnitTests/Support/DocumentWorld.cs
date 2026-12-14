@@ -262,6 +262,9 @@ internal sealed class DocumentWorld : IDisposable
     {
         ArgumentNullException.ThrowIfNull(user);
         var account = World.Master.Users.Single(u => u.Id == user.Id);
+
+        // A confirmation gives the account a new concurrency stamp in the database (review R2-W03): read it again.
+        World.Master.Entry(account).Reload();
         account.SetTaxNumber(taxNumber);
         World.Master.Entry(account).Property(static u => u.TaxNumberConfirmedAt).CurrentValue = confirmed && taxNumber is not null ? Clock.Now : null;
         World.Master.SaveChanges();

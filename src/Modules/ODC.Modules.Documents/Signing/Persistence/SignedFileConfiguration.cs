@@ -32,7 +32,10 @@ internal sealed class SignedFileConfiguration
         builder.Property(static f => f.Title).HasMaxLength(SignedFile.TitleMaxLength).HasColumnType("citext");
         builder.Property(static f => f.Level).HasMaxLength(SignedFile.LevelMaxLength);
         builder.Property(static f => f.Unverified).HasMaxLength(SignedFile.ReasonMaxLength);
-        builder.HasIndex(static f => new { f.OwnerId, f.CreatedAt });
+
+        // The quotas sum the sizes (SignedFileQuota, review R4-Q07): the index carries them, so the person's sum reads
+        // only their entries of it and the organization's one an index-only scan of this narrow index, never the rows.
+        builder.HasIndex(static f => new { f.OwnerId, f.CreatedAt }).IncludeProperties(static f => f.TotalSize);
         builder.HasIndex(static f => f.RemoveAfter).HasFilter("remove_after IS NOT NULL");
 
         builder.ComplexProperty(static f => f.Signature, static file =>

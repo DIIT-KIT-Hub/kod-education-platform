@@ -175,6 +175,19 @@ public static class AuditActions
     public const string TaxNumberConfirmed = "signing.tax-number-confirmed";
 
     /// <summary>
+    /// The owner of a key proved a taxpayer number another account had already confirmed (review R2-Q01: a stooge
+    /// account, or the owner's second one), so the binding was refused (the platform's trail; the details name the other
+    /// account and the certificate's issuer and serial number, never the number).
+    /// </summary>
+    public const string TaxNumberTaken = "signing.tax-number-taken";
+
+    /// <summary>
+    /// A platform administrator read the evidence of a confirmed taxpayer number — the signed statements, or one
+    /// signature file (review R2-V03; the platform's trail, the entity is the account).
+    /// </summary>
+    public const string TaxNumberEvidenceRead = "signing.tax-number-evidence-read";
+
+    /// <summary>
     /// The operator archived the entries of a trail older than a moment (operator command <c>audit-archive</c>): the
     /// entity is the moment (ISO 8601) — the only rows the trail lets the same transaction delete —, the details name
     /// the encrypted archive, its number of entries and the SHA-256 of its content.

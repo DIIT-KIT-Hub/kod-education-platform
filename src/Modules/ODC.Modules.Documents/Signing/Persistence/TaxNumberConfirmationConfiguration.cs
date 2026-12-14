@@ -16,5 +16,6 @@ internal sealed class TaxNumberConfirmationConfiguration : IEntityTypeConfigurat
         builder.Property(static c => c.CertificateIssuer).HasMaxLength(TaxNumberConfirmation.IssuerMaxLength);
         builder.Property(static c => c.CertificateSerialNumber).HasMaxLength(TaxNumberConfirmation.SerialNumberMaxLength);
         builder.HasIndex(static c => c.UserId);
+        builder.HasIndex(static c => c.StatementHash, TaxNumberConfirmation.StatementHashIndex).IsUnique().HasDatabaseName(TaxNumberConfirmation.StatementHashIndex);
     }
 }

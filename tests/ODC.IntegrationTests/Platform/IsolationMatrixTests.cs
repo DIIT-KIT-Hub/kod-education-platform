@@ -736,6 +736,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("media", "id") => fund.ImageId.ToString(),
             ("signing", "id") => fund.SignedFileId.ToString(),
             ("signing", "originalId") => fund.SignedOriginalId.ToString(),
+            ("signing", "userId") => fund.EmployeeId.ToString(),
             _ => null,
         };
     }

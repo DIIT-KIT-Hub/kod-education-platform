@@ -255,6 +255,56 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
     }
 
     [Fact]
+    public async Task A_platform_administrator_finds_who_holds_a_number_and_an_organizations_administrator_learns_nothing_new()
+    {
+        // Review R2-V03: two accounts with one number (an organization's administrator typed it without seeing the
+        // other) are resolved by the administrator of every organization, who sees both, finds them by the number and
+        // reads whose owner proved it; an organization's administrator learns nothing of the other account.
+        var position = new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true);
+        var twin = _world.EmployeeB.TaxNumber!;
+        Assert.True((await _world.As(_world.HrA).SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = twin }))).IsSuccess);
+        var owner = _world.Master.Users.Single(u => u.Id == _world.EmployeeB.Id);
+        var bound = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        _world.Master.Entry(owner).Property(static u => u.TaxNumberConfirmedAt).CurrentValue = bound;
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var platform = _world.As(_world.Admin);
+
+        var card = (await platform.SendAsync(new GetUserQuery(_world.EmployeeA.Id))).Ok();
+        Assert.False(card.TaxNumberConfirmed);
+        Assert.Null(card.TaxNumberConfirmedAt);
+        Assert.True(card.CanReadTaxNumberEvidence);
+        var holder = Assert.Single(card.TaxNumberHolders!);
+        Assert.Equal(_world.EmployeeB.Id, holder.Id);
+        Assert.Equal(_world.EmployeeB.Email, holder.Email);
+        Assert.Equal(bound, holder.ConfirmedAt);
+        Assert.Equal("B", holder.OrganizationCode);
+        var owners = (await platform.SendAsync(new GetUserQuery(_world.EmployeeB.Id))).Ok();
+        Assert.True(owners.TaxNumberConfirmed);
+        Assert.Equal(bound, owners.TaxNumberConfirmedAt);
+
+        var found = (await platform.SendAsync(new ListUsersQuery { TaxNumber = $" {twin} ", PageSize = 100 })).Ok();
+        Assert.Equal([_world.EmployeeA.Id], found.Items.Select(static u => u.Id));
+        Assert.Equal(ErrorType.Validation, (await platform.SendAsync(new ListUsersQuery { TaxNumber = "1234567890" })).Failure());
+
+        // A change to a number another account holds names that account for them.
+        var refused = await platform.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = _world.HrA.TaxNumber }));
+        Assert.Equal("tax_number_taken", refused.Error?.Code);
+        Assert.Contains(_world.HrA.Email!, refused.Error!.Message, StringComparison.Ordinal);
+
+        // The organization's administrator sees whether the number is bound to the account they manage, nothing of the
+        // others, may not search by a number and is told no holder's name.
+        var hr = _world.As(_world.HrA);
+        var theirs = (await hr.SendAsync(new GetUserQuery(_world.EmployeeA.Id))).Ok();
+        Assert.False(theirs.TaxNumberConfirmed);
+        Assert.Null(theirs.TaxNumberHolders);
+        Assert.False(theirs.CanReadTaxNumberEvidence);
+        Assert.Equal(ErrorType.Forbidden, (await hr.SendAsync(new ListUsersQuery { TaxNumber = twin })).Failure());
+        var theirsRefused = await hr.SendAsync(new CreateUserCommand(NewUser("twin.hr@example.com", position) with { TaxNumber = twin }));
+        Assert.Equal("tax_number_taken", theirsRefused.Error?.Code);
+        Assert.DoesNotContain(_world.EmployeeA.Email!, theirsRefused.Error!.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_number_is_checked_only_when_it_changes()
     {
         // Review R2-V03: an organization's administrator entered a number another account holds (they could not see

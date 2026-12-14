@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Email;
+using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.Signing.Services;
 
@@ -15,7 +17,9 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// token (Data Protection, purpose <see cref="Purpose"/>) carrying the account, the number, a 256-bit random one-time
 /// code, the account's e-mail and the moment it was issued, and the exact bytes the owner signs with their key in the
 /// browser — a readable Ukrainian statement built from the token and the cabinet's own settings (<see cref="DataOf"/>),
-/// so the server rebuilds them without keeping anything. Only a signature of those bytes confirms the number: a signature
+/// so the server rebuilds them without keeping anything until the statement confirms a number: then its digest is kept
+/// with the evidence and the same statement never confirms again (review R2-W03, <c>SignerTaxNumbers.ConfirmAsync</c>),
+/// so the code is one-time indeed. Only a signature of those bytes confirms the number: a signature
 /// the owner made elsewhere names no account of the cabinet. The statement names the cabinet by its name and public
 /// address (<see cref="EmailOptions.SiteUrl"/>), the number, the account by its e-mail and identifier, the one-time code
 /// and the moment (reviews R2-W02, R3-W06, R6-W01: it named only the identifier, a statement that could be shown to
@@ -36,6 +40,12 @@ internal sealed class TaxNumberChallenges(IDataProtectionProvider dataProtection
     /// The name of the cabinet the statement names.
     /// </summary>
     public const string CabinetName = "Кабінет організаційних документів (ODC)";
+
+    /// <summary>
+    /// The error code of a challenge that confirms nothing: not in force, not this account's, not of the number or the
+    /// address it holds now, or answered before (review R2-W03: its one-time code confirms once).
+    /// </summary>
+    public const string InvalidCode = "tax_number_challenge_invalid";
 
     /// <summary>
     /// The version of the token's layout.
@@ -72,6 +82,14 @@ internal sealed class TaxNumberChallenges(IDataProtectionProvider dataProtection
     /// Gets how long a challenge may be answered.
     /// </summary>
     public static TimeSpan Lifetime { get; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// The refusal of a challenge that confirms nothing (<see cref="InvalidCode"/>).
+    /// </summary>
+    /// <returns>The error.</returns>
+    public static Error Invalid() => Error.Validation(
+        Texts.T("Запит на підтвердження РНОКПП недійсний або застарів. Підтвердьте РНОКПП ще раз."),
+        InvalidCode);
 
     /// <summary>
     /// The bytes the owner signs for a challenge: the statement in UTF-8 (lines ended by a line feed), built from the

@@ -35,6 +35,11 @@ internal sealed class ExportUsersHandler(
     public async Task<Result<DownloadableFile>> HandleAsync(ExportUsersQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (directory.CheckFilter(request.Filter) is { } refused)
+        {
+            return refused;
+        }
+
         var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.Export, cancellationToken);
         var all = scope.IsCabinetWide;
         var units = UserDirectory.ScopeUnits(scope);

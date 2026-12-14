@@ -5,4 +5,6 @@
 # docs/DEPLOYMENT.md): ODC_UPDATE_MIGRATION_LIST=rewrite with the same command writes this file again from the assembly.
 Master|20261212224334_InitialCreate
 Master|20261213184848_KeepTaxNumberConfirmations
+Master|20261214151442_ProveTaxNumberConfirmations
 Organization|20261212224338_InitialCreate
+Organization|20261214151454_CoverSignedFileSizes

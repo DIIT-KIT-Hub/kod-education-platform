@@ -11,7 +11,7 @@ import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { saveBlob } from "@/shared/lib/download";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
-import { Button } from "@/shared/ui/Button";
+import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { FileDrop } from "@/shared/ui/FileDrop";
@@ -286,6 +286,9 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     const [keepCopy, setKeepCopy] = useState(false);
     // The statement binding the taxpayer number while it waits for the person's answer (review R2-W02).
     const [statement, setStatement] = useState<{ readonly text: string; readonly answer: (agreed: boolean) => void } | null>(null);
+    // The server issues the statement only for an address its owner proved (review R2-Y01): the key step then points
+    // to the profile, where the address is confirmed by a code e-mailed to it.
+    const [addressUnproven, setAddressUnproven] = useState(false);
     const limits = useQuery({ ...signedFileLimitsQuery(), enabled: !documentMode && keepCopy });
     const totalSize = files.reduce((sum, file) => sum + file.size, 0);
     const keepBlocked = copyRefusal();
@@ -515,6 +518,17 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     }
 
     /**
+     * Remembers that the server issues no statement until the person proves their address (review R2-Y01), so the key
+     * step points to the profile.
+     * @param failure The failure of the confirmation.
+     */
+    function noteUnprovenAddress(failure: unknown): void {
+        if (failure instanceof ApiError && failure.code === "email_unconfirmed") {
+            setAddressUnproven(true);
+        }
+    }
+
+    /**
      * Tells why the statement binding the taxpayer number was not signed, when that is why signing stopped.
      * @param failure The failure.
      * @param declined The text for a statement the person declined.
@@ -604,9 +618,13 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 } else {
                     unconfirmed = await confirming.then(
                         () => null,
-                        (failure: unknown) =>
-                            statementProblem(failure, t`Ви не підписали заяву про РНОКПП.`) ??
-                            describeError(failure, t`Не вдалося підтвердити РНОКПП підписом.`),
+                        (failure: unknown) => {
+                            noteUnprovenAddress(failure);
+                            return (
+                                statementProblem(failure, t`Ви не підписали заяву про РНОКПП.`) ??
+                                describeError(failure, t`Не вдалося підтвердити РНОКПП підписом.`)
+                            );
+                        },
                     );
                 }
             }
@@ -630,6 +648,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 });
             }
         } catch (failure) {
+            noteUnprovenAddress(failure);
             const refused = statementProblem(failure, t`Ви не підписали заяву про РНОКПП, тому документ не підписано.`);
             if (refused !== null) {
                 toast(refused, { tone: failure instanceof TaxNumberStatementDeclined ? "warning" : "error" });
@@ -861,6 +880,16 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             )}
             {/* A document's signer chooses the algorithm here, before the key is read: the route does not fix it. */}
             {documentMode && <AlgorithmField value={algorithm} onChange={setAlgorithm} />}
+            {addressUnproven && (
+                <Alert tone="danger" title={t`Підтвердьте адресу електронної пошти`}>
+                    <p>
+                        {t`Заява про РНОКПП називає Ваш обліковий запис за адресою електронної пошти, тому сервер видає її лише для адреси, яку Ви підтвердили кодом із листа. Підтвердьте адресу в профілі й підпишіть ще раз.`}
+                    </p>
+                    <ButtonLink to="/profile" variant="secondary" size="sm">
+                        {t`Підтвердити адресу в профілі`}
+                    </ButtonLink>
+                </Alert>
+            )}
             {owner ? (
                 <OwnerCard owner={owner} onForget={forget} />
             ) : (

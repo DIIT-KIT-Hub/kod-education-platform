@@ -17,7 +17,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212224338_InitialCreate";
+    public override string LastMigrationId => "20261214151454_CoverSignedFileSizes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1229,8 +1229,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_signed_files_remove_after")
                     .HasFilter("remove_after IS NOT NULL");
 
-                b.HasIndex("OwnerId", "CreatedAt")
+                var index = b.HasIndex("OwnerId", "CreatedAt")
                     .HasDatabaseName("ix_signed_files_owner_id_created_at");
+
+                NpgsqlIndexBuilderExtensions.IncludeProperties(index, new[] { "TotalSize" });
 
                 b.ToTable("signed_files");
             });

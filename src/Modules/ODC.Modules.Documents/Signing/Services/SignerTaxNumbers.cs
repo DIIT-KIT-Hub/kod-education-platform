@@ -25,7 +25,9 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// theirs obtained elsewhere would bind the number to the stooge and lock the owner out. A document signature and a file
 /// of the signing tool require the number confirmed by this account (<see cref="RequireConfirmedAsync"/>). An
 /// administrator may type a number another organization's account already holds (they are told nothing of accounts they
-/// cannot see, review R2-Q01), but only the account whose owner proved the key signs under it.
+/// cannot see, review R2-Q01), but only the account whose owner proved the key signs under it. A challenge is issued
+/// only for an address its owner proved (review R2-Y01: <see cref="EmailUnconfirmedCode"/>), so the statement never
+/// names an address an administrator typed into a stooge account.
 /// </summary>
 /// <param name="master">The master database (the accounts).</param>
 /// <param name="currentUser">The current user (whether they may enter their own number: the message names where).</param>
@@ -59,6 +61,18 @@ internal sealed class SignerTaxNumbers(
     public const string UnconfirmedCode = "tax_number_unconfirmed";
 
     /// <summary>
+    /// The error code of "the account's e-mail is not proven" (review R2-Y01): the statement names the account by its
+    /// address, so its owner proves the address first (the profile's confirmation or the activation).
+    /// </summary>
+    public const string EmailUnconfirmedCode = "email_unconfirmed";
+
+    /// <summary>
+    /// The most notices one confirmation queues to the other holders of the number (review R2-Y03): the rest are counted
+    /// in the audit entry, and a platform administrator finds them by the number (the users list's filter, the card).
+    /// </summary>
+    public const int MaxNotices = 10;
+
+    /// <summary>
     /// Whether the current user may enter their own taxpayer number in the profile: whoever may change their account as
     /// a whole there (a platform administrator, <c>administration.all</c>); everyone else asks an administrator, who
     /// enters it in the employee's card.
@@ -70,6 +84,16 @@ internal sealed class SignerTaxNumbers(
         ArgumentNullException.ThrowIfNull(currentUser);
         return currentUser.Has(Permissions.Administration.AllOrganizations);
     }
+
+    /// <summary>
+    /// The refusal of a challenge for an account whose owner has not proven its e-mail (review R2-Y01): the statement
+    /// names the account by that address.
+    /// </summary>
+    /// <returns>The error.</returns>
+    public static Error EmailUnconfirmed() => new(
+        EmailUnconfirmedCode,
+        Texts.T("Спершу підтвердьте свою адресу електронної пошти в профілі: заява про РНОКПП називає Ваш обліковий запис за цією адресою, тож вона має бути підтверджена Вами."),
+        ErrorType.Conflict);
 
     /// <summary>
     /// Reads the taxpayer number of the account, refusing the signature when there is none (the signing turn: the
@@ -88,19 +112,24 @@ internal sealed class SignerTaxNumbers(
     }
 
     /// <summary>
-    /// Reads the taxpayer number of the account, whether this account confirmed it and the account's e-mail (the
-    /// statement of a confirmation names the account by it).
+    /// Reads the taxpayer number of the account, whether this account confirmed it, the account's e-mail (the statement
+    /// of a confirmation names the account by it) and whether its owner proved that address.
     /// </summary>
     /// <param name="userId">The account.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The number, whether it is confirmed and the e-mail, or <see cref="RequiredCode"/> without a number.</returns>
-    public async Task<Result<(string TaxNumber, bool Confirmed, string Email)>> ReadAsync(Guid userId, CancellationToken cancellationToken)
+    /// <returns>
+    /// The number, whether it is confirmed, the e-mail and whether it is proven, or <see cref="RequiredCode"/> without a
+    /// number.
+    /// </returns>
+    public async Task<Result<(string TaxNumber, bool Confirmed, string Email, bool EmailConfirmed)>> ReadAsync(Guid userId, CancellationToken cancellationToken)
     {
         var account = await master.Users.AsNoTracking()
             .Where(u => u.Id == userId)
-            .Select(static u => new { u.TaxNumber, u.TaxNumberConfirmedAt, u.Email })
+            .Select(static u => new { u.TaxNumber, u.TaxNumberConfirmedAt, u.Email, u.EmailConfirmed })
             .FirstOrDefaultAsync(cancellationToken);
-        return account?.TaxNumber is { Length: > 0 } taxNumber ? (taxNumber, account.TaxNumberConfirmedAt is not null, account.Email ?? string.Empty) : Required();
+        return account?.TaxNumber is { Length: > 0 } taxNumber
+            ? (taxNumber, account.TaxNumberConfirmedAt is not null, account.Email ?? string.Empty, account.EmailConfirmed)
+            : Required();
     }
 
     /// <summary>
@@ -127,14 +156,21 @@ internal sealed class SignerTaxNumbers(
     /// <summary>
     /// Confirms the number for the account once a signature of the cabinet's challenge with a certificate carrying it
     /// was verified: the key's holder proved it is theirs. Refused when another account's owner confirmed it first —
-    /// only now, so nobody learns whether a number is taken without holding its key. One atomic statement, so two
-    /// accounts confirming at the same moment cannot both (the unique index <see cref="User.ConfirmedTaxNumberIndex"/>),
-    /// written in one transaction with its audit entry (<see cref="AuditActions.TaxNumberConfirmed"/>, the master's
-    /// trail: the certificate's issuer and serial number, never the number), the evidence (<see cref="TaxNumberConfirmation"/>:
-    /// the signed statement and the signature, review R2-W02) and a notice to every other account that holds the number
-    /// unconfirmed (<see cref="AccountEmails.TaxNumberConfirmedElsewhere"/>, queued with <see cref="IEmailOutbox.Enqueue"/>
-    /// so the same save writes it: it names neither this account nor the number) — an administrator who typed the number
-    /// into the wrong account, or the number's owner whose other account can no longer sign, learns it at once.
+    /// only now, so nobody learns whether a number is taken without holding its key — and audited then in the platform's
+    /// trail (<see cref="AuditActions.TaxNumberTaken"/>, review R2-Q01: both accounts and the certificate, never the
+    /// number), so a platform administrator learns of a stooge account. A statement confirms once (review R2-W03: the
+    /// unique digest of <see cref="TaxNumberConfirmation.StatementHash"/>; a replay is refused as an invalid challenge).
+    /// One atomic statement, so two accounts confirming at the same moment cannot both (the unique index
+    /// <see cref="User.ConfirmedTaxNumberIndex"/>); it gives the account a new concurrency stamp (review R2-W03), so a
+    /// save of the account loaded before it fails and is made again on the confirmed account instead of writing the
+    /// confirmation away. Written in one transaction with its audit entry (<see cref="AuditActions.TaxNumberConfirmed"/>,
+    /// the master's trail: the certificate's issuer and serial number, never the number, how many other accounts hold
+    /// the number and which were told), the evidence (<see cref="TaxNumberConfirmation"/>: the signed statement and the
+    /// signature, review R2-W02) and a notice to at most <see cref="MaxNotices"/> other accounts that hold the number
+    /// unconfirmed at an address their owner proved (<see cref="AccountEmails.TaxNumberConfirmedElsewhere"/>, queued with
+    /// <see cref="IEmailOutbox.Enqueue"/> so the same save writes it: it names neither this account nor the number;
+    /// reviews R2-Y02, R2-Y03) — an administrator who typed the number into the wrong account, or the number's owner
+    /// whose other account can no longer sign, learns it at once.
     /// </summary>
     /// <param name="userId">The account.</param>
     /// <param name="taxNumber">The number the verified certificate carries (the account's).</param>
@@ -144,14 +180,21 @@ internal sealed class SignerTaxNumbers(
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>
     /// Whether this call confirmed it (<see langword="false"/>: it was confirmed already, or the account holds another
-    /// number now); or <see cref="TakenCode"/>.
+    /// number now); or <see cref="TakenCode"/>; or <see cref="TaxNumberChallenges.InvalidCode"/> for a statement that
+    /// confirmed a number before.
     /// </returns>
     public async Task<Result<bool>> ConfirmAsync(Guid userId, string taxNumber, SignerCertificate certificate, byte[] statement, byte[] signature, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(certificate);
-        if (await IsConfirmedElsewhereAsync(userId, taxNumber, cancellationToken))
+        var digest = TaxNumberConfirmation.HashOf(statement);
+        if (await master.Set<TaxNumberConfirmation>().AsNoTracking().AnyAsync(c => c.StatementHash == digest, cancellationToken))
         {
-            return Taken();
+            return TaxNumberChallenges.Invalid();
+        }
+
+        if (await FindConfirmedElsewhereAsync(userId, taxNumber, cancellationToken) is { } holder)
+        {
+            return await RefuseTakenAsync(userId, holder, certificate, cancellationToken);
         }
 
         try
@@ -163,18 +206,19 @@ internal sealed class SignerTaxNumbers(
                 {
                     // An attempt the execution strategy repeats starts from nothing the failed one left in the unit of work.
                     Forget();
+                    var stamp = Guid.NewGuid().ToString();
                     var changed = await master.Users
                         .Where(u => u.Id == userId && u.TaxNumber == taxNumber && u.TaxNumberConfirmedAt == null)
-                        .ExecuteUpdateAsync(s => s.SetProperty(static u => u.TaxNumberConfirmedAt, now), ct);
+                        .ExecuteUpdateAsync(s => s.SetProperty(static u => u.TaxNumberConfirmedAt, now).SetProperty(static u => u.ConcurrencyStamp, stamp), ct);
                     if (changed == 0)
                     {
                         return false;
                     }
 
                     master.Add(new TaxNumberConfirmation(userId, statement, signature, certificate.IssuerName, certificate.SerialNumber, now));
-                    var told = await TellOtherHoldersAsync(userId, taxNumber, ct);
-                    var details = told > 0
-                        ? $"{certificate.IssuerName}, № {certificate.SerialNumber}; повідомлено інші облікові записи з цим номером: {told}"
+                    var (holders, told) = await TellOtherHoldersAsync(userId, taxNumber, ct);
+                    var details = holders > 0
+                        ? $"{certificate.IssuerName}, № {certificate.SerialNumber}; інших облікових записів із цим номером: {holders}; повідомлено ({told.Count}): {string.Join(", ", told)}"
                         : $"{certificate.IssuerName}, № {certificate.SerialNumber}";
                     audit.Add(AuditActions.TaxNumberConfirmed, nameof(User), userId.ToString(), details, AuditTrail.Platform);
                     await master.SaveChangesAsync(ct);
@@ -185,7 +229,15 @@ internal sealed class SignerTaxNumbers(
         catch (Exception exception) when (DatabaseErrors.ViolatesUniqueIndex(exception, User.ConfirmedTaxNumberIndex))
         {
             Forget();
-            return Taken();
+            return await FindConfirmedElsewhereAsync(userId, taxNumber, cancellationToken) is { } winner
+                ? await RefuseTakenAsync(userId, winner, certificate, cancellationToken)
+                : Taken();
+        }
+        catch (Exception exception) when (DatabaseErrors.ViolatesUniqueIndex(exception, TaxNumberConfirmation.StatementHashIndex))
+        {
+            // The same statement confirmed in a parallel request: it confirms once.
+            Forget();
+            return TaxNumberChallenges.Invalid();
         }
         catch
         {
@@ -213,38 +265,70 @@ internal sealed class SignerTaxNumbers(
         ErrorType.Conflict);
 
     /// <summary>
-    /// Whether another account confirmed the number.
+    /// The account that confirmed the number, if another one did.
     /// </summary>
     /// <param name="userId">The account asking.</param>
     /// <param name="taxNumber">The number.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>Whether it did.</returns>
-    private Task<bool> IsConfirmedElsewhereAsync(Guid userId, string taxNumber, CancellationToken cancellationToken)
-        => master.Users.AsNoTracking().AnyAsync(u => u.TaxNumber == taxNumber && u.Id != userId && u.TaxNumberConfirmedAt != null, cancellationToken);
+    /// <returns>The other account, or <see langword="null"/>.</returns>
+    private async Task<Guid?> FindConfirmedElsewhereAsync(Guid userId, string taxNumber, CancellationToken cancellationToken)
+        => await master.Users.AsNoTracking()
+            .Where(u => u.TaxNumber == taxNumber && u.Id != userId && u.TaxNumberConfirmedAt != null)
+            .Select(static u => (Guid?)u.Id)
+            .FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>
-    /// Queues the notice to every other account that holds the number unconfirmed (review R2-W02): it can no longer
-    /// sign under it. Written by the save of the confirmation.
+    /// Refuses the number as taken and audits it in the platform's trail (review R2-Q01): the owner of the key just proved
+    /// the number while another account holds it confirmed — a stooge account, or the owner's second one. The entry names
+    /// both accounts and the certificate, never the number, and is saved at once (the refused request saves nothing else).
+    /// </summary>
+    /// <param name="userId">The account that proved the key.</param>
+    /// <param name="holder">The account that confirmed the number before.</param>
+    /// <param name="certificate">The verified certificate.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see cref="TakenCode"/>.</returns>
+    private async Task<Error> RefuseTakenAsync(Guid userId, Guid holder, SignerCertificate certificate, CancellationToken cancellationToken)
+    {
+        audit.Add(
+            AuditActions.TaxNumberTaken,
+            nameof(User),
+            userId.ToString(),
+            $"{certificate.IssuerName}, № {certificate.SerialNumber}; номер уже підтверджено в обліковому записі {holder}",
+            AuditTrail.Platform);
+        await master.SaveChangesAsync(cancellationToken);
+        return Taken();
+    }
+
+    /// <summary>
+    /// Queues the notice to the other accounts that hold the number unconfirmed (review R2-W02): they can no longer sign
+    /// under it. Only an address its owner proved is told (review R2-Y02: an address nobody proved may be anyone's), at
+    /// most <see cref="MaxNotices"/> of them (review R2-Y03: a mass import must not make the confirmation's save
+    /// unbounded); written by the save of the confirmation.
     /// </summary>
     /// <param name="userId">The account that confirmed the number.</param>
     /// <param name="taxNumber">The number.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>How many accounts hold it (each told when e-mail is configured).</returns>
-    private async Task<int> TellOtherHoldersAsync(Guid userId, string taxNumber, CancellationToken cancellationToken)
+    /// <returns>How many other accounts hold the number unconfirmed, and the accounts told (none when e-mail is off).</returns>
+    private async Task<(int Holders, IReadOnlyList<Guid> Told)> TellOtherHoldersAsync(Guid userId, string taxNumber, CancellationToken cancellationToken)
     {
-        var holders = await master.Users.AsNoTracking()
-            .Where(u => u.TaxNumber == taxNumber && u.Id != userId && u.TaxNumberConfirmedAt == null && u.Email != null)
-            .OrderBy(static u => u.Id)
-            .ToListAsync(cancellationToken);
-        if (outbox.IsEnabled)
+        var others = master.Users.AsNoTracking().Where(u => u.TaxNumber == taxNumber && u.Id != userId && u.TaxNumberConfirmedAt == null);
+        var holders = await others.CountAsync(cancellationToken);
+        if (holders == 0 || !outbox.IsEnabled)
         {
-            foreach (var holder in holders)
-            {
-                outbox.Enqueue(AccountEmails.TaxNumberConfirmedElsewhere(holder, emailOptions.Value.SiteUrl));
-            }
+            return (holders, []);
         }
 
-        return holders.Count;
+        var recipients = await others
+            .Where(static u => u.Email != null && u.EmailConfirmed)
+            .OrderBy(static u => u.Id)
+            .Take(MaxNotices)
+            .ToListAsync(cancellationToken);
+        foreach (var recipient in recipients)
+        {
+            outbox.Enqueue(AccountEmails.TaxNumberConfirmedElsewhere(recipient, emailOptions.Value.SiteUrl));
+        }
+
+        return (holders, [.. recipients.Select(static u => u.Id)]);
     }
 
     /// <summary>

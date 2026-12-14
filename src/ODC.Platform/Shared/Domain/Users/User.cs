@@ -30,7 +30,8 @@ public sealed class User : IdentityUser<Guid>, IAuditable
 
     /// <summary>
     /// The unique index of the confirmed taxpayer numbers (<see cref="TaxNumberConfirmedAt"/>): the number a certificate
-    /// carries ties a signature to one account only, the first one whose owner signed with it (review R2-Q01).
+    /// carries ties a signature to one account only, the one whose owner first signed the cabinet's statement of the
+    /// number with it (reviews R2-Q01, R2-V01).
     /// </summary>
     public const string ConfirmedTaxNumberIndex = "ix_users_confirmed_tax_number";
 
@@ -157,9 +158,11 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     public string? TaxNumber { get; private set; }
 
     /// <summary>
-    /// Gets when the owner first signed with a certificate carrying <see cref="TaxNumber"/>: the key's holder proved the
-    /// number is theirs, and from then on no other account signs under it (<see cref="ConfirmedTaxNumberIndex"/>).
-    /// Written by the signing slices in one atomic statement; a new number starts unconfirmed.
+    /// Gets when the owner signed the cabinet's statement of <see cref="TaxNumber"/> (the challenge of
+    /// <c>ConfirmTaxNumber</c>, review R2-V01) with a key whose certificate carries it: the key's holder proved the
+    /// number is theirs, and from then on no other account signs under it (<see cref="ConfirmedTaxNumberIndex"/>). No
+    /// document signature or file of the signing tool sets it (reviews R2-V01, R2-W03). Written by that slice in one
+    /// atomic statement with a new concurrency stamp, beside the evidence it keeps; a new number starts unconfirmed.
     /// </summary>
     public DateTimeOffset? TaxNumberConfirmedAt { get; private set; }
 
@@ -186,7 +189,7 @@ public sealed class User : IdentityUser<Guid>, IAuditable
 
     /// <summary>
     /// Sets the registration number of the taxpayer's account card (РНОКПП); an empty value removes it. Another number
-    /// than the stored one is unconfirmed until its owner signs with it (<see cref="TaxNumberConfirmedAt"/>).
+    /// than the stored one is unconfirmed until its owner signs the cabinet's statement of it (<see cref="TaxNumberConfirmedAt"/>).
     /// </summary>
     /// <param name="taxNumber">The number: ten digits.</param>
     public void SetTaxNumber(string? taxNumber)

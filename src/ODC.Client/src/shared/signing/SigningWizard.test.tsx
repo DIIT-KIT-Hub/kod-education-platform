@@ -317,6 +317,30 @@ describe("SigningWizard", () => {
             expect(screen.queryByText("Документ підписано")).not.toBeInTheDocument();
         });
 
+        it("points to the profile when the address is not proven, and signs nothing (review R2-Y01)", async () => {
+            mockApi(
+                "post",
+                "/api/v1/signing/tax-number/challenge",
+                problem(409, "email_unconfirmed", "Спершу підтвердьте свою адресу електронної пошти в профілі."),
+            );
+            const confirmations = mockApi("post", "/api/v1/signing/tax-number/confirmation", 204);
+            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
+            mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession());
+            const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
+            const { user } = renderPage(<Host target={await documentTarget()} />);
+
+            expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Далі" }));
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(await screen.findByText("Підтвердьте адресу електронної пошти")).toBeInTheDocument();
+            expect(screen.getByRole("link", { name: "Підтвердити адресу в профілі" })).toHaveAttribute("href", "/profile");
+            expect(signing.calls.filter((call) => call.command === "sign")).toHaveLength(0);
+            expect(confirmations).toHaveLength(0);
+            expect(uploads).toHaveLength(0);
+        });
+
         it("signs nothing when the person declines the statement (review R2-W02)", async () => {
             mockApi("post", "/api/v1/signing/tax-number/challenge", {
                 confirmed: false,

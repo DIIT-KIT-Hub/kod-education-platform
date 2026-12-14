@@ -198,7 +198,10 @@ public static class AccountEmails
     /// <summary>
     /// Builds the notice to an account holding a taxpayer number that another account's owner has just confirmed with a
     /// signature of their key (review R2-W02): this account can no longer sign under it. It names neither the other
-    /// account nor the number (the address may be one nobody proved), only what happened and whom to ask.
+    /// account nor the number, nor the moment or the organization (review R2-Y02: an administrator who typed a guessed
+    /// number into an account they read learns as little as possible), only what happened and whom to ask; it goes only
+    /// to an address its owner proved (<c>SignerTaxNumbers</c>), and the confirmation's audit entry names the accounts
+    /// told, so a platform administrator sees who learned it.
     /// </summary>
     /// <param name="user">The user whose account holds the number unconfirmed.</param>
     /// <param name="siteUrl">The public address of the cabinet.</param>
@@ -210,7 +213,7 @@ public static class AccountEmails
             Texts.T("Ваш РНОКПП підтверджено в іншому обліковому записі КОД"),
             Texts.T("Безпека"),
             Texts.T("РНОКПП підтверджено в іншому обліковому записі"),
-            Texts.T("Власник ключа з РНОКПП, внесеним у Ваш обліковий запис, щойно підтвердив цей номер своїм підписом в іншому обліковому записі Кабінету організаційних документів. Підписувати під цим номером з Вашого облікового запису більше не можна."),
+            Texts.T("Власник ключа з РНОКПП, внесеним у Ваш обліковий запис, підтвердив цей номер своїм підписом в іншому обліковому записі Кабінету організаційних документів. Підписувати під цим номером з Вашого облікового запису більше не можна."),
             [new(Texts.T("Логін"), user.Email!)],
             null,
             Texts.T("Відкрити кабінет"),

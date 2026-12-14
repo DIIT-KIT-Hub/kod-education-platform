@@ -5,6 +5,7 @@ import { renderPage, type RenderOptions } from "@/test/render";
 import { captureDownloads } from "@/test/downloads";
 import { file, mockApi, problem, type RecordedRequest } from "@/test/server";
 import { formatDateTime } from "@/shared/i18n/format";
+import { Permissions } from "@/shared/session/session";
 import {
     choose,
     ids,
@@ -66,6 +67,27 @@ describe("UsersPage", () => {
         expect(lastQuery(calls.users)).toEqual({ Page: "1", PageSize: "20", Descending: "false", Status: "All" });
         expect(calls.units[0]?.query.get("manage")).toBe("false");
         expect(calls.roles).toHaveLength(1);
+    });
+
+    it("lets a platform administrator find the holders of a whole taxpayer number, kept out of the address (review R2-V03)", async () => {
+        const calls = mockUsers();
+        const page = renderUsers({ user: userWith(Permissions.administrationAll, Permissions.usersView) });
+
+        const field = await screen.findByRole("searchbox", { name: "РНОКПП (10 цифр)" });
+        await page.user.type(field, "12345{Enter}");
+        expect(lastQuery(calls.users).TaxNumber).toBeUndefined();
+
+        await page.user.type(field, "67899{Enter}");
+        await waitFor(() => expect(lastQuery(calls.users).TaxNumber).toBe("1234567899"));
+        expect(page.router.state.location.search).not.toContain("1234567899");
+    });
+
+    it("offers no taxpayer number filter to an organization's administrator", async () => {
+        mockUsers();
+        renderUsers({ user: userWith(Permissions.usersView) });
+
+        await screen.findByRole("link", { name: "Коваленко Марія Андріївна" });
+        expect(screen.queryByRole("searchbox", { name: "РНОКПП (10 цифр)" })).not.toBeInTheDocument();
     });
 
     it("shows a user row with the name, e-mail, position, unit, last sign-in and links to the account", async () => {

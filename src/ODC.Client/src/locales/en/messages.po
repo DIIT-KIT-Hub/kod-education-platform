@@ -756,6 +756,10 @@ msgstr "Type"
 msgid "Вид документа"
 msgstr "Document type"
 
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Видавець сертифіката"
+msgstr "Certificate issuer"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Видалення коментаря"
@@ -1036,6 +1040,11 @@ msgid "Відмова в підписанні"
 msgstr "Declining to sign"
 
 #: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Відмова: РНОКПП уже підтверджено в іншому обліковому записі"
+msgstr "Refused: the taxpayer number is already confirmed in another account"
+
+#: src/shared/i18n/display.ts
 msgid "Відмовив(-ла)"
 msgstr "Declined"
 
@@ -1214,6 +1223,10 @@ msgstr "Custom"
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Власник"
 msgstr "Owner"
+
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Власник прив'язує РНОКПП до облікового запису, підписавши своїм ключем заяву кабінету; лише тоді його підписи приймаються."
+msgstr "The owner binds the taxpayer number to the account by signing the cabinet's statement with their key; only then are their signatures accepted."
 
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Власні (власник і застосунок)"
@@ -1945,6 +1958,10 @@ msgstr "Download"
 msgid "Завантажити {fileName}"
 msgstr "Download {fileName}"
 
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Завантажити підпис (.p7s)"
+msgstr "Download the signature (.p7s)"
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Завантажити підписаний файл"
 msgstr "Download the signed file"
@@ -1964,6 +1981,10 @@ msgstr "Download it now so you do not lose it."
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Завантажте файл, вкажіть реквізити та сформуйте маршрут підписання."
 msgstr "Upload a file, fill in the details and build the signing route."
+
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Завантажуємо підпис заяви…"
+msgstr "Downloading the statement's signature…"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -2102,6 +2123,10 @@ msgstr "Waiting for your turn"
 msgctxt "document-kind"
 msgid "Заява"
 msgstr "Application"
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Заява про РНОКПП називає Ваш обліковий запис за адресою електронної пошти, тому сервер видає її лише для адреси, яку Ви підтвердили кодом із листа. Підтвердьте адресу в профілі й підпишіть ще раз."
+msgstr "The taxpayer number statement names your account by its e-mail address, so the server issues it only for an address you confirmed with the code from an e-mail. Confirm the address in your profile and sign again."
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Заяву про РНОКПП не вдалося показати саме такою, якою її буде підписано, тому її не підписано."
@@ -2500,6 +2525,10 @@ msgstr "Another key"
 #: src/shared/i18n/display.ts
 msgid "Інші зміни даних"
 msgstr "Other data changes"
+
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Інші облікові записи з цим РНОКПП"
+msgstr "Other accounts with this taxpayer number"
 
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Інші пристрої"
@@ -3437,6 +3466,10 @@ msgstr "Couldn't load the signing module: the cabinet may have been updated. Rel
 msgid "Не вдалося завантажити останню підписану версію документа."
 msgstr "Could not download the latest signed version of the document."
 
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Не вдалося завантажити підпис заяви."
+msgstr "Could not download the statement's signature."
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не вдалося завантажити файл документа."
 msgstr "Couldn't download the document file."
@@ -3602,6 +3635,10 @@ msgstr "The structure of the latest signed version of the PDF could not be read,
 msgid "Не вдалося прочитати ключ з носія. Перевірте, що його під'єднано, і спробуйте ще раз."
 msgstr "Could not read the key from the carrier. Check that it is connected and try again."
 
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Не вдалося прочитати підписані заяви."
+msgstr "Could not read the signed statements."
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не вдалося розпочати підписання."
 msgstr "Could not start signing."
@@ -3672,6 +3709,10 @@ msgstr "Not verified by the server: accepted without a cryptographic check"
 msgid "Не передано жодного файлу."
 msgstr "No file was passed."
 
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "не підтверджено"
+msgstr "not confirmed"
+
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Не підтверджено"
 msgstr "Not confirmed"
@@ -3679,6 +3720,10 @@ msgstr "Not confirmed"
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Не підтверджено власником"
 msgstr "Not confirmed by the owner"
+
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Не підтверджено: власник ще не підписав заяву"
+msgstr "Not confirmed: the owner has not signed the statement yet"
 
 #: src/shared/i18n/display.ts
 msgid "Не подобається"
@@ -3754,6 +3799,10 @@ msgstr "Can't reach the provider's (CA) server. Check your connection and try ag
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Немає потрібного типу?"
 msgstr "Missing the type you need?"
+
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Немає."
+msgstr "None."
 
 #: src/features/chats/components/NewChatDialog.tsx
 msgid "Необов'язково: без назви чат називається іменами учасників."
@@ -4712,6 +4761,11 @@ msgstr "Review the file and click “Sign”. Your key and password are used onl
 msgid "Перевіряємо, що файл не змінювався після реєстрації."
 msgstr "Checking that the file hasn't changed since registration."
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Перегляд підписаних заяв про РНОКПП"
+msgstr "Signed taxpayer number statements viewed"
+
 #: src/features/news/components/ArticleBody.tsx
 msgid "Перегляд фото"
 msgstr "Photo viewer"
@@ -4865,6 +4919,10 @@ msgstr "The signature is valid"
 msgid "Підпис додається до попередніх"
 msgstr "Your signature joins the previous ones"
 
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Підпис заяви збережено: {name}"
+msgstr "Statement signature saved: {name}"
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Підпис збережено."
 msgstr "The signature has been saved."
@@ -4937,6 +4995,10 @@ msgstr "A signed PDF: the signatures are embedded in the document itself."
 msgid "Підписаний файл є лише на цьому пристрої: завантажте його."
 msgstr "The signed file exists only on this device: download it."
 
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Підписаних заяв немає."
+msgstr "There are no signed statements."
+
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Підписаних файлів"
 msgstr "Signed files"
@@ -4979,6 +5041,7 @@ msgctxt "help"
 msgid "Підписання файлів: покроковий майстер"
 msgstr "Signing files: the step-by-step wizard"
 
+#: src/features/admin/components/TaxNumberCard.tsx
 #: src/shared/i18n/display.ts
 msgid "Підписано"
 msgstr "Signed"
@@ -5123,14 +5186,28 @@ msgstr "Address confirmed"
 msgid "Підтвердження входу"
 msgstr "Sign-in confirmation"
 
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Підтвердження РНОКПП"
+msgstr "Taxpayer number confirmation"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Підтвердження РНОКПП підписом"
 msgstr "Taxpayer number confirmed by a signature"
 
+#. placeholder {0}: formatDateTime(holder.confirmedAt)
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "підтверджено {0}"
+msgstr "confirmed {0}"
+
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Підтверджено підписом"
 msgstr "Confirmed by a signature"
+
+#. placeholder {0}: formatDateTime(user.taxNumberConfirmedAt)
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Підтверджено підписом власника {0}"
+msgstr "Confirmed by the owner's signature {0}"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -5143,6 +5220,10 @@ msgstr "Trust list approved"
 msgid "Підтвердити"
 msgstr "Confirm"
 
+#: src/shared/signing/SigningWizard.tsx
+msgid "Підтвердити адресу в профілі"
+msgstr "Confirm the address in the profile"
+
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Підтвердити та увійти"
 msgstr "Verify and sign in"
@@ -5150,6 +5231,10 @@ msgstr "Verify and sign in"
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Підтвердьте адресу"
 msgstr "Confirm the address"
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Підтвердьте адресу електронної пошти"
+msgstr "Confirm your e-mail address"
 
 #: src/features/tickets/components/TicketThread.tsx
 msgid "Підтримка"
@@ -5340,6 +5425,10 @@ msgstr "Show"
 #: src/shared/ui/PasswordInput.tsx
 msgid "Показати пароль"
 msgstr "Show password"
+
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Показати підписані заяви"
+msgstr "Show the signed statements"
 
 #: src/features/home/pages/HomePage.tsx
 msgid "Показники"
@@ -5924,6 +6013,10 @@ msgstr "Level"
 msgid "РНОКПП"
 msgstr "Taxpayer ID"
 
+#: src/features/admin/pages/UsersPage.tsx
+msgid "РНОКПП (10 цифр)"
+msgstr "Taxpayer number (10 digits)"
+
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "РНОКПП вносить адміністратор кабінету у Вашу картку працівника."
 msgstr "The cabinet's administrator enters the taxpayer number in your employee card."
@@ -6090,6 +6183,10 @@ msgstr "The server accepts only a signature by a key whose certificate carries t
 #: src/shared/signing/signatureRows.ts
 msgid "Серійний номер"
 msgstr "Serial number"
+
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Серійний номер сертифіката"
+msgstr "Certificate serial number"
 
 #: src/shared/signing/KeyPanel.tsx
 #: src/shared/signing/signatureRows.ts
@@ -6317,6 +6414,7 @@ msgstr "Something went wrong"
 msgid "Стало"
 msgstr "After"
 
+#: src/features/admin/components/TaxNumberCard.tsx
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx
 #: src/features/tickets/pages/TicketPage.tsx

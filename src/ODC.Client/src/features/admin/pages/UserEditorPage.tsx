@@ -46,6 +46,7 @@ import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { adminApi, adminKeys, permissionsQuery, userQuery, userRolesQuery, userUnitsQuery } from "@/features/admin/api/adminApi";
 import { PermissionModules } from "@/features/admin/components/PermissionModules";
+import { hasTaxNumberCard, TaxNumberCard } from "@/features/admin/components/TaxNumberCard";
 import styles from "./admin.module.css";
 
 /**
@@ -771,6 +772,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                         )}
                     </div>
                 </form>
+                {existing && hasTaxNumberCard(existing) && <TaxNumberCard user={existing} />}
             </div>
         </>
     );

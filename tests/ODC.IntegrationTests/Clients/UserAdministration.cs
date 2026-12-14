@@ -20,8 +20,9 @@ public static class UserAdministration
     /// <param name="unitCode">The code of the unit.</param>
     /// <param name="roleCode">The code of the role.</param>
     /// <param name="organization">The code of the unit's organization, or null for the client's default one.</param>
+    /// <param name="taxNumber">The taxpayer number the administrator enters, or null.</param>
     /// <returns>The new user's identifier.</returns>
-    public static async Task<Guid> CreateUserAsync(ApiClient admin, string email, string unitCode, string roleCode, string? organization = null)
+    public static async Task<Guid> CreateUserAsync(ApiClient admin, string email, string unitCode, string roleCode, string? organization = null, string? taxNumber = null)
     {
         ArgumentNullException.ThrowIfNull(admin);
         var units = await admin.GetAsync<List<UnitOptionDto>>(In(organization, "/api/v1/users/units"));
@@ -31,7 +32,7 @@ public static class UserAdministration
 
         var created = await admin.PostAsync<UserIdResponseDto>(
             In(organization, "/api/v1/users"),
-            new UserFormDto(email, "Тестовий", "Користувач", null, null, [new PositionInputDto(unit.Id, role.Id, "Працівник", IsPrimary: true)], [], []));
+            new UserFormDto(email, "Тестовий", "Користувач", null, null, [new PositionInputDto(unit.Id, role.Id, "Працівник", IsPrimary: true)], [], [], taxNumber));
         return created.Id;
     }
 

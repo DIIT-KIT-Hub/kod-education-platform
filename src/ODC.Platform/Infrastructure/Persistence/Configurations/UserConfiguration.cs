@@ -30,7 +30,8 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.HasIndex(static u => new { u.LastName, u.FirstName });
 
         // One account per confirmed taxpayer number: the number a certificate carries names exactly one signer (review
-        // C1), the first whose owner signed with it. An unconfirmed number may repeat, so typing a number tells an
+        // C1), the one whose owner signed the cabinet's statement of the number with it (reviews R2-V01, R2-W03: no
+        // document signature binds it). An unconfirmed number may repeat, so typing a number tells an
         // administrator nothing of the accounts of other organizations, and nobody occupies another person's number
         // (review R2-Q01).
         builder.HasIndex(static u => u.TaxNumber, User.TaxNumberIndex).HasDatabaseName(User.TaxNumberIndex);

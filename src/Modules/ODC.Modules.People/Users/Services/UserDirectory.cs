@@ -82,6 +82,12 @@ internal sealed class UserDirectory(
     public const string TaxNumberTakenCode = "tax_number_taken";
 
     /// <summary>
+    /// The error shown to a platform administrator when another account already has the taxpayer number: it names that
+    /// account by its e-mail (review R2-V03), since they see every account anyway.
+    /// </summary>
+    public const string TaxNumberTakenByMessage = "Цей РНОКПП уже вказано в обліковому записі {0}: одна людина має один обліковий запис, і підпис її ключем належить лише йому.";
+
+    /// <summary>
     /// Gets a value indicating whether e-mails can be sent.
     /// </summary>
     public bool CanSendEmail => outbox.IsEnabled;
@@ -165,6 +171,22 @@ internal sealed class UserDirectory(
         => member.PermissionOverrides.Where(o => o.ClaimType == claimType).Select(static o => o.ClaimValue).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
+    /// The refusal of a taxpayer number another account holds: a platform administrator (a cabinet-wide scope) is told
+    /// which account (review R2-V03), anyone else only that another person's account holds it — they are refused only
+    /// for accounts they may see (<see cref="FindVisibleTaxNumberHoldersAsync"/>), so they learn nothing new either way.
+    /// </summary>
+    /// <param name="scope">The administration scope of the change.</param>
+    /// <param name="holderEmail">The e-mail of the account that holds the number.</param>
+    /// <returns>The error.</returns>
+    public static Error TaxNumberTaken(AdministrationScope scope, string holderEmail)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        return scope.IsCabinetWide
+            ? Error.Conflict(Texts.T(TaxNumberTakenByMessage, holderEmail), TaxNumberTakenCode)
+            : Error.Conflict(Texts.T(TaxNumberTakenMessage), TaxNumberTakenCode);
+    }
+
+    /// <summary>
     /// Leaves out the copies of people who work elsewhere and hold no position here: a platform administrator at work
     /// here, a signer or chat member from another organization. An account without any position anywhere (just created,
     /// waiting for one) stays.
@@ -198,6 +220,14 @@ internal sealed class UserDirectory(
     {
         ArgumentNullException.ThrowIfNull(filter);
         users = await GetPeopleOfThisOrganizationAsync(users, cancellationToken);
+
+        // The taxpayer numbers live with the accounts in the master database (checked first: CheckFilter).
+        if (filter.TaxNumber is not null && TaxNumber.Normalize(filter.TaxNumber) is { } number)
+        {
+            var holders = await db.Users.AsNoTracking().Where(u => u.TaxNumber == number).Select(static u => u.Id).ToListAsync(cancellationToken);
+            users = users.Where(u => holders.Contains(u.Id));
+        }
+
         users = filter.Status switch
         {
             UserStatusFilter.Active => users.Where(static u => u.IsActive),
@@ -229,6 +259,36 @@ internal sealed class UserDirectory(
         }
 
         return users;
+    }
+
+    /// <summary>
+    /// Checks the filters before <see cref="FilterAsync"/>: the taxpayer number filter is a platform administrator's
+    /// (review R2-V03: <c>administration.all</c>) and must be a valid number.
+    /// </summary>
+    /// <param name="filter">The filters.</param>
+    /// <returns>An error or <see langword="null"/>.</returns>
+    public Error? CheckFilter(UserFilterDto filter)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        if (filter.TaxNumber is null)
+        {
+            return null;
+        }
+
+        if (!currentUser.Has(Permissions.Administration.AllOrganizations))
+        {
+            return Error.Forbidden(Texts.T("Фільтр за РНОКПП доступний лише адміністратору всіх організацій."));
+        }
+
+        try
+        {
+            TaxNumber.Normalize(filter.TaxNumber);
+            return null;
+        }
+        catch (DomainException exception)
+        {
+            return Error.Validation(exception.Message);
+        }
     }
 
     /// <summary>
@@ -276,7 +336,9 @@ internal sealed class UserDirectory(
     /// among those whose number the administrator may see (<see cref="FindVisibleTaxNumberHoldersAsync"/>). An empty
     /// one is valid. A number another organization's account holds is not refused: refusing it would tell which numbers
     /// (and so which dates of birth) the platform knows (review R2-Q01); a certificate still ties a signature to one
-    /// account only, the first whose owner signs with it (<see cref="User.ConfirmedTaxNumberIndex"/>).
+    /// account only, the one whose owner signs the cabinet's statement of the number with it (<see cref="User.ConfirmedTaxNumberIndex"/>;
+    /// review R2-W03: no document signature binds it). A platform administrator sees every account, so the refusal names
+    /// the account that holds the number (review R2-V03); anyone else is told only that another person's account does.
     /// </summary>
     /// <param name="taxNumber">The number as typed.</param>
     /// <param name="accountId">The account it is for, or <see langword="null"/> for a new one.</param>
@@ -301,7 +363,8 @@ internal sealed class UserDirectory(
         }
 
         var holders = await FindVisibleTaxNumberHoldersAsync([normalized], scope, cancellationToken);
-        return holders.Any(h => h.Id != accountId) ? Error.Conflict(Texts.T(TaxNumberTakenMessage), TaxNumberTakenCode) : null;
+        var other = holders.Where(h => h.Id != accountId).Select(static h => h.Email).FirstOrDefault();
+        return other is null ? null : TaxNumberTaken(scope, other);
     }
 
     /// <summary>
