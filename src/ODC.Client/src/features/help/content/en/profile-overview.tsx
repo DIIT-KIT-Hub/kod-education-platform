@@ -33,6 +33,13 @@ export function Content() {
                     <Ui>Save</Ui> — “Changes saved.” appears.
                 </li>
                 <li>
+                    <strong>Confirm the address</strong> — this card appears while your e-mail address is not confirmed (a new or changed
+                    one). Click <Ui>Send code</Ui>, enter the six-digit code from the e-mail in <Ui>Code from the e-mail</Ui> and click{" "}
+                    <Ui>Confirm</Ui>. The code is valid for 10 minutes; if you asked for a new one, the code from the previous e-mail works
+                    too. Until the address is confirmed, the cabinet's e-mails to it do not contain your name, and your taxpayer ID cannot
+                    be confirmed by a signature.
+                </li>
+                <li>
                     <strong>Taxpayer ID</strong> — your taxpayer ID (RNOKPP), without which you cannot sign (or <Ui>Not entered</Ui>), and a
                     badge: <Ui>Confirmed by a signature</Ui> — the number is already tied to your account by a signature of your key;{" "}
                     <Ui>Not confirmed yet</Ui> — the signing window asks for it before your first signature (see “

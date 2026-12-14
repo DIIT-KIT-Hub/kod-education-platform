@@ -112,6 +112,15 @@ export function Content() {
                         </td>
                     </tr>
                     <tr>
+                        <td>First confirm your e-mail address in the profile: …</td>
+                        <td>
+                            The taxpayer ID statement names your account by its e-mail address, so its owner must have confirmed the address
+                            first. The signing window shows a warning with a link to the profile: there, in the <Ui>Confirm the address</Ui>{" "}
+                            card, ask for a code and enter it from the e-mail (see “<Ref to="profile-overview">My profile</Ref>”), then
+                            click <Ui>Sign</Ui> again.
+                        </td>
+                    </tr>
+                    <tr>
                         <td>The taxpayer ID confirmation request is invalid or has expired. Confirm your taxpayer ID again.</td>
                         <td>
                             A confirmation request is valid for a few minutes and was not signed in time (or the number on the card was

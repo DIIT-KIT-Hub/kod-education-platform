@@ -40,6 +40,19 @@ export function Content() {
                 Without the “Manage roles” permission you can assign only roles whose permissions you all have yourself; the system
                 administrator role is unavailable. Error: “You can't assign the role “X” because it grants more permissions than you have.”
             </p>
+            <h2>Taxpayer number confirmation</h2>
+            <p>
+                The <Ui>Taxpayer number confirmation</Ui> card shows whether and when the owner bound the taxpayer ID to their account by
+                signing the cabinet's statement with their key. Until then their signatures are not accepted. The card is shown to whoever
+                sees the number itself.
+            </p>
+            <p>
+                The administrator of all organizations also sees <Ui>Other accounts with this taxpayer number</Ui> there (with the date of
+                confirmation, if any) and the <Ui>Show the signed statements</Ui> button: the text of each statement, the issuer and serial
+                number of the certificate, and <Ui>Download the signature (.p7s)</Ui>. Every reading of the statements is recorded in the
+                audit log. They find every account with a given number in the user list: the <Ui>Taxpayer number (10 digits)</Ui> field next
+                to the search.
+            </p>
             <p>An account cannot be deleted — only blocked. This preserves the history of documents and signatures.</p>
         </>
     );

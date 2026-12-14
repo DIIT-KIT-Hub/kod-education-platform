@@ -27,6 +27,7 @@ using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Domain.Access;
+using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Access;
@@ -263,6 +264,12 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
         var position = new PositionInputDto(_world.AHr.Id, _world.Employee.Id, null, true);
         var twin = _world.EmployeeB.TaxNumber!;
         Assert.True((await _world.As(_world.HrA).SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = twin }))).IsSuccess);
+
+        // Both organizations share one database here, so the save above recorded every person it read with a position
+        // in it as a member of A, EmployeeB too (in production B's people have no positions in A's database). EmployeeB's
+        // membership of B, older than that one, is the earliest: the card names the organization it opens in.
+        _world.Master.Memberships.Add(new Membership(_world.EmployeeB.Id, _world.B.Id, new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)));
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
         var owner = _world.Master.Users.Single(u => u.Id == _world.EmployeeB.Id);
         var bound = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
         _world.Master.Entry(owner).Property(static u => u.TaxNumberConfirmedAt).CurrentValue = bound;
@@ -282,8 +289,10 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
         Assert.True(owners.TaxNumberConfirmed);
         Assert.Equal(bound, owners.TaxNumberConfirmedAt);
 
+        // The list of A here holds everyone with a position in the shared database, so both holders are found, and only
+        // they (in production the list of B's organization finds EmployeeB).
         var found = (await platform.SendAsync(new ListUsersQuery { TaxNumber = $" {twin} ", PageSize = 100 })).Ok();
-        Assert.Equal([_world.EmployeeA.Id], found.Items.Select(static u => u.Id));
+        Assert.Equal(new[] { _world.EmployeeA.Id, _world.EmployeeB.Id }.Order(), found.Items.Select(static u => u.Id).Order());
         Assert.Equal(ErrorType.Validation, (await platform.SendAsync(new ListUsersQuery { TaxNumber = "1234567890" })).Failure());
 
         // A change to a number another account holds names that account for them.

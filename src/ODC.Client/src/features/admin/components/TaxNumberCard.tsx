@@ -3,11 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { FileSignature } from "lucide-react";
 import { useState } from "react";
 import { apiUrl } from "@/shared/api/organization";
-import { describeError } from "@/shared/api/problem";
 import type { UserDetailsDto } from "@/shared/api/schema";
 import { formatDateTime } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
-import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
@@ -99,9 +97,6 @@ export function TaxNumberCard({ user }: TaxNumberCardProps) {
                             {t`Показати підписані заяви`}
                         </Button>
                     </div>
-                )}
-                {reading && evidence.isError && (
-                    <Alert tone="danger">{describeError(evidence.error, t`Не вдалося прочитати підписані заяви.`)}</Alert>
                 )}
                 {reading && evidence.data?.length === 0 && <p className={layout.muted}>{t`Підписаних заяв немає.`}</p>}
                 {evidence.data?.map((item) => (

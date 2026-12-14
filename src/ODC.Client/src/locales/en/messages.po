@@ -3635,10 +3635,6 @@ msgstr "The structure of the latest signed version of the PDF could not be read,
 msgid "Не вдалося прочитати ключ з носія. Перевірте, що його під'єднано, і спробуйте ще раз."
 msgstr "Could not read the key from the carrier. Check that it is connected and try again."
 
-#: src/features/admin/components/TaxNumberCard.tsx
-msgid "Не вдалося прочитати підписані заяви."
-msgstr "Could not read the signed statements."
-
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не вдалося розпочати підписання."
 msgstr "Could not start signing."

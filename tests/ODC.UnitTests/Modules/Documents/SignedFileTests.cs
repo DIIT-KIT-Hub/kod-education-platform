@@ -1,5 +1,7 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Home.Queries.GetDashboard;
@@ -142,8 +144,10 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
     public void The_index_of_the_quotas_carries_the_sizes_it_sums()
     {
         // Review R4-Q07: the sums of a person's quota are read from the index alone (an index-only scan), not from
-        // every row of their files.
-        var index = World.Db.Model.FindEntityType(typeof(SignedFile))!.GetIndexes()
+        // every row of their files. (The runtime model drops what only the migrations read, the included columns
+        // among them: the design-time model is the one the migrations are made from.)
+        var model = World.Db.GetService<IDesignTimeModel>().Model;
+        var index = model.FindEntityType(typeof(SignedFile))!.GetIndexes()
             .Single(static i => i.Properties.Select(static p => p.Name).SequenceEqual([nameof(SignedFile.OwnerId), nameof(SignedFile.CreatedAt)]));
         Assert.Equal([nameof(SignedFile.TotalSize)], index.GetIncludeProperties());
     }
