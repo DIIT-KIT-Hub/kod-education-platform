@@ -777,7 +777,8 @@ public sealed class PdfIncrementTests
 
         // Named by the signed version: by an object in use, or by the last definition of a number its history freed
         // (review R6-Y01: a viewer that skips the free row still follows that reference).
-        var (dangling, _) = PdfFixture.Sign(PdfFixture.Append(BasisWith(resources: "/Font << /F1 5 0 R /F2 15 0 R >>"), Trailer, Signer));
+        // (Signed without rewriting the page, so the page in use keeps its reference to 15.)
+        var (dangling, _) = PdfFixture.Sign(PdfFixture.Append(BasisWith(resources: "/Font << /F1 5 0 R /F2 15 0 R >>"), Trailer, Signature));
         Assert.Equal(PdfCheck.Changed, PdfIncrement.CheckValidationData(
             Encoding.Latin1.GetBytes(PdfFixture.Append(Encoding.Latin1.GetString(dangling), Trailer, [.. LongTerm, copy])),
             dangling.Length));
