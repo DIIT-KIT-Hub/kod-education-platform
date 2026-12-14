@@ -1059,10 +1059,13 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `PdfIncrement`, review R3-T01: both parts are read as a viewer reads them, through the cross-reference (`PdfFile`,
   `PdfUpdate`: tables and streams, object streams, `/Prev`; every object of the update listed exactly where it stands,
   each number once per revision, nothing outside the table, no entry to an older definition, nothing freed, no number
-  in use defined again under another generation; names `#xx` decoded, a key twice in one dictionary refused; a number
-  a section of the signed version freed keeps its last definition in use — PDFium ignores a table's free rows and
-  keeps the object —, so the update defining it again changes that object and is compared with it, never added as
-  new (`PdfFile.EverUsed` / `LastDefinition`, review R3-X01); a hybrid file's number free in its table and in use in
+  in use defined again under another generation — a number the signed version freed included: the generation of its
+  last definition, review R6-Y02 —; names `#xx` decoded, a key twice in one dictionary refused; a number a section of
+  the signed version freed keeps its last definition in use — PDFium frees nothing for a classic table's free row of
+  generation 0 and keeps the object, and though a row of a higher generation or a cross-reference stream's free entry
+  frees it there, the cabinet keeps it in all three cases —, so the update defining it again changes that object and
+  is compared with it, never added as new, and its references count wherever the references of the file do
+  (`PdfFile.EverUsed` / `LastDefinition` / `LastEntry`, reviews R3-X01, R6-Y01); a hybrid file's number free in its table and in use in
   its `/XRefStm` is in use, while in use in the table and free in the stream, or in use in both at two places, is
   refused as read two ways), the trailer keeps `/Root` and `/Encrypt` and a direct integer `/Size` never below the
   signed version's and above every number in use (the signed version's own too; review R3-X04: PDFium drops an
@@ -1253,9 +1256,15 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   recursion, depth, values, bytes of strings, objects, sections, inflated bytes, a 10 s deadline; no object inside
   another, each built once per reading: R3-V01). A number a newer section frees while an older one defines it (an
   incremental save of Acrobat frees deleted objects) is free and stays readable, but its newest definition in use is
-  kept (`PdfFile.everUsed`, `lastDefinition`): PDFium ignores the free rows of a table, so for it that definition
-  stands, and a definition of the number after the newest signature is a change of that object, compared with it,
-  never a new object (whatever the generation of the free row; review R3-X01); in a hybrid file the `/XRefStm`
+  kept (`PdfFile.everUsed`, `lastDefinition`, `lastInUse`): PDFium frees nothing for a classic table's free row of
+  generation 0, so for it that definition stands (a row of a higher generation and a cross-reference stream's free
+  entry do free it there; the reading keeps it in all three cases), and a definition of the number after the newest
+  signature is a change of that object, compared with it, never a new object (whatever the generation of the free
+  row; review R3-X01), written only under the generation of that last definition (review R6-Y02); the references of
+  the file and the objects laid beside one another take that last definition too, opening its object stream when it
+  stands in one (`scanReferences`, `checkAlone`; reviews R6-Y01, R6-Y04), and every trailer after the signed version
+  keeps a direct integer `/Size` never below the signed version's and above every number in use (R6-Y03, as
+  `PdfIncrement.TrailersKeep`); in a hybrid file the `/XRefStm`
   decides over its table (a number the table frees and the stream places is in use: what Word writes), and only a
   table that places a number elsewhere than its stream, or one the stream frees, is unreadable (`PdfFile.merge`); a
   linearization's header counts in any real form (`1.`), its `/L` by its value when whole (`12345`, `12345.0`,
@@ -1272,7 +1281,12 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `pdfMetadata.ts`, the twin of `PdfMetadata`, in time proportional to the XML and within the deadline: R6-X01), as
   `PdfIncrement.CheckLongTerm` rules, every new object of validation data reached from a `/DSS` the update writes (or
   the update's own cross-reference and object streams, a new document information, an unreferenced copy of the
-  information with only its producer, creator and dates, as IIT writes: `servesTheStore`, review R3-X01);
+  information with only its producer, creator and dates, as IIT writes, only while nothing — the update, a trailer, the
+  signed version, a freed number's last definition — refers to it: `servesTheStore`, reviews R3-X01, R7-Y05);
+  `tests/fixtures/pdf-parity` holds files both readers decide alike (its `manifest.json` names the client's verdict
+  and the server's error; written by `src/test/pdfParity.ts` with `ODC_UPDATE_PDF_PARITY=1`, read by
+  `pdfParity.test.ts` and `PdfParityTests`), and `pdfRealSamples.test.ts` reads every real PAdES sample of the IIT
+  library (`Fixtures/signed`) as readable and signed to its end (review R6-N02);
   every signature
   dictionary the reading finds must be one the library counts — `agreesWithLibrary`: its count of signatures, or of
   signatures and time-stamps —, so a dictionary nobody signed fails the check. A structure the reader cannot read

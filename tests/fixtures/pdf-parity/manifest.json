@@ -1,0 +1,252 @@
+{
+    "about": "Signed PDFs both readers must decide alike (review R6-Y01); written by src/ODC.Client/src/test/pdfParity.ts.",
+    "cases": [
+        {
+            "file": "r6-y01-control.pdf",
+            "review": "R6-Y01",
+            "description": "16 in use names 40; validation data whose store names 40, a form painting Pay 900",
+            "basisLength": 765,
+            "range": [
+                901,
+                923,
+                620
+            ],
+            "client": "changed",
+            "server": "signature_coverage"
+        },
+        {
+            "file": "r6-y01-free-generation-0.pdf",
+            "review": "R6-Y01",
+            "description": "16, which names 40, freed by a table row of generation 0; validation data whose store names 40, a form painting Pay 900",
+            "basisLength": 872,
+            "range": [
+                1008,
+                1030,
+                620
+            ],
+            "client": "changed",
+            "server": "signature_coverage"
+        },
+        {
+            "file": "r6-y01-free-generation-1.pdf",
+            "review": "R6-Y01",
+            "description": "16, which names 40, freed by a table row of generation 1; validation data whose store names 40, a form painting Pay 900",
+            "basisLength": 872,
+            "range": [
+                1008,
+                1030,
+                620
+            ],
+            "client": "changed",
+            "server": "signature_coverage"
+        },
+        {
+            "file": "r6-y01-free-history.pdf",
+            "review": "R6-Y01",
+            "description": "16 freed by a table row of generation 0; validation data alone",
+            "basisLength": 872,
+            "range": [
+                1008,
+                1030,
+                620
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-y01-time-stamp.pdf",
+            "review": "R6-Y01",
+            "description": "16, which names 40, freed; a document time-stamp whose update adds 40, a form painting Pay 900",
+            "basisLength": 872,
+            "range": [
+                1008,
+                1030,
+                620
+            ],
+            "client": "changed",
+            "server": "signature_pdf_changed"
+        },
+        {
+            "file": "r6-y01-time-stamp-control.pdf",
+            "review": "R6-Y01",
+            "description": "16 freed; validation data and a document time-stamp",
+            "basisLength": 872,
+            "range": [
+                1008,
+                1030,
+                620
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-y02-catalog-generation-1.pdf",
+            "review": "R6-Y02",
+            "description": "validation data writing the catalog again as 1 1 obj while the trailer names 1 0 R",
+            "basisLength": 521,
+            "range": [
+                656,
+                678,
+                576
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-y02-catalog-generation-0.pdf",
+            "review": "R6-Y02",
+            "description": "validation data writing the catalog again as 1 0 obj, its table entry of generation 0 (the control)",
+            "basisLength": 521,
+            "range": [
+                656,
+                678,
+                576
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-y02-freed-generation-1.pdf",
+            "review": "R6-Y02",
+            "description": "16 freed; validation data defining it again as 16 1 obj, the page naming 16 0 R",
+            "basisLength": 872,
+            "range": [
+                1008,
+                1030,
+                620
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-y02-freed-generation-0.pdf",
+            "review": "R6-Y02",
+            "description": "16 freed; validation data defining it again as 16 0 obj (a change of the object, the control)",
+            "basisLength": 872,
+            "range": [
+                1008,
+                1030,
+                620
+            ],
+            "client": "changed",
+            "server": "signature_coverage"
+        },
+        {
+            "file": "r6-y03-size-at-the-highest.pdf",
+            "review": "R6-Y03",
+            "description": "validation data whose trailer's /Size is their highest number, which a reader would leave out",
+            "basisLength": 521,
+            "range": [
+                656,
+                678,
+                576
+            ],
+            "client": "changed",
+            "server": "signature_coverage"
+        },
+        {
+            "file": "r6-y03-size-missing.pdf",
+            "review": "R6-Y03",
+            "description": "validation data whose trailer names no /Size",
+            "basisLength": 521,
+            "range": [
+                656,
+                678,
+                576
+            ],
+            "client": "changed",
+            "server": "signature_coverage"
+        },
+        {
+            "file": "r6-y03-size-real.pdf",
+            "review": "R6-Y03",
+            "description": "validation data whose trailer's /Size is a real number",
+            "basisLength": 521,
+            "range": [
+                656,
+                678,
+                576
+            ],
+            "client": "changed",
+            "server": "signature_coverage"
+        },
+        {
+            "file": "r6-y03-size-above.pdf",
+            "review": "R6-Y03",
+            "description": "validation data whose trailer's /Size is above their highest number (the control)",
+            "basisLength": 521,
+            "range": [
+                656,
+                678,
+                576
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r7-y05-copy.pdf",
+            "review": "R7-Y05",
+            "description": "validation data with a copy of the document information nothing refers to, as IIT writes it",
+            "basisLength": 521,
+            "range": [
+                656,
+                678,
+                576
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r7-y05-copy-named-by-a-trailer.pdf",
+            "review": "R7-Y05",
+            "description": "the copy named by the update's trailer under a key of its own",
+            "basisLength": 521,
+            "range": [
+                656,
+                678,
+                576
+            ],
+            "client": "changed",
+            "server": "signature_coverage"
+        },
+        {
+            "file": "r7-y05-copy-named-by-the-update.pdf",
+            "review": "R7-Y05",
+            "description": "the copy named by another new object of the update",
+            "basisLength": 521,
+            "range": [
+                656,
+                678,
+                576
+            ],
+            "client": "changed",
+            "server": "signature_coverage"
+        },
+        {
+            "file": "r7-y05-copy-named-by-the-signed-version.pdf",
+            "review": "R7-Y05",
+            "description": "the copy at a number the signed version's catalog names",
+            "basisLength": 535,
+            "range": [
+                670,
+                692,
+                590
+            ],
+            "client": "changed",
+            "server": "signature_coverage"
+        },
+        {
+            "file": "r7-y05-copy-named-by-a-freed-definition.pdf",
+            "review": "R7-Y05",
+            "description": "the copy at a number the last definition of a freed number names (16 names 40)",
+            "basisLength": 872,
+            "range": [
+                1008,
+                1030,
+                620
+            ],
+            "client": "changed",
+            "server": "signature_coverage"
+        }
+    ]
+}

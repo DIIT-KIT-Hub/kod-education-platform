@@ -14,6 +14,7 @@ import {
     type SignatureOptions,
     type StreamEntry,
 } from "@/test/pdf";
+import { form40, formDocument, informationCopy, regenerated, storeObjects } from "@/test/pdfParity";
 import { agreesWithLibrary, pdfSignedToTheEnd, readPdfSignatures } from "./pdfSignatures";
 import {
     PdfBudget,
@@ -919,7 +920,8 @@ describe("a number a newer section frees (R3-X01)", () => {
 
     it("reads a history that frees an object, and takes its definition after a signature for a change of it", async () => {
         for (const generation of [0, 1]) {
-            // PDFium ignores the free row: for it the page still shows 16, and the validation data's 16 paints "Pay 900".
+            // PDFium frees nothing for a row of generation 0 (one of generation 1 frees it there): for it the page still
+            // shows 16, and the validation data's 16 paints "Pay 900"; the reading keeps 16 either way.
             const attack = freeing(new Map([[16, generation]]))
                 .sign()
                 .validationData(redefined);
@@ -1139,5 +1141,191 @@ describe("arrays of many items (R6-X03)", () => {
         const list: number[] = [1];
         pushEach(list, new Array<number>(500_000).fill(2));
         expect(list).toHaveLength(500_001);
+    });
+});
+
+describe("the last definitions of freed numbers (R6-Y01, R6-Y04)", () => {
+    it("counts the references of a freed number's last definition", async () => {
+        for (const generation of [0, 1]) {
+            // The signed version frees 16, whose last definition names 40; validation data store 40, a form that paints
+            // "Pay 900": a viewer that keeps 16 draws it.
+            const attack = formDocument(generation).sign();
+            attack.update(storeObjects(attack, " 40 0 R") + form40());
+            expect(await verdict(attack), `the store, a free row of generation ${generation}`).toBe("changed");
+            expect(await pdfSignedToTheEnd(attack.bytes, 1)).toBe(false);
+
+            // The update of a document time-stamp adding it.
+            const stamped = formDocument(generation).sign().validationData().stamp({ extra: form40() });
+            expect(await verdict(stamped), `a time-stamp's update, generation ${generation}`).toBe("changed");
+            expect(await verdict(formDocument(generation).sign().validationData().stamp()), "the time-stamp alone").toBe("signed");
+
+            // What the file knows of it.
+            const file = await PdfFile.read(attack.bytes, attack.signedFrom, new PdfBudget());
+            expect(file.isReferenced(40), "40, named by the freed 16").toBe(true);
+            expect(file.referenceCount(10), "10, named by the freed 16").toBe(1);
+            expect(file.highestInUse(), "16, freed but kept").toBe(16);
+        }
+
+        // Without the free row 16 is in use: the same store is refused (the control).
+        const control = formDocument(null).sign();
+        control.update(storeObjects(control, " 40 0 R") + form40());
+        expect(await verdict(control), "the control").toBe("changed");
+        expect(await verdict(formDocument(0).sign().validationData()), "a history that frees 16, its validation data").toBe("signed");
+    });
+
+    it("reads the last definitions held in object streams, and fails only when one cannot be read", async () => {
+        /**
+         * A document whose object stream 6 holds object 7, which names 40, then an update that frees 7.
+         * @param freeContainer Whether the update frees the object stream too.
+         * @returns The builder.
+         */
+        const inStream = (freeContainer: boolean) => {
+            const pdf = new PdfBuilder("");
+            const header = "7 0 ";
+            const data = flate(`${header}<< /X 40 0 R >>\n`);
+            const objects =
+                "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n" +
+                "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>\nendobj\n" +
+                "4 0 obj\n<< /Length 16 >>\nstream\nBT (order) Tj ET\nendstream\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n" +
+                `6 0 obj\n<< /Type /ObjStm /N 1 /First ${header.length} /Filter /FlateDecode /Length ${data.length} >>\nstream\n${data}\nendstream\nendobj\n`;
+            const entries = new Map<number, StreamEntry>(
+                [...offsetsOf(objects, pdf.text.length)].map(([n, offset]) => [n, [1, offset, 0] as const]),
+            );
+            entries.set(7, [2, 6, 0]);
+            pdf.size = 9;
+            const free = new Map([[7, 0]]);
+            if (freeContainer) {
+                free.set(6, 0);
+            }
+
+            return pdf.reviseWithStream(objects, entries).update("", { entries: new Map(), free }).sign();
+        };
+
+        const stored = inStream(false);
+        expect(await verdict(stored.update(storeObjects(stored, " 40 0 R") + form40())), "40, named by the freed 7").toBe("changed");
+        expect(await verdict(inStream(false).validationData()), "validation data alone").toBe("signed");
+
+        // Its object stream freed as well: nothing reads 7's definition then, so whatever needs the references of the
+        // file is unreadable (as on the server), while the signed version alone stays signed.
+        expect(await verdict(inStream(true)), "the document").toBe("signed");
+        expect(await verdict(inStream(true).validationData()), "validation data").toBe("unreadable");
+        const file = await PdfFile.read(inStream(true).bytes, inStream(true).text.length, new PdfBudget());
+        await file.openLastDefinitions();
+        expect(() => file.isReferenced(40)).toThrow(PdfStructureError);
+    });
+
+    it("lays the last definitions of freed numbers beside the other objects (R6-Y04)", async () => {
+        /**
+         * A document whose object 6 holds in a literal string the text of object 7, which the cross-reference lists
+         * there, then an update that frees 7.
+         * @param free Whether the update frees 7.
+         * @param inside Whether 7 stands inside 6 (else after it).
+         * @returns The builder, signed.
+         */
+        const nested = (free: boolean, inside = true) => {
+            const pdf = new PdfBuilder("");
+            pdf.size = 8;
+            pdf.revise(
+                "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n" +
+                    "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>\nendobj\n" +
+                    "4 0 obj\n<< /Length 16 >>\nstream\nBT (order) Tj ET\nendstream\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n" +
+                    (inside
+                        ? "6 0 obj\n<< /Note (\n7 0 obj\n<< /Hidden true >>\nendobj\n) >>\nendobj\n"
+                        : "6 0 obj\n<< /Note (none) >>\nendobj\n7 0 obj\n<< /Hidden true >>\nendobj\n"),
+            );
+            return (free ? pdf.update("", { entries: new Map(), free: new Map([[7, 0]]) }) : pdf).sign();
+        };
+
+        // 7 freed: its definition still lies inside 6, which the reading reads for its signatures and references (the
+        // server reads it so too); no writer lays objects over one another.
+        expect(await verdict(nested(true)), "the signed version alone").toBe("unreadable");
+        expect(await verdict(nested(true).validationData()), "freed, validation data").toBe("unreadable");
+        expect(await verdict(nested(false).validationData()), "in use, validation data").toBe("unreadable");
+        expect(await verdict(nested(true, false).validationData()), "freed, one after the other").toBe("signed");
+    });
+});
+
+describe("the generation of an object defined again (R6-Y02)", () => {
+    it("refuses the catalog written again under another generation than the trailer names", async () => {
+        const catalog = (generation: number) => {
+            const pdf = new PdfBuilder().sign();
+            const objects = storeObjects(pdf).replace("\n1 0 obj\n", `\n1 ${generation} obj\n`);
+            const start = pdf.text.length;
+            const entries = offsetsOf(objects, start);
+            entries.set(1, start + objects.indexOf(`1 ${generation} obj`));
+            return pdf.update(objects, { entries, generations: new Map([[1, generation]]) });
+        };
+        expect(await verdict(catalog(1)), "generation 1").toBe("unreadable");
+        expect(await verdict(catalog(0)), "generation 0").toBe("signed");
+    });
+
+    it("refuses a freed number, or an object of an object stream, written again under another generation", async () => {
+        const dictionary = "<< /X1 10 0 R /X2 40 0 R >>";
+        expect(await verdict(regenerated(formDocument(0).sign(), 16, dictionary, 1)), "16 freed, generation 1").toBe("unreadable");
+        expect(await verdict(regenerated(formDocument(1).sign(), 16, dictionary, 1)), "16 freed by a row of generation 1").toBe(
+            "unreadable",
+        );
+        expect(await verdict(regenerated(formDocument(0).sign(), 16, dictionary, 0)), "16 freed, generation 0").toBe("changed");
+        expect(
+            await verdict(regenerated(compressedDocument().sign(), 2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", 1)),
+            "compressed",
+        ).toBe("unreadable");
+        expect(await verdict(regenerated(compressedDocument().sign(), 2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", 0))).toBe("changed");
+    });
+});
+
+describe("the trailer's /Size (R6-Y03)", () => {
+    /**
+     * A signed document whose signature's trailer names another /Size, then an update with only the catalog again.
+     * @param signed The /Size of the signature's trailer, as wide as "9 " (the bytes it covers keep their places).
+     * @param size The /Size of the update's trailer.
+     * @returns The verdict.
+     */
+    const sized = (signed: string, size: string) => {
+        const pdf = new PdfBuilder().sign();
+        expect(pdf.text).toContain("/Size 9 /Root");
+        pdf.text = pdf.text.replace("/Size 9 /Root", `/Size ${signed}/Root`);
+        return verdict(pdf.update(pdf.catalog(), { size }));
+    };
+
+    it("keeps every revision's /Size a direct integer above every object and never below the signed version's", async () => {
+        expect(await sized("9 ", "/Size 9"), "the same").toBe("signed");
+        expect(await sized("9 ", "/Size 40"), "larger").toBe("signed");
+        expect(await sized("9 ", "/Size 8"), "at the highest object").toBe("changed");
+        expect(await sized("9 ", ""), "none").toBe("changed");
+        expect(await sized("9 ", "/Size 9.0"), "a real").toBe("changed");
+        expect(await sized("9 ", "/Size 9 0 R"), "a reference").toBe("changed");
+        expect(await sized("99", "/Size 9"), "below the signed version's").toBe("changed");
+        expect(await sized("99", "/Size 99"), "the signed version's").toBe("signed");
+        expect(await sized("8 ", "/Size 9"), "the signed version's at its highest object").toBe("changed");
+        expect(await sized("9.", "/Size 9"), "the signed version's a real").toBe("changed");
+    });
+});
+
+describe("a copy of the document information (R7-Y05)", () => {
+    /**
+     * Validation data with the copy at 40.
+     * @param pdf The signed builder.
+     * @param more More objects.
+     * @param options What to vary of the revision.
+     * @returns The verdict.
+     */
+    const copied = (pdf: PdfBuilder, more = "", options: RevisionOptions = {}) =>
+        verdict(pdf.update(`${storeObjects(pdf)}40 0 obj\n${informationCopy}\nendobj\n${more}`, options));
+
+    it("is taken only while nothing refers to it", async () => {
+        expect(await copied(new PdfBuilder().sign()), "nothing refers to it").toBe("signed");
+        expect(await copied(new PdfBuilder().sign(), "", { trailer: " /Copy 40 0 R" }), "a trailer's own key").toBe("changed");
+        expect(await copied(new PdfBuilder().sign(), "41 0 obj\n<< /Copy 40 0 R >>\nendobj\n"), "another new object").toBe("changed");
+        expect(await copied(new PdfBuilder(undefined, " /Names 40 0 R").sign()), "the signed version").toBe("changed");
+        expect(await copied(formDocument(0).sign()), "a freed number's last definition").toBe("changed");
+        expect(await copied(formDocument(1).sign()), "a freed number's last definition, generation 1").toBe("changed");
+
+        // Named by the store, it is a part of the store.
+        const store = new PdfBuilder().sign();
+        expect(
+            await verdict(store.update(`${storeObjects(store, "", " /Extra 40 0 R")}40 0 obj\n${informationCopy}\nendobj\n`)),
+            "a part of the store",
+        ).toBe("signed");
     });
 });

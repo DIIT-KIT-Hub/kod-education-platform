@@ -1,0 +1,118 @@
+%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject 16 0 R >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 13 >>
+stream
+/X1 Do /X2 Do
+endstream
+endobj
+5 0 obj
+<< /Producer (Word) >>
+endobj
+10 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 595 842] /Length 18 >>
+stream
+BT (Pay 100) Tj ET
+endstream
+endobj
+16 0 obj
+<< /X1 10 0 R /X2 40 0 R >>
+endobj
+xref
+0 1
+0000000000 65535 f 
+1 1
+0000000009 00000 n 
+2 1
+0000000058 00000 n 
+3 1
+0000000115 00000 n 
+4 1
+0000000235 00000 n 
+5 1
+0000000298 00000 n 
+10 1
+0000000336 00000 n 
+16 1
+0000000455 00000 n 
+trailer
+<< /Size 18 /Root 1 0 R /Info 5 0 R >>
+startxref
+499
+%%EOF
+xref
+16 1
+0000000000 00000 f 
+trailer
+<< /Size 18 /Root 1 0 R /Info 5 0 R /Prev 499 >>
+startxref
+765
+%%EOF
+18 0 obj
+<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached /ByteRange [0 0000001008 0000001030 0000000620] /Contents <3082ABCDEF0123456789> /M (D:20261208120000+02'00') >>
+endobj
+19 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Sig /T (Signature18) /V 18 0 R /Rect [0 0 0 0] /F 132 /P 3 0 R >>
+endobj
+20 0 obj
+<< /Fields [19 0 R] /SigFlags 3 >>
+endobj
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /AcroForm 20 0 R >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject 16 0 R >> /Contents 4 0 R /Annots [19 0 R] >>
+endobj
+xref
+1 1
+0000001241 00000 n 
+3 1
+0000001307 00000 n 
+18 1
+0000000872 00000 n 
+19 1
+0000001070 00000 n 
+20 1
+0000001190 00000 n 
+trailer
+<< /Size 21 /Root 1 0 R /Info 5 0 R /Prev 765 >>
+startxref
+1444
+%%EOF
+21 0 obj
+<< /Type /DSS /Certs [22 0 R] >>
+endobj
+22 0 obj
+<< /Length 4 >>
+stream
+CERT
+endstream
+endobj
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /AcroForm 20 0 R /DSS 21 0 R >>
+endobj
+40 0 obj
+<< /Producer (IIT) /Creator (IIT) /CreationDate (D:20261213120000+02'00') /ModDate (D:20261213120000+02'00') >>
+endobj
+xref
+1 1
+0000001753 00000 n 
+21 1
+0000001650 00000 n 
+22 1
+0000001699 00000 n 
+40 1
+0000001831 00000 n 
+trailer
+<< /Size 41 /Root 1 0 R /Info 5 0 R /Prev 1444 >>
+startxref
+1959
+%%EOF

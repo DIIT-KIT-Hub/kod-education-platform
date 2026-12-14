@@ -1930,8 +1930,9 @@ export function pushEach<T>(list: T[], items: Iterable<T>): void {
  * (review R3-W01: a length that named its own stream, or a cycle of them, recursed until the stack overflowed). The
  * file's header `%PDF-` must stand at its first byte (review R3-W03: a viewer that finds it further on counts every
  * offset from there). A number a newer section frees while an older one defines it is free, and its newest definition
- * in use is kept for the rules of an update (review R3-X01, {@link PdfFile.merge}); a hybrid file whose table and
- * cross-reference stream place a number differently is refused.
+ * in use is kept for the rules of an update (review R3-X01, {@link PdfFile.merge}): it is read for the references of
+ * the file and laid beside the other objects as if it were in use (review R6-Y01, R6-Y04: the server's
+ * `PdfFile.LastEntry`); a hybrid file whose table and cross-reference stream place a number differently is refused.
  */
 export class PdfFile {
     /** The offset the last `startxref` names. */
@@ -1941,8 +1942,12 @@ export class PdfFile {
     private readonly entries = new Map<number, PdfXrefEntry>();
 
     /**
-     * The newest entry in use of every number a newer section frees: the definition PDFium keeps, since it ignores the
-     * free entries of a table (review R3-X01).
+     * The newest entry in use of every number a newer section frees (review R3-X01). Viewers do not agree on such a
+     * number: a free row of generation 0 in a classic table frees nothing for PDFium, which keeps the older definition,
+     * while one of a higher generation and a free entry of a cross-reference stream do free it there, and pdf.js takes
+     * every one of them as free. The reading keeps the object alive in all three cases (its last definition is read
+     * for references, compared by the rules of an update and laid beside the other objects), so it sees at least what
+     * any viewer sees.
      */
     private readonly lastInUse = new Map<number, PdfXrefEntry>();
 
@@ -1951,6 +1956,12 @@ export class PdfFile {
 
     /** The decoded object streams. */
     private readonly streams = new Map<number, PdfObjectStream>();
+
+    /**
+     * Why an object stream that holds only last definitions of freed numbers could not be opened: told only when one
+     * of them is read, as the server opens such a stream only then (review R6-Y01).
+     */
+    private readonly streamFailures = new Map<number, PdfStructureError>();
 
     /** The trailers of the sections, newest first. */
     private readonly trailers: PdfValue[] = [];
@@ -2037,11 +2048,13 @@ export class PdfFile {
     /**
      * Merges a section read: its trailer and the entries of numbers no newer section listed.
      *
-     * A number a newer section frees while an older one lists it in use is free for this reader, but PDFium ignores the
-     * free entries of a table when it merges the sections (it never reads their generation), so for it the older
-     * definition stands (review R3-X01). Writers free deleted objects so (an incremental save of Acrobat), and such a
-     * history stays readable: its newest definition in use is kept ({@link PdfFile.lastDefinition}), and a definition
-     * of the number after a signature is a change of that object, never a new one. In a hybrid file the /XRefStm decides
+     * A number a newer section frees while an older one lists it in use is free for this reader, but not for every
+     * viewer: PDFium skips a classic table's free row of generation 0 (the older definition stands for it), while a row
+     * of a higher generation and a cross-reference stream's free entry free it there too, and pdf.js frees it in every
+     * case (review R3-X01). Writers free deleted objects so (an incremental save of Acrobat), and such a history stays
+     * readable: its newest definition in use is kept in all three cases ({@link PdfFile.lastDefinition}), so the reading
+     * sees at least what any viewer sees, and a definition of the number after a signature is a change of that object,
+     * never a new one. In a hybrid file the /XRefStm decides
      * over its table, as the specification and PDFium have it: a number the table frees and the stream places is in use
      * there (what Word writes). Only a table and a stream that place a number differently, or a table that places a
      * number the stream frees, cannot be read alike by every viewer and are refused; both may free it.
@@ -2108,8 +2121,24 @@ export class PdfFile {
     }
 
     /**
+     * The highest number in use or freed with a last definition in use (the server's `PdfFile.HighestInUse`): a
+     * trailer's /Size must stay above it (review R6-Y03).
+     * @returns The number, or -1 when there is none.
+     */
+    highestInUse(): number {
+        let highest = -1;
+        for (const [number, entry] of this.entries) {
+            if (number > highest && (entry.type !== 0 || this.lastInUse.has(number))) {
+                highest = number;
+            }
+        }
+
+        return highest;
+    }
+
+    /**
      * Tells whether an object number is in use or was in use before a newer section freed it (review R3-X01): a viewer
-     * that ignores free entries still reads it, so a definition after a signature changes it.
+     * that skips that free row still reads it, so a definition after a signature changes it.
      * @param number The object number.
      * @returns Whether it is or was.
      */
@@ -2119,8 +2148,8 @@ export class PdfFile {
 
     /**
      * Reads the newest definition of an object in use: the current one, or for a number a newer section freed the one
-     * before the free entry, which PDFium still reads (review R3-X01). Its object stream must have been opened
-     * ({@link PdfFile.openLastDefinitions}).
+     * before the free entry, which PDFium still reads behind a classic table's free row of generation 0 (review
+     * R3-X01). Its object stream must have been opened ({@link PdfFile.openLastDefinitions}).
      * @param number The object number.
      * @returns The object, or undefined when the number was never in use.
      */
@@ -2134,18 +2163,50 @@ export class PdfFile {
     }
 
     /**
-     * Opens the object streams that hold the newest definitions in use of freed numbers an update defines again, so
-     * that {@link PdfFile.lastDefinition} can read them (decoding is asynchronous, the rules are not).
-     * @param numbers The numbers the update defines.
+     * Opens the object streams that hold the newest definitions in use of freed numbers, so that
+     * {@link PdfFile.lastDefinition} and the references of the file can read them (decoding is asynchronous, the rules
+     * are not; review R6-Y01). One that cannot be opened (freed itself, broken, beyond a limit) fails only the reading
+     * of a definition it holds, as on the server, which opens it only then.
      */
-    async openLastDefinitions(numbers: Iterable<number>): Promise<void> {
-        for (const number of numbers) {
-            const entry = this.inUse(number) ? undefined : this.lastInUse.get(number);
-            if (entry?.type === 2 && !this.streams.has(entry.value)) {
-                this.budget.step();
-                this.streams.set(entry.value, await this.openObjectStream(entry.value));
+    async openLastDefinitions(): Promise<void> {
+        for (const entry of this.lastInUse.values()) {
+            const container = entry.value;
+            if (entry.type !== 2 || this.streams.has(container) || this.streamFailures.has(container)) {
+                continue;
+            }
+
+            this.budget.step();
+            try {
+                this.streams.set(container, await this.openObjectStream(container));
+            } catch (error) {
+                if (!(error instanceof PdfStructureError)) {
+                    throw error;
+                }
+
+                this.streamFailures.set(container, error);
             }
         }
+    }
+
+    /**
+     * The entry of the last definition in use of a number (the server's `PdfFile.LastEntryInUse`, review R6-Y02).
+     * @param number The object number.
+     * @returns The current entry in use, or for a number a newer section freed the entry in use before, or undefined
+     * when the number was never in use.
+     */
+    lastEntryInUse(number: number): PdfXrefEntry | undefined {
+        return this.entry(number) ?? this.lastInUse.get(number);
+    }
+
+    /**
+     * The entry of a number's last definition: its current entry, or for a number a newer section freed the entry in
+     * use before the free one (the server's `PdfFile.LastEntry`, review R6-Y01).
+     * @param number The object number.
+     * @param entry Its current entry.
+     * @returns The entry.
+     */
+    private lastEntry(number: number, entry: PdfXrefEntry): PdfXrefEntry {
+        return entry.type !== 0 ? entry : (this.lastInUse.get(number) ?? entry);
     }
 
     /**
@@ -2231,8 +2292,10 @@ export class PdfFile {
     }
 
     /**
-     * Reads every object in use, each where its entry says, and counts the numbers they refer to (the trailers'
-     * apart). Nothing is built.
+     * Reads every object in use and the last definition of every freed number, each where its entry says, and counts
+     * the numbers they refer to (the trailers' apart). Nothing is built. A freed number's last definition counts as the
+     * server counts it (review R6-Y01): a viewer that keeps that object follows its references, so a number it names is
+     * no new object an update may add unseen.
      * @returns The counts and the trailers' numbers.
      */
     private scanReferences(): readonly [Map<number, number>, Set<number>] {
@@ -2254,7 +2317,8 @@ export class PdfFile {
 
             counts.set(number, (known ?? 0) + 1);
         };
-        for (const [number, entry] of this.entries) {
+        for (const [number, current] of this.entries) {
+            const entry = this.lastEntry(number, current);
             this.budget.step();
             const found =
                 entry.type === 1
@@ -2342,13 +2406,20 @@ export class PdfFile {
     /**
      * Refuses an object that holds where another entry points (review R3-V01): an entry that points inside an object —
      * into one of its literal strings, say — makes that string part of two objects, and a chain of such objects made
-     * the reading build the same bytes once per object. No writer lays objects over one another.
+     * the reading build the same bytes once per object. No writer lays objects over one another. The last definitions
+     * of freed numbers count among the objects (review R6-Y04, the server's `CheckAlone` over `LastEntry`): they are
+     * read too.
      * @param offset The offset the object's entry names.
      * @param end The byte after the object as read.
      */
     private checkAlone(offset: number, end: number): void {
         if (this.offsets === null) {
-            this.offsets = Int32Array.from([...this.entries.values()].filter((e) => e.type === 1).map((e) => e.value)).sort();
+            this.offsets = Int32Array.from(
+                [...this.entries]
+                    .map(([number, entry]) => this.lastEntry(number, entry))
+                    .filter((e) => e.type === 1)
+                    .map((e) => e.value),
+            ).sort();
             this.budget.offsetsKept(this.offsets.length);
         }
 
@@ -2377,7 +2448,7 @@ export class PdfFile {
     private objectStream(container: number): PdfObjectStream {
         const stream = this.streams.get(container);
         if (stream === undefined) {
-            throw malformed("An object stream is not in the file.");
+            throw this.streamFailures.get(container) ?? malformed("An object stream is not in the file.");
         }
 
         return stream;
@@ -2636,6 +2707,16 @@ function names(entry: PdfXrefEntry, defined: PdfObject): boolean {
 }
 
 /**
+ * The generation of an entry in use (the server's `PdfXrefEntry.Generation`): an object in an object stream has
+ * generation 0, its entry's third field is its index.
+ * @param entry The entry.
+ * @returns The generation.
+ */
+function generationOf(entry: PdfXrefEntry): number {
+    return entry.type === 2 ? 0 : entry.extra;
+}
+
+/**
  * A stream length of an update: written in its dictionary.
  * @param value The /Length value.
  * @returns The length.
@@ -2828,6 +2909,16 @@ export class PdfUpdate {
             const entry = section.entries.get(found.number);
             if (entry !== undefined ? !names(entry, found) : found.number !== section.streamNumber || found.container >= 0) {
                 throw malformed("An object of the update is not where its cross-reference points.");
+            }
+
+            // An object in use is defined again under its generation (review R6-Y02, the server's `PdfUpdate.Close`):
+            // the references to it name that generation, and pdf.js, finding the trailer's /Root under another one,
+            // rebuilds the cross-reference from the text of the file and reads other objects than this check. A number
+            // the signed version freed keeps the generation of its last definition: the update changes the object a
+            // viewer that skips the free row still reads, and the references to it name that generation.
+            const current = state.get(found.number) ?? before.lastEntryInUse(found.number);
+            if (current !== undefined && generationOf(current) !== found.generation) {
+                throw malformed("An object of the update is defined again with another generation.");
             }
         }
 

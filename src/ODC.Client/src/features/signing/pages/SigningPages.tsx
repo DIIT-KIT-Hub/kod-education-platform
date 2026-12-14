@@ -28,7 +28,8 @@ function SigningTabs({ current }: { readonly current: "sign" | "verify" }) {
 }
 
 /**
- * Signs any local files with a qualified electronic signature; the files and the key never leave the device.
+ * Signs any local files with a qualified electronic signature. The key never leaves the device; the files leave it only
+ * when the person ticks «Зберегти копію в кабінеті», after the key was released (review R6-Q05).
  * @returns The page.
  */
 export function SignFilesPage() {

@@ -611,8 +611,9 @@ public sealed class PdfIncrementTests
         // The reviewer's file (review R3-X01): the signed page draws through the dictionary 16, whose form 15 says
         // "Pay 100"; a section after it says 16 is free; validation data define 16 again, now naming the form 17 that
         // paints "Pay 100" over and says "Pay 900". The check took 16 for free and its definition for a new object; PDFium
-        // ignores a table's free rows, so for it 16 was never freed and the new definition replaced the one the page
-        // shows. Without the free entry the definition is compared with the signed one and refused (the control).
+        // frees nothing for a classic table's free row of generation 0, so for it 16 was never freed and the new
+        // definition replaced the one the page shows (a row of generation 1 frees it there; the check keeps it in both
+        // cases). Without the free entry the definition is compared with the signed one and refused (the control).
         var basis = FormBasis();
         var (plain, plainLength) = SignedThen(basis, LongTerm);
         Assert.Equal(PdfCheck.Accepted, PdfIncrement.CheckValidationData(plain, plainLength));
@@ -745,6 +746,71 @@ public sealed class PdfIncrementTests
         Assert.Equal(PdfCheck.Accepted, PdfIncrement.CheckValidationData(compressed, Signed().Length));
         var hidden = Encoding.Latin1.GetBytes(StreamRevision(Signed(), store, [(13, "<< /Cert [12 0 R] >>"), (14, "<< /Fm 4 0 R >>")], container: 30));
         Assert.Equal(PdfCheck.Changed, PdfIncrement.CheckValidationData(hidden, Signed().Length));
+    }
+
+    [Fact]
+    public void A_copy_of_the_information_is_taken_only_while_nothing_refers_to_it()
+    {
+        // Review R7-Y05: the copy the IIT library writes beside its store is accepted only while nothing refers to it — a
+        // viewer that follows a reference to it would read it as whatever the reference makes of it.
+        (int Number, string Body) copy = (15, "<< /Producer (IIT) /Creator (IIT) /CreationDate (D:20261213120000+02'00') /ModDate (D:20261213120000+02'00') >>");
+        Assert.Equal(PdfCheck.Accepted, ValidationData([.. LongTerm, copy]));
+
+        // Named by a trailer of the update under any key but /Info (where it is the new document information).
+        var (signed, _) = PdfFixture.Sign(PdfFixture.Append(Basis, Trailer, Signer));
+        PdfCheck Trailed(string trailer) => PdfIncrement.CheckValidationData(
+            Encoding.Latin1.GetBytes(PdfFixture.Append(Encoding.Latin1.GetString(signed), trailer, [.. LongTerm, copy])),
+            signed.Length);
+        Assert.Equal(PdfCheck.Changed, Trailed(Trailer + " /Copy 15 0 R"));
+        Assert.Equal(PdfCheck.Accepted, Trailed("/Root 1 0 R /Info 15 0 R"));
+
+        // Named by another new object of the update (which the store does not reach either); named by the store, it is a
+        // part of the store.
+        Assert.Equal(PdfCheck.Changed, ValidationData([.. LongTerm, copy, (14, "<< /Copy 15 0 R >>")]));
+        Assert.Equal(PdfCheck.Accepted, ValidationData(
+        [
+            (1, "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R 8 0 R] /SigFlags 3 >> /DSS 11 0 R >>"),
+            (11, "<< /Type /DSS /Certs [12 0 R] /Extra 15 0 R >>"),
+            (12, "<< /Length 4 >> stream\nCERT\nendstream"),
+            copy,
+        ]));
+
+        // Named by the signed version: by an object in use, or by the last definition of a number its history freed
+        // (review R6-Y01: a viewer that skips the free row still follows that reference).
+        var (dangling, _) = PdfFixture.Sign(PdfFixture.Append(BasisWith(resources: "/Font << /F1 5 0 R /F2 15 0 R >>"), Trailer, Signer));
+        Assert.Equal(PdfCheck.Changed, PdfIncrement.CheckValidationData(
+            Encoding.Latin1.GetBytes(PdfFixture.Append(Encoding.Latin1.GetString(dangling), Trailer, [.. LongTerm, copy])),
+            dangling.Length));
+        foreach (var generation in (int[])[0, 1])
+        {
+            var named = PdfFixture.Append(FormBasis("<< /Fm 15 0 R /Copy 18 0 R >>"), Trailer, [], entries: Free(16, generation));
+            var (pdf, signedLength) = SignedThen(named, [.. LongTerm, (18, copy.Body)]);
+            Assert.Equal(PdfCheck.Changed, PdfIncrement.CheckValidationData(pdf, signedLength));
+            (pdf, signedLength) = SignedThen(PdfFixture.Append(FormBasis(), Trailer, [], entries: Free(16, generation)), [.. LongTerm, (18, copy.Body)]);
+            Assert.Equal(PdfCheck.Accepted, PdfIncrement.CheckValidationData(pdf, signedLength));
+        }
+    }
+
+    [Fact]
+    public void A_freed_number_is_defined_again_only_under_the_generation_of_its_last_definition()
+    {
+        // Review R6-Y02: the update defines the number the signed version freed again, a change of the object a viewer
+        // that skips the free row still reads. Under the generation of its last definition it is compared with it (and
+        // refused here as any change of validation data); under another one pdf.js, following the page's reference of
+        // generation 0, would find an object of generation 1, rebuild the cross-reference from the text and read other
+        // objects than the check: unreadable.
+        var freed = PdfFixture.Append(FormBasis(), Trailer, [], entries: Free(16, 0));
+        var (signed, _) = PdfFixture.Sign(PdfFixture.Append(freed, Trailer, FormSigner));
+        var again = PdfFixture.Append(Encoding.Latin1.GetString(signed), Trailer, [.. LongTerm, (16, "<< /Fm 15 0 R >>")]);
+        Assert.Equal(PdfCheck.Changed, PdfIncrement.CheckValidationData(Encoding.Latin1.GetBytes(again), signed.Length));
+        Assert.Equal(PdfCheck.Malformed, PdfIncrement.CheckValidationData(Encoding.Latin1.GetBytes(Regenerated(again, 16)), signed.Length));
+
+        // The catalog the trailer names as 1 0 R written again as 1 1 obj (the reviewer's file): pdf.js would rebuild the
+        // cross-reference; generation 0 is the control.
+        var (pdf, signedLength, _) = Validated(LongTerm);
+        Assert.Equal(PdfCheck.Accepted, PdfIncrement.CheckValidationData(pdf, signedLength));
+        var catalog = Regenerated(Encoding.Latin1.GetString(pdf), 1);
+        Assert.Equal(PdfCheck.Malformed, PdfIncrement.CheckValidationData(Encoding.Latin1.GetBytes(catalog), signedLength));
     }
 
     [Fact]
@@ -1345,13 +1411,14 @@ public sealed class PdfIncrementTests
     /// The signed version of the free-entry attack (review R3-X01): its page draws the form 15 ("Pay 100") through the
     /// dictionary 16.
     /// </summary>
+    /// <param name="dictionary">The dictionary 16.</param>
     /// <returns>The file as text.</returns>
-    private static string FormBasis() => BasisOf(
+    private static string FormBasis(string dictionary = "<< /Fm 15 0 R >>") => BasisOf(
     [
         (3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> /XObject 16 0 R >> /Annots [6 0 R] >>"),
         (4, PdfFixture.Stream(string.Empty, "q /Fm Do Q"u8.ToArray())),
         (15, PdfFixture.Stream("/Type /XObject /Subtype /Form /BBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >>", "BT /F1 12 Tf 10 800 Td (Pay 100) Tj ET"u8.ToArray())),
-        (16, "<< /Fm 15 0 R >>"),
+        (16, dictionary),
     ]);
 
     /// <summary>

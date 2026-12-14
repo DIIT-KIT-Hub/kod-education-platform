@@ -97,6 +97,13 @@ export interface RevisionOptions {
     readonly trailer?: string;
     /** Free entries of its cross-reference table: the generation of each number (review R3-X01). */
     readonly free?: ReadonlyMap<number, number>;
+    /** The generation of entries in use other than 0, by number (review R6-Y02). */
+    readonly generations?: ReadonlyMap<number, number>;
+    /**
+     * The trailer's /Size entry as written (`""` leaves it out), in place of the one {@link PdfBuilder.sizeFor}
+     * computes (review R6-Y03).
+     */
+    readonly size?: string;
 }
 
 /** What a signature or a time-stamp update may vary. */
@@ -124,6 +131,8 @@ export class PdfBuilder {
     text = "%PDF-1.7\n";
     /** The number of objects (the trailer's /Size). */
     size = 6;
+    /** More entries of the page, which a signer writes again with its annotations. */
+    pageEntries = "";
     /** The number of the form, once a signer added it. */
     form: number | null = null;
     /** The number of the document security store, once written. */
@@ -132,6 +141,10 @@ export class PdfBuilder {
     fields: number[] = [];
     /** The offset of the newest cross-reference section, or null before the first one. */
     xref: number | null = null;
+    /** Where the newest signer's update starts: the length of the version it signs (a time-stamp is no signer). */
+    signedFrom = 0;
+    /** The highest /Size written so far: a later trailer never names a smaller one (review R6-Y03). */
+    private written = 0;
 
     /**
      * Writes the document: a catalog, a page tree with one page and its content, the information.
@@ -175,6 +188,28 @@ export class PdfBuilder {
     }
 
     /**
+     * The /Size of a new revision as a writer computes it (ISO 32000-2 §7.5.5; the server's `PdfFixture`): one more
+     * than the highest number the file defines or lists, never below {@link PdfBuilder.size} or an earlier trailer's
+     * (review R6-Y03: a reader ignores an object at or beyond the newest /Size, so the checks refuse a smaller one).
+     * @param objects The objects of the revision.
+     * @param numbers The numbers its cross-reference lists.
+     * @returns The size.
+     */
+    sizeFor(objects: string, numbers: Iterable<number>): number {
+        let size = Math.max(this.size, this.written);
+        for (const match of objects.matchAll(/(^|\n)(\d+) \d+ obj\b/g)) {
+            size = Math.max(size, Number(match[2]) + 1);
+        }
+
+        for (const number of numbers) {
+            size = Math.max(size, number + 1);
+        }
+
+        this.written = size;
+        return size;
+    }
+
+    /**
      * Writes a revision: its objects, a cross-reference table, the trailer and `startxref`.
      * @param objects The objects.
      * @param options What to vary.
@@ -186,7 +221,7 @@ export class PdfBuilder {
         const entries = options.entries ?? offsetsOf(objects, start);
         let table = this.xref === null ? "xref\n0 1\n0000000000 65535 f \n" : "xref\n";
         for (const [number, offset] of [...entries].sort((a, b) => a[0] - b[0])) {
-            table += `${number} 1\n${pad(offset)} 00000 n \n`;
+            table += `${number} 1\n${pad(offset)} ${String(options.generations?.get(number) ?? 0).padStart(5, "0")} n \n`;
         }
 
         for (const [number, generation] of options.free ?? []) {
@@ -194,7 +229,9 @@ export class PdfBuilder {
         }
 
         const previous = this.xref === null ? "" : ` /Prev ${this.xref}`;
-        this.text += `${objects}${table}trailer\n<< /Size ${this.size} /Root 1 0 R /Info 5 0 R${previous}${options.trailer ?? ""} >>\nstartxref\n${xref}\n%%EOF\n`;
+        const computed = `/Size ${this.sizeFor(objects, [...entries.keys(), ...(options.free?.keys() ?? [])])}`;
+        const size = options.size ?? computed;
+        this.text += `${objects}${table}trailer\n<< ${size} /Root 1 0 R /Info 5 0 R${previous}${options.trailer ?? ""} >>\nstartxref\n${xref}\n%%EOF\n`;
         this.xref = xref;
         return this;
     }
@@ -204,14 +241,15 @@ export class PdfBuilder {
      * @param number Its object number.
      * @param at Where it is written.
      * @param entries The entries by object number.
-     * @param options Whether to write the rows with the PNG Up predictor, and more entries of its dictionary.
+     * @param options Whether to write the rows with the PNG Up predictor, more entries of its dictionary, and the
+     * objects of its revision (for its /Size).
      * @returns The object.
      */
     xrefStream(
         number: number,
         at: number,
         entries: ReadonlyMap<number, StreamEntry>,
-        options: { predictor?: boolean; trailer?: string } = {},
+        options: { predictor?: boolean; trailer?: string; objects?: string } = {},
     ): string {
         const all = new Map(entries).set(number, [1, at, 0]);
         if (this.xref === null) {
@@ -242,7 +280,7 @@ export class PdfBuilder {
         const parameters = options.predictor ? " /DecodeParms << /Predictor 12 /Columns 7 >>" : "";
         const prev = this.xref === null ? "" : ` /Prev ${this.xref}`;
         return (
-            `${number} 0 obj\n<< /Type /XRef /Size ${this.size} /Index [${index}] /W [1 4 2] /Root 1 0 R /Info 5 0 R${prev}${options.trailer ?? ""}` +
+            `${number} 0 obj\n<< /Type /XRef /Size ${this.sizeFor(options.objects ?? "", all.keys())} /Index [${index}] /W [1 4 2] /Root 1 0 R /Info 5 0 R${prev}${options.trailer ?? ""}` +
             ` /Filter /FlateDecode${parameters} /Length ${data.length} >>\nstream\n${data}\nendstream\nendobj\n`
         );
     }
@@ -259,7 +297,7 @@ export class PdfBuilder {
         const at = start + objects.length;
         const listed = entries ?? new Map([...offsetsOf(objects, start)].map(([n, offset]) => [n, [1, offset, 0] as const]));
         const number = this.size++;
-        this.text += `${objects}${this.xrefStream(number, at, listed, options)}startxref\n${at}\n%%EOF\n`;
+        this.text += `${objects}${this.xrefStream(number, at, listed, { ...options, objects })}startxref\n${at}\n%%EOF\n`;
         this.xref = at;
         return this;
     }
@@ -271,6 +309,10 @@ export class PdfBuilder {
      */
     sign(options: SignatureOptions = {}): this {
         const kind = options.kind ?? "/Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached";
+        if (!kind.includes("/ETSI.RFC3161")) {
+            this.signedFrom = this.text.length;
+        }
+
         const n = this.size;
         let update =
             `${n} 0 obj\n<< ${kind} /ByteRange ${placeholder} /Contents ${options.gap ?? signatureValue} /M (${claimedTime}) >>\nendobj\n` +
@@ -285,7 +327,7 @@ export class PdfBuilder {
             update += `${this.form} 0 obj\n<< /Fields ${fields} /SigFlags 3 >>\nendobj\n`;
         }
 
-        update += `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Annots ${fields} >>\nendobj\n`;
+        update += `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842]${this.pageEntries} /Contents 4 0 R /Annots ${fields} >>\nendobj\n`;
         update += options.extra ?? "";
         this.revise(update);
         this.text = sealed(this.text, options.start);

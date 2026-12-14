@@ -353,7 +353,7 @@ async function signedToTheEnd(pdf: Uint8Array, found: readonly FoundSignature[],
         // The validation data before the next time-stamp (all of it when there is none) is judged on this very reading.
         const before = await PdfFile.read(pdf, at, budget);
         const rest = await PdfUpdate.read(pdf, at, pdf.length, before, budget);
-        await before.openLastDefinitions(rest.objects.map((defined) => defined.number));
+        await before.openLastDefinitions();
         const stamped = rest.revisions.find((r) => r.objects.some((o) => isSignatureDictionary(o.value)));
         if (stamped === undefined) {
             return isValidationData(new Change(before, rest, budget));
@@ -400,7 +400,7 @@ async function run(pdf: Uint8Array, boundary: number, end: number, budget: PdfBu
 
     const before = await PdfFile.read(pdf, boundary, budget);
     const update = await PdfUpdate.read(pdf, boundary, end, before, budget);
-    await before.openLastDefinitions(update.objects.map((defined) => defined.number));
+    await before.openLastDefinitions();
     const change = new Change(before, update, budget);
     await change.decodeMetadata(pdf);
     return rule(change);
@@ -465,8 +465,8 @@ function isValidationData(change: Change): boolean {
  * or a copy of the document information nothing refers to that holds only its producer, creator and dates (which the
  * IIT library writes beside the validation data: {@link isInformationCopy}). Validation data adds nothing else: a new object the store does not name can only be reached from what the signed
  * version shows, so it is refused. (A number the signed version freed after it had been in use is no new object at all:
- * a viewer that ignores the free entry still reads it, so defining it again is a change of it, judged by
- * {@link isAllowedRedefinition}.)
+ * a viewer that skips the free row still reads it, so defining it again is a change of it, judged by
+ * {@link isAllowedRedefinition}; and the references of its last definition count, review R6-Y01.)
  * @param change The signed bytes and the validation data.
  * @returns Whether it does.
  */
@@ -543,13 +543,36 @@ function servesTheStore(change: Change): boolean {
 /**
  * Checks the trailers of the update: the same root and encryption; the document information the same or a new one
  * that changes only what {@link isAllowedInfo} allows.
+ *
+ * And a /Size above every object (review R6-Y03, the server's rule of review R3-X04): ISO 32000-2 §7.5.5 makes /Size
+ * one more than the highest number of the whole file, and a reader ignores an entry whose number is not below it —
+ * PDFium drops every object from the newest trailer's /Size on. So each revision's /Size is a direct integer, never
+ * smaller than the signed version's, and above every number in use after that revision (the signed version's, its
+ * freed numbers' last definitions and the update's, objects in object streams too); and when the signed version names
+ * a /Size, every object it uses lies below it.
  * @param change The change.
  * @returns Whether they keep it.
  */
 function trailersKeep(change: Change): boolean {
     const was = change.before.trailer;
+    const given = entryOf(was, "Size");
+    const signedSize = given === undefined ? 0 : integerOf(given);
+    let highest = change.before.highestInUse();
+    if (signedSize === null || (given !== undefined && signedSize <= highest)) {
+        return false;
+    }
+
     return change.update.revisions.every((revision: PdfRevision) => {
         const trailer = revision.section?.trailer;
+        for (const defined of revision.objects) {
+            highest = Math.max(highest, defined.number);
+        }
+
+        const size = integerOf(entryOf(trailer, "Size"));
+        if (size === null || size < signedSize || size <= highest) {
+            return false;
+        }
+
         if (
             !same(entryOf(trailer, "Root"), entryOf(was, "Root"), change.budget) ||
             !same(entryOf(trailer, "Encrypt"), entryOf(was, "Encrypt"), change.budget)
@@ -574,8 +597,10 @@ function trailersKeep(change: Change): boolean {
 
 /**
  * Decides whether an object of the signed version may be defined again: one in use, or one a section of the signed
- * version freed after it had been in use, compared with its newest definition in use (review R3-X01: PDFium ignores
- * a table's free entries, so for it that definition stands and the update's replaces it).
+ * version freed after it had been in use, compared with its newest definition in use (review R3-X01: PDFium skips a
+ * classic table's free row of generation 0, so for it that definition stands and the update's replaces it; a row of
+ * a higher generation and a cross-reference stream's free entry free it there, but the reading keeps the object alive
+ * in every case, so it sees at least what any viewer sees).
  * @param change The change.
  * @param defined The new definition.
  * @param validationData Whether only validation data may follow.
