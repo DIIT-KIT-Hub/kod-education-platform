@@ -2641,6 +2641,11 @@ msgstr "Ключ не покидає браузер"
 msgid "ключ не призначений для підпису"
 msgstr "ключ не призначений для підпису"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Ключ файлів платформи визнано втраченим"
+msgstr "Ключ файлів платформи визнано втраченим"
+
 #: src/features/signing/components/SigningInfo.tsx
 msgid "Ключі"
 msgstr "Ключі"
@@ -6422,11 +6427,6 @@ msgstr "Створено документ"
 msgctxt "audit"
 msgid "Створено ключ файлів платформи"
 msgstr "Створено ключ файлів платформи"
-
-#: src/shared/i18n/display.ts
-msgctxt "audit"
-msgid "Ключ файлів платформи визнано втраченим"
-msgstr "Ключ файлів платформи визнано втраченим"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"

@@ -2641,6 +2641,11 @@ msgstr "The key never leaves the browser"
 msgid "ключ не призначений для підпису"
 msgstr "the key is not meant for signing"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Ключ файлів платформи визнано втраченим"
+msgstr "Platform file key declared lost"
+
 #: src/features/signing/components/SigningInfo.tsx
 msgid "Ключі"
 msgstr "Keys"
@@ -6422,11 +6427,6 @@ msgstr "Document created"
 msgctxt "audit"
 msgid "Створено ключ файлів платформи"
 msgstr "Platform file key created"
-
-#: src/shared/i18n/display.ts
-msgctxt "audit"
-msgid "Ключ файлів платформи визнано втраченим"
-msgstr "Platform file key declared lost"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
