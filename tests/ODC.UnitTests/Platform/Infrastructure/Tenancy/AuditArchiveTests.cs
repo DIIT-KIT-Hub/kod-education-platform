@@ -273,9 +273,9 @@ public sealed class AuditArchiveTests(PostgresDatabase database) : IClassFixture
         var key = EncryptedFile.NewKey();
         var file = Path.Combine(folder.Path, "org-deleted-0123456789abcdef0123456789abcdef.jsonl.odc");
 
-        var first = await AuditArchives.KeepTrailAsync(connectionString, key, file, Token);
+        var first = await AuditArchives.KeepTrailAsync(connectionString, key, file, null, Token);
         var bytes = await File.ReadAllBytesAsync(file, Token);
-        var again = await AuditArchives.KeepTrailAsync(connectionString, key, file, Token);
+        var again = await AuditArchives.KeepTrailAsync(connectionString, key, file, null, Token);
 
         Assert.False(first.Reused);
         Assert.True(again.Reused);
@@ -286,12 +286,91 @@ public sealed class AuditArchiveTests(PostgresDatabase database) : IClassFixture
 
         // The trail grew meanwhile (the deletion's own entries): the archive is replaced, still one file.
         await AddAsync(Entry(Cut.AddDays(1), "users.deleted"));
-        var grown = await AuditArchives.KeepTrailAsync(connectionString, key, file, Token);
+        var grown = await AuditArchives.KeepTrailAsync(connectionString, key, file, null, Token);
 
         Assert.False(grown.Reused);
         Assert.Equal(3, grown.Count);
         Assert.NotEqual(first.Sha256, grown.Sha256);
         Assert.Equal([Path.GetFileName(file)], folder.Files());
+    }
+
+    [Fact]
+    public async Task A_damaged_export_of_a_deleted_organizations_trail_is_replaced_by_a_fresh_one_and_reported()
+    {
+        // Review R4-W03: an earlier attempt's export cut off on the disk (its first chunk opens, a later one is missing)
+        // made every further attempt of the deletion fail; the database still holds the whole trail, so it is exported again.
+        var (connectionString, _) = Prepare();
+        await AddAsync([.. Enumerable.Range(0, 3000).Select(day => Entry(Cut.AddMinutes(-day - 1), "users.updated"))]);
+        using var folder = new TemporaryFolder();
+        var key = EncryptedFile.NewKey();
+        var file = Path.Combine(folder.Path, "org-deleted-0123456789abcdef0123456789abcdef.jsonl.odc");
+        var first = await AuditArchives.KeepTrailAsync(connectionString, key, file, null, Token);
+        Assert.False(first.ReplacedDamaged);
+        await using (var cut = new FileStream(file, FileMode.Open))
+        {
+            cut.SetLength(cut.Length - 100);
+        }
+
+        var again = await AuditArchives.KeepTrailAsync(connectionString, key, file, null, Token);
+
+        Assert.True(again.ReplacedDamaged);
+        Assert.False(again.Reused);
+        Assert.Equal(first.Sha256, again.Sha256);
+        Assert.Equal(3000, await CountAsync(file, key));
+        Assert.Equal([Path.GetFileName(file)], folder.Files());
+
+        // Whole again: the next attempt reuses it and reports nothing.
+        var third = await AuditArchives.KeepTrailAsync(connectionString, key, file, null, Token);
+        Assert.True(third.Reused);
+        Assert.False(third.ReplacedDamaged);
+    }
+
+    [Fact]
+    public async Task A_lost_lock_stops_the_export_before_the_archive_is_put_in_place()
+    {
+        // Review R5-W02: the session holding the deletion's lock was ended (an idle timeout, a terminated backend), so
+        // another server may be at work; the step that cannot be undone is not taken.
+        var (connectionString, _) = Prepare();
+        await AddAsync(Entry(Cut.AddDays(-2), "users.created"));
+        using var folder = new TemporaryFolder();
+        var file = Path.Combine(folder.Path, "org-deleted-0123456789abcdef0123456789abcdef.jsonl.odc");
+        await using var held = await MasterLocks.TakeAsync(connectionString, MasterLocks.LifecycleOf(Guid.NewGuid()), wait: true, Token);
+        Assert.NotNull(held);
+        await held.EnsureHeldAsync(Token);
+
+        await ExecuteAsync(connectionString, $"SELECT pg_terminate_backend({held.ProcessId})");
+
+        var lost = await Assert.ThrowsAsync<InvalidOperationException>(() => AuditArchives.KeepTrailAsync(connectionString, EncryptedFile.NewKey(), file, held, Token));
+        Assert.Contains("was lost", lost.Message, StringComparison.Ordinal);
+        Assert.Empty(folder.Files());
+    }
+
+    [Fact]
+    public async Task A_lock_survives_an_idle_session_timeout_and_is_confirmed_held_until_it_is_given_back()
+    {
+        // Review R5-W02: a lock's session turns the idle timeouts off for itself (and keeps the connection alive), so a
+        // server or role setting idle_session_timeout cannot end it while the work it guards goes on.
+        var (connectionString, _) = Prepare();
+        var databaseName = new NpgsqlConnectionStringBuilder(connectionString).Database!;
+        Assert.Equal(MasterLocks.KeepAliveSeconds, new NpgsqlConnectionStringBuilder(MasterLocks.SessionOf(connectionString)).KeepAlive);
+        Assert.False(new NpgsqlConnectionStringBuilder(MasterLocks.SessionOf(connectionString)).Pooling);
+        await ExecuteAsync(connectionString, $"ALTER DATABASE \"{databaseName}\" SET idle_session_timeout = '1s'");
+        try
+        {
+            await using var held = await MasterLocks.TakeAsync(connectionString, MasterLocks.LifecycleOf(Guid.NewGuid()), wait: true, Token);
+            Assert.NotNull(held);
+
+            // Idle on purpose, three times the timeout: without the lock's own settings the server ends the session.
+            await Task.Delay(TimeSpan.FromSeconds(3), Token);
+            await held.EnsureHeldAsync(Token);
+        }
+        finally
+        {
+            await ExecuteAsync(connectionString, $"ALTER DATABASE \"{databaseName}\" RESET idle_session_timeout");
+
+            // The pooled connections opened meanwhile carry the timeout: none of them is handed out again.
+            NpgsqlConnection.ClearPool(new NpgsqlConnection(connectionString));
+        }
     }
 
     [Fact]

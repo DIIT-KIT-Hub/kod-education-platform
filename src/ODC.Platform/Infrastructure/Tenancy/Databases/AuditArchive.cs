@@ -8,4 +8,6 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// <param name="Sha256">The SHA-256 of the content (hex), recorded in the archiving entry.</param>
 /// <param name="Reused">Whether the archive of a deleted organization's trail was already there with the very same
 /// content (a deletion finished again: nothing was written; review R4-V04).</param>
-public sealed record AuditArchive(string? File, long Count, string? Sha256, bool Reused = false);
+/// <param name="ReplacedDamaged">Whether an archive of a deleted organization's trail that an earlier attempt wrote was
+/// there but did not read whole (cut off or damaged on the disk) and was replaced by this export (review R4-W03).</param>
+public sealed record AuditArchive(string? File, long Count, string? Sha256, bool Reused = false, bool ReplacedDamaged = false);

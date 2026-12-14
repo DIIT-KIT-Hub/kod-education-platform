@@ -17,7 +17,7 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// creates a missing database of an organization again (that would hide lost data behind an empty database), and a new
 /// organization never takes over a database or roles that exist already. The master database's application role
 /// (<see cref="MasterDatabase"/>, review R5-Q05) is created and repaired here the same way
-/// (<see cref="EnsureMasterRoleAsync"/>, <see cref="GrantMasterAsync"/>).
+/// (<see cref="EnsureMasterRoleAsync"/>, <see cref="GrantMasterAsync(MasterDatabase, CancellationToken)"/>).
 /// </summary>
 /// <remarks>
 /// The owner role (<c>&lt;database&gt;_owner</c>) owns the database and runs the migrations; the application role
@@ -385,6 +385,38 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     }
 
     /// <summary>
+    /// Whether the database a backup is restored into (<c>&lt;database&gt;_rst</c>) exists: a restore interrupted before
+    /// the restored database took the organization's name (review R5-N08).
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether it does.</returns>
+    public async Task<bool> RestoreDatabaseExistsAsync(Organization organization, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        await using var connection = await OpenAsync(null, cancellationToken);
+        return await ExecuteScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @name)", cancellationToken, ("name", organization.DatabaseName + RestoreSuffix));
+    }
+
+    /// <summary>
+    /// Drops the database a replacement renamed aside (<c>&lt;database&gt;_old</c>), only while the organization's own
+    /// database exists: a replacement interrupted after the restored database took the name (review R5-N08) left the old
+    /// data, which is no longer the organization's.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task DropReplacedDatabaseAsync(Organization organization, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        await using var connection = await OpenAsync(null, cancellationToken);
+        if (await ExecuteScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @name)", cancellationToken, ("name", organization.DatabaseName)))
+        {
+            await DropDatabaseAsync(connection, organization.DatabaseName + PreviousSuffix, cancellationToken);
+        }
+    }
+
+    /// <summary>
     /// Drops a database the organization's restore left (it never holds the organization's data in service).
     /// </summary>
     /// <param name="organization">The organization.</param>
@@ -465,6 +497,76 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     }
 
     /// <summary>
+    /// Creates the master database when it does not exist yet (review R5-N07: a new server's first start), with the
+    /// administration account — the owner of <c>ConnectionStrings:Database</c> has no <c>CREATEDB</c> — and owned by that
+    /// owner, connecting to the server's maintenance database <c>postgres</c>. Creating a database another role owns needs
+    /// the right to <c>SET ROLE</c> to it (PostgreSQL 16+): when the administration account lacks it, it takes a membership
+    /// without inheritance for the statement (it may, holding <c>ADMIN OPTION</c> on the owner's role — a role it created)
+    /// and gives it back after. Without that right the start stops with the statement a superuser runs instead.
+    /// </summary>
+    /// <param name="master">The master database's accounts.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see langword="true"/> when the database was created, <see langword="false"/> when it existed.</returns>
+    public async Task<bool> EnsureMasterDatabaseAsync(MasterDatabase master, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(master);
+        await using var connection = await OpenAsync("postgres", cancellationToken);
+        if (await ExecuteScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = @name)", cancellationToken, ("name", master.DatabaseName)))
+        {
+            return false;
+        }
+
+        var database = Quote(master.DatabaseName);
+        var owner = master.OwnerName ?? throw new InvalidOperationException(
+            $"The master database {master.DatabaseName} does not exist and ConnectionStrings:Database names no account to own it: create it (CREATE DATABASE {database} OWNER <the owner's account>) and start again.");
+        var superuserStatement = $"CREATE DATABASE {database} OWNER {Quote(owner)}";
+        if (!await ExecuteScalarAsync<bool>(connection, "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = @owner)", cancellationToken, ("owner", owner)))
+        {
+            throw new InvalidOperationException(
+                $"The master database {master.DatabaseName} does not exist, nor does its owner's account {owner} (ConnectionStrings:Database): create the account first (docs/DEPLOYMENT.md), then start again.");
+        }
+
+        if (await ExecuteScalarAsync<bool>(connection, "SELECT current_user = @owner::name OR pg_has_role(current_user, @owner::name, 'SET')", cancellationToken, ("owner", owner)))
+        {
+            try
+            {
+                await ExecuteAsync(connection, superuserStatement, cancellationToken);
+            }
+            catch (PostgresException refused) when (refused.SqlState == PostgresErrorCodes.InsufficientPrivilege)
+            {
+                throw new InvalidOperationException(
+                    $"The master database {master.DatabaseName} does not exist, and the account that would create it holds no CREATEDB (set ConnectionStrings:Administration to the administration account). Or let a superuser run: {superuserStatement}; then start again (docs/DEPLOYMENT.md).",
+                    refused);
+            }
+
+            return true;
+        }
+
+        try
+        {
+            await ExecuteAsync(connection, $"GRANT {Quote(owner)} TO CURRENT_USER WITH INHERIT FALSE, SET TRUE", cancellationToken);
+        }
+        catch (PostgresException refused) when (refused.SqlState == PostgresErrorCodes.InsufficientPrivilege)
+        {
+            throw new InvalidOperationException(
+                $"The master database {master.DatabaseName} does not exist, and the administration account may not create it for {owner} (it holds no ADMIN OPTION on that role: a role it did not create). Let a superuser run: {superuserStatement}; then start again (docs/DEPLOYMENT.md).",
+                refused);
+        }
+
+        try
+        {
+            await ExecuteAsync(connection, superuserStatement, cancellationToken);
+        }
+        finally
+        {
+            // Only the membership this account granted itself goes; one another role granted stays.
+            await ExecuteAsync(connection, $"REVOKE {Quote(owner)} FROM CURRENT_USER", CancellationToken.None);
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Sets the privileges of the master database's application role, as the owner inside the master (after its
     /// migration, at every start and before an operator's command): it connects, uses the schema, reads and writes the
     /// data of the tables of the master's model and every sequence, only reads and adds entries of the platform's audit
@@ -483,7 +585,22 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
     /// <param name="master">The master database's accounts.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    public async Task GrantMasterAsync(MasterDatabase master, CancellationToken cancellationToken)
+    public Task GrantMasterAsync(MasterDatabase master, CancellationToken cancellationToken)
+        => GrantMasterAsync(master, onlyKnownTables: false, cancellationToken);
+
+    /// <summary>
+    /// Sets the privileges of the master database's application role (<see cref="GrantMasterAsync(MasterDatabase, CancellationToken)"/>).
+    /// The start applies the whole rule; an operator's command (review R2-Y04 = R5-Y02), which may run beside servers of
+    /// another version and before the master is migrated to its own, only grants what its model needs: a table its model
+    /// does not know — one a newer version added and its servers use, or one this version dropped and older servers still
+    /// use — keeps whatever the role holds there, with no revocation, no default privileges revoked and no check of it.
+    /// </summary>
+    /// <param name="master">The master database's accounts.</param>
+    /// <param name="onlyKnownTables">Whether to leave the tables outside the model (and the default privileges) alone: the
+    /// operator's repair.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task GrantMasterAsync(MasterDatabase master, bool onlyKnownTables, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(master);
         if (!master.SeparateRole)
@@ -537,22 +654,24 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         // Every table of the schema (the master's are there once it is migrated: an operator's command may come first).
         // A table of another owner (a log another account of ConnectionStrings:Logs created) is left as it is: a REVOKE
         // without any privilege of it would fail; the check below still finds what the role holds there.
-        var statements = new StringBuilder(
-            $"""
+        var statements = new StringBuilder(onlyKnownTables
+            ? string.Empty
+            : $"""
             ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM {app};
             ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM {app};
-            GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO {app};
 
             """);
+        statements.Append(CultureInfo.InvariantCulture, $"GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO {app};\n");
         foreach (var table in await ReadMasterTablesAsync(connection, appParameter, cancellationToken))
         {
-            if (!table.Owned)
+            var access = MasterAccessOf(table.Name, model);
+            if (!table.Owned || (onlyKnownTables && access == MasterTableAccess.None))
             {
                 continue;
             }
 
             statements.Append(CultureInfo.InvariantCulture, $"REVOKE ALL ON TABLE {Quote(table.Name)} FROM {app};\n");
-            if (PrivilegesOf(MasterAccessOf(table.Name, model)) is { } privileges)
+            if (PrivilegesOf(access) is { } privileges)
             {
                 statements.Append(CultureInfo.InvariantCulture, $"GRANT {privileges} ON TABLE {Quote(table.Name)} TO {app};\n");
             }
@@ -563,7 +682,14 @@ public sealed class OrganizationDatabaseAdmin(OrganizationDatabases databases, O
         // What it must not hold, read back in the same transaction (through PUBLIC or a role it belongs to it may still).
         foreach (var table in await ReadMasterTablesAsync(connection, appParameter, cancellationToken))
         {
-            if (ExcessOf(MasterAccessOf(table.Name, model), table) is { } excess)
+            var access = MasterAccessOf(table.Name, model);
+            if (onlyKnownTables && access == MasterTableAccess.None)
+            {
+                // Not this version's table: the start of the version that knows it decides (review R2-Y04).
+                continue;
+            }
+
+            if (ExcessOf(access, table) is { } excess)
             {
                 throw new InvalidOperationException(
                     $"The master database's application role {role} may still {excess} the table {table.Name} after the revocation (a grant to PUBLIC or to a role it belongs to, such as pg_write_all_data or pg_read_all_data, or a grant of the table's owner when that is not the account of ConnectionStrings:Database): revoke it, then start again.");

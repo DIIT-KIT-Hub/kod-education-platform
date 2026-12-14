@@ -12,7 +12,9 @@ namespace ODC.Platform.Infrastructure.Tenancy.Registry;
 /// database, a refused role) although the registry names the latest schema. The failure mark lives in the memory of the
 /// running server: only a start of that server or a resume of the organization (<see cref="Prepared"/>) clears it. The
 /// operator's <c>migrate</c> is a process of its own — it brings the database up to date but cannot clear the mark of a
-/// server that is running, which has to be restarted or told to resume the organization.
+/// server that is running, which has to be restarted or told to resume the organization. An organization whose lifecycle
+/// lock the start could not take in time (<see cref="Deferred"/>, review R4-Y04) is unavailable too, but its preparation is
+/// only put off: the background work prepares it once the lock is free, which clears both marks.
 /// </summary>
 public sealed class OrganizationSchema
 {
@@ -20,6 +22,11 @@ public sealed class OrganizationSchema
     /// The organizations whose preparation failed at this start.
     /// </summary>
     private readonly ConcurrentDictionary<Guid, bool> _failed = new();
+
+    /// <summary>
+    /// The organizations whose preparation was put off: another operation held their lifecycle lock.
+    /// </summary>
+    private readonly ConcurrentDictionary<Guid, bool> _deferred = new();
 
     /// <summary>
     /// The latest migration, read once.
@@ -32,16 +39,42 @@ public sealed class OrganizationSchema
     public string Latest => _latest.Value;
 
     /// <summary>
-    /// Records that an organization's database could not be prepared: it answers 503 until it is prepared again.
+    /// Gets the organizations whose preparation was put off (<see cref="Deferred"/>), for the background work to prepare
+    /// and the operator's <c>migrate</c> to name.
+    /// </summary>
+    public IReadOnlyCollection<Guid> DeferredOrganizations => [.. _deferred.Keys];
+
+    /// <summary>
+    /// Records that an organization's database could not be prepared: it answers 503 until it is prepared again (a start
+    /// or a resumption; the background work does not try a failure again).
     /// </summary>
     /// <param name="id">The organization.</param>
-    public void Failed(Guid id) => _failed[id] = true;
+    public void Failed(Guid id)
+    {
+        _failed[id] = true;
+        _deferred.TryRemove(id, out _);
+    }
+
+    /// <summary>
+    /// Records that an organization's preparation was put off because another operation held its lifecycle lock longer
+    /// than the start waits (review R4-Y04): it answers 503 until the background work prepares it.
+    /// </summary>
+    /// <param name="id">The organization.</param>
+    public void Deferred(Guid id)
+    {
+        _failed[id] = true;
+        _deferred[id] = true;
+    }
 
     /// <summary>
     /// Records that an organization's database was prepared.
     /// </summary>
     /// <param name="id">The organization.</param>
-    public void Prepared(Guid id) => _failed.TryRemove(id, out _);
+    public void Prepared(Guid id)
+    {
+        _failed.TryRemove(id, out _);
+        _deferred.TryRemove(id, out _);
+    }
 
     /// <summary>
     /// Whether an organization's database has the latest schema.

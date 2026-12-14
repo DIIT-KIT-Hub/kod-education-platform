@@ -32,19 +32,21 @@ public sealed class DatabaseOptions
     public const int DefaultLogsMaxPoolSize = 2;
 
     /// <summary>
-    /// The connections of the master's application role one server holds outside its pool (review R5-V09): the lock of an
-    /// organization's creation and the lock of its deletion (<c>MasterLocks</c>), each on a connection of its own for the
-    /// whole work — the background work creates and deletes one organization at a time.
+    /// The connections of the master's application role one server holds outside its pool for the locks of organizations'
+    /// lives (<c>MasterLocks</c>, each on a connection of its own for the whole work; reviews R5-V09, R5-Y05): the lifecycle
+    /// lock of the background work's round (a creation, a deletion or a deferred preparation, one at a time), the
+    /// lifecycle lock of a deletion a request finishes, the lifecycle lock of another request of the administration (a
+    /// suspension, a resumption, a rotation of the passwords) and the lock of the suspensions such a request takes besides.
     /// </summary>
-    public const int LockConnectionsPerServer = 2;
+    public const int LockConnectionsPerServer = 4;
 
     /// <summary>
-    /// The connections one server holds outside its pools while it works (review R5-V09): the creation of an organization
-    /// (its lock and one connection of its work: the administration account, then the owner's migration) and a deletion
-    /// (its lock, the lock of the trail's archives — the master's owner — and one connection of its work: the owner's
-    /// export of the trail, then the administration account's drop).
+    /// The connections one server holds outside its pools while it works (reviews R5-V09, R5-Y05): the locks of
+    /// <see cref="LockConnectionsPerServer"/>, the lock of a trail's archives a deletion takes (the master's owner) and two
+    /// connections of the work (a creation's: the administration account, then the owner's migration; a deletion's: the
+    /// owner's export of the trail, then the administration account's drop).
     /// </summary>
-    public const int WorkConnectionsPerServer = 5;
+    public const int WorkConnectionsPerServer = LockConnectionsPerServer + 3;
 
     /// <summary>
     /// The master's application connections one operator command uses (one step at a time; a step in a scope of its own
@@ -54,9 +56,10 @@ public sealed class DatabaseOptions
 
     /// <summary>
     /// The connections one operator command holds outside the pools: <c>pg_dump</c> or <c>pg_restore</c> (the
-    /// organization's owner) or the administration account, and the lock of a trail's archives (the master's owner).
+    /// organization's owner) or the administration account, the lock of a trail's archives (the master's owner) and the
+    /// lifecycle lock of the organization it works on (the master's application role; review R5-Y05).
     /// </summary>
-    public const int OperatorWorkConnections = 2;
+    public const int OperatorWorkConnections = 3;
 
     /// <summary>
     /// Gets or sets the largest connection pool of the master database's application connection on one server (a request
@@ -123,13 +126,14 @@ public sealed class DatabaseOptions
     }
 
     /// <summary>
-    /// The connections of a start outside the pools (review R5-V09): the start's lock and, for each organization prepared
-    /// at once (<see cref="OrganizationOptions.MigrationParallelism"/>), the administration account's connection with the
-    /// check that a role signs in beside it, then the owner's migration.
+    /// The connections of a start outside the pools (reviews R5-V09, R5-Y05): the start's lock and, for each organization
+    /// prepared at once (<see cref="OrganizationOptions.MigrationParallelism"/>), its lifecycle lock (the master's
+    /// application role), the administration account's connection with the check that a role signs in beside it, then
+    /// the owner's migration.
     /// </summary>
     /// <param name="migrationParallelism">How many organizations are prepared at once.</param>
     /// <returns>The connections.</returns>
-    public static int ConnectionsOfStart(int migrationParallelism) => 1 + (2 * migrationParallelism);
+    public static int ConnectionsOfStart(int migrationParallelism) => 1 + (3 * migrationParallelism);
 
     /// <summary>
     /// Whether the log is written on the PostgreSQL server of the master database: into the master itself (no
@@ -202,15 +206,19 @@ public sealed class DatabaseOptions
     }
 
     /// <summary>
-    /// The connection limit of the master's application role (review R5-V09): its pool on every server and on one
+    /// The connection limit of the master's application role (reviews R5-V09, R5-Y05): its pool on every server and on one
     /// operator command (a process with the same pool: a limit is a ceiling, not a reservation, so it admits all of it and
     /// a nightly backup is never refused during a burst of sign-ins), the locks of every server
-    /// (<see cref="LockConnectionsPerServer"/>) and two more (the start's check that the role signs in with its derived
-    /// password, a second deletion at once).
+    /// (<see cref="LockConnectionsPerServer"/>), the lifecycle lock of the operator command, the lifecycle locks of a start
+    /// (one per organization prepared at once) and two more (the start's check that the role signs in with its derived
+    /// password, one to spare).
     /// </summary>
     /// <param name="servers">The servers of the cabinet (<see cref="OrganizationOptions.Servers"/>).</param>
+    /// <param name="migrationParallelism">How many organizations a start prepares at once
+    /// (<see cref="OrganizationOptions.MigrationParallelism"/>).</param>
     /// <returns>The limit.</returns>
-    public int ApplicationConnectionLimit(int servers) => (MaxPoolSize * (servers + 1)) + (LockConnectionsPerServer * servers) + 2;
+    public int ApplicationConnectionLimit(int servers, int migrationParallelism)
+        => (MaxPoolSize * (servers + 1)) + (LockConnectionsPerServer * servers) + 1 + migrationParallelism + 2;
 
     /// <summary>
     /// Reads a whole number of a range, else the default.

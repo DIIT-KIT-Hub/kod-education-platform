@@ -100,7 +100,7 @@ another account than the process's, unless `ODC_ALLOW_OTHER_ACCOUNT=true`: `Host
 `dotnet run --project src/ODC.Web -c Lead -- migrate` | `backup CODE|--all` | `restore CODE FOLDER` |
 `rotate-passwords CODE|--all` | `trust-list [approve TAG]` | `audit-archive CODE|platform|--all YYYY-MM-DD` |
 `audit-archive show CODE|platform FILE` | `outbox dead CODE|platform|--all` | `outbox retry CODE|platform ID|--all` |
-`outbox discard CODE|platform ID --yes` | `email dead` | `email retry ID|--all` | `email discard ID --yes`
+`outbox discard CODE|platform ID --yes` | `email dead` | `email retry ID|--all` | `email discard ID --yes` | `platform-key lost [--yes]`
 (`Hosting/OperatorCommands`).
 
 **CI** (`.github/workflows/ci.yml`, on pushes to `develop` and `KOD/full-refactoring`, pull requests and by hand; a newer
@@ -363,7 +363,13 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   take it and read the organization again under it; a request waits at most `OrganizationProvisioning.RequestWait`
   (10 s) and answers 409 `organization_busy`, the operator's commands (`OrganizationProvisioning.BackupAsync`,
   `RestoreAsync`, `RotatePasswordsAsync` with an infinite wait) and the start wait until it is free (the start says
-  so in the log). A suspension also takes `MasterLocks.Suspensions`, so "never the last active organization" is decided
+  so in the log) — the start only `Organizations:StartLockWaitSeconds` (30 s; reviews R4-Y04, R5-Y03): then it puts the
+  organization off (`OrganizationSchema.Deferred`: 503 `organization_unavailable`, a warning), prepares the others and
+  goes on, and `OrganizationCreationService` prepares it once the lock is free (`DatabaseInitializer.PrepareDeferredAsync`,
+  every round); `migrate` names it and exits 1. Every lock is a session of its own (`MasterLock`: out of the pool, TCP
+  keepalive 30 s, `idle_session_timeout` and `idle_in_transaction_session_timeout` off for it), and an irreversible step
+  — a database dropped, a restored one swapped in, archived entries deleted — first checks that it is still held
+  (`MasterLock.EnsureHeldAsync`, review R5-W02). A suspension also takes `MasterLocks.Suspensions`, so "never the last active organization" is decided
   by one suspension at a time, and locks the sign-in to the database first (`NOLOGIN`, its connections ended; undone
   when the save fails), then marks it suspended and ends the sessions. `Organization` has an `xmin` row version (a concurrent change
   answers 409 `concurrency`); only a suspended organization is deleted (a failed creation removes itself), and before its
@@ -380,7 +386,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   pauses that double from 30 s up to an hour, per organization in the server's memory (review R4-V04) —, and the client
   asks again while one is `Deleting`. The export has one name per organization (`<code>-deleted-<id>.jsonl.odc`): a
   deletion tried again reuses an archive of the same content (`AuditArchive.Reused`, no second
-  `organizations.trail-exported`) or replaces it. The operator's archives carry the organization's identifier in their
+  `organizations.trail-exported`) or replaces it — one that no longer reads back whole (damaged, cut off) too, audited as
+  `organizations.archive-damaged` (`AuditArchive.ReplacedDamaged`, review R4-W03). The operator's archives carry the organization's identifier in their
   names (`<code>-before-<day>-<moment>-<id>.jsonl.odc`), so the deletion gives every one of them to the platform
   whatever code the organization had (older names without one are tried with its key, which opens only its own; review
   R5-V04); the operator's `audit-archive` and the deletion take the same advisory lock of the trail
@@ -411,9 +418,12 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   role\n" + database`, base64url — nothing stored, every server derives it), the start creates and repairs it with the
   administration account right after the master's migration and before anything opens the application's connection
   (`DatabaseInitializer.PrepareMasterRoleAsync` → `OrganizationDatabaseAdmin.EnsureMasterRoleAsync`: `LOGIN`,
-  `CONNECTION LIMIT` = `Database:MaxPoolSize` × (`Organizations:Servers` + 1) + 2 × `Organizations:Servers` + 2 —
-  the pool of every server and of one operator command, the creation's and the deletion's lock of every server and
-  two more: `DatabaseOptions.ApplicationConnectionLimit`, review R5-V09 —, the SCRAM verifier only when it does not
+  `CONNECTION LIMIT` = `Database:MaxPoolSize` × (`Organizations:Servers` + 1) + 4 × `Organizations:Servers` + 1 +
+  `Organizations:MigrationParallelism` + 2 —
+  the pool of every server and of one operator command, four lifecycle locks of every server
+  (`DatabaseOptions.LockConnectionsPerServer`), the operator command's lifecycle lock, a start's per organization
+  prepared at once and
+  two more: `DatabaseOptions.ApplicationConnectionLimit`, reviews R5-V09, R5-Y05 —, the SCRAM verifier only when it does not
   sign in; refused: the forbidden attributes, a name over 63 bytes, an owner of that name) and sets its privileges as
   the owner (`GrantMasterAsync`: `CONNECT`, `USAGE` on `public` — accepted without a grant when `PUBLIC` already
   gives them —, then in one transaction the privileges of every table the owner owns by `MasterAccessOf`: DML on the
@@ -431,7 +441,13 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   to the owner or the trail's owner, or keeps those privileges through `PUBLIC` or `pg_write_all_data`); the log
   table in the master gets nothing for it (`PrepareLogTableAsync`). The operator's commands repair the role first
   (they run without the start), under the start's advisory lock (`DatabaseInitializer.RepairMasterRoleAsync`, review
-  R4-X03: a server starting meanwhile changes the same role), and wait for a start under way. `Database:SeparateRole=false` or an owner's connection string without a password (or a
+  R4-X03: a server starting meanwhile changes the same role), and wait for a start under way; they never touch a
+  master a newer version migrated (`KnownMigrations`) and grant only what their own model needs — a table they do not
+  know keeps its privileges and refuses nothing (reviews R2-Y04, R5-Y02). A missing master is created by the start and
+  the commands with the administration account, owned by the owner (`OrganizationDatabaseAdmin.EnsureMasterDatabaseAsync`:
+  the account takes `SET` on the owner's role for the statement and gives it back; one that may not stops the start
+  naming the `CREATE DATABASE` a superuser runs; review R5-N07), and a server older than PostgreSQL 16 stops the start
+  and every command (`DatabaseInitializer.ServerVersionRefusal`, review R5-N10). `Database:SeparateRole=false` or an owner's connection string without a password (or a
   database name) keeps the requests on the owner (`MasterDatabase.SharedReason`, a warning in every environment).
   Rotating the owner's password means restarting every server: each sets the new derived password at its start. The
   account serving the requests holding a power stops the start; every start (in every environment: a developer's
@@ -457,9 +473,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   string says: Npgsql's default of 100 let a burst take every connection; review R5-Q02), the log always a pool of its
   own `Database:LogsMaxPoolSize` (2; `ConnectionStrings:Logs`, else the master's owner); every start warns when
   `DatabaseOptions.ConnectionsOfAllServers` exceeds what `max_connections` admits — the pools of every server with
-  their work outside the pools (`WorkConnectionsPerServer`: a creation's lock and work, a deletion's lock, the trail's
-  lock and work), one operator command (`ConnectionsOfOperatorCommand`) and one start (`ConnectionsOfStart`: its
-  lock and two per organization prepared at once); review R5-V09 —
+  their work outside the pools (`WorkConnectionsPerServer`: four lifecycle locks, the trail's lock and two of
+  work), one operator command (`ConnectionsOfOperatorCommand`: three outside the pools) and one start
+  (`ConnectionsOfStart`: its lock and three per organization prepared at once, its lifecycle lock among them); reviews R5-V09, R5-Y05 —
   (`DatabaseInitializer.ReportConnectionBudgetAsync`; the log's pool counts whenever the log is on the master's server:
   `DatabaseOptions.LogsOnTheMasterServer`).
   `Organizations:SeparateRoles=false` (a server where the cabinet creates no roles) has the master's owner create, own,
@@ -476,13 +492,16 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   under `{PrivateRoot}/platform`, archives of the platform or of deleted organizations under `BackupRoot/audit`, rows
   of `media_files` or of a module's platform files (`IPlatformFileReferences`: the requests' attachments); else the
   start stops with `PlatformKeyMissingException` naming them, `docs/DEPLOYMENT.md` "The platform's key", review
-  R5-V07), every file in the
+  R5-V07; a key lost for good is declared so by the operator's `platform-key lost --yes` — `PlatformKeyLoss`, review
+  R5-Y01: the platform's folder and archives moved aside, never deleted, the photos, images and modules' rows forgotten
+  (`IPlatformFileReferences.ForgetAsync`), audited as `storage.platform-key-lost`, then a new key), every file in the
   `EncryptedFile` format (AES-256-GCM in 64 KiB chunks, a key per file by HKDF bound to its storage key — `ODC2`; files of
   the first version `ODC1` have no binding and are still read —, seekable for ranges). The organization
   is the unit of work's, so a storage key of another organization opens nothing. The SHA-256 of a document is of the
   content (the browser checks it before signing). A rename that makes something durable (an audit archive, a backup's
   folder, a restore's swap) goes through `DurableMoves` (review R5-V06), which synchronizes the folders it changed
-  (`fsync` of the directory on Unix, nothing on Windows), so a crash right after it cannot lose the new name.
+  (`fsync` of the directory on Unix through libc's `open`/`fsync`/`close` with the system's `O_DIRECTORY` flags —
+  `DurableMoves.DirectoryOpenFlags`, reviews R5-Y07, R7-Y06 —, nothing on Windows), so a crash right after it cannot lose the new name.
 - **Migrator**: every start (`DatabaseInitializer.PrepareOrganizationsAsync`, `Organizations:MigrationParallelism` at
   once; several servers take turns through a PostgreSQL advisory lock held for the whole start; each organization under
   its lifecycle lock, read again: one deleted meanwhile is left alone) repairs the roles and
@@ -504,9 +523,12 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `RestoreAsync`) only into a suspended organization: the whole backup is read first (`VerifyAsync`: every encrypted
   chunk, every zip entry, safe names), restored into `<database>_rst` and migrated, the files into a sibling folder; only
   then do both replace the old ones (`ReplaceDatabaseAsync`: renamed aside, then dropped; a database that is gone is
-  simply replaced; one a cut-off replacement left aside gets its name back first). The first Ctrl+C cancels an
-  operator command (its steps undo what they began; it exits 1, like a command that fails: one line on the error stream,
-  the exception in the log), a second ends the process. Resuming refuses an organization whose database is gone (400 `organization_database_missing`),
+  simply replaced; one a cut-off replacement left aside gets its name back first). The first Ctrl+C — or SIGTERM, SIGHUP, SIGQUIT (`OperatorCommands.CancelOnSignals`, review R5-N08) — cancels an
+  operator command (the step under way undoes what it began, what was finished stays — `OperatorCommands.CancelledMessage`,
+  review R5-W03; it exits 1, like a command that fails: one line on the error stream,
+  the exception in the log), a second ends the process. A restore writes `<files folder>.restoring` before it swaps
+  the database and removes it once the files are in place; a start, a resumption or the next restore first finishes one
+  cut off in between (`OrganizationBackups.SettleInterruptedRestoreAsync`, review R5-N08). Resuming refuses an organization whose database is gone (400 `organization_database_missing`),
   repairs the roles and privileges, migrates, clears `OrganizationSchema.Failed` (`Prepared`: it serves again without a
   restart), reloads the Npgsql types (the extension types get new identifiers — other servers restart) and reconciles
   the memberships.
@@ -547,7 +569,11 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   an account change in the master one; a slice that saves both names the trail (`AuditTrail.Organization`: editing or
   importing people, whose accounts are saved first; `AuditTrail.Platform`: creating an organization) and the entry
   waits for that database. The audit log merges both trails (`ListAuditEntries`: each trail gives the identifiers and
-  moments of its candidates, and only the page's entries are read whole, from their own trail: review R5-12).
+  moments of its candidates — up to the end of the page and one more —, and only the page's entries are read whole,
+  from their own trail: review R5-12). A trail is counted only when it goes on past the page and the request carries no
+  `KnownTotal` (the first page always counts); the client keeps the total of the same filters (`adminKeys.auditTotal`)
+  and sends it with the next pages, and the server never answers a total below the entries it read (exact again on a
+  last page).
 - **Changes in the audit trail** (`AuditEntry.Changes`, jsonb): while an entry waits, every save of either database
   records what it changes (`AuditChanges` from the change tracker, in `PendingAuditInterceptor`): each added, changed
   or removed entity with its key and the whole entity before and after (`Before` / `After`, `Changed` names the

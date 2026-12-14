@@ -6425,6 +6425,11 @@ msgstr "Створено ключ файлів платформи"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
+msgid "Ключ файлів платформи визнано втраченим"
+msgstr "Ключ файлів платформи визнано втраченим"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
 msgid "Створено користувача"
 msgstr "Створено користувача"
 

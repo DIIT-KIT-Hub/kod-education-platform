@@ -435,6 +435,10 @@ public sealed class OdcApplication : WebApplicationFactory<Program>, IAsyncLifet
         ["Serilog:MinimumLevel:Default"] = "Warning",
         ["Organizations:BackupRoot"] = Path.Combine(_folder, "backups"),
         ["Organizations:PostgresTools"] = PostgresTools ?? string.Empty,
+
+        // A start that meets an organization's lifecycle lock held by a test puts its preparation off after two seconds
+        // (review R4-Y04), not after the default half minute.
+        ["Organizations:StartLockWaitSeconds"] = "2",
     };
 
     /// <summary>

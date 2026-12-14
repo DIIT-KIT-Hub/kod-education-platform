@@ -33,6 +33,11 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     private readonly PostgresDatabase _database;
 
     /// <summary>
+    /// The SQL both databases of the world are sent (the audit log's reads: review R5-12).
+    /// </summary>
+    private readonly SqlRecorder _sql = new();
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="RoleAndAuditTests"/> class on emptied PostgreSQL test databases.
     /// </summary>
     /// <param name="database">The test databases of the class.</param>
@@ -41,7 +46,9 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
         ArgumentNullException.ThrowIfNull(database);
         database.Reset();
         _database = database;
-        _world = new TwoOrganizations(database.MasterOptions, database.OrganizationOptions);
+        _world = new TwoOrganizations(
+            new DbContextOptionsBuilder<MasterDbContext>(database.MasterOptions).AddInterceptors(_sql).Options,
+            new DbContextOptionsBuilder<OrganizationDbContext>(database.OrganizationOptions).AddInterceptors(_sql).Options);
     }
 
     public void Dispose() => _world.Dispose();
@@ -303,32 +310,36 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     {
         // Review R5-12: the candidates of every trail are only identifiers and moments; the page's entries are read whole
         // (details, record of changes) from the trail each comes from, in the order of the log across the trails.
-        var start = new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero);
-        for (var i = 0; i < 6; i++)
-        {
-            var entry = new AuditEntry(start.AddMinutes(i), AuditActions.SignIn, null, $"Особа {i}", null, null, $"Запис {i}", "10.0.0.1");
-            entry.RecordChanges($$"""[{"entity":"User","key":"{{i}}","state":"Modified","before":{"Name":"Було {{i}}"},"after":{"Name":"Стало {{i}}"},"changed":["Name"]}]""");
-            if (i % 2 == 0)
-            {
-                _world.Master.AuditEntries.Add(entry);
-            }
-            else
-            {
-                _world.Db.AuditEntries.Add(entry);
-            }
-        }
-
-        _world.Master.SaveChanges();
-        _world.Db.SaveChanges();
+        AuditInBothTrails(6);
         var auditor = _world.As(_world.Admin);
 
         List<AuditEntryDto> seen = [];
         for (var page = 1; page <= 3; page++)
         {
+            _sql.Clear();
             var read = (await auditor.SendAsync(new ListAuditEntriesQuery { Page = page, PageSize = 2, Action = AuditActions.SignIn })).Ok();
             Assert.Equal(6, read.TotalCount);
             Assert.Equal(2, read.Items.Count);
             seen.AddRange(read.Items);
+
+            // What the SQL shows (review R5-Y08: the test must fail when candidates are read whole): every read of a
+            // trail's candidates (LIMIT) selects neither the details nor the record of changes, and the entries are read
+            // whole only by the identifiers of the page — once per trail at most, without a LIMIT.
+            var reads = AuditReads();
+            var tops = reads.Where(static c => c.Contains("LIMIT", StringComparison.Ordinal)).ToList();
+            Assert.Equal(2, tops.Count);
+            Assert.All(tops, static c =>
+            {
+                Assert.DoesNotContain(".changes", c, StringComparison.Ordinal);
+                Assert.DoesNotContain(".details", c, StringComparison.Ordinal);
+            });
+            var whole = reads.Where(static c => c.Contains(".changes", StringComparison.Ordinal)).ToList();
+            Assert.InRange(whole.Count, 1, 2);
+            Assert.All(whole, static c =>
+            {
+                Assert.Matches(@"WHERE \w+\.id (= ANY|IN \()", c);
+                Assert.DoesNotContain("LIMIT", c, StringComparison.Ordinal);
+            });
         }
 
         Assert.Equal(["Особа 5", "Особа 4", "Особа 3", "Особа 2", "Особа 1", "Особа 0"], seen.Select(static e => e.UserName));
@@ -340,6 +351,51 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
             var change = Assert.Single(e.Changes);
             Assert.Equal(($"Було {number}", $"Стало {number}"), (change.Before!["Name"], change.After!["Name"]));
         });
+    }
+
+    [Fact]
+    public async Task A_later_page_given_the_total_counts_no_trail_and_never_shows_fewer_entries_than_it_read()
+    {
+        // Review R5-12: the first page counts every trail that goes on past it; a later page given the total of the same
+        // filters (KnownTotal, which the client keeps) counts none, and corrects the total only with what it read.
+        AuditInBothTrails(12);
+        var auditor = _world.As(_world.Admin);
+
+        _sql.Clear();
+        var first = (await auditor.SendAsync(new ListAuditEntriesQuery { Page = 1, PageSize = 2, Action = AuditActions.SignIn })).Ok();
+        Assert.Equal(12, first.TotalCount);
+        Assert.Equal(2, Counts());
+
+        // The first page counts even when given a total (it is how the client learns the current one).
+        _sql.Clear();
+        Assert.Equal(12, (await auditor.SendAsync(new ListAuditEntriesQuery { Page = 1, PageSize = 2, Action = AuditActions.SignIn, KnownTotal = 50 })).Ok().TotalCount);
+        Assert.Equal(2, Counts());
+
+        _sql.Clear();
+        var second = (await auditor.SendAsync(new ListAuditEntriesQuery { Page = 2, PageSize = 2, Action = AuditActions.SignIn, KnownTotal = 12 })).Ok();
+        Assert.Equal(["Особа 9", "Особа 8"], second.Items.Select(static e => e.UserName));
+        Assert.Equal(12, second.TotalCount);
+        Assert.Equal(0, Counts());
+
+        // A total below what the page read (five of each trail) is raised to it, never shown smaller.
+        Assert.Equal(10, (await auditor.SendAsync(new ListAuditEntriesQuery { Page = 2, PageSize = 2, Action = AuditActions.SignIn, KnownTotal = 3 })).Ok().TotalCount);
+
+        // A last page reads every trail to its end: the total is exact again, whatever the client held.
+        _sql.Clear();
+        var last = (await auditor.SendAsync(new ListAuditEntriesQuery { Page = 6, PageSize = 2, Action = AuditActions.SignIn, KnownTotal = 99 })).Ok();
+        Assert.Equal(["Особа 1", "Особа 0"], last.Items.Select(static e => e.UserName));
+        Assert.Equal(12, last.TotalCount);
+        Assert.Equal(0, Counts());
+
+        // A later page opened without a total (an address typed or kept) counts as before.
+        _sql.Clear();
+        Assert.Equal(12, (await auditor.SendAsync(new ListAuditEntriesQuery { Page = 2, PageSize = 2, Action = AuditActions.SignIn })).Ok().TotalCount);
+        Assert.Equal(2, Counts());
+
+        // A few entries need no count at all: the page's reads hold every one.
+        _sql.Clear();
+        Assert.Equal(12, (await auditor.SendAsync(new ListAuditEntriesQuery { Page = 1, PageSize = 100, Action = AuditActions.SignIn })).Ok().TotalCount);
+        Assert.Equal(0, Counts());
     }
 
     [Fact]
@@ -363,6 +419,45 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     /// <param name="permissions">The permissions.</param>
     /// <returns>The data.</returns>
     private static RoleFormDto Save(string code, string name, params string[] permissions) => new(code, name, null, permissions, IsLeadership: false);
+
+    /// <summary>
+    /// The reads of the audit trails (either database) recorded since the last <see cref="SqlRecorder.Clear"/>.
+    /// </summary>
+    /// <returns>The command texts.</returns>
+    private List<string> AuditReads()
+        => [.. _sql.Commands.Where(static c => c.Contains("FROM audit_entries", StringComparison.Ordinal) && c.TrimStart().StartsWith("SELECT", StringComparison.Ordinal))];
+
+    /// <summary>
+    /// How many counts of an audit trail were sent since the last <see cref="SqlRecorder.Clear"/>.
+    /// </summary>
+    /// <returns>The number of counts.</returns>
+    private int Counts() => AuditReads().Count(static c => c.Contains("count(*)", StringComparison.Ordinal));
+
+    /// <summary>
+    /// Adds sign-ins a minute apart to the platform's trail (even numbers) and organization A's (odd ones), each with
+    /// details and a record of changes naming its number.
+    /// </summary>
+    /// <param name="count">How many.</param>
+    private void AuditInBothTrails(int count)
+    {
+        var start = new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero);
+        for (var i = 0; i < count; i++)
+        {
+            var entry = new AuditEntry(start.AddMinutes(i), AuditActions.SignIn, null, $"Особа {i}", null, null, $"Запис {i}", "10.0.0.1");
+            entry.RecordChanges($$"""[{"entity":"User","key":"{{i}}","state":"Modified","before":{"Name":"Було {{i}}"},"after":{"Name":"Стало {{i}}"},"changed":["Name"]}]""");
+            if (i % 2 == 0)
+            {
+                _world.Master.AuditEntries.Add(entry);
+            }
+            else
+            {
+                _world.Db.AuditEntries.Add(entry);
+            }
+        }
+
+        _world.Master.SaveChanges();
+        _world.Db.SaveChanges();
+    }
 
     /// <summary>
     /// Adds an entry to the audit log.

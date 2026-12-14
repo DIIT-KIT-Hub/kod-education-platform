@@ -6,7 +6,10 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// <summary>
 /// Named PostgreSQL advisory locks of the master database, each held on a connection of its own (no pool) until it is
 /// disposed — also when the work fails or the process ends —, so several servers, the requests of the administration and
-/// the operator's commands take turns on one organization's life or audit archives.
+/// the operator's commands take turns on one organization's life or audit archives. A lock lives as long as its session:
+/// the session keeps itself alive (TCP keepalive, no idle timeouts of the server: review R5-W02), and the holder asks
+/// <see cref="MasterLock.EnsureHeldAsync"/> before every step that cannot be undone, so a session that ended anyway
+/// (terminated, cut by a firewall or a pooler) stops the work instead of letting another holder in unnoticed.
 /// </summary>
 internal static class MasterLocks
 {
@@ -15,6 +18,12 @@ internal static class MasterLocks
     /// decided by one suspension at a time (review R5-08), or two suspensions of the last two would both pass it.
     /// </summary>
     public const string Suspensions = "odc.organization-suspensions";
+
+    /// <summary>
+    /// The seconds between the TCP keepalive probes of a lock's session (review R5-W02): a firewall or NAT that forgets
+    /// an idle connection sees traffic, and a peer that is gone is noticed.
+    /// </summary>
+    public const int KeepAliveSeconds = 30;
 
     /// <summary>
     /// The name of the lock of an organization's life (review R5-08): its creation, suspension, resumption, deletion,
@@ -42,9 +51,18 @@ internal static class MasterLocks
     /// <param name="key">The name of the lock.</param>
     /// <param name="wait">Whether to wait while another one holds it (only the cancellation ends the wait).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The connection holding the lock, or <see langword="null"/> when another one holds it.</returns>
-    public static Task<NpgsqlConnection?> TakeAsync(string masterConnectionString, string key, bool wait, CancellationToken cancellationToken)
+    /// <returns>The lock, or <see langword="null"/> when another one holds it.</returns>
+    public static Task<MasterLock?> TakeAsync(string masterConnectionString, string key, bool wait, CancellationToken cancellationToken)
         => TakeAsync(masterConnectionString, key, wait ? Timeout.InfiniteTimeSpan : TimeSpan.Zero, cancellationToken);
+
+    /// <summary>
+    /// The connection string of a lock's session (review R5-W02): no pool (closing it releases the lock) and TCP
+    /// keepalive, so a firewall, a NAT or a pooler in between does not drop the idle session that holds the lock.
+    /// </summary>
+    /// <param name="masterConnectionString">The master database's connection.</param>
+    /// <returns>The connection string.</returns>
+    public static string SessionOf(string masterConnectionString)
+        => new NpgsqlConnectionStringBuilder(masterConnectionString) { Pooling = false, KeepAlive = KeepAliveSeconds }.ConnectionString;
 
     /// <summary>
     /// Takes a lock, waiting at most a while for another holder (a request of the administration must not hang behind an
@@ -55,14 +73,21 @@ internal static class MasterLocks
     /// <param name="wait">How long to wait: <see cref="TimeSpan.Zero"/> not at all, <see cref="Timeout.InfiniteTimeSpan"/>
     /// until it is free (only the cancellation ends the wait).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The connection holding the lock, or <see langword="null"/> when another one held it all the while.</returns>
-    public static async Task<NpgsqlConnection?> TakeAsync(string masterConnectionString, string key, TimeSpan wait, CancellationToken cancellationToken)
+    /// <returns>The lock, or <see langword="null"/> when another one held it all the while.</returns>
+    public static async Task<MasterLock?> TakeAsync(string masterConnectionString, string key, TimeSpan wait, CancellationToken cancellationToken)
     {
-        var builder = new NpgsqlConnectionStringBuilder(masterConnectionString) { Pooling = false };
-        var connection = new NpgsqlConnection(builder.ConnectionString);
+        var connection = new NpgsqlConnection(SessionOf(masterConnectionString));
         try
         {
             await connection.OpenAsync(cancellationToken);
+
+            // The session holds the lock while it sits idle for hours (a backup): the server must not end it for being
+            // idle (review R5-W02), whatever the role's or the database's settings say.
+            await using (var settings = new NpgsqlCommand("SELECT set_config('idle_session_timeout', '0', false), set_config('idle_in_transaction_session_timeout', '0', false)", connection))
+            {
+                await settings.ExecuteNonQueryAsync(cancellationToken);
+            }
+
             if (wait == TimeSpan.Zero)
             {
                 // pg_try_advisory_lock returns whether it took it.
@@ -70,7 +95,7 @@ internal static class MasterLocks
                 attempt.Parameters.AddWithValue("key", key);
                 if (await attempt.ExecuteScalarAsync(cancellationToken) is true)
                 {
-                    return connection;
+                    return new MasterLock(connection, key);
                 }
             }
             else
@@ -88,7 +113,7 @@ internal static class MasterLocks
                 try
                 {
                     await command.ExecuteNonQueryAsync(cancellationToken);
-                    return connection;
+                    return new MasterLock(connection, key);
                 }
                 catch (PostgresException timeout) when (timeout.SqlState == PostgresErrorCodes.LockNotAvailable)
                 {

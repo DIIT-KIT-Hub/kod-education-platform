@@ -134,6 +134,24 @@ public sealed class AuditArchives(
     }
 
     /// <summary>
+    /// The identifier of the organization an archive's name gives (the last part before <c>.jsonl.odc</c>: 32 hexadecimal
+    /// digits), if it gives one (archives written before review R5-V04 do not).
+    /// </summary>
+    /// <param name="name">The archive's file name.</param>
+    /// <returns>The identifier as 32 lower-case hexadecimal digits, or <see langword="null"/>.</returns>
+    public static string? OwnerOf(string name)
+    {
+        const string Extension = ".jsonl.odc";
+        if (!name.EndsWith(Extension, StringComparison.Ordinal) || name.Length < Extension.Length + 33)
+        {
+            return null;
+        }
+
+        var candidate = name[(name.Length - Extension.Length - 32)..^Extension.Length];
+        return name[name.Length - Extension.Length - 33] == '-' && candidate.All(char.IsAsciiHexDigitLower) ? candidate : null;
+    }
+
+    /// <summary>
     /// Archives the entries of a trail older than a moment.
     /// </summary>
     /// <param name="organization">The organization, or <see langword="null"/> for the platform's trail.</param>
@@ -151,7 +169,7 @@ public sealed class AuditArchives(
         }
 
         var (connectionString, key) = await OpenAsync(organization, cancellationToken);
-        return await ArchiveAsync(connectionString, key, organization?.Code.ToLowerInvariant() ?? PlatformTrail, organization?.Id, Folder, before, cancellationToken);
+        return await ArchiveAsync(connectionString, key, organization?.Code.ToLowerInvariant() ?? PlatformTrail, organization?.Id, Folder, before, archiving, cancellationToken);
     }
 
     /// <summary>
@@ -163,7 +181,7 @@ public sealed class AuditArchives(
     /// <param name="organization">The organization, or <see langword="null"/> for the platform's trail.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The lock: disposing it lets it go.</returns>
-    public async Task<IAsyncDisposable> LockTrailAsync(Guid? organization, CancellationToken cancellationToken)
+    public async Task<MasterLock> LockTrailAsync(Guid? organization, CancellationToken cancellationToken)
     {
         return (await MasterLocks.TakeAsync(master.OwnerConnectionString, MasterLocks.ArchivesOf(organization), wait: true, cancellationToken))!;
     }
@@ -173,17 +191,19 @@ public sealed class AuditArchives(
     /// into an archive encrypted with the platform's key (the organization's key goes with it), read back and compared.
     /// Nothing is deleted from the trail: the database goes as a whole. The archive has one name per organization
     /// (<see cref="DeletedArchiveName"/>), so a deletion tried again reuses it when its content is the same or replaces it
-    /// (review R4-V04) instead of writing another one.
+    /// (review R4-V04) instead of writing another one; one that no longer reads whole is replaced (review R4-W03). The
+    /// organization's lifecycle lock is confirmed before the archive is put in place (review R5-W02).
     /// </summary>
     /// <param name="organization">The organization (its database still exists).</param>
+    /// <param name="held">The organization's lifecycle lock the caller holds (null: a test without one).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The archive (no file when the trail was empty).</returns>
-    public async Task<AuditArchive> KeepTrailOfAsync(Organization organization, CancellationToken cancellationToken)
+    public async Task<AuditArchive> KeepTrailOfAsync(Organization organization, MasterLock? held, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
         var key = await keys.GetPlatformKeyAsync(cancellationToken);
         CreatePrivateFolder(Folder);
-        return await KeepTrailAsync(databases.OwnerConnectionStringOf(organization), key, Path.Combine(Folder, DeletedArchiveName(organization)), cancellationToken);
+        return await KeepTrailAsync(databases.OwnerConnectionStringOf(organization), key, Path.Combine(Folder, DeletedArchiveName(organization)), held, cancellationToken);
     }
 
     /// <summary>
@@ -246,14 +266,17 @@ public sealed class AuditArchives(
     /// <summary>
     /// Exports the whole trail of a database into an archive of a fixed name (review R4-V04): the export is written beside
     /// it and read back; an archive already there with the same entries — an earlier attempt of the same deletion — is kept
-    /// as it is and reported as reused, any other is replaced.
+    /// as it is and reported as reused, any other is replaced. One the key opens but does not read to its end (an
+    /// earlier attempt's export cut off or damaged on the disk) is no longer the end of every attempt (review R4-W03): it is
+    /// replaced like any other and reported, so the caller audits it.
     /// </summary>
     /// <param name="connectionString">The connection (the organization's owner).</param>
     /// <param name="key">The key of the archive (the platform's).</param>
     /// <param name="file">The archive.</param>
+    /// <param name="held">The lock confirmed before the archive is put in place (null: none).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The archive (no file when the trail was empty).</returns>
-    internal static async Task<AuditArchive> KeepTrailAsync(string connectionString, byte[] key, string file, CancellationToken cancellationToken)
+    internal static async Task<AuditArchive> KeepTrailAsync(string connectionString, byte[] key, string file, MasterLock? held, CancellationToken cancellationToken)
     {
         var temporary = file + ".tmp";
         await using var connection = new NpgsqlConnection(connectionString);
@@ -281,18 +304,34 @@ public sealed class AuditArchives(
             }
 
             var digest = Convert.ToHexStringLower(hash);
+            var damaged = false;
             if (File.Exists(file) && await OpensWithAsync(file, key, cancellationToken))
             {
-                var (kept, keptHash) = await DigestAsync(file, key, cancellationToken);
-                if (kept == count && keptHash.SequenceEqual(hash))
+                try
                 {
-                    return new AuditArchive(file, count, digest, Reused: true);
+                    var (kept, keptHash) = await DigestAsync(file, key, cancellationToken);
+                    if (kept == count && keptHash.SequenceEqual(hash))
+                    {
+                        return new AuditArchive(file, count, digest, Reused: true);
+                    }
+                }
+                catch (Exception exception) when (exception is CryptographicException or EndOfStreamException or InvalidDataException)
+                {
+                    // Its first chunk opens, a later one fails or is missing: an earlier attempt's export cut off on the
+                    // disk (review R4-W03). The database still holds the whole trail, so the fresh export replaces it.
+                    damaged = true;
                 }
             }
 
-            // The folder's new entry is on the disk before the deletion goes on (review R5-V06).
+            // The folder's new entry is on the disk before the deletion goes on (review R5-V06), and only while the
+            // deletion's lock is still held (review R5-W02).
+            if (held is not null)
+            {
+                await held.EnsureHeldAsync(cancellationToken);
+            }
+
             DurableMoves.MoveFile(temporary, file, overwrite: true);
-            return new AuditArchive(file, count, digest);
+            return new AuditArchive(file, count, digest, ReplacedDamaged: damaged);
         }
         finally
         {
@@ -357,24 +396,6 @@ public sealed class AuditArchives(
         var files = Directory.EnumerateFiles(folder, "*-before-*.jsonl.odc")
             .Where(file => OwnerOf(Path.GetFileName(file)) is not { } owner || string.Equals(owner, id, StringComparison.Ordinal));
         return [.. files.Order(StringComparer.Ordinal)];
-    }
-
-    /// <summary>
-    /// The identifier of the organization an archive's name gives (the last part before <c>.jsonl.odc</c>: 32 hexadecimal
-    /// digits), if it gives one (archives written before review R5-V04 do not).
-    /// </summary>
-    /// <param name="name">The archive's file name.</param>
-    /// <returns>The identifier as 32 lower-case hexadecimal digits, or <see langword="null"/>.</returns>
-    internal static string? OwnerOf(string name)
-    {
-        const string Extension = ".jsonl.odc";
-        if (!name.EndsWith(Extension, StringComparison.Ordinal) || name.Length < Extension.Length + 33)
-        {
-            return null;
-        }
-
-        var candidate = name[(name.Length - Extension.Length - 32)..^Extension.Length];
-        return name[name.Length - Extension.Length - 33] == '-' && candidate.All(char.IsAsciiHexDigitLower) ? candidate : null;
     }
 
     /// <summary>
@@ -479,7 +500,7 @@ public sealed class AuditArchives(
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The archive.</returns>
     internal Task<AuditArchive> ArchiveAsync(string connectionString, byte[] key, string trail, string folder, DateTimeOffset before, CancellationToken cancellationToken)
-        => ArchiveAsync(connectionString, key, trail, null, folder, before, cancellationToken);
+        => ArchiveAsync(connectionString, key, trail, null, folder, before, null, cancellationToken);
 
     /// <summary>
     /// Archives the entries of the trail of a database older than a moment, naming the organization in the file name.
@@ -493,7 +514,24 @@ public sealed class AuditArchives(
     /// <param name="before">The moment.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The archive.</returns>
-    internal async Task<AuditArchive> ArchiveAsync(string connectionString, byte[] key, string trail, Guid? owner, string folder, DateTimeOffset before, CancellationToken cancellationToken)
+    internal Task<AuditArchive> ArchiveAsync(string connectionString, byte[] key, string trail, Guid? owner, string folder, DateTimeOffset before, CancellationToken cancellationToken)
+        => ArchiveAsync(connectionString, key, trail, owner, folder, before, null, cancellationToken);
+
+    /// <summary>
+    /// Archives the entries of the trail of a database older than a moment under the lock of the trail's archives, which
+    /// is confirmed before the archive is put in place and again before the deletion of the rows is committed (review
+    /// R5-W02): a lock whose session ended let a deletion of the organization in, and the archive must not race it.
+    /// </summary>
+    /// <param name="connectionString">The connection (the master's account, an organization's owner).</param>
+    /// <param name="key">The trail's key.</param>
+    /// <param name="trail">The trail's name in the file name.</param>
+    /// <param name="owner">The organization whose trail it is, or <see langword="null"/> for the platform's.</param>
+    /// <param name="folder">Where the archive goes.</param>
+    /// <param name="before">The moment.</param>
+    /// <param name="held">The lock of the trail's archives (null: none, a test).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The archive.</returns>
+    internal async Task<AuditArchive> ArchiveAsync(string connectionString, byte[] key, string trail, Guid? owner, string folder, DateTimeOffset before, MasterLock? held, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         if (before > new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero))
@@ -527,6 +565,11 @@ public sealed class AuditArchives(
                 throw new InvalidOperationException("The audit archive does not read back as written; nothing was deleted.");
             }
 
+            if (held is not null)
+            {
+                await held.EnsureHeldAsync(cancellationToken);
+            }
+
             DurableMoves.MoveFile(temporary, file);
             moved = true;
             var digest = Convert.ToHexStringLower(hash);
@@ -550,6 +593,12 @@ public sealed class AuditArchives(
             if (deleted != count)
             {
                 throw new InvalidOperationException($"{deleted} entries would be deleted, {count} were archived; nothing was deleted.");
+            }
+
+            // The rows go only while the lock is still this archiving's (review R5-W02).
+            if (held is not null)
+            {
+                await held.EnsureHeldAsync(cancellationToken);
             }
 
             committing = true;

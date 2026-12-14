@@ -92,14 +92,36 @@ public sealed class MasterDatabaseTests
     }
 
     [Fact]
-    public void The_roles_connection_limit_admits_the_pools_of_every_server_and_an_operator_command_and_the_locks()
+    public void The_roles_connection_limit_admits_the_pools_of_every_server_and_an_operator_command_and_every_lock()
     {
-        // The pool on every server and on one operator command, two locks per server and two more (review R5-V09).
-        Assert.Equal((30 * 2) + 2 + 2, new DatabaseOptions().ApplicationConnectionLimit(1));
-        Assert.Equal((40 * 4) + (2 * 3) + 2, new DatabaseOptions { MaxPoolSize = 40 }.ApplicationConnectionLimit(3));
+        // The pool on every server and on one operator command, four lifecycle locks per server (the background round, a
+        // deletion a request finishes, another request and its lock of the suspensions), the operator command's lifecycle
+        // lock, a start's lifecycle lock per organization prepared at once and two more (reviews R5-V09, R5-Y05).
+        Assert.Equal(4, DatabaseOptions.LockConnectionsPerServer);
+        Assert.Equal((30 * 2) + 4 + 1 + 4 + 2, new DatabaseOptions().ApplicationConnectionLimit(1, 4));
+        Assert.Equal((40 * 4) + (4 * 3) + 1 + 8 + 2, new DatabaseOptions { MaxPoolSize = 40 }.ApplicationConnectionLimit(3, 8));
         Assert.Equal(
-            "CREATE ROLE \"odc_app\" WITH LOGIN CONNECTION LIMIT 64 PASSWORD 'SCRAM-SHA-256$4096:verifier'",
-            OrganizationDatabaseAdmin.RoleStatement("odc_app", exists: false, login: true, new DatabaseOptions().ApplicationConnectionLimit(1), "SCRAM-SHA-256$4096:verifier"));
+            "CREATE ROLE \"odc_app\" WITH LOGIN CONNECTION LIMIT 71 PASSWORD 'SCRAM-SHA-256$4096:verifier'",
+            OrganizationDatabaseAdmin.RoleStatement("odc_app", exists: false, login: true, new DatabaseOptions().ApplicationConnectionLimit(1, 4), "SCRAM-SHA-256$4096:verifier"));
+    }
+
+    [Theory]
+    [InlineData(150012, false)]
+    [InlineData(159999, false)]
+    [InlineData(160000, true)]
+    [InlineData(160004, true)]
+    [InlineData(180001, true)]
+    public void A_server_older_than_postgresql_16_stops_the_start_and_the_commands(int version, bool served)
+    {
+        // Review R5-N10: below 16 the grants of roles the cabinet relies on follow other rules; refused in every environment.
+        var refusal = ODC.Platform.Infrastructure.Persistence.Seeding.DatabaseInitializer.ServerVersionRefusal(version);
+
+        Assert.Equal(served, refusal is null);
+        if (!served)
+        {
+            Assert.Contains("PostgreSQL 16 or newer", refusal, StringComparison.Ordinal);
+            Assert.Contains($"server_version_num {version}", refusal, StringComparison.Ordinal);
+        }
     }
 
     [Fact]

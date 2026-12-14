@@ -190,6 +190,60 @@ public sealed class PlatformKeyTests : IDisposable
         await AssertRefusedAsync("ticket_attachments");
     }
 
+    [Fact]
+    public async Task A_key_declared_lost_moves_its_files_and_archives_aside_forgets_their_rows_and_a_new_key_follows()
+    {
+        // Review R5-Y01: PlatformKeyMissingException had no way out short of moving files by hand and editing tables.
+        Directory.CreateDirectory(Path.Combine(PlatformFolder, "media"));
+        await File.WriteAllTextAsync(Path.Combine(PlatformFolder, "media", "photo.avif"), "encrypted", Token);
+        Directory.CreateDirectory(ArchiveFolder);
+        var deleted = Path.Combine(ArchiveFolder, $"fund-deleted-{Guid.NewGuid():N}.jsonl.odc");
+        await File.WriteAllTextAsync(deleted, "encrypted", Token);
+        var photo = new MediaFile(Guid.CreateVersion7(), MediaPurpose.Avatar, Guid.CreateVersion7(), 100, 320, 320);
+        var user = new ODC.Platform.Shared.Domain.Users.User("person@odc.local", "Особа", "Тестова", null);
+        user.SetPhoto(photo.Id);
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+            master.MediaFiles.Add(photo);
+            master.Users.Add(user);
+            await master.SaveChangesAsync(Token);
+        }
+
+        _reference = "attachments of requests to the support (ticket_attachments)";
+        using var keys = Keys();
+        var loss = new PlatformKeyLoss(_services.GetRequiredService<IServiceScopeFactory>(), keys, Options.Create(new StorageOptions()), Options.Create(new OrganizationOptions()), _folder.Environment, _clock);
+
+        // Listed first: the traces, nothing changed.
+        var (exists, traces) = await loss.DescribeAsync(Token);
+        Assert.False(exists);
+        Assert.Equal(4, traces.Count);
+        Assert.True(File.Exists(deleted));
+
+        var report = await loss.DeclareLostAsync(Token);
+
+        // Moved aside, never deleted; the rows forgotten; the loss audited before the new key.
+        Assert.False(Directory.Exists(PlatformFolder));
+        Assert.True(File.Exists(Path.Combine(report.FilesAside!, "media", "photo.avif")));
+        Assert.EndsWith("platform-lost-20261213T100000Z", report.FilesAside, StringComparison.Ordinal);
+        Assert.False(File.Exists(deleted));
+        Assert.True(File.Exists(Path.Combine(report.ArchivesAside!, Path.GetFileName(deleted))));
+        Assert.Equal((1, 1, 1, 2), (report.Archives, report.Photos, report.Images, report.References));
+        Assert.Equal([AuditActions.PlatformKeyLost, AuditActions.PlatformKeyCreated], _audit.Actions());
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+            Assert.Null((await master.Users.SingleAsync(Token)).PhotoId);
+            Assert.False(await master.MediaFiles.AnyAsync(Token));
+            Assert.True(await master.PlatformSecrets.AnyAsync(Token));
+        }
+
+        // With the new key in place, the command changes nothing more.
+        Assert.True((await loss.DescribeAsync(Token)).KeyExists);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => loss.DeclareLostAsync(Token));
+        Assert.Equal(2, _audit.Entries.Count);
+    }
+
     /// <summary>
     /// Asserts that the key is refused with the explanation naming a trace, nothing created and nothing audited.
     /// </summary>
@@ -202,6 +256,7 @@ public sealed class PlatformKeyTests : IDisposable
         var refused = await Assert.ThrowsAsync<PlatformKeyMissingException>(() => keys.GetPlatformKeyAsync(Token));
         Assert.Contains(refused.Traces, t => t.Contains(trace, StringComparison.Ordinal));
         Assert.Contains("DEPLOYMENT.md", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("platform-key lost", refused.Message, StringComparison.Ordinal);
         Assert.Equal(audited, _audit.Entries.Count);
 
         await using var scope = _services.CreateAsyncScope();
@@ -228,5 +283,13 @@ public sealed class PlatformKeyTests : IDisposable
     {
         /// <inheritdoc />
         public Task<string?> DescribeAsync(CancellationToken cancellationToken) => Task.FromResult(test._reference);
+
+        /// <inheritdoc />
+        public Task<int> ForgetAsync(CancellationToken cancellationToken)
+        {
+            var forgotten = test._reference is null ? 0 : 2;
+            test._reference = null;
+            return Task.FromResult(forgotten);
+        }
     }
 }

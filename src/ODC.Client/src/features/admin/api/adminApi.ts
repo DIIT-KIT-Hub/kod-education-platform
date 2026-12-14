@@ -44,6 +44,11 @@ export interface AuditFilters extends ListParams {
 }
 
 /**
+ * The filters the total of the audit log depends on (not the page, its size or the order).
+ */
+export type AuditTotalFilters = Pick<AuditFilters, "search" | "category" | "from" | "to" | "trail">;
+
+/**
  * The keys of the administration queries (invalidated after changes).
  */
 export const adminKeys = {
@@ -62,6 +67,7 @@ export const adminKeys = {
     permissions: ["admin", "permissions"] as const,
     importRoles: ["admin", "import-roles"] as const,
     audit: (filters: AuditFilters) => ["admin", "audit", filters] as const,
+    auditTotal: (filters: AuditTotalFilters) => ["admin", "audit-total", filters] as const,
     organizations: ["admin", "organizations"] as const,
     organizationDetails: ["admin", "organization"] as const,
     organization: (code: string) => ["admin", "organization", code] as const,
@@ -241,15 +247,24 @@ export const importRolesQuery = queryOptions({
 });
 
 /**
- * A page of the audit log.
+ * A page of the audit log. The server counts the entries of every trail for the first page; a later page sends the
+ * total kept for the same filters (`KnownTotal`), so paging on counts no trail again (review R5-12), and keeps the total
+ * the server answers (which it corrects with what it read: exact again on a last page).
  * @param filters The filters.
  * @returns The query.
  */
 export function auditQuery(filters: AuditFilters) {
     return queryOptions({
         queryKey: adminKeys.audit(filters),
-        queryFn: ({ signal }) =>
-            unwrap(
+        queryFn: async ({ signal, client }) => {
+            const totalKey = adminKeys.auditTotal({
+                search: filters.search,
+                category: filters.category,
+                from: filters.from,
+                to: filters.to,
+                trail: filters.trail,
+            });
+            const result = await unwrap(
                 api.GET("/api/v1/audit-entries", {
                     signal,
                     params: {
@@ -259,10 +274,14 @@ export function auditQuery(filters: AuditFilters) {
                             From: filters.from,
                             To: filters.to,
                             Trail: filters.trail,
+                            KnownTotal: filters.page > 1 ? client.getQueryData<number>(totalKey) : undefined,
                         },
                     },
                 }),
-            ),
+            );
+            client.setQueryData(totalKey, result.totalCount);
+            return result;
+        },
         placeholderData: (previous) => previous,
     });
 }

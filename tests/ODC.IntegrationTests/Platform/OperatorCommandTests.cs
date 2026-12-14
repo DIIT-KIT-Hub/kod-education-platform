@@ -1,3 +1,7 @@
+using Microsoft.Extensions.DependencyInjection;
+using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Web.Hosting;
 
 namespace ODC.IntegrationTests.Platform;
@@ -46,7 +50,10 @@ public sealed class OperatorCommandTests(OdcApplication app)
         var code = await OperatorCommands.RunAsync(app.Services, ["migrate"], output, error, cancelled.Token);
 
         Assert.Equal(1, code);
-        Assert.StartsWith("Cancelled: ", error.ToString(), StringComparison.Ordinal);
+
+        // Review R5-W03: what was finished stays; nothing claims the whole command was undone.
+        Assert.Equal(OperatorCommands.CancelledMessage, error.ToString().Trim());
+        Assert.DoesNotContain("undone", error.ToString(), StringComparison.Ordinal);
         Assert.Empty(output.ToString());
     }
 
@@ -85,6 +92,50 @@ public sealed class OperatorCommandTests(OdcApplication app)
         Assert.StartsWith("FUND: ", output, StringComparison.Ordinal);
         Assert.True(Directory.Exists(folder), folder);
         Assert.NotEmpty(Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task An_archive_is_shown_with_the_key_of_the_organization_its_name_gives_whatever_code_is_typed()
+    {
+        // Review R5-W03: an archive of an organization renamed since (a former code typed) was read with the platform's key
+        // and ended with a stack trace; the identifier in its name finds the organization in any state.
+        var fund = (await app.Services.GetRequiredService<OrganizationRegistry>().FindByCodeAsync("FUND", TestContext.Current.CancellationToken))!;
+        var archives = app.Services.GetRequiredService<AuditArchives>();
+        Directory.CreateDirectory(archives.Folder);
+        var name = $"former-before-20260101-20261208-040000-{fund.Id:N}.jsonl.odc";
+        await using (var target = File.Create(Path.Combine(archives.Folder, name)))
+        {
+            using var writer = EncryptedFile.Write(target, app.Services.GetRequiredService<FileKeys>().Of(fund), AuditArchives.Binding);
+            await writer.WriteAsync("{\"action\":\"structure.changed\"}\n"u8.ToArray(), TestContext.Current.CancellationToken);
+            await writer.CompleteAsync(TestContext.Current.CancellationToken);
+        }
+
+        var shown = await RunAsync("audit-archive", "show", "former", name);
+
+        Assert.Equal(0, shown.Code);
+        Assert.Contains("structure.changed", shown.Output, StringComparison.Ordinal);
+        Assert.Contains("gives the organization FUND", shown.Error, StringComparison.Ordinal);
+
+        // One that neither key reads is said to be so, with exit code 1 and no stack trace.
+        var damaged = $"former-before-20260101-20261208-050000-{fund.Id:N}.jsonl.odc";
+        await File.WriteAllBytesAsync(Path.Combine(archives.Folder, damaged), [1, 2, 3], TestContext.Current.CancellationToken);
+        var refused = await RunAsync("audit-archive", "show", "FUND", damaged);
+
+        Assert.Equal(1, refused.Code);
+        Assert.StartsWith($"Neither the key of the organization FUND nor the platform's reads the archive {damaged} whole", refused.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("   at ", refused.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Declaring_the_platforms_key_lost_does_nothing_while_the_key_exists()
+    {
+        // Review R5-Y01: the way out of PlatformKeyMissingException never touches a cabinet whose key is in place.
+        var listed = await RunAsync("platform-key", "lost");
+        var confirmed = await RunAsync("platform-key", "lost", "--yes");
+
+        Assert.Equal((0, 0), (listed.Code, confirmed.Code));
+        Assert.StartsWith("The master database holds the key of the platform's files: nothing is lost", listed.Output, StringComparison.Ordinal);
+        Assert.StartsWith("The master database holds the key of the platform's files: nothing is lost", confirmed.Output, StringComparison.Ordinal);
     }
 
     /// <summary>

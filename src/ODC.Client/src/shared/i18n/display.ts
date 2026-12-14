@@ -274,5 +274,6 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "email.retried": msg({ message: "Повторне надсилання листа з черги", context: "audit" }),
     "email.discarded": msg({ message: "Лист вилучено з черги", context: "audit" }),
     "storage.platform-key-created": msg({ message: "Створено ключ файлів платформи", context: "audit" }),
+    "storage.platform-key-lost": msg({ message: "Ключ файлів платформи визнано втраченим", context: "audit" }),
     "data.changed": msg({ message: "Зміна даних", context: "audit" }),
 };

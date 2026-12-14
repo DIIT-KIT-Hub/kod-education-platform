@@ -150,6 +150,30 @@ public sealed class OrganizationDatabaseTests
     }
 
     [Fact]
+    public void An_organization_whose_preparation_was_put_off_is_unavailable_and_waits_for_the_background_work()
+    {
+        // Review R4-Y04 = R5-Y03: a start that met a held lifecycle lock puts the organization off instead of waiting.
+        var schema = new OrganizationSchema();
+        var organization = New();
+        organization.Migrated(schema.Latest, DateTimeOffset.UnixEpoch);
+
+        schema.Deferred(organization.Id);
+        Assert.False(schema.IsReady(organization));
+        Assert.Equal([organization.Id], schema.DeferredOrganizations);
+
+        // Prepared later: available, nothing waits.
+        schema.Prepared(organization.Id);
+        Assert.True(schema.IsReady(organization));
+        Assert.Empty(schema.DeferredOrganizations);
+
+        // A preparation that then fails is a failure: unavailable, but no longer tried by the background work.
+        schema.Deferred(organization.Id);
+        schema.Failed(organization.Id);
+        Assert.False(schema.IsReady(organization));
+        Assert.Empty(schema.DeferredOrganizations);
+    }
+
+    [Fact]
     public void Databases_and_roles_are_administered_with_their_own_account_when_one_is_configured()
     {
         var secrets = new OrganizationSecrets(new EphemeralDataProtectionProvider());

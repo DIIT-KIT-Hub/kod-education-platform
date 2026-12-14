@@ -135,6 +135,34 @@ public sealed class FileKeys(
     public void Dispose() => _gate.Dispose();
 
     /// <summary>
+    /// The archives of the audit trail written with the platform's key: the platform's own (<c>platform-before-…</c>), the
+    /// trails deleted organizations left (<c>…-deleted-…</c>) and the operator's archives of an organization the registry
+    /// no longer holds (given to the platform when it was deleted).
+    /// </summary>
+    /// <param name="master">The master database (the registry).</param>
+    /// <param name="folder">The folder of the archives.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Their paths, in name order (none when the folder does not exist).</returns>
+    internal static async Task<List<string>> PlatformArchivesAsync(MasterDbContext master, string folder, CancellationToken cancellationToken)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return [];
+        }
+
+        var known = (await master.Organizations.AsNoTracking().Select(static o => o.Id).ToListAsync(cancellationToken))
+            .Select(static id => id.ToString("N", System.Globalization.CultureInfo.InvariantCulture))
+            .ToHashSet(StringComparer.Ordinal);
+        var archives = Directory.EnumerateFiles(folder, "*.jsonl.odc")
+            .Where(file => Path.GetFileName(file) is var name
+                && (name.StartsWith(AuditArchives.PlatformTrail + "-before-", StringComparison.Ordinal)
+                    || name.Contains("-deleted-", StringComparison.Ordinal)
+                    || (name.Contains("-before-", StringComparison.Ordinal) && AuditArchives.OwnerOf(name) is { } owner && !known.Contains(owner))))
+            .Order(StringComparer.Ordinal);
+        return [.. archives];
+    }
+
+    /// <summary>
     /// What shows that the platform had a key of its files before (review R5-V07): a file in the platform's folder of the
     /// private storage, an archive of the audit trail written with it — the platform's own (<c>platform-before-…</c>),
     /// the trail a deleted organization left (<c>…-deleted-…</c>) or an operator's archive of an organization the registry
@@ -145,7 +173,7 @@ public sealed class FileKeys(
     /// <param name="master">The master database.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A description of each trace found (empty: none).</returns>
-    private async Task<List<string>> FindTracesAsync(IServiceProvider services, MasterDbContext master, CancellationToken cancellationToken)
+    internal async Task<List<string>> FindTracesAsync(IServiceProvider services, MasterDbContext master, CancellationToken cancellationToken)
     {
         List<string> traces = [];
         var folder = StorageOptions.PlatformFolder(StorageOptions.RootOf(storage.Value, environment));
@@ -155,19 +183,9 @@ public sealed class FileKeys(
         }
 
         var archives = AuditArchives.FolderOf(organizations.Value, environment);
-        if (Directory.Exists(archives))
+        if (await PlatformArchivesAsync(master, archives, cancellationToken) is [var archive, ..])
         {
-            var known = (await master.Organizations.AsNoTracking().Select(static o => o.Id).ToListAsync(cancellationToken))
-                .Select(static id => id.ToString("N", System.Globalization.CultureInfo.InvariantCulture))
-                .ToHashSet(StringComparer.Ordinal);
-            var archive = Directory.EnumerateFiles(archives, "*.jsonl.odc").Select(Path.GetFileName).OfType<string>().FirstOrDefault(name =>
-                name.StartsWith(AuditArchives.PlatformTrail + "-before-", StringComparison.Ordinal)
-                || name.Contains("-deleted-", StringComparison.Ordinal)
-                || (name.Contains("-before-", StringComparison.Ordinal) && AuditArchives.OwnerOf(name) is { } owner && !known.Contains(owner)));
-            if (archive is not null)
-            {
-                traces.Add($"the audit archives of the platform in {archives} (for example {archive})");
-            }
+            traces.Add($"the audit archives of the platform in {archives} (for example {Path.GetFileName(archive)})");
         }
 
         if (await master.MediaFiles.AnyAsync(cancellationToken))

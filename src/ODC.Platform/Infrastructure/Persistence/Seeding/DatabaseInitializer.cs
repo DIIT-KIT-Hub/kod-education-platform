@@ -66,6 +66,11 @@ public sealed partial class DatabaseInitializer(
     ILogger<DatabaseInitializer> logger)
 {
     /// <summary>
+    /// The oldest PostgreSQL server the cabinet runs on (<c>server_version_num</c> of 16.0; review R5-N10).
+    /// </summary>
+    public const int MinimumServerVersion = 160000;
+
+    /// <summary>
     /// The key of the advisory lock that lets one start at a time prepare the databases ("ODC start").
     /// </summary>
     private const long StartLockKey = 0x4F44_4353_5441_5254;
@@ -134,6 +139,18 @@ public sealed partial class DatabaseInitializer(
     ];
 
     /// <summary>
+    /// Why a PostgreSQL server of this version cannot serve the cabinet (review R5-N10): below 16 the grants of roles —
+    /// <c>CREATEROLE</c> without a superuser, the options of a membership (<c>SET</c>, <c>INHERIT</c>, <c>ADMIN</c>) the
+    /// organizations' roles and the master's creation rely on — follow other rules.
+    /// </summary>
+    /// <param name="serverVersionNumber">The server's <c>server_version_num</c> (e.g. 160004, 180001).</param>
+    /// <returns>The reason to stop, or <see langword="null"/> when the version will do.</returns>
+    public static string? ServerVersionRefusal(int serverVersionNumber)
+        => serverVersionNumber >= MinimumServerVersion
+            ? null
+            : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"The PostgreSQL server is version {serverVersionNumber / 10000}.{serverVersionNumber % 10000} (server_version_num {serverVersionNumber}); the cabinet needs PostgreSQL 16 or newer (its roles, CREATEROLE without a superuser and the options of role memberships follow the rules of 16+). Upgrade the server (docs/DEPLOYMENT.md).");
+
+    /// <summary>
     /// Applies migrations and seeds the data.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -143,6 +160,17 @@ public sealed partial class DatabaseInitializer(
         // Several servers starting at once take turns: the start creates roles, migrates and seeds, none of which may
         // run twice at the same time. The lock is the session's and ends with the connection.
         await using var startLock = await TakeStartLockAsync(cancellationToken);
+
+        // A server older than PostgreSQL 16 grants roles by other rules than the ones the cabinet's roles rely on (review
+        // R5-N10): the start stops before it changes anything, in every environment.
+        await EnsureServerVersionAsync(startLock, cancellationToken);
+
+        // A new server's first start: the master database is created by the administration account and owned by the
+        // owner of ConnectionStrings:Database (review R5-N07), which has no CREATEDB.
+        if (await admin.EnsureMasterDatabaseAsync(master, cancellationToken))
+        {
+            LogMasterCreated(logger, master.DatabaseName);
+        }
 
         // The master is migrated by its owner, then its application role gets its password and privileges, and only then
         // does anything open the application's connection (review R5-Q05).
@@ -201,25 +229,114 @@ public sealed partial class DatabaseInitializer(
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    public async Task PrepareMasterRoleAsync(CancellationToken cancellationToken)
-    {
-        await admin.EnsureMasterRoleAsync(master, databaseOptions.Value.ApplicationConnectionLimit(organizationOptions.Value.Servers), cancellationToken);
-        await admin.GrantMasterAsync(master, cancellationToken);
-    }
+    public Task PrepareMasterRoleAsync(CancellationToken cancellationToken)
+        => PrepareMasterRoleAsync(onlyKnownTables: false, cancellationToken);
 
     /// <summary>
-    /// Repairs the master's application role for an operator's command (<see cref="PrepareMasterRoleAsync"/>) under the
-    /// start's lock (review R4-X03): a server starting at the same moment changes the same role's password, connection
-    /// limit and privileges, and the two would otherwise meet as <c>tuple concurrently updated</c>, a refused password
-    /// (28P01) or too many connections (53300). The command waits for a start under way; the lock ends with the repair.
+    /// Repairs the master's application role for an operator's command (<see cref="PrepareMasterRoleAsync(CancellationToken)"/>)
+    /// under the start's lock (review R4-X03): a server starting at the same moment changes the same role's password,
+    /// connection limit and privileges, and the two would otherwise meet as <c>tuple concurrently updated</c>, a refused
+    /// password (28P01) or too many connections (53300). The command waits for a start under way; the lock ends with the
+    /// repair. A command never runs against a master a newer version migrated (<see cref="KnownMigrations"/>, review
+    /// R2-Y04 = R5-Y02), and it only grants what its own model needs: the tables it does not know — the servers of
+    /// another version use them — keep their privileges, which the start of the version that knows them decides.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
     public async Task RepairMasterRoleAsync(CancellationToken cancellationToken)
     {
         await using var startLock = await TakeStartLockAsync(cancellationToken);
-        await PrepareMasterRoleAsync(cancellationToken);
+        await EnsureServerVersionAsync(startLock, cancellationToken);
+        await using (var owner = master.OwnerContext(TimeSpan.FromSeconds(organizationOptions.Value.MigrationTimeoutSeconds)))
+        {
+            await KnownMigrations.EnsureAsync(owner.Database, owner.Database.GetDbConnection().Database, cancellationToken);
+        }
+
+        await PrepareMasterRoleAsync(onlyKnownTables: true, cancellationToken);
     }
+
+    /// <summary>
+    /// Holds the start's lock for an operator's command that must not meet a start (<c>platform-key lost --yes</c>, review
+    /// R5-Y01): a start waits until it is given back.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The lock; disposing it gives it back.</returns>
+    public async Task<IAsyncDisposable> HoldStartLockAsync(CancellationToken cancellationToken)
+        => await TakeStartLockAsync(cancellationToken);
+
+    /// <summary>
+    /// Prepares the organizations whose preparation a start put off because another operation held their lifecycle lock
+    /// (review R4-Y04, <see cref="OrganizationSchema.Deferred"/>): each whose lock is free now, without waiting; one still
+    /// held waits for the next round. The background work calls it every round.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>How many were prepared now.</returns>
+    public async Task<int> PrepareDeferredAsync(CancellationToken cancellationToken)
+    {
+        var deferred = schema.DeferredOrganizations;
+        if (deferred.Count == 0)
+        {
+            return 0;
+        }
+
+        var typeId = await db.UnitTypes.AsNoTracking().Where(static t => t.IsOrganization).OrderBy(static t => t.SortOrder).Select(static t => t.Id).FirstOrDefaultAsync(cancellationToken);
+        registry.Invalidate();
+        var all = (await registry.GetAllAsync(cancellationToken)).ToList();
+        var prepared = 0;
+        foreach (var id in deferred)
+        {
+            var order = all.FindIndex(o => o.Id == id);
+            var code = order >= 0 ? all[order].Code : id.ToString();
+            try
+            {
+                if (await PrepareAsync(id, typeId, Math.Max(order, 0), TimeSpan.Zero, reportDeferral: false, cancellationToken))
+                {
+                    prepared++;
+                    LogDeferredPrepared(logger, code);
+                }
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                schema.Failed(id);
+                LogPrepareFailed(logger, code, exception);
+            }
+        }
+
+        registry.Invalidate();
+        return prepared;
+    }
+
+    /// <summary>
+    /// Stops the start or the command on a PostgreSQL server older than 16 (review R5-N10, <see cref="ServerVersionRefusal"/>).
+    /// </summary>
+    /// <param name="connection">An open connection to the server (the start's lock).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="InvalidOperationException">When the server is too old.</exception>
+    private static async Task EnsureServerVersionAsync(NpgsqlConnection connection, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand("SELECT current_setting('server_version_num')::int", connection);
+        if (ServerVersionRefusal((int)(await command.ExecuteScalarAsync(cancellationToken))!) is { } refusal)
+        {
+            throw new InvalidOperationException(refusal);
+        }
+    }
+
+    /// <summary>
+    /// Logs that the start created the master database (review R5-N07).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="database">The database's name.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The master database {Database} did not exist: the administration account created it, owned by the account of ConnectionStrings:Database")]
+    private static partial void LogMasterCreated(ILogger logger, string database);
+
+    /// <summary>
+    /// Logs that an organization whose preparation a start put off was prepared (review R4-Y04).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="code">The organization's code.</param>
+    [LoggerMessage(Level = LogLevel.Information, Message = "The organization {Code}, whose preparation the start put off, is prepared and available again")]
+    private static partial void LogDeferredPrepared(ILogger logger, string code);
 
     /// <summary>
     /// Logs that the owner's account of the master database holds powers it does not need.
@@ -310,8 +427,18 @@ public sealed partial class DatabaseInitializer(
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="code">The organization's code.</param>
-    [LoggerMessage(Level = LogLevel.Information, Message = "The start waits for another operation on the organization {Code} (a backup, a restore, a rotation of its passwords, a suspension, a resumption or a deletion) to finish")]
-    private static partial void LogWaitingForLifecycle(ILogger logger, string code);
+    /// <param name="seconds">How long it waits at most (Organizations:StartLockWaitSeconds).</param>
+    [LoggerMessage(Level = LogLevel.Information, Message = "The start waits up to {Seconds} s for another operation on the organization {Code} (a backup, a restore, a rotation of its passwords, a suspension, a resumption or a deletion) to finish")]
+    private static partial void LogWaitingForLifecycle(ILogger logger, string code, int seconds);
+
+    /// <summary>
+    /// Logs that an organization's preparation was put off (review R4-Y04): another operation held its lifecycle lock.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="code">The organization's code.</param>
+    /// <param name="seconds">How long the start waited.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Another operation on the organization {Code} (a backup, a restore, a deletion…) held its lifecycle lock for more than {Seconds} s (Organizations:StartLockWaitSeconds): its preparation is put off and it is unavailable (503 organization_unavailable) until the lock is free; the background work prepares it then, within 30 s")]
+    private static partial void LogPreparationDeferred(ILogger logger, string code, int seconds);
 
     /// <summary>
     /// Logs a seeding step that failed (the start goes on).
@@ -557,6 +684,20 @@ public sealed partial class DatabaseInitializer(
     }
 
     /// <summary>
+    /// Creates or repairs the master's application role and sets its privileges.
+    /// </summary>
+    /// <param name="onlyKnownTables">Whether the tables outside this version's model are left alone (an operator's
+    /// command: <see cref="OrganizationDatabaseAdmin.GrantMasterAsync(MasterDatabase, bool, CancellationToken)"/>).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task PrepareMasterRoleAsync(bool onlyKnownTables, CancellationToken cancellationToken)
+    {
+        var limit = databaseOptions.Value.ApplicationConnectionLimit(organizationOptions.Value.Servers, organizationOptions.Value.MigrationParallelism);
+        await admin.EnsureMasterRoleAsync(master, limit, cancellationToken);
+        await admin.GrantMasterAsync(master, onlyKnownTables, cancellationToken);
+    }
+
+    /// <summary>
     /// Takes the start's lock (waiting while another start or an operator's repair of the master's role holds it).
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -618,11 +759,12 @@ public sealed partial class DatabaseInitializer(
         var typeId = (await GetOrganizationTypeAsync(types, cancellationToken)).Id;
         var all = (await registry.GetAllAsync(cancellationToken)).Select(static (o, i) => (o.Id, o.Code, Order: i)).ToList();
         var parallel = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, organizationOptions.Value.MigrationParallelism), CancellationToken = cancellationToken };
+        var wait = TimeSpan.FromSeconds(organizationOptions.Value.StartLockWaitSeconds);
         await Parallel.ForEachAsync(all, parallel, async (item, token) =>
         {
             try
             {
-                await PrepareAsync(item.Id, typeId, item.Order, token);
+                await PrepareAsync(item.Id, typeId, item.Order, wait, reportDeferral: true, token);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -639,22 +781,32 @@ public sealed partial class DatabaseInitializer(
     /// <param name="id">The organization.</param>
     /// <param name="typeId">The unit type of a root to restore.</param>
     /// <param name="order">The display order of a root to restore.</param>
+    /// <param name="wait">How long to wait for the organization's lifecycle lock another operation holds.</param>
+    /// <param name="reportDeferral">Whether a preparation put off is logged (the start; the background work's later
+    /// attempts stay quiet).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A task.</returns>
-    private async Task PrepareAsync(Guid id, Guid typeId, int order, CancellationToken cancellationToken)
+    /// <returns><see langword="false"/> when the preparation was put off (another operation held the lock all the
+    /// while: the organization stays unavailable, <see cref="OrganizationSchema.Deferred"/>), else <see langword="true"/>.</returns>
+    private async Task<bool> PrepareAsync(Guid id, Guid typeId, int order, TimeSpan wait, bool reportDeferral, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
         var lifecycle = scope.ServiceProvider.GetRequiredService<OrganizationProvisioning>();
         var admin = scope.ServiceProvider.GetRequiredService<OrganizationDatabaseAdmin>();
-        var organization = await master.Organizations.FirstAsync(o => o.Id == id, cancellationToken);
+        if (await master.Organizations.FirstOrDefaultAsync(o => o.Id == id, cancellationToken) is not { } organization)
+        {
+            // Gone meanwhile (a deferred one the background work tries again).
+            schema.Prepared(id);
+            return true;
+        }
+
         switch (organization.State)
         {
             case OrganizationState.Deleting:
                 // Under the lock of that organization, like the background work (which may hold it on another server).
                 LogDeletionFinished(logger, organization.Code);
                 await lifecycle.FinishDeletionAsync(id, wait: false, cancellationToken);
-                return;
+                return true;
             case OrganizationState.Creating:
                 // Finished as the background work does it, in a scope of its own and under the lock of that
                 // organization (another server's background work may hold it), with the administrator's choice of the
@@ -665,20 +817,40 @@ public sealed partial class DatabaseInitializer(
                     await creation.ServiceProvider.GetRequiredService<OrganizationProvisioning>().FinishCreationAsync(id, cancellationToken);
                 }
 
-                return;
+                return true;
         }
 
         // Under the lifecycle lock of the organization (review R5-08, R4-X03): a backup, a restore, a rotation of the
         // passwords, a suspension, a resumption or a deletion under way — a request or an operator's command, on any
         // server — finishes before the start settles a rotation, repairs the roles or migrates the database, and the
-        // organization is read again after it.
-        await using var held = await HoldLifecycleAsync(organization, master, cancellationToken);
+        // organization is read again after it. The start waits for it at most Organizations:StartLockWaitSeconds (review
+        // R4-Y04): an operator's backup of an hour no longer holds the whole cabinet back; the organization is left out,
+        // unavailable, and the background work prepares it once the lock is free.
+        await using var held = await HoldLifecycleAsync(organization, master, wait, cancellationToken);
+        if (held is null)
+        {
+            schema.Deferred(id);
+            if (reportDeferral)
+            {
+                // Said once, by the start: the background work's later attempts (no wait) stay quiet until one succeeds.
+                LogPreparationDeferred(logger, organization.Code, (int)wait.TotalSeconds);
+            }
+
+            return false;
+        }
+
         await master.Entry(organization).ReloadAsync(cancellationToken);
         if (master.Entry(organization).State == EntityState.Detached || organization.State is not (OrganizationState.Active or OrganizationState.Suspended))
         {
             // Deleted or being deleted meanwhile: the deletion (or the next start) finishes it.
-            return;
+            schema.Prepared(id);
+            return true;
         }
+
+        // A restore the process did not finish (review R5-N08: a signal or a crash between the marker and the end of the
+        // replacement) is finished first; one that cannot be finished fails the preparation with the reason, and the
+        // organization stays unavailable.
+        await scope.ServiceProvider.GetRequiredService<OrganizationBackups>().SettleInterruptedRestoreAsync(organization, held, cancellationToken);
 
         // A rotation of the passwords that was interrupted, then the roles and the privileges (a suspended database stays
         // locked). A missing database is not created again empty: the organization stays unavailable until it is
@@ -705,7 +877,7 @@ public sealed partial class DatabaseInitializer(
         schema.Prepared(id);
         if (!organization.IsActive)
         {
-            return;
+            return true;
         }
 
         var (added, left) = await Departures.ReconcileAsync(scopes, scope.ServiceProvider.GetRequiredService<Memberships>(), organization, timeProvider, cancellationToken);
@@ -745,17 +917,19 @@ public sealed partial class DatabaseInitializer(
 
             await MemberSync.CopyAsync(target, profiles, cancellationToken);
         });
+        return true;
     }
 
     /// <summary>
     /// Takes the lifecycle lock of an organization for its preparation, saying so when the start has to wait for another
-    /// holder (a long backup).
+    /// holder (a long backup), at most a while (review R4-Y04).
     /// </summary>
     /// <param name="organization">The organization.</param>
     /// <param name="master">The master database of the preparation's scope.</param>
+    /// <param name="wait">How long to wait for another holder (<see cref="TimeSpan.Zero"/>: not at all).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The connection holding the lock.</returns>
-    private async Task<NpgsqlConnection> HoldLifecycleAsync(Organization organization, MasterDbContext master, CancellationToken cancellationToken)
+    /// <returns>The lock, or <see langword="null"/> when another operation held it all the while.</returns>
+    private async Task<MasterLock?> HoldLifecycleAsync(Organization organization, MasterDbContext master, TimeSpan wait, CancellationToken cancellationToken)
     {
         var connectionString = master.Database.GetConnectionString() ?? throw new InvalidOperationException("The master database has no connection string.");
         if (await MasterLocks.TakeAsync(connectionString, MasterLocks.LifecycleOf(organization.Id), wait: false, cancellationToken) is { } taken)
@@ -763,9 +937,13 @@ public sealed partial class DatabaseInitializer(
             return taken;
         }
 
-        LogWaitingForLifecycle(logger, organization.Code);
-        return await MasterLocks.TakeAsync(connectionString, MasterLocks.LifecycleOf(organization.Id), wait: true, cancellationToken)
-            ?? throw new InvalidOperationException($"The lifecycle lock of the organization {organization.Code} was not taken.");
+        if (wait <= TimeSpan.Zero)
+        {
+            return null;
+        }
+
+        LogWaitingForLifecycle(logger, organization.Code, (int)wait.TotalSeconds);
+        return await MasterLocks.TakeAsync(connectionString, MasterLocks.LifecycleOf(organization.Id), wait, cancellationToken);
     }
 
     /// <summary>

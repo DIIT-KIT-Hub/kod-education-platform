@@ -133,7 +133,7 @@ public sealed partial class OrganizationProvisioning(
         }
         catch
         {
-            await RemoveFailedCreationAsync(organization.Id);
+            await RemoveFailedCreationAsync(organization.Id, connection);
             throw;
         }
 
@@ -170,7 +170,7 @@ public sealed partial class OrganizationProvisioning(
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            await FailCreationAsync(organization, exception);
+            await FailCreationAsync(organization, exception, connection);
             return false;
         }
     }
@@ -316,6 +316,14 @@ public sealed partial class OrganizationProvisioning(
             return Error.Validation(Texts.T("Відновити можна лише призупинену організацію."));
         }
 
+        // A restore the process did not finish (review R5-N08) is finished or undone first: the organization resumes with
+        // its database and files of one moment.
+        // Neither its database nor a restored one beside it: nothing to resume (the marker, if any, stays for a restore).
+        if (await admin.DatabaseExistsAsync(organization, cancellationToken) || await admin.RestoreDatabaseExistsAsync(organization, cancellationToken))
+        {
+            await backups.SettleInterruptedRestoreAsync(organization, lifecycle, cancellationToken);
+        }
+
         if (!await admin.DatabaseExistsAsync(organization, cancellationToken))
         {
             return Error.Validation(Texts.T("Бази даних організації немає на сервері: спершу відновіть її з резервної копії."), "organization_database_missing");
@@ -391,7 +399,7 @@ public sealed partial class OrganizationProvisioning(
         // The deletion is decided and saved: what the request does not finish (the trail of a large organization takes
         // its time, a client or a proxy that gives up cancels it) the background work finishes within its period, not
         // the next start (OrganizationCreationService; review R5-Q03), once this request's lock is gone.
-        await FinishDeletionLockedAsync(id, cancellationToken);
+        await FinishDeletionLockedAsync(id, lifecycle, cancellationToken);
         return organization;
     }
 
@@ -408,18 +416,20 @@ public sealed partial class OrganizationProvisioning(
     public async Task<bool> FinishDeletionAsync(Guid id, bool wait, CancellationToken cancellationToken)
     {
         await using var connection = await TryLockAsync(MasterLocks.LifecycleOf(id), wait ? Timeout.InfiniteTimeSpan : TimeSpan.Zero, cancellationToken);
-        return connection is not null && await FinishDeletionLockedAsync(id, cancellationToken);
+        return connection is not null && await FinishDeletionLockedAsync(id, connection, cancellationToken);
     }
 
     /// <summary>
     /// Finishes the deletion of an organization (also of one whose creation failed): whatever of it still exists. The
     /// audit trail of a deleted one is exported first, and nothing is dropped unless the export succeeded (review I8.4);
-    /// a creation that failed has nothing to keep.
+    /// a creation that failed has nothing to keep. The lifecycle lock the caller holds is confirmed before the database
+    /// is dropped (review R5-W02): a lock whose session ended stops the deletion before it, never in a restore's middle.
     /// </summary>
     /// <param name="organization">The organization (tracked by the master context of this scope).</param>
+    /// <param name="held">The organization's lifecycle lock the caller holds (null: a test without one).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    public async Task RemoveAsync(Organization organization, CancellationToken cancellationToken)
+    public async Task RemoveAsync(Organization organization, MasterLock? held, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(organization);
         if (organization.State == OrganizationState.Deleting)
@@ -446,8 +456,17 @@ public sealed partial class OrganizationProvisioning(
             if (await admin.DatabaseExistsAsync(organization, cancellationToken))
             {
                 // One archive per deletion (review R4-V04): a deletion finished again finds it with the same content and
-                // writes neither the file nor its entry again.
-                var kept = await archives.KeepTrailOfAsync(organization, cancellationToken);
+                // writes neither the file nor its entry again. An export of an earlier attempt that no longer reads whole
+                // (cut off on the disk) is replaced by the fresh one — the database still holds the trail — and audited
+                // (review R4-W03), instead of failing every attempt.
+                var kept = await archives.KeepTrailOfAsync(organization, held, cancellationToken);
+                if (kept.ReplacedDamaged)
+                {
+                    LogExportReplaced(logger, organization.Code, Path.GetFileName(kept.File!));
+                    audit.Add(AuditActions.OrganizationArchiveDamaged, nameof(Organization), organization.Id.ToString(), $"Попередній експорт журналу аудиту організації {organization.Code} {Path.GetFileName(kept.File!)} не читався до кінця (пошкоджений чи обірваний): його замінено новим експортом із бази організації", AuditTrail.Platform);
+                    await master.SaveChangesAsync(cancellationToken);
+                }
+
                 if (!kept.Reused || adopted > 0 || !await IsTrailExportRecordedAsync(organization.Id, kept.Sha256, cancellationToken))
                 {
                     var details = kept.File is { } file
@@ -464,12 +483,18 @@ public sealed partial class OrganizationProvisioning(
             }
         }
 
+        // Nothing is dropped unless the lifecycle lock is still this deletion's (review R5-W02): a session that ended let a
+        // restore or a backup in, and dropping now would take their database from under them.
+        await EnsureHeldAsync(held, cancellationToken);
         await admin.DropAsync(organization, cancellationToken);
         var folder = StorageOptions.OrganizationFolder(StorageOptions.RootOf(storage.Value, environment), organization.Id);
         if (Directory.Exists(folder))
         {
             Directory.Delete(folder, recursive: true);
         }
+
+        // What an interrupted restore left beside the folder (its marker, review R5-N08) goes with the organization.
+        OrganizationBackups.ForgetRestoreOf(StorageOptions.RootOf(storage.Value, environment), organization.Id);
 
         foreach (var removal in removals)
         {
@@ -567,7 +592,7 @@ public sealed partial class OrganizationProvisioning(
             throw new InvalidOperationException($"The organization {organization.Code} is {organization.State}: only an active or suspended one is backed up.");
         }
 
-        return await backups.BackupAsync(organization, cancellationToken);
+        return await backups.BackupAsync(organization, lifecycle, cancellationToken);
     }
 
     /// <summary>
@@ -584,7 +609,7 @@ public sealed partial class OrganizationProvisioning(
     {
         await using var lifecycle = await TryLockAsync(MasterLocks.LifecycleOf(id), Timeout.InfiniteTimeSpan, cancellationToken);
         var organization = await ReadAsync(id, cancellationToken) ?? throw new InvalidOperationException("The organization is gone (deleted meanwhile).");
-        return await backups.RestoreAsync(organization, folder, cancellationToken);
+        return await backups.RestoreAsync(organization, folder, lifecycle, cancellationToken);
     }
 
     /// <summary>
@@ -623,9 +648,10 @@ public sealed partial class OrganizationProvisioning(
     /// deleted is never touched.
     /// </summary>
     /// <param name="id">The organization.</param>
+    /// <param name="held">The lifecycle lock the caller holds (null: a test without one).</param>
     /// <returns><see langword="true"/> when it was still being created and is removed; <see langword="false"/> when it is
     /// gone or in another state (left as it is).</returns>
-    internal async Task<bool> RemoveFailedCreationAsync(Guid id)
+    internal async Task<bool> RemoveFailedCreationAsync(Guid id, MasterLock? held = null)
     {
         master.ChangeTracker.Clear();
         if (await master.Organizations.FirstOrDefaultAsync(o => o.Id == id, CancellationToken.None) is not { State: OrganizationState.Creating } stored)
@@ -633,7 +659,7 @@ public sealed partial class OrganizationProvisioning(
             return false;
         }
 
-        await RemoveAsync(stored, CancellationToken.None);
+        await RemoveAsync(stored, held, CancellationToken.None);
         return true;
     }
 
@@ -649,6 +675,25 @@ public sealed partial class OrganizationProvisioning(
     /// <returns>409 <c>organization_busy</c>.</returns>
     private static Error Busy()
         => Error.Conflict(Texts.T("З організацією зараз виконується інша дія (резервне копіювання, відновлення, зміна паролів, призупинення чи видалення). Спробуйте за хвилину."), "organization_busy");
+
+    /// <summary>
+    /// Confirms that the caller still holds its lock before a step that cannot be undone (review R5-W02).
+    /// </summary>
+    /// <param name="held">The lock, or <see langword="null"/> when the caller holds none (a test).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private static Task EnsureHeldAsync(MasterLock? held, CancellationToken cancellationToken)
+        => held is null ? Task.CompletedTask : held.EnsureHeldAsync(cancellationToken);
+
+    /// <summary>
+    /// Logs that the export of a trail an earlier attempt of the deletion wrote did not read whole and was replaced by a
+    /// fresh one (review R4-W03).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="code">The organization's code.</param>
+    /// <param name="name">The archive's file name.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The export {Name} of the audit trail of the organization {Code} being deleted did not read whole (damaged or cut off); it was replaced by a fresh export of its database")]
+    private static partial void LogExportReplaced(ILogger logger, string code, string name);
 
     /// <summary>
     /// Logs that the background work created an organization.
@@ -763,14 +808,15 @@ public sealed partial class OrganizationProvisioning(
     /// </summary>
     /// <param name="organization">The organization.</param>
     /// <param name="exception">The failure.</param>
+    /// <param name="held">The lifecycle lock the caller holds.</param>
     /// <returns>A task.</returns>
-    private async Task FailCreationAsync(Organization organization, Exception exception)
+    private async Task FailCreationAsync(Organization organization, Exception exception, MasterLock? held)
     {
         LogCreationFailed(logger, organization.Code, exception);
         var (code, name, requestedBy) = (organization.Code, organization.Name, organization.RequestedBy);
         try
         {
-            if (!await RemoveFailedCreationAsync(organization.Id))
+            if (!await RemoveFailedCreationAsync(organization.Id, held))
             {
                 // Not being created any more (activated by a save whose answer was lost, or gone): nothing of it is
                 // removed, and no failure is recorded for a creation that is no longer under way.
@@ -810,9 +856,10 @@ public sealed partial class OrganizationProvisioning(
     /// Finishes the deletion of an organization under its lifecycle lock, which the caller holds.
     /// </summary>
     /// <param name="id">The organization.</param>
+    /// <param name="held">The lifecycle lock the caller holds.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Whether this call finished the deletion.</returns>
-    private async Task<bool> FinishDeletionLockedAsync(Guid id, CancellationToken cancellationToken)
+    private async Task<bool> FinishDeletionLockedAsync(Guid id, MasterLock? held, CancellationToken cancellationToken)
     {
         // Read after the lock, from the database (this scope may track it from before): the holder before may have
         // finished it.
@@ -823,7 +870,7 @@ public sealed partial class OrganizationProvisioning(
 
         var organization = await master.Organizations.FirstAsync(o => o.Id == id, cancellationToken);
         await master.Entry(organization).ReloadAsync(cancellationToken);
-        await RemoveAsync(organization, cancellationToken);
+        await RemoveAsync(organization, held, cancellationToken);
         return true;
     }
 
@@ -853,7 +900,7 @@ public sealed partial class OrganizationProvisioning(
     /// <param name="wait">How long to wait while another one holds it (<see cref="TimeSpan.Zero"/>: not at all,
     /// <see cref="Timeout.InfiniteTimeSpan"/>: until it is free, only the cancellation ends the wait).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The connection holding the lock, or <see langword="null"/> when another one held it all the while.</returns>
-    private Task<NpgsqlConnection?> TryLockAsync(string key, TimeSpan wait, CancellationToken cancellationToken)
+    /// <returns>The lock, or <see langword="null"/> when another one held it all the while.</returns>
+    private Task<MasterLock?> TryLockAsync(string key, TimeSpan wait, CancellationToken cancellationToken)
         => MasterLocks.TakeAsync(master.Database.GetConnectionString() ?? throw new InvalidOperationException("The master database has no connection string."), key, wait, cancellationToken);
 }
