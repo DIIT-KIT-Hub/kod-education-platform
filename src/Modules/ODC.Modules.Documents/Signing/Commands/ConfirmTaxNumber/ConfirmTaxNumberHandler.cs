@@ -14,7 +14,10 @@ namespace ODC.Modules.Documents.Signing.Commands.ConfirmTaxNumber;
 /// certificate of the trust list in force, carrying the account's number; the national algorithms by the IIT library)
 /// as an enveloped CAdES signature holding exactly those bytes, then binds the number to the account
 /// (<see cref="SignerTaxNumbers.ConfirmAsync"/>: refused when another account's owner confirmed it first), keeps the
-/// signed statement as evidence, tells the other accounts holding the number and audits it.
+/// signed statement as evidence, tells the other accounts holding the number and audits it. The certificate is judged
+/// at the moment of receipt (review R2-W03): the challenge's ten minutes bound when the statement was signed, so the
+/// signing time the browser's clock wrote neither decides nor refuses anything. A statement confirms once (its digest
+/// is kept with the evidence), and only for an address its owner proved (review R2-Y01).
 /// </summary>
 /// <param name="currentUser">The current user.</param>
 /// <param name="taxNumbers">The taxpayer numbers of the accounts.</param>
@@ -29,14 +32,10 @@ internal sealed class ConfirmTaxNumberHandler(
     TimeProvider timeProvider) : IRequestHandler<ConfirmTaxNumberCommand, Result>
 {
     /// <summary>
-    /// The error code of a challenge that is not in force, not this account's or not of the number it holds now.
+    /// The error code of a challenge that is not in force, not this account's, not of the number it holds now or
+    /// answered before (<see cref="TaxNumberChallenges.InvalidCode"/>).
     /// </summary>
-    public const string ChallengeInvalidCode = "tax_number_challenge_invalid";
-
-    /// <summary>
-    /// How far the signing time in the signature may be from the challenge and the receipt (the browser's clock).
-    /// </summary>
-    private static readonly TimeSpan AllowedClockSkew = TimeSpan.FromMinutes(10);
+    public const string ChallengeInvalidCode = TaxNumberChallenges.InvalidCode;
 
     /// <inheritdoc />
     public async Task<Result> HandleAsync(ConfirmTaxNumberCommand request, CancellationToken cancellationToken)
@@ -50,7 +49,7 @@ internal sealed class ConfirmTaxNumberHandler(
         var challenge = challenges.Read(request.Challenge);
         if (challenge is null || challenge.UserId != me)
         {
-            return Invalid();
+            return TaxNumberChallenges.Invalid();
         }
 
         var account = await taxNumbers.ReadAsync(me, cancellationToken);
@@ -61,15 +60,21 @@ internal sealed class ConfirmTaxNumberHandler(
 
         // An administrator changed the number since the challenge was issued: it confirms nothing now. Nor does a
         // statement naming an address the account no longer has (review R2-W02: the statement names the account by it).
-        var (taxNumber, confirmed, email) = account.Value;
+        var (taxNumber, confirmed, email, emailConfirmed) = account.Value;
         if (!string.Equals(taxNumber, challenge.TaxNumber, StringComparison.Ordinal) || !string.Equals(email, challenge.Email, StringComparison.OrdinalIgnoreCase))
         {
-            return Invalid();
+            return TaxNumberChallenges.Invalid();
         }
 
         if (confirmed)
         {
             return Result.Success();
+        }
+
+        // Review R2-Y01: the statement names the account by an address its owner proved (a challenge is issued only then).
+        if (!emailConfirmed)
+        {
+            return SignerTaxNumbers.EmailUnconfirmed();
         }
 
         if (Decode(request.Signature) is not { } signature)
@@ -84,12 +89,13 @@ internal sealed class ConfirmTaxNumberHandler(
             statement,
             signature,
             null,
-            challenge.IssuedAt - AllowedClockSkew,
-            now + AllowedClockSkew,
+            challenge.IssuedAt,
+            now,
             now,
             taxNumber,
             NationalSignaturePriority.High,
-            Enveloped: true));
+            Enveloped: true,
+            AtReceipt: true));
         if (!verified.IsSuccess)
         {
             return verified.Error;
@@ -112,16 +118,8 @@ internal sealed class ConfirmTaxNumberHandler(
         var after = await taxNumbers.ReadAsync(me, cancellationToken);
         return after.IsSuccess && after.Value.Confirmed && string.Equals(after.Value.TaxNumber, taxNumber, StringComparison.Ordinal)
             ? Result.Success()
-            : Invalid();
+            : TaxNumberChallenges.Invalid();
     }
-
-    /// <summary>
-    /// The refusal of a challenge that confirms nothing.
-    /// </summary>
-    /// <returns>The error.</returns>
-    private static Error Invalid() => Error.Validation(
-        Texts.T("Запит на підтвердження РНОКПП недійсний або застарів. Підтвердьте РНОКПП ще раз."),
-        ChallengeInvalidCode);
 
     /// <summary>
     /// Decodes the base64 of the signature file.

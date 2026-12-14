@@ -1076,7 +1076,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   signature it verified as the signer's like a document's — one file, or several in ASiC-E (through the manifest's SHA-2
   digests, or a XAdES signature inside) or a XAdES file (each file by the name its reference gives) — and refuses the
   rest (several files in another format: `signed_file_format`); the space is reserved first under an advisory
-  lock (`SignedFileQuota`, `signed_file_reservations`), so parallel saves cannot pass the quotas `Signing:SignedFiles:*`;
+  lock (`SignedFileQuota`, `signed_file_reservations`; the sums read the index of the signed files by owner, which
+  carries their sizes — `INCLUDE (total_size)`, review R4-Q07), so parallel saves cannot pass the quotas `Signing:SignedFiles:*`;
   every limit follows `MaxFilesMegabytes` (`SignedFilesOptions.MaxRequest`, the endpoint's request size limit); a rate
   limit of saves per person and a server-wide lane (`SignedFileChecks`, 503 `signing_busy`); DSTU checks of the tool
   take the IIT library only while no document signature waits (`IitGate`, `NationalSignaturePriority`); copies of
@@ -1194,7 +1195,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `CanEditTaxNumber`). One number belongs to one account, **bound only by a signature of the cabinet's challenge**
   (review R2-V01; R2-Q01 bound it by any first verified signature, but a signature of arbitrary bytes — a document the
   owner signed elsewhere — proves nothing about the account it is sent from): `POST /api/v1/signing/tax-number/challenge`
-  (`TaxNumberChallenges`: a Data Protection token, purpose `…TaxNumberChallenge.v2`, of the account, its e-mail, the
+  — only for an address its owner proved (`EmailConfirmed`, else 409 `email_unconfirmed` and the wizard's key step points
+  to the profile's confirmation; review R2-Y01: an administrator could put another person's address on a stooge
+  account) — (`TaxNumberChallenges`: a Data Protection token, purpose `…TaxNumberChallenge.v2`, of the account, its e-mail, the
   number, a 256-bit nonce and the issue time, ten minutes on the application's clock; `Data` is the Ukrainian
   statement, UTF-8 with `\n` lines, naming the cabinet — `TaxNumberChallenges.CabinetName` and `Email:SiteUrl` —, the
   number, the account's e-mail and identifier, the nonce and the time in UTC, and saying it signs no document; reviews
@@ -1203,16 +1206,30 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   signs exactly those bytes as an **enveloped** CAdES with their key (declining signs nothing) →
   `POST /api/v1/signing/tax-number/confirmation` (rate limit `tax-number-confirmations`, `RateLimits:TaxNumberConfirmations`,
   20 an hour per person): the server's verifier checks it like a document signature (`SignatureEvidence.Enveloped`:
-  the content must be the challenge, a detached one is refused), and `SignerTaxNumbers.ConfirmAsync` records
-  `User.TaxNumberConfirmedAt` atomically with the audit entry `signing.tax-number-confirmed` (no number in it; the
-  unique partial index `ix_users_confirmed_tax_number` over confirmed numbers; 409 `tax_number_taken` when another
-  account confirmed it — told only after the key proved the number; 400 `tax_number_challenge_invalid` for a token
-  that is changed, expired, of another account or of a number or an e-mail changed since). The same transaction
+  the content must be the challenge, a detached one is refused; the certificate is judged at the receipt and the
+  signing time the computer wrote is not required — `SignatureEvidence.AtReceipt`, review R2-W03), and
+  `SignerTaxNumbers.ConfirmAsync` records `User.TaxNumberConfirmedAt` with a new concurrency stamp (a save of the account
+  loaded before it fails instead of writing the confirmation away: review R2-W03) atomically with the audit entry
+  `signing.tax-number-confirmed` (no number in it; the unique partial index `ix_users_confirmed_tax_number` over
+  confirmed numbers; 409 `tax_number_taken` when another account confirmed it — told only after the key proved the
+  number, and audited in the platform's trail as `signing.tax-number-taken` with both accounts, the certificate's issuer
+  and serial number, no number: review R2-Q01; 400 `tax_number_challenge_invalid` for a token that is changed,
+  expired, of another account, of a number or an e-mail changed since, or used already — the SHA-256 of every kept
+  statement is unique, `ix_tax_number_confirmations_statement_hash`, review R2-W03). The migration
+  `ProveTaxNumberConfirmations` unconfirmed every number confirmed without a kept statement. The same transaction
   (review R2-W02) keeps the evidence — `TaxNumberConfirmation` (master, `tax_number_confirmations`, rows only added:
-  the signed statement and the signature, both `[AuditMask]`, the certificate's issuer and serial number) — and queues
-  `AccountEmails.TaxNumberConfirmedElsewhere` to every other account holding the number unconfirmed
-  (`IEmailOutbox.Enqueue`, written by the same save; it names neither the confirming account nor the number, and the
-  recipient only at an address they proved); the audit entry counts the accounts told. A document signature and a file of the
+  the signed statement, its SHA-256 and the signature, all `[AuditMask]`, the certificate's issuer and serial number) — and queues
+  `AccountEmails.TaxNumberConfirmedElsewhere` to the other accounts holding the number unconfirmed, only at an address
+  their owner proved (review R2-Y02) and at most `SignerTaxNumbers.MaxNotices` (10) of them (review R2-Y03: a mass
+  import must not make the save unbounded) (`IEmailOutbox.Enqueue`, written by the same save; it names neither the
+  confirming account nor the number, nor an organization or a time); the audit entry counts the holders and names the
+  accounts told. A platform administrator (`administration.all`) resolves a shared number (review R2-V03): the users
+  list filters by the exact number (`UserFilterDto.TaxNumber`, refused to anyone else), the card lists the other
+  holders (`UserDetailsDto.TaxNumberHolders`) and the signed statements are read and their signatures downloaded at
+  `GET /api/v1/signing/tax-number-evidence/{userId}` and `…/{id}/signature`, each reading audited as
+  `signing.tax-number-evidence-read`; their refusal of a taken number names the account holding it. The card shows
+  whether and when the owner bound the number (`TaxNumberConfirmed`, `TaxNumberConfirmedAt`) with the number's
+  visibility. Administrators' own `tax_number_taken` refusals (card, import, profile) bind nothing and are not audited. A document signature and a file of the
   signing tool **require** a confirmed number (`SignerTaxNumbers.RequireConfirmedAsync`, before the signature is read:
   409 `tax_number_unconfirmed`, the same answer whatever other accounts hold, so a stooge account learns nothing);
   the turn needs only a number; a number changed on the card is unconfirmed again. An administrator is refused a number
@@ -1228,7 +1245,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   confirmation binds it. `ix_users_tax_number` only indexes the numbers. The import counts what its accounts that
   work elsewhere hold everywhere in one pass (`IAccountPermissions.GetCompleteUnionsAsync`: one read per organization,
   review R2-Q06). The import (and its trial run)
-  is limited per person (rate limit `user-imports`, `RateLimits:UserImports`, 20 an hour). The demo accounts are seeded with numbers (the director 1234567899). ECDSA/RSA with SHA-2 are verified
+  is limited per person (rate limit `user-imports`, `RateLimits:UserImports`, 20 an hour). The demo accounts are seeded with numbers (the director 1234567899) and their addresses counted as proven (they get a
+  password from the settings instead of the activation). ECDSA/RSA with SHA-2 are verified
   by .NET with the chain to the CA certificates of the trust list (`QualifiedCertificateTrust`: only CA certificates of
   the bundle are anchors, plus `Signing:AdditionalTrustAnchors`; OCSP/CRL when `Signing:CheckRevocation`; outside Development the start refuses extra anchors or no revocation check, `SigningSettings`; a downloaded
   list that brings a CA certificate or a server of a provider (`CAs.json`: the hosts the relay and the library

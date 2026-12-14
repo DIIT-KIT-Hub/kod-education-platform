@@ -234,6 +234,12 @@ export interface paths {
                     UnitId?: string;
                     /** @description Gets the role filter. */
                     RoleId?: string;
+                    /**
+                     * @description Gets the exact taxpayer number filter (РНОКПП, ten digits): the accounts holding it, confirmed or not. Only a
+                     *     platform administrator may use it (review R2-V03: they resolve who holds a number; an organization's administrator
+                     *     would learn which of their people hold a number they may not see).
+                     */
+                    TaxNumber?: string;
                     /** @description Gets the 1-based page number. */
                     Page?: number;
                     /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
@@ -476,6 +482,12 @@ export interface paths {
                     UnitId?: string;
                     /** @description Gets the role filter. */
                     RoleId?: string;
+                    /**
+                     * @description Gets the exact taxpayer number filter (РНОКПП, ten digits): the accounts holding it, confirmed or not. Only a
+                     *     platform administrator may use it (review R2-V03: they resolve who holds a number; an organization's administrator
+                     *     would learn which of their people hold a number they may not see).
+                     */
+                    TaxNumber?: string;
                     /** @description Gets the 1-based page number. */
                     Page?: number;
                     /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
@@ -1666,6 +1678,81 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/signing/tax-number-evidence/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TaxNumberEvidenceDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/signing/tax-number-evidence/{userId}/{id}/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/octet-stream": string;
+                    };
                 };
             };
         };
@@ -7546,6 +7633,44 @@ export interface components {
              */
             expiresAt: null | string;
         };
+        /** @description A signed statement that bound a taxpayer number to an account (review R2-V03), as a platform administrator reads it. */
+        TaxNumberEvidenceDto: {
+            /**
+             * Format: uuid
+             * @description The evidence row (its signature downloads at `GET /api/v1/signing/tax-number-evidence/{userId}/{id}/signature`).
+             */
+            id: string;
+            /**
+             * Format: date-time
+             * @description When the signature bound the number.
+             */
+            confirmedAt: string;
+            /** @description The issuer of the certificate the statement was signed with. */
+            certificateIssuer: string;
+            /** @description The serial number of that certificate. */
+            certificateSerialNumber: string;
+            /** @description The statement that was signed, as text. */
+            statement: string;
+        };
+        /** @description Another account holding the same taxpayer number as the one on the card (review R2-V03), shown to a platform administrator only. */
+        TaxNumberHolderDto: {
+            /**
+             * Format: uuid
+             * @description The account.
+             */
+            id: string;
+            /** @description Its e-mail. */
+            email: string;
+            /** @description Its owner's full name. */
+            fullName: string;
+            /**
+             * Format: date-time
+             * @description When its owner bound the number to it by a signature of the cabinet's statement, if they did.
+             */
+            confirmedAt: null | string;
+            /** @description The code of its earliest organization (its card opens there), if it works in one. */
+            organizationCode: null | string;
+        };
         /** @description Body of `PUT /api/v1/tickets/{id}/assignee`. */
         TicketAssigneeRequestDto: {
             /**
@@ -8096,6 +8221,17 @@ export interface components {
             secondFactorFailures: number;
             /** @description Whether the owner proved the address (the activation, or the code e-mailed to an address changed since: review R1-X01); until then the account's e-mails to it name nobody. */
             emailConfirmed: boolean;
+            /** @description Whether the owner bound the taxpayer number to this account by a signature of the cabinet's statement (review R2-W03); shown with the number only (null where the number is not shown). */
+            taxNumberConfirmed: boolean | null;
+            /**
+             * Format: date-time
+             * @description When that signature bound it, shown with the number only.
+             */
+            taxNumberConfirmedAt: null | string;
+            /** @description The other accounts that hold the same taxpayer number, for a platform administrator only (review R2-V03: they resolve who the number belongs to); null for anyone else. */
+            taxNumberHolders: null | components["schemas"]["TaxNumberHolderDto"][];
+            /** @description Whether the reader may read the signed statements that bound the account's numbers (a platform administrator: `GET /api/v1/signing/tax-number-evidence/{id}`, audited). */
+            canReadTaxNumberEvidence: boolean;
         };
         /** @description Creates or updates a user account. */
         UserFormDto: {
@@ -8395,6 +8531,8 @@ export type StepUpRequestDto = components['schemas']['StepUpRequestDto'];
 export type SubmitTicketFormDto = components['schemas']['SubmitTicketFormDto'];
 export type SystemRoleDto = components['schemas']['SystemRoleDto'];
 export type TaxNumberChallengeDto = components['schemas']['TaxNumberChallengeDto'];
+export type TaxNumberEvidenceDto = components['schemas']['TaxNumberEvidenceDto'];
+export type TaxNumberHolderDto = components['schemas']['TaxNumberHolderDto'];
 export type TicketAssigneeRequestDto = components['schemas']['TicketAssigneeRequestDto'];
 export type TicketAttachmentDto = components['schemas']['TicketAttachmentDto'];
 export type TicketCategory = components['schemas']['TicketCategory'];

@@ -193,9 +193,14 @@ internal sealed class ImportUsersHandler(
             }
         }
 
-        foreach (var plan in changing.Where(p => !repeatedRows.Contains(p.Row) && holders.Any(h => h.TaxNumber == p.TaxNumber && !string.Equals(h.Email, p.Email, StringComparison.OrdinalIgnoreCase))))
+        foreach (var plan in changing.Where(p => !repeatedRows.Contains(p.Row)))
         {
-            errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T(UserDirectory.TaxNumberTakenMessage)));
+            // A platform administrator is told which account holds the number (review R2-V03).
+            var holder = holders.Where(h => h.TaxNumber == plan.TaxNumber && !string.Equals(h.Email, plan.Email, StringComparison.OrdinalIgnoreCase)).Select(static h => h.Email).FirstOrDefault();
+            if (holder is not null)
+            {
+                errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, UserDirectory.TaxNumberTaken(scope, holder).Message));
+            }
         }
 
         foreach (var plan in plans)

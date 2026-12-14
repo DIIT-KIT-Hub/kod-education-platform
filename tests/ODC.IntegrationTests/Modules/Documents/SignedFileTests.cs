@@ -4,6 +4,8 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Signing.Queries.GetSignedFileLimits;
 using ODC.Modules.Documents.Signing.Queries.ListSignedFiles;
 using ODC.Platform.Endpoints;
+using ODC.Platform.Shared.Domain.Access;
+using ODC.Platform.Shared.Domain.Users;
 
 namespace ODC.IntegrationTests.Modules.Documents;
 
@@ -57,6 +59,46 @@ public sealed class SignedFileTests(OdcApplication app)
 
         using var download = await engineer.GetAsync($"/api/v1/signing/files/{id}/signature");
         Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_new_account_whose_number_an_administrator_entered_keeps_nothing_until_its_owner_confirms_it()
+    {
+        // Review R7-W04: the number an administrator typed is no proof of whose key signs; until the owner signs the
+        // cabinet's statement the tool keeps no file of theirs, whatever the signature, and reads none of it.
+        using var admin = await app.Accounts.AdminAsync();
+        var email = $"unconfirmed.{Guid.NewGuid():N}"[..24] + "@odc.local";
+        await UserAdministration.CreateUserAsync(admin, email, "ORG", SystemRoles.Employee, "ORG", NewTaxNumber());
+        await app.Mailbox.WaitForAsync(email);
+        using var person = await app.Accounts.ActivateAsync(email, "Unconfirmed-Signer-Pass-42");
+        var text = Encoding.UTF8.GetBytes($"Акт {Guid.NewGuid():N}");
+        var before = (await person.GetAsync<SignedFileLimitsDto>("/api/v1/signing/files/limits")).UsedBytes;
+
+        using var refused = await SaveAsync(person, SignatureFormat.CAdES, Encoding.UTF8.GetBytes("no signature at all"), text);
+
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal("tax_number_unconfirmed", await ApiClient.ProblemCodeAsync(refused));
+        Assert.Empty((await person.GetAsync<SignedFilesDto>("/api/v1/signing/files")).Files.Items);
+        Assert.Equal(before, (await person.GetAsync<SignedFileLimitsDto>("/api/v1/signing/files/limits")).UsedBytes);
+    }
+
+    /// <summary>
+    /// A valid taxpayer number nobody else in the test database holds (random digits with the check digit).
+    /// </summary>
+    /// <returns>The number.</returns>
+    private static string NewTaxNumber()
+    {
+        while (true)
+        {
+            var digits = string.Concat(Enumerable.Range(0, 9).Select(static _ => (char)('0' + System.Security.Cryptography.RandomNumberGenerator.GetInt32(10))));
+            for (var check = 0; check < 10; check++)
+            {
+                if (TaxNumber.IsValid($"{digits}{check}"))
+                {
+                    return $"{digits}{check}";
+                }
+            }
+        }
     }
 
     /// <summary>

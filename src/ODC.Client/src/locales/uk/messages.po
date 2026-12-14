@@ -756,6 +756,10 @@ msgstr "Вид"
 msgid "Вид документа"
 msgstr "Вид документа"
 
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Видавець сертифіката"
+msgstr "Видавець сертифіката"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Видалення коментаря"
@@ -1036,6 +1040,11 @@ msgid "Відмова в підписанні"
 msgstr "Відмова в підписанні"
 
 #: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Відмова: РНОКПП уже підтверджено в іншому обліковому записі"
+msgstr "Відмова: РНОКПП уже підтверджено в іншому обліковому записі"
+
+#: src/shared/i18n/display.ts
 msgid "Відмовив(-ла)"
 msgstr "Відмовив(-ла)"
 
@@ -1214,6 +1223,10 @@ msgstr "Власна"
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Власник"
 msgstr "Власник"
+
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Власник прив'язує РНОКПП до облікового запису, підписавши своїм ключем заяву кабінету; лише тоді його підписи приймаються."
+msgstr "Власник прив'язує РНОКПП до облікового запису, підписавши своїм ключем заяву кабінету; лише тоді його підписи приймаються."
 
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Власні (власник і застосунок)"
@@ -1945,6 +1958,10 @@ msgstr "Завантажити"
 msgid "Завантажити {fileName}"
 msgstr "Завантажити {fileName}"
 
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Завантажити підпис (.p7s)"
+msgstr "Завантажити підпис (.p7s)"
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Завантажити підписаний файл"
 msgstr "Завантажити підписаний файл"
@@ -1964,6 +1981,10 @@ msgstr "Завантажте його зараз, щоб не втратити."
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Завантажте файл, вкажіть реквізити та сформуйте маршрут підписання."
 msgstr "Завантажте файл, вкажіть реквізити та сформуйте маршрут підписання."
+
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Завантажуємо підпис заяви…"
+msgstr "Завантажуємо підпис заяви…"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -2102,6 +2123,10 @@ msgstr "Зачекайте своєї черги"
 msgctxt "document-kind"
 msgid "Заява"
 msgstr "Заява"
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Заява про РНОКПП називає Ваш обліковий запис за адресою електронної пошти, тому сервер видає її лише для адреси, яку Ви підтвердили кодом із листа. Підтвердьте адресу в профілі й підпишіть ще раз."
+msgstr "Заява про РНОКПП називає Ваш обліковий запис за адресою електронної пошти, тому сервер видає її лише для адреси, яку Ви підтвердили кодом із листа. Підтвердьте адресу в профілі й підпишіть ще раз."
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Заяву про РНОКПП не вдалося показати саме такою, якою її буде підписано, тому її не підписано."
@@ -2501,6 +2526,10 @@ msgstr "Інший ключ"
 msgid "Інші зміни даних"
 msgstr "Інші зміни даних"
 
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Інші облікові записи з цим РНОКПП"
+msgstr "Інші облікові записи з цим РНОКПП"
+
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Інші пристрої"
 msgstr "Інші пристрої"
@@ -2640,6 +2669,11 @@ msgstr "Ключ не покидає браузер"
 #: src/features/signing/components/SignedFiles.tsx
 msgid "ключ не призначений для підпису"
 msgstr "ключ не призначений для підпису"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Ключ файлів платформи визнано втраченим"
+msgstr "Ключ файлів платформи визнано втраченим"
 
 #: src/features/signing/components/SigningInfo.tsx
 msgid "Ключі"
@@ -3432,6 +3466,10 @@ msgstr "Не вдалося завантажити модуль підпису: 
 msgid "Не вдалося завантажити останню підписану версію документа."
 msgstr "Не вдалося завантажити останню підписану версію документа."
 
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Не вдалося завантажити підпис заяви."
+msgstr "Не вдалося завантажити підпис заяви."
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не вдалося завантажити файл документа."
 msgstr "Не вдалося завантажити файл документа."
@@ -3597,6 +3635,10 @@ msgstr "Не вдалося прочитати будову останньої �
 msgid "Не вдалося прочитати ключ з носія. Перевірте, що його під'єднано, і спробуйте ще раз."
 msgstr "Не вдалося прочитати ключ з носія. Перевірте, що його під'єднано, і спробуйте ще раз."
 
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Не вдалося прочитати підписані заяви."
+msgstr "Не вдалося прочитати підписані заяви."
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не вдалося розпочати підписання."
 msgstr "Не вдалося розпочати підписання."
@@ -3667,6 +3709,10 @@ msgstr "Не перевірено сервером: прийнято без кр
 msgid "Не передано жодного файлу."
 msgstr "Не передано жодного файлу."
 
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "не підтверджено"
+msgstr "не підтверджено"
+
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Не підтверджено"
 msgstr "Не підтверджено"
@@ -3674,6 +3720,10 @@ msgstr "Не підтверджено"
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Не підтверджено власником"
 msgstr "Не підтверджено власником"
+
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Не підтверджено: власник ще не підписав заяву"
+msgstr "Не підтверджено: власник ще не підписав заяву"
 
 #: src/shared/i18n/display.ts
 msgid "Не подобається"
@@ -3749,6 +3799,10 @@ msgstr "Немає зв'язку з сервером надавача (ЦСК). 
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Немає потрібного типу?"
 msgstr "Немає потрібного типу?"
+
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Немає."
+msgstr "Немає."
 
 #: src/features/chats/components/NewChatDialog.tsx
 msgid "Необов'язково: без назви чат називається іменами учасників."
@@ -4707,6 +4761,11 @@ msgstr "Перевірте файл і натисніть «Підписати»
 msgid "Перевіряємо, що файл не змінювався після реєстрації."
 msgstr "Перевіряємо, що файл не змінювався після реєстрації."
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Перегляд підписаних заяв про РНОКПП"
+msgstr "Перегляд підписаних заяв про РНОКПП"
+
 #: src/features/news/components/ArticleBody.tsx
 msgid "Перегляд фото"
 msgstr "Перегляд фото"
@@ -4860,6 +4919,10 @@ msgstr "Підпис дійсний"
 msgid "Підпис додається до попередніх"
 msgstr "Підпис додається до попередніх"
 
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Підпис заяви збережено: {name}"
+msgstr "Підпис заяви збережено: {name}"
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Підпис збережено."
 msgstr "Підпис збережено."
@@ -4932,6 +4995,10 @@ msgstr "Підписаний PDF: підписи вбудовано в сам д
 msgid "Підписаний файл є лише на цьому пристрої: завантажте його."
 msgstr "Підписаний файл є лише на цьому пристрої: завантажте його."
 
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Підписаних заяв немає."
+msgstr "Підписаних заяв немає."
+
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Підписаних файлів"
 msgstr "Підписаних файлів"
@@ -4974,6 +5041,7 @@ msgctxt "help"
 msgid "Підписання файлів: покроковий майстер"
 msgstr "Підписання файлів: покроковий майстер"
 
+#: src/features/admin/components/TaxNumberCard.tsx
 #: src/shared/i18n/display.ts
 msgid "Підписано"
 msgstr "Підписано"
@@ -5118,14 +5186,28 @@ msgstr "Підтвердження адреси"
 msgid "Підтвердження входу"
 msgstr "Підтвердження входу"
 
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Підтвердження РНОКПП"
+msgstr "Підтвердження РНОКПП"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Підтвердження РНОКПП підписом"
 msgstr "Підтвердження РНОКПП підписом"
 
+#. placeholder {0}: formatDateTime(holder.confirmedAt)
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "підтверджено {0}"
+msgstr "підтверджено {0}"
+
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Підтверджено підписом"
 msgstr "Підтверджено підписом"
+
+#. placeholder {0}: formatDateTime(user.taxNumberConfirmedAt)
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Підтверджено підписом власника {0}"
+msgstr "Підтверджено підписом власника {0}"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -5138,6 +5220,10 @@ msgstr "Підтверджено список довіри"
 msgid "Підтвердити"
 msgstr "Підтвердити"
 
+#: src/shared/signing/SigningWizard.tsx
+msgid "Підтвердити адресу в профілі"
+msgstr "Підтвердити адресу в профілі"
+
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 msgid "Підтвердити та увійти"
 msgstr "Підтвердити та увійти"
@@ -5145,6 +5231,10 @@ msgstr "Підтвердити та увійти"
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Підтвердьте адресу"
 msgstr "Підтвердьте адресу"
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Підтвердьте адресу електронної пошти"
+msgstr "Підтвердьте адресу електронної пошти"
 
 #: src/features/tickets/components/TicketThread.tsx
 msgid "Підтримка"
@@ -5335,6 +5425,10 @@ msgstr "Показати"
 #: src/shared/ui/PasswordInput.tsx
 msgid "Показати пароль"
 msgstr "Показати пароль"
+
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Показати підписані заяви"
+msgstr "Показати підписані заяви"
 
 #: src/features/home/pages/HomePage.tsx
 msgid "Показники"
@@ -5919,6 +6013,10 @@ msgstr "Рівень"
 msgid "РНОКПП"
 msgstr "РНОКПП"
 
+#: src/features/admin/pages/UsersPage.tsx
+msgid "РНОКПП (10 цифр)"
+msgstr "РНОКПП (10 цифр)"
+
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "РНОКПП вносить адміністратор кабінету у Вашу картку працівника."
 msgstr "РНОКПП вносить адміністратор кабінету у Вашу картку працівника."
@@ -6085,6 +6183,10 @@ msgstr "Сервер приймає лише підпис ключем, у се�
 #: src/shared/signing/signatureRows.ts
 msgid "Серійний номер"
 msgstr "Серійний номер"
+
+#: src/features/admin/components/TaxNumberCard.tsx
+msgid "Серійний номер сертифіката"
+msgstr "Серійний номер сертифіката"
 
 #: src/shared/signing/KeyPanel.tsx
 #: src/shared/signing/signatureRows.ts
@@ -6312,6 +6414,7 @@ msgstr "Сталася помилка"
 msgid "Стало"
 msgstr "Стало"
 
+#: src/features/admin/components/TaxNumberCard.tsx
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx
 #: src/features/tickets/pages/TicketPage.tsx
@@ -6422,11 +6525,6 @@ msgstr "Створено документ"
 msgctxt "audit"
 msgid "Створено ключ файлів платформи"
 msgstr "Створено ключ файлів платформи"
-
-#: src/shared/i18n/display.ts
-msgctxt "audit"
-msgid "Ключ файлів платформи визнано втраченим"
-msgstr "Ключ файлів платформи визнано втраченим"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"

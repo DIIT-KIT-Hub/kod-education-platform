@@ -311,6 +311,52 @@ describe("UserEditorPage — an existing account", () => {
         expect(screen.queryByText("Без РНОКПП")).not.toBeInTheDocument();
     });
 
+    it("shows whether the owner bound the number, and nothing of other accounts to an organization's administrator (review R2-W03)", async () => {
+        renderExisting(makeUserDetails({ taxNumber: "1234567899", taxNumberConfirmed: false }), hr);
+
+        expect(await screen.findByText("Підтвердження РНОКПП")).toBeInTheDocument();
+        expect(screen.getByText("Не підтверджено: власник ще не підписав заяву")).toBeInTheDocument();
+        expect(screen.queryByText("Інші облікові записи з цим РНОКПП")).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Показати підписані заяви" })).not.toBeInTheDocument();
+    });
+
+    it("shows a platform administrator the other holders and the signed statements only on request (review R2-V03)", async () => {
+        const confirmedAt = "2026-12-01T09:00:00Z";
+        const evidence = mockApi("get", "/api/v1/signing/tax-number-evidence/{userId}", [
+            {
+                id: "e-1",
+                confirmedAt,
+                certificateIssuer: "CN=Test CA",
+                certificateSerialNumber: "0A1B",
+                statement: "Я, власник ключа, підтверджую РНОКПП 1234567899.",
+            },
+        ]);
+        const page = renderExisting(
+            makeUserDetails({
+                taxNumber: "1234567899",
+                taxNumberConfirmed: true,
+                taxNumberConfirmedAt: confirmedAt,
+                canReadTaxNumberEvidence: true,
+                taxNumberHolders: [
+                    { id: "u-twin", email: "twin@odc.local", fullName: "Двійник Петро", confirmedAt: null, organizationCode: null },
+                ],
+            }),
+        );
+
+        expect(await screen.findByText(`Підтверджено підписом власника ${formatDateTime(confirmedAt)}`)).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Двійник Петро" })).toHaveAttribute("href", "/admin/users/u-twin");
+        expect(screen.getByText(/twin@odc.local · не підтверджено/)).toBeInTheDocument();
+        // Every reading is audited: nothing is read until the administrator asks.
+        expect(evidence).toHaveLength(0);
+
+        await page.user.click(screen.getByRole("button", { name: "Показати підписані заяви" }));
+
+        expect(await screen.findByText("Я, власник ключа, підтверджую РНОКПП 1234567899.")).toBeInTheDocument();
+        expect(screen.getByText("CN=Test CA")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Завантажити підпис (.p7s)" })).toBeInTheDocument();
+        expect(evidence).toHaveLength(1);
+    });
+
     it("hides the security actions from someone without the security permission", async () => {
         renderExisting(makeUserDetails(), userWith(Permissions.usersView, Permissions.usersManage));
 

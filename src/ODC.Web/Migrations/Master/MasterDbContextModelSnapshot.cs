@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213184848_KeepTaxNumberConfirmations";
+    public override string LastMigrationId => "20261214151442_ProveTaxNumberConfirmations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -385,6 +385,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bytea")
                     .HasColumnName("statement");
 
+                b.Property<byte[]>("StatementHash")
+                    .HasColumnType("bytea")
+                    .HasColumnName("statement_hash");
+
                 b.Property<Guid>("UserId")
                     .HasColumnType("uuid")
                     .HasColumnName("user_id");
@@ -394,6 +398,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("UserId")
                     .HasDatabaseName("ix_tax_number_confirmations_user_id");
+
+                b.HasIndex(new[] { "StatementHash" }, "ix_tax_number_confirmations_statement_hash")
+                    .IsUnique()
+                    .HasDatabaseName("ix_tax_number_confirmations_statement_hash");
 
                 b.ToTable("tax_number_confirmations");
             });

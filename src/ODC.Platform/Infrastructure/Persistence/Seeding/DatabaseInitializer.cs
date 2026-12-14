@@ -1106,7 +1106,9 @@ public sealed partial class DatabaseInitializer(
                 continue;
             }
 
-            var user = new User(email, last, first, middle);
+            // A demo account gets its password from the settings instead of the activation, which is what proves an
+            // address: its made-up address counts as proven, so it can confirm its taxpayer number (review R2-Y01).
+            var user = new User(email, last, first, middle) { EmailConfirmed = true };
             user.SetTaxNumber(taxNumber);
             if (!(await userManager.CreateAsync(user, password)).Succeeded)
             {

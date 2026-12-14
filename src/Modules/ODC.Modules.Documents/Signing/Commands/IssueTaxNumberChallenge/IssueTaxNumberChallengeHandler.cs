@@ -8,7 +8,9 @@ namespace ODC.Modules.Documents.Signing.Commands.IssueTaxNumberChallenge;
 /// <summary>
 /// Reads the account's taxpayer number: none refuses (<see cref="SignerTaxNumbers.RequiredCode"/>), a confirmed one needs
 /// nothing more, an unconfirmed one gets a challenge to sign. Whether another account confirmed the number is not told
-/// here (only after a verified signature: <c>ConfirmTaxNumber</c>).
+/// here (only after a verified signature: <c>ConfirmTaxNumber</c>). The statement names the account by its e-mail, so a
+/// challenge is issued only for an address its owner proved (review R2-Y01, <see cref="SignerTaxNumbers.EmailUnconfirmedCode"/>):
+/// an administrator who put another person's address on a stooge account gets no statement naming it.
 /// </summary>
 /// <param name="currentUser">The current user.</param>
 /// <param name="taxNumbers">The taxpayer numbers of the accounts.</param>
@@ -34,6 +36,11 @@ internal sealed class IssueTaxNumberChallengeHandler(ICurrentUser currentUser, S
         if (account.Value.Confirmed)
         {
             return new TaxNumberChallengeDto(true, null, null, null);
+        }
+
+        if (!account.Value.EmailConfirmed)
+        {
+            return SignerTaxNumbers.EmailUnconfirmed();
         }
 
         // The statement names the cabinet, the number and the account by its e-mail (review R2-W02); the browser shows it

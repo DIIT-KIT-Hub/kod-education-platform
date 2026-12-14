@@ -1305,17 +1305,22 @@ internal sealed class DocumentSignatureVerifier(ICertificateTrust trust, INation
         // comes from the signer's clock when it carries a stamp) —; then the time the signer's library put into the
         // signature (bounded below); else the moment of receipt. A stamp that does not verify, or whose authority
         // the trust list does not name, decides nothing.
-        var signedAt = found.SigningTime ?? evidence.Now;
-        if (found.Stamp is { } stamp && trust.Check(stamp.Authority, stamp.Extra, stamp.At) == CertificateTrustResult.Trusted)
+        // A statement of a taxpayer number is judged at its receipt (review R2-W03: its challenge bounds when it was
+        // signed, so the browser's clock decides nothing).
+        var signedAt = evidence.AtReceipt ? evidence.Now : found.SigningTime ?? evidence.Now;
+        if (!evidence.AtReceipt)
         {
-            signedAt = stamp.At;
-        }
-        else if (found.NationalStamp is { } nationalStamp && StampedByLibrary(nationalStamp, evidence.Priority) is { } stampedAt)
-        {
-            signedAt = stampedAt;
+            if (found.Stamp is { } stamp && trust.Check(stamp.Authority, stamp.Extra, stamp.At) == CertificateTrustResult.Trusted)
+            {
+                signedAt = stamp.At;
+            }
+            else if (found.NationalStamp is { } nationalStamp && StampedByLibrary(nationalStamp, evidence.Priority) is { } stampedAt)
+            {
+                signedAt = stampedAt;
+            }
         }
 
-        if (signedAt < evidence.NotBefore || signedAt > evidence.NotAfter)
+        if (!evidence.AtReceipt && (signedAt < evidence.NotBefore || signedAt > evidence.NotAfter))
         {
             return Refused("signature_time", Texts.T("Час підпису не відповідає документу: підпишіть поточну версію документа."));
         }

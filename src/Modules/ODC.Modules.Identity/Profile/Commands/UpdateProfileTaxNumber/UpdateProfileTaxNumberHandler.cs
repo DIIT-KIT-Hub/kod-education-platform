@@ -64,11 +64,15 @@ internal sealed class UpdateProfileTaxNumberHandler(MasterDbContext db, ProfileA
             return Result.Success();
         }
 
-        // A platform administrator sees every account, as in the user card (UserDirectory.FindVisibleTaxNumberHoldersAsync).
-        if (taxNumber is not null && await db.Users.AsNoTracking().AnyAsync(u => u.TaxNumber == taxNumber && u.Id != user.Id, cancellationToken))
+        // A platform administrator sees every account, as in the user card (UserDirectory.FindVisibleTaxNumberHoldersAsync),
+        // so the refusal names the account that holds the number (review R2-V03).
+        var holder = taxNumber is null
+            ? null
+            : await db.Users.AsNoTracking().Where(u => u.TaxNumber == taxNumber && u.Id != user.Id).OrderBy(static u => u.Id).Select(static u => u.Email).FirstOrDefaultAsync(cancellationToken);
+        if (holder is not null)
         {
             return Error.Conflict(
-                Texts.T("Цей РНОКПП уже вказано в обліковому записі іншої людини: одна людина має один обліковий запис, і підпис її ключем належить лише йому."),
+                Texts.T("Цей РНОКПП уже вказано в обліковому записі {0}: одна людина має один обліковий запис, і підпис її ключем належить лише йому.", holder),
                 TakenCode);
         }
 

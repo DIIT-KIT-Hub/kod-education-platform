@@ -1,0 +1,29 @@
+/* The taxpayer number's binding on the user card (reviews R2-W03, R2-V03). */
+.heading {
+    margin: 0;
+    font-size: var(--ds-fs-sm);
+    font-weight: 650;
+}
+
+.holders {
+    display: grid;
+    gap: var(--ds-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* The signed statement, line by line as its owner read it before signing. */
+.statement {
+    max-height: 18rem;
+    margin: 0;
+    padding: var(--ds-space-4) var(--ds-space-5);
+    overflow: auto;
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+    font: inherit;
+    font-size: var(--ds-fs-sm);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

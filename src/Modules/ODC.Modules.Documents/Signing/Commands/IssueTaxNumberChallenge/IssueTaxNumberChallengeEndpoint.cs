@@ -18,7 +18,10 @@ internal sealed class IssueTaxNumberChallengeEndpoint : IEndpoint
     /// </summary>
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>200 with the challenge (or <c>confirmed</c>); 403 <c>tax_number_required</c> without a number.</returns>
+    /// <returns>
+    /// 200 with the challenge (or <c>confirmed</c>); 403 <c>tax_number_required</c> without a number; 409
+    /// <c>email_unconfirmed</c> while the owner has not proven the account's e-mail.
+    /// </returns>
     private static async Task<Results<Ok<TaxNumberChallengeDto>, ProblemHttpResult>> HandleAsync(
         IRequestHandler<IssueTaxNumberChallengeCommand, Result<TaxNumberChallengeDto>> handler,
         CancellationToken cancellationToken)

@@ -19,8 +19,10 @@ namespace ODC.Modules.People.Users.Queries.GetUser;
 /// commands (<see cref="UserDirectory.LoadForManagementAsync"/>): the account's permissions in every organization it
 /// works in must be the reader's too, and an account that also works elsewhere is changed as a whole only by a platform
 /// administrator (review R2-N05). The taxpayer number is shown only to the person and to whoever may change the
-/// account as a whole (review R2-T04). The locks and the activation pause are shown to the administrators (review
-/// R1-T05).
+/// account as a whole (review R2-T04), and so is whether and when its owner bound it to the account (review R2-W03). A
+/// platform administrator also sees the other accounts holding the same number and may read the signed statements
+/// (review R2-V03); nobody else learns anything of other accounts here. The locks and the activation pause are shown to
+/// the administrators (review R1-T05).
 /// </summary>
 /// <param name="db">The master database (the account).</param>
 /// <param name="organization">The organization's database (individual permissions, units).</param>
@@ -68,6 +70,9 @@ internal sealed class GetUserHandler(
         var canEditAccount = withinHierarchy && manageScope.Covers(units) && await users.CanChangeWholeAccountAsync(id, manageScope, cancellationToken);
         var canManageSecurity = withinHierarchy && securityScope.Covers(units) && await users.CanChangeWholeAccountAsync(id, securityScope, cancellationToken);
         var newDevicesLockedUntil = await guards.LockedUntilAsync(SignInGuardStore.AddressKey(user.NormalizedEmail), cancellationToken);
+        var numberShown = id == currentUser.Id || canEditAccount;
+        var platform = currentUser.Has(Permissions.Administration.AllOrganizations);
+        var holders = platform && user.TaxNumber is { } number ? await GetOtherHoldersAsync(id, number, cancellationToken) : null;
 
         return new UserDetailsDto(
             user.Id,
@@ -77,7 +82,7 @@ internal sealed class GetUserHandler(
             user.MiddleName,
             user.FullName,
             user.PhoneNumber,
-            id == currentUser.Id || canEditAccount ? user.TaxNumber : null,
+            numberShown ? user.TaxNumber : null,
             user.TaxNumber is not null,
             user.IsActive,
             user.TwoFactorEnabled,
@@ -112,7 +117,45 @@ internal sealed class GetUserHandler(
             ActivationPausedUntil: user.AwaitsActivation && user.ActivationPausedUntil > now ? user.ActivationPausedUntil : null,
             LongActivationCodes: user.AwaitsActivation && user.LongActivationCodes,
             SecondFactorFailures: user.AccessFailedCount,
-            EmailConfirmed: user.EmailConfirmed);
+            EmailConfirmed: user.EmailConfirmed,
+            TaxNumberConfirmed: numberShown && user.TaxNumber is not null ? user.TaxNumberConfirmedAt is not null : null,
+            TaxNumberConfirmedAt: numberShown && user.TaxNumber is not null ? user.TaxNumberConfirmedAt : null,
+            TaxNumberHolders: holders,
+            CanReadTaxNumberEvidence: platform);
+    }
+
+    /// <summary>
+    /// The other accounts holding the taxpayer number (a platform administrator's card, review R2-V03), the confirmed one
+    /// first, each with the code of its earliest organization.
+    /// </summary>
+    /// <param name="id">The account of the card.</param>
+    /// <param name="taxNumber">Its number.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The other holders.</returns>
+    private async Task<IReadOnlyList<TaxNumberHolderDto>> GetOtherHoldersAsync(Guid id, string taxNumber, CancellationToken cancellationToken)
+    {
+        var holders = await db.Users.AsNoTracking()
+            .Where(u => u.TaxNumber == taxNumber && u.Id != id)
+            .OrderBy(static u => u.TaxNumberConfirmedAt == null)
+            .ThenBy(static u => u.LastName)
+            .ThenBy(static u => u.Id)
+            .Select(static u => new { u.Id, u.Email, u.LastName, u.FirstName, u.MiddleName, u.TaxNumberConfirmedAt })
+            .ToListAsync(cancellationToken);
+        var ids = holders.Select(static h => h.Id).ToList();
+        var memberships = await db.Memberships.AsNoTracking()
+            .Where(m => ids.Contains(m.UserId))
+            .Join(db.Organizations, static m => m.OrganizationId, static o => o.Id, static (m, o) => new { m.UserId, m.CreatedAt, o.Code })
+            .OrderBy(static m => m.CreatedAt)
+            .ToListAsync(cancellationToken);
+        return
+        [
+            .. holders.Select(h => new TaxNumberHolderDto(
+                h.Id,
+                h.Email ?? string.Empty,
+                h.LastName + " " + h.FirstName + (h.MiddleName is null ? string.Empty : " " + h.MiddleName),
+                h.TaxNumberConfirmedAt,
+                memberships.FirstOrDefault(m => m.UserId == h.Id)?.Code)),
+        ];
     }
 
     /// <summary>

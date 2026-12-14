@@ -68,6 +68,8 @@
 | `/signing/files/{id}` | `DELETE` |
 | `/signing/files/{id}/originals/{originalId}` | `GET` |
 | `/signing/files/{id}/signature` | `GET` |
+| `/signing/tax-number-evidence/{userId}` | `GET` |
+| `/signing/tax-number-evidence/{userId}/{id}/signature` | `GET` |
 | `/signing/tax-number/challenge` | `POST` |
 | `/signing/tax-number/confirmation` | `POST` |
 

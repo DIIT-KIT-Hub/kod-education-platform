@@ -35,6 +35,12 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// Whether a CAdES signature must hold the signed bytes inside (an enveloped signature, as the confirmation of a taxpayer
 /// number asks: <see cref="TaxNumberChallenges"/>): a detached one is refused as one of other bytes.
 /// </param>
+/// <param name="AtReceipt">
+/// Whether the certificate is judged at the moment of receipt (<paramref name="Now"/>) whatever time the signature names
+/// (review R2-W03): the statement of a taxpayer number is signed within the life of its challenge, which the server
+/// knows, so the signer's clock — the signing-time attribute a browser writes — decides nothing and is not required to
+/// fall within <paramref name="NotBefore"/> and <paramref name="NotAfter"/>.
+/// </param>
 public sealed record SignatureEvidence(
     SignatureFormat Format,
     ReadOnlyMemory<byte> Document,
@@ -47,4 +53,5 @@ public sealed record SignatureEvidence(
     NationalSignaturePriority Priority = NationalSignaturePriority.High,
     IReadOnlyList<ReadOnlyMemory<byte>>? Files = null,
     IReadOnlyList<string>? FileNames = null,
-    bool Enveloped = false);
+    bool Enveloped = false,
+    bool AtReceipt = false);

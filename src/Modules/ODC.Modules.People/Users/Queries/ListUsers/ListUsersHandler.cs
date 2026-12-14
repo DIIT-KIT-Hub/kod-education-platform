@@ -27,6 +27,11 @@ internal sealed class ListUsersHandler(MasterDbContext db, OrganizationDbContext
     public async Task<Result<PagedResult<UserListItemDto>>> HandleAsync(ListUsersQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (directory.CheckFilter(request) is { } refused)
+        {
+            return refused;
+        }
+
         var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.View, cancellationToken);
         var all = scope.IsCabinetWide;
         var units = UserDirectory.ScopeUnits(scope);

@@ -43,7 +43,8 @@ internal sealed class ConfirmTaxNumberEndpoint : IEndpoint
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>
     /// 204; 400 <c>tax_number_challenge_invalid</c> or a code of the signature check; 403 <c>tax_number_required</c>;
-    /// 409 <c>tax_number_taken</c> when another account's owner confirmed the number first.
+    /// 409 <c>tax_number_taken</c> when another account's owner confirmed the number first, <c>email_unconfirmed</c> while
+    /// the owner has not proven the account's e-mail.
     /// </returns>
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         ConfirmTaxNumberRequestDto body,

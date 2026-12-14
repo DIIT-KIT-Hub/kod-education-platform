@@ -14,7 +14,11 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// reads, verifies or stores anything, in a transaction that holds the lock of the organization's signed files, so
 /// the check of both quotas (the person's and the organization's) and the reservation are one step that parallel saves
 /// take one after another. The kept files and the reservations under way count together; the saved
-/// <see cref="SignedFile"/> replaces its reservation in the same save.
+/// <see cref="SignedFile"/> replaces its reservation in the same save. Both sums read the sizes from the index of the
+/// signed files by owner, which carries them (<c>INCLUDE (total_size)</c>, review R4-Q07): the person's sum reads their
+/// entries of it, the organization's an index-only scan of that narrow index instead of every row. A counter kept in the
+/// same transactions was weighed and left: every path that deletes a kept file (its owner, the retention after a
+/// departure) would have to keep it, and the quotas themselves bound how many files there are.
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="options">The signing settings.</param>
