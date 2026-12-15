@@ -8,6 +8,7 @@ import { Link, useNavigate } from "react-router";
 import { z } from "zod";
 import type { ActivationStatusResponseDto, ActivationVerifiedResponseDto } from "@/shared/api/schema";
 import { ApiError, describeError } from "@/shared/api/problem";
+import { isEmailAddress } from "@/shared/lib/emailAddress";
 import { authContextQuery } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
@@ -273,7 +274,7 @@ function EmailStep({ onSent }: EmailStepProps) {
             .string()
             .trim()
             .min(1, t`Вкажіть електронну пошту.`)
-            .pipe(z.email(t`Некоректна адреса електронної пошти.`)),
+            .refine(isEmailAddress, t`Некоректна адреса електронної пошти.`),
     });
     const { register, handleSubmit, formState } = useForm({ resolver: zodResolver(schema), defaultValues: { email: "" } });
 

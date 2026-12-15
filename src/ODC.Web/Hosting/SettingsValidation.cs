@@ -1,5 +1,5 @@
 using System.Net;
-using System.Net.Mail;
+using System.Text;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Accounts;
@@ -9,6 +9,7 @@ using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Shared.Email;
+using ODC.Platform.Shared.Text;
 using ODC.Web.Spa;
 
 namespace ODC.Web.Hosting;
@@ -78,7 +79,9 @@ public static class SettingsValidation
         || (IPAddress.TryParse(host.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address));
 
     /// <summary>
-    /// The site address: absolute; outside Development https and not the local machine.
+    /// The site address: absolute; outside Development https and not the local machine. The sender, if set: a plain
+    /// address by the rule of every address of the cabinet, in every environment (review R4-X06: a name written with it,
+    /// <c>КОД &lt;no-reply@…&gt;</c>, let the start pass and killed every e-mail of the queue).
     /// </summary>
     /// <param name="environment">The host environment.</param>
     internal sealed class EmailSettings(IHostEnvironment environment) : IValidateOptions<EmailOptions>
@@ -90,6 +93,16 @@ public static class SettingsValidation
             if (!Uri.TryCreate(options.SiteUrl, UriKind.Absolute, out var site) || site.Scheme is not ("https" or "http"))
             {
                 return ValidateOptionsResult.Fail("Email:SiteUrl must be the absolute address of the site (https://…): it goes into the links of e-mails.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(options.FromAddress) && EmailAddress.NormalizeSender(options.FromAddress) is null)
+            {
+                return ValidateOptionsResult.Fail("Email:FromAddress must be a plain e-mail address (no-reply@example.gov.ua) with Latin characters before the @; the sender's name belongs in Email:FromName.");
+            }
+
+            if (Encoding.UTF8.GetByteCount(options.SiteUrl) > EmailOptions.SiteUrlMaxLength)
+            {
+                return ValidateOptionsResult.Fail($"Email:SiteUrl is longer than {EmailOptions.SiteUrlMaxLength} bytes.");
             }
 
             if (environment.IsDevelopment())
@@ -109,7 +122,7 @@ public static class SettingsValidation
     }
 
     /// <summary>
-    /// The first administrator and the demo data: a valid address; outside Development no demo data and no
+    /// The first administrator and the demo data: an address by the rule of every account (review R4-Z03); outside Development no demo data and no
     /// <c>.local</c> address (the default of a developer's machine).
     /// </summary>
     /// <param name="environment">The host environment.</param>
@@ -119,9 +132,9 @@ public static class SettingsValidation
         public ValidateOptionsResult Validate(string? name, SeedOptions options)
         {
             ArgumentNullException.ThrowIfNull(options);
-            if (!MailAddress.TryCreate(options.AdminEmail, out var address) || address.Address != options.AdminEmail.Trim())
+            if (EmailAddress.Normalize(options.AdminEmail) is not { } address)
             {
-                return ValidateOptionsResult.Fail("Seed:AdminEmail must be the e-mail address of the first administrator (they activate the account by e-mail).");
+                return ValidateOptionsResult.Fail("Seed:AdminEmail must be the e-mail address of the first administrator (they activate the account by e-mail): a plain address with Latin characters before the @.");
             }
 
             if (environment.IsDevelopment())
@@ -134,7 +147,7 @@ public static class SettingsValidation
                 return ValidateOptionsResult.Fail("Seed:DemoData is on: demo organizations and accounts with a known password are for Development only.");
             }
 
-            return address.Host.EndsWith(".local", StringComparison.OrdinalIgnoreCase)
+            return address.EndsWith(".local", StringComparison.OrdinalIgnoreCase)
                 ? ValidateOptionsResult.Fail("Seed:AdminEmail is a .local address: set the real address of the first administrator (the activation code goes there).")
                 : ValidateOptionsResult.Success;
         }

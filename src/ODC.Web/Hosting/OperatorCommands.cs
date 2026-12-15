@@ -37,8 +37,10 @@ namespace ODC.Web.Hosting;
 /// <see cref="OutboxAdministration"/>), a discarded one's whole error only in the log and the platform's trail (review
 /// R4-W05).</item>
 /// <item><c>email dead</c>: the dead e-mails of the queue (moments, attempts, last error, the recipient's domain; never
-/// the address or the content); <c>email retry ID|--all</c> brings one or every dead e-mail back (no attempt counted, due
-/// at once: a running server sends it at its next round); <c>email discard ID --yes</c> removes one for good. Both
+/// the address or the content) and how many only wait for a later attempt; <c>email retry ID|--all</c> brings one or
+/// every dead e-mail back (no attempt counted, due at once: a running server tries it at its next round, also while it
+/// pauses after a failure of the mail server); <c>email resume</c> makes every waiting e-mail due again once the mail
+/// server or its settings are repaired (review R4-X05); <c>email discard ID --yes</c> removes a dead one for good. The
 /// changes are audited in the platform's trail (review R4-W02, <see cref="EmailAdministration"/>).</item>
 /// <item><c>platform-key lost [--yes]</c>: when the key of the platform's files is lost for good and the start stops with
 /// <c>PlatformKeyMissingException</c>, lists what it encrypted; with <c>--yes</c> moves those files and archives aside,
@@ -55,7 +57,7 @@ internal static partial class OperatorCommands
     /// <summary>
     /// The usage of the commands.
     /// </summary>
-    private const string Usage = "Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email discard ID --yes | platform-key lost [--yes]";
+    private const string Usage = "Usage: migrate | backup CODE|--all | restore CODE FOLDER | rotate-passwords CODE|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email resume | email discard ID --yes | platform-key lost [--yes]";
 
     /// <summary>
     /// The commands.
@@ -487,7 +489,7 @@ internal static partial class OperatorCommands
             case "outbox" when command.Length is 4 or 5 && string.Equals(command[1], "discard", StringComparison.OrdinalIgnoreCase) && Guid.TryParse(command[3], out _) && (command.Length == 4 || command[4] == "--yes"):
                 return await RunOutboxAsync(services, command, output, error, cancellationToken);
 
-            case "email" when command.Length == 2 && string.Equals(command[1], "dead", StringComparison.OrdinalIgnoreCase):
+            case "email" when command.Length == 2 && (string.Equals(command[1], "dead", StringComparison.OrdinalIgnoreCase) || string.Equals(command[1], "resume", StringComparison.OrdinalIgnoreCase)):
             case "email" when command.Length == 3 && string.Equals(command[1], "retry", StringComparison.OrdinalIgnoreCase) && (command[2] == "--all" || Guid.TryParse(command[2], out _)):
             case "email" when command.Length is 3 or 4 && string.Equals(command[1], "discard", StringComparison.OrdinalIgnoreCase) && Guid.TryParse(command[2], out _) && (command.Length == 3 || command[3] == "--yes"):
                 return await RunEmailAsync(services.GetRequiredService<EmailAdministration>(), command, output, error, cancellationToken);
@@ -621,10 +623,11 @@ internal static partial class OperatorCommands
     }
 
     /// <summary>
-    /// Runs an <c>email</c> command (review R4-W02): lists, brings back or discards the dead e-mails of the queue.
+    /// Runs an <c>email</c> command (review R4-W02): lists, brings back or discards the dead e-mails of the queue, or
+    /// makes the waiting ones due again (review R4-X05).
     /// </summary>
     /// <param name="email">The tool of the e-mail queue.</param>
-    /// <param name="command">The command: <c>email dead|retry|discard [ID|--all] [--yes]</c>.</param>
+    /// <param name="command">The command: <c>email dead|retry|resume|discard [ID|--all] [--yes]</c>.</param>
     /// <param name="output">Where the results go.</param>
     /// <param name="error">Where the failures go.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -645,6 +648,19 @@ internal static partial class OperatorCommands
                     await output.WriteLineAsync(Describe(message).AsMemory(), cancellationToken);
                 }
 
+                if (await email.GetWaitingAsync(cancellationToken) is { Count: > 0 } waiting)
+                {
+                    await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"{waiting.Count} e-mail(s) wait for a later attempt after a failure, the next at {waiting.Next:u}; \"email resume\" makes them due at once.").AsMemory(), cancellationToken);
+                }
+
+                return 0;
+
+            case "resume":
+                var resumed = await email.ResumeAsync(cancellationToken);
+                var report = resumed == 0
+                    ? "No e-mail waits for a later attempt."
+                    : string.Create(CultureInfo.InvariantCulture, $"{resumed} waiting e-mail(s) are due again: a running server tries them at its next round, usually within a quarter of a minute. One that fails again waits again: the log says why.");
+                await output.WriteLineAsync(report.AsMemory(), cancellationToken);
                 return 0;
 
             case "retry":
@@ -658,7 +674,7 @@ internal static partial class OperatorCommands
 
                 foreach (var message in revived)
                 {
-                    await output.WriteLineAsync($"{message.Id} to {message.RecipientDomain ?? "(unreadable)"} is due again (a running server sends it within a quarter of a minute)".AsMemory(), cancellationToken);
+                    await output.WriteLineAsync($"{message.Id} to {message.RecipientDomain ?? "(unreadable)"} is due again (a running server tries it at its next round, usually within a quarter of a minute)".AsMemory(), cancellationToken);
                 }
 
                 return 0;

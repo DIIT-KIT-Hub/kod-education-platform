@@ -27,7 +27,9 @@ public interface IIdentityService
     /// Makes a change of an existing account and saves it like <see cref="UpdateAsync(User)"/>; when the save loses a race
     /// to another change of the account (a parallel attempt of a second factor, an administrator), reads the account again
     /// and makes the change again on it (review R1-Y04), so the change decides on the account as the database holds it and
-    /// never writes back what another request changed.
+    /// never writes back what another request changed. The change and the save run in one transaction of the master database:
+    /// a statement the change executes at once (closing the activation requests of a former address, review R1-X02) is
+    /// undone with a refused change or a lost race.
     /// </summary>
     /// <param name="user">The user (tracked by the request).</param>
     /// <param name="change">Makes the change on the account as it is now (without saving it); a failure refuses the change

@@ -18,13 +18,16 @@ What is known, and nothing more:
 - **Owner.** The browser library (EUSignCP-JS) and the native modules (EUSignCP-CS) are software of АТ «ІІТ» (IIT),
   the vendor of «ІІТ Користувач ЦСК». They are not open source and are not
   covered by `LICENSE`.
-- **Source.** Both are the vendor's public downloads, used unchanged: the native modules from
+- **Source.** The native modules are the unchanged files of the vendor's public archive
   `https://iit.com.ua/download/EUSignCP-CS-20260824.zip` (release and SHA-256 of the archive in
-  `src/ODC.Web/Native/iit/README.md`), the browser library's scripts (`euscpt.js`, `euscpm.js`, `euscp.ex.js`) and the EndUser library
-  (`wwwroot/lib/eusign/web/euscp.enduser.js`) cut unchanged from the public ID.GOV.UA sign widget v20260209 (IIT
-  publishes no JavaScript distribution; its integrator copy is given on request), the trust list data from
-  `https://iit.com.ua/download/productfiles/`. `src/ODC.Web/Native/iit/provenance.json` records the widget's files
-  with their SHA-256 and `tools/IitProvenance/verify.mjs` rebuilds the scripts from them (review R7-V06). `src/ODC.Web/Native/iit/manifest.json` pins the SHA-256 of every file the cabinet ships; the server refuses
+  `src/ODC.Web/Native/iit/README.md`). The browser files do not come from the vendor itself (IIT publishes no JavaScript
+  distribution; its integrator copy is given on request) but from the public ID.GOV.UA sign widget v20260209: the
+  scripts `euscpt.js`, `euscpm.js` and `euscp.ex.js` are cut unchanged from its worker (but for line endings), and the
+  EndUser library `wwwroot/lib/eusign/web/euscp.enduser.js` is the module cut from its page script, as the widget's build
+  minified it, inside the comment and the UMD wrapper that `provenance.json` records. The trust list data is from
+  `https://iit.com.ua/download/productfiles/`. `src/ODC.Web/Native/iit/provenance.json` records the widget's files and the
+  archive with their SHA-256, and `tools/IitProvenance/verify.mjs` rebuilds the scripts and compares the native modules
+  with them (reviews R7-V06, R7-Z02). `src/ODC.Web/Native/iit/manifest.json` pins the SHA-256 of every file the cabinet ships; the server refuses
   native modules that differ and reports a browser library that differs (`docs/SIGNING.md`).
 - **Terms.** The EUSignCP-CS archive carries no license file — only the vendor's documentation (`.doc`) — and the
   browser library's files carry no license header. The owner reports an arrangement with IIT about this use, but no

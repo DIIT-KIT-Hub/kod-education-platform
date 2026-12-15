@@ -1,8 +1,8 @@
-using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using ODC.Modules.Identity.Auth.Options;
 using ODC.Modules.Identity.Auth.Services;
+using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Security;
 
@@ -173,11 +173,11 @@ public sealed class SignInThrottleTests
     }
 
     /// <summary>
-    /// Normalizes an address like Identity does.
+    /// Normalizes an address like the cabinet's Identity does.
     /// </summary>
     /// <param name="email">The address.</param>
     /// <returns>The normalized address.</returns>
-    private static string Normalize(string email) => new UpperInvariantLookupNormalizer().NormalizeEmail(email.Trim())!;
+    private static string Normalize(string email) => new EmailLookupNormalizer().NormalizeEmail(email.Trim())!;
 
     /// <summary>
     /// The key of a typed address.

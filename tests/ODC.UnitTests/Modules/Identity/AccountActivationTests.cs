@@ -10,6 +10,7 @@ using ODC.Modules.Identity.Auth.Activation.Dtos;
 using ODC.Modules.Identity.Auth.Activation.Options;
 using ODC.Modules.Identity.Auth.Activation.Persistence;
 using ODC.Modules.Identity.Auth.Activation.Services;
+using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Access;
@@ -73,6 +74,7 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddScoped(_ => new MasterDbContext(database.MasterOptions));
+        services.AddSingleton<ILookupNormalizer, EmailLookupNormalizer>();
         services.AddIdentityCore<User>(static options => options.User.RequireUniqueEmail = true)
             .AddRoles<Role>()
             .AddEntityFrameworkStores<MasterDbContext>();
@@ -1122,12 +1124,14 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
         var previous = user.Email;
         user.Email = email;
         user.UserName = email;
+        await using var transaction = await scope.ServiceProvider.GetRequiredService<MasterDbContext>().Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
         if (close)
         {
             await scope.ServiceProvider.GetRequiredService<IActivationRequests>().CloseForChangedEmailAsync(user, previous, TestContext.Current.CancellationToken);
         }
 
         Assert.True((await users.UpdateAsync(user)).Succeeded);
+        await transaction.CommitAsync(TestContext.Current.CancellationToken);
     }
 
     /// <summary>
@@ -1364,6 +1368,12 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
 
         /// <inheritdoc />
         public void AddFor(string action, Guid userId, string? userName, string? details = null) => _entries.Enqueue((action, userId, details));
+
+        /// <inheritdoc />
+        public void Discard()
+        {
+            // An attempt of these tests is cut off before it adds its entry: there is nothing to take back.
+        }
 
         /// <inheritdoc />
         public Task WriteAsync(string action, Guid? userId, string? userName, string? details, CancellationToken cancellationToken)

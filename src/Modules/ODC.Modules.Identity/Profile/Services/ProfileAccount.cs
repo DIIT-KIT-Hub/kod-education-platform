@@ -36,7 +36,10 @@ internal sealed class ProfileAccount(MasterDbContext db, ICurrentUser currentUse
 
     /// <summary>
     /// Re-issues the token cookies of this browser after a change the access token carries (name, e-mail, photo,
-    /// security stamp). It keeps <c>auth_time</c>, so the absolute session lifetime is not extended.
+    /// security stamp). It keeps <c>auth_time</c>, so the absolute session lifetime is not extended. The sign-in goes on
+    /// only under the security stamp the request was authenticated under or one its own change set on top of it (review
+    /// R1-Z01): after an administrator's reset or "end all sessions" meanwhile nothing is issued and the browser's cookies
+    /// stay as they are (<c>JwtAuthenticationHandler</c>).
     /// </summary>
     /// <param name="principal">The signed-in user.</param>
     /// <param name="userManager">The user manager.</param>

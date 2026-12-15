@@ -29,11 +29,14 @@ using ODC.Modules.Documents.Documents.Commands.RejectDocument;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Signing.Queries.ListSignedFiles;
 using ODC.Modules.Identity.Auth.Queries.GetAuthContext;
+using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.People.Roles.Dtos;
 using ODC.Modules.People.Structure.Units.Dtos;
+using ODC.Modules.People.Structure.Units.Queries.ListUnits;
 using ODC.Modules.People.Users.Commands.SetUserStatus;
 using ODC.Modules.People.Users.Dtos;
+using ODC.Modules.People.Users.Queries.ListUsers;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
@@ -60,7 +63,9 @@ namespace ODC.IntegrationTests.Platform;
 /// and nothing changes; a typing signal into the fund's chat reaches nobody. Identifiers in bodies are tried where they
 /// exist (the first organization's own chats and comments the director has no part in, the fund's objects at the fund's
 /// address for a guest), a guest of the fund reaches only what admitted them, and a former member let in again through a
-/// chat reaches none of the documents they wrote or signed as a member. Requests of two organizations through the
+/// chat reaches none of the documents they wrote or signed as a member and is told of nothing they took part in then. A
+/// filter by the fund's root lists nothing, a person of both organizations holds the permissions of each only there, and
+/// a search finds nobody of the fund by a part of the address or the surname. Requests of two organizations through the
 /// same pools never mix, and an organization's address without a sign-in opens nothing.
 /// </summary>
 /// <param name="app">The application.</param>
@@ -344,9 +349,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Assert.Contains("Наказ для колишнього працівника", await TextAsync(person, $"/o/ORG/api/v1/documents/{toSign}"), StringComparison.Ordinal);
 
         // They move to the fund and leave the first organization.
-        var fundUnits = await admin.GetAsync<List<UnitOptionDto>>("/o/FUND/api/v1/users/units");
-        var fundRoles = await admin.GetAsync<List<RoleOptionDto>>("/o/FUND/api/v1/users/roles");
-        var position = new PositionInputDto(fundUnits.Single(u => u.Code == "FUND-PROJ").Id, fundRoles.Single(r => r.Code == SystemRoles.Employee).Id, "Працівник", IsPrimary: true);
+        var position = await FundPositionAsync(admin);
         await ApiClient.ExpectAsync(await admin.PutAsync($"/o/FUND/api/v1/users/{id}", new UserFormDto(email, "Тестовий", "Користувач", null, null, [position], [], [])), HttpStatusCode.NoContent, HttpStatusCode.OK);
         await ApiClient.ExpectAsync(await admin.PutAsync($"/o/ORG/api/v1/users/{id}", new UserFormDto(email, "Тестовий", "Користувач", null, null, [], [], [])), HttpStatusCode.NoContent, HttpStatusCode.OK);
 
@@ -394,6 +397,197 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         var kept = await director.GetAsync<JsonElement>($"/api/v1/documents/{written}");
         Assert.NotEqual(nameof(DocumentStatus.Archived), kept.GetProperty("status").GetString());
         Assert.Contains("Наказ для колишнього працівника", await TextAsync(director, $"/api/v1/documents/{toSign}"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_filter_by_the_fund_s_root_lists_no_unit_of_it()
+    {
+        // Review R7-N02: the root unit's identifier is the organization's own, the same in the registry and in the
+        // fund's database. Filtering by it in the first organization is no refusal but an empty page: the filter is
+        // looked up in the database of the request, never through the registry. Only a platform administrator may open
+        // the list here; the director, who may not, is refused before anything is read.
+        var registry = app.Services.GetRequiredService<OrganizationRegistry>();
+        var fundRoot = (await registry.FindByCodeAsync("FUND", Token))!.Id;
+        var ownRoot = (await registry.FindByCodeAsync("ORG", Token))!.Id;
+        using var admin = await app.Accounts.AdminAsync();
+        using var director = await app.Accounts.SignInAsync(Demo.Director);
+
+        var own = await admin.GetAsync<PagedResult<UnitListItemDto>>($"/o/ORG/api/v1/organization-units/list?OrganizationId={ownRoot}&PageSize=100");
+        Assert.Contains(own.Items, u => u.Id == ownRoot);
+        Assert.DoesNotContain(own.Items, u => u.Id == fundRoot);
+
+        var foreign = await admin.GetAsync<PagedResult<UnitListItemDto>>($"/o/ORG/api/v1/organization-units/list?OrganizationId={fundRoot}&PageSize=100");
+        Assert.Empty(foreign.Items);
+        Assert.Equal(0, foreign.TotalCount);
+
+        // The same filter at the fund's own address finds its units, so the identifier above was a real one.
+        var atHome = await admin.GetAsync<PagedResult<UnitListItemDto>>($"/o/FUND/api/v1/organization-units/list?OrganizationId={fundRoot}&PageSize=100");
+        Assert.Contains(atHome.Items, static u => u.Code == "FUND-PROJ");
+
+        using var refused = await director.GetAsync($"/o/ORG/api/v1/organization-units/list?OrganizationId={fundRoot}");
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Equal("permission_required", CodeOf(await refused.Content.ReadAsStringAsync(Token)));
+    }
+
+    [Fact]
+    public async Task A_person_of_two_organizations_holds_the_permissions_of_one_only_there()
+    {
+        // Review R7-N02: an HR specialist of the first organization who is a plain employee of the fund administers the
+        // people of the first organization alone. Their token carries the union of both, so only the replacement of the
+        // permissions for the organization of the request stands between them and the fund's people.
+        using var admin = await app.Accounts.AdminAsync();
+        using var hr = await app.Accounts.SignInAsync(Demo.Hr);
+        using var fundEmployee = await app.Accounts.SignInAsync(Demo.FundEmployee);
+        var fundEmployeeId = fundEmployee.Context!.User!.Id;
+        var email = $"both.{Guid.NewGuid():N}"[..17] + "@odc.local";
+        var id = await UserAdministration.CreateUserAsync(admin, email, "ORG", SystemRoles.HrSpecialist, "ORG");
+        await app.Mailbox.WaitForAsync(email);
+        using var person = await app.Accounts.ActivateAsync(email, "Works-In-Two-Places-42");
+        var position = await FundPositionAsync(admin);
+        await ApiClient.ExpectAsync(await admin.PutAsync($"/o/FUND/api/v1/users/{id}", new UserFormDto(email, "Тестовий", "Користувач", null, null, [position], [], [])), HttpStatusCode.NoContent, HttpStatusCode.OK);
+        await person.RefreshContextAsync();
+
+        // In each organization exactly what that position gives, as to anyone else who holds it there.
+        var here = await PermissionsAtAsync(person, "/o/ORG");
+        var there = await PermissionsAtAsync(person, "/o/FUND");
+        Assert.Equal((await PermissionsAtAsync(hr, "/o/ORG")).Order(StringComparer.Ordinal), here.Order(StringComparer.Ordinal));
+        Assert.Equal((await PermissionsAtAsync(fundEmployee, "/o/FUND")).Order(StringComparer.Ordinal), there.Order(StringComparer.Ordinal));
+        Assert.Contains(Permissions.Users.Manage, here);
+        Assert.DoesNotContain(Permissions.Users.View, there);
+
+        // The people of the first organization open, of the fund neither read nor changed: the policy refuses first.
+        Assert.NotNull(await UserAdministration.FindAsync(person, Demo.Engineer, "ORG"));
+        var form = new UserFormDto(Demo.FundEmployee, "Змінено", "Чужими", null, null, [position], [], []);
+        var attempts = new (HttpMethod Method, string Path, object? Body)[]
+        {
+            (HttpMethod.Get, "/o/FUND/api/v1/users", null),
+            (HttpMethod.Get, $"/o/FUND/api/v1/users/{fundEmployeeId}", null),
+            (HttpMethod.Post, "/o/FUND/api/v1/users", form with { Email = $"new.{email}" }),
+            (HttpMethod.Put, $"/o/FUND/api/v1/users/{fundEmployeeId}", form),
+        };
+        foreach (var (method, path, body) in attempts)
+        {
+            using var response = body is null ? await person.SendAsync(method, path) : await person.SendJsonAsync(method, path, body);
+            Assert.True(response.StatusCode == HttpStatusCode.Forbidden, $"{method} {path} → {(int)response.StatusCode}");
+            Assert.Equal("permission_required", CodeOf(await response.Content.ReadAsStringAsync(Token)));
+        }
+
+        // Their powers of the first organization do not reach the fund's people from there either.
+        using var elsewhere = await person.GetAsync($"/o/ORG/api/v1/users/{fundEmployeeId}");
+        Assert.Equal(HttpStatusCode.NotFound, elsewhere.StatusCode);
+        Assert.NotNull(await UserAdministration.FindAsync(admin, Demo.FundEmployee, "FUND"));
+        Assert.Contains("Руденко", (await UserAdministration.FindAsync(admin, Demo.FundEmployee, "FUND"))!.FullName, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("hr.fund")]
+    [InlineData("hr.fund@odc")]
+    [InlineData("Савчук")]
+    [InlineData("Савчук Ольга")]
+    public async Task People_searches_find_nobody_of_another_organization_by_a_part_of_the_address_or_the_surname(string part)
+    {
+        // Review R7-N02: the fund's HR manager (Савчук Ольга Петрівна, hr.fund@odc.local) takes part in nothing of the
+        // first organization. No list of people there shows her to its HR specialist by anything but the whole address,
+        // and the pickers then give her name without the address; the list of accounts does not show her at all.
+        using var hr = await app.Accounts.SignInAsync(Demo.Hr);
+        var pickers = new[] { "/o/ORG/api/v1/chats/people?term=", "/o/ORG/api/v1/documents/signers?term=" };
+
+        foreach (var picker in pickers)
+        {
+            Assert.Empty(await hr.GetAsync<List<UserLookupItemDto>>(picker + Uri.EscapeDataString(part)));
+            var whole = Assert.Single(await hr.GetAsync<List<UserLookupItemDto>>(picker + Uri.EscapeDataString(Demo.FundHr)));
+            Assert.Equal("Савчук Ольга Петрівна", whole.FullName);
+            Assert.Empty(whole.Email);
+
+            // A colleague is found by a part, so the empty answers are the rule and not a broken search.
+            Assert.Contains(await hr.GetAsync<List<UserLookupItemDto>>(picker + "engineer"), static p => p.Email == Demo.Engineer);
+        }
+
+        foreach (var term in new[] { part, Demo.FundHr })
+        {
+            var accounts = await hr.GetAsync<PagedResult<UserListItemDto>>($"/o/ORG/api/v1/users?Search={Uri.EscapeDataString(term)}&PageSize=100");
+            Assert.Empty(accounts.Items);
+            Assert.Equal(0, accounts.TotalCount);
+        }
+    }
+
+    [Fact]
+    public async Task A_former_member_is_notified_of_nothing_they_took_part_in_as_a_member()
+    {
+        // Review R7-N02: a person moves from the first organization to the fund and is let in again through a new chat.
+        // They are told of that chat (so their notifications there work and are read), but neither of the group they
+        // were in as a member nor of the document they wrote there, while the others of both are told as usual.
+        using var admin = await app.Accounts.AdminAsync();
+        using var director = await app.Accounts.SignInAsync(Demo.Director);
+        using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        var engineerId = engineer.Context!.User!.Id;
+        var email = $"moved.{Guid.NewGuid():N}"[..18] + "@odc.local";
+        var id = await UserAdministration.CreateUserAsync(admin, email, "ORG", SystemRoles.Employee, "ORG");
+        await app.Mailbox.WaitForAsync(email);
+        using var person = await app.Accounts.ActivateAsync(email, "Moved-To-The-Fund-42");
+
+        async Task PostAsync(Guid chat, string text)
+        {
+            using var sent = await director.SendFormAsync(HttpMethod.Post, $"/o/ORG/api/v1/chats/{chat}/messages", [("ClientId", Guid.NewGuid().ToString()), ("Body", $"<p>{text}</p>")]);
+            await ApiClient.ReadAsync<ChatMessageDto>(sent);
+        }
+
+        static async Task<IReadOnlyList<NotificationDto>> NotificationsAsync(ApiClient client)
+            => (await client.GetAsync<PagedResult<NotificationDto>>("/api/v1/notifications?PageSize=100")).Items;
+
+        // As a member: told of the group's message; the author of a document another person is to sign.
+        var group = await director.PostAsync<ChatIdResponseDto>("/o/ORG/api/v1/chats", new CreateGroupChatRequestDto("Група до переходу", [id, engineerId]));
+        await PostAsync(group.Id, "Повідомлення до переходу");
+        await Eventually.UntilAsync(
+            async () => (await NotificationsAsync(person)).Any(n => n.EntityId == group.Id),
+            TimeSpan.FromSeconds(30),
+            "the member is told of the group's message");
+        var written = await DocumentRegistry.SubmitAsync(person, "Записка до переходу", "Записка до переходу", engineerId);
+        var directors = await DocumentRegistry.SubmitAsync(director, "Записка директора", "Записка директора", engineerId);
+
+        // They move to the fund, and the director lets them in again through a chat of the two.
+        await ApiClient.ExpectAsync(await admin.PutAsync($"/o/FUND/api/v1/users/{id}", new UserFormDto(email, "Тестовий", "Користувач", null, null, [await FundPositionAsync(admin)], [], [])), HttpStatusCode.NoContent, HttpStatusCode.OK);
+        await ApiClient.ExpectAsync(await admin.PutAsync($"/o/ORG/api/v1/users/{id}", new UserFormDto(email, "Тестовий", "Користувач", null, null, [], [], [])), HttpStatusCode.NoContent, HttpStatusCode.OK);
+        var direct = await director.PostAsync<ChatIdResponseDto>("/o/ORG/api/v1/chats/direct", new OpenDirectChatRequestDto(id));
+        await person.RefreshContextAsync();
+        await Eventually.UntilAsync(
+            async () =>
+            {
+                using var response = await person.GetAsync($"/o/ORG/api/v1/chats/{direct.Id}/messages");
+                return response.IsSuccessStatusCode;
+            },
+            TimeSpan.FromSeconds(30),
+            "the former member is let in again through the chat");
+
+        // What happens now: a message in the old group, both documents rejected, then a message in the new chat.
+        const string After = "Повідомлення після переходу";
+        await PostAsync(group.Id, After);
+        foreach (var document in new[] { written, directors })
+        {
+            await ApiClient.ExpectAsync(await engineer.PostAsync($"/o/ORG/api/v1/documents/{document}/rejections", new RejectionRequestDto("Потрібні зміни")), HttpStatusCode.Created);
+        }
+
+        await PostAsync(direct.Id, "Повідомлення для гостя");
+
+        // The others are told, and so is the former member of the chat that let them in …
+        await Eventually.UntilAsync(
+            async () => (await NotificationsAsync(engineer)).Any(n => n.EntityId == group.Id && n.Preview == After),
+            TimeSpan.FromSeconds(30),
+            "the engineer is told of the group's new message");
+        await Eventually.UntilAsync(
+            async () => (await NotificationsAsync(director)).Any(n => n.EntityId == directors && n.Kind == NotificationKind.DocumentRejected),
+            TimeSpan.FromSeconds(30),
+            "the director is told of their rejected document");
+        await Eventually.UntilAsync(
+            async () => (await NotificationsAsync(person)).Any(n => n.EntityId == direct.Id && n.OrganizationCode == "ORG"),
+            TimeSpan.FromSeconds(30),
+            "the former member is told of the message in the chat that let them in");
+
+        // … but of nothing else that happened after they left.
+        var told = await NotificationsAsync(person);
+        Assert.DoesNotContain(told, n => n.EntityId == group.Id && n.Preview == After);
+        Assert.DoesNotContain(told, n => n.EntityId == written);
+        Assert.DoesNotContain(told, n => n.EntityId == directors);
     }
 
     [Fact]
@@ -839,6 +1033,18 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     {
         using var response = await client.GetAsync(path);
         return await response.Content.ReadAsStringAsync(Token);
+    }
+
+    /// <summary>
+    /// A plain employee's position in the fund's projects unit, for the administrator's form.
+    /// </summary>
+    /// <param name="admin">The platform administrator.</param>
+    /// <returns>The position.</returns>
+    private static async Task<PositionInputDto> FundPositionAsync(ApiClient admin)
+    {
+        var units = await admin.GetAsync<List<UnitOptionDto>>("/o/FUND/api/v1/users/units");
+        var roles = await admin.GetAsync<List<RoleOptionDto>>("/o/FUND/api/v1/users/roles");
+        return new PositionInputDto(units.Single(static u => u.Code == "FUND-PROJ").Id, roles.Single(static r => r.Code == SystemRoles.Employee).Id, "Працівник", IsPrimary: true);
     }
 
     /// <summary>

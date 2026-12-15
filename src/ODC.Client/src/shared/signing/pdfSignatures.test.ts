@@ -920,7 +920,7 @@ describe("a number a newer section frees (R3-X01)", () => {
 
     it("reads a history that frees an object, and takes its definition after a signature for a change of it", async () => {
         for (const generation of [0, 1]) {
-            // PDFium frees nothing for a row of generation 0 (one of generation 1 frees it there): for it the page still
+            // PDFium frees nothing for a row of a table, whatever its generation (review R6-Z05): for it the page still
             // shows 16, and the validation data's 16 paints "Pay 900"; the reading keeps 16 either way.
             const attack = freeing(new Map([[16, generation]]))
                 .sign()

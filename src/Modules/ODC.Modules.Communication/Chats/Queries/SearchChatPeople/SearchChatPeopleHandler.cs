@@ -46,9 +46,11 @@ internal sealed class SearchChatPeopleHandler(ChatService room, PositionDirector
         }
 
         // Every word must match a part of the name or the e-mail ("Іван Петренко" finds "Петренко Іван").
+        // A whole address is looked for as the accounts keep it (its domain in ASCII, review R1-Z04).
         foreach (var word in words.Take(4))
         {
-            people = people.Where(u => u.LastName.Contains(word) || u.FirstName.Contains(word) || (u.MiddleName != null && u.MiddleName.Contains(word)) || u.Email.Contains(word));
+            var address = EmailAddress.SearchTerm(word);
+            people = people.Where(u => u.LastName.Contains(word) || u.FirstName.Contains(word) || (u.MiddleName != null && u.MiddleName.Contains(word)) || u.Email.Contains(address));
         }
 
         var own = await external.DescribeGuestsAsync(await directory.FindAsync(people.OrderBy(static u => u.LastName).ThenBy(static u => u.FirstName).Take(20), cancellationToken), cancellationToken);

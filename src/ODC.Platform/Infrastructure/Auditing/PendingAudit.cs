@@ -20,6 +20,12 @@ internal sealed class PendingAudit
     private List<AuditChange> _changes = [];
 
     /// <summary>
+    /// Whether what a failed save attached is dropped instead of waiting again (<see cref="Discard"/>), until the undo of
+    /// that save asks.
+    /// </summary>
+    private bool _dropsFailed;
+
+    /// <summary>
     /// Gets the name of the command under way in this scope (the outermost), or <see langword="null"/> outside a
     /// command: while it runs, a save that changes data and finds no waiting entry still leaves one.
     /// </summary>
@@ -64,7 +70,8 @@ internal sealed class PendingAudit
     /// Puts back what a save that failed took (review R1-Y04): its entries wait again, in front of the others, and the
     /// changes collected before it are the record of the entry written next again. A save made again after a lost race
     /// (<c>AccountSaves</c>) then writes each entry once, instead of the entries of the failed save still added in the
-    /// change tracker and a second one of its own.
+    /// change tracker and a second one of its own. The entries of an attempt the request threw away are not among them
+    /// (review R1-Z02).
     /// </summary>
     /// <param name="entries">The entries the failed save took, with their trails.</param>
     /// <param name="changes">The changes collected before the failed save.</param>
@@ -72,6 +79,30 @@ internal sealed class PendingAudit
     {
         _entries.InsertRange(0, entries);
         _changes.InsertRange(0, changes);
+    }
+
+    /// <summary>
+    /// Forgets every waiting entry with the changes collected for it, and what a failed save of the scope attached: the
+    /// request gave up the change they describe, or makes it again from the beginning and adds its entries anew
+    /// (<see cref="Shared.Auditing.IAuditLogger.Discard"/>, reviews R1-Z02, R2-Z02).
+    /// </summary>
+    public void Discard()
+    {
+        _entries.Clear();
+        _changes = [];
+        _dropsFailed = true;
+    }
+
+    /// <summary>
+    /// Whether <see cref="Discard"/> was called since the last save: asked once by the undo before every save, so a
+    /// discard never reaches the entries of a save made after it.
+    /// </summary>
+    /// <returns>Whether what a failed save attached is dropped.</returns>
+    public bool TakeDiscard()
+    {
+        var dropped = _dropsFailed;
+        _dropsFailed = false;
+        return dropped;
     }
 
     /// <summary>

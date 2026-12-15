@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ODC.Modules.Identity.Auth.Activation.Domain;
+using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Modules.Identity.Auth.Services;
 using ODC.Platform.Infrastructure.Email;
@@ -74,6 +76,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDbContext<MasterDbContext>(options => database.UseMaster(options));
+        services.AddSingleton<ILookupNormalizer, EmailLookupNormalizer>();
         services.AddIdentityCore<User>(static options =>
             {
                 options.User.RequireUniqueEmail = true;
@@ -110,6 +113,7 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<AccountLockout>();
         services.AddScoped<AccountSaves>();
+        services.AddScoped<IActivationRequests, ActivationRequests>();
         services.AddSingleton<SignInGuardStore>();
         _audit.Register(services);
 
@@ -158,6 +162,20 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
 
         Assert.True(user.AwaitsActivation);
         Assert.NotNull(await Users.FindByEmailAsync("NEW@example.com"));
+    }
+
+    [Theory]
+    [InlineData("ivan@пошта.укр")]
+    [InlineData("Ivan@ПОШТА.УКР")]
+    [InlineData("ivan@xn--80a1acn3a.xn--j1amh")]
+    public async Task An_account_is_found_by_every_spelling_of_its_domain(string typed)
+    {
+        // Review R1-Z04 = R4-Z02: the account keeps the ASCII form, and Identity's own normalizer knew only upper case, so
+        // the owner of an address in .укр could not sign in with the address they know.
+        var user = await CreateAsync("ivan@xn--80a1acn3a.xn--j1amh");
+
+        Assert.Equal(user.Id, (await Users.FindByEmailAsync(typed))?.Id);
+        Assert.Equal(user.Id, (await Users.FindByNameAsync(typed))?.Id);
     }
 
     [Fact]
@@ -700,22 +718,116 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
     [Fact]
     public async Task A_sign_in_whose_account_was_blocked_while_its_code_was_checked_issues_no_session()
     {
-        // Review R1-Y01 through the sign-in: the check reads the changed account again, and the completion asks again
-        // whether it may sign in, so a right code neither unblocks the account nor signs in a blocked one.
+        // Review R1-Y01 through the sign-in: the check reads the changed account again and finds the sign-in over (review
+        // R1-Z01), so a right code neither unblocks the account nor signs in a blocked one. The rest is in SignInSessionTests.
         var (user, secret) = await EnrolledAsync();
         var blocked = await BlockElsewhereAsync(user.Id);
         var flow = _scope.ServiceProvider.GetRequiredService<SignInFlow>();
 
-        var outcome = await flow.CheckAsync(user, () => Users.VerifyTwoFactorTokenAsync(user, Users.Options.Tokens.AuthenticatorTokenProvider, Code(secret, 0)), TestContext.Current.CancellationToken);
-        var completed = await flow.CompleteAsync(user, rememberMe: false, "authenticator", TestContext.Current.CancellationToken);
+        var pending = new PendingSecondFactor(user, new PendingSignInToken("token", _clock.GetUtcNow().AddMinutes(5)), user.SecurityStamp!);
+        var outcome = await flow.CheckAsync(pending, () => Users.VerifyTwoFactorTokenAsync(user, Users.Options.Tokens.AuthenticatorTokenProvider, Code(secret, 0)), TestContext.Current.CancellationToken);
+        var completed = await flow.CompleteAsync(pending, rememberMe: false, "authenticator", TestContext.Current.CancellationToken);
 
-        Assert.Equal(SecondFactorOutcome.Right, outcome);
+        Assert.Equal(SecondFactorOutcome.Ended, outcome);
         Assert.Equal(SignInFlow.NoPendingSignIn().Code, completed.Error?.Code);
         var stored = await StoredAsync(user.Id);
         Assert.False(stored.IsActive);
         Assert.Equal(blocked, stored.SecurityStamp);
         Assert.Null(stored.LastSignInAt);
         Assert.DoesNotContain(_audit.Entries, static e => e.Action == AuditActions.SignIn);
+    }
+
+    [Fact]
+    public async Task A_change_of_the_address_closes_its_activation_requests_while_a_check_of_a_code_is_under_way()
+    {
+        // Review R1-X02: the requests were closed as tracked entities with their row version, so a check of a code that
+        // counted itself between the read and the save failed the whole change, five times in a row (409). The check waits
+        // for the lock of the address now and finds the request closed.
+        var user = await CreateAsync("former@example.com");
+        var hash = AccountActivationService.HashEmail("FORMER@EXAMPLE.COM");
+        await AddRequestAsync(hash, user.Id);
+        var activation = _scope.ServiceProvider.GetRequiredService<IActivationRequests>();
+        Task<bool>? check = null;
+        var runs = 0;
+
+        var result = await Identity.UpdateAsync(user, async () =>
+        {
+            runs++;
+            var previous = user.Email;
+            user.ChangeEmail("current@example.com");
+            await activation.CloseForChangedEmailAsync(user, previous, TestContext.Current.CancellationToken);
+            check ??= CheckElsewhereAsync(hash);
+            await Assert.ThrowsAsync<TimeoutException>(() => check.WaitAsync(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken));
+            return Result.Success();
+        });
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        Assert.Equal(1, runs);
+        Assert.False(await check!);
+        Assert.Equal("current@example.com", (await StoredAsync(user.Id)).Email);
+    }
+
+    [Fact]
+    public async Task A_change_of_the_address_goes_on_after_a_check_that_counted_itself_on_the_account()
+    {
+        var user = await CreateAsync("former@example.com");
+        var hash = AccountActivationService.HashEmail("FORMER@EXAMPLE.COM");
+        await AddRequestAsync(hash, user.Id);
+        await ParallelAttemptAsync(user.Id);
+        var activation = _scope.ServiceProvider.GetRequiredService<IActivationRequests>();
+        var runs = 0;
+
+        var result = await Identity.UpdateAsync(user, async () =>
+        {
+            runs++;
+            var previous = user.Email;
+            user.ChangeEmail("current@example.com");
+            await activation.CloseForChangedEmailAsync(user, previous, TestContext.Current.CancellationToken);
+            return Result.Success();
+        });
+
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        Assert.Equal(2, runs);
+        Assert.Equal("current@example.com", (await StoredAsync(user.Id)).Email);
+        Assert.NotNull((await RequestAsync(hash)).CodeEndedAt);
+    }
+
+    [Fact]
+    public async Task A_refused_change_of_the_address_leaves_its_activation_requests_open()
+    {
+        // The statement that closes them belongs to the transaction of the change.
+        var user = await CreateAsync("former@example.com");
+        var hash = AccountActivationService.HashEmail("FORMER@EXAMPLE.COM");
+        await AddRequestAsync(hash, user.Id);
+        var activation = _scope.ServiceProvider.GetRequiredService<IActivationRequests>();
+
+        var result = await Identity.UpdateAsync(user, async () =>
+        {
+            var previous = user.Email;
+            user.ChangeEmail("current@example.com");
+            await activation.CloseForChangedEmailAsync(user, previous, TestContext.Current.CancellationToken);
+            return Error.Validation("Ні.");
+        });
+
+        Assert.Equal("Ні.", result.Error?.Message);
+        Assert.Null((await RequestAsync(hash)).CodeEndedAt);
+        Assert.Equal("former@example.com", (await StoredAsync(user.Id)).Email);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => activation.CloseForChangedEmailAsync(user, "former@example.com", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task A_notice_queued_with_a_reset_of_the_authenticator_is_written_once_after_a_lost_race()
+    {
+        // Review R1-X02: the owner hears of the reset, once, whatever saves it took.
+        var (user, _) = await EnrolledAsync();
+        await ParallelAttemptAsync(user.Id);
+        var outbox = _scope.ServiceProvider.GetRequiredService<IEmailOutbox>();
+        outbox.Enqueue(AccountEmails.AuthenticatorReset(user, "https://odc.test"));
+
+        Assert.True((await Identity.ResetAuthenticatorAsync(user)).IsSuccess);
+
+        Assert.Equal("Автентифікатор КОД скинуто", Assert.Single(await NoticesAsync()).Subject);
+        Assert.False((await StoredAsync(user.Id)).TwoFactorEnabled);
     }
 
     [Fact]
@@ -902,6 +1014,50 @@ public sealed class IdentityServiceTests : IClassFixture<PostgresDatabase>, IAsy
     {
         await using var scope = _services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<MasterDbContext>().Users.AsNoTracking().SingleAsync(u => u.Id == id, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Adds an activation request of an address.
+    /// </summary>
+    /// <param name="hash">The stored form of the address.</param>
+    /// <param name="userId">The account.</param>
+    /// <returns>A task.</returns>
+    private async Task AddRequestAsync(string hash, Guid userId)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var now = _clock.GetUtcNow();
+        master.Set<ActivationChallenge>().Add(new ActivationChallenge(hash, userId, [1], now, now.AddMinutes(10)));
+        await master.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Reads the activation request of an address.
+    /// </summary>
+    /// <param name="hash">The stored form of the address.</param>
+    /// <returns>The request.</returns>
+    private async Task<ActivationChallenge> RequestAsync(string hash)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<MasterDbContext>().Set<ActivationChallenge>().AsNoTracking().SingleAsync(c => c.EmailHash == hash, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Counts a check of an activation code in a request of its own, as the activation does: under the lock of the address.
+    /// </summary>
+    /// <param name="hash">The stored form of the address.</param>
+    /// <returns>Whether the request of the address was still open.</returns>
+    private async Task<bool> CheckElsewhereAsync(string hash)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        await using var transaction = await master.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await ActivationRequests.LockAsync(master, hash, TestContext.Current.CancellationToken);
+        var counted = await master.Set<ActivationChallenge>()
+            .Where(c => c.EmailHash == hash && c.CodeEndedAt == null)
+            .ExecuteUpdateAsync(static s => s.SetProperty(static c => c.ExpiresAt, static c => c.ExpiresAt.AddSeconds(1)), TestContext.Current.CancellationToken);
+        await transaction.CommitAsync(TestContext.Current.CancellationToken);
+        return counted > 0;
     }
 
     /// <summary>

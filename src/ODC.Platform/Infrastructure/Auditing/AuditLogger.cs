@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
@@ -39,9 +40,23 @@ internal sealed class AuditLogger(MasterDbContext master, PendingAudit pending, 
             AuditTrail.Platform);
 
     /// <inheritdoc />
+    public void Discard() => pending.Discard();
+
+    /// <inheritdoc />
     public async Task WriteAsync(string action, Guid? userId, string? userName, string? details, CancellationToken cancellationToken)
     {
-        master.AuditEntries.Add(new AuditEntry(timeProvider.GetUtcNow(), action, userId, userName, null, userId?.ToString(), details, currentUser.IpAddress));
-        await master.SaveChangesAsync(cancellationToken);
+        var entry = new AuditEntry(timeProvider.GetUtcNow(), action, userId, userName, null, userId?.ToString(), details, currentUser.IpAddress);
+        master.AuditEntries.Add(entry);
+        try
+        {
+            await master.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            // Nobody waits for an entry whose save failed: the caller makes the step again with an entry of its own (a
+            // transaction run again, review R2-Z02), or fails, and a later save of the request must not write this one.
+            master.Entry(entry).State = EntityState.Detached;
+            throw;
+        }
     }
 }

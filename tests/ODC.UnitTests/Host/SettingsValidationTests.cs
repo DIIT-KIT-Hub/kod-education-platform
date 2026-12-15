@@ -38,6 +38,18 @@ public sealed class SettingsValidationTests
         Assert.Equal(valid, result.Succeeded);
     }
 
+    [Fact]
+    public void The_site_address_is_bounded_like_the_statement_that_names_it()
+    {
+        // Review R2-X04: the token of the statement about a taxpayer number carries the address.
+        var validator = new SettingsValidation.EmailSettings(Host("Development"));
+        const string site = "https://odc.example.gov.ua/";
+        var longest = site + new string('a', EmailOptions.SiteUrlMaxLength - site.Length);
+
+        Assert.True(validator.Validate(null, new EmailOptions { SiteUrl = longest }).Succeeded);
+        Assert.False(validator.Validate(null, new EmailOptions { SiteUrl = longest + "a" }).Succeeded);
+    }
+
     [Theory]
     [InlineData("Production", "admin@odc.example.gov.ua", false, true)]
     [InlineData("Production", "admin@odc.local", false, false)]
@@ -51,6 +63,49 @@ public sealed class SettingsValidationTests
         var result = new SettingsValidation.SeedSettings(Host(environment)).Validate(null, new SeedOptions { AdminEmail = email, DemoData = demoData });
 
         Assert.Equal(valid, result.Succeeded);
+    }
+
+    [Theory]
+    [InlineData("адмін@example.com", false)]
+    [InlineData("Admin <admin@example.com>", false)]
+    [InlineData("admin@exa_mple.com", false)]
+    [InlineData("admin@пошта.укр", true)]
+    [InlineData(" Admin@Example.com ", true)]
+    public void The_first_administrators_address_follows_the_rule_of_every_account(string email, bool valid)
+    {
+        // Review R4-Z03: the check took an address the accounts cannot keep, so the first start created an account nobody
+        // could activate.
+        var result = new SettingsValidation.SeedSettings(Host("Production")).Validate(null, new SeedOptions { AdminEmail = email, DemoData = false });
+
+        Assert.Equal(valid, result.Succeeded);
+        Assert.Equal(!valid, result.FailureMessage?.Contains("Seed:AdminEmail", StringComparison.Ordinal) ?? false);
+    }
+
+    [Theory]
+    [InlineData("КОД <no-reply@example.gov.ua>", false)]
+    [InlineData("КОД", false)]
+    [InlineData("кабінет@example.gov.ua", false)]
+    [InlineData("a@example.gov.ua, b@example.gov.ua", false)]
+    [InlineData("No-Reply@example.gov.ua", true)]
+    [InlineData("no-reply@пошта.укр", true)]
+    [InlineData("", true)]
+    [InlineData(null, true)]
+    public void A_sender_address_with_a_name_stops_the_start_and_names_the_setting_for_the_name(string? from, bool valid)
+    {
+        // Review R4-X06: such a setting let the start pass and then killed every e-mail of the queue. In every
+        // environment; the message does not repeat the value.
+        foreach (var environment in new[] { "Production", "Development" })
+        {
+            var result = new SettingsValidation.EmailSettings(Host(environment)).Validate(null, new EmailOptions { SiteUrl = "https://odc.example.com", FromAddress = from });
+
+            Assert.Equal(valid, result.Succeeded);
+            if (!valid)
+            {
+                Assert.Contains("Email:FromAddress", result.FailureMessage, StringComparison.Ordinal);
+                Assert.Contains("Email:FromName", result.FailureMessage, StringComparison.Ordinal);
+                Assert.DoesNotContain(from!, result.FailureMessage, StringComparison.Ordinal);
+            }
+        }
     }
 
     [Fact]

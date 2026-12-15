@@ -224,6 +224,24 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     }
 
     /// <summary>
+    /// Writes the account's address in its normalized form (review R1-Z04: the start's repair of accounts made before the
+    /// rule): the same mailbox under another spelling of its domain, so whether the address is proven stays, like the
+    /// password and the sessions. A request that loaded the account before loses its save (a new concurrency stamp).
+    /// </summary>
+    /// <param name="email">The normalized address.</param>
+    /// <param name="lookupKey">The key Identity finds the account by.</param>
+    public void RewriteEmail(string email, string lookupKey)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+        ArgumentException.ThrowIfNullOrWhiteSpace(lookupKey);
+        Email = email;
+        UserName = email;
+        NormalizedEmail = lookupKey;
+        NormalizedUserName = lookupKey;
+        ConcurrencyStamp = Guid.NewGuid().ToString();
+    }
+
+    /// <summary>
     /// Activates or blocks the account.
     /// </summary>
     /// <param name="isActive">The new state.</param>

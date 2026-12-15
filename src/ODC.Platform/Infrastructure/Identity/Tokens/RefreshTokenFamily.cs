@@ -138,11 +138,4 @@ public sealed class RefreshTokenFamily : Entity
         ExpiresAt = expiresAt;
         IpAddress = ipAddress ?? IpAddress;
     }
-
-    /// <summary>
-    /// Binds the family to the user's new security stamp: the password was changed (or other devices signed out) in this
-    /// browser, which stays signed in while the other families can no longer be refreshed.
-    /// </summary>
-    /// <param name="securityStamp">The new security stamp.</param>
-    public void Rebind(string securityStamp) => SecurityStamp = securityStamp;
 }

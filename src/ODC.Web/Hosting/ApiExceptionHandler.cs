@@ -44,7 +44,7 @@ internal sealed partial class ApiExceptionHandler(IProblemDetailsService problem
             DomainException domain => (StatusCodes.Status400BadRequest, domain.Message, "validation"),
             BadHttpRequestException bad => (bad.StatusCode, Texts.T("Некоректний запит."), "bad_request"),
             UnauthorizedAccessException => (StatusCodes.Status403Forbidden, Texts.T("Недостатньо прав для виконання дії."), "forbidden"),
-            PendingSignInTakenException => (StatusCodes.Status401Unauthorized, Texts.T("Час на підтвердження входу минув. Увійдіть знову."), "no_pending_sign_in"),
+            PendingSignInTakenException or SignInRefusedException => (StatusCodes.Status401Unauthorized, Texts.T("Час на підтвердження входу минув. Увійдіть знову."), "no_pending_sign_in"),
             NoOrganizationException => (StatusCodes.Status409Conflict, Texts.T("Оберіть організацію: Ви не працюєте в жодній."), "no_organization"),
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, Error.Concurrency().Message, Error.Concurrency().Code),
             DbUpdateException update when DomainErrors.IsDuplicate(update) => (StatusCodes.Status409Conflict, Error.Duplicate().Message, Error.Duplicate().Code),

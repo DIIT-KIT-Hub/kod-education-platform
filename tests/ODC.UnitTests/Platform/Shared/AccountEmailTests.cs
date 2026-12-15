@@ -65,6 +65,7 @@ public sealed class AccountEmailTests
         {
             AccountEmails.Invitation(user, site),
             AccountEmails.PasswordReset(user, site),
+            AccountEmails.AuthenticatorReset(user, site),
             AccountEmails.ActivationCode(user, "123456", TimeSpan.FromMinutes(10), site),
             AccountEmails.SecondFactorLockout(user, 5, DateTimeOffset.UtcNow.AddMinutes(15), site),
             AccountEmails.EmailConfirmationCode(user, "654321", TimeSpan.FromMinutes(10), site),
@@ -91,6 +92,29 @@ public sealed class AccountEmailTests
         Assert.DoesNotContain("654321", code.Subject, StringComparison.Ordinal);
         Assert.Contains("654321", code.Text, StringComparison.Ordinal);
         Assert.Contains("https://cabinet.example.com/profile", code.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_blocked_account_is_told_of_a_reset_without_a_call_to_sign_in_or_activate()
+    {
+        // Review R1-X02: the notice asked a blocked owner to activate the account, whose activation then sent no code.
+        const string site = "https://cabinet.example.com";
+        var user = new User("owner@example.com", "Петренко", "Іван", null) { EmailConfirmed = true };
+        var password = AccountEmails.PasswordReset(user, site);
+        var authenticator = AccountEmails.AuthenticatorReset(user, site);
+        Assert.Contains("https://cabinet.example.com/account/activate", password.Text, StringComparison.Ordinal);
+        Assert.Contains("підключіть автентифікатор знову", authenticator.Text, StringComparison.Ordinal);
+        Assert.Contains("href=\"https://cabinet.example.com/\"", authenticator.Html, StringComparison.Ordinal);
+
+        user.SetActive(false);
+        foreach (var mail in new[] { AccountEmails.PasswordReset(user, site), AccountEmails.AuthenticatorReset(user, site) })
+        {
+            Assert.Contains("Обліковий запис зараз заблоковано, увійти не можна.", mail.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("cabinet.example.com", mail.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("href=", mail.Html, StringComparison.Ordinal);
+            Assert.DoesNotContain("активацію", mail.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("підключіть", mail.Text, StringComparison.Ordinal);
+        }
     }
 
     [Fact]

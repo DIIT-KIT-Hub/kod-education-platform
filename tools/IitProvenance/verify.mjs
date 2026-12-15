@@ -1,27 +1,32 @@
 #!/usr/bin/env node
 // @ts-check
 /**
- * Checks where the browser files of the IIT signing library come from (review R7-V06): downloads the sources
+ * Checks where the files of the IIT signing library come from (reviews R7-V06, R7-Z02): downloads the sources
  * `src/ODC.Web/Native/iit/provenance.json` names (the ID.GOV.UA sign widget's worker and page script), checks each
  * against the size and SHA-256 recorded there, rebuilds the files the cabinet ships from them (the worker's parts
  * `euscpt.js`, `euscpm.js`, `euscp.ex.js`; the EndUser module wrapped as `web/euscp.enduser.js`) and compares the
  * SHA-256 of each with the group `browser` of `manifest.json` — the hashes the server, the worker and the page pin.
+ * Then the archive of the vendor's native modules (EUSignCP-CS): its size and SHA-256 as recorded, and every module of
+ * the groups `linux-x64` and `windows-x64` taken out of it and compared with the manifest and the shipped file. A
+ * module the archive does not hold, and a file of its folders that neither the manifest nor the record names, fails.
  * The bundled trust list is compared with IIT's current copy for information only: the server serves the list its
  * operator approved, so the fallback copy may be older.
  *
  * Usage (Node 24, no packages):
- *   node tools/IitProvenance/verify.mjs                 download the sources (nothing is written)
+ *   node tools/IitProvenance/verify.mjs                 download the sources and the archive, some 70 MB (nothing is written)
  *   node tools/IitProvenance/verify.mjs --from DIR      read them from DIR instead (the URLs' last segments)
  *   node tools/IitProvenance/verify.mjs --save DIR      download and keep them in DIR (a new folder of its own)
  *   node tools/IitProvenance/verify.mjs --data          also compare the bundled trust list with IIT's
  *
  * Exit codes: 0 every file is rebuilt with its pinned hash; 1 a source or a file differs; 2 wrong arguments or a
- * source that could not be read. The sources are data: nothing of them is run.
+ * source that could not be read. The sources are data: nothing of them is run, and nothing of the archive is written.
+ * Self-test: node --test tools/IitProvenance/verify.test.mjs
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { inflateRawSync } from "node:zlib";
 
 /** The repository's root. */
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -36,7 +41,10 @@ const library = join(root, "src", "ODC.Web", "wwwroot", "lib", "eusign");
  * @typedef {{ marker: string, files: string[] }} Sections
  * @typedef {{ file: string, start: string, end: string, wrapper: { before: string, after: string } }} Module
  * @typedef {{ url: string, size: number, sha256: string, sections?: Sections, module?: Module }} Source
- * @typedef {{ sources: Source[], data: { files: Record<string, string> } }} Provenance
+ * @typedef {{ folder: string, leftOut: string[] }} Group
+ * @typedef {{ url: string, size: number, sha256: string, groups: Record<string, Group> }} Archive
+ * @typedef {{ sources: Source[], archives: Archive[], data: { files: Record<string, string> } }} Provenance
+ * @typedef {{ name: string, method: number, compressed: number, size: number, offset: number }} Entry
  */
 
 /**
@@ -44,7 +52,7 @@ const library = join(root, "src", "ODC.Web", "wwwroot", "lib", "eusign");
  * @param {Uint8Array} bytes The bytes.
  * @returns {string} The hash.
  */
-function sha256(bytes) {
+export function sha256(bytes) {
     return createHash("sha256").update(bytes).digest("hex");
 }
 
@@ -84,7 +92,32 @@ function nameOf(url) {
 }
 
 /**
- * Gets a source: from the folder, or downloaded over HTTPS (no redirect to another scheme), kept when asked.
+ * Downloads a file over HTTPS (no redirect), up to three times: the publishers' servers break off a large answer now
+ * and then, and a check that fails for that says nothing about the files.
+ * @param {string} url The address.
+ * @returns {Promise<Buffer>} The bytes.
+ */
+async function download(url) {
+    for (let attempt = 1; ; attempt++) {
+        try {
+            const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(300_000) });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            return Buffer.from(await response.arrayBuffer());
+        } catch (error) {
+            if (attempt === 3) {
+                throw error;
+            }
+
+            console.log(`retry    ${url}: ${error instanceof Error ? error.message : error}`);
+        }
+    }
+}
+
+/**
+ * Gets a source: from the folder, or downloaded, kept when asked.
  * @param {string} url The address.
  * @param {{ from?: string, save?: string }} options Where to read or keep it.
  * @returns {Promise<Buffer>} The bytes.
@@ -94,12 +127,7 @@ async function obtain(url, options) {
         return readFileSync(join(options.from, nameOf(url)));
     }
 
-    const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(120_000) });
-    if (!response.ok) {
-        throw new Error(`${url}: HTTP ${response.status}`);
-    }
-
-    const bytes = Buffer.from(await response.arrayBuffer());
+    const bytes = await download(url);
     if (options.save) {
         mkdirSync(options.save, { recursive: true });
         writeFileSync(join(options.save, nameOf(url)), bytes);
@@ -177,6 +205,154 @@ function moduleOf(script, module) {
 }
 
 /**
+ * The entries of a ZIP archive, read from its central directory (no ZIP64, no encryption: the vendor's has neither).
+ * @param {Buffer} zip The archive's bytes.
+ * @returns {Map<string, Entry>} The entries by name; folders are left out.
+ */
+export function entriesOf(zip) {
+    const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+    if (end < 0 || end + 22 > zip.length) {
+        throw new Error("no ZIP archive");
+    }
+
+    const count = zip.readUInt16LE(end + 10);
+    let at = zip.readUInt32LE(end + 16);
+    if (count === 0xffff || at === 0xffffffff) {
+        throw new Error("a ZIP64 archive, which this check does not read");
+    }
+
+    /** @type {Map<string, Entry>} */
+    const entries = new Map();
+    for (let i = 0; i < count; i++) {
+        if (zip.readUInt32LE(at) !== 0x02014b50) {
+            throw new Error("a broken central directory");
+        }
+
+        if ((zip.readUInt16LE(at + 8) & 1) !== 0) {
+            throw new Error("an encrypted entry");
+        }
+
+        const nameLength = zip.readUInt16LE(at + 28);
+        const name = zip.toString("utf8", at + 46, at + 46 + nameLength).replaceAll("\\", "/");
+        if (!name.endsWith("/")) {
+            if (entries.has(name)) {
+                throw new Error(`${name} twice`);
+            }
+
+            entries.set(name, { name, method: zip.readUInt16LE(at + 10), compressed: zip.readUInt32LE(at + 20), size: zip.readUInt32LE(at + 24), offset: zip.readUInt32LE(at + 42) });
+        }
+
+        at += 46 + nameLength + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
+    }
+
+    return entries;
+}
+
+/**
+ * The content of an entry, kept in memory.
+ * @param {Buffer} zip The archive's bytes.
+ * @param {Entry} entry The entry.
+ * @returns {Buffer} The content.
+ */
+export function contentOf(zip, entry) {
+    if (zip.readUInt32LE(entry.offset) !== 0x04034b50) {
+        throw new Error(`${entry.name}: no local header`);
+    }
+
+    const start = entry.offset + 30 + zip.readUInt16LE(entry.offset + 26) + zip.readUInt16LE(entry.offset + 28);
+    const data = zip.subarray(start, start + entry.compressed);
+    if (entry.method !== 0 && entry.method !== 8) {
+        throw new Error(`${entry.name}: compression method ${entry.method}`);
+    }
+
+    const content = entry.method === 0 ? data : inflateRawSync(data, { maxOutputLength: Math.max(entry.size, 1) });
+    if (content.length !== entry.size) {
+        throw new Error(`${entry.name}: ${content.length} bytes instead of ${entry.size}`);
+    }
+
+    return content;
+}
+
+/**
+ * Compares the modules of a group with the vendor's archive: every pinned module is the file of the archive's folder,
+ * and every file there is pinned or recorded as left out.
+ * @param {Buffer} zip The archive's bytes.
+ * @param {Group} group The archive's folder of the group and what of it the cabinet does not ship.
+ * @param {Record<string, string>} pinned The group's files in the manifest.
+ * @param {(name: string) => string} shipped The SHA-256 of a file the repository ships ("(missing)" without one).
+ * @returns {{ ok: boolean, line: string }[]} What was found, a line per module.
+ */
+export function compareModules(zip, group, pinned, shipped) {
+    const entries = new Map([...entriesOf(zip)].filter(([name]) => name.startsWith(group.folder)).map(([name, entry]) => [name.slice(group.folder.length), entry]));
+    const results = Object.entries(pinned).map(([name, hash]) => {
+        const entry = entries.get(name);
+        const archived = entry ? sha256(contentOf(zip, entry)) : "(missing)";
+        const onDisk = shipped(name);
+        const ok = archived === hash && onDisk === hash;
+        return { ok, line: `${ok ? "matches " : "DIFFERS "} ${name}: archive ${archived}${ok ? "" : `, manifest ${hash}, shipped ${onDisk}`}` };
+    });
+    for (const name of entries.keys()) {
+        if (group.leftOut.includes(name)) {
+            results.push({ ok: true, line: `left out ${name}: in the archive, not shipped (provenance.json)` });
+        } else if (!Object.hasOwn(pinned, name)) {
+            results.push({ ok: false, line: `DIFFERS  ${name}: in the archive, but neither pinned by the manifest nor recorded as left out` });
+        }
+    }
+
+    return results;
+}
+
+/**
+ * Checks the archives of the native modules.
+ * @param {Provenance} provenance The record.
+ * @param {Record<string, Record<string, string>>} manifest The manifest: the files of each group.
+ * @param {{ from?: string, save?: string }} options Where to read or keep the archives.
+ * @returns {Promise<number>} 0 when every module of every native group matches, 1 on a difference, 2 when an archive could not be read.
+ */
+async function checkArchives(provenance, manifest, options) {
+    let failed = false;
+    /** @type {Set<string>} */
+    const checked = new Set();
+    for (const archive of provenance.archives) {
+        let bytes;
+        try {
+            bytes = await obtain(archive.url, options);
+        } catch (error) {
+            console.error(`Could not read ${archive.url}: ${error instanceof Error ? error.message : error}`);
+            return 2;
+        }
+
+        // Nothing of an archive with another hash is unpacked.
+        const hash = sha256(bytes);
+        if (bytes.length !== archive.size || hash !== archive.sha256) {
+            console.error(`DIFFERS  ${archive.url}: ${bytes.length} bytes, SHA-256 ${hash} (recorded ${archive.size}, ${archive.sha256})`);
+            failed = true;
+            continue;
+        }
+
+        console.log(`archive  ${archive.url}: as recorded`);
+        for (const [name, group] of Object.entries(archive.groups)) {
+            checked.add(name);
+            const folder = join(iit, name);
+            const results = compareModules(bytes, group, manifest[name] ?? {}, (file) => (existsSync(join(folder, file)) ? sha256(readFileSync(join(folder, file))) : "(missing)"));
+            for (const result of results) {
+                console[result.ok ? "log" : "error"](`${result.line} (${name})`);
+                failed ||= !result.ok;
+            }
+        }
+    }
+
+    for (const name of Object.keys(manifest)) {
+        if (name !== "browser" && !checked.has(name)) {
+            console.error(`DIFFERS  ${name}: the manifest pins its modules, but no recorded archive was compared with them`);
+            failed = true;
+        }
+    }
+
+    return failed ? 1 : 0;
+}
+
+/**
  * Runs the check.
  * @returns {Promise<number>} The exit code.
  */
@@ -197,8 +373,9 @@ async function main() {
 
     /** @type {Provenance} */
     const provenance = JSON.parse(readFileSync(join(iit, "provenance.json"), "utf8"));
-    /** @type {Record<string, string>} */
-    const pinned = JSON.parse(readFileSync(join(iit, "manifest.json"), "utf8")).browser;
+    /** @type {Record<string, Record<string, string>>} */
+    const manifest = JSON.parse(readFileSync(join(iit, "manifest.json"), "utf8"));
+    const pinned = manifest.browser ?? {};
     let failed = false;
     /** @type {Set<string>} */
     const rebuilt = new Set();
@@ -253,6 +430,11 @@ async function main() {
         }
     }
 
+    const native = await checkArchives(provenance, manifest, options);
+    if (native === 2) {
+        return 2;
+    }
+
     if (options.data) {
         for (const [name, url] of Object.entries(provenance.data.files)) {
             try {
@@ -264,8 +446,11 @@ async function main() {
         }
     }
 
-    console.log(failed ? "The browser files are not what the recorded sources give." : "Every browser file is rebuilt from its recorded source with the pinned SHA-256.");
-    return failed ? 1 : 0;
+    console.log(failed ? "The browser scripts are not what the recorded sources give." : "Every browser script is rebuilt from its recorded source with the pinned SHA-256.");
+    console.log(native === 0 ? "Every native module is the one of the vendor's recorded archive, with the pinned SHA-256." : "The native modules are not those of the vendor's recorded archive.");
+    return failed || native !== 0 ? 1 : 0;
 }
 
-process.exitCode = await main();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    process.exitCode = await main();
+}

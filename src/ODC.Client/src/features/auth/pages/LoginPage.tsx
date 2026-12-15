@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { z } from "zod";
 import { ApiError, describeError } from "@/shared/api/problem";
+import { canSignInWith } from "@/shared/lib/emailAddress";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { Field } from "@/shared/ui/Field";
@@ -31,7 +32,7 @@ export function LoginPage() {
             .string()
             .trim()
             .min(1, t`Вкажіть електронну пошту.`)
-            .pipe(z.email(t`Некоректна адреса електронної пошти.`)),
+            .refine(canSignInWith, t`Некоректна адреса електронної пошти.`),
         password: z
             .string()
             .min(1, t`Вкажіть пароль.`)

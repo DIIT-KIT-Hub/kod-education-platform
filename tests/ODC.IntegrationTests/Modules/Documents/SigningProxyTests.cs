@@ -274,7 +274,7 @@ public sealed class SigningProxyTests(OdcApplication app)
     {
         // Review R3-X03: each exchange holds its body and the whole answer in memory (up to some 30 MB) and nothing
         // bounded how many ran at once. The server's lane (Signing:ProxyConcurrentRequests) does: a request that gets no
-        // turn within its wait answers 503 relay_busy, and its body is never read nor sent on.
+        // turn within its wait answers 503 relay_busy, and nothing is sent on.
         using var client = await app.Accounts.SignInAsync(Demo.Engineer);
         var lane = app.Services.GetRequiredService<RelayLane>();
         var taken = new List<IDisposable>();
@@ -283,7 +283,9 @@ public sealed class SigningProxyTests(OdcApplication app)
             while (lane.Free > 0)
             {
                 // Each turn by another person (review R4-Y02: one person holds only their share of the lane).
-                taken.Add((await lane.EnterAsync(Guid.NewGuid().ToString(), TestContext.Current.CancellationToken)).Turn!);
+                var place = lane.Join(Guid.NewGuid().ToString())!;
+                taken.Add(place);
+                Assert.True(await place.EnterAsync(TestContext.Current.CancellationToken));
             }
 
             using (var busy = await client.SendAsync(HttpMethod.Post, Address($"http://{CaServers.Host}/relay-busy/ocsp", "application/ocsp-request"), Body("x"u8.ToArray())))

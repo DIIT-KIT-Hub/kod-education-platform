@@ -2,6 +2,7 @@ using ODC.Modules.People.Users.Services;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Results;
 
@@ -10,11 +11,10 @@ namespace ODC.Modules.People.Users.Commands.ResetUserAuthenticator;
 /// <summary>
 /// Resets the authenticator.
 /// </summary>
-/// <param name="currentUser">The current user.</param>
 /// <param name="identity">The identity store.</param>
 /// <param name="directory">The user administration rules.</param>
 /// <param name="audit">The audit logger.</param>
-internal sealed class ResetUserAuthenticatorHandler(ICurrentUser currentUser, IIdentityService identity, UserDirectory directory, IAuditLogger audit)
+internal sealed class ResetUserAuthenticatorHandler(IIdentityService identity, UserDirectory directory, IAuditLogger audit)
     : IRequestHandler<ResetUserAuthenticatorCommand, Result>
 {
     /// <inheritdoc />
@@ -27,10 +27,15 @@ internal sealed class ResetUserAuthenticatorHandler(ICurrentUser currentUser, II
             return user.Error;
         }
 
+        // The owner's notice (review R1-X02) and the audit entry go into the first save of the reset, the one that takes the
+        // authenticator away and ends the sessions (review R4-W05).
+        directory.QueueAuthenticatorResetNotice(user.Value);
+        audit.Add(AuditActions.AuthenticatorReset, nameof(User), user.Value.Id.ToString(), $"Скинуто автентифікатор {user.Value.Email}", AuditTrail.Platform);
         var result = await identity.ResetAuthenticatorAsync(user.Value);
-        if (result.IsSuccess)
+        if (!result.IsSuccess)
         {
-            await audit.WriteAsync(AuditActions.AuthenticatorReset, currentUser.Id, currentUser.DisplayName, $"Скинуто автентифікатор {user.Value.Email}", cancellationToken);
+            directory.DiscardNotices();
+            audit.Discard();
         }
 
         return result;

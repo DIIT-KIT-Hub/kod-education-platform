@@ -24,7 +24,7 @@ Rules of this project:
 - **The start** (`Infrastructure/Persistence/Seeding/DatabaseInitializer`): migrates the master as its owner, then
   prepares the master's application role (`PrepareMasterRoleAsync`; the operator's commands run it too, under the start's lock `MasterLocks.Start`, only adding what is missing: `RepairMasterRoleAsync`, reviews R4-X03, R5-Z05) before anything
   else opens `MasterDbContext`, which connects as that role (`MasterDatabase`), and migrates every organization
-  (the migrator: roles, privileges, an interrupted creation or deletion, the members' copies), creates the platform's
+  (the migrator: roles, privileges, an interrupted creation or deletion, the members' copies), writes the addresses accounts kept before the cabinet's rule of addresses in its form (`StoredAddresses`, review R1-Z04), creates the platform's
   own data (roles, unit types, the first organization and administrator, with `Seed:DemoData` the demo people) and runs
   every `IModuleSeed` in the modules' order (`SeedDemoAsync`, then `StartAsync`), each step on its own: a failure is
   logged and the next start tries again.

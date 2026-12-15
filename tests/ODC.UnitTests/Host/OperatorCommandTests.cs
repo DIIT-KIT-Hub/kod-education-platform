@@ -74,6 +74,7 @@ public sealed class OperatorCommandTests
     [InlineData("outbox", "replay", "ORG", "--all")]
     [InlineData("email")]
     [InlineData("email", "dead", "platform")]
+    [InlineData("email", "resume", "--all")]
     [InlineData("email", "retry")]
     [InlineData("email", "retry", "not-an-identifier")]
     [InlineData("email", "retry", "0193a1b2-0000-7000-8000-000000000001", "--yes")]

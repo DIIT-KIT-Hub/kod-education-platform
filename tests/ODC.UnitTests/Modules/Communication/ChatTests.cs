@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.Communication.Chats.Commands.PostChatMessage;
 using ODC.Modules.Communication.Chats.Domain;
@@ -323,6 +324,18 @@ public sealed class ChatTests : IClassFixture<PostgresDatabase>, IDisposable
 
         // A member of the organization still finds its people by any part.
         Assert.Contains(await _world.As(_world.EmployeeA).Chats.SearchPeopleAsync("hr.a", CancellationToken.None), p => p.Id == _world.HrA.Id);
+    }
+
+    [Fact]
+    public async Task A_person_is_found_by_the_whole_address_as_it_is_written_whatever_its_script()
+    {
+        // Review R1-Z04: the members keep the ASCII form of a domain, so the address people know found nobody.
+        await _world.Db.Members.Where(m => m.Id == _world.HrA.Id)
+            .ExecuteUpdateAsync(static set => set.SetProperty(static m => m.Email, "hr.a@xn--80a1acn3a.xn--j1amh"), CancellationToken.None);
+
+        var found = await _world.As(_world.EmployeeA).Chats.SearchPeopleAsync("HR.A@Пошта.укр", CancellationToken.None);
+
+        Assert.Equal([_world.HrA.Id], found.Select(static p => p.Id));
     }
 
     [Fact]

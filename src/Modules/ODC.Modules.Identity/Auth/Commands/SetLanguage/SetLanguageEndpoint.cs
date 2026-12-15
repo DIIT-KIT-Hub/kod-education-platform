@@ -23,6 +23,11 @@ internal sealed class SetLanguageEndpoint : IEndpoint
     /// Changes the interface language: remembered in this browser and, for a signed-in user, saved in the profile with
     /// the tokens re-issued so the new language applies at once.
     /// </summary>
+    /// <remarks>
+    /// Safe to continue this browser's sign-in (review R1-Z01): the language changes no security stamp, so the
+    /// family is renewed only under the very stamp the request was authenticated under; a sign-in an administrator ended meanwhile is not
+    /// continued (<c>JwtAuthenticationHandler</c>).
+    /// </remarks>
     /// <param name="language">The language.</param>
     /// <param name="handler">The handler.</param>
     /// <param name="context">The HTTP context.</param>

@@ -20,6 +20,11 @@ internal sealed class SignOutEverywhereEndpoint : IEndpoint
     /// <summary>
     /// Signs out on every other device: tokens issued before are no longer renewed, this browser gets new ones.
     /// </summary>
+    /// <remarks>
+    /// Safe to continue this browser's sign-in (review R1-Z01): the request itself set the new security stamp on
+    /// top of the one it was authenticated under; a sign-in an administrator ended meanwhile is not
+    /// continued (<c>JwtAuthenticationHandler</c>).
+    /// </remarks>
     /// <param name="handler">The handler.</param>
     /// <param name="principal">The signed-in user.</param>
     /// <param name="userManager">The user manager.</param>

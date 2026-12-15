@@ -11,10 +11,14 @@ namespace ODC.Platform.Infrastructure.Email;
 /// and one that cannot be read or written stays dead for <see cref="OutboxEmail.KeptDead"/> — nothing sends it —, until
 /// the operator, once the cause is fixed (the mail server's settings, a mistyped address corrected at the source),
 /// brings it back (<see cref="RetryAsync(Guid?, CancellationToken)"/>: no attempt counted, due at once, so a running
-/// sender takes it at its next round) or discards it (<see cref="DiscardAsync(Guid, CancellationToken)"/>). The lists
+/// sender takes it at its next round) or discards it (<see cref="DiscardAsync(Guid, CancellationToken)"/>). The e-mails
+/// that only wait — put off after failures, up to eight hours once the mail server was down or refused the cabinet for
+/// long — are made due again by <see cref="ResumeAsync(CancellationToken)"/> (review R4-X05). Both reach every running
+/// server through the rows: a sender pausing after a failure of its session looks at them every round. The lists
 /// name the moments, the attempts, the last error and the recipient's domain only, never the address, subject or body
 /// (a message may hold an activation code). Every change is audited in the platform's trail
-/// (<see cref="AuditActions.EmailRetried"/>, <see cref="AuditActions.EmailDiscarded"/>) in the same save.
+/// (<see cref="AuditActions.EmailRetried"/>, <see cref="AuditActions.EmailDiscarded"/>,
+/// <see cref="AuditActions.EmailResumed"/>) in the same save or transaction.
 /// </summary>
 /// <param name="scopeFactory">Creates the scope of the master database (and the encryption of the messages).</param>
 /// <param name="time">The clock.</param>
@@ -79,6 +83,22 @@ public sealed class EmailAdministration(IServiceScopeFactory scopeFactory, TimeP
         => InMasterAsync((master, queue) => RetryAsync(master, queue, id, cancellationToken));
 
     /// <summary>
+    /// Tells how many e-mails wait for a later attempt after a failure.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Their number and the earliest of their next attempts.</returns>
+    public Task<WaitingEmails> GetWaitingAsync(CancellationToken cancellationToken)
+        => InMasterAsync((master, _) => GetWaitingAsync(master, cancellationToken));
+
+    /// <summary>
+    /// Makes every e-mail that waits after a failure due again at once, its failed attempts forgotten (review R4-X05).
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>How many.</returns>
+    public Task<int> ResumeAsync(CancellationToken cancellationToken)
+        => InMasterAsync((master, queue) => ResumeAsync(master, queue, cancellationToken));
+
+    /// <summary>
     /// Discards one dead e-mail for good.
     /// </summary>
     /// <param name="id">The message.</param>
@@ -141,6 +161,62 @@ public sealed class EmailAdministration(IServiceScopeFactory scopeFactory, TimeP
         }
 
         return revived;
+    }
+
+    /// <summary>
+    /// Tells how many e-mails of the master database wait for a later attempt after a failure.
+    /// </summary>
+    /// <param name="master">The master database.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Their number and the earliest of their next attempts.</returns>
+    internal async Task<WaitingEmails> GetWaitingAsync(MasterDbContext master, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(master);
+        var waiting = master.OutboxEmails.Where(OutboxEmail.WaitsAt(time.GetUtcNow()));
+        return new WaitingEmails(
+            await waiting.CountAsync(cancellationToken),
+            await waiting.MinAsync(static e => (DateTimeOffset?)e.NextAttemptAt, cancellationToken));
+    }
+
+    /// <summary>
+    /// Makes the waiting e-mails due again and audits it in the same transaction. One statement decides on each row as it
+    /// is then, so a message a running server claimed meanwhile stays that server's.
+    /// </summary>
+    /// <param name="master">The master database.</param>
+    /// <param name="queue">The wake signal of a sender of this process.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>How many.</returns>
+    internal async Task<int> ResumeAsync(MasterDbContext master, EmailQueue queue, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(master);
+        ArgumentNullException.ThrowIfNull(queue);
+        var resumed = await master.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            master.ChangeTracker.Clear();
+            await using var transaction = await master.Database.BeginTransactionAsync(cancellationToken);
+            var now = time.GetUtcNow();
+            var waiting = master.OutboxEmails.Where(OutboxEmail.WaitsAt(now));
+            var latest = await waiting.MaxAsync(static e => (DateTimeOffset?)e.NextAttemptAt, cancellationToken);
+
+            // The last error stays: it tells a sender's pause that the operator brought the message back.
+            var count = await waiting.ExecuteUpdateAsync(
+                set => set.SetProperty(static e => e.NextAttemptAt, now).SetProperty(static e => e.Attempts, 0),
+                cancellationToken);
+            if (count > 0)
+            {
+                master.Add(new AuditEntry(now, AuditActions.EmailResumed, null, Operator, nameof(OutboxEmail), null, string.Create(CultureInfo.InvariantCulture, $"{count} waiting e-mail(s) due again at once, their attempts forgotten; the latest was planned for {latest:O}"), null));
+                await master.SaveChangesAsync(cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            return count;
+        });
+        if (resumed > 0)
+        {
+            queue.Wake();
+        }
+
+        return resumed;
     }
 
     /// <summary>

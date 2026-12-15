@@ -221,6 +221,13 @@ public static class AuditActions
     public const string EmailDiscarded = "email.discarded";
 
     /// <summary>
+    /// The operator made every waiting e-mail due again (operator command <c>email resume</c>, review R4-X05): the cause
+    /// that put them off — the mail server, its settings — is repaired. One entry per command in the platform's trail; the
+    /// details count the e-mails and name the latest attempt planned before, never an address.
+    /// </summary>
+    public const string EmailResumed = "email.resumed";
+
+    /// <summary>
     /// The platform created the key of its files (requests to the support, images, the trails of deleted organizations):
     /// the master database held none and nothing encrypted with an earlier one was found (review R5-V07). The platform's
     /// trail, written with the key in one save.

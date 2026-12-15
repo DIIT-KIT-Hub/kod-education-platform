@@ -332,11 +332,14 @@ internal sealed class SignerTaxNumbers(
     }
 
     /// <summary>
-    /// Takes back what a confirmation that did not save added to the master's unit of work: its evidence and its notices.
+    /// Takes back what a confirmation that did not save added to the master's unit of work: its evidence, its notices and
+    /// its audit entry (review R2-Z02: the entry of an attempt rolled back waited on, and the next attempt, or the refusal
+    /// of a number taken, wrote it besides its own).
     /// </summary>
     private void Forget()
     {
         outbox.Discard();
+        audit.Discard();
         foreach (var entry in master.ChangeTracker.Entries<TaxNumberConfirmation>().Where(static e => e.State == EntityState.Added).ToList())
         {
             entry.State = EntityState.Detached;

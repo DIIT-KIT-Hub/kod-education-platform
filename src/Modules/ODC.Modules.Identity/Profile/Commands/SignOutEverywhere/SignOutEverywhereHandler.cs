@@ -24,8 +24,9 @@ internal sealed class SignOutEverywhereHandler(ProfileAccount account, IIdentity
             return Error.Unauthorized();
         }
 
+        // Written by the save that changes the stamp (review R4-W05).
+        audit.AddFor(AuditActions.SessionRevoked, user.Id, user.FullName, "Вихід на всіх інших пристроях");
         await identity.InvalidateSessionsAsync(user);
-        await audit.WriteAsync(AuditActions.SessionRevoked, user.Id, user.FullName, "Вихід на всіх інших пристроях", cancellationToken);
         return Result.Success();
     }
 }

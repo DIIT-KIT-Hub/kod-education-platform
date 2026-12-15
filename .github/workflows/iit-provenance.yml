@@ -1,10 +1,10 @@
 name: IIT provenance
 
-# Where the browser files of the IIT signing library come from (review R7-V06, R7-W06): tools/IitProvenance/verify.mjs
-# downloads the sources src/ODC.Web/Native/iit/provenance.json names (the ID.GOV.UA sign widget), checks them against
-# the sizes and SHA-256 recorded there, rebuilds the files the cabinet ships and compares them with the group "browser"
-# of manifest.json. It runs whenever a change touches the library's files, the record or the tool, and by hand (e.g.
-# after IIT published a new release); src/ODC.Web/Native/iit/README.md describes a new release.
+# Where the files of the IIT signing library come from (reviews R7-V06, R7-W06, R7-Z02): tools/IitProvenance/verify.mjs
+# downloads the sources src/ODC.Web/Native/iit/provenance.json names (the ID.GOV.UA sign widget and IIT's archive of the
+# native modules), checks them against the sizes and SHA-256 recorded there, rebuilds the browser files the cabinet ships,
+# takes the native modules out of the archive and compares all of them with manifest.json. It runs whenever a change
+# touches the library's files, the record or the tool, and by hand (e.g. after IIT published a new release); src/ODC.Web/Native/iit/README.md describes a new release.
 on:
   push:
     branches: [develop, KOD/full-refactoring]
@@ -30,9 +30,9 @@ concurrency:
 
 jobs:
   provenance:
-    name: IIT browser files rebuilt from the ID.GOV.UA sources
+    name: IIT browser files and native modules compared with their published sources
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -40,14 +40,19 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 24
-      # Exit 1: a source or a rebuilt file differs from what is recorded and pinned; exit 2: a source could not be read
+      - name: Self-test of the tool
+        run: node --test tools/IitProvenance/verify.test.mjs
+      # Exit 1: a source or a compared file differs from what is recorded and pinned; exit 2: a source could not be read
       # (the publisher did not answer). Either fails the job. The trust list is compared for information only (--data).
-      # The downloaded sources are data (nothing of them runs) and are kept as an artifact for the reviewer.
+      # The downloads are data (nothing of them runs). The widget's files are kept as an artifact for the reviewer; the
+      # archive of the native modules is not: its SHA-256 is recorded, and the vendor's site offers it.
       - name: Verify the provenance (tools/IitProvenance/verify.mjs)
         run: node tools/IitProvenance/verify.mjs --data --save "$RUNNER_TEMP/iit-sources"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: iit-sources
-          path: ${{ runner.temp }}/iit-sources
+          path: |
+            ${{ runner.temp }}/iit-sources
+            !${{ runner.temp }}/iit-sources/*.zip
           if-no-files-found: ignore

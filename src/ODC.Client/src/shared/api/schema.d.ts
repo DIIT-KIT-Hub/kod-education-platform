@@ -234,12 +234,6 @@ export interface paths {
                     UnitId?: string;
                     /** @description Gets the role filter. */
                     RoleId?: string;
-                    /**
-                     * @description Gets the exact taxpayer number filter (РНОКПП, ten digits): the accounts holding it, confirmed or not. Only a
-                     *     platform administrator may use it (review R2-V03: they resolve who holds a number; an organization's administrator
-                     *     would learn which of their people hold a number they may not see).
-                     */
-                    TaxNumber?: string;
                     /** @description Gets the 1-based page number. */
                     Page?: number;
                     /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
@@ -289,6 +283,45 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["UserIdResponseDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UserSearchRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfUserListItemDto"];
                     };
                 };
             };
@@ -482,12 +515,6 @@ export interface paths {
                     UnitId?: string;
                     /** @description Gets the role filter. */
                     RoleId?: string;
-                    /**
-                     * @description Gets the exact taxpayer number filter (РНОКПП, ten digits): the accounts holding it, confirmed or not. Only a
-                     *     platform administrator may use it (review R2-V03: they resolve who holds a number; an organization's administrator
-                     *     would learn which of their people hold a number they may not see).
-                     */
-                    TaxNumber?: string;
                     /** @description Gets the 1-based page number. */
                     Page?: number;
                     /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
@@ -516,7 +543,28 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UserExportRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -8243,6 +8291,26 @@ export interface components {
             /** @description Whether the reader may read the signed statements that bound the account's numbers (a platform administrator: `GET /api/v1/signing/tax-number-evidence/{id}`, audited). */
             canReadTaxNumberEvidence: boolean;
         };
+        /** @description Body of `POST /api/v1/user-exports`: the taxpayer number with the filters of the user grid and the file format. */
+        UserExportRequestDto: {
+            /** @description The exact taxpayer number (РНОКПП, ten digits) the accounts hold, confirmed or not. */
+            taxNumber: string;
+            /** @description The file format. */
+            format: components["schemas"]["SpreadsheetFormat"];
+            /** @description The free-text search term. */
+            search?: null | string;
+            status?: null | components["schemas"]["UserStatusFilter"];
+            /**
+             * Format: uuid
+             * @description The unit filter; users with a position in the unit or any of its descendants match.
+             */
+            unitId?: null | string;
+            /**
+             * Format: uuid
+             * @description The role filter.
+             */
+            roleId?: null | string;
+        };
         /** @description Creates or updates a user account. */
         UserFormDto: {
             /** @description The e-mail address (login). */
@@ -8394,6 +8462,38 @@ export interface components {
              * @description The profile photo, if uploaded.
              */
             photoId: null | string;
+        };
+        /** @description Body of `POST /api/v1/users/searches`: the taxpayer number with the filters and paging of the user grid. */
+        UserSearchRequestDto: {
+            /** @description The exact taxpayer number (РНОКПП, ten digits) the accounts hold, confirmed or not. */
+            taxNumber: string;
+            /**
+             * Format: int32
+             * @description The 1-based page number.
+             */
+            page?: null | number;
+            /**
+             * Format: int32
+             * @description The page size.
+             */
+            pageSize?: null | number;
+            /** @description The free-text search term. */
+            search?: null | string;
+            /** @description The sort key (unknown keys fall back to the default order). */
+            sortBy?: null | string;
+            /** @description Whether sorting is descending. */
+            descending?: null | boolean;
+            status?: null | components["schemas"]["UserStatusFilter"];
+            /**
+             * Format: uuid
+             * @description The unit filter; users with a position in the unit or any of its descendants match.
+             */
+            unitId?: null | string;
+            /**
+             * Format: uuid
+             * @description The role filter.
+             */
+            roleId?: null | string;
         };
         /** @enum {unknown} */
         UserStatusFilter: "All" | "Active" | "Blocked" | "AwaitingActivation";
@@ -8570,6 +8670,7 @@ export type UnreadCountResponseDto = components['schemas']['UnreadCountResponseD
 export type UpdateDocumentFormDto = components['schemas']['UpdateDocumentFormDto'];
 export type UpdateProfileTaxNumberRequestDto = components['schemas']['UpdateProfileTaxNumberRequestDto'];
 export type UserDetailsDto = components['schemas']['UserDetailsDto'];
+export type UserExportRequestDto = components['schemas']['UserExportRequestDto'];
 export type UserFormDto = components['schemas']['UserFormDto'];
 export type UserIdResponseDto = components['schemas']['UserIdResponseDto'];
 export type UserImportReportDto = components['schemas']['UserImportReportDto'];
@@ -8577,6 +8678,7 @@ export type UserListItemDto = components['schemas']['UserListItemDto'];
 export type UserLookupItemDto = components['schemas']['UserLookupItemDto'];
 export type UserPositionDto = components['schemas']['UserPositionDto'];
 export type UserRefDto = components['schemas']['UserRefDto'];
+export type UserSearchRequestDto = components['schemas']['UserSearchRequestDto'];
 export type UserStatusFilter = components['schemas']['UserStatusFilter'];
 export type UserStatusRequestDto = components['schemas']['UserStatusRequestDto'];
 export type $defs = Record<string, never>;

@@ -687,6 +687,7 @@ public sealed partial class AccountActivationService(
     private async Task<Result<User>> SetPasswordAsync(ActivationFlow flow, string password, CancellationToken cancellationToken)
     {
         Forget();
+        audit.Discard();
         var request = await db.ActivationChallenges.AsNoTracking()
             .Where(c => c.Id == flow.ChallengeId)
             .Select(static c => new { c.EmailHash, c.UserId })
@@ -774,13 +775,7 @@ public sealed partial class AccountActivationService(
     /// <param name="emailHash">The stored form of the address.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    private async Task LockAddressAsync(string emailHash, CancellationToken cancellationToken)
-    {
-        if (db.Database.IsNpgsql())
-        {
-            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({emailHash}, 0))", cancellationToken);
-        }
-    }
+    private Task LockAddressAsync(string emailHash, CancellationToken cancellationToken) => ActivationRequests.LockAsync(db, emailHash, cancellationToken);
 
     /// <summary>
     /// Creates a code request (or reuses the last one during the pause) and sends the code to an eligible account.
@@ -830,6 +825,10 @@ public sealed partial class AccountActivationService(
     /// <returns>The answer, whether a request was stored and the account the code goes to.</returns>
     private async Task<(Result<ActivationStart> Result, bool Created, User? Recipient)> IssueInTransactionAsync(string hash, string normalized, ActivationFlow? current, string source, CancellationToken cancellationToken)
     {
+        // An attempt the execution strategy repeats starts from nothing the failed one left in the unit of work: its
+        // request and its e-mail would go out besides the new ones (the same shape as review R2-Z02).
+        Forget();
+        outbox.Discard();
         await LockAddressAsync(hash, cancellationToken);
         var now = timeProvider.GetUtcNow();
         var hourAgo = now.AddHours(-1);

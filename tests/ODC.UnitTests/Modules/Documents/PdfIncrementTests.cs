@@ -611,9 +611,8 @@ public sealed class PdfIncrementTests
         // The reviewer's file (review R3-X01): the signed page draws through the dictionary 16, whose form 15 says
         // "Pay 100"; a section after it says 16 is free; validation data define 16 again, now naming the form 17 that
         // paints "Pay 100" over and says "Pay 900". The check took 16 for free and its definition for a new object; PDFium
-        // frees nothing for a classic table's free row of generation 0, so for it 16 was never freed and the new
-        // definition replaced the one the page shows (a row of generation 1 frees it there; the check keeps it in both
-        // cases). Without the free entry the definition is compared with the signed one and refused (the control).
+        // frees nothing for a classic table's free row, whatever its generation (review R6-Z05), so for it 16 was never
+        // freed and the new definition replaced the one the page shows. Without the free entry the definition is compared with the signed one and refused (the control).
         var basis = FormBasis();
         var (plain, plainLength) = SignedThen(basis, LongTerm);
         Assert.Equal(PdfCheck.Accepted, PdfIncrement.CheckValidationData(plain, plainLength));
@@ -649,10 +648,15 @@ public sealed class PdfIncrementTests
     [Fact]
     public void A_number_keeps_its_generation_after_the_signed_version()
     {
-        // A number freed and used again under the next generation, as Acrobat saves it, is signed as usual.
+        // A number freed and used again under the next generation, as Acrobat saves it (the page names the new generation),
+        // is signed as usual. A page still naming the old one is a broken cross-reference for pdf.js (review R6-Z01).
         var basis = FormBasis();
-        var reused = Regenerated(PdfFixture.Append(PdfFixture.Append(basis, Trailer, [], entries: Free(16, 1)), Trailer, [(16, "<< /Fm 15 0 R >>")]), 16);
+        var page = FormSigner.Single(static o => o.Number == 3).Body.Replace(" 8 0 R]", "]", StringComparison.Ordinal);
+        string Reused(string body) => Regenerated(
+            PdfFixture.Append(PdfFixture.Append(basis, Trailer, [], entries: Free(16, 1)), Trailer, [(3, body), (16, "<< /Fm 15 0 R >>")]), 16);
+        var reused = Reused(page.Replace("/XObject 16 0 R", "/XObject 16 1 R", StringComparison.Ordinal));
         Assert.Equal(PdfCheck.Accepted, Check(Signature, basis: reused));
+        Assert.Equal(PdfCheck.Malformed, Check(Signature, basis: Reused(page)));
 
         // An update defining a number in use again under another generation (review R3-X01): a reader that checks a
         // reference's generation and one that does not would take different objects.
@@ -812,6 +816,48 @@ public sealed class PdfIncrementTests
         Assert.Equal(PdfCheck.Accepted, PdfIncrement.CheckValidationData(pdf, signedLength));
         var catalog = Regenerated(Encoding.Latin1.GetString(pdf), 1);
         Assert.Equal(PdfCheck.Malformed, PdfIncrement.CheckValidationData(Encoding.Latin1.GetBytes(catalog), signedLength));
+    }
+
+    [Fact]
+    public void An_object_stream_has_generation_0()
+    {
+        // Review R6-Z01: validation data whose catalog stands in an object stream. pdf.js asks for the stream under
+        // generation 0; finding generation 1, as header and entry agree, it rebuilt the cross-reference from the text of
+        // the file, the certificate's bytes included, and showed what both readers never saw. Generation 0 is the control.
+        PdfCheck Stored(bool regenerated)
+        {
+            var (signed, _) = PdfFixture.Sign(PdfFixture.Append(FormBasis(), Trailer, FormSigner));
+            var text = StreamRevision(Encoding.Latin1.GetString(signed), LongTerm[1..], LongTerm[..1], 20);
+            return PdfIncrement.CheckValidationData(Encoding.Latin1.GetBytes(regenerated ? RegeneratedInStream(text, 20) : text), signed.Length);
+        }
+
+        Assert.Equal(PdfCheck.Accepted, Stored(regenerated: false));
+        Assert.Equal(PdfCheck.Malformed, Stored(regenerated: true));
+    }
+
+    [Fact]
+    public void An_object_stream_holds_each_number_where_its_entry_says()
+    {
+        // Review R6-Z01: pdf.js keeps every object of a stream whose entry names the stream, whatever the index, so a
+        // number the stream holds twice is another object for it than for a reader that follows the index.
+        var (signed, _) = PdfFixture.Sign(PdfFixture.Append(FormBasis(), Trailer, FormSigner));
+        var text = Encoding.Latin1.GetString(signed);
+        PdfCheck Stored((int Number, string Body)[] held) =>
+            PdfIncrement.CheckValidationData(Encoding.Latin1.GetBytes(StreamRevision(text, LongTerm[1..], held, 20)), signed.Length);
+
+        Assert.Equal(PdfCheck.Accepted, Stored(LongTerm[..1]));
+        Assert.Equal(PdfCheck.Malformed, Stored([(1, "<< /Type /Catalog >>"), LongTerm[0]]));
+    }
+
+    [Fact]
+    public void A_reference_names_the_generation_of_its_object()
+    {
+        // Review R6-Z01: a reference of another generation than its object's is a broken cross-reference for pdf.js, in
+        // the signed version and in the update alike.
+        Assert.Equal(PdfCheck.Accepted, Check(FormSigner, basis: FormBasis()));
+        Assert.Equal(PdfCheck.Malformed, Check(FormSigner, basis: FormBasis("<< /Fm 15 1 R >>")));
+        Assert.Equal(PdfCheck.Accepted, ValidationData(LongTerm));
+        Assert.Equal(PdfCheck.Malformed, ValidationData([LongTerm[0], (11, "<< /Type /DSS /Certs [12 1 R] /OCSPs [13 0 R] >>"), .. LongTerm[2..]]));
     }
 
     [Fact]
@@ -1476,6 +1522,22 @@ public sealed class PdfIncrementTests
             string.Create(CultureInfo.InvariantCulture, $"{number} 1\n{at:D10} 00000 n "),
             string.Create(CultureInfo.InvariantCulture, $"{number} 1\n{at:D10} 00001 n "),
             StringComparison.Ordinal);
+        return string.Concat(text.AsSpan(0, at), string.Create(CultureInfo.InvariantCulture, $"{number} 1 obj"), text.AsSpan(at + header.Length));
+    }
+
+    /// <summary>
+    /// Writes the last definition of an object of a <see cref="StreamRevision"/> as generation 1, with its row.
+    /// </summary>
+    /// <param name="text">The file.</param>
+    /// <param name="number">The object number.</param>
+    /// <returns>The file as text.</returns>
+    private static string RegeneratedInStream(string text, int number)
+    {
+        var at = PdfFixture.OffsetOf(text, number);
+        var header = string.Create(CultureInfo.InvariantCulture, $"{number} 0 obj");
+        var row = text.LastIndexOf(Encoding.Latin1.GetString(XrefRow(1, at, 0)), StringComparison.Ordinal);
+        Assert.True(row > at, "the object's row");
+        text = string.Concat(text.AsSpan(0, row), Encoding.Latin1.GetString(XrefRow(1, at, 1)), text.AsSpan(row + 7));
         return string.Concat(text.AsSpan(0, at), string.Create(CultureInfo.InvariantCulture, $"{number} 1 obj"), text.AsSpan(at + header.Length));
     }
 

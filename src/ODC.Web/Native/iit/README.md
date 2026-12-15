@@ -3,7 +3,8 @@
 The 64-bit modules of «ІІТ Користувач ЦСК» for C# (EUSignCP-CS, release 20260824) from the vendor's site
 (`https://iit.com.ua/download/EUSignCP-CS-20260824.zip`, SHA-256
 `b383e9811d59414a21c47dab9b1bc6c0225b8ef5978065b3ce3e1b6352bc7304`): `Modules/Windows/64` → `windows-x64`,
-`Modules/Linux/64` → `linux-x64`. IIT allows using them in the project. The Windows modules carry the vendor's
+`Modules/Linux/64` → `linux-x64`. Whether IIT permits this use is not confirmed in the repository
+(`THIRD-PARTY-NOTICES.md`, "The IIT signing library"; review L45). The Windows modules carry the vendor's
 Authenticode signature (AT "IIT"), all but `KM.PKCS11.dll` (it serves hardware keys, which the server never opens).
 The unsigned module and the unsigned trust list bundle (`wwwroot/lib/eusign/data/CACertificates.p7b`) are accepted as
 they are: IIT is the official supplier of the software and both come from its site (decided 2026-12-04; not a finding).
@@ -39,16 +40,23 @@ table it did not compute itself. `IitManifestTests` fails
 when the manifest and the files differ.
 
 A new release: replace both folders with the new archive's modules (keep the empty `ospus.ini`), update the release and
-hash above, rewrite the manifest (`ODC_UPDATE_IIT_MANIFEST=1 dotnet test tests/ODC.UnitTests -c Lead --no-build --
+hash above and the archive in `provenance.json` (below), rewrite the manifest (`ODC_UPDATE_IIT_MANIFEST=1 dotnet test tests/ODC.UnitTests -c Lead --no-build --
 --filter-class ODC.UnitTests.Modules.Documents.IitManifestTests`, then build again so the server, the client and
 `tools/SampleSigner` embed it), review the diff of `manifest.json` (git shows it as text: `.gitattributes`) and sign a test document with a real key: its card must say «Перевірено
 сервером». A new browser library is the same: replace `wwwroot/lib/eusign`, rewrite the manifest, rebuild the client.
 
-## Provenance of the browser files
+## Provenance
+
+`provenance.json` records where every file comes from, and `node tools/IitProvenance/verify.mjs` checks it.
+
+### The browser files
 
 IIT publishes no JavaScript distribution (its site has the installers of «ІІТ Користувач ЦСК» and the C# archive
-above; integrators get EUSignCP-JS on request from supp@iit.org.ua). The browser files the cabinet ships are taken
-unchanged from the public ID.GOV.UA sign widget v20260209, recorded on 2026-12-11 in `provenance.json` (review R7-V06):
+above; integrators get EUSignCP-JS on request from supp@iit.org.ua). The browser files the cabinet ships come
+from the public ID.GOV.UA sign widget v20260209, recorded on 2026-12-11 (review R7-V06): three scripts cut unchanged
+from its worker, and the EndUser library, which the widget publishes only inside its page script — the module as that
+script carries it (so minified once more by the widget's build), inside the comment and
+the UMD wrapper that `provenance.json` records word for word:
 
 | Source | Size | SHA-256 | Gives |
 | --- | --- | --- | --- |
@@ -57,13 +65,25 @@ unchanged from the public ID.GOV.UA sign widget v20260209, recorded on 2026-12-1
 
 The trust list's fallback (`data/CAs.json`, `data/CACertificates.p7b`) is IIT's
 (`https://iit.com.ua/download/productfiles/…`; the same bytes on 2026-12-11); the server replaces it with the list it
-downloads and its operator approves. `node tools/IitProvenance/verify.mjs` downloads both sources (nothing is written;
+downloads and its operator approves.
+
+### The native modules
+
+The 45 modules of `linux-x64` and `windows-x64` are the files of those names in the vendor's archive named at the top
+(review R7-Z02; compared on 2026-12-15, all the same bytes). `provenance.json` names the archive with its size and
+SHA-256, the folder of each group and the files of those folders that are not shipped (`osplm.ini`).
+
+### The check
+
+`node tools/IitProvenance/verify.mjs` downloads the widget's two files and the archive, some 70 MB (nothing is written;
 `--save DIR` keeps them in a new folder, `--from DIR` reads them from one), checks their size and SHA-256, rebuilds the
-four scripts and compares each with `manifest.json` and the shipped file; `--data` also compares the trust list's
-fallback with IIT's copy (information only). It exits 0 when every file matches, 1 on a difference, 2 when a source
-cannot be read. It checked out on 2026-12-11. A new release of the browser library: record its sources in
-`provenance.json` (or the copy IIT gives integrators, with its archive's name and SHA-256), rewrite the manifest and run
-the tool.
+four scripts, takes every native module out of the archive and compares each with `manifest.json` and the shipped file; a
+module the archive does not hold and a file of its folders nobody named fail too. Nothing downloaded is run. `--data`
+also compares the trust list's fallback with IIT's copy (information only). It exits 0 when every file matches, 1 on a
+difference, 2 when a source cannot be read; the workflow `iit-provenance.yml` runs it on every change of these files.
+It says where the files come from, not that the vendor's software is sound. A new release: record its sources or archive
+in `provenance.json` (or the copy IIT gives integrators, with its archive's name and SHA-256), rewrite the manifest and
+run the tool.
 
 Every file the browser runs is pinned (review R6-Q03/Q05): the worker loads exactly the three scripts of the group
 (`euscp.ex.js` is asm.js: no `.wasm` or `.mem` file beside it) and runs them from `blob:` addresses of the checked
@@ -103,5 +123,6 @@ with a qualified key of a provider on the trust list (a person's key whose certi
 The signature carries the signer's certificate — the name and the РНОКПП — so git ignores `Fixtures/signed/`
 and `Fixtures/dstu-sample.*` but `dstu-sample.txt`: the open sample stays on the machines that run
 the test, and goes into git only inside that archive (`node tools/SigningSamples/archive.mjs pack`, with the samples of
-`tools/SampleSigner`; `docs/signing-samples.md`, section 7). CI unpacks it with the repository secret
-`SIGNING_SAMPLES_KEY`, and then the test must pass; without the secret it is skipped.
+`tools/SampleSigner`; `docs/signing-samples.md`, sections 7 and 8). CI unpacks it only in a run of a protected branch, with
+the secret `SIGNING_SAMPLES_KEY` of the environment `signing-samples`: there the test must pass, and a run without the
+secret fails. Every other run skips the test; a repository secret of that name fails it.

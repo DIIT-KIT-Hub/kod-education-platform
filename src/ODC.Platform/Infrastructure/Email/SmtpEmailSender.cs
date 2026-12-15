@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using MimeKit;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Email;
+using ODC.Platform.Shared.Text;
 
 namespace ODC.Platform.Infrastructure.Email;
 
@@ -25,8 +26,8 @@ namespace ODC.Platform.Infrastructure.Email;
 /// again later (<see cref="OutboxEmail.Failed"/>: a growing pause, at most <see cref="OutboxEmail.MaxAttempts"/>
 /// attempts, then dead). A refusal of <c>RCPT TO</c>, <c>DATA</c> or the message — the server accepted the sender — is
 /// always that message's, for good or for now, and holds no other (review R4-X01). So is a failure MailKit raises while the
-/// session stays connected (review R4-Y01): an address it cannot write, one its SMTPUTF8 check refuses or one that needs
-/// SMTPUTF8 the server lacks makes the message dead at once (<see cref="IsUnsendable"/>), and anything else unforeseen
+/// session stays connected (review R4-Y01): an address it cannot write or one its SMTPUTF8 check refuses makes the
+/// message dead at once (<see cref="IsUnsendable"/>), and anything else unforeseen
 /// counts an attempt for that message alone, ends the session and gives the untried rest back at once — formerly every
 /// such failure counted as a broken connection and paused the whole queue. A failure of the session itself —
 /// the connection, TLS, the greeting or the sign-in failing, <c>MAIL FROM</c> refused (for good or, review R4-Y03, for
@@ -36,7 +37,13 @@ namespace ODC.Platform.Infrastructure.Email;
 /// without counting one, and no session is opened before then (review R4-W01: formerly every message of the batch lost
 /// an attempt, so an outage or a wrong password of a day killed the whole queue) — unless the session already delivered
 /// a message: the server works for the cabinet then, so the message that met the failure counts its attempt, the session
-/// ends and the untried rest is due again at once, nothing paused (review R4-X01). The rows are claimed for a lease in one statement (<c>FOR UPDATE SKIP
+/// ends and the untried rest is due again at once, nothing paused (review R4-X01). A server that ends the session with its
+/// refusal (a 421, or the connection closed after any answer) took nothing from the next message: it is not offered to
+/// the closed connection and counts no attempt (review R4-Y03). The pause lasts no longer than the database says
+/// (review R4-X05, <see cref="IsPausedAsync"/>): once the operator resumed the waiting e-mails (<c>email resume</c>) or
+/// brought a dead one back (<c>email retry</c>) — on any server —, the next round opens a session. A sender address that
+/// is none (<c>Email:FromAddress</c>, which the start refuses) is a failure of every session, never a message's
+/// (review R4-X06): everything waits, no attempt counted. The rows are claimed for a lease in one statement (<c>FOR UPDATE SKIP
 /// LOCKED</c>), so two instances never send one message at once: a batch stops trying further messages
 /// <see cref="LeaseMargin"/> before its lease runs out, the outcome of every message is saved as soon as the server
 /// answered it, and what a stop or the lease left untried is due again at once (review R4-Q03). The one window left —
@@ -73,7 +80,7 @@ internal sealed partial class SmtpEmailSender(
     /// <summary>
     /// How long claimed messages belong to the instance sending them.
     /// </summary>
-    private static readonly TimeSpan Lease = TimeSpan.FromMinutes(15);
+    internal static readonly TimeSpan Lease = TimeSpan.FromMinutes(15);
 
     /// <summary>
     /// How long before its lease runs out a batch stops trying further messages (another instance may claim them then).
@@ -91,10 +98,21 @@ internal sealed partial class SmtpEmailSender(
     private DateTimeOffset _cleared;
 
     /// <summary>
-    /// Until when no session is opened: a failure of a session that delivered nothing (the connection, the sign-in,
+    /// The pause in force, if any: a failure of a session that delivered nothing (the connection, the sign-in,
     /// <c>MAIL FROM</c> refused) put the batch off to the next attempt of the message it met (reviews R4-W01, R4-X01).
     /// </summary>
-    private DateTimeOffset _pausedUntil;
+    private Pause? _pause;
+
+    /// <summary>
+    /// The sender of every e-mail (review R4-X06): the settings' address by the cabinet's rule of addresses, with its
+    /// name.
+    /// </summary>
+    /// <param name="settings">The e-mail settings.</param>
+    /// <returns>The sender, or <see langword="null"/> when <c>Email:FromAddress</c> is no plain address.</returns>
+    internal static MailboxAddress? SenderOf(EmailOptions settings)
+        => EmailAddress.NormalizeSender(string.IsNullOrWhiteSpace(settings.FromAddress) ? "no-reply@localhost" : settings.FromAddress) is { } address
+            ? new MailboxAddress(settings.FromName, address)
+            : null;
 
     /// <summary>
     /// Builds the MIME message.
@@ -102,14 +120,13 @@ internal sealed partial class SmtpEmailSender(
     /// <param name="id">The message's row: its Message-ID, the same at every attempt (a message sent twice is one
     /// message to the mail programs; review R4-Q04).</param>
     /// <param name="message">The message.</param>
-    /// <param name="settings">The e-mail settings.</param>
+    /// <param name="sender">The sender (<see cref="SenderOf"/>).</param>
     /// <returns>The MIME message.</returns>
-    internal static MimeMessage ToMime(Guid id, EmailMessage message, EmailOptions settings)
+    internal static MimeMessage ToMime(Guid id, EmailMessage message, MailboxAddress sender)
     {
-        var from = string.IsNullOrWhiteSpace(settings.FromAddress) ? "no-reply@localhost" : settings.FromAddress;
         var mime = new MimeMessage();
-        mime.From.Add(new MailboxAddress(settings.FromName, from));
-        mime.MessageId = FormattableString.Invariant($"{id:N}@{from[(from.LastIndexOf('@') + 1)..]}");
+        mime.From.Add(sender);
+        mime.MessageId = FormattableString.Invariant($"{id:N}@{DomainOf(sender.Address)}");
         mime.To.Add(new MailboxAddress(message.ToName, message.To));
         mime.Subject = message.Subject;
 
@@ -130,19 +147,19 @@ internal sealed partial class SmtpEmailSender(
     internal async Task<int> SendDueAsync(CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
-        if (now < _pausedUntil)
+        await using var scope = scopes.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        if (await IsPausedAsync(master, now, cancellationToken))
         {
             return 0;
         }
 
-        await using var scope = scopes.CreateAsyncScope();
-        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
-
         // One statement claims the due rows for a lease (no transaction held while the mail server answers): another
         // instance skips them, and a crash in the middle makes them due again only after the lease. RETURNING keeps no
-        // order (the subquery's only chooses the rows), so the batch is sorted here: oldest first.
+        // order (the subquery's only chooses the rows), so the batch is sorted here: oldest first. The last error goes
+        // with the claim, which is how "email resume" tells a message put off from a leased one (OutboxEmail.WaitsAt).
         var leased = now + Lease;
-        var claimed = await master.OutboxEmails.FromSql($"UPDATE email_outbox SET next_attempt_at = {leased} WHERE id IN (SELECT id FROM email_outbox WHERE failed_at IS NULL AND next_attempt_at <= {now} ORDER BY created_at, id LIMIT {BatchSize} FOR UPDATE SKIP LOCKED) RETURNING *")
+        var claimed = await master.OutboxEmails.FromSql($"UPDATE email_outbox SET next_attempt_at = {leased}, last_error = NULL WHERE id IN (SELECT id FROM email_outbox WHERE failed_at IS NULL AND next_attempt_at <= {now} ORDER BY created_at, id LIMIT {BatchSize} FOR UPDATE SKIP LOCKED) RETURNING *")
             .ToListAsync(cancellationToken);
         var due = claimed.OrderBy(static r => r.CreatedAt).ThenBy(static r => r.Id).ToList();
         if (due.Count == 0)
@@ -321,6 +338,30 @@ internal sealed partial class SmtpEmailSender(
     private static partial void LogRefusedForNowBeforeSender(ILogger logger, string refusal, SmtpCommand command, int count);
 
     /// <summary>
+    /// Logs that the server ended the session with its refusal (review R4-Y03): the rest is not offered to it.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="refusal">The refusal (the reply and enhanced status codes), or what ended the session.</param>
+    /// <param name="count">The untried messages, which count no attempt.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The mail server ended the session ({Refusal}); {Count} untried e-mail(s) go in a later one, no attempt counted")]
+    private static partial void LogSessionEnded(ILogger logger, string refusal, int count);
+
+    /// <summary>
+    /// Logs a sender address that is none (review R4-X06; the value is not logged).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="count">The messages waiting.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "Email:FromAddress is not a plain e-mail address (the sender's name belongs in Email:FromName): no e-mail can be sent, {Count} wait(s) without counting an attempt")]
+    private static partial void LogSenderInvalid(ILogger logger, int count);
+
+    /// <summary>
+    /// Logs a pause lifted before its end (review R4-X05).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    [LoggerMessage(Level = LogLevel.Information, Message = "The e-mails put off after a failure of the mail session are due again: the pause ends")]
+    private static partial void LogPauseLifted(ILogger logger);
+
+    /// <summary>
     /// Logs a failure of one e-mail that left the session standing (review R4-Y01): it is tried again later, the session
     /// ends and nothing is paused.
     /// </summary>
@@ -359,15 +400,16 @@ internal sealed partial class SmtpEmailSender(
 
     /// <summary>
     /// Tells whether a failure of sending a message means that this message can never go through this server: its
-    /// address cannot be written (<see cref="ParseException"/>, <see cref="FormatException"/>), the SMTPUTF8 check of
+    /// address cannot be written (<see cref="ParseException"/>, <see cref="FormatException"/>) or the SMTPUTF8 check of
     /// MailKit refuses its internationalized address (<see cref="SmtpUtf8AddressException"/>: mixed scripts, an A-label
-    /// domain beside a non-ASCII mailbox — review R4-Y01), or it needs SMTPUTF8 the server does not offer
-    /// (<see cref="NotSupportedException"/>). MailKit raises each before sending a command, so the session stays good.
+    /// domain beside a non-ASCII mailbox — review R4-Y01; only to a server that offers SMTPUTF8). MailKit raises each
+    /// before sending a command, so the session stays good. A server without SMTPUTF8 is no such failure (review R4-Z04):
+    /// MailKit gives it the address as it is and the server's own answer decides.
     /// </summary>
     /// <param name="exception">The failure.</param>
     /// <returns>Whether the message is dead.</returns>
     private static bool IsUnsendable(Exception exception)
-        => exception is ParseException or FormatException or SmtpUtf8AddressException or NotSupportedException;
+        => exception is ParseException or FormatException or SmtpUtf8AddressException;
 
     /// <summary>
     /// Tells whether a failure may be one message's rather than the connection's (review R4-Y01): anything but a
@@ -378,6 +420,36 @@ internal sealed partial class SmtpEmailSender(
     /// <returns>Whether it is the message's when the session is still connected.</returns>
     private static bool IsMessageFailure(Exception exception)
         => exception is not (OperationCanceledException or OutOfMemoryException or IOException or System.Net.Sockets.SocketException or SmtpProtocolException or ServiceNotConnectedException or ObjectDisposedException);
+
+    /// <summary>
+    /// Tells whether a failure of the session still holds the queue (review R4-X05): until the next attempt of the message
+    /// it met, and no longer than the database says. The pause is this server's, while the operator's commands and the
+    /// other servers speak through the rows, so every round asks them: none of the rows put off waits any more (the
+    /// operator's <c>email resume</c>, or another server sent them), or a message brought back is due (<c>email
+    /// retry</c>: no attempt counted, with its last error — a new message has none and waits for the pause).
+    /// </summary>
+    /// <param name="master">The master database.</param>
+    /// <param name="now">The moment.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether no session may be opened.</returns>
+    private async Task<bool> IsPausedAsync(MasterDbContext master, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (_pause is not { } pause || now >= pause.Until)
+        {
+            _pause = null;
+            return false;
+        }
+
+        if (await master.OutboxEmails.AnyAsync(e => e.FailedAt == null && e.Attempts == 0 && e.LastError != null && e.NextAttemptAt <= now, cancellationToken)
+            || (pause.Held.Count > 0 && !await master.OutboxEmails.AnyAsync(e => pause.Held.Contains(e.Id) && e.FailedAt == null && e.NextAttemptAt > now, cancellationToken)))
+        {
+            LogPauseLifted(logger);
+            _pause = null;
+            return false;
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// Sends the due messages whenever new ones arrive or the poll interval passes.
@@ -450,6 +522,15 @@ internal sealed partial class SmtpEmailSender(
             return;
         }
 
+        if (SenderOf(settings) is not { } sender)
+        {
+            // Review R4-X06: the start refuses such a setting; should one get here, every message would fail alike (it
+            // was taken for a recipient's address that cannot be written, and each message died at once).
+            LogSenderInvalid(logger, messages.Count);
+            await PauseAsync([.. messages.Select(static m => m.Row)], time.GetUtcNow() + OutboxEmail.FirstPause, "Email:FromAddress");
+            return;
+        }
+
         if (settings.UsesPickupDirectory)
         {
             var folder = Path.GetFullPath(settings.PickupDirectory!, environment.ContentRootPath);
@@ -457,12 +538,25 @@ internal sealed partial class SmtpEmailSender(
             foreach (var (row, message) in messages)
             {
                 var path = Path.Combine(folder, FormattableString.Invariant($"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.eml"));
-                await ToMime(row.Id, message, settings).WriteToAsync(path, cancellationToken);
+                await ToMime(row.Id, message, sender).WriteToAsync(path, cancellationToken);
                 await settle([row], null);
             }
 
             LogSent(logger, messages.Count);
             return;
+        }
+
+        // Puts messages off without counting an attempt and opens no session before then (reviews R4-W01, R4-X05).
+        async Task PauseAsync(IReadOnlyList<OutboxEmail> untried, DateTimeOffset until, string error, OutboxEmail? met = null)
+        {
+            await settle(untried, (r, _) => r.Postpone(until, error));
+            var held = untried.Select(static r => r.Id).ToList();
+            if (met is { FailedAt: null })
+            {
+                held.Add(met.Id);
+            }
+
+            _pause = new Pause(until, held);
         }
 
         // A failure of the session itself is no message's fault (review R4-W01): the message it met counts an attempt —
@@ -480,8 +574,19 @@ internal sealed partial class SmtpEmailSender(
             }
 
             var until = met.FailedAt is null ? met.NextAttemptAt : time.GetUtcNow() + OutboxEmail.FirstPause;
-            await settle([.. untried], (r, _) => r.Postpone(until));
-            _pausedUntil = until;
+            await PauseAsync([.. untried], until, error, met);
+        }
+
+        // The server ended the session with an answer (review R4-Y03): the untried messages met nothing, so none of them
+        // is offered to the closed connection — the next one counted an attempt for it — and none counts one. After a
+        // delivery they are due again at once (SendDueAsync), else they wait a minute.
+        async Task EndedAsync(IReadOnlyList<OutboxEmail> untried, string error, int delivered)
+        {
+            LogSessionEnded(logger, error, untried.Count);
+            if (delivered == 0 && untried.Count > 0)
+            {
+                await PauseAsync(untried, time.GetUtcNow() + OutboxEmail.FirstPause, error);
+            }
         }
 
         // A refusal of the cabinet's side or of the session before the sender was accepted (MAIL FROM refused for good or
@@ -542,7 +647,7 @@ internal sealed partial class SmtpEmailSender(
             var stopped = false;
             try
             {
-                await client.SendAsync(new SendRequest(ToMime(row.Id, message, settings)), cancellationToken);
+                await client.SendAsync(new SendRequest(ToMime(row.Id, message, sender)), cancellationToken);
                 sent++;
                 await settle([row], null);
             }
@@ -554,11 +659,34 @@ internal sealed partial class SmtpEmailSender(
                 // cabinet's side, which would refuse every message, so the batch waits for a later attempt.
                 var error = SmtpRefusals.Describe(exception);
                 var command = SmtpRefusals.CommandOf(exception);
+
+                // Review R4-Y03: the server closes the session with this answer (421, RFC 5321 §3.8, or MailKit found the
+                // connection gone as it reset the transaction).
+                var closed = (int)exception.StatusCode == 421 || !client.IsConnected;
                 switch (SmtpRefusals.Classify(exception))
                 {
                     case SmtpRefusal.Permanent:
                         var (key, mailbox) = SmtpRefusals.SameRefusal(exception);
                         refused.Add(new Refusal(row, key, mailbox ? DomainOf(message.To) : message.To, error, command));
+                        if (closed)
+                        {
+                            await EndedAsync([.. untried], error, sent);
+                            stopped = true;
+                        }
+
+                        break;
+
+                    case not SmtpRefusal.Permanent when (int)exception.StatusCode == 421 && sent > 0:
+                        // The session had its share of messages (or the server goes down): this one is due again at once
+                        // with the rest. It cannot go round for ever: a session that delivers nothing counts its attempt.
+                        await EndedAsync([row, .. untried], error, sent);
+                        stopped = true;
+                        break;
+
+                    case SmtpRefusal.Transient when closed:
+                        LogSessionEnded(logger, error, messages.Count - index - 1);
+                        await HoldAsync(row, untried, error, sent);
+                        stopped = true;
                         break;
 
                     case SmtpRefusal.Transient:
@@ -585,14 +713,22 @@ internal sealed partial class SmtpEmailSender(
                 else
                 {
                     LogRefusedForNow(logger, error, exception.Command);
-                    await settle([row], (r, now) => r.Failed(now, error));
+                    stopped = !client.IsConnected;
+                    if (stopped)
+                    {
+                        // Review R4-Y03: the server closed the session with this answer.
+                        await HoldAsync(row, untried, error, sent);
+                    }
+                    else
+                    {
+                        await settle([row], (r, now) => r.Failed(now, error));
+                    }
                 }
             }
             catch (Exception exception) when (IsUnsendable(exception))
             {
-                // An address that cannot be written or sent through this server — refused by MailKit before any command
-                // (review R4-Y01: an internationalized address the SMTPUTF8 check refuses, or one that needs SMTPUTF8 the
-                // server lacks): this message can never go, the connection is still good and the others go on.
+                // An address that cannot be written or that the SMTPUTF8 check of MailKit refuses, before any command
+                // (review R4-Y01): this message can never go, the connection is still good and the others go on.
                 LogRefused(logger, exception);
                 var error = exception is SmtpUtf8AddressException utf8 ? FormattableString.Invariant($"{nameof(SmtpUtf8AddressException)} {utf8.Error}") : exception.GetType().Name;
                 await settle([row], (r, now) => r.Refused(now, error));
@@ -661,6 +797,13 @@ internal sealed partial class SmtpEmailSender(
             await settle([.. alike.Select(static r => r.Row)], (r, now) => r.Refused(now, first.Error));
         }
     }
+
+    /// <summary>
+    /// A pause after a failure of the session (<see cref="IsPausedAsync"/>).
+    /// </summary>
+    /// <param name="Until">Until when no session is opened.</param>
+    /// <param name="Held">The messages put off to then (empty: the time alone ends the pause).</param>
+    private sealed record Pause(DateTimeOffset Until, IReadOnlyList<Guid> Held);
 
     /// <summary>
     /// A refusal for good of a session, settled when the session showed whether it was the recipient's.

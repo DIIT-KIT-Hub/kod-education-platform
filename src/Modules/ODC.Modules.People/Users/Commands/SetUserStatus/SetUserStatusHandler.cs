@@ -46,7 +46,11 @@ internal sealed class SetUserStatusHandler(
         user.Value.SetActive(isActive);
         audit.Add(AuditActions.UserStatusChanged, nameof(User), id.ToString(), isActive ? $"Розблоковано {user.Value.Email}" : $"Заблоковано {user.Value.Email}");
         var result = await identity.UpdateAsync(user.Value);
-        if (result.IsSuccess && !isActive)
+        if (!result.IsSuccess)
+        {
+            audit.Discard();
+        }
+        else if (!isActive)
         {
             await identity.InvalidateSessionsAsync(user.Value);
         }

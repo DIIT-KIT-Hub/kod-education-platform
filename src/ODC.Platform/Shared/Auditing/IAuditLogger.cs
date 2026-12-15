@@ -28,6 +28,16 @@ public interface IAuditLogger
     void AddFor(string action, Guid userId, string? userName, string? details = null);
 
     /// <summary>
+    /// Takes back the entries of the request that are not saved yet: those waiting for a save and those of a save that
+    /// failed. Called like <see cref="Email.IEmailOutbox.Discard"/> when the change they describe was refused, and first in
+    /// an attempt of a change that may run more than once and adds its entries in each (a transaction the execution strategy
+    /// repeats, a change made again after a lost race): one successful attempt leaves its own entries and nothing of the
+    /// attempts before (reviews R1-Z02, R2-Z02). An attempt whose context was cleared (<c>DiscardChanges</c>) took its
+    /// failed entries with it already.
+    /// </summary>
+    void Discard();
+
+    /// <summary>
     /// Writes an audit entry for an explicitly specified user and saves it immediately (used by authentication flows).
     /// </summary>
     /// <param name="action">The action code.</param>
