@@ -507,9 +507,10 @@ public sealed class AuditChangesTests : IClassFixture<PostgresDatabase>, IDispos
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _db.SaveChangesAsync(cancelled.Token));
         }
 
-        // A save the database refuses (a name beyond its column), then the one that succeeds.
-        _db.Entry(user).Property(static u => u.FirstName).CurrentValue = new string('я', 5000);
+        // A save the database refuses (a language beyond its column), then the one that succeeds.
+        _db.Entry(user).Property(static u => u.Language).CurrentValue = new string('u', 50);
         await Assert.ThrowsAsync<DbUpdateException>(() => _db.SaveChangesAsync(Token));
+        _db.Entry(user).Property(static u => u.Language).CurrentValue = null;
         _db.Entry(user).Property(static u => u.FirstName).CurrentValue = "Павло";
         await _db.SaveChangesAsync(Token);
         _pending.End();

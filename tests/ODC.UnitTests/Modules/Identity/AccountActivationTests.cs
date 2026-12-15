@@ -80,7 +80,12 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
             .AddEntityFrameworkStores<MasterDbContext>();
         services.AddSingleton<IPasswordValidator<User>>(_passwords);
         services.AddSingleton<IDataProtectionProvider>(_protection);
-        services.AddSingleton<IEmailOutbox>(_emails);
+        services.AddScoped<IEmailOutbox>(provider =>
+        {
+            var outbox = new TwoOrganizations.RecordedEmails(_emails.Sent);
+            provider.GetRequiredService<MasterDbContext>().SavedChanges += (_, _) => outbox.Saved();
+            return outbox;
+        });
         services.AddSingleton<IAuditLogger>(_audit);
         services.AddSingleton<TimeProvider>(_clock);
         services.Configure<EmailOptions>(static options => options.SiteUrl = "https://odc.test");
