@@ -53,7 +53,7 @@ internal sealed class ListUsersEndpoint : IEndpoint
         UserSearchRequestDto search,
         IRequestHandler<ListUsersQuery, Result<PagedResult<UserListItemDto>>> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new ListUsersQuery(search.ToFilter(), search.TaxNumber), cancellationToken)).ToOk();
+        => (await handler.HandleAsync(new ListUsersQuery(search.ToFilter(), search.TaxNumber ?? string.Empty), cancellationToken)).ToOk();
 
     /// <summary>
     /// Lists the units of the user filters (organizations the user sees) or of the position editor (organizations the

@@ -294,6 +294,7 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
         var found = (await platform.SendAsync(new ListUsersQuery(new UserFilterDto { PageSize = 100 }, $" {twin} "))).Ok();
         Assert.Equal(new[] { _world.EmployeeA.Id, _world.EmployeeB.Id }.Order(), found.Items.Select(static u => u.Id).Order());
         Assert.Equal(ErrorType.Validation, (await platform.SendAsync(new ListUsersQuery(new UserFilterDto(), "1234567890"))).Failure());
+        Assert.Equal(ErrorType.Validation, (await platform.SendAsync(new ListUsersQuery(new UserFilterDto(), " "))).Failure());
 
         // A change to a number another account holds names that account for them.
         var refused = await platform.SendAsync(new UpdateUserCommand(_world.EmployeeA.Id, Command(_world.EmployeeA, position) with { TaxNumber = _world.HrA.TaxNumber }));

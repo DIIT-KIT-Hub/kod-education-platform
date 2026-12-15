@@ -48,5 +48,5 @@ internal sealed class ExportUsersEndpoint : IEndpoint
         UserExportRequestDto export,
         IRequestHandler<ExportUsersQuery, Result<DownloadableFile>> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new ExportUsersQuery(export.ToFilter(), export.Format, export.TaxNumber), cancellationToken)).ToFile();
+        => (await handler.HandleAsync(new ExportUsersQuery(export.ToFilter(), export.Format, export.TaxNumber ?? string.Empty), cancellationToken)).ToFile();
 }
