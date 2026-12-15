@@ -27,13 +27,13 @@ platform and six modules, each an assembly of its own, in one process. There are
 
 ```bash
 # Build everything with tests. Use your own configuration name (Lead, Release, …): the user often runs the app
-# from bin/Debug, which locks the Debug output. Warnings are errors (StyleCop + .NET analyzers).
+# from bin/Debug, which locks the Debug output (what `Lead` is: docs/DEVELOPMENT.md, "Тести"). Warnings are errors (StyleCop + .NET analyzers).
 dotnet build tests/ODC.UnitTests/ODC.UnitTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true 2>&1 | grep -E "error|warn" | sort -u
 
-# Tests (xUnit v3 on Microsoft Testing Platform; ~880 tests, ~2.5 minutes; every database test runs on PostgreSQL, see tests/ODC.UnitTests/CLAUDE.md)
+# Tests (xUnit v3 on Microsoft Testing Platform; several minutes; every database test runs on PostgreSQL, see tests/ODC.UnitTests/CLAUDE.md)
 dotnet test tests/ODC.UnitTests -c Lead --no-build
 
-# Integration tests: the whole app in memory on a throwaway PostgreSQL database, through HTTP (~74 tests, ~4 minutes)
+# Integration tests: the whole app in memory on a throwaway PostgreSQL database, through HTTP (several minutes)
 dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Lead -v q -nologo -p:SkipClientBuild=true
 dotnet test tests/ODC.IntegrationTests -c Lead --no-build
 
@@ -135,7 +135,10 @@ records exactly that transition (`` `<hash of the base's list>` → `<hash of th
 once the base holds a release, a git tag `v*` among its ancestors (`git tag --merged`; the job fetches every tag;
 `CONTRIBUTING.md` "Releases", review R7-X02) —, and the migrations folder holds exactly the two files of every listed
 migration in its database's folder and the two model snapshots, nothing else (review R5-X01, like
-`MigrationSourceTests`); CodeQL (C# and JavaScript/TypeScript) keeps its
+`MigrationSourceTests`), and no C# source under `src/` and no build file outside `tools/` holds what could make the compiled
+assembly or its PDB name another file than the one compiled — only harmless directives (no `#line`, no `#pragma checksum`), UTF-8, no
+`PathMap`, response file or added `<Compile>` (review R7-Z01, `compiled-sources.mjs`, like `CompiledSourceTests`; no
+record allows it); CodeQL (C# and JavaScript/TypeScript) keeps its
 SARIF as an artifact and `.github/codeql/codeql-gate.mjs` fails on an error or a security severity of 7.0+ unless
 `.github/codeql/accepted.json` lists that very finding — rule, file, start line and the trimmed text of the line (and the
 SARIF fingerprint, optionally) with the reason; another finding of the rule in the file, or the same one moved, blocks
@@ -1276,9 +1279,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   the worker fetches every script, checks it and runs it only from a `blob:` URL of the checked bytes, under the
   workers' own CSP (`/assets/workers/`: `script-src blob:`, `connect-src 'self'`); the worker and the token page hand
   the library only a trust list whose SHA-256 is the entity tag the server sent with it (`shared/signing/trustList.ts`,
-  review R6-V02). Where the browser files come from is recorded in `Native/iit/provenance.json` and checked by
-  `node tools/IitProvenance/verify.mjs` (review R7-V06), which the workflow `iit-provenance.yml` runs on every change of
-  those files or of the tool and by hand (review R7-W06). A new release: replace the files,
+  review R6-V02). Where the files come from — the browser files from the ID.GOV.UA widget, the native modules from
+  IIT's archive — is recorded in `Native/iit/provenance.json` and checked by `node tools/IitProvenance/verify.mjs`
+  (reviews R7-V06, R7-Z02), which the workflow `iit-provenance.yml` runs on every change of
+  those files or of the tool and by hand (review R7-W06). A new release: replace the files, record their source,
   run `IitManifestTests` with `ODC_UPDATE_IIT_MANIFEST=1`, review the diff (`src/ODC.Web/Native/iit/README.md`).
   **XAdES** (`XadesSignature`: a standalone file — detached over the files beside it, or holding them in objects — and
   the signatures file of ASiC-S/E, where a XAdES signature of an appended container is the one no earlier version

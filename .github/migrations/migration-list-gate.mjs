@@ -27,6 +27,9 @@
 //    `v*` (CONTRIBUTING.md, "Releases"), and when `git tag --merged <base> --list "v*"` names one, databases and backups
 //    of that release exist that a squash would leave unable to migrate or restore. After the first release migrations
 //    are only appended.
+// 5. The sources of the server and the build files of the head may not make the compiler record another file than the
+//    one a method stands in (review R7-Z01, compiled-sources.mjs): `#line "<id>.cs"` in the snapshot's file would pass
+//    MigrationAssemblyTests, which tells the parts of a released migration apart by the files the assembly names. No record allows it.
 //
 // The base must be readable: a revision that cannot be resolved fails (a push whose previous head was not fetched must
 // not pass unseen), and so does a base commit whose release tags cannot be listed. A base that has no list yet passes
@@ -36,6 +39,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { kindOf, sourceProblems } from "./compiled-sources.mjs";
 
 /** The list, relative to the repository's root. */
 export const listPath = "tests/ODC.UnitTests/Architecture/MigrationList.txt";
@@ -257,10 +261,12 @@ export function changedMigrations(ids, before, after) {
  * @param {Map<string, Map<string, string>>} input.headFiles The migration files of the head.
  * @param {string[]} [input.headLayout] What is wrong with the head's migrations folder against its list
  * ({@link layoutProblems}).
+ * @param {string[]} [input.headSources] What in the head's sources and build files could make the assembly name other
+ * files than it was built from (compiled-sources.mjs).
  * @param {string[]} [input.releases] The release tags the base holds (`git tag --merged <base> --list "v*"`).
  * @returns {{ ok: boolean, level: "notice" | "error", message: string, from: string, to: string }} The verdict.
  */
-export function judge({ baseList, headList, record, baseFiles, headFiles, headLayout = [], releases = [] }) {
+export function judge({ baseList, headList, record, baseFiles, headFiles, headLayout = [], headSources = [], releases = [] }) {
     const was = entriesOf(baseList);
     const is = entriesOf(headList);
     const from = listHash(was);
@@ -270,6 +276,16 @@ export function judge({ baseList, headList, record, baseFiles, headFiles, headLa
             ok: false,
             level: "error",
             message: `The migrations folder does not hold exactly the migrations of the list: ${headLayout.join("; ")}. A migration is exactly <id>.cs and <id>.Designer.cs in the folder of its database, and each database has one model snapshot; any other file could change a released migration or the model unseen, so no record allows it.`,
+            from,
+            to,
+        };
+    }
+
+    if (headSources.length > 0) {
+        return {
+            ok: false,
+            level: "error",
+            message: `The compiled server could name other files than it was built from: ${headSources.slice(0, 20).join("; ")}${headSources.length > 20 ? `; and ${headSources.length - 20} more` : ""}. MigrationAssemblyTests tells the parts of a released migration apart by those names, so no record allows it (.github/migrations/compiled-sources.mjs).`,
             from,
             to,
         };
@@ -354,6 +370,38 @@ function fileAt(revision, path) {
 }
 
 /**
+ * What is wrong with the sources and the build files of a revision (compiled-sources.mjs): read from its git blobs, in
+ * one git process.
+ * @param {string} revision The revision.
+ * @returns {string[]} A description of each problem.
+ */
+function sourceProblemsOf(revision) {
+    const files = git(["ls-tree", "-r", "-z", "--full-tree", revision]).split("\0").filter((l) => l.length > 0).map((line) => {
+        const tab = line.indexOf("\t");
+        const [mode, , blob] = line.slice(0, tab).split(" ");
+        return { mode, blob, path: line.slice(tab + 1) };
+    });
+    const wanted = [...new Set(files.filter((f) => f.mode !== "160000" && kindOf(f.path) !== null).map((f) => f.blob))];
+    const output = wanted.length === 0
+        ? Buffer.alloc(0)
+        : execFileSync("git", ["cat-file", "--batch"], { input: wanted.map((b) => `${b}\n`).join(""), maxBuffer: 512 * 1024 * 1024 });
+    const contents = new Map();
+    for (let at = 0; at < output.length;) {
+        const end = output.indexOf(0x0a, at);
+        const [blob, type, size] = output.toString("latin1", at, end).split(" ");
+        if (type !== "blob") {
+            throw new Error(`git cannot read ${blob} (${type})`);
+        }
+
+        contents.set(blob, output.subarray(end + 1, end + 1 + Number(size)));
+        at = end + 1 + Number(size) + 1;
+    }
+
+    const blobs = new Map(files.map((f) => [f.path, f.blob]));
+    return sourceProblems(files, (path) => contents.get(blobs.get(path)));
+}
+
+/**
  * The release tags a revision holds: the tags `v*` among its commit's ancestors (the commit itself included). A tree
  * has no history and holds none; a commit whose tags git cannot list throws, so the gate fails instead of letting a
  * squash after a release pass.
@@ -426,6 +474,7 @@ function main(args) {
         baseFiles: migrationFiles(git(["ls-tree", "-r", base, "--", migrationsFolder])),
         headFiles: migrationFiles(headListing),
         headLayout: layoutProblems(headListing, entriesOf(headList)),
+        headSources: sourceProblemsOf(head),
         releases,
     });
     if (verdict.ok && verdict.level === "notice" && !verdict.message.startsWith("A deliberate")) {

@@ -88,7 +88,7 @@ public sealed partial class SignatureSampleTests : IDisposable
 
     [Theory]
     [MemberData(nameof(Samples))]
-    public async Task A_real_signature_is_verified_as_its_signers_and_refused_for_anything_else(string name)
+    public void A_real_signature_is_verified_as_its_signers_and_refused_for_anything_else(string name)
     {
         if (name.Length == 0)
         {
@@ -107,16 +107,9 @@ public sealed partial class SignatureSampleTests : IDisposable
         Assert.True(ready, detail);
         var verifier = new DocumentSignatureVerifier(_authority.Trust, library, new PdfInspection(PdfLimits.Default), new XadesInspection(XadesLimits.Default));
 
-        // A signature without the certificate's status in it (B-B, B-T) has it checked online at the provider's OCSP
-        // server: a server that did not answer this time (certificate_status_unknown) is asked again.
-        var verified = await Eventually.GetAsync(
-            () =>
-            {
-                var result = verifier.Verify(sample.Evidence(signed, taxNumber));
-                return Task.FromResult(result.Error?.Code == "certificate_status_unknown" ? null : result);
-            },
-            TimeSpan.FromMinutes(2),
-            $"{name}: the provider's OCSP server to answer");
+        // The certificate's status is not asked for (CheckRevocation is off in Library()): a sample is checked at the
+        // moment it was signed, and no test depends on a provider's OCSP server.
+        var verified = verifier.Verify(sample.Evidence(signed, taxNumber));
         Assert.True(verified.IsSuccess, $"{name}: {verified.Error?.Code}: {verified.Error?.Message} {string.Join("; ", _libraryLog.Messages)}");
         Assert.Equal(SignatureCheck.Server, verified.Value!.Check);
         Assert.Equal(certificate!.SerialNumber, verified.Value.Certificate.SerialNumber, StringComparer.OrdinalIgnoreCase);

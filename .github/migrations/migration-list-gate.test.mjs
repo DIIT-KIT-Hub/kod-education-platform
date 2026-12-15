@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { buildFileProblems, kindOf, refusedDirectives, sourceProblems } from "./compiled-sources.mjs";
 import { brokenContexts, changedMigrations, entriesOf, expectedFiles, judge, layoutProblems, listHash, migrationFiles, recordedTransitions } from "./migration-list-gate.mjs";
 
 /** The gate's script. */
@@ -182,6 +183,64 @@ describe("the rules", () => {
         assert.equal(judge({ baseList: released, headList: released, record, baseFiles: files, headFiles: edited, releases: ["v1.0.0", "v1.1.0"] }).ok, false);
         assert.equal(judge({ baseList: released, headList: `${released}Master|20260102000000_Next\n`, record: "", baseFiles: files, headFiles: files, releases: ["v1.0.0"] }).ok, true);
     });
+
+    it("refuses every directive that could name another file, as C# reads it (review R7-Z01)", () => {
+        // Every form the compiler obeys (measured with csc 11.0.101).
+        const forms = [
+            "#line 1 \"x.cs\"", "\t #line 1 \"x.cs\"", "# \t line 1 \"x.cs\"", "\u00A0#\u3000line 1 \"x.cs\"", "\v\f#line 1 \"x.cs\"",
+            "\u001A#line 1 \"x.cs\"", "\uFEFF#line 1 \"x.cs\"", "#line (1,1)-(2,2) \"x.cs\"", "#line hidden", "#line default", "#line",
+            "#pragma checksum \"x.cs\" \"{8829d00f-11b8-4213-878b-770e8597ac16}\" \"00\"", "# pragma\tchecksum \"x.cs\"",
+            "#r \"x.dll\"", "#load \"x.cs\"", "#:property PathMap=a=b", "#!x", "#unknown", "#",
+        ];
+        for (const form of forms) {
+            for (const start of ["", "class A { }\n", "class A { }\r\n", "class A { }\r", "class A { }\u0085", "class A { }\u2028", "class A { }\u2029"]) {
+                assert.equal(refusedDirectives(`${start}${form}\nclass B { }\n`).length, 1, JSON.stringify(start + form));
+            }
+        }
+
+        // The harmless ones, and what is no directive: `#` inside a line.
+        const harmless = [
+            "#nullable disable", "#pragma warning disable RS0030 // reason", "  #  pragma  warning restore", "#region Parts", "#endregion", "#if DEBUG", "#elif X", "#else", "#endif",
+            "#define X", "#undef X", "#error no", "#warning later", "var a = \"#line 1\";", "// #line 1", "/* #line 1 */", "var c = '#';",
+        ];
+        assert.deepEqual(refusedDirectives(harmless.join("\n")), []);
+        assert.deepEqual(refusedDirectives("#iffy\n#pragma warnings\n#pragma\n#regionline"), ["#iffy", "#pragma warnings", "#pragma", "#regionline"]);
+
+        // Inside a raw string or a comment over several lines it is no directive; refusing it there is the safe side.
+        assert.equal(refusedDirectives("/*\n#line 1\n*/").length, 1);
+    });
+
+    it("refuses build files that map paths, name sources by hand, add generators or import other files (review R7-Z01)", () => {
+        const refused = [
+            "<PathMap>a=b</PathMap>", "<pathmap>a=b</pathmap>", "<AppendedPathMap />", "<CompilerResponseFile>x.rsp</CompilerResponseFile>",
+            "<Compile Include=\"../x.txt\" />", "<compile\n  Update=\"x\" />", "< Compile Include=\"x\" />", "<Analyzer Include=\"g.dll\" />",
+            "<ProjectReference Include=\"g.csproj\" OutputItemType=\"Analyzer\" />", "<Csc Sources=\"x\" />", "<UsingTask TaskName=\"x\" />",
+            "<!DOCTYPE p [<!ENTITY x SYSTEM \"x\">]>", "<Import Project=\"x.xml\" />", "<Import Project='x.txt' />", "<Import Project=\"*\" />", "<Import Sdk=\"x\" />",
+        ];
+        for (const text of refused) {
+            assert.ok(buildFileProblems(`<Project>\n  ${text}\n</Project>`).length > 0, text);
+        }
+
+        assert.deepEqual(buildFileProblems("<Project>\n  <Import Project=\"../../ODC.Server.props\" />\n  <Exec Command=\"pnpm build\" />\n  <InternalsVisibleTo Include=\"x\" />\n</Project>"), []);
+    });
+
+    it("reads every source of the server and every build file but the tools', as the text the compiler would read (review R7-Z01)", () => {
+        assert.deepEqual(
+            ["src/ODC.Web/A.cs", "src/ODC.Web/A.CS", "src/ODC.Web/ODC.Web.csproj", "Directory.Build.props", "src/ODC.Web/ODC.Web.csproj.user", "tools/SampleSigner/SampleSigner.csproj", "tools/SampleSigner/A.cs", "tests/ODC.UnitTests/A.cs", "src/ODC.Client/a.ts"].map(kindOf),
+            ["source", "source", "build", "build", "build", null, null, null, null]);
+
+        const problemsOf = (path, content, mode = "100644") => sourceProblems([{ mode, path }], () => Buffer.from(content));
+        assert.deepEqual(problemsOf("src/A.cs", "class A { }"), []);
+        assert.deepEqual(problemsOf("src/A.cs", "#line 1 \"B.cs\"\r\nclass A { }"), ["src/A.cs holds the directive \"#line 1 \"B.cs\"\""]);
+        assert.deepEqual(problemsOf("src/A.cs", Buffer.from("\uFEFF#line 1 \"B.cs\"", "utf16le")), ["src/A.cs is not UTF-8"]);
+        assert.match(problemsOf("src/A.cs", Buffer.from("#line 1 \"B.cs\"", "utf16le"))[0], /U\+0000/u);
+        assert.deepEqual(problemsOf("src/A.cs", Buffer.from([0xa0, 0x23, 0x6c])), ["src/A.cs is not UTF-8"]);
+        assert.match(problemsOf("src/A.cs", "B.cs", "120000")[0], /symbolic link/u);
+        assert.match(problemsOf("src/Parts", "", "160000")[0], /submodule/u);
+        assert.match(problemsOf("src/ODC.Web/A.cshtml", "")[0], /Razor/u);
+        assert.match(problemsOf("Directory.Build.rsp", "")[0], /response file/u);
+        assert.match(problemsOf("Directory.Build.targets", "<Project><PropertyGroup><PathMap>a=b</PathMap></PropertyGroup></Project>")[0], /PathMap/u);
+    });
 });
 
 describe("the command", () => {
@@ -332,6 +391,34 @@ describe("the command", () => {
                 "src/ODC.Web/Migrations/Master/20260102000000_Next.Designer.cs": "partial class C {}\n",
             }), before);
             assert.equal(run(before, appended).status, 0);
+        });
+    });
+
+    it("refuses a third part of a released migration that #line names as the migration's own file, also after a release (review R7-Z01)", () => {
+        inRepository(({ tree, commit, tag, run }) => {
+            const snapshot = "src/ODC.Web/Migrations/Master/MasterDbContextModelSnapshot.cs";
+            const server = { ...base, "Directory.Build.props": "<Project />\n", "src/ODC.Web/ODC.Web.csproj": "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />\n", "src/ODC.Web/Program.cs": "#nullable disable\nclass Program {}\n" };
+            const before = commit(tree(server));
+            tag("v1.0.0", before);
+            assert.equal(run(before, commit(tree({ ...server, "README.md": "x\n" }), before)).status, 0);
+
+            // The reviewer's reproduction: the snapshot's file is compared with nothing, and the layout stays the list's.
+            const hidden = run(before, commit(tree({ ...server, [snapshot]: "class MasterSnapshot {}\n#line 1 \"20260101000000_InitialCreate.cs\"\npartial class A { void UpOperations() {} }\n" }), before));
+            assert.equal(hidden.status, 1, hidden.output);
+            assert.match(hidden.output, /MasterDbContextModelSnapshot\.cs holds the directive "#line 1 /u);
+
+            // The same outside the migrations folder, and the ways around the directive.
+            for (const [path, content, expected] of [
+                ["src/ODC.Web/Program.cs", "class Program {}\r # line 1 \"20260101000000_InitialCreate.cs\"\r", /Program\.cs holds the directive/u],
+                ["src/ODC.Web/Program.cs", Buffer.from("\uFEFF#line 1 \"20260101000000_InitialCreate.cs\"\n", "utf16le"), /Program\.cs is not UTF-8/u],
+                ["Directory.Build.props", "<Project><PropertyGroup><PathMap>a=b</PathMap></PropertyGroup></Project>\n", /Directory\.Build\.props maps the paths/u],
+                ["src/ODC.Web/ODC.Web.csproj", "<Project><ItemGroup><Compile Include=\"notes.txt\" /></ItemGroup></Project>\n", /ODC\.Web\.csproj names a source by hand/u],
+                ["Directory.Build.rsp", "-p:PathMap=a=b\n", /Directory\.Build\.rsp is a response file/u],
+            ]) {
+                const verdict = run(before, commit(tree({ ...server, [path]: content }), before));
+                assert.equal(verdict.status, 1, `${path}: ${verdict.output}`);
+                assert.match(verdict.output, expected);
+            }
         });
     });
 });

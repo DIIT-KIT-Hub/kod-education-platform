@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
@@ -19,6 +20,11 @@ namespace ODC.UnitTests.Architecture;
 /// folder, every method of a model snapshot from the snapshot's file, and no other type of a server assembly may
 /// derive from <see cref="Migration"/> or <see cref="ModelSnapshot"/> or carry <see cref="MigrationAttribute"/> or
 /// <see cref="DbContextAttribute"/> beyond the migrations of <c>MigrationList.txt</c> and the two snapshots.
+/// The documents of the PDB are the files of this disk too (review R7-Z01): each is a source of ODC.Web with the
+/// content the compiler read (the SHA-256 it records) or a generated one, and every source is among them. A method a
+/// <c>#line</c> directive attributes to another real file cannot be told from that file's own here — the compiler
+/// records the directive's word and the real file's hash —, so <see cref="CompiledSourceTests"/> and the CI gate refuse
+/// such directives in the sources.
 /// </summary>
 public sealed class MigrationAssemblyTests
 {
@@ -27,6 +33,11 @@ public sealed class MigrationAssemblyTests
     /// <c>TypeDefinitionDocuments</c>: a partial part holding only fields, attributes or interfaces).
     /// </summary>
     private static readonly Guid TypeDefinitionDocuments = new("932E74BC-DBA9-4478-8D46-0F32A7BAB3D3");
+
+    /// <summary>
+    /// The algorithm of a document's hash the compiler uses (the portable PDB format's SHA-256).
+    /// </summary>
+    private static readonly Guid Sha256 = new("8829D00F-11B8-4213-878B-770E8597AC16");
 
     /// <summary>
     /// The databases (the contexts the list names, <c>Master|…</c>), each with a folder of its migrations.
@@ -101,6 +112,78 @@ public sealed class MigrationAssemblyTests
         Assert.Contains(Problems([.. exact.Take(3), SnapshotOf("Organization") with { Context = "Logs" }], entries), static p => p.Contains("Logs, no database of the cabinet", StringComparison.Ordinal));
         Assert.Contains("no snapshot", Assert.Single(Problems(exact.Take(3), entries)), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void The_assembly_is_built_from_the_sources_of_this_disk()
+    {
+        var root = ServerAssemblies.RepositoryRoot();
+        var sources = ServerAssemblies.SourceFiles(Path.Combine(root, "src", "ODC.Web"))
+            .ToDictionary(f => Path.GetRelativePath(root, f).Replace(Path.DirectorySeparatorChar, '/'), static f => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f))), StringComparer.Ordinal);
+
+        var problems = DocumentProblems(Documents(ServerAssemblies.Host), sources);
+
+        Assert.True(problems.Count == 0, "ODC.Web was not built from the sources of this disk (build the tests again if they changed since): " + string.Join("; ", problems));
+    }
+
+    [Fact]
+    public void The_check_refuses_a_document_that_is_no_source_one_of_other_content_and_a_source_left_out()
+    {
+        const string Program = "src/ODC.Web/Program.cs";
+        const string Migration = "src/ODC.Web/Migrations/Master/20261212224334_InitialCreate.cs";
+        var sources = new Dictionary<string, string>(StringComparer.Ordinal) { [Program] = "AA", [Migration] = "BB" };
+        CompiledDocument[] exact = [new(Program, "AA"), new(Migration, "BB")];
+
+        Assert.Empty(DocumentProblems(exact, sources));
+        Assert.Empty(DocumentProblems([.. exact, new("src/ODC.Web/obj/Release/net11.0/ODC.Web.AssemblyInfo.cs", "CC"), new("src/ODC.Web/Microsoft.Gen.Logging/LoggerMessage.g.cs", "DD")], sources));
+
+        // Another content than the file's, or none (a document only a #line directive names), a file that is no source of
+        // the project (mapped, or compiled from elsewhere), and a source the compiler never read.
+        Assert.Contains("other content", Assert.Single(DocumentProblems([exact[0], new(Migration, "EE")], sources)), StringComparison.Ordinal);
+        Assert.Contains("other content", Assert.Single(DocumentProblems([exact[0], new(Migration, null)], sources)), StringComparison.Ordinal);
+        Assert.Contains("no source", Assert.Single(DocumentProblems([.. exact, new("src/ODC.Web/Hidden.cs", "CC")], sources)), StringComparison.Ordinal);
+        Assert.Contains("no source", Assert.Single(DocumentProblems([.. exact, new("/elsewhere/notes.txt", "CC")], sources)), StringComparison.Ordinal);
+        Assert.Contains("was not compiled", Assert.Single(DocumentProblems([exact[0]], sources)), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// What differs between the documents an assembly names and the sources of its project.
+    /// </summary>
+    /// <param name="documents">The documents of its PDB.</param>
+    /// <param name="sources">The sources: their path in the repository and the SHA-256 of their content.</param>
+    /// <returns>A description of each problem.</returns>
+    private static List<string> DocumentProblems(IEnumerable<CompiledDocument> documents, IReadOnlyDictionary<string, string> sources)
+    {
+        var problems = new List<string>();
+        var compiled = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var document in documents)
+        {
+            compiled.Add(document.Path);
+            if (sources.TryGetValue(document.Path, out var hash))
+            {
+                if (document.Hash != hash)
+                {
+                    problems.Add($"{document.Path} was compiled with other content");
+                }
+            }
+            else if (!IsGenerated(document.Path))
+            {
+                problems.Add($"{document.Path} is no source of ODC.Web");
+            }
+        }
+
+        problems.AddRange(sources.Keys.Where(s => !compiled.Contains(s)).Select(static s => $"{s} was not compiled"));
+        return problems;
+    }
+
+    /// <summary>
+    /// Tells a file the build or a source generator writes (it lies in no folder of the sources).
+    /// </summary>
+    /// <param name="path">The document's path.</param>
+    /// <returns><see langword="true"/> for a generated one.</returns>
+    private static bool IsGenerated(string path)
+        => path.StartsWith("src/ODC.Web/obj/", StringComparison.Ordinal)
+            || path.EndsWith(".g.cs", StringComparison.Ordinal)
+            || path.EndsWith(".generated.cs", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// What is wrong with the compiled migrations against the list.
@@ -188,21 +271,12 @@ public sealed class MigrationAssemblyTests
     private static List<CompiledType> Compiled(Assembly assembly)
     {
         using var pe = new PEReader(File.OpenRead(assembly.Location));
-        var provider = pe.TryOpenAssociatedPortablePdb(assembly.Location, static path => File.Exists(path) ? File.OpenRead(path) : null, out var found, out _) && found is not null
-            ? found
-            : throw new InvalidOperationException($"No portable PDB of {assembly.Location}: the check reads where the code of the migrations comes from (DebugType portable, Directory.Build.props).");
-        using (provider)
+        using (var provider = OpenPdb(pe, assembly.Location))
         {
             var pdb = provider.GetMetadataReader();
             var metadata = pe.GetMetadataReader();
-            var names = pdb.Documents.ToDictionary(static h => h, h => pdb.GetString(pdb.GetDocument(h).Name).Replace('\\', '/'));
-
-            // Every path relative to the repository as the build wrote it (a deterministic build maps it to "/_/").
-            const string Anchor = "src/ODC.Web/Program.cs";
-            var program = names.Values.SingleOrDefault(static n => n.EndsWith("/" + Anchor, StringComparison.Ordinal) || n == Anchor)
-                ?? throw new InvalidOperationException("The PDB of ODC.Web names no Program.cs.");
-            var prefix = program[..^Anchor.Length];
-            string Relative(DocumentHandle handle) => names[handle].StartsWith(prefix, StringComparison.Ordinal) ? names[handle][prefix.Length..] : names[handle];
+            var names = Names(pdb);
+            string Relative(DocumentHandle handle) => names[handle];
 
             var types = new List<CompiledType>();
             foreach (var type in assembly.GetTypes())
@@ -257,6 +331,53 @@ public sealed class MigrationAssemblyTests
     }
 
     /// <summary>
+    /// The documents an assembly's portable PDB names, each with the SHA-256 the compiler recorded.
+    /// </summary>
+    /// <param name="assembly">The assembly.</param>
+    /// <returns>The documents.</returns>
+    private static List<CompiledDocument> Documents(Assembly assembly)
+    {
+        using var pe = new PEReader(File.OpenRead(assembly.Location));
+        using var provider = OpenPdb(pe, assembly.Location);
+        var pdb = provider.GetMetadataReader();
+        var documents = new List<CompiledDocument>();
+        foreach (var (handle, name) in Names(pdb))
+        {
+            var document = pdb.GetDocument(handle);
+            var hashed = !document.Hash.IsNil && !document.HashAlgorithm.IsNil && pdb.GetGuid(document.HashAlgorithm) == Sha256;
+            documents.Add(new CompiledDocument(name, hashed ? Convert.ToHexString(pdb.GetBlobBytes(document.Hash)) : null));
+        }
+
+        return documents;
+    }
+
+    /// <summary>
+    /// Opens the portable PDB of an assembly, embedded or next to it.
+    /// </summary>
+    /// <param name="pe">The assembly's file.</param>
+    /// <param name="location">Its path.</param>
+    /// <returns>The PDB; the caller disposes it.</returns>
+    private static MetadataReaderProvider OpenPdb(PEReader pe, string location)
+        => pe.TryOpenAssociatedPortablePdb(location, static path => File.Exists(path) ? File.OpenRead(path) : null, out var found, out _) && found is not null
+            ? found
+            : throw new InvalidOperationException($"No portable PDB of {location}: the check reads where the code of the migrations comes from (DebugType portable, Directory.Build.props).");
+
+    /// <summary>
+    /// The documents' paths relative to the repository as the build wrote it (a deterministic build maps it to "/_/").
+    /// </summary>
+    /// <param name="pdb">The PDB.</param>
+    /// <returns>The paths.</returns>
+    private static Dictionary<DocumentHandle, string> Names(MetadataReader pdb)
+    {
+        const string Anchor = "src/ODC.Web/Program.cs";
+        var names = pdb.Documents.ToDictionary(static h => h, h => pdb.GetString(pdb.GetDocument(h).Name).Replace('\\', '/'));
+        var program = names.Values.SingleOrDefault(static n => n.EndsWith("/" + Anchor, StringComparison.Ordinal) || n == Anchor)
+            ?? throw new InvalidOperationException("The PDB of ODC.Web names no Program.cs.");
+        var prefix = program[..^Anchor.Length];
+        return names.ToDictionary(static n => n.Key, n => n.Value.StartsWith(prefix, StringComparison.Ordinal) ? n.Value[prefix.Length..] : n.Value);
+    }
+
+    /// <summary>
     /// Tells what a type is to EF Core's migrations.
     /// </summary>
     /// <param name="type">The type.</param>
@@ -297,4 +418,11 @@ public sealed class MigrationAssemblyTests
     /// <param name="DirectBase">Whether it derives from <see cref="Migration"/> or <see cref="ModelSnapshot"/> itself.</param>
     /// <param name="Documents">The files its code comes from, relative to the repository.</param>
     private sealed record CompiledType(string Name, Role Role, string? Id, string? Context, bool DirectBase, IReadOnlyCollection<string> Documents);
+
+    /// <summary>
+    /// A document the PDB names.
+    /// </summary>
+    /// <param name="Path">Its path, relative to the repository.</param>
+    /// <param name="Hash">The SHA-256 of what the compiler read (upper-case hexadecimal), or <see langword="null"/>.</param>
+    private sealed record CompiledDocument(string Path, string? Hash);
 }
