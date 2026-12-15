@@ -20,15 +20,22 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <para>
 /// Every number remembers its last definition in use (review R3-X01, <see cref="EverUsed"/>, <see cref="LastDefinition"/>):
 /// a newer section may free a number an older one used — incremental saves free deleted objects so —, and viewers do
-/// not agree on it: PDFium skips a classic table's free row of generation 0, so for it the object stays alive, while a
-/// row of a higher generation and a free entry of a cross-reference stream free it there too, and pdf.js takes the
-/// number as free in every case. The reading keeps the object alive in all three cases — its last definition is read
-/// for the references of the file (<see cref="IsReferenced"/>) and laid beside the other objects —, so it sees at least
-/// what any viewer sees. An update that defines such a number again therefore changes that object, never adds a new one
+/// not agree on it: PDFium skips a classic table's free row whatever its generation, so for it the object stays alive
+/// (review R6-Z05), while a free entry of a cross-reference stream frees it there too, and pdf.js takes the number as free
+/// in every case. The reading keeps the object alive in all of them — its last definition is read for the references of
+/// the file (<see cref="IsReferenced"/>) and laid beside the other objects —, so it sees at least what any viewer sees. An update that defines such a number again therefore changes that object, never adds a new one
 /// (<see cref="PdfIncrement"/> compares it with its last definition). A hybrid file's table and its <c>/XRefStm</c> are
 /// one revision: a number free in the table and in use in the stream is in use (the stream decides, as ISO 32000-2
 /// §7.5.8.4 and PDFium read it: the way Word writes such files), while one in use in the table and free in the stream,
 /// or in use in both at different places, is read differently by different viewers and refused.
+/// </para>
+/// <para>
+/// A structure that sends pdf.js to rebuild the cross-reference from the text of the file is refused too (review
+/// R6-Z01): the rebuilt file may show an object no entry names, which refers to a number an update adds later, unseen by
+/// the check. Besides what the sections and streams refuse: a reference of an object in use or of a trailer to an object
+/// in use under another generation (a <c>/Length</c>'s too), a hybrid file's <c>/XRefStm</c> with a <c>/Prev</c> of its
+/// own (pdf.js follows it, others do not), and an object stream holding a number that its entry places elsewhere in a way
+/// pdf.js, which compares an entry's offset alone, takes for that stream.
 /// </para>
 /// </summary>
 internal sealed class PdfFile
@@ -94,6 +101,11 @@ internal sealed class PdfFile
     /// The offsets the entries of objects in the file name, in ascending order, once an object is read.
     /// </summary>
     private int[]? _offsets;
+
+    /// <summary>
+    /// The numbers of the object streams the entries name, once asked for.
+    /// </summary>
+    private HashSet<int>? _containers;
 
     /// <summary>
     /// The revision whose sections are being merged: 0 for the newest, one more for each <c>/Prev</c> (a hybrid file's
@@ -183,8 +195,13 @@ internal sealed class PdfFile
                 }
 
                 file._mergingStream = true;
-                file.AddTrailer(file.SectionAt(streamAt, visited, streamOnly: true));
+                var hybrid = file.SectionAt(streamAt, visited, streamOnly: true);
+                file.AddTrailer(hybrid);
                 file._mergingStream = false;
+                if (hybrid.Previous is { } own && own != section.Previous)
+                {
+                    throw PdfStructureException.Malformed("A hybrid file's cross-reference stream names sections of its own.");
+                }
             }
 
             next = section.Previous;
@@ -210,8 +227,20 @@ internal sealed class PdfFile
     /// <param name="references">The numbers.</param>
     public static void Collect(PdfValue value, HashSet<int> references)
     {
-        ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(references);
+        foreach (var reference in References(value))
+        {
+            references.Add(reference.ObjectNumber);
+        }
+    }
+
+    /// <summary>
+    /// Finds the references in a built value, without recursion.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The references.</returns>
+    public static IEnumerable<PdfValue> References(PdfValue value)
+    {
         var pending = new Stack<PdfValue>();
         pending.Push(value);
         while (pending.TryPop(out var current))
@@ -219,7 +248,7 @@ internal sealed class PdfFile
             switch (current.Kind)
             {
                 case PdfValueKind.Reference:
-                    references.Add(current.ObjectNumber);
+                    yield return current;
                     break;
                 case PdfValueKind.Array:
                     foreach (var item in current.Items)
@@ -236,6 +265,21 @@ internal sealed class PdfFile
 
                     break;
             }
+        }
+    }
+
+    /// <summary>
+    /// Refuses a reference that names an object in use under another generation (review R6-Z01): for pdf.js the
+    /// cross-reference is broken then, and it rebuilds the file from its text. A reference to a number not in use is the
+    /// null object for every viewer.
+    /// </summary>
+    /// <param name="generation">The generation of the reference.</param>
+    /// <param name="current">The current entry of the number it names.</param>
+    public static void CheckGeneration(int generation, PdfXrefEntry? current)
+    {
+        if (current is { InUse: true } entry && entry.Generation != generation)
+        {
+            throw PdfStructureException.Malformed("A reference names an object under another generation than its own.");
         }
     }
 
@@ -270,6 +314,23 @@ internal sealed class PdfFile
     /// <param name="number">The object number.</param>
     /// <returns>Whether it is or was.</returns>
     public bool EverUsed(int number) => _entries.TryGetValue(number, out var kept) && (kept.Entry.InUse || kept.Former is not null);
+
+    /// <summary>
+    /// Tells whether a number is that of an object stream some entry of the file places an object in.
+    /// </summary>
+    /// <param name="number">The number.</param>
+    /// <returns>Whether it is.</returns>
+    public bool IsContainer(int number)
+    {
+        if (_containers is null)
+        {
+            _budget.Bytes(_entries.Count);
+            _containers = [.. _entries.Values.Select(LastEntry).Where(static e => e.Type == 2).Select(static e => e.Value)];
+            _budget.OffsetsKept(_containers.Count);
+        }
+
+        return _containers.Contains(number);
+    }
 
     /// <summary>
     /// Reads the last definition of an object in use: its current one, or the one a newer section freed (review R3-X01:
@@ -490,6 +551,7 @@ internal sealed class PdfFile
         foreach (var trailer in _trailers)
         {
             Collect(trailer, trailers);
+            CheckGenerations(trailer);
         }
 
         // Every reference counts for the check (review R3-W04), a number counted for the first time for its memory too;
@@ -507,6 +569,16 @@ internal sealed class PdfFile
             counts[number] = count + 1;
         }
 
+        // What a freed number's last definition names is no viewer's broken reference: its history may have used the
+        // numbers again.
+        void Follow(int number, int generation)
+        {
+            Count(number);
+            CheckGeneration(generation, Entry(number));
+        }
+
+        void CountFormer(int number, int generation) => Count(number);
+
         var compressed = new Dictionary<int, List<(int Index, int Number)>>();
         foreach (var (number, kept) in _entries)
         {
@@ -515,7 +587,7 @@ internal sealed class PdfFile
             _budget.Step();
             if (entry.Type == 1)
             {
-                ReadInFile(number, entry, build: false, Count, IndirectLength);
+                ReadInFile(number, entry, build: false, kept.Entry.InUse ? Follow : CountFormer, IndirectLength);
             }
             else if (entry.Type == 2)
             {
@@ -535,15 +607,50 @@ internal sealed class PdfFile
             var stream = _streams.GetValueOrDefault(container) ?? OpenObjectStream(container);
             foreach (var (index, number) in slots)
             {
-                if (stream.Read(index, build: false, Count).Number != number)
+                if (stream.Read(index, build: false, InUse(number) ? Follow : CountFormer).Number != number)
                 {
                     throw PdfStructureException.Malformed("An object stream holds another object where the cross-reference points.");
                 }
             }
+
+            CheckHeld(container, stream);
         }
 
         _trailerReferences = trailers;
         _references = counts;
+    }
+
+    /// <summary>
+    /// Checks the numbers an object stream holds as pdf.js takes them (review R6-Z01): reading one object of the stream,
+    /// it keeps every object of it whose entry's offset equals the stream's number, whatever the entry's type and index.
+    /// So a number listed at another index than its entry names, or one that stands in the file at that very offset,
+    /// would be another object for it.
+    /// </summary>
+    /// <param name="container">The object stream's number.</param>
+    /// <param name="stream">The object stream.</param>
+    private void CheckHeld(int container, PdfObjectStream stream)
+    {
+        for (var index = 0; index < stream.Count; index++)
+        {
+            _budget.Step();
+            if (_entries.TryGetValue(stream.NumberAt(index), out var kept) && LastEntry(kept) is { InUse: true } entry
+                && entry.Value == container && (entry.Type == 1 || entry.Extra != index))
+            {
+                throw PdfStructureException.Malformed("An object stream holds a number its entry places elsewhere.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Checks the generations of the references in a built value (<see cref="CheckGeneration"/>).
+    /// </summary>
+    /// <param name="value">The value.</param>
+    private void CheckGenerations(PdfValue value)
+    {
+        foreach (var reference in References(value))
+        {
+            CheckGeneration(reference.Generation, Entry(reference.ObjectNumber));
+        }
     }
 
     /// <summary>
@@ -588,10 +695,10 @@ internal sealed class PdfFile
     /// <param name="number">The object number.</param>
     /// <param name="entry">Its entry.</param>
     /// <param name="build">Whether to build the value.</param>
-    /// <param name="references">Called with the numbers it refers to.</param>
+    /// <param name="references">Called with the numbers and generations it refers to.</param>
     /// <param name="length">Resolves a stream's <c>/Length</c>.</param>
     /// <returns>The object.</returns>
-    private PdfObject ReadInFile(int number, PdfXrefEntry entry, bool build, Action<int>? references, Func<PdfValue?, long> length)
+    private PdfObject ReadInFile(int number, PdfXrefEntry entry, bool build, Action<int, int>? references, Func<PdfValue?, long> length)
     {
         if (entry.Value >= Length)
         {
@@ -708,7 +815,7 @@ internal sealed class PdfFile
     /// <param name="value">The <c>/Length</c> value.</param>
     /// <returns>The length.</returns>
     private long DirectOrInFileLength(PdfValue? value)
-        => value is { IsReference: true } reference ? LengthObject(reference.ObjectNumber, inObjectStream: false) : DirectLength(value);
+        => value is { IsReference: true } reference ? LengthObject(reference, inObjectStream: false) : DirectLength(value);
 
     /// <summary>
     /// A stream length written directly or as an integer object anywhere (in the file or in an object stream whose own
@@ -717,7 +824,7 @@ internal sealed class PdfFile
     /// <param name="value">The <c>/Length</c> value.</param>
     /// <returns>The length.</returns>
     private long IndirectLength(PdfValue? value)
-        => value is { IsReference: true } reference ? LengthObject(reference.ObjectNumber, inObjectStream: true) : DirectLength(value);
+        => value is { IsReference: true } reference ? LengthObject(reference, inObjectStream: true) : DirectLength(value);
 
     /// <summary>
     /// Reads the integer object a <c>/Length</c> names (review R3-W01). It is read with a resolver that refuses a
@@ -726,11 +833,12 @@ internal sealed class PdfFile
     /// tracked: one named again while it is being resolved, or a chain longer than <see cref="MaxLengthChain"/>, is
     /// refused as unreadable, so no input can make the resolution loop or nest.
     /// </summary>
-    /// <param name="number">The number of the length object.</param>
+    /// <param name="reference">The reference to the length object.</param>
     /// <param name="inObjectStream">Whether the object may stand in an object stream.</param>
     /// <returns>The length.</returns>
-    private long LengthObject(int number, bool inObjectStream)
+    private long LengthObject(PdfValue reference, bool inObjectStream)
     {
+        var number = reference.ObjectNumber;
         if (_resolvingLengths.Count >= MaxLengthChain || !_resolvingLengths.Add(number))
         {
             throw PdfStructureException.Malformed("A stream's /Length refers back to a length being read.");
@@ -748,6 +856,8 @@ internal sealed class PdfFile
             {
                 throw PdfStructureException.Malformed("Another object stands where the cross-reference points.");
             }
+
+            CheckGeneration(reference.Generation, Entry(number));
 
             // An object an earlier reading kept may be a stream: a length is an integer, never a stream.
             return found.IsStream ? throw PdfStructureException.Malformed("A stream's /Length names a stream.") : DirectLength(found.Value);

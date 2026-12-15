@@ -8,7 +8,7 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// first section's <c>/Prev</c> is the signed version's newest section and each next one's the one before. An entry
 /// that points before the revision must repeat the current entry of that number (an object listed again unchanged),
 /// never an older definition, and no object in use is freed (whatever the free entry's generation: PDFium skips a
-/// classic table's free row of generation 0, review R3-X01) or defined again under another generation — nor one the
+/// classic table's free row, review R3-X01) or defined again under another generation — nor one the
 /// signed version freed under another generation than its last definition's (review R6-Y02: pdf.js, finding an object
 /// of another generation than the reference it follows, rebuilds the cross-reference from the text of the file and
 /// reads other objects than the check). So every object a viewer can reach is
@@ -34,6 +34,11 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// object of the file may not be a linearization dictionary whose <c>/L</c> is the file's length. A document saved for
 /// fast web view can still be signed: every update after it leaves its <c>/L</c> shorter than the file, so every viewer
 /// knows the linearization is stale and reads the file from its end, as the check does.
+/// </para>
+/// <para>
+/// Nothing in the update may send a viewer to rebuild the cross-reference from the text of the file (review R6-Z01): a
+/// reference to an object in use names its generation, an object stream has generation 0, and an object of the update
+/// stands at no offset that is the number of an object stream (pdf.js compares the two).
 /// </para>
 /// <para>
 /// The update may have at most <see cref="PdfLimits.MaxRevisions"/> revisions (review R3-W02), and the entries it keeps
@@ -337,6 +342,39 @@ internal sealed class PdfUpdate
         : entry.Type == 2 && entry.Value == defined.Container && entry.Extra == defined.Index;
 
     /// <summary>
+    /// Checks the generations of every reference of a revision (<see cref="PdfFile.CheckGeneration"/>) and that no object
+    /// of it stands at an offset that is the number of an object stream (review R6-Z01).
+    /// </summary>
+    /// <param name="revision">The revision.</param>
+    /// <param name="before">The signed version.</param>
+    /// <param name="state">The entries of the update up to this revision.</param>
+    /// <param name="budget">The budget of the check.</param>
+    private static void CheckReferences(Revision revision, PdfFile before, Dictionary<int, PdfXrefEntry> state, PdfBudget budget)
+    {
+        PdfXrefEntry? Current(int number) => state.TryGetValue(number, out var entry) ? entry : before.Entry(number);
+        foreach (var value in revision.Objects.Select(static o => o.Value).Append(revision.Section!.Trailer))
+        {
+            foreach (var reference in PdfFile.References(value))
+            {
+                budget.Step();
+                PdfFile.CheckGeneration(reference.Generation, Current(reference.ObjectNumber));
+            }
+        }
+
+        // An object stream among the objects an offset may name: one of the update (of the signed version, one its
+        // entries name as a container).
+        var containers = revision.Objects.Where(static o => o.Container >= 0).Select(static o => o.Container).ToHashSet();
+        foreach (var found in revision.Objects)
+        {
+            budget.Step();
+            if (found.Container < 0 && (containers.Contains(found.Offset) || before.IsContainer(found.Offset)))
+            {
+                throw PdfStructureException.Malformed("An object of the update stands at the number of an object stream.");
+            }
+        }
+    }
+
+    /// <summary>
     /// Checks a finished revision against its cross-reference section and adds it.
     /// </summary>
     /// <param name="revision">The revision.</param>
@@ -414,6 +452,7 @@ internal sealed class PdfUpdate
 
         revision.Entries.Clear();
         revision.Entries.TrimExcess();
+        CheckReferences(revision, before, state, budget);
 
         foreach (var found in revision.Objects)
         {

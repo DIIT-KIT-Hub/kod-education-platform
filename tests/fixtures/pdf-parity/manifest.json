@@ -5,10 +5,10 @@
             "file": "r6-y01-control.pdf",
             "review": "R6-Y01",
             "description": "16 in use names 40; validation data whose store names 40, a form painting Pay 900",
-            "basisLength": 765,
+            "basisLength": 873,
             "range": [
-                901,
-                923,
+                1009,
+                1031,
                 620
             ],
             "client": "changed",
@@ -18,10 +18,10 @@
             "file": "r6-y01-free-generation-0.pdf",
             "review": "R6-Y01",
             "description": "16, which names 40, freed by a table row of generation 0; validation data whose store names 40, a form painting Pay 900",
-            "basisLength": 872,
+            "basisLength": 980,
             "range": [
-                1008,
-                1030,
+                1116,
+                1138,
                 620
             ],
             "client": "changed",
@@ -31,10 +31,10 @@
             "file": "r6-y01-free-generation-1.pdf",
             "review": "R6-Y01",
             "description": "16, which names 40, freed by a table row of generation 1; validation data whose store names 40, a form painting Pay 900",
-            "basisLength": 872,
+            "basisLength": 980,
             "range": [
-                1008,
-                1030,
+                1116,
+                1138,
                 620
             ],
             "client": "changed",
@@ -44,10 +44,10 @@
             "file": "r6-y01-free-history.pdf",
             "review": "R6-Y01",
             "description": "16 freed by a table row of generation 0; validation data alone",
-            "basisLength": 872,
+            "basisLength": 980,
             "range": [
-                1008,
-                1030,
+                1116,
+                1138,
                 620
             ],
             "client": "signed",
@@ -57,10 +57,10 @@
             "file": "r6-y01-time-stamp.pdf",
             "review": "R6-Y01",
             "description": "16, which names 40, freed; a document time-stamp whose update adds 40, a form painting Pay 900",
-            "basisLength": 872,
+            "basisLength": 980,
             "range": [
-                1008,
-                1030,
+                1116,
+                1138,
                 620
             ],
             "client": "changed",
@@ -70,10 +70,10 @@
             "file": "r6-y01-time-stamp-control.pdf",
             "review": "R6-Y01",
             "description": "16 freed; validation data and a document time-stamp",
-            "basisLength": 872,
+            "basisLength": 980,
             "range": [
-                1008,
-                1030,
+                1116,
+                1138,
                 620
             ],
             "client": "signed",
@@ -83,11 +83,11 @@
             "file": "r6-y02-catalog-generation-1.pdf",
             "review": "R6-Y02",
             "description": "validation data writing the catalog again as 1 1 obj while the trailer names 1 0 R",
-            "basisLength": 521,
+            "basisLength": 631,
             "range": [
-                656,
-                678,
-                576
+                766,
+                788,
+                664
             ],
             "client": "unreadable",
             "server": "signature_unreadable"
@@ -96,11 +96,11 @@
             "file": "r6-y02-catalog-generation-0.pdf",
             "review": "R6-Y02",
             "description": "validation data writing the catalog again as 1 0 obj, its table entry of generation 0 (the control)",
-            "basisLength": 521,
+            "basisLength": 631,
             "range": [
-                656,
-                678,
-                576
+                766,
+                788,
+                664
             ],
             "client": "signed",
             "server": null
@@ -109,10 +109,10 @@
             "file": "r6-y02-freed-generation-1.pdf",
             "review": "R6-Y02",
             "description": "16 freed; validation data defining it again as 16 1 obj, the page naming 16 0 R",
-            "basisLength": 872,
+            "basisLength": 980,
             "range": [
-                1008,
-                1030,
+                1116,
+                1138,
                 620
             ],
             "client": "unreadable",
@@ -122,10 +122,10 @@
             "file": "r6-y02-freed-generation-0.pdf",
             "review": "R6-Y02",
             "description": "16 freed; validation data defining it again as 16 0 obj (a change of the object, the control)",
-            "basisLength": 872,
+            "basisLength": 980,
             "range": [
-                1008,
-                1030,
+                1116,
+                1138,
                 620
             ],
             "client": "changed",
@@ -135,11 +135,11 @@
             "file": "r6-y03-size-at-the-highest.pdf",
             "review": "R6-Y03",
             "description": "validation data whose trailer's /Size is their highest number, which a reader would leave out",
-            "basisLength": 521,
+            "basisLength": 631,
             "range": [
-                656,
-                678,
-                576
+                766,
+                788,
+                664
             ],
             "client": "changed",
             "server": "signature_coverage"
@@ -148,11 +148,11 @@
             "file": "r6-y03-size-missing.pdf",
             "review": "R6-Y03",
             "description": "validation data whose trailer names no /Size",
-            "basisLength": 521,
+            "basisLength": 631,
             "range": [
-                656,
-                678,
-                576
+                766,
+                788,
+                664
             ],
             "client": "changed",
             "server": "signature_coverage"
@@ -161,11 +161,11 @@
             "file": "r6-y03-size-real.pdf",
             "review": "R6-Y03",
             "description": "validation data whose trailer's /Size is a real number",
-            "basisLength": 521,
+            "basisLength": 631,
             "range": [
-                656,
-                678,
-                576
+                766,
+                788,
+                664
             ],
             "client": "changed",
             "server": "signature_coverage"
@@ -174,11 +174,11 @@
             "file": "r6-y03-size-above.pdf",
             "review": "R6-Y03",
             "description": "validation data whose trailer's /Size is above their highest number (the control)",
-            "basisLength": 521,
+            "basisLength": 631,
             "range": [
-                656,
-                678,
-                576
+                766,
+                788,
+                664
             ],
             "client": "signed",
             "server": null
@@ -187,11 +187,11 @@
             "file": "r7-y05-copy.pdf",
             "review": "R7-Y05",
             "description": "validation data with a copy of the document information nothing refers to, as IIT writes it",
-            "basisLength": 521,
+            "basisLength": 631,
             "range": [
-                656,
-                678,
-                576
+                766,
+                788,
+                664
             ],
             "client": "signed",
             "server": null
@@ -200,11 +200,11 @@
             "file": "r7-y05-copy-named-by-a-trailer.pdf",
             "review": "R7-Y05",
             "description": "the copy named by the update's trailer under a key of its own",
-            "basisLength": 521,
+            "basisLength": 631,
             "range": [
-                656,
-                678,
-                576
+                766,
+                788,
+                664
             ],
             "client": "changed",
             "server": "signature_coverage"
@@ -213,11 +213,11 @@
             "file": "r7-y05-copy-named-by-the-update.pdf",
             "review": "R7-Y05",
             "description": "the copy named by another new object of the update",
-            "basisLength": 521,
+            "basisLength": 631,
             "range": [
-                656,
-                678,
-                576
+                766,
+                788,
+                664
             ],
             "client": "changed",
             "server": "signature_coverage"
@@ -226,11 +226,11 @@
             "file": "r7-y05-copy-named-by-the-signed-version.pdf",
             "review": "R7-Y05",
             "description": "the copy at a number the signed version's catalog names",
-            "basisLength": 535,
+            "basisLength": 645,
             "range": [
-                670,
-                692,
-                590
+                780,
+                802,
+                678
             ],
             "client": "changed",
             "server": "signature_coverage"
@@ -239,14 +239,222 @@
             "file": "r7-y05-copy-named-by-a-freed-definition.pdf",
             "review": "R7-Y05",
             "description": "the copy at a number the last definition of a freed number names (16 names 40)",
-            "basisLength": 872,
+            "basisLength": 980,
             "range": [
-                1008,
-                1030,
+                1116,
+                1138,
                 620
             ],
             "client": "changed",
             "server": "signature_coverage"
+        },
+        {
+            "file": "r6-z01-object-stream-generation-1.pdf",
+            "review": "R6-Z01",
+            "description": "the catalog in an object stream of generation 1 (the reviewer's file): pdf.js rebuilds the file and shows the Pay 900 hidden in the certificate",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-z01-object-stream-generation-1-alone.pdf",
+            "review": "R6-Z01",
+            "description": "the catalog in an object stream of generation 1, nothing hidden",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-z01-object-stream-generation-0.pdf",
+            "review": "R6-Z01",
+            "description": "the same file with the object stream of generation 0 (the control): no viewer searches the certificate's bytes",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-z01-object-zero.pdf",
+            "review": "R6-Z01",
+            "description": "validation data whose certificate is the object 0",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-z01-shifted-table.pdf",
+            "review": "R6-Z01",
+            "description": "the document's oldest table begins at 1 with a free entry: pdf.js counts it from 0",
+            "basisLength": 696,
+            "range": [
+                831,
+                853,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-z01-shifted-table-control.pdf",
+            "review": "R6-Z01",
+            "description": "the same table beginning at 0",
+            "basisLength": 716,
+            "range": [
+                851,
+                873,
+                664
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-z01-length-generation.pdf",
+            "review": "R6-Z01",
+            "description": "the page's content names its length 6 1 R, the object is 6 0",
+            "basisLength": 676,
+            "range": [
+                811,
+                833,
+                665
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-z01-length-generation-control.pdf",
+            "review": "R6-Z01",
+            "description": "the page's content names its length 6 0 R",
+            "basisLength": 676,
+            "range": [
+                811,
+                833,
+                665
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-z01-reference-generation.pdf",
+            "review": "R6-Z01",
+            "description": "the signed page's XObject dictionary 16 names the form 10 1 R, the object is 10 0",
+            "basisLength": 862,
+            "range": [
+                998,
+                1020,
+                620
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-z01-reference-generation-in-the-update.pdf",
+            "review": "R6-Z01",
+            "description": "the store of the validation data names its certificate under generation 1",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-z01-stream-alias.pdf",
+            "review": "R6-Z01",
+            "description": "the object stream of the catalog names another file's data with /F",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-z01-stream-parameters.pdf",
+            "review": "R6-Z01",
+            "description": "the object stream's parameters under /DP, which pdf.js takes before /DecodeParms",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-z01-hybrid-previous.pdf",
+            "review": "R6-Z01",
+            "description": "a hybrid file whose cross-reference stream names a /Prev of its own",
+            "basisLength": 820,
+            "range": [
+                955,
+                977,
+                668
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-z01-hybrid-control.pdf",
+            "review": "R6-Z01",
+            "description": "a hybrid file (the control)",
+            "basisLength": 812,
+            "range": [
+                947,
+                969,
+                668
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-z01-held-control.pdf",
+            "review": "R6-Z01",
+            "description": "the document's object stream holds a number no entry names (the control)",
+            "basisLength": 710,
+            "range": [
+                845,
+                867,
+                668
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-z01-offset-of-an-object-stream.pdf",
+            "review": "R6-Z01",
+            "description": "the store stands at the offset that is the number of the catalog's object stream",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
         }
     ]
 }
