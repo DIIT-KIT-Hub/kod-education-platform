@@ -70,10 +70,15 @@ test.describe("experience", () => {
         await expect(page).toHaveURL(/\/help$/);
         await expect(search).toBeHidden();
         const topic = await placeOf(page);
-        await expect(page.locator("#help-content h1")).toBeVisible();
+        const heading = page.locator("#help-content h1");
+        await expect(heading).toBeVisible();
+        const title = await heading.innerText();
 
+        // The address changes before the page is drawn: the links of the former page still show for a moment, and its
+        // "previous" leads elsewhere, so the new heading is awaited too.
         await page.getByRole("link", { name: /Наступна сторінка/ }).click();
         await expect.poll(() => placeOf(page)).not.toBe(topic);
+        await expect(heading).not.toHaveText(title);
         await page.getByRole("link", { name: /Попередня сторінка/ }).click();
         await expectPlace(page, topic);
 
